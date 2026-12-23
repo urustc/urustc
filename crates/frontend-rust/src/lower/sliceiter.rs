@@ -1,6 +1,6 @@
-//! The library slice iterators' procedures (PA26): an iterator's
-//! formation from a slice or array reference, its `next` and `Iter`'s
-//! `clone`, as the reference emits them (`iteration/shared-collections`,
+//! The library slice iterators' procedures: an iterator's formation from
+//! a slice or array reference, its `next` and `Iter`'s `clone`, as the
+//! reference emits them (`iteration/shared-collections`,
 //! `iteration/clone`). An iterator is its slice's wide reference: the
 //! address, then the length at 8.
 

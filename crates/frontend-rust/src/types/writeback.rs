@@ -1,8 +1,7 @@
-//! The semantic view's writeback of deferred borrows (PA20): the
-//! preorder writeback walk interns each deferred borrow as it leaves the
-//! borrow's node (a join's borrows at the join), and a lexical pick's
-//! types as it leaves the pick's receiver (`loop110/prefix_r1`,
-//! `region-obligation-pending`).
+//! The semantic view's writeback of deferred borrows: the preorder
+//! writeback walk interns each deferred borrow as it leaves the borrow's
+//! node (a join's borrows at the join), and a lexical pick's types as it
+//! leaves the pick's receiver (`region-obligation-pending`).
 
 use super::body::{Body, PFact};
 use super::infer::T;
@@ -80,11 +79,10 @@ impl Body<'_, '_> {
     /// zero`: an outer struct expression's type before its fields'), a
     /// call's instantiated signature after its callee's item. A call whose
     /// result names a late-bound region of its item resolves after both
-    /// (PA21 `composite-copy`; probes `/tmp/l130/B/probes/k*`: `f(&v)` for
-    /// `fn f<T>(x: &T) -> &T` interns `f::<u8>`'s item and signature
-    /// before the call's `&'1 u8`; `fn f<T>(x: T) -> (T, u16)` does not
-    /// wait). Returns the lazy nodes, interned with the deferred
-    /// coercions.
+    /// (`composite-copy`; `f(&v)` for `fn f<T>(x: &T) -> &T` interns
+    /// `f::<u8>`'s item and signature before the call's `&'1 u8`; `fn
+    /// f<T>(x: T) -> (T, u16)` does not wait). Returns the lazy nodes,
+    /// interned with the deferred coercions.
     pub(super) fn write_nodes(&mut self, root_error: &super::TypeError) -> TResult<Vec<usize>> {
         self.nodes.sort_by_key(|&(node, _)| node);
         let order: Vec<usize> = match self.cx.semantics {
@@ -147,7 +145,7 @@ impl Body<'_, '_> {
                 self.exit_enter(walk, node)?;
                 // A closure whose signature names no free region is listed
                 // as the walk enters it, before its body's types (the
-                // reference: `audit143/joins/a19`, `let f: fn(u8) -> u8 =
+                // reference:, `let f: fn(u8) -> u8 =
                 // |x| { let t = (x, 1u64); t.0 };` lists the closure before
                 // `(u8, u64)`); one that does, as the walk leaves it.
                 if let Some(&(id, ty)) = walk.closure_after.get(&node) {
@@ -276,9 +274,8 @@ impl Body<'_, '_> {
     /// Interns the subjects naming their binder of the quantified extra
     /// goals of the item use at `node` (of type `t`), in their bound
     /// form, after the item's arguments and signature and before the item
-    /// (reference probes `/tmp/l132/D/q/q5.rs`, `q9.rs`: `for<'a> (&'a T,
-    /// u16): Copy` interns `(&'^0 u8, u16)` between `f::<u8>`'s signature
-    /// and item).
+    /// (`for<'a> (&'a T, u16): Copy` interns `(&'^0 u8, u16)` between
+    /// `f::<u8>`'s signature and item).
     fn item_subjects(&mut self, node: u32, t: T) {
         if let super::infer::View::FnItem(_, sig, c) = self.view(t) {
             for at in 0..self.inf.child_count(c, &self.cx.out.types) {
@@ -367,9 +364,9 @@ impl Body<'_, '_> {
         }
         // An inherent pick's probe steps, adjusted receiver and autoref
         // borrow intern as the walk leaves its receiver too, between the
-        // borrows before and after it (reference probes: `let g = &1u16;
-        // let f = p.first(); let h = &2i8;` interns `&'static P`, `&'4 P`
-        // between `g`'s and `h`'s; `p.first(&1u16)` before its argument's).
+        // borrows before and after it (`let g = &1u16; let f = p.first();
+        // let h = &2i8;` interns `&'static P`, `&'4 P` between `g`'s and
+        // `h`'s; `p.first(&1u16)` before its argument's).
         for c in &self.sem.calls {
             let n = c.node.index();
             if c.origin == super::semantic::Origin::Inherent

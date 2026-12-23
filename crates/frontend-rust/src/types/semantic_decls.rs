@@ -1,4 +1,4 @@
-//! The `--emit-semantics` view's declaration records (PA19): once every
+//! The `--emit-semantics` view's declaration records: once every
 //! signature is checked, [`Cx::collect_semantics`] gathers the semantic
 //! owners, their declared parameters and predicates (elaborated with
 //! their supertraits and item bounds), and the validated impls. Body
@@ -32,8 +32,8 @@ impl Cx<'_> {
             let owner_item = match d.kind {
                 DefKind::Function => self.out.def_ty[def as usize] != NONE,
                 DefKind::Struct | DefKind::Enum | DefKind::Trait | DefKind::TraitAlias => true,
-                // An alias's written bounds (PA20 `shorthand/alias-use`),
-                // and a family declaration's contract (PA21).
+                // An alias's written bounds (`shorthand/alias-use`), and
+                // a family declaration's contract.
                 DefKind::Alias => {
                     !self.out.traits.assoc_of.contains_key(&def)
                         || self.out.traits.families.contains_key(&def)
@@ -78,11 +78,11 @@ impl Cx<'_> {
 
     /// The semantic view's impl validation order: definition order, each
     /// impl after the impls an early evaluation in its header made ready,
-    /// nested headers' included, in the order they became ready (PA20
-    /// `header-readiness`, `generic-bound-forward`: `impl B for X<{<S<u8>
-    /// as A>::C}>` after `impl<T: P> A for S<T>` and `impl P for u8`);
-    /// impls an evaluation elsewhere made ready keep their place
-    /// ([`Readiness::order_under`]).
+    /// nested headers' included, in the order they became ready
+    /// (`header-readiness`, `generic-bound-forward`: `impl B for
+    /// X<{<S<u8> as A>::C}>` after `impl<T: P> A for S<T>` and `impl P
+    /// for u8`); impls an evaluation elsewhere made ready keep their
+    /// place ([`Readiness::order_under`]).
     fn impl_listing(&self) -> Vec<usize> {
         let count = self.out.traits.impls.len();
         let mut deps: FxMap<u32, Vec<u32>> = FxMap::default();
@@ -116,7 +116,7 @@ impl Cx<'_> {
     fn collect_owners(&mut self) {
         let mut owners: Vec<Owner> = Vec::new();
         let unsafe_of = |cx: &Self, def: u32| {
-            // A library item stated without syntax is safe (PA26).
+            // A library item stated without syntax is safe.
             if cx.k.defs[def as usize].file == NONE {
                 return false;
             }
@@ -132,7 +132,7 @@ impl Cx<'_> {
                 }
             )
         };
-        // A builtin auto trait has no source and owns nothing (PA23).
+        // A builtin auto trait has no source and owns nothing.
         for t in self.out.traits.decls.iter().filter(|t| t.self_def != NONE) {
             owners.push(Owner {
                 kind: OwnerKind::Trait,
@@ -190,7 +190,7 @@ impl Cx<'_> {
         for (&m, &i) in &self.out.traits.impl_member {
             member_owner.push((m, self.out.traits.impls[i as usize].self_def));
         }
-        // Associated type declarations and definitions (PA20).
+        // Associated type declarations and definitions.
         for (&m, &t) in &self.out.traits.assoc_of {
             member_owner.push((m, self.out.traits.decls[t as usize].self_def));
         }
@@ -318,8 +318,8 @@ impl Cx<'_> {
                 own
             };
             // `own[i]`'s default is at `first + i`; many parameters are
-            // found through an index (a scan per parameter was quadratic:
-            // `loop110/scale110.py whereenv`).
+            // found through an index (a scan per parameter was
+            // quadratic).
             let first = self
                 .out
                 .generics
@@ -332,7 +332,7 @@ impl Cx<'_> {
                 false => FxMap::default(),
             };
             // A family's lifetimes follow its parent's in one frame, and
-            // it records them without its own type parameters (PA21).
+            // it records them without its own type parameters.
             let family = self.out.traits.families.get(&def).map(|f| f.parent_regions);
             let mut lifetime_index = family.unwrap_or(0);
             let function = d.kind == DefKind::Function;
@@ -393,7 +393,7 @@ impl Cx<'_> {
     }
 
     /// Elaborates the associated type declarations' bound records (their
-    /// supertraits and equalities, PA20 `diamond-equality`,
+    /// supertraits and equalities, `diamond-equality`,
     /// `member-nested-equality-1`), in declaration order.
     fn elaborate_declarations(&mut self) {
         let mut by_decl: FxMap<u32, Vec<Pred>> = FxMap::default();
@@ -437,7 +437,7 @@ impl Cx<'_> {
 
     /// The lifetimes a predicate of `def`, whose written generics are
     /// `generics` of `file`, may name, by index: a function's are its
-    /// binder's, a family's its frame's (PA21).
+    /// binder's, a family's its frame's.
     fn pred_lifetimes(&self, def: u32, file: u32, generics: ListId) -> Vec<u32> {
         if self.k.defs[def as usize].kind == DefKind::Function {
             return self.out.generics_of(def).0.iter().map(|p| p.def).collect();
@@ -500,7 +500,7 @@ impl Cx<'_> {
         // The binder lifetimes of each quantified where-clause bound.
         let mut binder_of: FxMap<u32, Vec<u32>> = FxMap::default();
         for &raw in ast.list(item.where_clause) {
-            // A binder's clauses are listed as quantified (PA21).
+            // A binder's clauses are listed as quantified.
             let Kind::Where {
                 subject,
                 bounds,
@@ -563,11 +563,11 @@ impl Cx<'_> {
         }
         let mut preds: Vec<Pred> = Vec::new();
         // A trait's equalities follow its `Self: Trait`; others' follow
-        // their bound (PA20 `diamond-equality`, `two-results-same`).
+        // their bound (`diamond-equality`, `two-results-same`).
         let mut trait_eqs: Vec<Pred> = Vec::new();
         for (raw, subject, node) in written {
             let source = (file, raw);
-            // A callable bound's rows (PA21, [`super::callview`]).
+            // A callable bound's rows ([`super::callview`]).
             if let Some(rows) = self.callable_pred_rows(def, source) {
                 preds.extend(rows);
                 continue;
@@ -585,8 +585,9 @@ impl Cx<'_> {
                         let d = self.reference(file, value, Ns::Lifetime);
                         match d.and_then(|d| lifetimes.iter().position(|&l| l == d)) {
                             Some(at) => Region::bound(0, at as u32),
-                            // A where-clause binder's own lifetime (PA21
-                            // `outlives-implies-static`: `for<'a> T: 'a`).
+                            // A where-clause binder's own lifetime
+                            // (`outlives-implies-static`: `for<'a> T:
+                            // 'a`).
                             None => match d
                                 .and_then(|d| binder_of.get(&raw)?.iter().position(|&l| l == d))
                             {
@@ -676,7 +677,7 @@ impl Cx<'_> {
             self.note_trait_rows(def, (file, ast.list(bounds)), &preds);
         }
         // A family's contract precedes its result bounds (recorded with
-        // its declaration; PA21 `required/forward-declared`).
+        // its declaration; `required/forward-declared`).
         if self.out.traits.families.contains_key(&def) {
             self.out
                 .semantic
@@ -698,10 +699,10 @@ impl Cx<'_> {
         Ok(())
     }
 
-    /// A where-clause's projection subject (`Self::Out`, `T::Out`,
-    /// `<T as A>::Out`), lowered under the owner's lifetimes: all its
-    /// bounds are listed with their own sources (PA20
-    /// `header-explicit-outlives`, `inherited-forward`).
+    /// A where-clause's projection subject (`Self::Out`, `T::Out`, `<T
+    /// as A>::Out`), lowered under the owner's lifetimes: all its
+    /// bounds are listed with their own sources
+    /// (`header-explicit-outlives`, `inherited-forward`).
     fn projection_subject(
         &mut self,
         file: u32,
@@ -762,7 +763,7 @@ impl Cx<'_> {
 
     /// The trait application recorded for bound node `(file, node)`.
     /// The equality rows of the associated equalities the trait bound
-    /// at `node` writes (`A<Out = X>`), for owner `def` (PA20).
+    /// at `node` writes (`A<Out = X>`), for owner `def`.
     pub(super) fn bound_equalities(&mut self, def: u32, file: u32, node: u32) -> Vec<Pred> {
         let Some(eqs) = self
             .out
@@ -789,7 +790,7 @@ impl Cx<'_> {
     /// The rows of the associated bounds bound `bound` writes (`I:
     /// It<Item: IntoIt<IntoIter = U>>`), in written order: each nested
     /// bound on its projection, then its own equalities and nested
-    /// bounds (PA20 `flatten-shape`, `where-bounded-premise`).
+    /// bounds (`flatten-shape`, `where-bounded-premise`).
     fn constraint_bound_preds(
         &mut self,
         def: u32,

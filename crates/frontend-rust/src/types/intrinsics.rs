@@ -1,5 +1,6 @@
-//! PA28's library intrinsics: the `ptr` module's memory functions and
-//! `atomic::AtomicU32`, declarations PA6 publishes without syntax.
+//! Raw memory lowering's library intrinsics: the `ptr` module's memory
+//! functions and `atomic::AtomicU32`, declarations name resolution
+//! publishes without syntax.
 //!
 //! Each `ptr` function is `unsafe fn NAME<T>(...)` over one implicitly
 //! sized `T`: `read`, `read_unaligned` and `read_volatile` take `*const

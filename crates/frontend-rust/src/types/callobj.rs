@@ -1,5 +1,5 @@
-//! Callable trait objects (PA24): `dyn Fn(A) -> R`, `dyn FnMut(..)` and
-//! `dyn FnOnce(..)`.
+//! Callable trait objects: `dyn Fn(A) -> R`, `dyn FnMut(..)` and `dyn
+//! FnOnce(..)`.
 //!
 //! A callable principal's parenthesized arguments lower as a callable
 //! bound's do ([`Cx::lower_callable_sig`]): a function pointer signature
@@ -122,12 +122,12 @@ impl Cx<'_> {
     }
 
     /// The callable kind and signature a call of object type `ty` takes:
-    /// its callable principal's, or the strongest callable application
-    /// of its principal's closure.
-    /// A source core's callable object's kind and signature (PA33): its
-    /// `Fn`-family principal's input tuple and its `Output` binding under
-    /// the object's binder (`dyn Fn(i32, i32) -> i32` gives `fn(i32, i32)
-    /// -> i32`), the signature a closure under it deduces.
+    /// its callable principal's, or the strongest callable application of
+    /// its principal's closure. A source core's callable object's kind
+    /// and signature: its `Fn`-family principal's input tuple and its
+    /// `Output` binding under the object's binder (`dyn Fn(i32, i32) ->
+    /// i32` gives `fn(i32, i32) -> i32`), the signature a closure under
+    /// it deduces.
     pub(super) fn source_object_sig(&mut self, ty: TyId) -> Option<(u8, TyId)> {
         let TyKind::Dynamic { shape, targs, .. } = self.out.types.kind(ty) else {
             return None;
@@ -240,11 +240,11 @@ impl Cx<'_> {
         Ok(T::canon(ty))
     }
 
-    /// The plain types view's library callable traits (PA41
-    /// `edition-tokens/bare-bounds-2018`), as the reference declares them
-    /// before the crate's items: `FnOnce`'s `Self`, `Args` and `Output`
-    /// projection, then `FnMut`'s and `Fn`'s `Self` and `Args`, each with
-    /// its definition row.
+    /// The plain types view's library callable traits
+    /// (`edition-tokens/bare-bounds-2018`), as the reference declares
+    /// them before the crate's items: `FnOnce`'s `Self`, `Args` and
+    /// `Output` projection, then `FnMut`'s and `Fn`'s `Self` and `Args`,
+    /// each with its definition row.
     pub(super) fn declare_callable_view(&mut self) {
         let first = self.k.library.fn_traits;
         if !self.types_view || first == NONE {

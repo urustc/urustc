@@ -1,7 +1,7 @@
-//! A body's parameter environment (PA19): the trait assumptions of a
-//! body owned by an item (its predicates, its owner's, a trait member's
-//! `Self: Trait<..>`), closed under supertraits and the result contracts
-//! of their associated types, and the predicates a use of an item must
+//! A body's parameter environment: the trait assumptions of a body owned
+//! by an item (its predicates, its owner's, a trait member's `Self:
+//! Trait<..>`), closed under supertraits and the result contracts of
+//! their associated types, and the predicates a use of an item must
 //! satisfy. [`super::solve`] selects goals against them.
 
 use super::Cx;
@@ -151,7 +151,7 @@ impl Cx<'_> {
         }
         let out = self.normal_assumptions(out);
         // `T: A<Out = u32>` with `trait A: B<<Self as A>::Out>` assumes
-        // `T: B<u32>` (PA45); the semantic view prints the written form.
+        // `T: B<u32>`; the semantic view prints the written form.
         let equalities = self.decided(&out);
         let written = out.len();
         let mut out = self.close_supers_deciding(out, &equalities);
@@ -198,7 +198,7 @@ impl Cx<'_> {
 
     /// Whether callable signature `sig` names a projection that `env`'s
     /// equalities or an impl decides: one on a type that is neither a
-    /// parameter nor itself an alias (PA24 `projection-inputs/base`:
+    /// parameter nor itself an alias (`projection-inputs/base`:
     /// `<Borrow<&'v mut T> as Raw>::Elem` is `T`). The semantic view keeps
     /// an impl's as written.
     pub(super) fn sig_decided(&self, sig: TyId, env: &[TraitRef]) -> bool {
@@ -234,18 +234,17 @@ impl Cx<'_> {
     /// `out` with each projection that names no type parameter or that an
     /// equality of `out` decides (`I: Int<T = J>` makes `<I as Int>::T:
     /// NonZero` assume `J: NonZero`) in a trait application normalized, as
-    /// rustc normalizes the parameter
-    /// environment (`where <Known as Family>::Of<'a>: Marker` assumes
-    /// `u32: Marker` for `type Of<'x> = u32`: rustc and the reference
-    /// accept `need::<u32>()` there, PA21 audit
+    /// rustc normalizes the parameter environment (`where <Known as
+    /// Family>::Of<'a>: Marker` assumes `u32: Marker` for `type Of<'x> =
+    /// u32`: rustc and the reference accept `need::<u32>()` there,
     /// `certified-premises/substituted-normalizable` without `impl Marker
     /// for u32`); equal results are one assumption.
     ///
-    /// A trait argument naming parameters normalizes its closed
-    /// projections too, as does an equality's (its value excepted): an
-    /// impl member's `F: FnMut(B, Self::Item) -> R` assumes `F:
-    /// FnMut<(B, usize)>` with `Output = R` for `Self::Item = usize`
-    /// (PA32: core's `IndexRange::try_rfold`; `Types::closed_projections`).
+    /// A trait argument naming parameters normalizes its closed projections
+    /// too, as does an equality's (its value excepted): an impl member's
+    /// `F: FnMut(B, Self::Item) -> R` assumes `F: FnMut<(B, usize)>` with
+    /// `Output = R` for `Self::Item = usize` (core's
+    /// `IndexRange::try_rfold`; `Types::closed_projections`).
     fn normal_assumptions(&mut self, out: Vec<TraitRef>) -> Vec<TraitRef> {
         // An equality's value keeps its written form.
         let inputs = |types: &Types, traits: &super::traits::Traits, r: &TraitRef| {
@@ -336,9 +335,9 @@ impl Cx<'_> {
             n_owners += 1;
         }
         // A family has its own contract and its owner's: an impl's
-        // definition (PA45: `type Out<T: B> = W<T>` with `struct W<T:
-        // B>`) and a trait's declaration (`type P<X> where X: Size,
-        // X::Pl: Mk`).
+        // definition (`type Out<T: B> = W<T>` with `struct W<T: B>`)
+        // and a trait's declaration (`type P<X> where X: Size, X::Pl:
+        // Mk`).
         let mut family = Vec::new();
         if let Some(f) = self.out.traits.families.get(&def) {
             let traits = &self.out.traits;
@@ -405,7 +404,7 @@ impl Cx<'_> {
     }
 
     /// `out` with the result contracts of its applications' associated
-    /// types (PA20): each declaration's trait bounds and its trait's
+    /// types: each declaration's trait bounds and its trait's
     /// where-clauses on `Self`'s projections, instantiated (rustc's
     /// item bounds and `SelfAndAssociatedTypeBounds`), two levels deep
     /// (a result's own results), closed under supertraits.
@@ -436,10 +435,9 @@ impl Cx<'_> {
         // result is not elaborated again, so no `<<<T as A<'a>>::Out as
         // A<'a>>::Out as A<'a>>::Out` is interned). That is an interning
         // rule: other modes keep the written entry's own two levels, the
-        // assumptions a depth-3 use through it needs (seventh audit
-        // `review104/depth_written`: `fn f<T: A>() where T::Out: A`
-        // naming `<<<T as A>::Out as A>::Out as A>::Out: A`, rustc and
-        // the stage before loop 103 accept).
+        // assumptions a depth-3 use through it needs (`fn f<T: A>()
+        // where T::Out: A` naming `<<<T as A>::Out as A>::Out as
+        // A>::Out: A`, rustc and the stage before accept).
         let bump = self.semantics;
         let mut seen: FxMap<TraitRef, usize> =
             out.iter().enumerate().map(|(i, &r)| (r, i)).collect();
@@ -466,7 +464,7 @@ impl Cx<'_> {
                 // A family's result bounds hold for each of its
                 // applications, never as the application's assumptions
                 // (rustc elaborates no item bounds of a generic
-                // associated type into the environment; PA21).
+                // associated type into the environment).
                 if self.family_params.contains_key(&d) || self.out.traits.families.contains_key(&d)
                 {
                     continue;
@@ -486,7 +484,7 @@ impl Cx<'_> {
                 }
             }
             // Before the trait's checks record them, its quantified ones
-            // (PA21 `result-header-result`).
+            // (`result-header-result`).
             if self.semantics
                 && self.quantifiers
                 && !self.out.traits.pred_range.contains_key(&r.def)
@@ -585,9 +583,9 @@ impl Cx<'_> {
     /// Normalizes the arguments, but for its `Self`, of each supertrait or
     /// result contract of `out` from `first` on that name a projection an
     /// equality of `out` decides: `T: S<I = u8>` with `trait S { type I;
-    /// type F: Fn(Self::I); }` assumes `T::F: Fn(u8)` (PA45; rustc
-    /// normalizes the item bounds it selects). Returns the equalities from
-    /// `first` on, if any.
+    /// type F: Fn(Self::I); }` assumes `T::F: Fn(u8)` (rustc normalizes
+    /// the item bounds it selects). Returns the equalities from `first`
+    /// on, if any.
     fn decide_results(&mut self, out: &mut [TraitRef], first: usize) -> Option<Vec<TraitRef>> {
         let equalities = self.decided(out);
         if equalities.is_empty() {
@@ -683,10 +681,10 @@ impl Cx<'_> {
     /// projection, then its value; a value that is a member of the same
     /// application comes first (`type II: It<Item = Self::Item>`). A
     /// quantified one of a trait with lifetimes has no view
-    /// ([`Cx::member_bound_views`]), nor has, in PA21's, one that decides
-    /// an argument of a supertrait ([`Cx::close_supers_deciding`]). A
-    /// family's application has none (`U::G<T>`), nor has a member of one
-    /// ([`Cx::names_family`]).
+    /// ([`Cx::member_bound_views`]), nor has, in bound checking's, one
+    /// that decides an argument of a supertrait
+    /// ([`Cx::close_supers_deciding`]). A family's application has none
+    /// (`U::G<T>`), nor has a member of one ([`Cx::names_family`]).
     pub(super) fn projection_equalities(&mut self, ty: TyId, families: &mut FxMap<TyId, bool>) {
         let TyKind::Projection {
             def, args, targs, ..
@@ -788,12 +786,11 @@ impl Cx<'_> {
     /// [`Cx::close_supers`] with each supertrait argument that is a
     /// projection one of `eqs` decides replaced by its value, the
     /// projection not interned: the reference normalizes an item bound's
-    /// elaboration, not a written bound's (PA21 `result-supertrait-
-    /// equality`: `type Output: Product<Residual = Self>` with `trait
-    /// Product: Convert<Self::Residual>` gives `<R as Family<O>>::Output:
+    /// elaboration, not a written bound's (`result-supertrait- equality`:
+    /// `type Output: Product<Residual = Self>` with `trait Product:
+    /// Convert<Self::Residual>` gives `<R as Family<O>>::Output:
     /// Convert<R>`, no `<<R as Family<O>>::Output as Product>::Residual`;
-    /// a written `T: Product<Residual = u8>` gives no `T: Convert<u8>`,
-    /// probes `/tmp/l131/B/p/s1.rs`, `s3.rs`, `s8.rs`).
+    /// a written `T: Product<Residual = u8>` gives no `T: Convert<u8>`).
     fn close_supers_deciding(&mut self, mut out: Vec<TraitRef>, eqs: &[TraitRef]) -> Vec<TraitRef> {
         if out.is_empty() {
             return out;
@@ -864,10 +861,10 @@ impl Cx<'_> {
                 };
                 if seen.insert(new, ()).is_none() {
                     // A quantified bound's supertrait is quantified over its
-                    // binder (PA21 loop 131 probe `/tmp/l131/F/p/q3.rs`:
-                    // `F: for<'a> B<(&'a u8,)>` with `trait B<A>: C<A>`
-                    // lists no instance of its `C` goal), unlike a
-                    // supertrait quantified by its own (`supertrait-bound`).
+                    // binder (bound checking: `F: for<'a> B<(&'a u8,)>` with
+                    // `trait B<A>: C<A>` lists no instance of its `C` goal),
+                    // unlike a supertrait quantified by its own
+                    // (`supertrait-bound`).
                     if let Some(&n) = self.out.traits.quantified_refs.get(&r)
                         && !super::quantified::ref_has_local(&self.out.types, &s)
                     {
@@ -930,11 +927,11 @@ impl Cx<'_> {
     /// [`Cx::use_preds`] of a function's, constructor's or variant's use,
     /// then in the semantic view each trait goal's quantified
     /// where-clause equalities on its `Self`'s associated types, which
-    /// the reference proves at the use, unlike their bounds (PA21
-    /// `result-header-result`: `f::<u16>` for `fn f<T: Family>` with
+    /// the reference proves at the use, unlike their bounds
+    /// (`result-header-result`: `f::<u16>` for `fn f<T: Family>` with
     /// `trait Family where for<'a> Self::Item: A<'a, Out = &'a u8>`
     /// proves `for<'a> <<u16 as Family>::Item as A<'a>>::Out == &'a u8`;
-    /// reference probes in student.tests/pa21/semantic).
+    /// reference probes in).
     pub fn call_preds(&mut self, def: u32) -> Vec<TraitRef> {
         let mut out = self.use_preds(def);
         if !self.semantics || !self.quantifiers {
@@ -1007,7 +1004,7 @@ impl Cx<'_> {
     /// Whether a use of item `def` proves outlives bounds its signature's
     /// types promise: those declared on an associated type of its
     /// parameters it names (`<(T,) as A<'a>>::Out` for `type Out: 'a`) or,
-    /// in PA21's view, an opaque type's.
+    /// in bound checking's view, an opaque type's.
     pub fn obliging_signature(&self, def: u32) -> bool {
         let declared = self.out.def_ty[def as usize];
         if declared == NONE {
@@ -1063,7 +1060,7 @@ impl Cx<'_> {
             // An aggregate's predicates equal in their normal form are
             // one goal (`U: B<<T as A>::Out> + B<u8>`, `nominal-run`).
             // One over a projection is proved per written predicate, its
-            // subject normalized for each (`loop103/m5`).
+            // subject normalized for each.
             let mut seen: FxMap<TraitRef, ()> = FxMap::default();
             let types = &self.out.types;
             out.retain(|&r| {
@@ -1086,7 +1083,7 @@ impl Cx<'_> {
     }
 
     /// The goals a use of a member of trait `trait_def` proves for its
-    /// trait in the semantic view (rustc's parent `predicates_of`, PA20
+    /// trait in the semantic view (rustc's parent `predicates_of`,
     /// `result-user-trait`, `diamond-supertrait`): the trait's written
     /// user-trait predicates in source order (parameter bounds,
     /// supertraits, where-clauses), then `Self: Trait`, then their

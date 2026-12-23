@@ -1,19 +1,18 @@
-//! SIMD lane limits of concrete aggregates (PA42).
+//! SIMD lane limits of concrete aggregates.
 //!
 //! A `repr(simd)` struct with a valid
 //! `#[rustc_simd_monomorphize_lane_limit = "N"]`
 //! ([`crate::lints::lanelimits`] checks the attribute) has at most `N`
 //! lanes in every instance. The reference checks the layouts of the
 //! concrete aggregate declarations once every aggregate's fields are
-//! elaborated (after every lane count check: probes
-//! `student.tests/pa42/lanelimits/o20.rs`), in definition order: a
+//! elaborated (after every lane count check), in definition order: a
 //! concrete limited struct whose lanes exceed its limit, or a concrete
 //! struct or enum that holds such an instance by value (through tuples,
 //! arrays and other instances' fields; `struct W(S<u8>)` where `S<T>([T;
-//! 9])` is limited to 8: `o17.rs`), is an error at that declaration. A
-//! generic declaration is not checked (`o16.rs`); its instances in bodies
-//! and constants are a monomorphizer's demand the course profile leaves
-//! open. Crates without a limited struct skip the pass.
+//! 9])` is limited to 8), is an error at that declaration. A generic
+//! declaration is not checked; its instances in bodies and constants are
+//! a monomorphizer's demand the course profile leaves open. Crates
+//! without a limited struct skip the pass.
 
 use super::ty::{TyId, TyKind};
 use super::{Cx, TResult};

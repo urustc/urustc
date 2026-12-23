@@ -1,4 +1,4 @@
-//! A failed trait goal's custom diagnostic (PA19): the failing trait's
+//! A failed trait goal's custom diagnostic: the failing trait's
 //! `on_unimplemented` directive ([`crate::lints::unimplemented`]) formatted
 //! with the goal's `Self` and trait arguments, rendered as rustc prints
 //! types. The lint phase already reported the attribute's problems.
@@ -17,7 +17,7 @@ use crate::tree::Forest;
 
 impl Cx<'_> {
     /// Trait `def`'s merged `on_unimplemented` directive, if it has one:
-    /// its source's, or an imported trait's (PA29).
+    /// its source's, or an imported trait's.
     fn unimplemented_directive(&self, def: u32) -> Option<Directive> {
         let imported;
         let written;
@@ -53,7 +53,7 @@ impl Cx<'_> {
     /// The `on_unimplemented` attributes trait `def` writes: whether each
     /// is the internal form, and the text of its option list.
     fn written_directives(&self, def: u32) -> Vec<(bool, String)> {
-        // A library trait (the callable traits, PA24) has no source item.
+        // A library trait (the callable traits) has no source item.
         let Some((source, attrs)) = self.item_attributes(def) else {
             return Vec::new();
         };
@@ -93,8 +93,8 @@ impl Cx<'_> {
         }
     }
 
-    /// Item `def`'s merged `#[diagnostic::NAME]` directive (PA41), if
-    /// it has one.
+    /// Item `def`'s merged `#[diagnostic::NAME]` directive, if it has
+    /// one.
     fn item_directive(&self, def: u32, name: &str) -> Option<Directive> {
         let (source, attrs) = self.item_attributes(def)?;
         unimplemented::directive_of(source.ast.attr_forest(), &source.text, &attrs, name)
@@ -132,10 +132,10 @@ impl Cx<'_> {
     /// The error of a const context's call of trait member `callee` whose
     /// `Self: const Trait` is unproven, when the non-const impl that
     /// would apply has a `#[diagnostic::on_const]` directive and the
-    /// crate requests `diagnostic_on_const` (PA41
-    /// `diagnostic-directives/const-custom-failure`; without the feature
-    /// the reference ignores it, probe `/tmp/pa41/rc/d3.rs`): its
-    /// message with `{Self}` the impl's type, label and notes.
+    /// crate requests `diagnostic_on_const`
+    /// (`diagnostic-directives/const-custom-failure`; without the feature
+    /// the reference ignores it): its message with `{Self}` the impl's
+    /// type, label and notes.
     pub(super) fn on_const_message(&self, owner: u32, callee: TyId) -> Option<&'static str> {
         let (self_ty, imp) = super::constcall::nonconst_impl(self.k, &self.out, owner, callee)?;
         let self_def = self.out.traits.impls[imp as usize].self_def;
@@ -156,8 +156,8 @@ impl Cx<'_> {
     }
 
     /// Records each aggregate's `#[diagnostic::on_move]` directive when
-    /// the crate requests `diagnostic_on_move` (PA41
-    /// `diagnostic-directives/move-custom-failure`): the ownership
+    /// the crate requests `diagnostic_on_move`
+    /// (`diagnostic-directives/move-custom-failure`): the ownership
     /// checks report a moved local's read with it.
     pub(super) fn collect_on_move(&mut self) {
         if !self.features.any(Feature::DiagnosticOnMove) {
@@ -183,7 +183,7 @@ impl Body<'_, '_> {
     /// declares them (one diagnostic, so its text is built once).
     pub(super) fn unproved(&mut self, node: NodeId, def: u32, targs: &[T]) -> TypeError {
         // A source core's `sized` goal is the argument sizedness check,
-        // whatever its trait declares (the reference's; PA31
+        // whatever its trait declares (the reference's;
         // `derived-sizing/reject-slice`).
         if self.cx.out.traits.lang_of(def) == Some(super::traits::Lang::Sized) {
             return self.error(node, super::assume::ARGUMENT_SIZED);
@@ -215,7 +215,7 @@ impl Body<'_, '_> {
             false => crate::lints::attrs::trait_params(k, def),
         };
         // A pinned trait's `{This}` is its name, as rustc's trimmed path
-        // prints it (PA33 `box-not-display.rs`: "`NotDisplay` doesn't
+        // prints it (`box-not-display.rs`: "`NotDisplay` doesn't
         // implement `Display`").
         let this = directive
             .rustc

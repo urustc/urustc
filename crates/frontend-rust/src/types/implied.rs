@@ -1,5 +1,6 @@
-//! The semantic view's elaborated predicate records (PA19 supertraits,
-//! PA20 associated equalities and where-clauses on associated types).
+//! The semantic view's elaborated predicate records (supertraits,
+//! projection associated equalities and where-clauses on associated
+//! types).
 //!
 //! Elaborating `X: Tr` adds, in `Tr`'s source order, its supertraits
 //! (user, built-in and the equalities their bounds write) and its
@@ -90,9 +91,8 @@ pub struct AssocWheres {
 /// implications (depth first), a trait predicate's types and a built-in
 /// bound's subject, then the equalities. The reference instantiates it
 /// only when it holds an equality or a built-in bound on a projection
-/// (`header-projections/inherited-lifetime`: `<Self as B<'1>>::Out`
-/// for `where Self::Out: Copy`; nothing for `where Self::Out: Need`
-/// alone, `loop103/s12`).
+/// (`header-projections/inherited-lifetime`: `<Self as B<'1>>::Out` for
+/// `where Self::Out: Copy`; nothing for `where Self::Out: Need` alone).
 #[derive(Default)]
 pub struct ProbeEnv {
     pub types: Vec<TyId>,
@@ -384,7 +384,7 @@ impl Cx<'_> {
     /// (an equality after its bound), then its built-in bounds, and the
     /// where-clauses on `Self` and its associated types in source order.
     fn implied_children(&mut self, r: TraitRef) -> Vec<Child> {
-        // A callable trait's (the generic view's rows, PA21): `Fn: FnMut:
+        // A callable trait's (the generic view's rows): `Fn: FnMut:
         // FnOnce`, and `FnOnce::Output: Sized`.
         if let (Some(kind), Some(records)) =
             (self.k.callable_kind(r.def), self.out.semantic.fn_records)
@@ -403,7 +403,7 @@ impl Cx<'_> {
                 targs,
             })];
         }
-        // A builtin auto trait implies nothing (PA23).
+        // A builtin auto trait implies nothing.
         if self.builtin_auto(r.def).is_some() {
             return Vec::new();
         }
@@ -668,10 +668,10 @@ impl Cx<'_> {
     /// The semantic view elaborates a trait's, trait impl's or function's
     /// predicates while declaring its header: the reference lowers them
     /// and interns the projections their associated where-clauses imply
-    /// then, before any later signature (PA20 `header-recursive`,
-    /// `header-nested-*`, `recursive-header-equality`). The
-    /// records themselves are collected later ([`Cx::elaborate`] again,
-    /// over the same types); a bound that does not lower is the checks'.
+    /// then, before any later signature (`header-recursive`,
+    /// `header-nested-*`, `recursive-header-equality`). The records
+    /// themselves are collected later ([`Cx::elaborate`] again, over the
+    /// same types); a bound that does not lower is the checks'.
     pub(super) fn header_elaboration(&mut self, owner: u32, lifetimes: &[(u32, u32)]) {
         let (file, _, item) = self.item_of(owner);
         let self_trait = self
@@ -738,8 +738,8 @@ impl Cx<'_> {
             }
             let bound_nodes: Vec<u32> = self.k.files[file as usize].ast.list(bounds).to_vec();
             // A trait's quantified where-clause interns its types with its
-            // header, canonically (PA21 `result-header-result`: `where
-            // for<'a> Self::Item: A<'a, Out = &'a u8>` interns `<Self as
+            // header, canonically (`result-header-result`: `where for<'a>
+            // Self::Item: A<'a, Out = &'a u8>` interns `<Self as
             // Family>::Item`, `&'^0 u8`, then its projection, before the
             // associated type declarations).
             if has_binder {
@@ -841,8 +841,8 @@ impl Cx<'_> {
             self.assoc_wheres.listed.insert(owner, listed.into());
         }
         // A trait's implied predicates on other subjects are its probes'
-        // too (`loop122/nest_f2`: `<<Self as A<'1>>::Out as B<'1>>::Out`
-        // for `where Self::Out: B<'a>` with `B`'s `where Self::Out: 'b`).
+        // too (`<<Self as A<'1>>::Out as B<'1>>::Out` for `where
+        // Self::Out: B<'a>` with `B`'s `where Self::Out: 'b`).
         if let Some(term) = self_trait.filter(|_| self.semantics) {
             let mut implied: Vec<TyId> = Vec::new();
             for p in preds[written..].iter().filter(|p| p.subject != term) {
@@ -946,11 +946,11 @@ impl Cx<'_> {
         }
     }
 
-    /// Trait `def`'s supertrait applications and equalities in written
-    /// order: the recorded ones once its checks ran, before that (a
+    /// Trait `def`'s supertrait applications and equalities in written order:
+    /// the recorded ones once its checks ran, before that (a
     /// [`Cx::header_supertraits`] in either view: the header lowering's until
-    /// the trait's checks record them (PA20's inherited equality
-    /// conflicts, [`Cx::check_equality_conflicts`], precede them).
+    /// the trait's checks record them (the inherited equality conflicts,
+    /// [`Cx::check_equality_conflicts`], precede them).
     pub(super) fn header_supertraits(&mut self, def: u32) -> Vec<TraitRef> {
         let recorded: Vec<TraitRef> = self.out.traits.supers_of(def).map(|p| p.tref).collect();
         if !recorded.is_empty()
@@ -1068,7 +1068,7 @@ impl Cx<'_> {
         let Some(&at) = self.out.traits.of_def.get(&def) else {
             return Vec::new();
         };
-        // A builtin auto trait (PA23) or a library trait has no source.
+        // A builtin auto trait or a library trait has no source.
         if !self.source_trait(at) {
             return Vec::new();
         }
@@ -1107,7 +1107,7 @@ impl Cx<'_> {
             .supers
             .insert(def, Rc::new(SuperEqs::default()));
         let mut out = SuperEqs::default();
-        // A builtin auto trait (PA23) or a library trait has no source
+        // A builtin auto trait or a library trait has no source
         // supertraits.
         if let Some(&at) = self.out.traits.of_def.get(&def)
             && self.source_trait(at)
@@ -1157,9 +1157,9 @@ impl Cx<'_> {
                     continue;
                 };
                 // A quantified supertrait bound's types intern canonically
-                // with the header (PA21 `result-inherited-result`: `trait
-                // Mid: for<'a> A<'a, Out = &'a u8>` interns `&'^0 u8`,
-                // then `<Self as A<'^0>>::Out`).
+                // with the header (`result-inherited-result`: `trait Mid:
+                // for<'a> A<'a, Out = &'a u8>` interns `&'^0 u8`, then
+                // `<Self as A<'^0>>::Out`).
                 if has_binder {
                     if self.semantics
                         && self.quantifiers
@@ -1210,8 +1210,8 @@ impl Cx<'_> {
     /// A quantified supertrait bound's applications in their environment
     /// form, as the trait's checks record them: the bound, then each of
     /// its equalities, each quantified over the bound's binder `own`
-    /// (PA21 `result-inherited-result`: `trait Mid: for<'a> A<'a, Out =
-    /// &'a u8>` gives `<T as Family>::Item: Mid` its `for<'a>` result
+    /// (`result-inherited-result`: `trait Mid: for<'a> A<'a, Out = &'a
+    /// u8>` gives `<T as Family>::Item: Mid` its `for<'a>` result
     /// equality before `Mid`'s checks run).
     fn quantified_super_children(
         &mut self,
@@ -1268,16 +1268,16 @@ impl Cx<'_> {
     /// Trait `def`'s quantified where-clauses on associated types of its
     /// `Self` in their environment form, as its checks record them (each
     /// bound, then its equalities, with the bound's node), before they
-    /// run (PA21 `result-header-result`: `where for<'a> Self::Item: A<'a,
-    /// Out = &'a u8>` normalizes `<<T as Family>::Item as A<'x>>::Out`
-    /// in a signature naming `T: Family`). Memoized; empty outside the
+    /// run (`result-header-result`: `where for<'a> Self::Item: A<'a, Out
+    /// = &'a u8>` normalizes `<<T as Family>::Item as A<'x>>::Out` in a
+    /// signature naming `T: Family`). Memoized; empty outside the
     /// semantic view.
     pub(super) fn quantified_assoc_refs(&mut self, def: u32) -> Rc<[(u32, TraitRef)]> {
         if let Some(found) = self.assoc_wheres.quantified.get(&def) {
             return found.clone();
         }
         let mut out: Vec<(u32, TraitRef)> = Vec::new();
-        // A builtin auto trait (no source) has none (PA23).
+        // A builtin auto trait (no source) has none.
         let sourced = |at: &&u32| self.source_trait(**at);
         if let Some(&at) = self
             .out
@@ -1418,14 +1418,13 @@ impl Cx<'_> {
 }
 
 impl Cx<'_> {
-    /// The semantic view's subjects of a proven hidden bound `X: B`
-    /// (an impl check's instantiated item bound or trait where-clause):
-    /// `B`'s associated types with a built-in bound (`type Out: Copy`,
-    /// `where Self::Out: Copy`) over `X`, whose bound the reference
-    /// checks there (PA20 `member-nested-copy`, `header-recursive-copy`;
-    /// a user-trait bound's subject is not, `header-recursive`).
-    /// Whether trait `trait_def` has subjects [`Cx::intern_bound_subjects`]
-    /// interns.
+    /// The semantic view's subjects of a proven hidden bound `X: B` (an
+    /// impl check's instantiated item bound or trait where-clause): `B`'s
+    /// associated types with a built-in bound (`type Out: Copy`, `where
+    /// Self::Out: Copy`) over `X`, whose bound the reference checks there
+    /// (`member-nested-copy`, `header-recursive-copy`; a user-trait bound's
+    /// subject is not, `header-recursive`). Whether trait `trait_def` has
+    /// subjects [`Cx::intern_bound_subjects`] interns.
     pub(super) fn has_bound_subjects(&mut self, trait_def: u32) -> bool {
         let Some(&t) = self.out.traits.of_def.get(&trait_def) else {
             return false;

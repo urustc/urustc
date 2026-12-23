@@ -1,4 +1,4 @@
-//! Module and naked assembly (PA42). A `global_asm!` block, a module
+//! Module and naked assembly. A `global_asm!` block, a module
 //! constant's initializer ([`crate::expand`]'s `asmargs`), is never
 //! evaluated: it lowers once to its `assembly` definition and an
 //! `assembly_global @asmN(ARGS)` line after the functions. A naked

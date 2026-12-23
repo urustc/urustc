@@ -1,8 +1,8 @@
 //! The syntax of an expanded crate that needs a feature of that crate:
-//! `#[bench]` and `#[test_case]` (PA10), and the tuple and record patterns
-//! of a type-qualified path, `<E>::V(x)` (PA13). Expansion keeps the few
-//! attributes and the parser the patterns ([`Ast::qualified_patterns`]), so
-//! a crate without either costs nothing.
+//! `#[bench]` and `#[test_case]`, and the tuple and record patterns of a
+//! type-qualified path, `<E>::V(x)`. Expansion keeps the few attributes and
+//! the parser the patterns ([`Ast::qualified_patterns`]), so a crate
+//! without either costs nothing.
 
 use super::attrs::GATED_MACROS;
 use super::{ExpandError, Session, State};

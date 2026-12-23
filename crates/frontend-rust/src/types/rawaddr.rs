@@ -1,5 +1,4 @@
-//! Raw address operators (PA22): `&raw const place` and `&raw mut
-//! place`.
+//! Raw address operators: `&raw const place` and `&raw mut place`.
 //!
 //! The operand is a place expression (rustc's `check_named_place_expr`):
 //! a local, parameter or static path, a dereference, or a field or index
@@ -11,14 +10,14 @@
 //! metadata. Groups are transparent. The pointer is a local shape even
 //! for a canonical place type, interned when the body's node types are
 //! written: the reference numbers a body's types in that writeback order
-//! (PA28 `read_volatile(&raw const x); &raw mut x` gives the function
-//! item its id before `*mut u32`).
+//! (`read_volatile(&raw const x); &raw mut x` gives the function item
+//! its id before `*mut u32`).
 //!
 //! A dereference that is the operand itself (`&raw const *p`, `&raw mut
 //! (*p)`) forms the pointer without reading through `p`: it needs no
 //! unsafe context, though `p`'s own expression is checked as usual
 //! (rustc's THIR `check_unsafety`). Other raw dereferences under the
-//! operand (`&raw const (*p).a`) still need one (PA27).
+//! operand (`&raw const (*p).a`) still need one.
 //!
 //! `&raw mut *p` of a `*const` pointer strengthens it: an error here,
 //! before the body's later expressions are typed (the reference's

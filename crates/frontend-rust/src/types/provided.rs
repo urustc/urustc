@@ -1,9 +1,9 @@
 //! A `provided-contracts-v1` client's uses of its provider's traits
-//! (PA29 `provided-profile`). The reference elaborates such a trait's
+//! (`provided-profile`). The reference elaborates such a trait's
 //! callables only through trait-qualified paths, resolving their
 //! implementation after typing: the first body whose callable no
-//! implementation meets is reported at its root once every body is
-//! typed (a typing error anywhere comes first, the constant checks and
+//! implementation meets is reported at its root once every body is typed
+//! (a typing error anywhere comes first, the constant checks and
 //! ownership after). A language or diagnostic item trait's callable is
 //! refused there outright. Before any body is typed, the client's own
 //! nominal types, its traits' associated types and its functions' bounds

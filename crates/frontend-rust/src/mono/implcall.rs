@@ -1,4 +1,4 @@
-//! Calls of a value whose type has its own callable impl (PA32): core's
+//! Calls of a value whose type has its own callable impl: core's
 //! `array::try_map` passes `&mut Drain` to `try_from_fn` as its
 //! generator, whose call is `const impl FnMut<(usize,)> for &mut
 //! Drain<..>`'s `call_mut`.

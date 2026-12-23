@@ -6,11 +6,11 @@
 //! the suffix, then the `u128` magnitude. For a decimal float, the exponent
 //! digits come before the suffix.
 //!
-//! PA1 lexes `0o1.0` and `0o1e2` as float tokens, as rustc does. Both are
-//! reserved forms in the Reference. A non-decimal digit run followed by `.`
-//! is reported as a non-decimal float. A non-decimal digit run followed by
-//! an exponent is decoded as an integer whose suffix starts at the `e`, so
-//! `0o1e2` reports an invalid integer suffix, as the course fixture
+//! The lexer lexes `0o1.0` and `0o1e2` as float tokens, as rustc does. Both
+//! are reserved forms in the Reference. A non-decimal digit run followed by
+//! `.` is reported as a non-decimal float. A non-decimal digit run followed
+//! by an exponent is decoded as an integer whose suffix starts at the `e`,
+//! so `0o1e2` reports an invalid integer suffix, as the course fixture
 //! `reserved-octal-exponent` requires.
 
 use super::{FloatLit, FloatTy, IntLit, IntTy, Literal, LiteralErrorKind as E};
@@ -37,7 +37,8 @@ fn non_decimal(spelling: &str, radix: u32) -> Result<Literal<'_>, E> {
             || if radix == 16 {
                 b.is_ascii_hexdigit()
             } else {
-                // PA1 lexes every decimal digit into binary and octal runs.
+                // The lexer lexes every decimal digit into binary and octal
+                // runs.
                 b.is_ascii_digit()
             }
     };

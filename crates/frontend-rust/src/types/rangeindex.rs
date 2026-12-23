@@ -1,8 +1,8 @@
-//! Range indexes of arrays and slices (PA26): `a[r]` for a `Range<usize>`
-//! `r` is the place `*index(&a, r)` of rustc's `Index<Range<usize>>` for
-//! `[T]` (`index_mut(&mut a, r)` where it is used mutably), so the base
-//! is borrowed before the index is evaluated and no constant context
-//! allows it.
+//! Range indexes of arrays and slices: `a[r]` for a `Range<usize>` `r` is
+//! the place `*index(&a, r)` of rustc's `Index<Range<usize>>` for `[T]`
+//! (`index_mut(&mut a, r)` where it is used mutably), so the base is
+//! borrowed before the index is evaluated and no constant context allows
+//! it.
 //!
 //! The implementation is the compiler's own: the call's facts are an
 //! overloaded index's, but the callee is the function type `for<'a>

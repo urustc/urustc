@@ -1,13 +1,13 @@
-//! Callable conventions (PA30): the ABI a signature selects.
+//! Callable conventions: the ABI a signature selects.
 
-/// A signature's calling convention (PA30): Rust's, or one of the C
-/// family, each also with a variadic tail after its fixed parameters
-/// (only a foreign declaration or a pointer type has one). `"C-unwind"`
-/// (PA32), `"sysv64"`, `"system"` and `"cdecl"` and their unwinding forms
-/// are distinct type identities that lower as C's on x86-64 Linux: panics
-/// abort. `"win64"` and `"efiapi"` are types as well, whose functions the
-/// backend has no convention for ([`Conv::is_foreign_to_target`]). The
-/// discriminant is the metadata byte.
+/// A signature's calling convention: Rust's, or one of the C family, each
+/// also with a variadic tail after its fixed parameters (only a foreign
+/// declaration or a pointer type has one). `"C-unwind"`, `"sysv64"`,
+/// `"system"` and `"cdecl"` and their unwinding forms are distinct type
+/// identities that lower as C's on x86-64 Linux: panics abort. `"win64"`
+/// and `"efiapi"` are types as well, whose functions the backend has no
+/// convention for ([`Conv::is_foreign_to_target`]). The discriminant is
+/// the metadata byte.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Conv {
     #[default]
@@ -20,7 +20,7 @@ pub enum Conv {
     Sysv64Variadic,
     Sysv64Unwind,
     Sysv64UnwindVariadic,
-    /// `extern "rust-call"` (PA41): a source core's callable members and
+    /// `extern "rust-call"`: a source core's callable members and
     /// pointers, lowered as Rust's; its own type identity.
     RustCall,
     System,
@@ -88,7 +88,7 @@ impl Conv {
     }
 
     /// Whether an unwind may cross this C-family convention (rustc's
-    /// `fn_can_unwind` over `C { unwind }`, PA40).
+    /// `fn_can_unwind` over `C { unwind }`).
     pub fn unwinds(self) -> bool {
         matches!(
             self,

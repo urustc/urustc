@@ -1,16 +1,16 @@
-//! Region identities (PA18): the canonical region types that select
-//! function instances, destructor instances and glue recipes.
+//! Region identities: the canonical region types that select function
+//! instances, destructor instances and glue recipes.
 //!
-//! PA9's types are region-insensitive, so a value's regions come from the
-//! region type PA15 recorded for it ([`super::facts`]): a binding's type,
-//! or the value its expression node evaluated. A graph region that a
-//! requirement path makes outlive `'static` is `'static`; any other is the
-//! token of its graph number. Two values of a body share an identity
-//! exactly when PA15 gave them the same region variables, or both
-//! `'static`; two uses when their regions are equal (one strongly
-//! connected component of requirements). The token names no body: uses of
-//! two bodies whose regions have equal numbers are one identity, as in
-//! the reference.
+//! Type checking's types are region-insensitive, so a value's regions come
+//! from the region type the region check recorded for it
+//! ([`super::facts`]): a binding's type, or the value its expression node
+//! evaluated. A graph region that a requirement path makes outlive
+//! `'static` is `'static`; any other is the token of its graph number. Two
+//! values of a body share an identity exactly when the region check gave
+//! them the same region variables, or both `'static`; two uses when their
+//! regions are equal (one strongly connected component of requirements).
+//! The token names no body: uses of two bodies whose regions have equal
+//! numbers are one identity, as in the reference.
 
 use super::facts::{BodyFacts, BodyView, EMPTY_ARENAS, FactsArenas, Retained};
 use super::rty::{self, RTy, RTypes, Src};
@@ -61,7 +61,7 @@ impl Retained {
 
     /// [`Self::idents`] without the bodies' facts: identities are erased
     /// types, interned in the facts' table so recipes the drop plan keyed
-    /// by them stay valid (a source crate's instances, PA32).
+    /// by them stay valid (a source crate's instances).
     pub fn erased_idents<'a>(&'a mut self, canon: &'a mut Canon) -> Idents<'a> {
         Idents {
             rt: &mut self.rt,
@@ -102,13 +102,12 @@ impl<'a> Idents<'a> {
     /// `args`) whose inherited type arguments name a region, or whose
     /// environment regions are not all the first region of the use's
     /// arguments up to them: the reference keys such a closure's
-    /// instance under that use apart from a call adapter's demand of it
-    /// (PA24). A first region is read through references, tuples, arrays
-    /// and aggregates' own lifetime arguments, not through their type
+    /// instance under that use apart from a call adapter's demand of it.
+    /// A first region is read through references, tuples, arrays and
+    /// aggregates' own lifetime arguments, not through their type
     /// arguments, and not through the references to the closure itself
-    /// (probes `/tmp/l141/gap`, `/tmp/l142/g3`, `/tmp/l142/g4`:
-    /// `drive<R, F>` with `R = &'r T` before a closure capturing
-    /// `x: &'a T`; a closure capturing two borrows; a closure of
+    /// (`drive<R, F>` with `R = &'r T` before a closure capturing `x:
+    /// &'a T`; a closure capturing two borrows; a closure of
     /// `take::<&u32>`).
     pub fn split_closures(&mut self, at: u32, ty: RTy, args: List) -> Vec<u32> {
         let mut out = Vec::new();
@@ -189,8 +188,9 @@ impl<'a> Idents<'a> {
             *statics = classes(facts);
         }
         let class = &*statics;
-        // A function item's arguments name closures as PA9 does, without
-        // their environments' regions (an instance's identity).
+        // A function item's arguments name closures as type checking
+        // does, without their environments' regions (an instance's
+        // identity).
         let mut item = ty;
         while let TyKind::Reference { referent, .. } = self.rt.kind(item) {
             item = referent;
@@ -229,8 +229,8 @@ impl<'a> Idents<'a> {
         (ty != NONE).then(|| self.canonical(at, ty))
     }
 
-    /// PA9 type `ty` with its free regions `'static`: the identity of a
-    /// value without facts.
+    /// Type checking type `ty` with its free regions `'static`: the
+    /// identity of a value without facts.
     pub fn erased(&mut self, typed: &Typed, ty: TyId) -> RTy {
         if let Some(&done) = self.rt.erased_of.get(&ty) {
             return done;
@@ -247,8 +247,8 @@ impl<'a> Idents<'a> {
         out
     }
 
-    /// PA9 type `ty` with its regions as written (item parameters stay
-    /// bound): an aggregate declaration's field.
+    /// Type checking type `ty` with its regions as written (item
+    /// parameters stay bound): an aggregate declaration's field.
     pub fn declared(&mut self, typed: &Typed, ty: TyId) -> RTy {
         self.rt.strip = true;
         let out = self.rt.import(&typed.types, ty, &mut |r, _| r);
@@ -350,17 +350,15 @@ const UNIVERSAL_TOKENS: u32 = 1 << 29;
 
 /// Per graph region of `facts`, its canonical class: `'static` when a
 /// requirement path makes it outlive `'static`; else universal `i` (the
-/// smallest) when it is equal to one (in its strongly connected
-/// component of requirements); else, flagged, its local component's
-/// token. A use's identity takes the component's ([`Idents::canonical_use`]),
-/// as the reference's: `id(&mut x)` twice is one instance of
-/// `fn id<T>(_: &mut T)` (`T` is `x`'s type, equal to it under `&mut`),
-/// `id(x)` twice for `fn id<T>(_: T)` two (each `T` only outlived by
-/// `x`'s region; probes `/tmp/l142/op/e*.rs`,
-/// `method-path-callables/opaque-iterator-receiver`). A value's keeps the
-/// region's own token: `let w = mk(&mut x)` numbers the call result's
-/// glue apart from `w`'s though their regions are equal (probe
-/// `/tmp/l142/id/p1.rs`, pa21 `hidden-projected-field`).
+/// smallest) when it is equal to one (in its strongly connected component of
+/// requirements); else, flagged, its local component's token. A use's
+/// identity takes the component's ([`Idents::canonical_use`]), as the
+/// reference's: `id(&mut x)` twice is one instance of `fn id<T>(_: &mut T)`
+/// (`T` is `x`'s type, equal to it under `&mut`), `id(x)` twice for `fn
+/// id<T>(_: T)` two (each `T` only outlived by `x`'s region). A value's keeps
+/// the region's own token: `let w = mk(&mut x)` numbers the call result's
+/// glue apart from `w`'s though their regions are equal (pa21
+/// `hidden-projected-field`).
 pub fn classes(facts: BodyView<'_>) -> Vec<u32> {
     let reach = outlives_static(facts);
     let count = facts.count();

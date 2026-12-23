@@ -1,6 +1,6 @@
-//! A `let`'s local type well formed at its site before its initializer
-//! (PA21): the pairs the quantified predicates of the aggregates the
-//! local's type names require of their own regions
+//! A `let`'s local type well formed at its site before its initializer:
+//! the pairs the quantified predicates of the aggregates the local's type
+//! names require of their own regions
 //! ([`crate::types::Typed::local_needs`]), each own region a placeholder
 //! of one instantiation, each existential (an impl's private lifetime) a
 //! variable of its universe, as a use's ([`Walk::use_needs`]), each body

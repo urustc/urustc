@@ -53,9 +53,9 @@ pub struct Configurer<'a> {
     /// The attribute items of the `cfg_attr`s being expanded, innermost
     /// last.
     pending: Vec<AttrItem>,
-    /// The token-tree view (PA3) reports an empty `cfg()` or a missing
-    /// path segment at the next token, as the reference's does; configuring
-    /// a crate reports it at the attribute's end.
+    /// The token-tree view reports an empty `cfg()` or a missing path
+    /// segment at the next token, as the reference's does; configuring a
+    /// crate reports it at the attribute's end.
     empty_at_next: bool,
 }
 
@@ -70,7 +70,7 @@ impl<'a> Configurer<'a> {
         }
     }
 
-    /// The token-tree view's configurer (PA3).
+    /// The token-tree view's configurer.
     pub fn for_token_trees(self) -> Self {
         Configurer {
             empty_at_next: true,
@@ -79,7 +79,7 @@ impl<'a> Configurer<'a> {
     }
 
     /// A configurer whose predicates consume opaque fragments and enforce
-    /// the atomic feature gate (PA8).
+    /// the atomic feature gate.
     pub fn with_ext(forest: &'a Forest, src: &'a str, config: &'a Config, ext: Ext<'a>) -> Self {
         Configurer {
             predicates: Evaluator::new(forest, src, config).with_ext(ext),
@@ -94,8 +94,7 @@ impl<'a> Configurer<'a> {
         self.expand(attr, None, 1, false, out)
     }
 
-    /// The options this configurer's predicates demand, from here on
-    /// (PA46).
+    /// The options this configurer's predicates demand, from here on.
     pub fn demanding(mut self) -> Self {
         self.predicates = self.predicates.demanding(true);
         self
@@ -109,7 +108,7 @@ impl<'a> Configurer<'a> {
             .unwrap_or_default()
     }
 
-    /// Applies a source attribute of a syntax owner (PA5): like
+    /// Applies a source attribute of a syntax owner: like
     /// [`Configurer::apply`], except that the first false cfg fact ends
     /// the expansion, so the attributes a selected `cfg_attr` produces
     /// after it are neither evaluated nor recorded. A disabled owner

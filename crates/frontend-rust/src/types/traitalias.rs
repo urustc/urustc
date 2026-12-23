@@ -1,17 +1,16 @@
-//! Trait aliases (`#![feature(trait_alias)]`, PA21 `assoc-bounds/
-//! alias`): `trait BC = B + C;` is a trait without members whose bounds
-//! (and `where Self: ..` clauses) are its supertraits. A bound naming it
+//! Trait aliases (`#![feature(trait_alias)]`, `assoc-bounds/alias`):
+//! `trait BC = B + C;` is a trait without members whose bounds (and
+//! `where Self: ..` clauses) are its supertraits. A bound naming it
 //! assumes it, so its supertraits elaborate as any trait's; a goal
 //! naming it holds where each of its bounds holds for the goal's `Self`
 //! (rustc expands the alias at its uses), in a body's solver and in a
 //! declaration's proofs. Nothing implements an alias.
 //!
-//! The reference's profile (probes `/tmp/l131/A/probes/al*.rs`, `g.rs`
-//! variants): an alias with no parameters whose bounds are trait paths
-//! (arguments, associated equalities, `Copy`, `Sized`); a lifetime
-//! bound, a `for<..>` bound, an alias bound or a parameter is "trait alias
-//! contract expansion is not implemented for all consumers and export"
-//! at the item.
+//! The reference's profile (variants): an alias with no parameters whose
+//! bounds are trait paths (arguments, associated equalities, `Copy`,
+//! `Sized`); a lifetime bound, a `for<..>` bound, an alias bound or a
+//! parameter is "trait alias contract expansion is not implemented for all
+//! consumers and export" at the item.
 
 use super::infer::T;
 use super::solve::Outcome;

@@ -1,4 +1,4 @@
-//! Callable opaque results (PA24): `-> impl Fn(A) -> R`.
+//! Callable opaque results: `-> impl Fn(A) -> R`.
 //!
 //! A callable bound of an opaque declaration lowers as a function's does
 //! ([`super::callable`]): its parenthesized arguments are a function
@@ -327,10 +327,9 @@ impl Body<'_, '_> {
     /// for another trait). rustc's alias-bound candidates: core's
     /// `try_fold(init, NeverShortCircuit::wrap_mut_2(f))` meets `F:
     /// FnMut(B, usize) -> R` through `impl FnMut(A, B) -> Self` once `f`
-    /// completed its arguments (PA32); an `impl FnMut(A) -> u8` meets no
+    /// completed its arguments; an `impl FnMut(A) -> u8` meets no
     /// `FnOnce<(B, u32)>` (the reference's "unambiguous validated
-    /// implementation" at the call, `loop177/opaquecall/oc_n*`). `None`
-    /// for another `Self`.
+    /// implementation" at the call). `None` for another `Self`.
     pub(super) fn opaque_projection_candidate(
         &mut self,
         p: &super::infer::Projection,
@@ -390,12 +389,12 @@ impl Body<'_, '_> {
         if library.is_some() {
             return library;
         }
-        // A source core's callable bound (PA32): its inputs' tuple, then
-        // the `Output` its equality gives, as a parameter's bound
-        // expects ([`Body::source_callable_sig`]; core `flatten_one`'s
-        // `move |acc, inner| match inner.into_iter().next() { .. }` as
-        // `impl FnMut(Acc, I) -> Acc`). One over a binder's regions
-        // expects nothing.
+        // A source core's callable bound: its inputs' tuple, then the
+        // `Output` its equality gives, as a parameter's bound expects
+        // ([`Body::source_callable_sig`]; core `flatten_one`'s `move
+        // |acc, inner| match inner.into_iter().next() { .. }` as `impl
+        // FnMut(Acc, I) -> Acc`). One over a binder's regions expects
+        // nothing.
         let types = &self.cx.out.types;
         let inputs = refs.iter().find_map(|r| match types.list(r.targs) {
             &[_, inputs] if source(r.def).is_some() => Some(inputs),

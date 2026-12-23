@@ -1,5 +1,5 @@
-//! The vtables of a crate compiled apart (PA46): one for each concrete
-//! type and trait application, in the fixed form [`crate::mono::views`]
+//! The vtables of a crate compiled apart: one for each concrete type
+//! and trait application, in the fixed form [`crate::mono::views`]
 //! describes, so that every crate reads a table alike.
 
 use super::object::HEADER;

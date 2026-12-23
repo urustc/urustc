@@ -1,6 +1,6 @@
-//! Conformance of a trait impl's methods to its trait's (PA19), after
-//! the shape checks of [`Cx::check_conformance`] (receiver presence,
-//! own parameter arity, parameter count), in rustc's order:
+//! Conformance of a trait impl's methods to its trait's, after the
+//! shape checks of [`Cx::check_conformance`] (receiver presence, own
+//! parameter arity, parameter count), in rustc's order:
 //!
 //! - own type and const parameters agree in kind and const value type;
 //! - both declare as many early-bound lifetimes of their own;
@@ -13,7 +13,7 @@
 //!   method's (substituted), or from impls.
 //!
 //! Lifetime contracts are recorded here ([`MethodContract`]) and checked
-//! by PA15 ([`crate::regions`]). Scratch types roll back.
+//! by the region check ([`crate::regions`]). Scratch types roll back.
 
 use super::adt::{CLONE, COPY};
 use super::declregions::RNode;
@@ -131,8 +131,8 @@ impl Cx<'_> {
             self.out.types.rollback(mark);
         }
         // A rigid projection's arguments are equal types: their pointer
-        // binders bind the same positions, and as many (PA21
-        // `method-nested-capture`; the reference names either the
+        // binders bind the same positions, and as many
+        // (`method-nested-capture`; the reference names either the
         // identity's).
         if binders.is_some() {
             return Err(self.error(file, node, super::body::BINDER_IDENTITY));
@@ -156,8 +156,8 @@ impl Cx<'_> {
     /// Whether an implementation normalizes a projection of the two
     /// methods' signatures as they are written, or one over a late bound
     /// lifetime of the trait's under the impl's application: their
-    /// difference is then a mismatch of the types (PA21
-    /// `method-arguments/wrong`), where a projection substitution alone
+    /// difference is then a mismatch of the types
+    /// (`method-arguments/wrong`), where a projection substitution alone
     /// decides, or a family's, leaves the signature's own.
     fn implementation_normalizes(&mut self, declared: u32, own: u32, tref: TraitRef) -> bool {
         let mark = self.out.types.mark();
@@ -302,7 +302,7 @@ impl Cx<'_> {
             },
         );
         // The trait's projections under the impl's application are the
-        // impl's definitions (PA20).
+        // impl's definitions.
         let imp = self.out.traits.impl_member.get(&own).copied();
         let theirs = self.normalize_in(theirs, imp);
         let mine = match self.out.types.has_projections(mine) {
@@ -317,7 +317,7 @@ impl Cx<'_> {
             None => (theirs, mine),
         };
         // A trait result is whatever the impl method's result has in its
-        // place (PA21).
+        // place.
         let ids = self.trait_results(declared);
         let theirs = match ids.is_empty() {
             true => theirs,
@@ -353,7 +353,7 @@ impl Cx<'_> {
                 return Err(self.error(file, node, broken));
             }
             // An auto trait bound met through an implementation's hidden
-            // type not yet known (PA23): checked again after the bodies.
+            // type not yet known: checked again after the bodies.
             if self.leaks.found.len() > waits {
                 self.leaks.found.truncate(waits);
                 self.leaks.results.push((at, declared, own));
@@ -383,7 +383,7 @@ impl Cx<'_> {
                 );
                 // The reference's types view lists none of the
                 // contract's own types, but where something else
-                // interns them (PA41 probe `/tmp/pa41/lr/provider-l`).
+                // interns them.
                 if self.types_view {
                     for ty in from..self.out.types.len() as TyId {
                         // (Its liberated signature is listed.)
@@ -524,13 +524,13 @@ impl Cx<'_> {
         let params: Vec<TyId> = theirs.iter().map(|&t| self.out.types.subst(t, s)).collect();
         let result = self.out.types.subst(their_result, s);
         // The trait's family applications under the impl's application are
-        // the impl's definitions (PA21 `method-swapped-lifetimes`: `for<'a,
-        // 'b> fn(&'a u8, &'b u8) -> Self::Out<'a, 'b>`), and so are its
-        // other projections (`type Item = &'static u8` with `fn get(&self)
-        // -> &'a u8` for `-> Self::Item`: rustc E0308, the reference's
-        // contract error). A family application outside fn pointers stays
-        // written: its where-clauses are the trait signature's implied
-        // bounds (`local-family-contracts/explicit-static`).
+        // the impl's definitions (`method-swapped-lifetimes`: `for<'a, 'b>
+        // fn(&'a u8, &'b u8) -> Self::Out<'a, 'b>`), and so are its other
+        // projections (`type Item = &'static u8` with `fn get(&self) -> &'a
+        // u8` for `-> Self::Item`: rustc E0308, the reference's contract
+        // error). A family application outside fn pointers stays written:
+        // its where-clauses are the trait signature's implied bounds
+        // (`local-family-contracts/explicit-static`).
         let normalizes = |cx: &Self, t: TyId| {
             let types = &cx.out.types;
             types.has_projections(t)
@@ -606,8 +606,8 @@ impl Cx<'_> {
         // So does a callable bound.
         let callables = (self.implied_callables(declared, own, s)).unwrap_or_default();
         // Each implementation of a trait result outlives its declared
-        // lifetimes (PA21; rustc's `compare_impl_method` of the
-        // synthesized associated type's item bounds).
+        // lifetimes (rustc's `compare_impl_method` of the synthesized
+        // associated type's item bounds).
         requirements.extend(self.trait_result_outlives(declared, own, &region));
         let implementations = self.contract_implementations(declared, own, &region);
         if params == mine
@@ -724,8 +724,8 @@ impl Cx<'_> {
     /// `self_def`'s environment proves through other impls' conditions:
     /// the impl method's contract requirements (the reference normalizes
     /// the trait signature by the selected impl, its conditions proved in
-    /// the impl's environment: PA21 `cond-other-lifetime`'s
-    /// `Opt<Self::Item>` needs `'a` and `'b` equal).
+    /// the impl's environment: `cond-other-lifetime`'s `Opt<Self::Item>`
+    /// needs `'a` and `'b` equal).
     fn condition_requirements(
         &mut self,
         self_def: u32,
@@ -819,7 +819,7 @@ impl Cx<'_> {
     /// first: an impl's failing lifetime need yields to them (the
     /// reference: `cond-other-lifetime` reports `next_back`'s contract
     /// before the impl's supertrait need; a later owner's need does not
-    /// precede the impl's, `/tmp/l132/E/p/co1.rs`).
+    /// precede the impl's).
     pub(super) fn impl_contracts_first(&mut self, at: u32) -> TResult<()> {
         let start = self.out.traits.contracts.len();
         let _ = self.check_member_requirements(at);
@@ -834,7 +834,7 @@ impl Cx<'_> {
     /// signature `tys` under the impl's application, as the impl method
     /// contract's requirements (the reference; rustc normalizes the trait
     /// signature by the impl's definitions, whose where-clauses the
-    /// hybrid environment proves: PA21 `dependent-quantifier`,
+    /// hybrid environment proves: `dependent-quantifier`,
     /// `nested-local-no-permission`). A function pointer binder's region
     /// and a quantified clause's own region are fresh universals; a type
     /// clause naming a binder's region is dropped.
@@ -941,11 +941,11 @@ impl Cx<'_> {
     }
 
     /// Whether impl member `own`'s built-in bounds on its impl's
-    /// parameters (PA19 [`super::adt::Adts::member_bounds`]) hold under
-    /// the impl's bounds, trait predicates `env`, and the bounds the
-    /// trait and member `declared` put on the trait parameter the impl
-    /// applies to that parameter (trait member parameter `i` is `args[i]`
-    /// in the impl), or on an associated type it defines as that parameter
+    /// parameters ([`super::adt::Adts::member_bounds`]) hold under the
+    /// impl's bounds, trait predicates `env`, and the bounds the trait and
+    /// member `declared` put on the trait parameter the impl applies to
+    /// that parameter (trait member parameter `i` is `args[i]` in the
+    /// impl), or on an associated type it defines as that parameter
     /// (`where Self::Len: Copy` for `type Len = N`).
     fn keeps_member_bounds(
         &mut self,
@@ -1172,10 +1172,10 @@ impl Cx<'_> {
     /// (`Self: Mapped<T, U>` with `trait Mapped<T, U>: Sequence<T>`):
     /// rustc's where-clause candidate then shadows the impl, so its
     /// members are rigid projections in both. A signature that writes the
-    /// definition in a member's place does not match (PA20
-    /// `member-requirements/selected-parameter`, E0053), and such a clause
-    /// has no promise (`omitted-self-selected`, E0276). A global type's
-    /// where-clause does not shadow (rustc discards it).
+    /// definition in a member's place does not match
+    /// (`member-requirements/selected-parameter`, E0053), and such a
+    /// clause has no promise (`omitted-self-selected`, E0276). A global
+    /// type's where-clause does not shadow (rustc discards it).
     fn own_projections_break(
         &mut self,
         self_def: u32,

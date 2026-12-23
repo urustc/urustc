@@ -1,5 +1,5 @@
-//! The LowIR unit: its roots and symbol spellings (PA16's native slice of
-//! PA29's crate identities and PA30's linkage).
+//! The LowIR unit: its roots and symbol spellings (the native slice of
+//! metadata's crate identities and foreign item checking's linkage).
 //!
 //! A program is rooted at its `main` and spells internal symbols
 //! `rg.N`. A library (`--crate-type=lib`) has no entry adapter. Its
@@ -26,24 +26,24 @@ pub struct Unit<'a> {
     pub main: Option<super::Entry>,
     /// A library's crate name and disambiguator.
     pub library: Option<(&'a str, &'a str)>,
-    /// An object unit's crate name and disambiguator (PA40): a program
-    /// whose internal symbols carry its crate identity.
+    /// An object unit's crate name and disambiguator: a program whose
+    /// internal symbols carry its crate identity.
     pub object: Option<(&'a str, &'a str)>,
-    /// The exported definitions and exact linker names (PA30).
+    /// The exported definitions and exact linker names.
     pub linkage: &'a crate::lints::linkage::Linkage,
     /// A source core built for a profile: its published functions are its
-    /// clients' to instantiate, and it lowers only its exported ones
-    /// (PA31). One without is lowered as any library, for its text alone.
+    /// clients' to instantiate, and it lowers only its exported ones. One
+    /// without is lowered as any library, for its text alone.
     pub source_core: bool,
     /// A source core's concrete functions, which its unit compiles for
-    /// its clients (PA32, [`provided_roots`]): each a procedure under
-    /// its own symbol, lowered after the unit's own roots. One the
-    /// lowering profile refuses stays its clients' template.
+    /// its clients ([`provided_roots`]): each a procedure under its own
+    /// symbol, lowered after the unit's own roots. One the lowering
+    /// profile refuses stays its clients' template.
     pub provided: Vec<u32>,
-    /// What locates the call sites of caller locations (PA31).
+    /// What locates the call sites of caller locations.
     pub sites: Option<&'a super::Sites<'a>>,
-    /// Whether the session unwinds (`--panic=unwind`, PA38 macro hosts):
-    /// `catch_unwind` installs a handler.
+    /// Whether the session unwinds (`--panic=unwind`, a hosted build
+    /// macro hosts): `catch_unwind` installs a handler.
     pub unwind: bool,
     /// Whether the unit states its object's bindings
     /// ([`crate::lowir::Program::object_view`]).
@@ -158,7 +158,7 @@ pub fn defining_path(k: &Crate, def: u32) -> Option<String> {
 }
 
 /// Trait member `def`'s path under its module-level trait `trait_def`
-/// (the reference's `Trait::member` symbol, PA31).
+/// (the reference's `Trait::member` symbol).
 pub fn member_path(k: &Crate, trait_def: u32, def: u32) -> Option<String> {
     let mut path = defining_path(k, trait_def)?;
     part(&mut path, k.names.get(k.defs[def as usize].name));
@@ -172,9 +172,9 @@ fn path_from(k: &Crate, def: u32) -> String {
     let scope = &k.scopes[d.scope as usize];
     let mut names = vec![k.names.get(d.name)];
     let mut module = scope.module;
-    // A whole-graph guest crate's root (PA33) has no parent; its items'
-    // paths start with its name, marked apart from any module's, and its
-    // key where another crate may have the name (PA46).
+    // A whole-graph guest crate's root has no parent; its items' paths
+    // start with its name, marked apart from any module's, and its key
+    // where another crate may have the name.
     while module != 0 && k.modules[module as usize].parent != NONE {
         let m = &k.modules[module as usize];
         names.push(k.names.get(m.name));
@@ -198,17 +198,17 @@ fn path_from(k: &Crate, def: u32) -> String {
     path
 }
 
-/// A source core's functions its unit compiles for its clients (PA32),
-/// in definition order: each function of `bodies` (the crate's own)
-/// that is one procedure whatever its caller — not generic (nor a
-/// generic owner's), defining no opaque result, no closure's or inline
-/// constant's body, no intrinsic's fallback — and is not already a
-/// root under a linker name of its own (an exported one), a foreign
+/// A source core's functions its unit compiles for its clients, in
+/// definition order: each function of `bodies` (the crate's own) that
+/// is one procedure whatever its caller — not generic (nor a generic
+/// owner's), defining no opaque result, no closure's or inline
+/// constant's body, no intrinsic's fallback — and is not already a root
+/// under a linker name of its own (an exported one), a foreign
 /// declaration or a naked function. A function that enables target
 /// features is its users' to compile, as a generic one is: `core::arch`
 /// is 5,000 of core's 22,500 concrete functions and three fifths of
-/// their code (rustc compiles an `#[inline]` function where it is
-/// used, and each of these is one).
+/// their code (rustc compiles an `#[inline]` function where it is used,
+/// and each of these is one).
 pub fn provided_roots(
     k: &Crate,
     typed: &crate::types::Typed,
@@ -239,7 +239,7 @@ pub fn provided_roots(
 
 /// The unit's procedure roots in lowering's order: the entry, then the
 /// published and exported functions in definition order (instance
-/// discovery's roots, PA18).
+/// discovery's roots).
 pub fn roots(k: &Crate, unit: &Unit<'_>) -> Vec<u32> {
     let mut roots = Vec::new();
     if unit.library.is_some() && !unit.source_core {
@@ -279,7 +279,7 @@ impl Lower<'_> {
             let published = published(k);
             for def in published {
                 // A published static is named by its defining path and
-                // made before the procedures (PA29).
+                // made before the procedures.
                 if k.defs[def as usize].kind == DefKind::Static
                     && self.init_of[def as usize] != NONE
                     && !unit.linkage.is_exported(def)
@@ -290,7 +290,7 @@ impl Lower<'_> {
                     continue;
                 }
                 // A published foreign function is a root: the library
-                // declares it (PA30, as the reference does), named by its
+                // declares it (as the reference does), named by its
                 // `link_name` or identifier below.
                 if k.defs[def as usize].kind == DefKind::Function && k.foreign.contains_key(&def) {
                     roots.push(def);
@@ -307,7 +307,7 @@ impl Lower<'_> {
             }
         }
         // An exported static is a named global made before the
-        // procedures (PA30), in definition order with the published ones.
+        // procedures, in definition order with the published ones.
         for &def in &unit.linkage.exported {
             let symbol = unit.linkage.symbol(k, def).to_owned();
             if k.defs[def as usize].kind == DefKind::Static {
@@ -324,10 +324,10 @@ impl Lower<'_> {
             named.push((def, symbol));
         }
         self.published_statics.sort_unstable();
-        // A source core's other module-level statics (PA32), which its
+        // A source core's other module-level statics, which its
         // templates may read: named by path as a published one; a nested
-        // one by its number, as the reference's `static$N` (PA29
-        // `static-initializer-closure`: `table()`'s `&TABLE`).
+        // one by its number, as the reference's `static$N`
+        // (`static-initializer-closure`: `table()`'s `&TABLE`).
         if let (true, Some((name, disambiguator))) = (unit.source_core, unit.library) {
             let id = symbol_prefix(name, disambiguator);
             for def in 0..k.defs.len() as u32 {
@@ -361,8 +361,8 @@ impl Lower<'_> {
                 declared.push((def, symbol));
             }
         }
-        // A source core's provided function is named by its definition
-        // (PA32): its metadata records the symbol for its clients.
+        // A source core's provided function is named by its definition:
+        // its metadata records the symbol for its clients.
         if let Some((name, disambiguator)) = unit.library {
             let id = symbol_prefix(name, disambiguator);
             named.extend((unit.provided.iter()).map(|&def| (def, format!("{id}p${def}"))));
@@ -383,7 +383,7 @@ impl Lower<'_> {
     /// Names the private statics a library's published statics' values
     /// reach, through statics and promoted objects: the library's storage
     /// too, named by path and made with the published ones in definition
-    /// order (PA29, the reference's `storage-metadata/shared-roots`).
+    /// order (the reference's `storage-metadata/shared-roots`).
     pub(super) fn publish_reached_statics(&mut self, unit: &Unit<'_>) {
         let Some((name, disambiguator)) = unit.library else {
             return;
@@ -425,8 +425,8 @@ impl Lower<'_> {
         self.published_statics.sort_unstable();
     }
 
-    /// Declares imported function `def` (PA29) by its provider's
-    /// symbol, with the parameters and result its signature lowers to.
+    /// Declares imported function `def` by its provider's symbol, with
+    /// the parameters and result its signature lowers to.
     pub(super) fn declare_imported(&mut self, def: u32) -> LResult<()> {
         let Some((_, crate::metadata::Decl::Function { symbol, .. })) = self.k.imported.decl(def)
         else {
@@ -435,7 +435,7 @@ impl Lower<'_> {
         self.p.symbols.named.insert(def, symbol.to_owned());
         let types = &self.typed.types;
         // A provider-compiled function's signature is the one its
-        // procedure takes ([`crate::mono::Mono::declared`], PA32).
+        // procedure takes ([`crate::mono::Mono::declared`]).
         let sig = match self.mono.declared.get(&def) {
             Some(&sig) => sig,
             None => match self.typed.def_type(def).map(|item| types.kind(item)) {
@@ -473,8 +473,8 @@ impl Lower<'_> {
                 self.p.types.push(ty);
             }
         }
-        // A tracked function's caller location is its last parameter
-        // (PA31), a provider-compiled one's too (PA32).
+        // A tracked function's caller location is its last parameter, a
+        // provider-compiled one's too.
         if self.typed.callers.tracked.contains_key(&def) {
             self.p.types.push(Ty::Ptr);
         }
@@ -502,10 +502,10 @@ impl Lower<'_> {
     }
 
     /// Declares foreign function `def` with the parameters and result its
-    /// block's convention lowers them to: C's objects whole (PA30,
-    /// [`super::cabi`]), the Rust convention's by address.
+    /// block's convention lowers them to: C's objects whole
+    /// ([`super::cabi`]), the Rust convention's by address.
     pub(super) fn declare_foreign(&mut self, def: u32) -> LResult<()> {
-        // An `extern_weak` static's function (PA36): weak unless a strong
+        // An `extern_weak` static's function: weak unless a strong
         // declaration joins its name.
         if self.data.weak.contains_key(&def) {
             let sig = self
@@ -525,7 +525,7 @@ impl Lower<'_> {
     }
 
     /// Declares procedure `def` (a foreign function, or an `extern_weak`
-    /// static's weak function target, PA36) with signature `sig`.
+    /// static's weak function target) with signature `sig`.
     pub(super) fn declare_signature(&mut self, def: u32, sig: ty::TyId, weak: bool) -> LResult<()> {
         let types = &self.typed.types;
         let TyKind::Function {
@@ -588,8 +588,8 @@ impl Lower<'_> {
 }
 
 /// A source core's nested static `def`'s linker name under symbol prefix
-/// `id`: `static$N` of its reference number (PA29), as its metadata
-/// publishes it.
+/// `id`: `static$N` of its reference number, as its metadata publishes
+/// it.
 pub fn nested_static_symbol(k: &crate::names::Crate, id: &str, def: u32) -> String {
     format!(
         "{id}static${}",

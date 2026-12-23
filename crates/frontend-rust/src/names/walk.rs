@@ -344,7 +344,7 @@ pub fn effective_attrs(
 }
 
 /// [`effective_attrs`] of expanded syntax, whose predicates may read the
-/// opaque fragments `ext` holds (PA8 substitutions).
+/// opaque fragments `ext` holds (substitutions).
 pub fn effective_attrs_with(
     ast: &Ast,
     src: &str,
@@ -452,7 +452,7 @@ pub fn lists_word(ast: &Ast, src: &str, attrs: &[AttrEffect], name: &str, word: 
 }
 
 /// The identifiers listed by every `#[name(...)]` attribute, in order
-/// (PA32: `#[allow_internal_unstable(a, b)]`'s features).
+/// (`#[allow_internal_unstable(a, b)]`'s features).
 pub fn listed_words<'s>(ast: &Ast, src: &'s str, attrs: &[AttrEffect], name: &str) -> Vec<&'s str> {
     let forest = ast.attr_forest();
     let mut words = Vec::new();

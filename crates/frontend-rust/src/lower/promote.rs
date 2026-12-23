@@ -1,12 +1,12 @@
-//! Promoted borrows (PA16): a shared borrow of constant storage that
-//! PA15 promoted (rustc's `promote_consts`) still evaluates its temporary
-//! for the source's effects and checks, but its address is a read-only
-//! data global holding the value, evaluated over the body's operand graph
-//! ([`super::consteval`]); references inside it address their own
-//! objects. A value outside the evaluator keeps its temporary's address;
-//! a zero-sized one needs no evaluation. A promoted borrow of a field or
-//! element of the temporary (rustc validates only the candidate's base)
-//! forms those projections over the data global.
+//! Promoted borrows: a shared borrow of constant storage that the region
+//! check promoted (rustc's `promote_consts`) still evaluates its
+//! temporary for the source's effects and checks, but its address is a
+//! read-only data global holding the value, evaluated over the body's
+//! operand graph ([`super::consteval`]); references inside it address
+//! their own objects. A value outside the evaluator keeps its temporary's
+//! address; a zero-sized one needs no evaluation. A promoted borrow of a
+//! field or element of the temporary (rustc validates only the
+//! candidate's base) forms those projections over the data global.
 
 use std::rc::Rc;
 
@@ -41,7 +41,7 @@ impl Lower<'_> {
     }
 
     /// The address of temporary `t` as the base of a promoted borrow's
-    /// field and index projections (PA16 `thin-native/promoted-bounds`:
+    /// field and index projections (`thin-native/promoted-bounds`:
     /// `&[1,2][i]` checks `i`, then indexes the data global), when its
     /// value evaluates.
     pub(super) fn promoted_base(&mut self, frame: Frame, t: u32) -> LResult<Option<At>> {

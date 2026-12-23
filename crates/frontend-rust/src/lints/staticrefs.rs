@@ -1,19 +1,17 @@
-//! `static_mut_refs` (PA27's lint, which PA26's library methods reach):
-//! a shared or mutable reference formed to a `static mut`, as rustc's
-//! late lint pass finds it, deny by default in edition 2024. A use is
-//! the operand of `&`/`&mut` (not `&raw`), a method call's receiver whose
-//! selected method takes `&self` or `&mut self` (`A.len()` for `static mut
-//! A: [u8; 3]`), or a `let` statement's initializer bound by a `ref`
-//! binding pattern (parentheses aside; not a `match`, `if let` or nested
-//! pattern). The use names the static through field projections only
-//! (rustc's `path_is_static_mut`). The reference reports at the borrow,
-//! the receiver, the pattern, or a `let ... else` statement's `let`
-//! (PA27 `statics/`, `policies/` fixtures).
+//! `static_mut_refs` (the lint, which operator typing's library methods
+//! reach): a shared or mutable reference formed to a `static mut`, as
+//! rustc's late lint pass finds it, deny by default in edition 2024. A use
+//! is the operand of `&`/`&mut` (not `&raw`), a method call's receiver
+//! whose selected method takes `&self` or `&mut self` (`A.len()` for
+//! `static mut A: [u8; 3]`), or a `let` statement's initializer bound by a
+//! `ref` binding pattern (parentheses aside; not a `match`, `if let` or
+//! nested pattern). The use names the static through field projections
+//! only (rustc's `path_is_static_mut`). The reference reports at the
+//! borrow, the receiver, the pattern, or a `let ... else` statement's
+//! `let` (`statics/`, `policies/` fixtures).
 //!
 //! It runs with `unreachable_patterns` and the bodies' unsafety body by
-//! body, as the reference does (PA26 audit,
-//! `student.tests/pa26/audit162/lintorder`; PA27 audit,
-//! `student.tests/pa27/audit166/order`): functions in source order, then
+//! body, as the reference does: functions in source order, then
 //! initializers. Per body its unsafety comes first
 //! ([`crate::types::foreign::UnsafeReport`]); then each closure is a body
 //! of its own, checked before its parent (inner closures first, siblings
@@ -22,13 +20,12 @@
 //! `static mut` only the bodies with an unreachable arm or in a file with
 //! a provenance candidate are walked.
 //!
-//! The late lint pass's call lints (PA28, [`check_call_lints`]) walk the
-//! same units after the ownership check and the discarded-value lints
-//! (PA11's order, rustc's): per unit its invalid atomic orderings
+//! The late lint pass's call lints ([`check_call_lints`]) walk the same
+//! units after the ownership check and the discarded-value lints (the
+//! order, rustc's): per unit its invalid atomic orderings
 //! ([`super::atomics`]), then its null arguments ([`super::nullargs`]),
 //! each in source order, as the reference orders them within and across
-//! bodies (`student.tests/pa28/l218/order`). Only the bodies of a file
-//! holding a finding are walked.
+//! bodies. Only the bodies of a file holding a finding are walked.
 
 use super::nullargs::NULL_ARGUMENT;
 use super::patterns::{node_levels, parents, report_arms};

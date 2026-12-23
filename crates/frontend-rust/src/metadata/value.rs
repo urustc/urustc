@@ -1,9 +1,9 @@
-//! Static values in crate metadata (PA29). A value travels as its scalar
-//! leaves in declaration order (array elements in index order, record
-//! and tuple fields in declaration order), each its type's size in
-//! little-endian bytes, without padding. A provider packs them from its
-//! lowered image; a client's lowering lays them out again with its own
-//! layouts ([`leaves`]), and its typer reads them by type alone
+//! Static values in crate metadata. A value travels as its scalar leaves
+//! in declaration order (array elements in index order, record and tuple
+//! fields in declaration order), each its type's size in little-endian
+//! bytes, without padding. A provider packs them from its lowered image;
+//! a client's lowering lays them out again with its own layouts
+//! ([`leaves`]), and its typer reads them by type alone
 //! ([`crate::types::imported`]), before any layout is computed.
 //!
 //! A static's value may hold shared references to sized values in

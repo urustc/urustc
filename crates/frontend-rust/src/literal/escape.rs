@@ -1,10 +1,11 @@
 //! Character, byte, string, byte-string and C-string contents.
 //!
-//! The contents are the bytes between the quotes of a PA1 token, after PA1
-//! normalized CRLF to LF, so every remaining CR is bare. Errors follow the
-//! order of the Rust 1.98.0 escaper (`rustc-literal-escaper` 0.0.8): units
-//! are decoded left to right and the first invalid one is reported. Within
-//! a `\u{...}` escape, syntax errors come before value errors.
+//! The contents are the bytes between the quotes of a lexer token, after
+//! the lexer normalized CRLF to LF, so every remaining CR is bare. Errors
+//! follow the order of the Rust 1.98.0 escaper (`rustc-literal-escaper`
+//! 0.0.8): units are decoded left to right and the first invalid one is
+//! reported. Within a `\u{...}` escape, syntax errors come before value
+//! errors.
 
 use super::LiteralErrorKind as E;
 
@@ -211,7 +212,7 @@ fn single_plain(b: u8) -> Result<(), E> {
 /// index after the escape.
 fn escape(bytes: &[u8], i: usize, mode: Mode) -> Result<(Unit, usize), E> {
     let byte = match bytes.get(i + 1) {
-        // PA1 pairs every backslash with the character after it.
+        // The lexer pairs every backslash with the character after it.
         None => return Err(E::InvalidEscape),
         Some(b'0') if mode == Mode::C => return Err(E::NulInCStr),
         Some(b'0') => 0,

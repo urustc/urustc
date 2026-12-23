@@ -1,16 +1,15 @@
 //! The semantic views' well-formedness rows of a body's family
-//! applications (PA21): a rigid family projection in the body's
-//! signature owes its family's outlives contract where the body meets it
-//! (each parameter at its parameter node, the result at the body).
+//! applications: a rigid family projection in the body's signature owes
+//! its family's outlives contract where the body meets it (each
+//! parameter at its parameter node, the result at the body).
 //!
-//! The reference opens each of the application's lifetimes the body
-//! does not own (a function lifetime) by a fresh `inference` region at
-//! the site equal to it, relates each body region it names to itself,
-//! keeps `'static`, and records the contract's predicates under them,
-//! the last written first (probes `/tmp/l130/E/probes/y*.rs`, `z*.rs`:
-//! `type Out<'a, T> where T: 'a, Self: 'a` owes `Self: '1`, then `T:
-//! '1`). A tuple's later element is met first (the reference's walk is a
-//! stack). Only the semantic views record them.
+//! The reference opens each of the application's lifetimes the body does
+//! not own (a function lifetime) by a fresh `inference` region at the
+//! site equal to it, relates each body region it names to itself, keeps
+//! `'static`, and records the contract's predicates under them, the last
+//! written first (`type Out<'a, T> where T: 'a, Self: 'a` owes `Self:
+//! '1`, then `T: '1`). A tuple's later element is met first (the
+//! reference's walk is a stack). Only the semantic views record them.
 
 use super::RegionRecord;
 use super::body::Body;
@@ -169,12 +168,10 @@ impl Body<'_, '_> {
     /// application a proof at the call whose binder scope has no regions,
     /// each body region of the application equal to itself and the
     /// family's outlives contract under it as its type debts, then the
-    /// body's rows of the application at the call (PA21 `dropck/gat-
+    /// body's rows of the application at the call (`dropck/gat-
     /// values/owned-drop`: `T::make(&mut v)` proves `<T as F>::Out<'2>`,
-    /// `2 = 2`; probes `/tmp/l132/B/p/r5.rs`, `r9.rs`, `s1.rs`, `s4.rs`,
-    /// `s7.rs`). A lexical method call or a `Self` the path normalized
-    /// proves none (`q7.rs`, `r1.rs`), nor a callee whose `Self` is
-    /// inferred (`r3.rs`).
+    /// `2 = 2`). A lexical method call or a `Self` the path normalized
+    /// proves none, nor a callee whose `Self` is inferred.
     pub(super) fn call_family_proofs(&mut self, node: NodeId, declared: T, inst: T) {
         if !self.cx.semantics || self.inf.probing() || self.cx.out.traits.families.is_empty() {
             return;
@@ -226,17 +223,16 @@ impl Body<'_, '_> {
         }
     }
 
-    /// The semantic view's opening of trait member path call signature
-    /// `sig` by its expectation `expect`: where the expectation's
-    /// applications of the families its declared result applies give
-    /// each late-bound lifetime a region (at the same family argument),
-    /// each input then the result opens with those regions, then takes
-    /// the body's universal aliases, and the call creates no
-    /// `call-argument` region (PA21 `forwarding/method`: `F::get(*self)`
-    /// expected as `<F as Lending>::Ref<'a>` interns `for<'a> fn(&'a F)
-    /// -> ..`, `&'a F`, then `fn(&'3 F) -> <F as Lending>::Ref<'3>`; probes `/tmp/l132/B/p/
-    /// p4.rs`, `q5.rs`, `q9.rs`, `s5.rs`, `s6.rs`). A result naming them
-    /// outside a family keeps its call regions (`p3.rs`, `q2.rs`).
+    /// The semantic view's opening of trait member path call signature `sig`
+    /// by its expectation `expect`: where the expectation's applications of
+    /// the families its declared result applies give each late-bound lifetime
+    /// a region (at the same family argument), each input then the result
+    /// opens with those regions, then takes the body's universal aliases, and
+    /// the call creates no `call-argument` region (`forwarding/method`:
+    /// `F::get(*self)` expected as `<F as Lending>::Ref<'a>` interns `for<'a>
+    /// fn(&'a F) -> ..`, `&'a F`, then `fn(&'3 F) -> <F as
+    /// Lending>::Ref<'3>`). A result naming them outside a family keeps its
+    /// call regions.
     pub(super) fn expected_late(&mut self, sig: T, expect: super::body::Expect) -> Option<T> {
         let super::body::Expect::Has(e) = expect else {
             return None;
@@ -301,10 +297,9 @@ impl Body<'_, '_> {
     /// The semantic view's rows of a coercion at `node` of `from` into
     /// expectation `to` that names the body's lifetimes in a family
     /// application, under the universal aliases: each side's family rows
-    /// under the aliases, the source's first (PA21 `forwarding/method`:
+    /// under the aliases, the source's first (`forwarding/method`:
     /// `F::get(*self)` returned as `Self::Ref<'a>` relates `<F as
-    /// Lending>::Ref<'3>` twice at the body, `3 = 3` and `F: '3` each;
-    /// probes `/tmp/l132/B/p/p4.rs`, `q9.rs`, `s5.rs`, `s6.rs`).
+    /// Lending>::Ref<'3>` twice at the body, `3 = 3` and `F: '3` each).
     pub(super) fn alias_coercion_rows(&mut self, node: NodeId, from: T, to: T) {
         if !self.cx.semantics
             || self.inf.probing()
@@ -398,9 +393,9 @@ impl Body<'_, '_> {
 
     /// The type-outlives debts family application `app` owes by its
     /// family's `Self: 'a`-form where-clauses (`(type, shorter)`, the
-    /// clause's own lifetimes the application's). Reference probe
-    /// `/tmp/l134/F2/p/d2.rs`: `impl for<'a> Get<V<'a> = &'a u8>` on
-    /// `7u8` owes `u8: '1` in the equality part's block.
+    /// clause's own lifetimes the application's). Reference: `impl
+    /// for<'a> Get<V<'a> = &'a u8>` on `7u8` owes `u8: '1` in the
+    /// equality part's block.
     pub(super) fn family_type_debts(&mut self, app: TyId) -> Vec<(TyId, Region)> {
         let TyKind::Projection {
             def, args, targs, ..
@@ -490,7 +485,7 @@ impl Body<'_, '_> {
         own.sort_by_key(|r| r.as_var().unwrap_or(u32::MAX));
         let body = (self.file, self.root.index());
         // The signature's proof under the universal aliases opened them
-        // already ([`Body::signature_proofs`]; probe `y2`).
+        // already ([`Body::signature_proofs`]).
         let proved = self
             .sem
             .sig_opened

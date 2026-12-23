@@ -1,5 +1,5 @@
-//! Declaration size checks (PA22): the sizedness requirements of field
-//! and signature types, checked once every aggregate's fields are
+//! Declaration size checks: the sizedness requirements of field and
+//! signature types, checked once every aggregate's fields are
 //! elaborated, as the reference checks them after lowering every item.
 //!
 //! A struct identity is reserved sized before its fields are known, so a
@@ -286,7 +286,7 @@ impl Cx<'_> {
     /// arguments, which took an aggregate whose fields were incomplete as
     /// sized), in typing order: the trait's sized parameters, then the
     /// sized parameters of the impl the use selects, must take sized
-    /// arguments (PA22 `early-associated-constants-recheck-nominal-size-
+    /// arguments (`early-associated-constants-recheck-nominal-size-
     /// after-fields-complete`). The selection's scratch types roll back.
     pub(super) fn check_early_uses(&mut self) -> TResult<()> {
         for at in 0..self.consts.use_count() {

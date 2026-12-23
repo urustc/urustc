@@ -1,8 +1,8 @@
-//! Quantified well-formedness of a body's types (PA21): what the
-//! quantified predicates of the aggregates a `let`'s local type, the
-//! types a path, method call or struct expression writes, or a generic
-//! path's inferred type arguments name require of regions, for PA15 to
-//! require at their sites ([`super::Typed::local_needs`]).
+//! Quantified well-formedness of a body's types: what the quantified
+//! predicates of the aggregates a `let`'s local type, the types a path,
+//! method call or struct expression writes, or a generic path's
+//! inferred type arguments name require of regions, for the region
+//! check to require at their sites ([`super::Typed::local_needs`]).
 //!
 //! The reference proves every aggregate such a type names (through
 //! tuples, references, pointers, arrays, slices, function items' type
@@ -39,15 +39,15 @@ use crate::syntax::{Kind, NodeId};
 pub(super) type LocalCache = crate::names::FxMap<Aggregate, Vec<(RNode, RNode)>>;
 
 impl Body<'_, '_> {
-    /// Records what a `let`'s local type `t` requires ([`Body::quantified_wf`]),
-    /// outer aggregate first: the reference proves the local's type well
-    /// formed at its annotation, or its pattern (its initializer when the
-    /// pattern destructures or borrows), before the initializer (PA21
-    /// `nominal-static-only`: `let s = S { x: 7u8 };` with `struct S<T>
-    /// where for<'a> T: A<'a>` and only `impl A<'static> for u8` fails at
-    /// `s`; `let s: S<u8>;` at the annotation; `let s: S<&'b u8>;` under
-    /// `impl<'a, 'b: 'a> A<'a> for &'b u8` at the annotation). The owner
-    /// lifetimes of an unannotated local's type are inferred.
+    /// Records what a `let`'s local type `t` requires
+    /// ([`Body::quantified_wf`]), outer aggregate first: the reference proves
+    /// the local's type well formed at its annotation, or its pattern (its
+    /// initializer when the pattern destructures or borrows), before the
+    /// initializer (`nominal-static-only`: `let s = S { x: 7u8 };` with
+    /// `struct S<T> where for<'a> T: A<'a>` and only `impl A<'static> for u8`
+    /// fails at `s`; `let s: S<u8>;` at the annotation; `let s: S<&'b u8>;`
+    /// under `impl<'a, 'b: 'a> A<'a> for &'b u8` at the annotation). The
+    /// owner lifetimes of an unannotated local's type are inferred.
     pub(super) fn local_needs(
         &mut self,
         env: &[TraitRef],

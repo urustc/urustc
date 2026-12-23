@@ -1,6 +1,5 @@
-//! Per-body inference storage (PA9): type variables, the incomplete
-//! shapes that contain them, unification and resolution to canonical
-//! types.
+//! Per-body inference storage: type variables, the incomplete shapes
+//! that contain them, unification and resolution to canonical types.
 //!
 //! A [`T`] is either a canonical [`TyId`] or, with [`LOCAL`] set, an index
 //! into the body's shape arena. A shape is a variable or a structure whose
@@ -49,14 +48,14 @@ pub enum Shape {
     /// Children are `items.0..items.1` of the child arena.
     Tuple(u32, u32),
     Array(T, u64),
-    /// An array whose length is a const term (PA18): a canonical
+    /// An array whose length is a const term: a canonical
     /// [`TyKind::ConstParam`] or a variable bound to a const term.
     ArrayN(T, T),
     /// A known `usize` length met by a length variable: interned as its
     /// value term on resolution.
     Len(u64),
     Slice(T),
-    /// A pattern type over a local base (PA31, [`TyKind::Pattern`]).
+    /// A pattern type over a local base ([`TyKind::Pattern`]).
     Pattern(T, u32),
     Pointer(bool, T),
     Reference(bool, Region, T),
@@ -68,14 +67,14 @@ pub enum Shape {
         result: T,
     },
     /// A struct or enum with canonical region arguments and local type
-    /// and const arguments, children `targs.0..targs.1` (PA18).
+    /// and const arguments, children `targs.0..targs.1`.
     Adt {
         def: u32,
         args: List,
         targs: (u32, u32),
     },
     /// A function item with local type and const arguments and its
-    /// signature instantiated with them (PA18).
+    /// signature instantiated with them.
     FnItem {
         def: u32,
         sig: T,
@@ -84,9 +83,9 @@ pub enum Shape {
     },
     /// An opaque application with canonical region arguments and local
     /// type arguments, children `targs.0..targs.1`, interned as it
-    /// resolves (PA21: the semantic view's generalization of an opaque
-    /// value, which the reference interns at writeback or as a goal
-    /// commits, `guarantees/static-scalar`; over a numeric variable,
+    /// resolves (the semantic view's generalization of an opaque value,
+    /// which the reference interns at writeback or as a goal commits,
+    /// `guarantees/static-scalar`; over a numeric variable,
     /// `guarantees/type-capture`).
     Opaque {
         id: u32,
@@ -94,9 +93,9 @@ pub enum Shape {
         targs: (u32, u32),
     },
     /// A closure or generated body over pending type arguments of its
-    /// enclosing definition, children `targs.0..targs.1` (PA43: an
-    /// imported function's published result is its body's own closure
-    /// type, `base::ready(7)` with `T` open), interned as it resolves.
+    /// enclosing definition, children `targs.0..targs.1` (an imported
+    /// function's published result is its body's own closure type,
+    /// `base::ready(7)` with `T` open), interned as it resolves.
     Closure {
         id: u32,
         args: List,
@@ -104,10 +103,10 @@ pub enum Shape {
     },
     /// A trait object of shape `shape` with canonical lifetime arguments
     /// and bound and local principal type arguments and equality values,
-    /// children `targs.0..targs.1` (PA23: a generic signature's `&dyn
-    /// A<T>` at a call, an impl header's `dyn A<T>` at a selection),
-    /// interned as it resolves. Rigid, as an object is: two meet by their
-    /// arguments under one shape.
+    /// children `targs.0..targs.1` (a generic signature's `&dyn A<T>` at
+    /// a call, an impl header's `dyn A<T>` at a selection), interned as
+    /// it resolves. Rigid, as an object is: two meet by their arguments
+    /// under one shape.
     Dynamic {
         shape: List,
         args: List,
@@ -184,7 +183,7 @@ pub enum View {
     /// A `usize` value term.
     Len(u64),
     Slice(T),
-    /// A pattern type: its base and pattern (PA31).
+    /// A pattern type: its base and pattern.
     Pattern(T, u32),
     Pointer(bool, T),
     Reference(bool, Region, T),
@@ -201,8 +200,8 @@ pub enum View {
     /// A struct or enum, by definition and type arguments: equal only to
     /// itself, whatever its region arguments.
     Adt(u32, Children),
-    /// A closure's anonymous type (PA24), by its id: always canonical
-    /// (its arguments are its enclosing body's identity).
+    /// A closure's anonymous type, by its id: always canonical (its
+    /// arguments are its enclosing body's identity).
     Closure(u32),
 }
 
@@ -215,12 +214,11 @@ pub enum Children {
 }
 
 /// `m` as [`Mismatch::Projection`] when exactly one of `a` and `b` is a
-/// rigid projection, or a rigid trait result (PA21: rustc's projection of
-/// the synthesized associated type). Two rigid projections are aliases
+/// rigid projection, or a rigid trait result (rustc's projection of the
+/// synthesized associated type). Two rigid projections are aliases
 /// related through their items and inputs, merely distinct when those
-/// differ (PA20 release repair: `pending-projections/unrelated-variant-
-/// error`, `repair-probes/rigid.txt`).
-/// The canonical types of `items`, each canonical.
+/// differ (release repair: `pending-projections/unrelated-variant-
+/// error`). The canonical types of `items`, each canonical.
 fn canon_items(items: &[T]) -> Short<TyId, 16> {
     let mut out = Short::new(0);
     out.extend(items.iter().map(|t| t.0));
@@ -407,12 +405,12 @@ pub enum Mismatch {
     Types,
     Occurs,
     /// Distinct types one of which is a rigid projection: an equality
-    /// the body's assumptions do not prove (PA20).
+    /// the body's assumptions do not prove.
     Projection,
-    /// Distinct types one of which is a rigid trait result (PA21).
+    /// Distinct types one of which is a rigid trait result.
     TraitResult,
     /// Types whose function pointer binders bind different positions
-    /// where types must be equal (PA21).
+    /// where types must be equal.
     Binders,
 }
 
@@ -438,7 +436,7 @@ pub struct Infer {
     resolve_stack: Vec<(u32, u32)>,
     items: Vec<TyId>,
     /// While a probe is open, each variable record before its first
-    /// change (PA19's isolated candidate equations).
+    /// change (the isolated candidate equations).
     undo: Vec<(u32, Var)>,
     /// The open probes' marks.
     probes: Vec<Probe>,
@@ -453,15 +451,15 @@ pub struct Infer {
     /// these (N deferred picks rebinding in one body stay linear).
     memo_log: Vec<u32>,
     /// The body's trait goals pushed so far: the next goal's serial
-    /// (PA19, [`super::solve::Goal::serial`]).
+    /// ([`super::solve::Goal::serial`]).
     pub goal_serial: u32,
     /// The node of the trait goal a pass selects (`NONE + 1` encoded as 0:
     /// none), which decides the older variables bound or merged meanwhile
     /// ([`Var::decided`]).
     pub deciding: u32,
     /// The associated type projections an instantiation met, each
-    /// standing for a fresh variable until the body normalizes it (PA20;
-    /// rustc's `normalize` with a projection obligation). Settled ones
+    /// standing for a fresh variable until the body normalizes it
+    /// (rustc's `normalize` with a projection obligation). Settled ones
     /// stay, marked `done`, so a probe's mark keeps its meaning.
     pub projections: Vec<Projection>,
     /// The uses' projections settled while their implementation left a
@@ -546,15 +544,15 @@ pub struct Infer {
     /// While set, [`Self::instantiate`] keeps an aggregate over the
     /// template's parameters a local shape even when its arguments are
     /// canonical: the semantic view interns a struct expression's field
-    /// types as the body resolves them (PA20 `field-normalization/nested`).
+    /// types as the body resolves them (`field-normalization/nested`).
     pub lazy_aggregates: bool,
     /// With [`Self::lazy_aggregates`], references, slices and pointers
-    /// stay local shapes too (a quantified goal's types, PA21).
+    /// stay local shapes too (a quantified goal's types).
     pub lazy_shapes: bool,
     /// While set, [`Self::instantiate`] moves a canonical argument's
     /// free bound regions under the function binders it is inserted
     /// below, as [`Types::subst`] does (the semantic view's `for` loop
-    /// callee over a parameter's declared type, PA26 loop 160).
+    /// callee over a parameter's declared type, operator typing).
     pub shift_args: bool,
     /// The function binders [`Self::instantiate`] is under.
     binder: u32,
@@ -579,25 +577,24 @@ pub struct Infer {
     /// kept in [`Self::deferred`] until the projection's normalization
     /// binds it (`Body::flush_deferred`; linear: keyed by projection).
     pub defer_projections: bool,
-    /// Diverging variables fall back to `()`, not `!`: the body belongs
-    /// to a crate before edition 2024 (rustc's `DivergingFallbackBehavior::
-    /// ToUnit` by the session edition, PA34).
+    /// Diverging variables fall back to `()`, not `!`: the body belongs to
+    /// a crate before edition 2024 (rustc's `DivergingFallbackBehavior::
+    /// ToUnit` by the session edition).
     pub unit_fallback: bool,
     /// The deferred values by projection (index into `projections`).
     deferred: FxMap<u32, Vec<T>>,
-    /// The opaque applications instantiated over pending arguments
-    /// (PA21): each one's variable, declaration, region arguments and type
-    /// arguments, settled once the arguments are known
+    /// The opaque applications instantiated over pending arguments: each
+    /// one's variable, declaration, region arguments and type arguments,
+    /// settled once the arguments are known
     /// ([`super::body::Body::settle_opaques`]), and whether a defining
-    /// body's identity application of it is its hidden variable (not in
-    /// an item's signature).
+    /// body's identity application of it is its hidden variable (not in an
+    /// item's signature).
     pub opaques: Vec<(T, u32, List, Vec<T>, bool)>,
     /// The opaque declarations the body being checked defines, each with
     /// its hidden type's variable and its identity type arguments (its
     /// owner's parameters): a use of one there over them is that variable
-    /// (rustc's defining scope; PA21). A use over other arguments is
-    /// another type (`f(n - 1, true)` in `f<T>`, PA21 `recursive-results/
-    /// changed`).
+    /// (rustc's defining scope). A use over other arguments is another
+    /// type (`f(n - 1, true)` in `f<T>`, `recursive-results/changed`).
     pub defining: Vec<(u32, T, List)>,
 }
 
@@ -641,18 +638,18 @@ pub struct Projection {
     /// normal form disagrees when nothing bound it.
     pub origin: u32,
     /// Met where its aggregate's normalized storage gives it (a field
-    /// access, PA20): the semantic view maps its impl's lifetimes to the
+    /// access): the semantic view maps its impl's lifetimes to the
     /// goal's without a proof of its own.
     pub mapped: bool,
     /// The use whose where-clause goal brought it as a subject ([`NONE`]
     /// otherwise): the semantic view normalizes it under fresh regions at
-    /// that node ([`super::body::Body`]'s goal proof, `loop103/m3`).
+    /// that node ([`super::body::Body`]'s goal proof).
     pub goal_at: u32,
     /// An associated equality's projection ([`super::body::Body`]'s
     /// `push_equality`): at a use ([`Projection::goal_at`]) the semantic
     /// view proves it at the use's node as an annotation site's
-    /// (`loop103/e4`: identity rows, the impl's regions, the header's
-    /// pairs, then the value).
+    /// (identity rows, the impl's regions, the header's pairs, then the
+    /// value).
     pub equality: bool,
     /// An equality an impl selected for a use requires, not the use
     /// itself ([`super::solve::Goal::top`]): it fails as the obligation.
@@ -688,7 +685,7 @@ pub struct Projection {
     pub pointers: u32,
     /// The binder region count of the innermost fn pointer enclosing it
     /// (0 outside one): the semantic view's proof scope of its pointer
-    /// (PA21 `nested-callable-projection`).
+    /// (`nested-callable-projection`).
     pub scope: u32,
 }
 
@@ -1028,9 +1025,9 @@ impl Infer {
         }
     }
 
-    /// The type arguments of a local object (PA23 `&dyn A<T>`) or opaque
-    /// application (PA44 `w(w(1))` for `fn w<T>(t: T) -> impl Sized`),
-    /// which may be open though its view is rigid.
+    /// The type arguments of a local object (`&dyn A<T>`) or opaque
+    /// application (`w(w(1))` for `fn w<T>(t: T) -> impl Sized`), which
+    /// may be open though its view is rigid.
     pub fn rigid_targs(&self, t: T, types: &Types) -> Vec<T> {
         let object = self.object_targs(t, types);
         let opaque = || self.opaque_targs(t, types).map(|o| o.1);
@@ -1236,7 +1233,7 @@ impl Infer {
                 };
                 // An item's signature keeps the defining body's own opaque
                 // types: only its calls' results are their hidden
-                // variables (the reference's item types, PA21).
+                // variables (the reference's item types).
                 let defining = std::mem::take(&mut self.defining);
                 let template_sig = sig;
                 self.item_signature = true;
@@ -1268,8 +1265,8 @@ impl Infer {
             | TyKind::Prim(_)
             | TyKind::Foreign { .. }
             | TyKind::ConstValue { .. } => T::canon(template),
-            // A closure over its enclosing body's arguments (PA24), a
-            // local type while one is pending ([`Shape::Closure`]).
+            // A closure over its enclosing body's arguments, a local
+            // type while one is pending ([`Shape::Closure`]).
             TyKind::Closure { id, args: r, targs } => {
                 let targs = list(self, types, targs);
                 if targs.iter().all(|t| t.as_canon().is_some()) {
@@ -1287,10 +1284,10 @@ impl Infer {
                     targs: (start, end),
                 })
             }
-            // An opaque application over closed arguments (PA21), the
-            // hidden variable for the defining body's identity one; one
-            // over a pending argument is a variable it settles once they
-            // are known ([`super::body::Body::settle_opaques`]).
+            // An opaque application over closed arguments, the hidden
+            // variable for the defining body's identity one; one over a
+            // pending argument is a variable it settles once they are
+            // known ([`super::body::Body::settle_opaques`]).
             TyKind::Opaque { id, args: r, targs } => {
                 let targs = list(self, types, targs);
                 if targs.iter().all(|t| t.as_canon().is_some()) {
@@ -1344,7 +1341,7 @@ impl Infer {
                 let quiet = std::mem::take(&mut self.quiet_result);
                 let targs = list(self, types, targs);
                 // A closed application is interned before its normal form
-                // (the semantic view's type order, PA20).
+                // (the semantic view's type order).
                 if self.quiet_closed || quiet {
                 } else if targs.iter().all(|t| t.as_canon().is_some()) {
                     let items = canon_items(&targs);
@@ -1481,7 +1478,7 @@ impl Infer {
 
     /// Function signature `t` with its safety `is_unsafe`, the rest kept:
     /// [`Infer::as_unsafe`], or a safe function with target features
-    /// reified where its caller has them (PA42, rustc's
+    /// reified where its caller has them (rustc's
     /// `adjust_target_feature_sig`); `t` itself if it has that safety or
     /// is no function signature.
     pub fn with_safety(&mut self, t: T, types: &mut Types, is_unsafe: bool) -> T {
@@ -1746,7 +1743,7 @@ impl Infer {
                 self.dynamic((shape, args, bound(region, depth)), &items)
             }
             // A pending opaque application's variable takes them in a
-            // new one (PA21 `trait-default-result`: `S.make()`'s result
+            // new one (`trait-default-result`: `S.make()`'s result
             // `opaque<'1, S>` of `fn(&'a S) -> opaque<'a, S>`).
             Shape::Var(_) if self.has_opaques() => self.late_opaque(types, t, regions, depth),
             // Variables, lengths and function items keep their regions.
@@ -1955,7 +1952,7 @@ impl Infer {
             }
             // A function's own lifetime is no pointer's (`fn f<'a>(m: &'a
             // mut u8) { let p: <u8 as A<'a>>::Out = m; }` normalizes at
-            // the coercion: eighth audit).
+            // the coercion).
             let pointers = p.pointers;
             if types.list(p.args).iter().any(|&r| {
                 Region::from_raw(r)
@@ -2043,8 +2040,8 @@ impl Infer {
     }
 
     /// Whether `t` names a variable still unbound other than a pending
-    /// projection's own (a nested projection's input is closed:
-    /// `review85/a09`), without interning.
+    /// projection's own (a nested projection's input is closed),
+    /// without interning.
     fn has_unbound(&mut self, t: T) -> bool {
         if self.resolved.len() < self.shapes.len() {
             self.resolved.resize(self.shapes.len(), UNRESOLVED);
@@ -2397,7 +2394,7 @@ impl Infer {
                 // Rigid projections of one item meet by their type
                 // arguments; their regions are the region checker's (a
                 // function pointer's `<T as A<'a>>::Out` names `'a`
-                // across its binder, PA20 `callable-projections`).
+                // across its binder, `callable-projections`).
                 (View::Rigid, View::Rigid) => {
                     match (self.rigid_kind(a, types), self.rigid_kind(b, types)) {
                         (
@@ -2419,7 +2416,7 @@ impl Infer {
                         {
                             // Its arguments are equal types: one function
                             // pointer binder is not another (`fn(&'a u8)` is
-                            // not `for<'b> fn(&'b u8)` there, PA21
+                            // not `for<'b> fn(&'b u8)` there,
                             // `nested-local`), as no region relation decides.
                             if let Some(m) = types
                                 .list(x)
@@ -2436,8 +2433,8 @@ impl Infer {
                                 .map(|(&p, &q)| (T::canon(p), T::canon(q)));
                             self.pairs.extend(pairs);
                         }
-                        // Applications of one opaque declaration meet by their
-                        // type arguments too (PA21: `y = f(&b)` for `y:
+                        // Applications of one opaque declaration meet by
+                        // their type arguments too (`y = f(&b)` for `y:
                         // opaque<'4>`, the call's `opaque<'5>`).
                         (TyKind::Opaque { id, .. }, TyKind::Opaque { id: j, .. }) if id == j => {
                             let (Some((_, x)), Some((_, y))) =
@@ -2449,7 +2446,7 @@ impl Infer {
                         }
                         // Trait objects of one shape meet by their arguments;
                         // their regions, the quantified ones among them, are
-                        // the region checker's (PA23). Local ones
+                        // the region checker's. Local ones
                         // ([`Shape::Dynamic`]) by their children.
                         (TyKind::Dynamic { shape, .. }, TyKind::Dynamic { shape: s, .. })
                             if types.same_erased_shape(shape, s) =>
@@ -2531,7 +2528,7 @@ impl Infer {
                 self.pairs.push((n, m));
                 Ok(())
             }
-            // A length term meets a known length (PA18).
+            // A length term meets a known length.
             (View::ArrayN(x, n), View::Array(y, m)) | (View::Array(y, m), View::ArrayN(x, n)) => {
                 let len = self.push_shape(Shape::Len(m));
                 self.pairs.push((n, len));
@@ -2551,8 +2548,8 @@ impl Infer {
                 self.pairs.push((x, y));
                 Ok(())
             }
-            // Regions never decide unification: PA15 relates the regions
-            // of the types a body unifies or coerces.
+            // Regions never decide unification: the region check relates
+            // the regions of the types a body unifies or coerces.
             (View::Reference(m, _, x), View::Reference(n, _, y)) if m == n => {
                 self.pairs.push((x, y));
                 Ok(())
@@ -2639,10 +2636,10 @@ impl Infer {
         // Two pending projections merged are distinct applications until
         // normalized: a normal form of one that disagrees with the
         // other's is reported at the use that brought it, else at the
-        // unification that merged them (PA20 `pending-projections/
-        // distinct-inputs`: `pick(first.out(), second.out())` over
-        // `W<u8>` and `W<u32>` fails at `second.out()`; `repair-probes/
-        // pending.txt` `e1`, `e2`, `e4`).
+        // unification that merged them
+        // (`pending-projections/distinct-inputs`: `pick(first.out(),
+        // second.out())` over `W<u8>` and `W<u32>` fails at
+        // `second.out()` `e1`, `e2`, `e4`).
         if px < MANY_PROJECTIONS && py < MANY_PROJECTIONS && self.probes.is_empty() {
             let of = |at: u32| self.projections.get(at as usize).filter(|p| !p.done);
             if let (Some(p), Some(q)) = (of(px), of(py))
@@ -2822,8 +2819,8 @@ impl Infer {
 
     /// [`Infer::occurs_in`]'s walk. Past 64 local types each is walked
     /// once: a value sharing a local type (`(T, T)` per level of `type
-    /// Out = <G<(T, T)> as A>::Out`) took work exponential in its depth
-    /// (tenth PA20 audit, `audit/review117/grow_g2`).
+    /// Out = <G<(T, T)> as A>::Out`) took work exponential in its
+    /// depth.
     fn occurs_walk(
         &mut self,
         var: u32,
@@ -3028,9 +3025,9 @@ impl Infer {
 
     /// `t` resolved where it sits `depth` function binders below the
     /// body: each variable's value, a body-level type, shifted under them
-    /// (PA20 loop 126 `captured-outer-input`: `W<_>` under `fn(..)`, `_`
-    /// bound to `&'b u8`, is `W<&^1:0 u8>`); written parts as they are.
-    /// `None` while a variable is unbound.
+    /// (`captured-outer-input`: `W<_>` under `fn(..)`, `_` bound to `&'b
+    /// u8`, is `W<&^1:0 u8>`); written parts as they are. `None` while a
+    /// variable is unbound.
     pub fn resolve_shifted(&mut self, t: T, depth: u32, types: &mut Types) -> Option<TyId> {
         self.shifted_at(t, depth, types, 256)
     }
@@ -3162,7 +3159,7 @@ impl Infer {
 
     /// Rebinds the variables of `t` to the parts of canonical `ty` they
     /// stand for, where a variable's value differs from its part in
-    /// regions alone (unification ignores regions; PA20 loop 126: a
+    /// regions alone (unification ignores regions; projection: a
     /// quantified proof's header match took `_ := &'2 u8`, its value
     /// mapping makes it `&'b u8`). Outside probes; resolutions made
     /// before are dropped.
@@ -3248,9 +3245,9 @@ impl Infer {
 
     /// `t`'s canonical type when it is canonical or its local structure
     /// was resolved before ([`Self::resolve`] memoizes each structure it
-    /// interns), without interning anything (PA20: the semantic view's
-    /// goal keys after the body's writeback; `Some(4u8)`'s `Option<u8>`
-    /// is local but resolved by then).
+    /// interns), without interning anything (the semantic view's goal
+    /// keys after the body's writeback; `Some(4u8)`'s `Option<u8>` is
+    /// local but resolved by then).
     pub fn resolved_ty(&mut self, t: T) -> Option<TyId> {
         let t = self.shallow(t);
         if let Some(ty) = t.as_canon() {
@@ -3266,8 +3263,8 @@ impl Infer {
     }
 
     /// Whether `t` holds a reference through arrays, slices and tuples,
-    /// as far as it is known, without interning it (PA20: the semantic
-    /// view interns another local's type with the body's node types).
+    /// as far as it is known, without interning it (the semantic view
+    /// interns another local's type with the body's node types).
     pub fn holds_reference(&mut self, t: T, types: &Types) -> bool {
         self.holds(t, types, false)
     }
@@ -3279,8 +3276,8 @@ impl Infer {
     }
 
     /// Whether unified `a` and `b` name the same regions, as far as they
-    /// are known, without interning them (PA20: the semantic view's
-    /// aggregate coercion between equal instances records nothing).
+    /// are known, without interning them (the semantic view's aggregate
+    /// coercion between equal instances records nothing).
     pub fn same_regions(&mut self, a: T, b: T) -> bool {
         if self.resolved.len() < self.shapes.len() {
             self.resolved.resize(self.shapes.len(), UNRESOLVED);
@@ -3444,9 +3441,8 @@ impl Infer {
 
     /// Whether `t` still holds an unbound variable, without interning it,
     /// other than a pending projection's over a bound region (its value
-    /// is the coercion's, [`Self::holds_pending_projection`]) (PA20: a
-    /// function item reified to a pointer that holds one opens its binder
-    /// first).
+    /// is the coercion's, [`Self::holds_pending_projection`]) (a function
+    /// item reified to a pointer that holds one opens its binder first).
     pub fn holds_unbound(&mut self, t: T, types: &Types) -> bool {
         if self.resolved.len() < self.shapes.len() {
             self.resolved.resize(self.shapes.len(), UNRESOLVED);

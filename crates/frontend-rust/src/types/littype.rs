@@ -1,6 +1,6 @@
-//! Literal typing (PA9): a literal's type from its suffix or the
-//! expectation, and its bits in the final type once typing ends, with
-//! the range checks (moved from `body.rs`).
+//! Literal typing: a literal's type from its suffix or the expectation,
+//! and its bits in the final type once typing ends, with the range
+//! checks (moved from `body.rs`).
 
 use super::body::{Body, Expect, PFact};
 use super::infer::{T, VarKind};
@@ -39,8 +39,8 @@ impl Body<'_, '_> {
             LitValue::Bool(_) => T::canon(ty::BOOL),
             LitValue::Char(_) => T::canon(ty::CHAR),
             LitValue::Byte(_) => T::canon(ty::U8),
-            // Text is static data (PA13): a string is `&'static str`, a
-            // byte string `&'static [u8; N]`.
+            // Text is static data: a string is `&'static str`, a byte
+            // string `&'static [u8; N]`.
             LitValue::Str(_) => return Ok(T::canon(self.static_ref(ty::STR))),
             LitValue::ByteStr(text) => {
                 let file = &self.cx.k.files[self.file as usize];
@@ -48,7 +48,7 @@ impl Body<'_, '_> {
                 let array = self.cx.out.types.intern(TyKind::array(ty::U8, len));
                 return Ok(T::canon(self.static_ref(array)));
             }
-            // A C string is `&'static CStr`, its provider's (PA31).
+            // A C string is `&'static CStr`, its provider's.
             LitValue::CStr(_) => {
                 return self
                     .cx
@@ -171,9 +171,9 @@ impl Body<'_, '_> {
             (false, _) => mask,
         };
         // rustc's `overflowing_literals` is a deny-by-default lint: under
-        // `--cap-lints=allow` (PA35's whole graph: libc's `EPOLLET:
-        // c_int = 0x80000000`) the literal wraps to the type, as the
-        // reference's does.
+        // `--cap-lints=allow` (the whole graph: libc's `EPOLLET: c_int =
+        // 0x80000000`) the literal wraps to the type, as the reference's
+        // does.
         if magnitude > limit {
             self.overflows(node, INT_RANGE)?;
         }
@@ -181,8 +181,8 @@ impl Body<'_, '_> {
     }
 
     /// Reports literal `node` beyond its type's range: a lint of the
-    /// crate a rustc command line compiles (PA46), an error in a course
-    /// mode unless its lints are capped.
+    /// crate a rustc command line compiles, an error in a course mode
+    /// unless its lints are capped.
     fn overflows(&mut self, node: NodeId, message: &'static str) -> TResult<()> {
         let session = self.cx.expansion.config.session.as_ref();
         if session.is_some_and(|s| s.krate == self.cx.k.crate_of_file(self.file)) {
@@ -209,7 +209,7 @@ impl Body<'_, '_> {
     /// negates a negation's operand unless that negation is itself the
     /// operand of one, so a literal under a chain of negations (through
     /// groups) is negative only for an odd chain: `-(-128i8)` checks
-    /// `128i8` as positive and is rejected (PA16 `promotion/cases-013`),
+    /// `128i8` as positive and is rejected (`promotion/cases-013`),
     /// `-(-127i8)` and `-(128i8)` are accepted. Each negation of the
     /// chain toggles the literal, innermost first.
     pub fn negate_literal(&mut self, operand: NodeId) -> bool {

@@ -1,13 +1,13 @@
-//! Raw pointer coercions and comparisons (PA22).
+//! Raw pointer coercions and comparisons.
 //!
 //! A reference or raw pointer coerces to a raw pointer whose mutability
 //! is the same or weaker (rustc's `coerce_raw_ptr`), its pointee either
 //! the same type up to regions or the unsized form of the source's: an
 //! array as a slice of its element, a struct through its tail parameter
-//! (rustc's `CoerceUnsized` for `*const`/`*mut`, tried first). PA15
-//! relates the pointee pair under the target's variance; lowering builds
-//! the wide pointer from the source's address and its sized tail's
-//! length.
+//! (rustc's `CoerceUnsized` for `*const`/`*mut`, tried first). The
+//! region check relates the pointee pair under the target's variance;
+//! lowering builds the wide pointer from the source's address and its
+//! sized tail's length.
 //!
 //! A raw pointer compares with `==`/`!=` and the orderings (thin and
 //! wide alike); its right operand coerces to the left's type, as rustc
@@ -16,9 +16,9 @@
 //! the reverse weakens it).
 //!
 //! A safe function pointer coerces to the `unsafe` pointer of its
-//! signature (rustc's `UnsafeFnPointer`, PA26 loop 155): the same value,
-//! recorded as the reference does, an `equality` adjustment to the
-//! target.
+//! signature (rustc's `UnsafeFnPointer`, operator typing): the same
+//! value, recorded as the reference does, an `equality` adjustment to
+//! the target.
 
 use super::body::Body;
 use super::infer::{Shape, T, VarKind, View};
@@ -61,9 +61,10 @@ impl Body<'_, '_> {
             }
         }
         // A converted raw pointer or reference is the block or group
-        // tail's (rustc's coercion site; PA15 blames the tail; a mutable
-        // reference reborrows its place there, the reference's body IR
-        // for `fn f(n: &mut u32) -> *mut u32 { n }`, PA28 audit `o9b`).
+        // tail's (rustc's coercion site; the region check blames the
+        // tail; a mutable reference reborrows its place there, the
+        // reference's body IR for `fn f(n: &mut u32) -> *mut u32 { n }`,
+        // `o9b`).
         if let Kind::Block {
             tail: Some(inner), ..
         }
@@ -83,25 +84,24 @@ impl Body<'_, '_> {
         Ok(())
     }
 
-    /// The semantic records and types of coercing `from` (a mutable
-    /// reference when `reborrow`; an unsizing coercion when `unsize`) to
-    /// `x` into a raw pointer of mutability `m2` at `node`: an unsizing
-    /// coercion's source pointee under the target pointer (rustc's
-    /// `coerce_unsized`: `*const [u16; 2]` for `&v` as `*const [u16]`),
-    /// then a mutable reference's reborrow through a fresh `inference`
-    /// region as a reference of mutability `m2`, a `reborrow` coercion
-    /// record listed first among the body's. The semantic view interns them in that order, after
-    /// `from`, as writeback leaves `node` (PA28 audit probes
-    /// `student.tests/pa28/audit170/d3`: `&mut v as *const u16`
-    /// reborrows `&'1 mut u16` as `&'2 u16`; a shared reference does not
-    /// reborrow). A cast's `node` is its ungrouped operand.
+    /// The semantic records and types of coercing `from` (a mutable reference
+    /// when `reborrow`; an unsizing coercion when `unsize`) to `x` into a raw
+    /// pointer of mutability `m2` at `node`: an unsizing coercion's source
+    /// pointee under the target pointer (rustc's `coerce_unsized`: `*const
+    /// [u16; 2]` for `&v` as `*const [u16]`), then a mutable reference's
+    /// reborrow through a fresh `inference` region as a reference of
+    /// mutability `m2`, a `reborrow` coercion record listed first among the
+    /// body's. The semantic view interns them in that order, after `from`, as
+    /// writeback leaves `node` (`&mut v as *const u16` reborrows `&'1 mut
+    /// u16` as `&'2 u16`; a shared reference does not reborrow). A cast's
+    /// `node` is its ungrouped operand.
     ///
     /// A `reference` made pointer `to` whose pointee holds regions is
     /// related to it as `*m2 x` by a `pointer` record (`pointer-reborrow`
     /// after a reborrow), in typing order, `*m2 x` interned as an
-    /// unsizing coercion's source (`audit170/d3/c1`–`c5`: `&r as *const
-    /// &u32` for `r: &'3 u32` relates `*const &'3 u32` to the target;
-    /// an inferred pointee (`*const _`) or a pointer source has none).
+    /// unsizing coercion's source (`&r as *const &u32` for `r: &'3 u32`
+    /// relates `*const &'3 u32` to the target; an inferred pointee
+    /// (`*const _`) or a pointer source has none).
     pub(super) fn pointer_coercion(
         &mut self,
         node: NodeId,
@@ -126,7 +126,7 @@ impl Body<'_, '_> {
                 actual: NONE,
                 expected: NONE,
                 // Listed first among the body's coercions, as a method
-                // receiver's (`audit170/d3/r4`, `r6`, `r7`).
+                // receiver's.
                 kind: "receiver:reborrow",
             });
             target = Some(self.inf.shape(Shape::Reference(m2, region, x)));
@@ -196,8 +196,8 @@ impl Body<'_, '_> {
     /// a fn item, reference or struct as `_` (`let f: fn(u8) -> u8 = id as
     /// _`, `let b: Box<dyn Tr> = Box::new(x) as _`), an operand of unknown
     /// type as one a coercion may reach (`|key| key as &str`), or a raw
-    /// pointer whose pointee an inner cast leaves open as one to an
-    /// object (`&v as *const _ as *const dyn Tr`; PA45).
+    /// pointer whose pointee an inner cast leaves open as one to an object
+    /// (`&v as *const _ as *const dyn Tr`).
     pub(super) fn is_open_cast(&mut self, from: T, to: T) -> bool {
         match (self.view(from), self.view(to)) {
             (View::FnItem(..) | View::Reference(..) | View::Adt(..), View::Var(_)) => true,
@@ -238,10 +238,9 @@ impl Body<'_, '_> {
     /// Meets each cast to a raw pointer whose pointee is still inferred
     /// once the numeric defaults apply as a coercion: rustc checks casts
     /// after fallback, a coercion first (`let p = &n as *const _;` is
-    /// `*const u32`, `&5 as *const _` `*const i32`; PA28 audit
-    /// `audit170/d3/p7`, `inf/`).
-    /// A pointee a later use shaped but left open (alloc's `back as *mut
-    /// _` dereferenced into `Dropper(&mut *drop_back)` for `&mut [?T]`)
+    /// `*const u32`, `&5 as *const _` `*const i32`, `inf/`). A pointee a
+    /// later use shaped but left open (alloc's `back as *mut _`
+    /// dereferenced into `Dropper(&mut *drop_back)` for `&mut [?T]`)
     /// meets the operand's the same way when it unifies, or through the
     /// array's unsizing.
     fn coercion_casts(&mut self) -> TResult<()> {
@@ -270,9 +269,9 @@ impl Body<'_, '_> {
 
     /// A known borrow `from` that becomes a raw pointer (coerced or cast)
     /// is no lazy one: the semantic view interns it at its node in
-    /// writeback order (PA28 probes `student.tests/pa28/l168/borrows`:
-    /// `let p = &a as *const u32; id(5i8);` and `let p: *const u32 = &a;`
-    /// intern `&'1 u32` before `id::<i8>`, a plain `let p = &a;` after).
+    /// writeback order (`let p = &a as *const u32; id(5i8);` and `let p:
+    /// *const u32 = &a;` intern `&'1 u32` before `id::<i8>`, a plain `let
+    /// p = &a;` after).
     pub(super) fn pointer_borrow(&mut self, from: T) {
         if !self.lazy_borrows.is_empty() {
             let shape = self.inf.shallow(from);

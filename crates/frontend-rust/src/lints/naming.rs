@@ -1,7 +1,7 @@
-//! `non_camel_case_types` (PA41, PA46), after rustc_lint's
-//! `NonCamelCaseTypes`: a type, trait, variant, associated type or type
-//! parameter whose name is not upper camel case. rustc's command line
-//! warns of each, as rustc does; the course modes report on request.
+//! `non_camel_case_types`, after rustc_lint's `NonCamelCaseTypes`: a
+//! type, trait, variant, associated type or type parameter whose name
+//! is not upper camel case. rustc's command line warns of each, as
+//! rustc does; the course modes report on request.
 //!
 //! A `#[repr(C)]` type keeps its foreign name, and a trait impl's
 //! associated type has its trait's. A definition's levels are its own,

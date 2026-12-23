@@ -1,11 +1,10 @@
-//! Declared intrinsics on the typer's constant machine (PA32): a source
-//! core's `#[rustc_intrinsic]` functions a constant evaluation calls
+//! Declared intrinsics on the typer's constant machine: a source core's
+//! `#[rustc_intrinsic]` functions a constant evaluation calls
 //! (`uN::BITS`' `Self::MAX.count_ones()` reaches `ctpop`).
 //!
 //! The reference executes a fixed set natively over the call's type
 //! arguments (under the caller's environment, [`super::consttype`]),
-//! whether or not the declaration has a fallback body
-//! (probes `student.tests/pa32/loop177/machine/`):
+//! whether or not the declaration has a fallback body:
 //!
 //! - bit counts `ctpop`, `ctlz`, `cttz` (the type's width for zero) and
 //!   `ctlz_nonzero`/`cttz_nonzero` (zero is the fault "a nonzero bit
@@ -39,20 +38,20 @@
 //!   bool representation", ...);
 //! - `assert_inhabited::<T>()` (an uninhabited `T` is the fault
 //!   "attempted to instantiate an uninhabited type"),
-//!   `assert_zero_valid::<T>()` and `assert_mem_uninitialized_valid`
-//!   by rustc's lax rule ([`super::constlayout`]'s `init_valid`; an
-//!   invalid `T` is the fault "source intrinsic constant execution is not
+//!   `assert_zero_valid::<T>()` and `assert_mem_uninitialized_valid` by
+//!   rustc's lax rule ([`super::constlayout`]'s `init_valid`; an invalid
+//!   `T` is the fault "source intrinsic constant execution is not
 //!   implemented", the reference's for `&u8` and `Void`; the reference
 //!   accepts only scalars and their products, rustc also pointers and
-//!   enums with a zero discriminant, PA32 probes `loop177/memory`);
+//!   enums with a zero discriminant);
 //! - `write_bytes::<T>(dst, byte, count)` through a pointer into the
 //!   machine's storage ([`super::constmem`]);
 //! - `simd_splat::<V, T>(value)`: the vector of `V`'s lanes each
 //!   `value` (stdarch's `Simd::<T, N>::ZERO`);
-//! - the `f32`/`f64` kernels of core's `const fn` float methods (PA36:
-//!   `abs`, `copysign`, `min` and `max` since Rust 1.85, the rounding
-//!   methods since 1.90, `mul_add` since 1.94), [`float_kernel`]'s,
-//!   shared with lowering's constant machine.
+//! - the `f32`/`f64` kernels of core's `const fn` float methods (`abs`,
+//!   `copysign`, `min` and `max` since Rust 1.85, the rounding methods
+//!   since 1.90, `mul_add` since 1.94), [`float_kernel`]'s, shared with
+//!   lowering's constant machine.
 //!
 //! Any other declared intrinsic (`rotate_left`, `black_box`, ..., also
 //! those whose fallback body core writes) is the fault "source intrinsic
@@ -113,11 +112,11 @@ pub(super) fn is_fault(message: &str) -> bool {
 }
 
 impl Eval<'_, '_> {
-    /// The value of a call of declared intrinsic `def` with type
-    /// arguments `targs`, or `None` when `def` is not one. A provider's
+    /// The value of a call of declared intrinsic `def` with type arguments
+    /// `targs`, or `None` when `def` is not one. A provider's
     /// `const_eval_select` is one too, bodiless or written with a fallback
-    /// body, as in a template ([`Eval::imported_eval_select`]; PA31 review:
-    /// a client's direct call ran the fallback's template).
+    /// body, as in a template ([`Eval::imported_eval_select`]; a source
+    /// core review: a client's direct call ran the fallback's template).
     pub(super) fn call_intrinsic(
         &self,
         file: u32,
@@ -140,7 +139,7 @@ impl Eval<'_, '_> {
         if !k.no_core || k.defs[def as usize].kind != crate::names::DefKind::Function {
             return false;
         }
-        // An imported core's (PA46), as its provider declared it.
+        // An imported core's, as its provider declared it.
         if k.imported.contains(def) {
             return self.imported_intrinsic(def);
         }
@@ -173,9 +172,9 @@ impl Eval<'_, '_> {
     }
 
     /// Whether imported function `def` is its provider's declared
-    /// `const_eval_select`, bodiless or written with a fallback body
-    /// (PA31): a call runs the compile-time function, never the
-    /// template of the fallback.
+    /// `const_eval_select`, bodiless or written with a fallback body: a
+    /// call runs the compile-time function, never the template of the
+    /// fallback.
     pub(super) fn imported_eval_select(&self, def: u32) -> bool {
         let k = self.cx.k;
         k.name(k.defs[def as usize].name) == "const_eval_select" && self.imported_intrinsic(def)
@@ -369,7 +368,7 @@ impl Eval<'_, '_> {
                     u64::try_from(count).map_err(|_| self.error(file, node, NOT_CONSTANT))?;
                 self.write_bytes(file, node, (dst, targs[0]), byte as u8, count)
             }
-            // `mem::replace`'s read and write (PA46).
+            // `mem::replace`'s read and write.
             ("read_via_copy", &[v]) if targs.len() == 1 => match v {
                 Value::Mut(p) => self
                     .load(file, node, p, targs[0])
@@ -385,7 +384,7 @@ impl Eval<'_, '_> {
             ("simd_splat", &[v]) if targs.len() == 2 => self
                 .simd_splat(targs[0], v)
                 .map_or_else(|| fault(NOT_CONSTANT), Ok),
-            // core's `const fn` float methods (PA36).
+            // core's `const fn` float methods.
             (_, &[Value::Float(_, float @ (FloatTy::F32 | FloatTy::F64)), ..]) => {
                 let wide = float == FloatTy::F64;
                 let bits = values.iter().map(|v| match *v {
@@ -630,14 +629,14 @@ impl Eval<'_, '_> {
     }
 }
 
-/// The binary operator of an arithmetic intrinsic.
-/// Float intrinsic `name` (`floorf64`, `round_ties_even_f32`, `fabs`, ...)
-/// over `f64` (`wide`) or `f32` argument bits `args`: the result's bits as
-/// rustc's interpreter computes them (PA36), or `None` for another
-/// intrinsic. The rounding kernels and the fused `fma` are exact, a NaN
-/// result is the preferred quiet NaN (`adjust_nan`), `fabs` and
-/// `copysign` are bitwise, and `minimum_number_nsz`/`maximum_number_nsz`
-/// of equal operands (`0.0` and `-0.0`) give the left one.
+/// The binary operator of an arithmetic intrinsic. Float intrinsic `name`
+/// (`floorf64`, `round_ties_even_f32`, `fabs`, ...) over `f64` (`wide`) or
+/// `f32` argument bits `args`: the result's bits as rustc's interpreter
+/// computes them, or `None` for another intrinsic. The rounding kernels
+/// and the fused `fma` are exact, a NaN result is the preferred quiet NaN
+/// (`adjust_nan`), `fabs` and `copysign` are bitwise, and
+/// `minimum_number_nsz`/`maximum_number_nsz` of equal operands (`0.0` and
+/// `-0.0`) give the left one.
 pub(crate) fn float_kernel(name: &str, wide: bool, args: &[u128]) -> Option<u128> {
     let kernel = match name {
         "fabs" => name,
@@ -703,7 +702,7 @@ pub(crate) fn float_kernel(name: &str, wide: bool, args: &[u128]) -> Option<u128
         };
         // The quiet NaN's bits as a literal: the pinned backend's `-O1`
         // folds an `f32` constant's `to_bits` to the low word of its
-        // `f64` form (PA37's stage 1: `f32::NAN.to_bits()` is 0).
+        // `f64` form (the stage 1: `f32::NAN.to_bits()` is 0).
         Some(u128::from(if r.is_nan() {
             super::F32_QUIET_NAN
         } else {
@@ -786,7 +785,7 @@ mod tests {
         assert_eq!(saturated(BinOp::Sub, 10, IntTy::U8), 0);
     }
 
-    /// rustc's interpreter rules (PA36 probes `const-float/*`).
+    /// rustc's interpreter rules (probes `const-float/*`).
     #[test]
     fn float_kernels() {
         let d = |x: f64| u128::from(x.to_bits());

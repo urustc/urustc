@@ -31,7 +31,7 @@ impl Lower<'_> {
 
     /// Whether value `v` is a read, through region-only retypings, or the
     /// borrow of the referent of a reference, which is that reference
-    /// (`g(&mut *r)`; `student.tests/pa17/reborrowed-values`).
+    /// (`g(&mut *r)`).
     fn read_value(&self, frame: Frame, mut v: u32) -> bool {
         loop {
             match self.b.values[frame.values + v as usize].rvalue {

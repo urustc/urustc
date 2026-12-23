@@ -1,4 +1,4 @@
-//! Procedural macros (PA38): host executables that run a macro crate's
+//! Procedural macros: host executables that run a macro crate's
 //! entries, and the expansion of a target crate's invocations of them.
 //!
 //! urustc cannot load a macro crate into itself, so a macro crate becomes a

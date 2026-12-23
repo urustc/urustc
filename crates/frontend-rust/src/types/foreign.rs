@@ -1,5 +1,6 @@
-//! The C ABI and unsafe calls: PA16's native slice of PA27's unsafe
-//! checking and PA30's foreign interfaces.
+//! The C ABI and unsafe calls: the loan check's native slice of
+//! unsafety checking's unsafe checking and foreign item checking's
+//! foreign interfaces.
 //!
 //! A function definition selects the C ABI with `extern "C"`. A function
 //! declared in an `unsafe extern "C"` block is foreign: it has no body,
@@ -13,9 +14,9 @@
 //! A call of an unsafe function or pointer outside an `unsafe` block of a
 //! safe function is an error. An unsafe function's own body (its closures
 //! included, not its nested items) permits them, each one outside an
-//! explicit `unsafe` block a use of `unsafe_op_in_unsafe_fn` (PA27, warn
-//! by default in edition 2024) reported at the operation's own lint
-//! level. Both are reported once every body is typed, as rustc's
+//! explicit `unsafe` block a use of `unsafe_op_in_unsafe_fn` (warn by
+//! default in edition 2024) reported at the operation's own lint level.
+//! Both are reported once every body is typed, as rustc's
 //! `check_unsafety` follows `typeck`, body by body ([`UnsafeReport`]);
 //! rustc's `unused_unsafe` warning is outside this profile.
 
@@ -48,7 +49,7 @@ pub const VARIADIC_PROMOTION: &str = "variadic argument requires an explicit C p
 pub const VARIADIC_ITEM: &str = "variadic function item requires an explicit function pointer cast";
 
 /// Whether signature parameter `param` is the variadic tail: `...` or
-/// `name: ...` (PA30).
+/// `name: ...`.
 pub fn is_variadic_param(ast: &crate::syntax::Ast, param: NodeId) -> bool {
     match ast.node(param).kind {
         Kind::Variadic => true,
@@ -57,7 +58,7 @@ pub fn is_variadic_param(ast: &crate::syntax::Ast, param: NodeId) -> bool {
     }
 }
 
-/// The unsafe operations typing found (PA27).
+/// The unsafe operations typing found.
 pub struct Unsafety {
     /// What the body lints report ([`UnsafeReport`]).
     pub report: UnsafeReport,
@@ -67,7 +68,7 @@ pub struct Unsafety {
     erred: FxMap<u64, ()>,
     /// The dereference node a raw address operator takes directly
     /// (`&raw const *p`): it reads nothing, so needs no unsafe context
-    /// (PA22, [`super::rawaddr`]); [`NONE`] otherwise.
+    /// ([`super::rawaddr`]); [`NONE`] otherwise.
     pub raw_deref: u32,
 }
 
@@ -82,15 +83,14 @@ impl Unsafety {
     }
 }
 
-/// The unsafety diagnostics of the typed bodies (PA27) and the calls
-/// `ffi_unwind_calls` finds (PA40). The reference reports them body by
-/// body, each body's before its `static_mut_refs` and unreachable arms
+/// The unsafety diagnostics of the typed bodies and the calls
+/// `ffi_unwind_calls` finds. The reference reports them body by body,
+/// each body's before its `static_mut_refs` and unreachable arms
 /// ([`crate::lints::staticrefs`]): a body of neither kind below (an
 /// anonymous constant) first, then the functions in definition order,
-/// then the initializers. Probes `student.tests/pa27/audit166/order`
-/// (rustc agrees where it lints both bodies). Within a body they keep
-/// typing order: a call's unsafety follows its arguments', its
-/// `ffi_unwind_calls` precedes them (`student.tests/pa40/order`).
+/// then the initializers. (rustc agrees where it lints both bodies).
+/// Within a body they keep typing order: a call's unsafety follows its
+/// arguments', its `ffi_unwind_calls` precedes them.
 #[derive(Default)]
 pub struct UnsafeReport {
     /// In typing order: the lint uses (`unsafe_op_in_unsafe_fn`'s each
@@ -102,10 +102,10 @@ pub struct UnsafeReport {
 /// A body lint typing finds ([`UnsafeReport`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BodyLint {
-    /// `unsafe_op_in_unsafe_fn` (PA27).
+    /// `unsafe_op_in_unsafe_fn`.
     UnsafeOp,
-    /// `ffi_unwind_calls` (PA40): a call of a foreign function (`true`)
-    /// or a function pointer with an unwinding convention.
+    /// `ffi_unwind_calls`: a call of a foreign function (`true`) or a
+    /// function pointer with an unwinding convention.
     FfiUnwind(bool),
 }
 
@@ -218,12 +218,12 @@ pub struct UnsafePlaces {
     /// While a pattern is selected: its scrutinee place, or [`NONE`]
     /// past a dereference or without one, and the smallest packing of
     /// the aggregates its fields select through since (`0`: none), for a
-    /// by-reference binding's packed check (PA27).
+    /// by-reference binding's packed check.
     pub pattern: (u32, u32),
     /// Whether a function body's own convention lets an unwind out under
-    /// the crate's panic strategy (rustc's `fn_can_unwind`, PA40): Rust's
-    /// or an unwinding C convention under `--panic=unwind`. A closure's
-    /// body always does then.
+    /// the crate's panic strategy (rustc's `fn_can_unwind`): Rust's or an
+    /// unwinding C convention under `--panic=unwind`. A closure's body
+    /// always does then.
     pub unwinds: bool,
 }
 
@@ -274,7 +274,7 @@ impl Cx<'_> {
         let unsupported = |at| Err(self.error(file, at, UNSUPPORTED));
         let Some(&block) = self.k.foreign.get(&def) else {
             // `extern` alone selects C, as `extern "C"` does; `extern
-            // "Rust"` is the Rust ABI (PA30).
+            // "Rust"` is the Rust ABI.
             let c_abi = match sig.abi {
                 Some(abi) if self.declares_rust_call(def, file, abi, sig) => ty::Conv::RustCall,
                 abi if sig.is_extern => self.selects_conv(def, file, abi)?,
@@ -284,7 +284,7 @@ impl Cx<'_> {
                 self.async_signature(file, node, sig)?;
             }
             // A safe function with target features has an `unsafe`
-            // signature (PA42).
+            // signature.
             return Ok(Callable {
                 c_abi,
                 is_unsafe: sig.safety == Safety::Unsafe || self.safe_target_fn(def),
@@ -298,7 +298,7 @@ impl Cx<'_> {
         let ItemKind::ExternBlock { is_unsafe, abi, .. } = ast.item(id).kind else {
             unreachable!("a foreign function's block is an extern block");
         };
-        // Before 2024 an external block need not be `unsafe` (PA34).
+        // Before 2024 an external block need not be `unsafe`.
         if !is_unsafe
             && self
                 .edition_at(file, ast.node(block).span.lo)
@@ -306,7 +306,7 @@ impl Cx<'_> {
         {
             return unsupported(block);
         }
-        // A variadic tail needs C's convention (PA30).
+        // A variadic tail needs C's convention.
         let variadic = ast
             .list(sig.params)
             .iter()
@@ -318,7 +318,7 @@ impl Cx<'_> {
             (_, false) => conv,
         };
         // The qualifiers and type parameters are the linkage checks'
-        // (PA30, [`crate::lints::linkage`]); late-bound lifetimes are
+        // ([`crate::lints::linkage`]); late-bound lifetimes are
         // permitted.
         let plain = sig.body.is_none() && !sig.is_extern && !sig.is_const && !sig.is_async;
         let lifetimes = ast.list(item.generics).iter().all(|&raw| {
@@ -348,7 +348,7 @@ impl Cx<'_> {
             }
         }
         // A `safe` one with target features is a safe function with
-        // target features (the reference's, PA42 audit `tf/p/g09`).
+        // target features (the reference's, `tf/p/g09`).
         Ok(Callable {
             c_abi,
             is_unsafe: sig.safety != Safety::Safe || self.safe_target_fn(def),
@@ -357,9 +357,8 @@ impl Cx<'_> {
 
     /// The convention an item's or block's ABI string selects: none is
     /// C's, `"Rust"` Rust's, and another its own ([`ty::Conv`]), of the C
-    /// family where it is C's on this target (PA30, PA46); one the target
-    /// has not is the reference's "unsupported callable ABI" at the
-    /// string.
+    /// family where it is C's on this target; one the target has not is
+    /// the reference's "unsupported callable ABI" at the string.
     pub(super) fn selects_conv(
         &self,
         def: u32,
@@ -384,7 +383,7 @@ impl Cx<'_> {
         }
     }
 
-    /// Foreign static `def`'s mutability and declared safety (PA30).
+    /// Foreign static `def`'s mutability and declared safety.
     pub(super) fn foreign_static(&self, def: u32) -> Option<(bool, Safety)> {
         if self.k.defs[def as usize].kind != crate::names::DefKind::Static
             || !self.k.foreign.contains_key(&def)
@@ -418,10 +417,10 @@ impl Cx<'_> {
 
     /// Whether function `def` declares the `"rust-call"` convention as a
     /// source core may: with `unboxed_closures` requested, a bodiless
-    /// member of the `fn_once`, `fn_mut` or `fn` language item (PA31), or
-    /// any function of a source core (PA32, rustc's feature gate: core's
-    /// `AsyncFn` traits and its callable impls for references). Any other
-    /// is the reference's unsupported ABI.
+    /// member of the `fn_once`, `fn_mut` or `fn` language item, or any
+    /// function of a source core (rustc's feature gate: core's `AsyncFn`
+    /// traits and its callable impls for references). Any other is the
+    /// reference's unsupported ABI.
     fn declares_rust_call(&self, def: u32, file: u32, abi: NodeId, sig: FnSig) -> bool {
         let source = &self.k.files[file as usize];
         let rust_call = match source.ast.node(abi).kind {
@@ -443,9 +442,8 @@ impl Cx<'_> {
     }
 
     /// Whether pointer type ABI `abi` is `"rust-call"`, which a source
-    /// core requesting `unboxed_closures` may write (PA41
-    /// `ineffective-unstable-impl/source-rust-call`; probes
-    /// `/tmp/pa41/rc`).
+    /// core requesting `unboxed_closures` may write
+    /// (`ineffective-unstable-impl/source-rust-call`).
     pub(super) fn rust_call_pointer(&self, file: u32, abi: NodeId) -> bool {
         let source = &self.k.files[file as usize];
         self.feature(file, Feature::UnboxedClosures)
@@ -474,12 +472,11 @@ impl Cx<'_> {
 }
 
 impl Body<'_, '_> {
-    /// Rejects coercing a function item, pointer or closure (`source`)
-    /// to function pointer type `target` at `node` when the calling
+    /// Rejects coercing a function item, pointer or closure (`source`) to
+    /// function pointer type `target` at `node` when the calling
     /// conventions differ or an `unsafe` source would become safe, before
-    /// the signatures are compared (the reference's "incompatible
-    /// callable convention or safety"; rustc E0308; probes
-    /// `student.tests/pa26/l155/pointers/`: `f1`, `f5`, `g1`, `g3`, `g4`).
+    /// the signatures are compared (the reference's "incompatible callable
+    /// convention or safety"; rustc E0308; `f1`, `f5`, `g1`, `g3`, `g4`).
     pub(super) fn check_convention(
         &mut self,
         node: NodeId,
@@ -497,7 +494,7 @@ impl Body<'_, '_> {
                 is_unsafe, c_abi, ..
             } => (is_unsafe, c_abi),
             // A safe function with target features the body has reifies
-            // safe (PA42).
+            // safe.
             View::FnItem(def, sig, _) => match self.view(sig) {
                 View::Function {
                     is_unsafe, c_abi, ..
@@ -573,17 +570,18 @@ impl Body<'_, '_> {
     }
 
     /// Records path `node` naming `static mut` `def` outside an unsafe
-    /// context as the first unsafe operation (PA27's rule, which PA26's
-    /// `slice-length/mutable-static-unsafe` reaches: `const N: usize =
-    /// A.len();`), unless it is a raw address operator's direct operand
-    /// (`&raw const X`; `&raw const X.x` reads through the static, rustc's
-    /// THIR `check_unsafety`). A foreign static is PA30's.
+    /// context as the first unsafe operation (the rule, which operator
+    /// typing's `slice-length/mutable-static-unsafe` reaches: `const N:
+    /// usize = A.len();`), unless it is a raw address operator's direct
+    /// operand (`&raw const X`; `&raw const X.x` reads through the static,
+    /// rustc's THIR `check_unsafety`). A foreign static is foreign item
+    /// checking's.
     pub(super) fn static_access(&mut self, node: NodeId, def: u32) {
         if self.cx.unsafety.raw_deref == node.index() {
             return;
         }
         // A foreign static's access is unsafe unless it is declared
-        // `safe`; a `safe static mut` is still mutable (PA30).
+        // `safe`; a `safe static mut` is still mutable.
         if let Some((_, safety)) = self.cx.foreign_static(def)
             && safety != Safety::Safe
         {
@@ -594,7 +592,7 @@ impl Body<'_, '_> {
     }
 
     /// Reports value path `node` naming `def` when the crate reports
-    /// deprecated uses (PA31, [`Cx::deprecated_use`]).
+    /// deprecated uses ([`Cx::deprecated_use`]).
     pub(super) fn deprecated_path(&mut self, node: NodeId, def: u32) -> TResult<()> {
         if self.cx.deprecated.is_none() {
             return Ok(());
@@ -609,8 +607,8 @@ impl Body<'_, '_> {
         self.cx.deprecated_use(site, def)
     }
 
-    /// Records unsafe operation `node` (PA27): permitted in an explicit
-    /// `unsafe` block; in an unsafe function's body otherwise a use of
+    /// Records unsafe operation `node`: permitted in an explicit `unsafe`
+    /// block; in an unsafe function's body otherwise a use of
     /// `unsafe_op_in_unsafe_fn`, each node once; elsewhere an error, each
     /// body's first ([`UnsafeReport`]).
     pub(super) fn unsafe_op(&mut self, node: NodeId, message: &'static str) {
@@ -652,9 +650,9 @@ impl Body<'_, '_> {
     }
 
     /// Records call `node` of `callee` (of convention `conv`) for
-    /// `ffi_unwind_calls` (PA40, rustc's `has_ffi_unwind_calls`): in a
-    /// body that can unwind (a closure's, or [`UnsafePlaces::unwinds`]),
-    /// a call through an unwinding convention of a foreign function item
+    /// `ffi_unwind_calls` (rustc's `has_ffi_unwind_calls`): in a body
+    /// that can unwind (a closure's, or [`UnsafePlaces::unwinds`]), a
+    /// call through an unwinding convention of a foreign function item
     /// or of a function pointer. A Rust-defined function never brings a
     /// foreign unwind in, whatever its convention.
     pub(super) fn ffi_unwind_call(

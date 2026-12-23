@@ -1,5 +1,4 @@
-//! A source core's template closures in a client (PA32, metadata
-//! version 26).
+//! A source core's template closures in a client (metadata version 26).
 //!
 //! A closure type a body template names decodes its closures section
 //! entry once into a closure of the client's tables: its enclosing
@@ -168,7 +167,7 @@ impl Cx<'_> {
     }
 
     /// The futures of crate `c`'s async closure `id`, whose types are
-    /// entries `types` (PA44).
+    /// entries `types`.
     fn import_futures(&mut self, c: u32, id: u32, types: [u32; 2]) -> TResult<Futures> {
         let mut made = [NONE; 2];
         for (future, ty) in made.iter_mut().zip(types) {
@@ -185,7 +184,7 @@ impl Cx<'_> {
 
     /// Declares what a generated body of kind `kind` resumes by: its type
     /// implements the source core's own trait, and its resume procedure
-    /// answers with that trait's result enum (PA43).
+    /// answers with that trait's result enum.
     fn import_protocol(&mut self, kind: Generated) -> TResult<()> {
         let names = match kind {
             Generated::Async => PROTOCOLS[0],

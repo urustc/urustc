@@ -27,7 +27,7 @@ pub enum Step {
     Deref {
         mutable: bool,
     },
-    /// The pointee of alloc's `Box`, which its destruction frees (PA45):
+    /// The pointee of alloc's `Box`, which its destruction frees:
     /// another shallow access does not reach it.
     Boxed,
     TupleField(u32),
@@ -36,8 +36,8 @@ pub enum Step {
     /// A field of an aggregate with a custom destructor (whose
     /// destruction reaches every field).
     DtorField(u32),
-    /// A union field (PA27): different fields of one union overlap
-    /// arbitrarily (rustc's `Overlap::Arbitrary`); `dtor` as for
+    /// A union field: different fields of one union overlap arbitrarily
+    /// (rustc's `Overlap::Arbitrary`); `dtor` as for
     /// [`Step::DtorField`].
     UnionField {
         at: u32,
@@ -87,8 +87,8 @@ pub struct PlaceRec {
     pub step: Step,
     /// Whether the path dereferences a shared reference.
     pub shared: bool,
-    /// Whether the path dereferences a raw pointer (PA22): as through a
-    /// shared reference, a borrow of it is not tracked (rustc's
+    /// Whether the path dereferences a raw pointer: as through a shared
+    /// reference, a borrow of it is not tracked (rustc's
     /// `ignore_borrow`).
     pub raw: bool,
     pub depth: u32,

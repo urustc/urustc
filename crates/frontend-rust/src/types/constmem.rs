@@ -1,11 +1,10 @@
-//! Mutable storage on the typer's constant machine (PA32): mutable
-//! borrows and raw pointers to its locals, their fields and elements and
+//! Mutable storage on the typer's constant machine: mutable borrows and
+//! raw pointers to its locals, their fields and elements and
 //! temporaries, and unions.
 //!
-//! The reference's machine has places (probes
-//! `student.tests/pa32/loop177/memory/`): `&mut x`, a `&mut self`
-//! receiver and `&raw mut x` point to `x`'s storage, a store through the
-//! pointer is a store into it, and a pointer cast to another pointee
+//! The reference's machine has places: `&mut x`, a `&mut self` receiver
+//! and `&raw mut x` point to `x`'s storage, a store through the pointer
+//! is a store into it, and a pointer cast to another pointee
 //! reinterprets the storage's bytes (core's `MaybeUninit::zeroed`:
 //! `u.as_mut_ptr()` is `self as *mut _ as *mut T`, then
 //! `write_bytes(ptr, 0, 1)`, which stdarch's `SimdElement::ZERO =
@@ -38,7 +37,7 @@
 //!   guarantees (the local's type's). A reference to a field path of
 //!   such a live pointer's referent whose address (lowered by the path's
 //!   offset) is less aligned than its type is the fault "constant raw
-//!   shared (mutable) reference is unaligned" (PA27, the reference's:
+//!   shared (mutable) reference is unaligned" (the reference's:
 //!   evaluation precedes the packed-reference check). A field's cell
 //!   records none: its storage's end is not tracked here. A cast's
 //!   pointer misaligned for its pointee or overrunning its storage is

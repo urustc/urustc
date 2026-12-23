@@ -1,5 +1,5 @@
-//! Runtime SIMD pointer and memory lanes (PA42), as the reference
-//! expands them (`simd-arithmetic/arithmetic.rs`):
+//! Runtime SIMD pointer and memory lanes, as the reference expands them
+//! (`simd-arithmetic/arithmetic.rs`):
 //!
 //! - `simd_arith_offset::<T, U>(pointers, offsets)`: each pointer lane
 //!   moved by its offset lane in elements of its pointee (wrapping);

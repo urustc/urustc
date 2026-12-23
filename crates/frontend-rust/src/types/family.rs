@@ -1,4 +1,4 @@
-//! Generic associated type families (PA21).
+//! Generic associated type families.
 //!
 //! An associated type declaration or impl definition with its own
 //! generics or where-clauses is a family. Its type and const parameters
@@ -105,10 +105,9 @@ impl Cx<'_> {
         };
         self.out.traits.families.insert(def, family);
         // The semantic view lowers an impl definition's contract after
-        // every item signature (the reference's type order: PA21
-        // `independent-composite`, probes `/tmp/l132/E/p/ic1.rs`,
-        // `ic4.rs`: its where-clause's `(u8, T)` after `main`'s
-        // signature, before the constructors' types).
+        // every item signature (the reference's type order:
+        // `independent-composite`,: its where-clause's `(u8, T)` after
+        // `main`'s signature, before the constructors' types).
         if let Some(deferred) = &mut self.deferred_contracts
             && self.out.traits.impl_assoc.contains_key(&def)
         {
@@ -709,7 +708,7 @@ impl Cx<'_> {
 impl Cx<'_> {
     /// Associated constraint target `target`'s application `app` of
     /// declaration `decl` with the family arguments it writes (`Out<'a,
-    /// U> = X`, PA21); a non-family target writes none.
+    /// U> = X`); a non-family target writes none.
     pub(super) fn constraint_family(
         &mut self,
         lower: &mut Lower<'_>,
@@ -754,8 +753,8 @@ impl Cx<'_> {
 
 impl Cx<'_> {
     /// The member name and segment of associated constraint target
-    /// `target`: `Out`, or a family's `Out<'a, U>` (PA21; a one-segment
-    /// path whose segment writes arguments).
+    /// `target`: `Out`, or a family's `Out<'a, U>` (a one-segment path
+    /// whose segment writes arguments).
     pub(super) fn constraint_member(&self, file: u32, target: NodeId) -> Option<(NodeId, NodeId)> {
         let ast = &self.k.files[file as usize].ast;
         let segment = match ast.node(target).kind {
@@ -791,16 +790,16 @@ fn goal_pairs(
     }
 }
 
-/// A selected family definition's lifetimes at a use (PA21): the
-/// impl's from the goal, the family's own the projection's.
+/// A selected family definition's lifetimes at a use: the impl's from
+/// the goal, the family's own the projection's.
 impl super::body::Body<'_, '_> {
     /// The goal's regions for impl `imp`'s lifetimes selected for
     /// projection `p` ([`Typed::header_regions`](super::Typed)). `None`
     /// without impl lifetimes or while the goal is incomplete. A lifetime
     /// the goal does not give (its aggregate typed without region
     /// arguments: `w.ix()` for `let w = W { r: &a }`) is an erased region
-    /// PA15 makes fresh, not `'static`: a later use's type arguments keep
-    /// a `'static` (`take(w.ix())`, PA26 audit 164).
+    /// the region check makes fresh, not `'static`: a later use's type
+    /// arguments keep a `'static` (`take(w.ix())`).
     pub(super) fn goal_regions(&mut self, p: &Projection, imp: u32) -> Option<Vec<Region>> {
         let self_def = self.cx.out.traits.impls[imp as usize].self_def;
         let count = self.cx.impl_lifetime_count(self_def);
@@ -826,7 +825,7 @@ impl super::body::Body<'_, '_> {
             .map(|&r| Region::from_raw(r))
             .collect();
         let split = args.len().saturating_sub(own);
-        // A family's own lifetimes follow the impl's (PA21).
+        // A family's own lifetimes follow the impl's.
         let mut regions = match count {
             0 => Vec::new(),
             _ => {
@@ -849,11 +848,11 @@ impl super::body::Body<'_, '_> {
     /// stand-ins. Where the header's lifetimes fall outside the open
     /// variables does not depend on them; one inside a stand-in binds
     /// nothing ([`Cx::header_bound_regions`] skips shapes that differ)
-    /// and stays an erased region PA15 makes fresh. (PA33: `<Keys<'_,
-    /// u32, {integer}> as Iterator>::Item` keeps the borrow's region
-    /// rather than an erased `'static`; PA35: tinyvec's `<&'_ [<A as
-    /// Array>::Item] as IntoIterator>::IntoIter` while the element is
-    /// pending, `probes/open-region-blocker/m5.rs`.)
+    /// and stays an erased region the region check makes fresh.
+    /// (`<Keys<'_, u32, {integer}> as Iterator>::Item` keeps the
+    /// borrow's region rather than an erased `'static`: tinyvec's `<&'_
+    /// [<A as Array>::Item] as IntoIterator>::IntoIter` while the
+    /// element is pending.)
     ///
     /// [`Cx::header_bound_regions`]: super::Cx
     fn open_completion(&mut self, targs: &[T]) -> Option<Vec<TyId>> {
@@ -882,8 +881,8 @@ impl super::body::Body<'_, '_> {
     /// Identifies the own arguments of pending family application `p`,
     /// its parent known, with those of the rigid application of that
     /// parent it meets (`M::keep(x)` for `x: M::Value<E>` and a formal
-    /// `M::Value<?T>`, PA21 `rigid-inputs`): whether it did. Another
-    /// rigid application never is an application of an assumed parent.
+    /// `M::Value<?T>`, `rigid-inputs`): whether it did. Another rigid
+    /// application never is an application of an assumed parent.
     pub(super) fn rigid_family_inputs(&mut self, p: &Projection) -> TResult<bool> {
         let (_, own) = self.cx.out.types.family_counts(p.def);
         if own == 0 {
@@ -980,10 +979,10 @@ impl super::body::Body<'_, '_> {
 
     /// The semantic view's rows of a use's family equality goal `p`
     /// selected through an impl: each body region of its family
-    /// arguments equal to itself, in region order (PA21 `gat-values/
-    /// lifetime-equality`: `get::<S>(&v)` for `T: F<Out<'a> = &'a u8>`
-    /// records `1 = 1`; probes `/tmp/l131/C/p/u*.rs`, a value without
-    /// regions too).
+    /// arguments equal to itself, in region order
+    /// (`gat-values/lifetime-equality`: `get::<S>(&v)` for `T:
+    /// F<Out<'a> = &'a u8>` records `1 = 1`;, a value without regions
+    /// too).
     pub(super) fn equality_family_rows(&mut self, p: &Projection) {
         if !p.equality
             || p.bound == crate::names::NONE
@@ -1016,7 +1015,7 @@ impl super::body::Body<'_, '_> {
 
     /// The semantic view's definition `template` of projection `p`
     /// through impl `imp`: the impl's lifetimes erased, a family's own
-    /// lifetimes the projection's own arguments (PA21 `mutation`: `type
+    /// lifetimes the projection's own arguments (`mutation`: `type
     /// Out<'a> = &'a mut u8` at `S::make` is `&'a mut u8`, not `&'static
     /// mut u8`).
     pub(super) fn family_regions(
@@ -1043,8 +1042,8 @@ impl super::body::Body<'_, '_> {
         let mut regions = vec![Region::STATIC; count];
         regions.extend_from_slice(&given[given.len() - own..]);
         // A use's proof over its callee's binder meets the definition
-        // under its `quantified-proof` regions first (PA21 `lending`:
-        // `&'3 u8`, then `&'b0 u8` for `<S as L>::Out<'b0>`), the impl's
+        // under its `quantified-proof` regions first (`lending`: `&'3
+        // u8`, then `&'b0 u8` for `<S as L>::Out<'b0>`), the impl's
         // types its goal's (`captured-lending`: `&'3 u8` for `&'a T`).
         let openings = self.proof_openings();
         if !openings.is_empty() && !self.inf.probing() {

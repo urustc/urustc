@@ -1,21 +1,20 @@
-//! Constant patterns of a source core's types (PA32): rustc lets a
-//! constant be a pattern when the aggregates of its value implement
+//! Constant patterns of a source core's types: rustc lets a constant be a
+//! pattern when the aggregates of its value implement
 //! `StructuralPartialEq` (the `structural_peq` language item a `PartialEq`
 //! derive implements) and its type implements `PartialEq`.
 //!
-//! The reference's rules (probes `student.tests/pa32/loop177/constpat/`):
-//! the structural requirement comes first ("source constant pattern
-//! requires StructuralPartialEq: ..."), through a struct's fields, tuples,
-//! arrays and references (`S(T2(1))` owes `T2`'s); then a type other than
-//! a primitive owes `PartialEq` itself ("source constant pattern requires
-//! PartialEq: ..."; a tuple, array or reference too). Both walk the
-//! constant's value, so an enum constant owes no impl for the fields of
-//! its other variants, nor an empty slice one for its element. The
-//! pattern is typed before the constant's evaluation, which requires what
-//! every value of the type holds; what this value adds is its expansion's
-//! to check ([`Cx::value_structural`]). A crate over
-//! the course library keeps PA13's rule (the derive's flag,
-//! [`super::constval::structural`]).
+//! The reference's rules: the structural requirement comes first ("source
+//! constant pattern requires StructuralPartialEq: ..."), through a
+//! struct's fields, tuples, arrays and references (`S(T2(1))` owes
+//! `T2`'s); then a type other than a primitive owes `PartialEq` itself
+//! ("source constant pattern requires PartialEq: ..."; a tuple, array or
+//! reference too). Both walk the constant's value, so an enum constant
+//! owes no impl for the fields of its other variants, nor an empty slice
+//! one for its element. The pattern is typed before the constant's
+//! evaluation, which requires what every value of the type holds; what
+//! this value adds is its expansion's to check ([`Cx::value_structural`]).
+//! A crate over the course library keeps pattern checking's rule (the
+//! derive's flag, [`super::constval::structural`]).
 
 use super::body::Body;
 use super::opcall::LANG_EQ;

@@ -1,4 +1,4 @@
-//! Hygiene contexts of names (PA8): the marks of rustc's `SyntaxContext`,
+//! Hygiene contexts of names: the marks of rustc's `SyntaxContext`,
 //! outermost expansion last.
 //!
 //! A token of a macro's rules has the mark of the expansion that wrote it.

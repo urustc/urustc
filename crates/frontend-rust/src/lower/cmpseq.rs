@@ -1,6 +1,6 @@
-//! The library's sequence comparisons (PA26): an array's or slice's
-//! `eq`, `partial_cmp` or `cmp` ([`crate::types::CmpBody::Sequence`]),
-//! as the reference lowers them (fixtures `sequence-equality/`,
+//! The library's sequence comparisons: an array's or slice's `eq`,
+//! `partial_cmp` or `cmp` ([`crate::types::CmpBody::Sequence`]), as the
+//! reference lowers them (fixtures `sequence-equality/`,
 //! `sequence-ordering/`).
 //!
 //! Each operand is an array behind its pointer (its length a constant),

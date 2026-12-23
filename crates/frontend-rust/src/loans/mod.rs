@@ -1,17 +1,19 @@
-//! Loans (PA16): borrow checking over BodyIR with PA15's region graphs.
+//! Loans: borrow checking over BodyIR with the region check's region
+//! graphs.
 //!
-//! Each typed body's proof ([`flow`]) combines PA15's contract graph and
-//! the region types its walk recorded ([`typing`]) with use liveness
-//! ([`live`]): a region holds the CFG points where a live value or local
-//! names it, and what the regions it must outlive hold. Loans of the
-//! body's borrows are then live while their regions hold the points a
-//! forward state reaches, and every access is checked against the live
-//! loans of overlapping places ([`places`], [`check`]). PA14's ownership
-//! proof runs first; the first failing body is the error.
+//! Each typed body's proof ([`flow`]) combines the region check's
+//! contract graph and the region types its walk recorded ([`typing`])
+//! with use liveness ([`live`]): a region holds the CFG points where a
+//! live value or local names it, and what the regions it must outlive
+//! hold. Loans of the body's borrows are then live while their regions
+//! hold the points a forward state reaches, and every access is checked
+//! against the live loans of overlapping places ([`places`], [`check`]).
+//! The ownership check's ownership proof runs first; the first failing
+//! body is the error.
 //!
-//! `--emit-loans` renders each body in PA15's order: a body without
-//! borrows has no records; another lists its canonical places, loans,
-//! points, region values and reached loan states.
+//! `--emit-loans` renders each body in the region check's order: a body
+//! without borrows has no records; another lists its canonical places,
+//! loans, points, region values and reached loan states.
 
 mod check;
 mod flow;
@@ -48,8 +50,8 @@ pub struct Loans {
 
 /// Checks the loans of every body; `out` receives the records when given.
 /// Closure bodies are checked after every other body, with their owner's
-/// facts (PA15 walks them inline). They are not rendered. An error found is
-/// not yet the one to report ([`first_error`]).
+/// facts (walks them inline). They are not rendered. An error found is not
+/// yet the one to report ([`first_error`]).
 pub fn check_crate(
     k: &Crate,
     typed: &Typed,
@@ -215,7 +217,7 @@ impl<'a> Context<'a> {
             reach,
             hosted: k.hosted,
         };
-        // A member's bounds on its owner's parameters (PA19).
+        // A member's bounds on its owner's parameters.
         typed.adts.enter_body(bodies.bodies[at].def);
         b.intern_projections(projections.len());
         b.make_loans();

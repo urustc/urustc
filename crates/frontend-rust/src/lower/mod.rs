@@ -1,17 +1,17 @@
-//! Procedural LowIR lowering (PA11): typed bodies to an owned LowIR
-//! program for the CPPGM backend.
+//! Procedural LowIR lowering: typed bodies to an owned LowIR program
+//! for the CPPGM backend.
 //!
-//! The phase consumes PA9's canonical types and PA10's typed bodies; it
-//! parses, resolves and infers nothing. Its checks follow rustc's order:
-//! [`entry`] selects the root `main` once the item signatures are
-//! elaborated, before any body is type checked (`check_for_entry_fn`
-//! ahead of `typeck`), and [`init`] checks scalar initialization on every
-//! constructed body (borrowck). Lowering then runs a FIFO worklist that
-//! lowers each demanded symbol once, in first-demand order: a procedure
-//! is demanded when a call or a reified function pointer names it, the
-//! float remainder helpers when `%` needs them, and the runtime `abort`
-//! when a function first needs its panic block. The native entry adapter
-//! comes last.
+//! The phase consumes type checking's canonical types and attribute
+//! checking's typed bodies; it parses, resolves and infers nothing. Its
+//! checks follow rustc's order: [`entry`] selects the root `main` once
+//! the item signatures are elaborated, before any body is type checked
+//! (`check_for_entry_fn` ahead of `typeck`), and [`init`] checks scalar
+//! initialization on every constructed body (borrowck). Lowering then
+//! runs a FIFO worklist that lowers each demanded symbol once, in
+//! first-demand order: a procedure is demanded when a call or a reified
+//! function pointer names it, the float remainder helpers when `%` needs
+//! them, and the runtime `abort` when a function first needs its panic
+//! block. The native entry adapter comes last.
 //!
 //! [`func`] lowers one body: reachable blocks in iterative reverse
 //! postorder (checked operations split blocks at their sites), then the
@@ -127,7 +127,7 @@ impl LowerError {
     }
 
     /// An error at the root of body `at`, or at no position for an
-    /// imported one: its nodes are its provider's (PA31).
+    /// imported one: its nodes are its provider's.
     pub fn at_body(k: &Crate, b: &Bodies, at: usize, message: &'static str) -> LowerError {
         let (file, node) = b.bodies[at].source;
         if file >= crate::bodies::IMPORTED_FILE {
@@ -148,10 +148,10 @@ impl From<LowerError> for crate::types::TypeError {
 pub type LResult<V> = Result<V, LowerError>;
 
 /// The file of an error without a source position, reported against the
-/// input as a whole (`ERROR: input: MESSAGE`, PA30).
+/// input as a whole (`ERROR: input: MESSAGE`).
 pub const INPUT: u32 = u32::MAX;
 
-pub const UNSUPPORTED: &str = "construct is outside the PA11 LowIR profile";
+pub const UNSUPPORTED: &str = "construct is outside the LowIR profile";
 const NO_MAIN: &str = "an executable requires a root main function";
 const BAD_MAIN: &str = "main must be safe, parameterless and return () or !";
 const MAIN_PARAMS: &str = "main cannot have type or const parameters";
@@ -165,12 +165,13 @@ pub enum Native {
     /// No runtime storage: `()`, `!` and function items.
     Zero,
     Scalar(Ty),
-    /// Outside the PA11 profile (references, aggregates, f16/f128).
+    /// Outside the body construction profile (references, aggregates,
+    /// f16/f128).
     Other,
 }
 
 /// The wide float type `t` is (`f16`, `f128`), if any: a bit object in
-/// lowering, not a native scalar (PA26).
+/// lowering, not a native scalar.
 pub(super) fn wide_float_ty(t: ty::TyId) -> Option<crate::literal::FloatTy> {
     use crate::literal::FloatTy;
     ty::as_float(t).filter(|f| matches!(f, FloatTy::F16 | FloatTy::F128))
@@ -195,15 +196,15 @@ pub fn native(types: &ty::Types, t: ty::TyId) -> Native {
             return match types.kind(t) {
                 TyKind::FnItem { .. } => Native::Zero,
                 TyKind::Function { .. } => Native::Scalar(Ty::Ptr),
-                // A pattern type is its base (PA32).
+                // A pattern type is its base.
                 TyKind::Pattern { base, .. } => native(types, base),
                 // A reference to a sized referent is a thin pointer (an
                 // unsized one: a slice, `str` or a struct with such a
-                // tail, PA18), as is one to an extern type (PA32).
+                // tail), as is one to an extern type.
                 TyKind::Reference { referent, .. } if types.is_thin(referent) => {
                     Native::Scalar(Ty::Ptr)
                 }
-                // So is a raw pointer to one (PA22).
+                // So is a raw pointer to one.
                 TyKind::Pointer { pointee, .. } if types.is_thin(pointee) => {
                     Native::Scalar(Ty::Ptr)
                 }
@@ -224,18 +225,19 @@ struct Demand {
     rem64: bool,
     abort: bool,
     unwind_resume: bool,
-    /// Per glue recipe, whether it was demanded (PA17).
+    /// Per glue recipe, whether it was demanded.
     glue: Vec<bool>,
     /// The custom destructors glue calls, lowered one at a time once
-    /// the queue drains (PA17).
+    /// the queue drains.
     deferred: VecDeque<Sym>,
-    /// Per generic instance, whether it was demanded (PA18).
+    /// Per generic instance, whether it was demanded.
     instances: Vec<bool>,
-    /// Per closure, whether its body was demanded (PA24).
+    /// Per closure, whether its body was demanded.
     closures: Vec<bool>,
-    /// Per PA28 intrinsic procedure, whether it was demanded.
+    /// Per raw memory lowering intrinsic procedure, whether it was
+    /// demanded.
     intrinsics: Vec<bool>,
-    /// Per float kernel (PA36), whether it was demanded.
+    /// Per float kernel, whether it was demanded.
     floats: u64,
     /// Per memory kernel, whether the unit may call it
     /// ([`memkernel`]).
@@ -254,30 +256,30 @@ pub(crate) struct Lower<'a> {
     body_of: Vec<u32>,
     /// Per constant or static definition, its initializer body or [`NONE`].
     init_of: Vec<u32>,
-    /// Per closure, its concrete body or [`NONE`] (PA24).
+    /// Per closure, its concrete body or [`NONE`].
     closure_body: Vec<u32>,
     /// The materialized constants.
     data: data::Data,
     f: func::Scratch,
-    /// PA15's borrows of promoted constant storage, by node key.
+    /// The region check's borrows of promoted constant storage, by node
+    /// key.
     promoted: &'a FxMap<u64, ()>,
-    /// The destruction plans (PA17).
+    /// The destruction plans.
     plan: &'a crate::drops::Plan,
-    /// The concrete instances (PA18).
+    /// The concrete instances.
     mono: &'a crate::mono::Mono,
-    /// The generated instances' frames (PA43).
+    /// The generated instances' frames.
     frames: &'a crate::frames::Frames,
-    /// The vtables and virtual call shims (PA23).
+    /// The vtables and virtual call shims.
     objects: object::Objects,
-    /// The intrinsic helpers it names (PA26, PA28).
+    /// The intrinsic helpers it names.
     helpers: helperids::Helpers,
-    /// A library's published statics, made before its procedures
-    /// (PA29).
+    /// A library's published statics, made before its procedures.
     published_statics: Vec<u32>,
     /// A source core's other module-level statics, made after the
-    /// published ones when its machine evaluates them (PA32).
+    /// published ones when its machine evaluates them.
     source_statics: Vec<u32>,
-    /// The taken linker names (PA30, [`link`]), the foreign declarations
+    /// The taken linker names ([`link`]), the foreign declarations
     /// already linked, and a conflict met where no node is at hand.
     linker: FxMap<String, link::Entry>,
     linked: FxMap<u32, ()>,
@@ -293,8 +295,8 @@ pub(crate) struct Lower<'a> {
     /// The types found to be `Unpin`, or not ([`facts`]).
     unpinned: std::cell::RefCell<FxMap<ty::TyId, bool>>,
     c_checked: FxMap<u32, Result<(), &'static str>>,
-    /// What locates call sites for caller locations (PA31), and the
-    /// line starts located so far.
+    /// What locates call sites for caller locations, and the line
+    /// starts located so far.
     sites: Option<&'a Sites<'a>>,
     lines: crate::expand::location::Lines,
     /// [`Unit::unwind`].
@@ -304,17 +306,17 @@ pub(crate) struct Lower<'a> {
     /// Whether integer arithmetic wraps in the body being lowered
     /// ([`Lower::wraps`]).
     wrapping: bool,
-    /// A source core's provided functions are being lowered (PA32,
-    /// [`Lower::provide`]): a procedure the profile refuses is recorded
-    /// in `failed` and left out, with the data items its failure left
-    /// unresolved in `broken`.
+    /// A source core's provided functions are being lowered
+    /// ([`Lower::provide`]): a procedure the profile refuses is
+    /// recorded in `failed` and left out, with the data items its
+    /// failure left unresolved in `broken`.
     tolerant: bool,
     failed: Vec<Sym>,
     broken: Vec<u32>,
 }
 
 /// The selected Rust entry: the root `main` and whether it returns `!`.
-/// With std's start function (PA36), the C entry calls `start`
+/// With std's start function, the C entry calls `start`
 /// (`lang_start::<T>`) with `main` and its result type `result` as `T`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Entry {
@@ -329,9 +331,8 @@ pub struct Entry {
 }
 
 impl Entry {
-    /// The start function instance the entry roots (PA36): std's
-    /// `start` at `main`'s result type, which must implement
-    /// `termination`.
+    /// The start function instance the entry roots: std's `start` at
+    /// `main`'s result type, which must implement `termination`.
     pub fn start_root(self) -> Option<crate::mono::StartRoot> {
         (self.start != NONE).then_some(crate::mono::StartRoot {
             start: self.start,
@@ -342,9 +343,9 @@ impl Entry {
 }
 
 /// Whether the crate root declares `#![no_main]`: a binary without the
-/// Rust entry, whose exported functions are its roots (PA32).
+/// Rust entry, whose exported functions are its roots.
 pub fn no_main(k: &Crate, config: &crate::cfg::Config) -> bool {
-    // A whole-graph build's program is its last guest (PA33).
+    // A whole-graph build's program is its last guest.
     let root = &k.files[k.modules[k.top_root() as usize].file as usize];
     let attrs = crate::names::walk::effective_attrs(&root.ast, &root.text, config, root.ast.root())
         .unwrap_or_default();
@@ -352,14 +353,13 @@ pub fn no_main(k: &Crate, config: &crate::cfg::Config) -> bool {
 }
 
 /// Resolves the root value binding `name`, `main` or a test harness's
-/// entry (PA46) (an imported binding included)
-/// and checks its elaborated signature: a safe function without generic
-/// parameters, parameters or predicates, returning `()` or `!`. `def_ty`
-/// holds each definition's type; a function's is its item type. With
-/// std's start function (PA36: the `start` language item of `roles`, or
-/// of an imported crate) any result is the start's `T`. A function that
-/// enables `target_features` is no safe entry (rustc's
-/// `TargetFeatureOnMain`).
+/// entry (an imported binding included) and checks its elaborated
+/// signature: a safe function without generic parameters, parameters or
+/// predicates, returning `()` or `!`. `def_ty` holds each definition's
+/// type; a function's is its item type. With std's start function (the
+/// `start` language item of `roles`, or of an imported crate) any result
+/// is the start's `T`. A function that enables `target_features` is no
+/// safe entry (rustc's `TargetFeatureOnMain`).
 pub fn entry(
     k: &Crate,
     name: &str,
@@ -385,9 +385,9 @@ pub fn entry(
     let Some(def) = def else {
         return Err(LowerError::new(0, 0, NO_MAIN));
     };
-    // A value that is no function, or a foreign declaration, is no entry
-    // (PA30). Entry errors are the unit's, at its start, as the reference
-    // reports them wherever `main` is declared.
+    // A value that is no function, or a foreign declaration, is no entry.
+    // Entry errors are the unit's, at its start, as the reference reports
+    // them wherever `main` is declared.
     if k.defs[def as usize].kind != DefKind::Function {
         return Err(LowerError::new(0, 0, MAIN_FUNCTION));
     }
@@ -403,7 +403,7 @@ pub fn entry(
         _ => None,
     });
     let generic = item.is_some_and(|(_, item)| item.generics != ListId::EMPTY);
-    // A type or const parameter has its own diagnostic (PA18).
+    // A type or const parameter has its own diagnostic.
     let typed_params = item.is_some_and(|(ast, item)| {
         ast.list(item.generics).iter().any(|&raw| {
             matches!(ast.node(NodeId::from_index(raw)).kind, Kind::Generic(g)
@@ -477,7 +477,7 @@ pub fn lower_crate(
         {
             continue;
         }
-        // A closure's body is its own (PA24).
+        // A closure's body is its own.
         if body.closure != NONE {
             closure_body[body.closure as usize] = at as u32;
             continue;
@@ -493,7 +493,7 @@ pub fn lower_crate(
     initialized.sort_unstable();
     initialized.dedup();
     // A generic associated constant's instance reads as the constant
-    // after the definitions (PA20).
+    // after the definitions.
     init_of.extend(mono.const_inits.iter().map(|&(_, at)| at));
     for (&def, &at) in &mono.static_inits {
         init_of[def as usize] = at;
@@ -542,7 +542,7 @@ pub fn lower_crate(
         broken: Vec::new(),
     };
     lower.p.symbols.instances = mono.instances.iter().map(|i| (i.def, i.index)).collect();
-    // An imported function's instance takes its provider's symbol (PA31).
+    // An imported function's instance takes its provider's symbol.
     for i in &mono.instances {
         if let Some((_, crate::metadata::Decl::Function { symbol, .. })) = k.imported.decl(i.def) {
             lower.p.symbols.imported.insert(i.def, symbol.to_owned());
@@ -569,10 +569,10 @@ pub fn lower_crate(
         unit.linkage.symbol(k, def).to_owned()
     })?;
     // Every closed constant and static initializer is evaluated, used or
-    // not, in definition order (PA25: an unused one's fault is an error).
-    // One outside the machine (a pattern's constant the typer evaluated)
-    // waits for a use. A `global_asm!` constant is its block instead
-    // (PA42), lowered before the functions' blocks.
+    // not, in definition order (an unused one's fault is an error). One
+    // outside the machine (a pattern's constant the typer evaluated)
+    // waits for a use. A `global_asm!` constant is its block instead,
+    // lowered before the functions' blocks.
     let mut module_asms = Vec::new();
     for def in initialized {
         if matches!(k.defs[def as usize].kind, DefKind::Const | DefKind::Static)
@@ -602,7 +602,7 @@ pub fn lower_crate(
     }
     // Every inline constant's instance an instance demanded is evaluated,
     // used or not (rustc's required constants: `[const { .. }; N]` with
-    // `N = 0` still faults; PA25 `inline-specialized/zero-repeat`).
+    // `N = 0` still faults; `inline-specialized/zero-repeat`).
     let inline = first..first + b.inlines.len() as u32;
     for (i, &(selected, _)) in mono.const_inits.iter().enumerate() {
         if i >= b.inlines.len() && (inline.contains(&selected) || k.imported.inline_const(selected))
@@ -614,9 +614,9 @@ pub fn lower_crate(
             }
         }
     }
-    // A library's published statics precede its procedures (PA29), a
-    // source core's others follow when evaluated (PA32: its templates'
-    // tables, `fmt::num`'s `DEC_DIGITS_LUT`).
+    // A library's published statics precede its procedures, a source
+    // core's others follow when evaluated (its templates' tables,
+    // `fmt::num`'s `DEC_DIGITS_LUT`).
     lower.publish_reached_statics(unit);
     for def in std::mem::take(&mut lower.published_statics) {
         lower.def_global(def)?;
@@ -634,7 +634,7 @@ pub fn lower_crate(
         }
     }
     if let Some(Entry { def, .. }) = unit.main {
-        // A `main` defining an opaque result is its instance (PA36).
+        // A `main` defining an opaque result is its instance.
         let main = match mono.entry_main {
             NONE => def,
             i => crate::lowir::SYM_INST + i,
@@ -643,7 +643,7 @@ pub fn lower_crate(
             return Err(LowerError::new(0, 0, BAD_MAIN));
         }
         lower.demand_proc(main);
-        // std's start function follows (PA36).
+        // std's start function follows.
         if mono.entry_start != NONE {
             lower.demand_proc(crate::lowir::SYM_INST + mono.entry_start);
         }
@@ -662,7 +662,7 @@ pub fn lower_crate(
     if unit.library.is_some() {
         lower.constant_images();
     }
-    // The entry's `main` takes its linker name last (PA30).
+    // The entry's `main` takes its linker name last.
     if unit.main.is_some() {
         lower.link_entry()?;
     }
@@ -692,7 +692,7 @@ impl Lower<'_> {
                 match made.and_then(|()| self.link_error.take().map_or(Ok(()), Err)) {
                     Ok(()) => {}
                     // A provided function outside the profile is left
-                    // out of the unit (PA32).
+                    // out of the unit.
                     Err(_) if self.tolerant => {
                         self.link_error = None;
                         self.failed.push(sym);
@@ -776,10 +776,10 @@ impl Lower<'_> {
         Ok(())
     }
 
-    /// Lowers a source core's provided functions (PA32) after the
-    /// unit's own procedures: one the profile refuses, and every
-    /// function and global that names it, is left out of the unit, and
-    /// the functions the unit then defines are its clients' to call.
+    /// Lowers a source core's provided functions after the unit's own
+    /// procedures: one the profile refuses, and every function and
+    /// global that names it, is left out of the unit, and the functions
+    /// the unit then defines are its clients' to call.
     fn provide(&mut self, unit: &Unit<'_>, mono: &crate::mono::Mono) -> LResult<()> {
         if unit.provided.is_empty() {
             return Ok(());
@@ -802,11 +802,10 @@ impl Lower<'_> {
     }
 
     fn demand_proc(&mut self, def: u32) {
-        // A foreign declaration takes its linker name first (PA30; a
-        // call's, reification's or constant's was taken at its node): a
+        // A foreign declaration takes its linker name first (a call's,
+        // reification's or constant's was taken at its node): a
         // static's relocation names it, and a conflict is the first
-        // function body's (`audit168/lk2`). An alias is its name's
-        // procedure.
+        // function body's. An alias is its name's procedure.
         if (self.k.foreign.contains_key(&def) || self.imported_declaration(def).is_some())
             && !self.linked.contains_key(&def)
         {
@@ -839,7 +838,7 @@ impl Lower<'_> {
             return;
         }
         // A shim is queued when made (a reification shim a constant's
-        // data names, PA35).
+        // data names).
         if crate::lowir::is_virtual(def) {
             return;
         }
@@ -899,7 +898,7 @@ impl Lower<'_> {
         if !*seen {
             *seen = true;
             // The runtime `abort` and the unwinder's function take their
-            // linker names (PA30): a compatible declaration or definition
+            // linker names: a compatible declaration or definition
             // already provides them.
             let declared = match sym {
                 SYM_ABORT => self.link_abort(),
@@ -913,7 +912,7 @@ impl Lower<'_> {
     }
 
     /// `declare function @_Unwind_Resume(%p0 : ptr) -> void
-    /// [return=noreturn]` (PA40).
+    /// [return=noreturn]`.
     fn declare_unwind_resume(&mut self) {
         let at = self.p.types.len() as u32;
         self.p.types.push(Ty::Ptr);
@@ -985,10 +984,10 @@ impl Lower<'_> {
         self.finish(SYM_MAIN, at, 0, Ty::I64, false, true);
     }
 
-    /// The C entry of a program with std's start function (PA36):
-    /// `main(argc, argv)` calls `lang_start::<T>(main, argc as isize,
-    /// argv, 0)` (rustc's `create_entry_fn`, with the default `sigpipe`)
-    /// and returns its result as the C `int`, as the reference's does.
+    /// The C entry of a program with std's start function: `main(argc,
+    /// argv)` calls `lang_start::<T>(main, argc as isize, argv, 0)`
+    /// (rustc's `create_entry_fn`, with the default `sigpipe`) and
+    /// returns its result as the C `int`, as the reference's does.
     fn start_adapter(&mut self, entry: Entry) -> LResult<()> {
         if self.mono.entry_start == NONE {
             return Err(LowerError::new(0, 0, UNSUPPORTED));
@@ -1119,14 +1118,14 @@ impl Lower<'_> {
     }
 
     /// A fresh object slot of just `size` bytes: a C object's, which
-    /// passes whole (PA30).
+    /// passes whole.
     fn exact_slot(&mut self, size: u64, align: u32) -> u32 {
         self.f.slot_objs.push((size, align));
         self.slot(Ty::Obj)
     }
 
-    /// A fresh slot holding wide float `t`'s bits `bits` (PA26: the
-    /// reference stores an `f16` or `f128` value as its bits).
+    /// A fresh slot holding wide float `t`'s bits `bits` (the reference
+    /// stores an `f16` or `f128` value as its bits).
     fn wide_float_slot(&mut self, t: ty::TyId, bits: u128) -> u32 {
         let (bytes, ty) = match wide_float_ty(t) {
             Some(crate::literal::FloatTy::F16) => (2, Ty::U16),

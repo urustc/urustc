@@ -1,5 +1,5 @@
 //! Borrowed scalar temporaries read where their operand is not known to
-//! be available (PA17 `order/guard-temporaries`).
+//! be available (`order/guard-temporaries`).
 //!
 //! A scalar temporary has no storage of its own: its operand serves its
 //! reads, and each borrow stores it in the temporary's slot
@@ -11,13 +11,12 @@
 //! false`) is still lowered, but a borrowed temporary it reads is stored
 //! once at its definition instead: its borrows address that slot and its
 //! reads there load it. An unborrowed temporary has no slot, so its
-//! operand serves every read (PA11 `control/nested-side-effects`).
+//! operand serves every read (`control/nested-side-effects`).
 //!
 //! A pattern input that a by-reference capture borrows
 //! (`Bodies::placed`) is stored at its definition too, once it is
 //! evaluated: the decision's tests and by-value captures read that slot
-//! and its borrows address it (PA13, the reference's order;
-//! `student.tests/pa13/borrowed-scalar-input.rs`).
+//! and its borrows address it (the reference's order).
 //!
 //! Lowering's existing pre-pass loops collect the candidates. A body
 //! with one walks its blocks once; only a body that also has an unknown

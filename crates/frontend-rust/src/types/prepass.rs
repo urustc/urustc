@@ -1,5 +1,5 @@
 //! The semantic views' lowering of a body's written types ahead of their
-//! use (PA20, PA21).
+//! use.
 //!
 //! The reference numbers a body's region variables as it types the body,
 //! statement by statement (`let a: &u8 = &y; let b: &u8 = a;`: `a`'s `'1`,
@@ -16,7 +16,7 @@
 //! context of its own, and the typing then reuses its regions where it
 //! lowers the same syntax ([`Cx::install_annotation_regions`]). Its types
 //! are listed where the typing meets them ([`Cx::list_annotation`]).
-//! Probes: `student.tests/pa21/annotation-proofs`.
+//! Probes:.
 
 use super::annotproof::AnnotationSite;
 use super::body::Body;
@@ -30,8 +30,8 @@ use crate::syntax::{Kind, NodeId};
 
 /// What an annotation query reads of the body's assumptions
 /// ([`Cx::annotation_query`]): the distinct function lifetimes they name
-/// and their associated equalities (a projection one decides is no
-/// rigid one: `review85/a15`'s `T: A<'x, Out = &'x u8>`).
+/// and their associated equalities (a projection one decides is no rigid
+/// one: 's `T: A<'x, Out = &'x u8>`).
 pub struct QueryEnv {
     pub regions: Vec<Region>,
     equalities: Vec<super::traits::TraitRef>,
@@ -166,7 +166,7 @@ pub(super) struct Carried {
     picks: Vec<(u32, u32, Vec<TyId>)>,
     /// The pass proved a qualified path's `Self`
     /// ([`Body::qualified_self_proof`]): the universal aliases equal
-    /// their lifetimes after the body's own rows (`loop102/r4`).
+    /// their lifetimes after the body's own rows.
     selves: bool,
     /// The types of the projections proved over the body's lifetimes, each
     /// one's arguments, then its value ([`Body::proved_storage`]).
@@ -293,13 +293,13 @@ impl Cx<'_> {
         }
     }
     /// The annotation pass's queries of rigid projections `projections`
-    /// lowered at `node` (PA20 loop 120): each opens, in order, the
+    /// lowered at `node` (projection): each opens, in order, the
     /// distinct regions of the projection (the function's lifetimes) and
     /// then of the body's trait assumptions, an `inference` region each,
-    /// equal to it, as the node lowers (`loop120/e9`: `T: A<'a>, U:
-    /// A<'b>` opens `'b`, `'a` for `U::Out`; `h5`: in `S2<'_, T::Out>`
-    /// the projection's before the elided lifetime's). The typing proves
-    /// the projection again ([`Body::annotation_queries`]).
+    /// equal to it, as the node lowers (`T: A<'a>, U: A<'b>` opens `'b`,
+    /// `'a` for `U::Out`; `h5`: in `S2<'_, T::Out>` the projection's
+    /// before the elided lifetime's). The typing proves the projection
+    /// again ([`Body::annotation_queries`]).
     pub(super) fn annotation_query(
         &mut self,
         lower: &mut Lower<'_>,
@@ -322,14 +322,15 @@ impl Cx<'_> {
     }
 
     /// The annotation pass's query of rigid projection `p` lowered at
-    /// `node` that a quantified assumed equality decides (PA21
-    /// `contracts/equalities/equality-search-input`: `<T as A<'x>>::Out`
-    /// under `for<'a> T: A<'a, Out = &'a u8>`): its own lifetimes' query
-    /// regions, then the equality's binder opened twice (its probe, then
-    /// its match), each lifetime argument's query region equal to the
-    /// opening it meets; the equality's projection and value are
-    /// interned under the match (`<T as A<'3>>::Out`, `&'3 u8`). Returns
-    /// the normal form, the value over `p`'s lifetimes (`&'x u8`).
+    /// `node` that a quantified assumed equality decides
+    /// (`contracts/equalities/equality-search-input`: `<T as
+    /// A<'x>>::Out` under `for<'a> T: A<'a, Out = &'a u8>`): its own
+    /// lifetimes' query regions, then the equality's binder opened twice
+    /// (its probe, then its match), each lifetime argument's query
+    /// region equal to the opening it meets; the equality's projection
+    /// and value are interned under the match (`<T as A<'3>>::Out`, `&'3
+    /// u8`). Returns the normal form, the value over `p`'s lifetimes
+    /// (`&'x u8`).
     pub(super) fn quantified_query(
         &mut self,
         lower: &mut Lower<'_>,
@@ -456,8 +457,8 @@ impl Cx<'_> {
 
     /// The annotation pass's query at aggregate path `node` of the rigid
     /// projections its arguments lowered (`lower.queried[mark..]`):
-    /// distinct, last first (`loop120/i1`: `S3<U::Out, T::Out>` queries
-    /// `T::Out` then `U::Out`; `e2`: each enclosing aggregate again).
+    /// distinct, last first (`S3<U::Out, T::Out>` queries `T::Out` then
+    /// `U::Out`; `e2`: each enclosing aggregate again).
     pub(super) fn aggregate_query(&mut self, lower: &mut Lower<'_>, node: NodeId, mark: usize) {
         if lower.query_env.is_none() {
             return;
@@ -571,7 +572,7 @@ impl Body<'_, '_> {
                     steps.extend(s.els.map(Step::Visit));
                 }
                 Kind::Cast { value, .. } => steps.push(Step::Visit(value)),
-                // An `offset_of` path names fields, not values (PA32).
+                // An `offset_of` path names fields, not values.
                 Kind::OffsetOf { .. } => {}
                 Kind::Parameter { pat, .. } => steps.push(Step::Visit(pat)),
                 Kind::Closure { params, body, .. } => {
@@ -602,8 +603,8 @@ impl Body<'_, '_> {
                     steps.push(Step::Visit(rest));
                 }
                 // Its prefix lowers after the prefix segment's written
-                // types, before the member's (`loop110/prefix_n1`, `n3`).
-                // The prefix segment's written types are the prefix's own.
+                // types, before the member's. The prefix segment's written
+                // types are the prefix's own.
                 Kind::Path { segments, .. } if let Some(base) = self.pass_prefix(node) => {
                     let segs = ast.list(segments);
                     let (first, last) = segs.split_at(segs.len() - 1);
@@ -694,12 +695,12 @@ impl Body<'_, '_> {
         &self.cx.k.files[self.file as usize].text[self.ast.node(node).span.range()]
     }
 
-    /// The aggregate or alias a type-relative value path `node` names
-    /// in its prefix, when its lifetimes are the pass's: the reference
-    /// lowers `S::f`'s prefix with the body's annotations (`loop110/prefix_m1`,
-    /// `m2`, `m3`: an inherent or trait member), except an inherent
-    /// member's of an aggregate with type or const parameters, whose
-    /// lifetimes follow its item ([`Body::inherent_path_item`]: `i2`, `m4`).
+    /// The aggregate or alias a type-relative value path `node` names in its
+    /// prefix, when its lifetimes are the pass's: the reference lowers
+    /// `S::f`'s prefix with the body's annotations (an inherent or trait
+    /// member), except an inherent member's of an aggregate with type or
+    /// const parameters, whose lifetimes follow its item
+    /// ([`Body::inherent_path_item`]: `i2`, `m4`).
     fn pass_prefix(&self, node: NodeId) -> Option<u32> {
         let base = *self
             .cx
@@ -807,11 +808,11 @@ impl Body<'_, '_> {
     /// The lexical probe of type-relative value path `node`, whose
     /// aggregate prefix `base` the pass lowered to `prefix`, for a trait
     /// member: each selected impl's header is interned over the regions
-    /// after the highest one numbered so far in any body (PA20 loop 111,
-    /// `trait-caller-lifetime`: `S::<'a>::C` in `read` interns `S<'5>`
-    /// after the impl header argument's `'1`–`'4`; `loop111/f6`: `S<'7>`
-    /// after another body's six annotations). The typing does not probe
-    /// again ([`AnnotationRegions::probed_paths`]).
+    /// after the highest one numbered so far in any body
+    /// (`trait-caller-lifetime`: `S::<'a>::C` in `read` interns `S<'5>`
+    /// after the impl header argument's `'1`–`'4`: `S<'7>` after another
+    /// body's six annotations). The typing does not probe again
+    /// ([`AnnotationRegions::probed_paths`]).
     fn prefix_probe(&mut self, node: NodeId, last: NodeId, base: u32, prefix: T) {
         if !matches!(
             self.cx.k.defs[base as usize].kind,
@@ -978,12 +979,12 @@ impl Body<'_, '_> {
         let mut ok = lowered.is_some() && kept;
         if ok {
             // Its queries' typing proofs come before the universal
-            // aliases' equalities (`loop120/b7`).
+            // aliases' equalities.
             self.cx.annotation_regions.carried.selves |= !queries.is_empty();
             self.push_pass_regions(fresh, &queries);
             // Its projections over the body's regions are proved here, in
-            // the pass (PA20 loop 94: `fn f(..) {..} fn g(x: &u16) { let
-            // p: <W<u8> as A<'_>>::Out = x; }` proves `g`'s before typing
+            // the pass (projection: `fn f(..) {..} fn g(x: &u16) { let p:
+            // <W<u8> as A<'_>>::Out = x; }` proves `g`'s before typing
             // `f`).
             let own = self.regions.len();
             let (outlives, picks, goals) = (
@@ -1028,9 +1029,9 @@ impl Body<'_, '_> {
     }
 
     /// Lists the trait applications the written type arguments of path
-    /// `node` name by a qualified path: PA21's view proves them before it
-    /// lists the path's item (`need::<'static, <T as Family>::Item>()`,
-    /// `listing-rows/annotations.txt`).
+    /// `node` name by a qualified path: bound checking's view proves them
+    /// before it lists the path's item (`need::<'static, <T as
+    /// Family>::Item>()`, `listing-rows/annotations.txt`).
     pub(super) fn list_qualified_args(&mut self, node: NodeId, def: u32) {
         if !self.cx.generic_semantics || self.cx.annotation_regions.unlisted.is_empty() {
             return;
@@ -1088,8 +1089,8 @@ impl Body<'_, '_> {
     /// The distinct function lifetimes the body's trait assumptions name
     /// (their arguments, then their types'), in assumption order: those
     /// written (a supertrait's or result's name no others), so that the
-    /// pass interns none of the assumptions (`loop101/f5`: `Flat<I>`
-    /// before `I: It<Item: IntoIt>`'s projections).
+    /// pass interns none of the assumptions (`Flat<I>` before `I:
+    /// It<Item: IntoIt>`'s projections).
     fn query_env(&mut self) -> std::rc::Rc<QueryEnv> {
         if let Some(env) = &self.sem.query_env {
             return env.clone();
@@ -1128,13 +1129,13 @@ impl Body<'_, '_> {
 
     /// The typing's proofs at annotation `node` of the rigid projections
     /// its lowering queried ([`Cx::annotation_query`]), each the first
-    /// time in the body (PA20 loop 120; `loop120/c3`: a second `let z:
-    /// T::Out` proves nothing): one naming the function's lifetimes
-    /// opens its query's regions again at the annotation (`b7`: `let y:
-    /// T::Out` makes `'3 = 'a` after the pass's `'1 = 'a` and the
-    /// universal alias `'2`; `e9`: per projection, in order), one naming
-    /// none is proved under the universal aliases (`h1`: `<T as C>::Out`
-    /// with `T: A<'a>` proves `'2 = '2`).
+    /// time in the body (projection: a second `let z: T::Out` proves
+    /// nothing): one naming the function's lifetimes opens its query's
+    /// regions again at the annotation (`b7`: `let y: T::Out` makes `'3
+    /// = 'a` after the pass's `'1 = 'a` and the universal alias `'2`;
+    /// `e9`: per projection, in order), one naming none is proved under
+    /// the universal aliases (`h1`: `<T as C>::Out` with `T: A<'a>`
+    /// proves `'2 = '2`).
     pub(super) fn annotation_queries(&mut self, node: NodeId) {
         let queried = std::mem::take(&mut self.sem.last_queried);
         // Only the semantic view's lowering queries; other modes, and an
@@ -1151,8 +1152,8 @@ impl Body<'_, '_> {
     /// (`turbofish`) proves each under the universal aliases around its
     /// query, as a qualified path's `Self` does
     /// ([`Body::qualified_self_proof`]), and once more when met again
-    /// (`loop120/tf_b4`: `id::<T::Out>(); id::<T::Out>();` proves `'3 =
-    /// '3`, opens `'4 = 'a`, then proves twice).
+    /// (`id::<T::Out>(); id::<T::Out>();` proves `'3 = '3`, opens `'4 =
+    /// 'a`, then proves twice).
     fn typing_queries(
         &mut self,
         node: NodeId,
@@ -1165,8 +1166,8 @@ impl Body<'_, '_> {
             if env.decides(&self.cx.out.types, p) {
                 continue;
             }
-            // A value path's argument proves the projection first, once
-            // per body (`loop120/tc_f5`: after `let _y: T::Out` queried it).
+            // A value path's argument proves the projection first, once per
+            // body (after `let _y: T::Out` queried it).
             let before = turbofish && self.sem.written.insert(p, ()).is_none();
             if self.sem.queried.insert(p, ()).is_some() {
                 if before {
@@ -1202,8 +1203,8 @@ impl Body<'_, '_> {
     /// A value path's written type arguments `targs` (lowered from
     /// `written`, their projections from `first`) in the semantic view:
     /// each rigid projection over the function's lifetimes is that
-    /// projection under the universal aliases, proved at its argument
-    /// as an annotation is ([`Body::annotation_queries`]; PA20 loop 120,
+    /// projection under the universal aliases, proved at its argument as
+    /// an annotation is ([`Body::annotation_queries`];
     /// `contracts/result-contracts/member-indirect-lifetime`:
     /// `require::<'a, T::Out>` instantiates `X` as `<T as A<'2>>::Out`).
     ///
@@ -1253,9 +1254,8 @@ impl Body<'_, '_> {
         // An argument naming the lowering's rigid projections over the
         // function's lifetimes is interned, then taken under the universal
         // aliases as a whole (a projection's lifetimes are not
-        // [`escapes`]' own; `loop120/tf_a9`: `id::<(T::Out, u8)>`
-        // instantiates `X` as `(<T as A<'2>>::Out, u8)` after `(<T as
-        // A<'a>>::Out, u8)`).
+        // [`escapes`]' own: `id::<(T::Out, u8)>` instantiates `X` as `(<T
+        // as A<'2>>::Out, u8)` after `(<T as A<'a>>::Out, u8)`).
         let mut rigid: Vec<(T, TyId)> = Vec::new();
         for k in first..self.inf.projections.len() {
             let p = &self.inf.projections[k];
@@ -1350,7 +1350,7 @@ impl Body<'_, '_> {
                 span.lo <= s.lo && s.hi <= span.hi
             };
             // A projection written twice in one argument is proved once
-            // (`loop120/tf_b5`: `id::<(T::Out, T::Out)>`).
+            // (`id::<(T::Out, T::Out)>`).
             let mut inside: Vec<TyId> = Vec::new();
             for q in queried.iter().filter(|q| within(q)) {
                 if !inside.contains(&q.1) {
@@ -1366,18 +1366,18 @@ impl Body<'_, '_> {
 
     /// The proof of a qualified path's `Self` written at `node`, which
     /// lowered (projections from `first`) to a rigid projection over the
-    /// function's lifetimes (PA20 loop 102: `header-projections/
-    /// captured-result-*`, probes `loop102/q2`, `q7`, `r4`, `r5`;
-    /// `<T::Out as Need>::value(x)` and `<<T as A<'a>>::Out as
-    /// Need>::value(x)` agree): an `inference` region at `node` per
-    /// distinct lifetime, equal to it. The annotation pass (`pass`: the
-    /// path's trait) interns the application under them when an
-    /// assumption decides the path's goal (`r12`: none for `impl<X> Need
-    /// for X`); the body's typing first proves the `Self` under the
-    /// universal aliases (`'2 = '2`), which it returns, and interns the
-    /// application under its regions only when the trait's header lists
-    /// a where-clause ([`Cx::header_listed`]: `<T as A<'4>>::Out` for
-    /// `where Self::Out: Need`, nothing without).
+    /// function's lifetimes (projection:
+    /// `header-projections/captured-result-*`,; `<T::Out as
+    /// Need>::value(x)` and `<<T as A<'a>>::Out as Need>::value(x)`
+    /// agree): an `inference` region at `node` per distinct lifetime,
+    /// equal to it. The annotation pass (`pass`: the path's trait)
+    /// interns the application under them when an assumption decides the
+    /// path's goal (`r12`: none for `impl<X> Need for X`); the body's
+    /// typing first proves the `Self` under the universal aliases (`'2 =
+    /// '2`), which it returns, and interns the application under its
+    /// regions only when the trait's header lists a where-clause
+    /// ([`Cx::header_listed`]: `<T as A<'4>>::Out` for `where Self::Out:
+    /// Need`, nothing without).
     pub(super) fn qualified_self_proof(
         &mut self,
         node: NodeId,
@@ -1408,9 +1408,8 @@ impl Body<'_, '_> {
             return None;
         }
         // One an assumed equality decides (or one already normalized) is
-        // no rigid `Self` (seventh audit `review104/qself_equality*`:
-        // `<T::Out as Need>::make()` with `T: A<'a, Out = u8>` selects
-        // `u8`'s impl).
+        // no rigid `Self` (`<T::Out as Need>::make()` with `T: A<'a, Out
+        // = u8>` selects `u8`'s impl).
         if self
             .complete(var)
             .is_some_and(|c| !matches!(self.cx.out.types.kind(c), TyKind::Projection { .. }))
@@ -1482,11 +1481,11 @@ impl Body<'_, '_> {
     }
 
     /// Open alias site projection `p` under the body's universal aliases,
-    /// its closed application interned, for its second proof (PA20 loop
-    /// 110: `P<'a, _>`'s `<W<u8> as A<'1>>::Out`, then `1 = 1`, `1 = 4`,
-    /// `loop94/v1`; `caller-bound-matches`). `p` itself without aliases
-    /// or function lifetimes, and under a fn pointer (its bound regions
-    /// are the pointer's: `review85/a07_hole_outer_valid`).
+    /// its closed application interned, for its second proof (projection:
+    /// `P<'a, _>`'s `<W<u8> as A<'1>>::Out`, then `1 = 1`, `1 = 4`;
+    /// `caller-bound-matches`). `p` itself without aliases or function
+    /// lifetimes, and under a fn pointer (its bound regions are the
+    /// pointer's).
     fn aliased_projection(&mut self, mut p: super::infer::Projection) -> super::infer::Projection {
         if self.aliases.is_empty() {
             return p;
@@ -1544,8 +1543,8 @@ impl Body<'_, '_> {
     /// [`Body::aliased_projection`] of a projection under fn pointer
     /// binders naming only the function's lifetimes: the application as
     /// it sits there (its variables' values shifted under the binders),
-    /// then opened out of them under the universal aliases (PA20 loop 126
-    /// `captured-outer-input`: `<W<&^1:0 u8> as A<^1:0>>::Out`, then
+    /// then opened out of them under the universal aliases
+    /// (`captured-outer-input`: `<W<&^1:0 u8> as A<^1:0>>::Out`, then
     /// `<W<&'1 u8> as A<'1>>::Out`). One naming a pointer's own region
     /// stays.
     fn aliased_under_pointer(
@@ -1822,12 +1821,12 @@ impl Body<'_, '_> {
     /// projections its normal form names, in creation order
     /// (`recursion/headers/recursive-associated-base`: `<W<W<u8>> as
     /// A>::Out` is `<W<u8> as A>::Out`, then `u8`). With `each`, `at` is
-    /// proved even when an earlier site proved the same application
-    /// (`loop106/b7`); the projections its definition names reuse earlier
-    /// proofs (`sitescale.py nested`: N annotations over a 20-deep chain
-    /// prove the chain once; re-proving each site's regionless
-    /// application solved its impl's 19-deep where-clause again: 3.5×
-    /// the time, 2× the memory at N = 4000).
+    /// proved even when an earlier site proved the same application; the
+    /// projections its definition names reuse earlier proofs
+    /// (`sitescale.py nested`: N annotations over a 20-deep chain prove
+    /// the chain once; re-proving each site's regionless application
+    /// solved its impl's 19-deep where-clause again: 3.5× the time, 2×
+    /// the memory at N = 4000).
     pub(super) fn settle_site(&mut self, at: u32, each: bool) -> super::TResult<bool> {
         let mark = self.inf.projections.len();
         self.sem.site_each = each;
@@ -1846,9 +1845,9 @@ impl Body<'_, '_> {
     /// their sites, recording each normal form for the body's typing to
     /// reuse: a qualified path's projection at its node; a closed alias's
     /// target at the alias path, each projection proved once to its
-    /// normal form and once more as the alias's written use (PA20 loop
-    /// 94 `k4`: `let p: Q<'_, u8>` proves `<W<u8> as A<'1>>::Out` with
-    /// `'2`, then `'3`).
+    /// normal form and once more as the alias's written use (`k4`: `let
+    /// p: Q<'_, u8>` proves `<W<u8> as A<'1>>::Out` with `'2`, then
+    /// `'3`).
     pub(super) fn settle_annotation_sites(
         &mut self,
         sites: &[(u32, TyId, u32)],
@@ -1871,8 +1870,7 @@ impl Body<'_, '_> {
             let open = a.original == NONE;
             if open && self.cx.annotation_regions.recording.is_some() {
                 // Its proofs in the typing come before the universal
-                // aliases' equalities (PA20 loop 110 `caller-bound-
-                // matches`).
+                // aliases' equalities (`caller-bound- matches`).
                 self.cx.annotation_regions.carried.selves = true;
                 continue;
             }
@@ -2096,13 +2094,12 @@ pub fn annotation_pass(
 /// the normal form: it names a body region, or, in an `annotation`
 /// written outside fn pointers ([`Lower::annotation`]; an expression
 /// path's normalizes at its node), names neither its function's type
-/// parameters (a rigid projection,
-/// [`Body::qualified_self_proof`]) nor a fn pointer. `let
-/// x: <S as A<'static>>::Out` proves the impl's `'a` equal to `'static`
-/// at the annotation (PA20 `inspection/mixed`), `<S as A<'a>>::Out` the
-/// impl's `'a` equal to `'a`'s opened region ([`Body::site_proof_at`]),
-/// `<S as A>::Out` defined as `&'static u8` types the binding `&'static
-/// u8` (`loop106/f1`).
+/// parameters (a rigid projection, [`Body::qualified_self_proof`]) nor a
+/// fn pointer. `let x: <S as A<'static>>::Out` proves the impl's `'a`
+/// equal to `'static` at the annotation (`inspection/mixed`), `<S as
+/// A<'a>>::Out` the impl's `'a` equal to `'a`'s opened region
+/// ([`Body::site_proof_at`]), `<S as A>::Out` defined as `&'static u8`
+/// types the binding `&'static u8`.
 pub(super) fn is_site(types: &super::ty::Types, t: TyId, annotation: bool) -> bool {
     let mut regions = Vec::new();
     super::semantic::regions_of(types, t, &mut regions);
@@ -2114,7 +2111,7 @@ pub(super) fn is_site(types: &super::ty::Types, t: TyId, annotation: bool) -> bo
 
 /// Whether `t` contains a fn pointer type: its bound regions are not the
 /// function's, and the function's lifetimes appear shifted under it
-/// (`review87/fnptr_f03`: `'x` is `bound:1:0` in `W<fn(&'x u8)>`).
+/// (`'x` is `bound:1:0` in `W<fn(&'x u8)>`).
 pub(super) fn has_fn_pointer(types: &super::ty::Types, t: TyId) -> bool {
     let mut stack = vec![t];
     while let Some(t) = stack.pop() {

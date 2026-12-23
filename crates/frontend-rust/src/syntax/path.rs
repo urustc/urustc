@@ -1,4 +1,4 @@
-//! Paths (PA5): type paths, expression and pattern paths with turbofish
+//! Paths: type paths, expression and pattern paths with turbofish
 //! arguments, module paths, qualified paths and generic arguments.
 //!
 //! A segment with arguments is an `applied` node over its name. A relative

@@ -1,5 +1,5 @@
 //! Header rules of traits, trait members, trait impl members and
-//! inherent impls (PA19), checked even when nothing uses them:
+//! inherent impls, checked even when nothing uses them:
 //!
 //! - a trait method has inherited visibility, is not `safe` or `const`;
 //!   a required one binds its parameters by plain identifiers or `_`
@@ -167,7 +167,7 @@ impl Cx<'_> {
             match types.kind(t) {
                 super::ty::TyKind::Reference { referent, .. } => t = referent,
                 // `Pin<P>`, and the receivers rustc's `Receiver` chain
-                // reaches through alloc's `Box`, `Rc` and `Arc` (PA33).
+                // reaches through alloc's `Box`, `Rc` and `Arc`.
                 super::ty::TyKind::Adt { def, targs, .. }
                     if self
                         .item_lang_as(def, |s| matches!(s, "pin" | "owned_box").then_some(()))

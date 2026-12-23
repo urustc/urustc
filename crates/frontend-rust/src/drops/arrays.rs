@@ -1,9 +1,9 @@
 //! Array move paths: an array's children are runs of its elements, a
 //! pattern's element or the run its rest binding moves out (`let [a,
-//! rest @ .., z] = array`, PA16). A move out of a run may overlap other
-//! moves (an element's, another run's on another path), so the runs are
-//! split where any child begins or ends and each piece is a path of its
-//! own; no element of a run is enumerated.
+//! rest @ .., z] = array`). A move out of a run may overlap other moves
+//! (an element's, another run's on another path), so the runs are split
+//! where any child begins or ends and each piece is a path of its own;
+//! no element of a run is enumerated.
 
 use super::{LResult, Op, Part, Path, Planner, Sel, Want};
 use crate::bodies::Place;

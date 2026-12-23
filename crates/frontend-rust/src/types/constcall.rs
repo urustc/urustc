@@ -1,6 +1,5 @@
-//! Const trait calls (PA31 `const_trait_impl`): whether a const context
-//! may call a trait member function, as the reference decides
-//! (`student.tests/pa31/loop176/consttrait.py`).
+//! Const trait calls (`const_trait_impl`): whether a const context may
+//! call a trait member function, as the reference decides.
 //!
 //! A const context (a `const fn`'s body, a const impl's member, a const
 //! trait's provided member, a constant initializer) may call a member of
@@ -71,7 +70,7 @@ pub fn classify(k: &Crate, typed: &Typed, owner: u32, callee: TyId) -> Option<Co
 
 /// The `Self` type and the first non-const impl that may apply to the
 /// unproven call of trait member `callee` in `owner`'s const context,
-/// whose `on_const` directive renders the error (PA41).
+/// whose `on_const` directive renders the error.
 pub fn nonconst_impl(k: &Crate, typed: &Typed, owner: u32, callee: TyId) -> Option<(TyId, u32)> {
     let TyKind::FnItem { def, targs, .. } = typed.types.kind(callee) else {
         return None;
@@ -98,9 +97,9 @@ pub fn nonconst_impl(k: &Crate, typed: &Typed, owner: u32, callee: TyId) -> Opti
 /// parameters its `Self` binds ([`bind_template`]): a built-in language
 /// one that fails rules it out (core's `impl<F: FnPtr> PartialEq for F`
 /// is no candidate for `TypeId`'s `==` in `unit.rs`' `IS_UNIT`), as does
-/// a source or callable trait's that an aggregate has no impl of (PA32
-/// core's `FnMut<A> for &mut F where F: FnMut<A>` is no candidate for
-/// `&mut array::Drain`, which has its own impl), or that a parameter of
+/// a source or callable trait's that an aggregate has no impl of (core's
+/// `FnMut<A> for &mut F where F: FnMut<A>` is no candidate for `&mut
+/// array::Drain`, which has its own impl), or that a parameter of
 /// `owner` has neither a blanket impl nor a where-clause for (core's
 /// `SpecArrayEq` specialization under `T: BytewiseEq<U>`).
 fn conditions_may_hold(k: &Crate, typed: &Typed, owner: u32, c: u32, self_ty: TyId) -> bool {
@@ -128,8 +127,8 @@ fn conditions_may_hold(k: &Crate, typed: &Typed, owner: u32, c: u32, self_ty: Ty
             return false;
         }
         // `TrivialClone`'s built-in impls never meet an aggregate or a
-        // parameter (PA33: core's `CloneFromSpec` specialization under
-        // `T: [const] Clone` rules out its `T: TrivialClone` impl).
+        // parameter (core's `CloneFromSpec` specialization under `T:
+        // [const] Clone` rules out its `T: TrivialClone` impl).
         let sourced = traits
             .lang_of(p.def)
             .is_none_or(|l| l.callable_kind().is_some() || l == super::traits::Lang::TrivialClone)
@@ -190,8 +189,8 @@ fn self_const_at(
     // `Destruct` is built in: a type other than a parameter, projection
     // or opaque type holds as its parts do, an aggregate's fields taken
     // to hold (as [`bound_error`] holds a concrete subject without impls;
-    // rustc's `evaluate_host_effect_for_destruct_goal`; PA32 core's
-    // `Ord for NonZero<T>` under `T: [const] Destruct` at `usize`).
+    // rustc's `evaluate_host_effect_for_destruct_goal`; core's `Ord for
+    // NonZero<T>` under `T: [const] Destruct` at `usize`).
     if traits.lang_of(trait_def) == Some(super::traits::Lang::Destruct) {
         match typed.types.kind(self_ty) {
             TyKind::Tuple(list) => {
@@ -212,8 +211,8 @@ fn self_const_at(
         }
     }
     // rustc's own `Copy`, `Clone` and `TrivialClone` of a tuple are
-    // const as its elements' are (PA33: core's `clone_from_slice` of
-    // `(u32, u8)` elements).
+    // const as its elements' are (core's `clone_from_slice` of `(u32,
+    // u8)` elements).
     if matches!(
         traits.lang_of(trait_def),
         Some(
@@ -241,16 +240,14 @@ fn self_const_at(
         return true;
     }
     // A concrete type's impls of the trait, every one const with its
-    // `[const]` conditions holding (rustc's const conditions of the
-    // impl); so a type with parameters under a concrete head that has
-    // impls of the trait (PA32 core `array::IntoIter::unsize`'s
-    // `self.inner.deref()` for a `ManuallyDrop<PolymorphicIter<
-    // [MaybeUninit<T>; N]>>`, probes `student.tests/pa32/loop177/
-    // constimpl`).
-    // A where-clause is preferred to impls (rustc's param-env candidates:
+    // `[const]` conditions holding (rustc's const conditions of the impl);
+    // so a type with parameters under a concrete head that has impls of the
+    // trait (core `array::IntoIter::unsize`'s `self.inner.deref()` for a
+    // `ManuallyDrop<PolymorphicIter< [MaybeUninit<T>; N]>>`). A
+    // where-clause is preferred to impls (rustc's param-env candidates:
     // core's `BitOrAssign for NonZero<T>` under `Self: [const] BitOr<Output
-    // = Self>`, which a blanket `BitOr<NonZero<T>> for T` would also
-    // match; `i8::truncate` under `Self: [const] TruncateTarget<Target>`).
+    // = Self>`, which a blanket `BitOr<NonZero<T>> for T` would also match;
+    // `i8::truncate` under `Self: [const] TruncateTarget<Target>`).
     let concrete = !typed.types.has_params(self_ty);
     if owner != NONE && own_bound(k, typed, owner, (trait_def, self_ty)) {
         return true;
@@ -283,9 +280,8 @@ fn self_const_at(
     }
     // A projection meets a `[const]` item bound of its associated type
     // (`type TT: [const] T2`) when its own trait reference is const in the
-    // context (rustc's const conditions of an alias's item bounds; PA32
-    // core's `residual_into_try_type`, probes `student.tests/pa32/
-    // loop177/try/`).
+    // context (rustc's const conditions of an alias's item bounds; core's
+    // `residual_into_try_type`).
     if let TyKind::Projection {
         def: assoc,
         owner: parent,
@@ -475,10 +471,10 @@ fn impl_conditions(
 /// are rigid (rustc's unification): its parameters bind anything and a
 /// projection or opaque part of `ty` may normalize to anything, but
 /// otherwise the heads agree, through applications, references,
-/// pointers, arrays, slices and tuples (PA32: a non-const `PartialEq for
-/// [u8; K]` is no candidate for `[T; N]`). The impl's trait arguments
-/// match `goal`'s, substituted (core's `SliceIndex<ByteStr> for
-/// IndexRange` is no candidate for `SliceIndex<[T]>`).
+/// pointers, arrays, slices and tuples (a non-const `PartialEq for [u8;
+/// K]` is no candidate for `[T; N]`). The impl's trait arguments match
+/// `goal`'s, substituted (core's `SliceIndex<ByteStr> for IndexRange` is
+/// no candidate for `SliceIndex<[T]>`).
 fn may_match(typed: &Typed, c: u32, ty: TyId, goal: Goal<'_>) -> bool {
     let types = &typed.types;
     let targs = types.list(typed.traits.impls[c as usize].tref.targs);
@@ -596,7 +592,7 @@ fn bind_template(
 }
 
 /// [`bind_template`] for a `ty` over the parameters `outer` substitutes
-/// (`(parameter, actual)`: a goal's trait argument, PA32 core's `&&[T]:
+/// (`(parameter, actual)`: a goal's trait argument, core's `&&[T]:
 /// PartialOrd<&&[T]>` binds `PartialOrd<&B> for &A`'s `B`).
 fn bind_parts(
     types: &super::ty::Types,
@@ -658,11 +654,11 @@ fn bind_parts(
 /// bounds, and in a const context (`in_const`) its `[const]` bounds,
 /// that does not hold at a call in `owner`'s context ([`NONE`]: a
 /// constant initializer), if any: each subject must be `const Trait`
-/// ([`self_const`], else [`UNPROVEN`]); a concrete subject without
-/// impls of the trait (a built-in one: `Destruct`) holds, and a function
-/// item, pointer or closure meets a source callable trait's bound when
-/// it is a `const fn` item ([`super::callsource::builtin_const`], else
-/// [`super::callsource::const_bound_message`]; PA32).
+/// ([`self_const`], else [`UNPROVEN`]); a concrete subject without impls
+/// of the trait (a built-in one: `Destruct`) holds, and a function item,
+/// pointer or closure meets a source callable trait's bound when it is a
+/// `const fn` item ([`super::callsource::builtin_const`], else
+/// [`super::callsource::const_bound_message`]).
 pub fn bound_error(
     k: &Crate,
     typed: &Typed,
@@ -734,8 +730,8 @@ pub fn bound_error(
 }
 
 /// The types item `owner`'s own `[const]` or `const` `Destruct` bounds
-/// name: a `const fn` may destroy their values (PA31), a parameter's or
-/// a composite's (core's `ControlFlow::break_value` under `Self: [const]
+/// name: a `const fn` may destroy their values, a parameter's or a
+/// composite's (core's `ControlFlow::break_value` under `Self: [const]
 /// Destruct`).
 pub fn const_destruct_params(k: &Crate, typed: &Typed, owner: u32) -> Vec<TyId> {
     let traits = &typed.traits;
@@ -796,7 +792,7 @@ fn const_through(k: &Crate, typed: &Typed, from: u32, to: u32) -> bool {
 /// Whether trait `to` is `from` or, transitively, a supertrait bound of
 /// it; with `constant`, whether `Self: from` (const when `constant` is
 /// `Some(true)`) gives `Self: const to`: a `const` supertrait always is,
-/// a `[const]` one as its subtrait is (PA32 core_arch's plain `T:
+/// a `[const]` one as its subtrait is (core_arch's plain `T:
 /// SimdElement` with `SimdElement: const PartialEq`).
 fn reaches(k: &Crate, typed: &Typed, from: u32, to: u32, constant: Option<bool>) -> bool {
     let mut stack = vec![(from, constant.unwrap_or(true))];

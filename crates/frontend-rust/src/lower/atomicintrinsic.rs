@@ -1,5 +1,5 @@
-//! A source core's atomic and volatile intrinsics at runtime (PA32), as
-//! the reference expands them in place (`batch189` probes):
+//! A source core's atomic and volatile intrinsics at runtime, as the
+//! reference expands them in place (`batch189` probes):
 //!
 //! - an ordering argument is `intrinsics::AtomicOrdering`'s constant
 //!   (`Relaxed`, `Release`, `Acquire`, `AcqRel`, `SeqCst`), the GNU
@@ -16,9 +16,9 @@
 //!   pair of the found value and the success;
 //! - `atomic_fence`: `mfence` for `SeqCst`, else an empty assembly
 //!   block; `atomic_singlethreadfence` an empty block;
-//! - `volatile_load` and `volatile_store`: PA28's volatile instructions
-//!   on a scalar, its unit loop on an object, nothing on a zero-sized
-//!   value;
+//! - `volatile_load` and `volatile_store`: raw memory lowering's
+//!   volatile instructions on a scalar, its unit loop on an object,
+//!   nothing on a zero-sized value;
 //! - a call of the foreign `llvm.x86.sse2.pause` (`hint::spin_loop`'s
 //!   `_mm_pause`): the `pause` block in place, where the reference calls
 //!   a local procedure of that block alone.
@@ -367,7 +367,7 @@ impl Lower<'_> {
     /// `llvm.x86.sse2.pause` block, which no object defines; a selected
     /// x86 intrinsic's code ([`super::llvmx86`]). No object defines any
     /// other `llvm.` name either, so its call is rejected here rather
-    /// than at link (PA42, `_xtest`).
+    /// than at link (`_xtest`).
     pub(super) fn spin_hint_call(
         &mut self,
         frame: Frame,

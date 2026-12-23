@@ -1,7 +1,6 @@
-//! `#[rustc_simd_monomorphize_lane_limit = "N"]` (PA42): the largest lane
-//! count of a `repr(simd)` struct's instances (rustc's
-//! `RustcSimdMonomorphizeLaneLimitParser`, the reference's messages;
-//! probes `student.tests/pa42/lanelimits/`).
+//! `#[rustc_simd_monomorphize_lane_limit = "N"]`: the largest lane count
+//! of a `repr(simd)` struct's instances (rustc's
+//! `RustcSimdMonomorphizeLaneLimitParser`, the reference's messages).
 //!
 //! Each attribute is checked where it is written, by unit and source
 //! order, after the target feature pass and with the representation

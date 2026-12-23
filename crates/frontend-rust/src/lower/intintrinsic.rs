@@ -1,5 +1,5 @@
-//! Integer intrinsics in the constant machine (PA32): a source core's
-//! `const fn` arithmetic (`usize::repeat_u16`'s `wrapping_shl`, the
+//! Integer intrinsics in the constant machine: a source core's `const
+//! fn` arithmetic (`usize::repeat_u16`'s `wrapping_shl`, the
 //! `unchecked_*` kernels of its precondition-checked methods) runs its
 //! intrinsics over the operands' bits in their type's width, as rustc's
 //! compile-time evaluation does: a case the intrinsic leaves undefined
@@ -147,13 +147,13 @@ impl Lower<'_> {
 }
 
 impl Lower<'_> {
-    /// `discriminant_value::<T>(p)` (PA32: derived `PartialEq`, `Ord`
-    /// and `Hash` of enums) as `result`: the enum behind `p`'s tag read
-    /// and extended to its discriminant type, as [`Self::enum_cast`]
-    /// reads a value's, or its single variant's discriminant; a non-enum's
-    /// is 0. A niche-encoded enum's is its field-less variant's
-    /// discriminant when the niche holds that variant's value, else the
-    /// other's (selected arithmetically).
+    /// `discriminant_value::<T>(p)` (derived `PartialEq`, `Ord` and `Hash`
+    /// of enums) as `result`: the enum behind `p`'s tag read and extended
+    /// to its discriminant type, as [`Self::enum_cast`] reads a value's,
+    /// or its single variant's discriminant; a non-enum's is 0. A
+    /// niche-encoded enum's is its field-less variant's discriminant when
+    /// the niche holds that variant's value, else the other's (selected
+    /// arithmetically).
     pub(super) fn discriminant_value(
         &mut self,
         frame: Frame,
@@ -416,8 +416,7 @@ impl Lower<'_> {
 
     /// The quotient (or `remainder`) of `x` by `y` of LowIR type `ty`: a
     /// signed type narrower than 64 bits divides sign-extended to `i64`
-    /// and truncates back, as the reference expands it (probe
-    /// `batch182/intrinsics`, `intrt`).
+    /// and truncates back, as the reference expands it.
     fn divide(
         &mut self,
         remainder: bool,

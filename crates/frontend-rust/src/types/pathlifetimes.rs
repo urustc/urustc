@@ -1,5 +1,5 @@
-//! Lifetime arguments written on value and struct paths (PA15, PA18):
-//! which segment may carry them and how many a definition takes.
+//! Lifetime arguments written on value and struct paths: which segment
+//! may carry them and how many a definition takes.
 
 use super::TResult;
 use super::body::Body;
@@ -17,11 +17,11 @@ pub(super) const LATE_EXPLICIT: &str =
 
 impl Body<'_, '_> {
     /// Checks the lifetime arguments written on a value or struct path
-    /// to `def` (PA15): a function's last segment, a struct's own
-    /// segment, and either an enum's or its variant's segment, never
-    /// both; arguments on any other segment are an error. A function
-    /// with late-bound parameters takes exactly its early ones; other
-    /// definitions take exactly their parameters.
+    /// to `def`: a function's last segment, a struct's own segment, and
+    /// either an enum's or its variant's segment, never both; arguments
+    /// on any other segment are an error. A function with late-bound
+    /// parameters takes exactly its early ones; other definitions take
+    /// exactly their parameters.
     pub(super) fn explicit_lifetimes(&mut self, node: NodeId, def: u32) -> TResult<()> {
         let ast = self.ast;
         let Kind::Path { segments, .. } = ast.node(node).kind else {
@@ -35,9 +35,9 @@ impl Body<'_, '_> {
         let last = segments.len() - 1;
         let kind = self.cx.k.defs[def as usize].kind;
         // A variant's enum segment may carry its aggregate's arguments,
-        // an inherent member's type segment its `Self` type's (PA18), a
-        // trait member's trait segment the trait's (PA19), a primitive
-        // constant's prefix (`W::<u16>::MAX`) its alias's.
+        // an inherent member's type segment its `Self` type's, a trait
+        // member's trait segment the trait's, a primitive constant's
+        // prefix (`W::<u16>::MAX`) its alias's.
         let member = self.cx.out.inherent.members.contains_key(&def)
             || self.cx.out.traits.member_of.contains_key(&def)
             || self.cx.primitive_const(def).is_some();
@@ -66,7 +66,7 @@ impl Body<'_, '_> {
             (Some(a), _) | (None, Some(a)) => a,
             (None, None) => return Ok(()),
         };
-        // Only the leading lifetimes are lifetime arguments (PA18).
+        // Only the leading lifetimes are lifetime arguments.
         let text = &self.cx.k.files[self.file as usize].text;
         let lifetimes = written
             .iter()

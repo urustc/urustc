@@ -451,7 +451,7 @@ impl Lower<'_> {
     }
 
     /// Whether a call takes its arguments from their slots: a C one its
-    /// objects whole (PA30), an assembly block its operands.
+    /// objects whole, an assembly block its operands.
     fn takes_slots(&self, frame: Frame, signature: TyId, callee: u32) -> bool {
         let callee = self.b.values[frame.values + callee as usize].rvalue;
         matches!(callee, Rvalue::Asm(_))
@@ -490,7 +490,7 @@ impl Lower<'_> {
             match record(v).rvalue {
                 Rvalue::Constrain(inner) if self.repr(record(inner).ty) == repr => v = inner,
                 Rvalue::Constrain(_) => return None,
-                // A by-value object is its wide pointer (PA33).
+                // A by-value object is its wide pointer.
                 Rvalue::Read(_)
                     if matches!(self.typed.types.kind(record(v).ty), TyKind::Dynamic { .. }) =>
                 {
@@ -861,7 +861,7 @@ impl Lower<'_> {
     }
 
     /// Whether value `v` is an aggregate that can be built anywhere: a
-    /// generated body's frame starts out with its state (PA43).
+    /// generated body's frame starts out with its state.
     fn builds_late(&self, frame: Frame, v: u32) -> bool {
         let ty = self.b.values[frame.values + v as usize].ty;
         self.built(frame, v).is_some() && self.typed.types.generated(ty).is_none()

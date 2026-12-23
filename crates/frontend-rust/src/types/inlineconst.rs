@@ -1,5 +1,5 @@
-//! Inline constants (PA25): `const { .. }` blocks, bodies of their own
-//! that are typed with the body holding them (rustc's typeck root).
+//! Inline constants: `const { .. }` blocks, bodies of their own that
+//! are typed with the body holding them (rustc's typeck root).
 //!
 //! - Typing: no `return` or loop of the holder reaches into the block
 //!   ([`Body::enter_inline_const`]); one typed after its holder diverged
@@ -17,7 +17,7 @@
 //!     holding it) has lifetime parameters (a binder in its signature),
 //!     or is a closure in such a callable: a template too, but evaluated
 //!     once and reported at that callable's instance (reference probes
-//!     `l211/lb`); unless unreachable, when it is only a template;
+//!); unless unreachable, when it is only a template;
 //!   - unreachable: its holder diverged before it;
 //!   - checked: otherwise, evaluated once.
 //! - Checking ([`Cx::check_inline_constants`]): every inline constant,
@@ -28,7 +28,7 @@
 //! - Evaluation ([`Cx::evaluate_inline_constants`]): after the
 //!   initializers, each checked one runs on the constant machine as a
 //!   body of its own, so a fault in it is reported at its root and one in
-//!   a call at the callee's body (reference probes `l211/fault*`).
+//!   a call at the callee's body.
 
 use super::body::Body;
 use super::control::Frame;

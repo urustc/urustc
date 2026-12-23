@@ -1,6 +1,6 @@
-//! Destructuring assignments (PA32, [`crate::types::destructure`]):
-//! rustc's `let` of fresh bindings, then one assignment per leaf. The
-//! right operand flows into the assignee's type with fresh regions (the
+//! Destructuring assignments ([`crate::types::destructure`]): rustc's
+//! `let` of fresh bindings, then one assignment per leaf. The right
+//! operand flows into the assignee's type with fresh regions (the
 //! bindings' types, which BodyIR's temporary has); then, left to right,
 //! each leaf's component flows into the leaf's place, at the right
 //! operand (the reference's position: `(*r, _) = (x, 0)` for `x: &'b

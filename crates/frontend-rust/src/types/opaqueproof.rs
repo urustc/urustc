@@ -1,6 +1,6 @@
 //! A defining body's retained proofs of its opaque results' quantified
-//! bounds (PA21 `polymorphic-outputs`): `fn f() -> impl for<'a> V<'a>
-//! { 7u8 }` proves `u8: for<'a> V<'a>` once the body is typed.
+//! bounds (`polymorphic-outputs`): `fn f() -> impl for<'a> V<'a> { 7u8
+//! }` proves `u8: for<'a> V<'a>` once the body is typed.
 //!
 //! The proof's body and source are the body's root; each quantified
 //! bound is a scope (its binder: `regions` own lifetimes, depth 1) whose
@@ -42,9 +42,9 @@ fn block(scope: u32, aliases: bool, source: u32, start: u32) -> Block {
 
 impl super::Cx<'_> {
     /// The instances of trait impl `at`'s quantified supertraits over its
-    /// `Self` (PA21 `inherited-universal`: `impl All for u8` with `trait
-    /// All: for<'a> Read<'a>` lists `u8: for<'a> Read<'a>`, after the
-    /// bodies' instances; reference probes `/tmp/l130/D/probes/x{1,2}`).
+    /// `Self` (`inherited-universal`: `impl All for u8` with `trait All:
+    /// for<'a> Read<'a>` lists `u8: for<'a> Read<'a>`, after the bodies'
+    /// instances).
     pub(super) fn impl_super_instances(&mut self, at: u32) {
         let tref = self.out.traits.impls[at as usize].tref;
         let Some(&t) = self.out.traits.of_def.get(&tref.def) else {
@@ -61,9 +61,9 @@ impl super::Cx<'_> {
             .map(|p| p.tref)
             .collect();
         // A where-clause's on a projection of `Self` too, then each one's
-        // over its subject's normal form (PA21 `result-header-result`:
-        // `<u16 as Family>::Item: for<'a> A<'a>`, its equality, then
-        // `u8: for<'a> A<'a>`; reference probes in student.tests/pa21/semantic).
+        // over its subject's normal form (`result-header-result`: `<u16 as
+        // Family>::Item: for<'a> A<'a>`, its equality, then `u8: for<'a>
+        // A<'a>`; reference probes in).
         let mut normal: Vec<(u32, TyId, TraitRef)> = Vec::new();
         for p in preds {
             let types = &self.out.types;
@@ -76,8 +76,8 @@ impl super::Cx<'_> {
             {
                 continue;
             }
-            // Its equality's row follows (PA21 `result-inherited-result`:
-            // `<u8 as A<'^0>>::Out == &'^0 u8` for `impl Mid for u8`).
+            // Its equality's row follows (`result-inherited-result`: `<u8
+            // as A<'^0>>::Out == &'^0 u8` for `impl Mid for u8`).
             if self.out.traits.is_equality(p.def) {
                 let (count, subject, value) = self.quantified_equality_instance(p, &args, &regions);
                 self.out
@@ -193,16 +193,14 @@ impl super::Cx<'_> {
 
     /// The quantifier rows of an impl's definition `defined` meeting its
     /// declaration `decl`'s quantified trait bounds (semantic views): the
-    /// bound (environment form) over the definition (PA21 `result-result-method`:
-    /// `type Item = u8;` for `type Item: for<'a> A<'a>` lists `u8:
-    /// for<'a> A<'a>`).
-    /// A quantified equality's is its canonical projection and value
+    /// bound (environment form) over the definition (`result-result-method`:
+    /// `type Item = u8;` for `type Item: for<'a> A<'a>` lists `u8: for<'a>
+    /// A<'a>`). A quantified equality's is its canonical projection and value
     /// under the impl's trait arguments `args` (`result-declared-result`:
-    /// `<<u16 as Family>::Item as A<'^0>>::Out == &'^0 u8`).
-    /// The impl's types and definition sit under the binder: their
-    /// regions one binder further out (PA21 `result-captured-owner`:
-    /// `&'^1_0 u8: for<'a> A<'a>` for `type Item = &'x u8`). Each
-    /// proof follows ([`Cx::quantified_member_proof`]).
+    /// `<<u16 as Family>::Item as A<'^0>>::Out == &'^0 u8`). The impl's types
+    /// and definition sit under the binder: their regions one binder further
+    /// out (`result-captured-owner`: `&'^1_0 u8: for<'a> A<'a>` for `type
+    /// Item = &'x u8`). Each proof follows ([`Cx::quantified_member_proof`]).
     pub(super) fn result_instances(
         &mut self,
         decl: u32,
@@ -235,10 +233,9 @@ impl super::Cx<'_> {
     /// Canonical quantified equality `(subject, value)` of a trait (its
     /// own lifetimes `bound:0:i`, the trait's one binder further out)
     /// under an impl's trait arguments `args` and lifetimes `regions`
-    /// (item form): those one binder further out too, in one walk (PA21
-    /// `result-captured-owner`; probes /tmp/l134/F6/p/v1, v3:
-    /// `impl<'q, 'x> Family<'x> for (&'q u16, &'x u8)`, `impl
-    /// Family<'static> for u8`).
+    /// (item form): those one binder further out too, in one walk
+    /// (`result-captured-owner`;, v3: `impl<'q, 'x> Family<'x> for (&'q
+    /// u16, &'x u8)`, `impl Family<'static> for u8`).
     fn canonical_impl_instance(
         &mut self,
         (subject, value): (TyId, TyId),
@@ -261,11 +258,10 @@ impl super::Cx<'_> {
     /// canonical instance under the impl's aliases `'1..'k`, own
     /// lifetimes canonical (a quantifier row), then opened at `'k+1..`,
     /// then with every region `'static`, projection before value
-    /// (reference probes `/tmp/l130/D/probes/rv{8,11}` without impl
-    /// lifetimes; PA21 `result-captured-owner`:
-    /// `<<&'1 u8 as Family<'1>>::Item as A<'^0>>::Out == (&'^0 u8, &'1
-    /// u8)`, then `A<'2>` and `(&'2 u8, &'1 u8)`; probes /tmp/l134/F6/p/
-    /// i1, i3, i4). The opened projection, if any.
+    /// (without impl lifetimes; `result-captured-owner`: `<<&'1 u8 as
+    /// Family<'1>>::Item as A<'^0>>::Out == (&'^0 u8, &'1 u8)`, then
+    /// `A<'2>` and `(&'2 u8, &'1 u8)`; i1, i3, i4). The opened
+    /// projection, if any.
     pub(super) fn quantified_conformance(
         &mut self,
         key: u64,
@@ -321,9 +317,8 @@ impl super::Cx<'_> {
     /// The quantifier rows of signature type `ty`'s projections over an
     /// associated type (`<<T as Family>::Item as A<'x>>::Out`): the
     /// quantified result bounds of that associated type over it, its
-    /// equalities under its arguments (reference probes `/tmp/l130/D/
-    /// probes/rd{1..4}`: none when the signature names no such
-    /// projection).
+    /// equalities under its arguments (none when the signature names no
+    /// such projection).
     pub(super) fn signature_result_instances(&mut self, ty: TyId) {
         use super::ty::TyKind;
         let mut stack = vec![ty];
@@ -369,9 +364,9 @@ impl super::Cx<'_> {
                     self.elaborated_result_instances(subject, p.tref);
                     continue;
                 };
-                // A subject naming regions lists its rows under the
-                // signature probe's placeholders (PA21
-                // `result-captured-owner`, [`Cx::quantified_self_instance`]).
+                // A subject naming regions lists its rows under the signature
+                // probe's placeholders (`result-captured-owner`,
+                // [`Cx::quantified_self_instance`]).
                 if self.out.types.has_regions(subject) {
                     continue;
                 }
@@ -401,8 +396,8 @@ impl super::Cx<'_> {
 
     /// The quantifier rows a result bound `bound` of a signature's
     /// projection `subject` implies through its trait's quantified
-    /// supertraits: each over `subject`, an equality canonical (PA21
-    /// `result-inherited-result`: `type Item: Mid` with `trait Mid:
+    /// supertraits: each over `subject`, an equality canonical
+    /// (`result-inherited-result`: `type Item: Mid` with `trait Mid:
     /// for<'a> A<'a, Out = &'a u8>` lists `<T as Family>::Item: for<'a>
     /// A<'a>` and `<<T as Family>::Item as A<'^0>>::Out == &'^0 u8`).
     fn elaborated_result_instances(&mut self, subject: TyId, bound: TraitRef) {
@@ -444,16 +439,16 @@ impl super::Cx<'_> {
     /// (semantic views): its supertraits, their equalities and built-in
     /// bounds, with `Self` the canonical application, become quantifier
     /// rows after its own; where-clauses on associated types intern
-    /// only. They follow the constructors' types (reference probes
-    /// `/tmp/l130/D/probes/s{1..12}`: `trait All<'a>: Base + 'a` lists
-    /// `for<'a> opaque: Base`, then `for<'a> opaque: 'a`).
+    /// only. They follow the constructors' types (`trait All<'a>: Base
+    /// + 'a` lists `for<'a> opaque: Base`, then `for<'a> opaque: 'a`).
     pub(super) fn elaborate_opaque_bounds(&mut self) {
         for id in 0..self.out.opaques.decls.len() {
             let d = &self.out.opaques.decls[id];
             let (owner, source) = (d.owner, d.source);
-            // An unquantified bound's elaboration only interns (PA21
-            // `inherited-equality`: `impl Derived` with `trait Derived:
-            // Get<Item = u8>` interns `<opaque as Get>::Item` then).
+            // An unquantified bound's elaboration only interns
+            // (`inherited-equality`: `impl Derived` with `trait
+            // Derived: Get<Item = u8>` interns `<opaque as Get>::Item`
+            // then).
             let rows: Vec<(u32, TyId, Bound, bool)> = d
                 .bounds
                 .iter()
@@ -697,8 +692,8 @@ impl Body<'_, '_> {
     /// The proofs of quantified bounds `groups` (over `refs`) on hidden
     /// opaque type `hidden`, each trait part by the hidden type's own
     /// bound of its trait as a quantified goal at the `impl` type `node`
-    /// (PA21 `universal-forward`: `fn g() -> impl for<'b> Read<'b> { f()
-    /// }` opens `'1`, instantiates `f`'s bound as `'2`, `1 = 2`, `1 =
+    /// (`universal-forward`: `fn g() -> impl for<'b> Read<'b> { f() }`
+    /// opens `'1`, instantiates `f`'s bound as `'2`, `1 = 2`, `1 =
     /// bound:0:0`).
     fn hidden_opaque_proofs(
         &mut self,
@@ -772,12 +767,11 @@ impl Body<'_, '_> {
     /// The relations proving trait part `r` (environment form, `Self` the
     /// application `app`) of a quantified bound on `hidden` with its own
     /// regions `aliases`: the candidate impl's lifetimes fresh at `node`,
-    /// then each goal region equal to the header's.
-    /// A defining body's instance of its opaque's quantified trait bound
-    /// `r` on `hidden` under the body's universal aliases, after the
-    /// declared one, when `r` names the item's lifetimes (reference
-    /// probes `/tmp/l130/D/probes/qc{1..5}`: `for<'a> All<'a, 'b>` is
-    /// `All<'^0, '1>` too; `All<'a, 'static>` only declared).
+    /// then each goal region equal to the header's. A defining body's
+    /// instance of its opaque's quantified trait bound `r` on `hidden`
+    /// under the body's universal aliases, after the declared one, when
+    /// `r` names the item's lifetimes (`for<'a> All<'a, 'b>` is `All<'^0,
+    /// '1>` too; `All<'a, 'static>` only declared).
     fn aliased_bound_instance(&mut self, count: u32, hidden: TyId, r: TraitRef) {
         let n = self.aliases.len() as u32;
         if n == 0 {
@@ -914,9 +908,9 @@ impl Body<'_, '_> {
     /// ([`Body::equality_pairs`]: the opened value, the opened projection,
     /// both `'static`, the impl's lifetimes fresh at `node`, its value
     /// against the opened one, then the header's), then its instance row
-    /// on `hidden` (PA21 `associated-binder`: `impl for<'a> Get<'a, Item
-    /// = &'a u8>` for `7u8` relates `'3 = '1`, `'1 = '3` and lists
-    /// `<u8 as Get<'^0>>::Item == &'^0 u8`).
+    /// on `hidden` (`associated-binder`: `impl for<'a> Get<'a, Item = &'a
+    /// u8>` for `7u8` relates `'3 = '1`, `'1 = '3` and lists `<u8 as
+    /// Get<'^0>>::Item == &'^0 u8`).
     fn quantified_equality_part(
         &mut self,
         node: NodeId,
@@ -934,9 +928,8 @@ impl Body<'_, '_> {
         let Some((&value, inputs)) = items.split_last() else {
             return (Vec::new(), Vec::new());
         };
-        // Its row first, own lifetimes bound by the quantifier (probe
-        // `/tmp/l134/F2/p/c3.rs`: `<u8 as Get<'^0>>::A` before `<u8 as
-        // Get<'1>>::A`).
+        // Its row first, own lifetimes bound by the quantifier (`<u8 as
+        // Get<'^0>>::A` before `<u8 as Get<'1>>::A`).
         let bound = |x: Region, depth: u32| match local_slot(x, depth) {
             Some(i) => Region::bound(depth, i),
             None => x,
@@ -1044,11 +1037,10 @@ impl Body<'_, '_> {
     /// open proof ([`Body::opaque_part_instance`], `quantified-proof`
     /// regions, each goal region equal to the instance's), then again as
     /// the proof closes ([`Body::opaque_commits`]). The value is the
-    /// equality's under the goal's regions. Reference probes
-    /// `/tmp/l134/F2/p/{a2,b1,b2}.rs`: `f().get(&a)` for `fn f() -> impl
-    /// for<'a> Get<'a, Item = &'a u8>` relates `'1 = '4`, `'1 = '5`
-    /// interning `<opaque as Get<'5>>::Item`, `&'5 u8`, then `'1 = '1`,
-    /// `'1 = '6`, `'1 = '7`; its result is `&'1 u8`.
+    /// equality's under the goal's regions. Reference: `f().get(&a)` for
+    /// `fn f() -> impl for<'a> Get<'a, Item = &'a u8>` relates `'1 =
+    /// '4`, `'1 = '5` interning `<opaque as Get<'5>>::Item`, `&'5 u8`,
+    /// then `'1 = '1`, `'1 = '6`, `'1 = '7`; its result is `&'1 u8`.
     pub(super) fn quantified_opaque_value(
         &mut self,
         p: &super::infer::Projection,
@@ -1165,10 +1157,10 @@ impl Body<'_, '_> {
     /// use's proof: each goal region equal to itself, in region order,
     /// then each part's instance with `inference` regions, its goal
     /// relations region equalities. A goal naming the callee's late-bound
-    /// lifetimes waits for its call's late family application (`late`:
-    /// the call and its late-bound regions, [`Body::flush_late_families`],
-    /// whose rows relate the goal's regions to themselves; PA21
-    /// `gat-result`: `x.get()` relates `'1 = '1`, then `'1 = '7`).
+    /// lifetimes waits for its call's late family application (`late`: the
+    /// call and its late-bound regions, [`Body::flush_late_families`],
+    /// whose rows relate the goal's regions to themselves; `gat-result`:
+    /// `x.get()` relates `'1 = '1`, then `'1 = '7`).
     pub(super) fn opaque_commits(&mut self, late: Option<(NodeId, &[Region])>) {
         let body = (self.file, self.root.index());
         let mut k = 0;
@@ -1226,8 +1218,8 @@ impl Body<'_, '_> {
     /// twice at the goal's node, a fresh `inference` region per own
     /// lifetime each time (the second as the body ends); each goal
     /// lifetime argument equals the first instance's, which equals the
-    /// second's (PA21 `universal-call`: `f().read(&a)` relates `'1 =
-    /// '6`, `'6 = '7`; `independent-slots`).
+    /// second's (`universal-call`: `f().read(&a)` relates `'1 = '6`, `'6
+    /// = '7`; `independent-slots`).
     pub(super) fn opaque_assumption_regions(
         &mut self,
         commit: super::solve::Commit,
@@ -1235,7 +1227,7 @@ impl Body<'_, '_> {
         r: TraitRef,
     ) {
         // Its binder's region count: its declaration's, own regions in
-        // its type arguments included (PA21 `nested-callable`: `for<'a>
+        // its type arguments included (`nested-callable`: `for<'a>
         // Read<fn(&'a u8)>` has one).
         let declared = match self.cx.out.types.kind(opaque) {
             super::ty::TyKind::Opaque { id, .. } => {
@@ -1273,9 +1265,8 @@ impl Body<'_, '_> {
             self.counted_goal_proof(commit, &goal, (r, count));
             return;
         }
-        // Its instance over the use's application (PA21
-        // `quantified-result`: `T::make().read(&x)` lists `opaque<T>:
-        // for<'a> Read<'a>`).
+        // Its instance over the use's application (`quantified-result`:
+        // `T::make().read(&x)` lists `opaque<T>: for<'a> Read<'a>`).
         if let Some(count) = declared {
             self.cx
                 .out
@@ -1287,11 +1278,10 @@ impl Body<'_, '_> {
 
     /// The semantic view of a committed goal met by quantified assumption
     /// `r` (environment form) on a projection `Self`, a result bound
-    /// closed into the environment: its instance over the projection,
-    /// then [`Body::quantified_use_regions`] (PA21 `result-result-method`:
-    /// `<<T as Family>::Item as A<'x>>::read` for `type Item: for<'a>
-    /// A<'a>` lists `<T as Family>::Item: for<'a> A<'a>`; a where-clause
-    /// lists none).
+    /// closed into the environment: its instance over the projection, then
+    /// [`Body::quantified_use_regions`] (`result-result-method`: `<<T as
+    /// Family>::Item as A<'x>>::read` for `type Item: for<'a> A<'a>` lists
+    /// `<T as Family>::Item: for<'a> A<'a>`; a where-clause lists none).
     pub(super) fn alias_assumption_regions(
         &mut self,
         commit: super::solve::Commit,
@@ -1328,7 +1318,7 @@ impl Body<'_, '_> {
                 .map(|&g| Region::from_raw(g))
                 .collect();
             // A quantified goal (an impl condition `F: for<'r> Tr<'r>`)
-            // is met without instances (PA21 `assumed-universal`).
+            // is met without instances (`assumed-universal`).
             if goal.iter().any(|&g| super::quantified::is_local(g)) {
                 return false;
             }
@@ -1342,15 +1332,13 @@ impl Body<'_, '_> {
     }
 
     /// The instances of the quantified result bounds goals met
-    /// ([`Body::alias_assumption_regions`]) as typing ends: each goal's
-    /// first instance (a fresh `inference` region per own lifetime, each
-    /// goal lifetime argument equal to it), then each one's second, equal
-    /// to the first (reference probe `/tmp/l130/D/probes/v4`: two calls
-    /// make `'6`, `'7`, then `'8`, `'9`).
-    /// A quantified where-clause's are made likewise, after them, but
-    /// each goal equals its first instance after the universal aliases
-    /// equal their lifetimes (reference probes `/tmp/l130/D/probes/v{1,5,6}`:
-    /// `'6 = '8`, `'7 = '9`, `'1 = 'a`, then `'1 = '6`, `'1 = '7`).
+    /// ([`Body::alias_assumption_regions`]) as typing ends: each goal's first
+    /// instance (a fresh `inference` region per own lifetime, each goal
+    /// lifetime argument equal to it), then each one's second, equal to the
+    /// first (two calls make `'6`, `'7`, then `'8`, `'9`). A quantified
+    /// where-clause's are made likewise, after them, but each goal equals its
+    /// first instance after the universal aliases equal their lifetimes (`'6
+    /// = '8`, `'7 = '9`, `'1 = 'a`, then `'1 = '6`, `'1 = '7`).
     pub(super) fn alias_instances(&mut self) {
         for clause in [false, true] {
             let pending = match clause {
@@ -1390,13 +1378,12 @@ impl Body<'_, '_> {
 
     /// The first instance at `node` of a quantified bound with lifetime
     /// arguments `raws` met by a goal with lifetime arguments `goal`: a
-    /// fresh `inference` region per own lifetime, each goal argument at
-    /// an own lifetime equal to it. Returns the node, each such position's
+    /// fresh `inference` region per own lifetime, each goal argument at an
+    /// own lifetime equal to it. Returns the node, each such position's
     /// own lifetime, and the instance. With the binder's lifetime count
     /// `binder` (an opaque's bound) the instance is one region per binder
-    /// lifetime in binder order, named or not (reference probes
-    /// `/tmp/l134/F2/p/e{4,7,8}.rs`: `for<'a> G2` makes `'3`, `'4`;
-    /// `for<'a, 'c> G2<'c, 'a>` relates `'1 = '6`, `'2 = '5`).
+    /// lifetime in binder order, named or not (`for<'a> G2` makes `'3`,
+    /// `'4`; `for<'a, 'c> G2<'c, 'a>` relates `'1 = '6`, `'2 = '5`).
     #[allow(clippy::type_complexity)]
     fn first_instance(
         &mut self,
@@ -1469,9 +1456,8 @@ impl Body<'_, '_> {
     }
 
     /// The second instances of the goals quantified opaque bounds met
-    /// ([`Body::opaque_assumption_regions`]), as the body ends (reference
-    /// probes `/tmp/l130/D/probes/u{1,2}`: `'13` after both calls; one
-    /// equality per goal position).
+    /// ([`Body::opaque_assumption_regions`]), as the body ends (`'13`
+    /// after both calls; one equality per goal position).
     pub(super) fn opaque_reinstances(&mut self) {
         let made = std::mem::take(&mut self.sem.opaque_instances);
         self.reinstance(made);

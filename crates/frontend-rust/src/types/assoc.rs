@@ -1,6 +1,6 @@
-//! Associated types (PA20's first slice): a trait's required associated
-//! type declarations, an impl's definitions, the projections that name
-//! them (`<T as Trait<..>>::Item`, `Self::Item`), and their normalization.
+//! Associated types (the first slice): a trait's required associated type
+//! declarations, an impl's definitions, the projections that name them
+//! (`<T as Trait<..>>::Item`, `Self::Item`), and their normalization.
 //!
 //! A declaration's type is its identity projection over the trait's
 //! parameters (`<Self as Trait<P..>>::Item`), as the reference's `def`
@@ -17,8 +17,8 @@
 //! by a matching assumption (rigid) or by the unique impl whose header
 //! matches (its definition, with the impl's arguments unified in).
 //!
-//! Not yet covered (PA20): associated type bounds and defaults, generic
-//! associated types (PA21), `T::Item` shorthand on a bounded parameter,
+//! Not yet covered: associated type bounds and defaults, generic
+//! associated types, `T::Item` shorthand on a bounded parameter,
 //! associated equality bounds (`Trait<Item = U>`), supertrait members,
 //! and the semantic view's projection records.
 
@@ -78,17 +78,17 @@ impl Cx<'_> {
             let t = &self.out.traits.decls[at as usize];
             (t.def, t.lifetimes)
         };
-        // A generic associated type (PA21) is a family: its own
-        // parameters follow the trait's.
+        // A generic associated type is a family: its own parameters
+        // follow the trait's.
         let (regions, terms) = if Self::is_family_item(&item) {
             let self_def = self.out.traits.decls[at as usize].self_def;
             if !self.impl_frames.contains_key(&self_def) {
                 self.trait_header(at as usize);
             }
             let parent = self.impl_frames[&self_def].lifetimes.clone();
-            // Its identity is interned before its contract lowers (PA21
-            // `independent-composite`: `<Self as Q>::Out<T>` before the
-            // where-clause's `(u8, T)`).
+            // Its identity is interned before its contract lowers
+            // (`independent-composite`: `<Self as Q>::Out<T>` before
+            // the where-clause's `(u8, T)`).
             self.declare_family_params(def, trait_def)?;
             let own_regions = self.out.types.family_counts(def).0 as u32;
             let regions: Vec<u32> = (0..parent.len() as u32 + own_regions)
@@ -175,7 +175,7 @@ impl Cx<'_> {
         use super::assoc_view::{ResultBound, ResultKind};
         use super::semantic::{Bound, Pred};
         let self_def = self.out.traits.decls[self.out.traits.of_def[&trait_def] as usize].self_def;
-        // A family's bounds also name its own lifetimes (PA21).
+        // A family's bounds also name its own lifetimes.
         let lifetimes = match self.out.traits.families.get(&def) {
             Some(f) => f.frame.clone(),
             None => self
@@ -202,7 +202,7 @@ impl Cx<'_> {
                 let sized = match self.builtin_bound(file, bound)? {
                     Some(builtin) => builtin == super::generics::Builtin::Sized,
                     // A source core's names its `sized` language trait
-                    // (PA31: the pinned `type Target: ?Sized`).
+                    // (the pinned `type Target: ?Sized`).
                     None => {
                         self.k.no_core
                             && self
@@ -244,7 +244,7 @@ impl Cx<'_> {
                 continue;
             }
             // A source core's `type Pointee: PointeeSized` replaces the
-            // default `Sized` (the sized hierarchy; PA32 core's
+            // default `Sized` (the sized hierarchy; core's
             // `BuiltinDeref`).
             if let super::traits::Sizing::Trait(d) = self.sizing_bound(file, bound)
                 && self.out.traits.lang_of(d) == Some(super::traits::Lang::Unsized)
@@ -288,7 +288,8 @@ impl Cx<'_> {
                         bound: Bound::Trait(tref),
                     });
                     if self.semantics {
-                        // Its equalities follow it (PA20 `aliased-result-subject`).
+                        // Its equalities follow it
+                        // (`aliased-result-subject`).
                         for eq in self.bound_equalities(def, file, raw) {
                             if let Bound::Equal(value) = eq.bound {
                                 rest.push(ResultBound {
@@ -358,8 +359,8 @@ impl Cx<'_> {
         let Some(mut frame) = self.impl_frames.get(&self_def).cloned() else {
             return Err(self.error(file, node, UNSUPPORTED));
         };
-        // A family definition (PA21) declares its parameters after the
-        // impl's and matches its declaration's generics.
+        // A family definition declares its parameters after the impl's
+        // and matches its declaration's generics.
         let impl_regions = frame.lifetimes.len() as u32;
         if Self::is_family_item(&item) {
             frame.lifetimes =
@@ -383,10 +384,10 @@ impl Cx<'_> {
             let mut lower = Lower::new(file, Mode::Alias, None, &mut nodes);
             lower.nominal = Some(Vec::new());
             lower.declare(frame.lifetimes.clone());
-            // The semantic view normalizes a definition as an alias's,
-            // its nodes probed as it lowers (`callable-result-introduces-
+            // The semantic view normalizes a definition as an alias's, its
+            // nodes probed as it lowers (`callable-result-introduces-
             // binder`: `<&'a u8 as B<'b>>::Out` is `(&'a u8, &'b u8)`); an
-            // early evaluation's normalizes it on demand (PA20 `nested-
+            // early evaluation's normalizes it on demand (`nested-
             // projected-subject`: `<u32 as Identity>::Out` is `u8`).
             if self.semantics && self.anon.depth == 0 {
                 lower.firsts = Some(super::elab::Firsts::new(Some(at), true));
@@ -578,14 +579,14 @@ impl Cx<'_> {
             .list(item.where_clause)
             .to_vec();
         for raw in wheres {
-            // A quantified one counts too (PA21 `result-header-result`:
-            // rustc's item bounds collect the trait's where-clauses on
-            // `Self::Item`). Lowered outside its binder: one naming its
-            // own regions does not lower, and gives nothing here; one
-            // whose binder is vacuous (`for<'q> Self::Item: Copy`, `for<'z>
-            // Self::Item: 'static`) holds outright (rustc and the
-            // reference accept `T::Item` as Copy and `'static` under `T:
-            // Family`; LowIR rejected both). PA19's view has none.
+            // A quantified one counts too (`result-header-result`: rustc's
+            // item bounds collect the trait's where-clauses on
+            // `Self::Item`). Lowered outside its binder: one naming its own
+            // regions does not lower, and gives nothing here; one whose
+            // binder is vacuous (`for<'q> Self::Item: Copy`, `for<'z>
+            // Self::Item: 'static`) holds outright (rustc and the reference
+            // accept `T::Item` as Copy and `'static` under `T: Family`;
+            // LowIR rejected both). Trait selection's view has none.
             let Kind::Where {
                 has_binder,
                 subject,
@@ -737,8 +738,8 @@ impl Cx<'_> {
         let regions = self.instantiate_regions(tref.args, None);
         let mut env: Option<Vec<TraitRef>> = None;
         let (ifile, inode, _) = self.item_of(self_def);
-        // Families (PA21) are checked against their declared contracts
-        // under their own; the others below under the impl's.
+        // Families are checked against their declared contracts under
+        // their own; the others below under the impl's.
         let (families, assoc): (Vec<_>, Vec<_>) = assoc.into_iter().partition(|(decl, own)| {
             self.out.traits.families.contains_key(decl)
                 || self.out.traits.families.contains_key(own)
@@ -763,7 +764,7 @@ impl Cx<'_> {
             // elaborated item bounds: `type Assoc: Partial` with `trait
             // Partial: Copy` needs a `Copy` definition, which an impl of
             // `Partial` for the projection does not give;
-            // `issue-43784-associated-type`, the PA45 audit).
+            // `issue-43784-associated-type`).
             let bits = self
                 .out
                 .records
@@ -837,9 +838,8 @@ impl Cx<'_> {
             for p in preds {
                 let pr = self.instantiate_regions(p.args, Some(&regions));
                 // A quantified goal's environment form is its proof's
-                // scratch (PA21: no `(&'^0 u8, &'static u8)` listed for
-                // `impl Family<'static> for u8`; probe student.tests/pa21/
-                // semantic/captured-static.rs).
+                // scratch (no `(&'^0 u8, &'static u8)` listed for `impl
+                // Family<'static> for u8`; semantic/captured-static.rs).
                 if super::quantified::ref_has_local(&self.out.types, &p) {
                     goals.push(MemberGoal {
                         def: p.def,
@@ -900,7 +900,7 @@ impl Cx<'_> {
     /// over `goal` (and lifetime arguments `regions`), transitively: rustc
     /// proves the elaborated item bounds, so an impl of the bound's trait
     /// for the projection itself meets none of them
-    /// (`issue-43784-associated-type`, the PA45 audit).
+    /// (`issue-43784-associated-type`).
     fn member_super_goals(
         &mut self,
         trait_def: u32,
@@ -946,14 +946,13 @@ impl Cx<'_> {
     /// Proves an impl's member bound `goals` ([`Cx::check_assoc_bounds`])
     /// under its listed assumptions `env` closed under their result
     /// contracts, once: a result bound of theirs is preferred to an impl,
-    /// as rustc prefers an alias bound (twelfth audit,
-    /// `review125/assocb_a1`: `impl<X: 'static> B for X` must not prove
-    /// `T::Out: B` for `type Out: B`; `a7`: nor `B<'a>` for `type Out:
-    /// B<'static>`). The closure and each proof are rolled back (PA20
-    /// loop 124 `x8`: no `<T as A>::Out` for `impl<T: A> P for W<T> {
-    /// type Value = T; }`). Its callable bounds' outputs decide the
-    /// parameters of a selected impl that only they name. The proofs'
-    /// lifetime requirements join `needs`.
+    /// as rustc prefers an alias bound (`impl<X: 'static> B for X` must
+    /// not prove `T::Out: B` for `type Out: B`; `a7`: nor `B<'a>` for
+    /// `type Out: B<'static>`). The closure and each proof are rolled
+    /// back (`x8`: no `<T as A>::Out` for `impl<T: A> P for W<T> { type
+    /// Value = T; }`). Its callable bounds' outputs decide the parameters
+    /// of a selected impl that only they name. The proofs' lifetime
+    /// requirements join `needs`.
     fn prove_member_goals(
         &mut self,
         goals: &[MemberGoal],
@@ -1158,9 +1157,8 @@ impl Cx<'_> {
     }
 
     /// The semantic view keeps an equality goal's projection (the
-    /// reference interns it proving the goal, PA20
-    /// `direct-member-binding`, `direct-header-binding`), whatever the
-    /// proof rolls back.
+    /// reference interns it proving the goal, `direct-member-binding`,
+    /// `direct-header-binding`), whatever the proof rolls back.
     pub(super) fn keep_equality_projection(&mut self, def: u32, goal: &[TyId], regions: &[Region]) {
         if self.semantics && self.out.traits.is_equality(def) {
             // A quantified one's own lifetimes are canonical.
@@ -1271,9 +1269,9 @@ impl Cx<'_> {
         }
         // The mapping is visible while the definitions elaborate: one
         // whose const argument normalizes another's projection elaborates
-        // that one on demand (PA20 `definition-readiness`). Readiness
-        // leaves a definition under elaboration (whose const argument
-        // made the trait ready) to finish.
+        // that one on demand (`definition-readiness`). Readiness leaves a
+        // definition under elaboration (whose const argument made the
+        // trait ready) to finish.
         self.out.traits.impls[at as usize].assoc = mapped.clone();
         if lazy {
             return Ok(());
@@ -1362,8 +1360,8 @@ impl Cx<'_> {
         args: List,
         targs: Vec<T>,
     ) -> TResult<T> {
-        // A family's own arguments follow the trait application's
-        // (PA21), written on the member segment.
+        // A family's own arguments follow the trait application's,
+        // written on the member segment.
         let (args, targs) = match self.member_args.take() {
             Some(segment) => self.family_application(lower, segment, (def, owner), args, targs)?,
             None => (args, targs),
@@ -1423,7 +1421,7 @@ impl Cx<'_> {
             return T::canon(ty);
         }
         // The semantic view retains a closed body annotation's original
-        // projection and its normal form (PA20); one over body regions is
+        // projection and its normal form; one over body regions is
         // normalized by the body, in a proof at its node.
         let mut site = None;
         if self.semantics && targs.iter().all(|t| t.as_canon().is_some()) {
@@ -1525,8 +1523,8 @@ impl Cx<'_> {
 
     /// Records, as uses written at `node`, the trait applications of the
     /// projections in `ty` (an alias use's target, inner ones first): a
-    /// declaration or annotation writing it must prove them (PA20
-    /// `alias-unproved-bound`).
+    /// declaration or annotation writing it must prove them
+    /// (`alias-unproved-bound`).
     pub(super) fn projection_uses_at(&mut self, lower: &mut Lower<'_>, node: NodeId, ty: TyId) {
         let binders = lower.use_binders();
         let Some(pending) = &mut lower.nominal else {
@@ -1535,8 +1533,8 @@ impl Cx<'_> {
         let types = &self.out.types;
         let mut found: Vec<super::elab::NominalUse> = Vec::new();
         // A projection under the target's own function pointers is
-        // under their binders too (eighth audit: `type F = for<'b>
-        // fn(<X as A<'b>>::Out)` at `let _y: F = g`).
+        // under their binders too (`type F = for<'b> fn(<X as
+        // A<'b>>::Out)` at `let _y: F = g`).
         let mut stack = vec![(ty, false, binders)];
         while let Some((t, done, binders)) = stack.pop() {
             if !types.has_projections(t) {
@@ -1614,7 +1612,7 @@ impl Cx<'_> {
 
     /// Runs `f` on the typed crate with the aggregate records typing
     /// owns: a selection among several matching headers reads completed
-    /// storage tails ([`Typed::sized_args_hold`], PA22 `tail-overlap`:
+    /// storage tails ([`Typed::sized_args_hold`], `tail-overlap`:
     /// `<S<[u8]> as K>::O` beside `impl<T> K for T`), and the typed
     /// crate receives the records only once typing ends.
     pub(super) fn with_records<R>(&mut self, f: impl FnOnce(&mut super::Typed) -> R) -> R {
@@ -1644,7 +1642,7 @@ impl Cx<'_> {
 
     /// [`Self::normalize_assuming`] keeping the regions of the goals in
     /// the definitions they select ([`Typed::region_definition`]): a
-    /// function body's signature (PA15 reads its lifetimes).
+    /// function body's signature (reads its lifetimes).
     pub(super) fn normalize_keeping(&mut self, ty: TyId, env: &[TraitRef]) -> TyId {
         if !self.out.types.has_projections(ty) {
             return ty;
@@ -1702,10 +1700,10 @@ impl Cx<'_> {
     /// type `def` over the inputs of equality `env[at]` with another
     /// value: the projection it decides is ambiguous wherever a use
     /// demands it (rustc E0284; the reference: `T: A<Out = u8>, T: A<Out
-    /// = u16>` for `<T as A>::Out`, `audit/review125/known_conflicting_
-    /// equalities`). Values differing in lifetimes conflict too
-    /// (`&'a u8`, `&'b u8`); ones naming projections compare in normal
-    /// form (`<U as C>::Out` for `U: C<Out = u8>` is `u8`).
+    /// = u16>` for `<T as A>::Out`). Values differing in lifetimes
+    /// conflict too (`&'a u8`, `&'b u8`); ones naming projections
+    /// compare in normal form (`<U as C>::Out` for `U: C<Out = u8>` is
+    /// `u8`).
     pub(super) fn conflicting_equality(&mut self, env: &[TraitRef], at: usize) -> bool {
         let a = env[at];
         let n = self.out.types.list(a.targs).len();
@@ -1725,8 +1723,8 @@ impl Cx<'_> {
                 continue;
             }
             // A quantified one compares instantiated at the other's
-            // application: renamed binders are one equality (PA21
-            // `alternative-reordered-slots`).
+            // application: renamed binders are one equality
+            // (`alternative-reordered-slots`).
             let other = match super::quantified::ref_has_local(&self.out.types, &b) {
                 true => {
                     let goal: Vec<TyId> = self.out.types.list(a.targs).to_vec();
@@ -1997,7 +1995,7 @@ pub(super) fn same_erased(types: &super::ty::Types, a: TyId, b: TyId) -> bool {
 
 impl super::Typed {
     /// `ty` with every projection over a complete application that one
-    /// impl's header matches replaced by that impl's definition (PA20).
+    /// impl's header matches replaced by that impl's definition.
     pub fn normalize(&mut self, ty: TyId) -> TyId {
         self.normalize_with(ty, None)
     }
@@ -2122,7 +2120,7 @@ impl super::Typed {
                 targs: self.normalize_list(targs, nx, w, depth),
             },
             // A normalized closure application states its normalized
-            // environment, which its layout reads (PA24 native-order).
+            // environment, which its layout reads (native-order).
             TyKind::Closure { id, args, targs } => {
                 let targs = self.normalize_list(targs, nx, w, depth);
                 let fields = self.types.closure_fields(id, targs);
@@ -2219,9 +2217,9 @@ impl super::Typed {
     /// Normalizes the projection field types of the records' fields from
     /// `from` in place, regions of substituted definitions erased:
     /// layouts, cleanup and lowering read a projection field as its
-    /// definition (PA20). The normalization reads the records themselves
-    /// (a built-in `DiscriminantKind` projection its enum's discriminant
-    /// type, PA32). A closure's output is its result (`last:
+    /// definition. The normalization reads the records themselves (a
+    /// built-in `DiscriminantKind` projection its enum's discriminant
+    /// type). A closure's output is its result (`last:
     /// Option<F::Output>`). Returns the normalized types that changed.
     pub fn normalize_fields(&mut self, from: usize) -> Vec<TyId> {
         let outer = std::mem::replace(&mut self.concrete_outputs, true);
@@ -2266,8 +2264,8 @@ impl super::Typed {
         }
     }
 
-    /// The built-in `Pointee` metadata of `targs`' `S` (PA31), or the one
-    /// of the parameter its tail ends in; `None` for `S` itself (rigid).
+    /// The built-in `Pointee` metadata of `targs`' `S`, or the one of the
+    /// parameter its tail ends in; `None` for `S` itself (rigid).
     fn metadata_projection(
         &mut self,
         def: u32,
@@ -2290,7 +2288,7 @@ impl super::Typed {
         }
     }
 
-    /// `<S as DiscriminantKind>::Discriminant` of `targs`' `S` (PA31).
+    /// `<S as DiscriminantKind>::Discriminant` of `targs`' `S`.
     fn discriminant_projection(&self, targs: List) -> Option<TyId> {
         let subject = *self.types.list(targs).first()?;
         super::pointee::discriminant(&self.types, &self.adts, subject)
@@ -2330,7 +2328,7 @@ impl super::Typed {
         if super::pointee::is_discriminant_kind(&self.traits, owner) {
             return self.discriminant_projection(targs);
         }
-        // A source core's built-in callable output (PA32).
+        // A source core's built-in callable output.
         if let Some(output) =
             super::callsource::builtin_output(&mut self.types, &self.traits, owner, targs)
         {
@@ -2343,7 +2341,7 @@ impl super::Typed {
             }
         }
         // A closure's where its regions are marked, and a generated
-        // body's (PA43).
+        // body's.
         if let Some(value) = self.marked_output(owner, targs) {
             return Some(value);
         }
@@ -2355,7 +2353,7 @@ impl super::Typed {
             return Some(value);
         }
         // A library operator trait's `Output` for a primitive `Self` is
-        // the library's implementation's (PA26).
+        // the library's implementation's.
         if let Some(t) = self.library_traits.get(&owner).copied()
             && let Some(&s) = self.types.list(targs).first()
             && matches!(self.types.kind(s), TyKind::Prim(_))
@@ -2367,13 +2365,13 @@ impl super::Typed {
             }
         }
         // An opaque `Self` normalizes through its published equalities
-        // alone (PA21); an object `Self` through its equalities (PA23).
+        // alone; an object `Self` through its equalities.
         if let Some(value) = self.self_equality_value((def, owner), (args, targs)) {
             return value;
         }
-        // A family's own arguments (PA21) follow the trait application;
-        // the impl is selected by the application and its definition
-        // takes both.
+        // A family's own arguments follow the trait application; the
+        // impl is selected by the application and its definition takes
+        // both.
         let (ra, ta) = self.types.family_split(def, args, targs);
         let (fam_r, fam_t): (Vec<u32>, Vec<TyId>) = (
             self.types.list(args)[ra..].to_vec(),
@@ -2391,8 +2389,8 @@ impl super::Typed {
         };
         let family = (&fam_r[..], &fam_t[..]);
         // A declaration probe that keeps its erased goal erases a family's
-        // own type arguments first, whatever decides it (PA21
-        // `forwarding/method-nested`: the trait's own `<Self as
+        // own type arguments first, whatever decides it
+        // (`forwarding/method-nested`: the trait's own `<Self as
         // Lending>::Ref<'1, for<'b> fn(&'b u8, &'1 u8)>` interns
         // `fn(&'static u8, &'static u8)`).
         if self.open_candidates
@@ -2433,16 +2431,16 @@ impl super::Typed {
         }
         let goal = Short::<TyId, 16>::of(self.types.list(targs), NONE);
         // A type alias's goal over a projection its parameters left rigid
-        // selects nothing (thirteenth audit `review128/b_l*`: `type F<T> =
-        // <(<W<T> as A>::Out,) as A>::Out` stays rigid under `impl<X: Copy>
-        // A for W<X>` and `impl<Y> A for (Y,)`).
+        // selects nothing (`type F<T> = <(<W<T> as A>::Out,) as A>::Out`
+        // stays rigid under `impl<X: Copy> A for W<X>` and `impl<Y> A for
+        // (Y,)`).
         if self.unassumed && goal.iter().any(|&t| self.types.has_projections(t)) {
             return None;
         }
         // A declaration probe's goal naming type parameters opens every
         // candidate of its head before matching, and keeps its erased
-        // form unless its `Self` is a projection (PA20 loop 126: `<W<T>
-        // as A<'b>>::Out` opens `W<&'2 u8>` and keeps `W<(&'static u8,
+        // form unless its `Self` is a projection (projection: `<W<T> as
+        // A<'b>>::Out` opens `W<&'2 u8>` and keeps `W<(&'static u8,
         // T)>`, `g1`, `h2`; a concrete goal opens only its match, `c1`,
         // and keeps its erased form, `h1`).
         let probe = self.open_candidates && self.semantic_values && !self.fresh_quiet;
@@ -2516,7 +2514,7 @@ impl super::Typed {
             // A header projection over the impl's parameters is its normal
             // form under the arguments the rest of the header bound: a
             // rigid alias of the goal's application, or its definition
-            // (PA20 `projected-lifetime-headers`: `impl<'de, A: Seq<'de>>
+            // (`projected-lifetime-headers`: `impl<'de, A: Seq<'de>>
             // Convert<'de, A::Error> for D<A>` applies to `<D<A> as
             // Convert<'de, A::Error>>` and to `<D<S> as Convert<'static,
             // u16>>`, not to `<D<S> as Convert<'static, u8>>`).
@@ -2543,9 +2541,9 @@ impl super::Typed {
             return None;
         }
         // Several headers: the unique one whose where-clauses may hold
-        // (PA20 `rigid-candidate-headers`) and whose sized parameters take
-        // no unsized tail (PA22 `tail-overlap`: `<str as K>::O` beside
-        // `impl<T> K for T`), as [`Typed::pick_candidate`] selects.
+        // (`rigid-candidate-headers`) and whose sized parameters take no
+        // unsized tail (`tail-overlap`: `<str as K>::O` beside `impl<T> K
+        // for T`), as [`Typed::pick_candidate`] selects.
         if found.len() > 1 {
             found.retain(|(imp, out)| {
                 let self_def = self.traits.impls[*imp as usize].self_def;
@@ -2605,7 +2603,7 @@ impl super::Typed {
     /// Whether the header types `header` of the impl whose member is read
     /// name `goal` in their normal form: an alias's omitted argument is a
     /// projection there (`impl<'a, T> Scale for View<'a, T>` of `Slice<S,
-    /// T = <S as Raw>::Elem>`, PA20 `aliased-views`).
+    /// T = <S as Raw>::Elem>`, `aliased-views`).
     fn own_header(
         &mut self,
         header: List,
@@ -2658,8 +2656,8 @@ impl super::Typed {
 
     /// The value an assumed equality over the arguments `(args, targs)`
     /// gives projection `def` under `nx`'s environment: instantiated at
-    /// the goal when quantified (PA21), and shifted under the goal's
-    /// function pointer binders when regions are kept.
+    /// the goal when quantified, and shifted under the goal's function
+    /// pointer binders when regions are kept.
     fn assumed_projection_value(
         &mut self,
         def: u32,
@@ -2677,7 +2675,7 @@ impl super::Typed {
                     .all(|(&p, &q)| same_erased(&self.types, p, q))
             {
                 let mut value = x[n];
-                // A quantified one is instantiated at the goal (PA21).
+                // A quantified one is instantiated at the goal.
                 let quantified = super::quantified::ref_has_local(&self.types, a);
                 if !quantified && self.traits.quantified_refs.get(a) == Some(&0) {
                     self.fresh_empty_assumption(a, args, targs);
@@ -2727,9 +2725,9 @@ impl super::Typed {
         (def, owner): (u32, u32),
         (args, targs): (List, List),
     ) -> Option<Option<TyId>> {
-        // An opaque `Self` normalizes through its published equalities
-        // (PA21); without one the projection stays rigid. A trait they do
-        // not name is an impl's ([`super::body::Body::normalize_one`]).
+        // An opaque `Self` normalizes through its published equalities;
+        // without one the projection stays rigid. A trait they do not
+        // name is an impl's ([`super::body::Body::normalize_one`]).
         if let Some(&s) = self.types.list(targs).first()
             && matches!(self.types.kind(s), TyKind::Opaque { .. })
         {
@@ -2743,8 +2741,9 @@ impl super::Typed {
                         .zip(y)
                         .all(|(&p, &q)| same_erased(&self.types, p, q))
                 {
-                    // A quantified one is instantiated at the goal (PA21
-                    // `gat-result`: `<opaque as Get>::V<'1>` is `&'1 u8`).
+                    // A quantified one is instantiated at the goal
+                    // (`gat-result`: `<opaque as Get>::V<'1>` is `&'1
+                    // u8`).
                     if super::quantified::ref_has_local(&self.types, a) {
                         let goal: Vec<TyId> = y.to_vec();
                         let regions: Vec<Region> = self
@@ -2762,15 +2761,15 @@ impl super::Typed {
             }
             return self.opaque_bounds_name(s, owner).then_some(None);
         }
-        // An object `Self` through its equalities (PA23).
+        // An object `Self` through its equalities.
         if let Some(&s) = self.types.list(targs).first()
             && matches!(self.types.kind(s), TyKind::Dynamic { .. })
         {
             let n = self.types.list(targs).len();
             // A quantified object's binder is instantiated by the
-            // projection's lifetimes (PA23 `quantified-result-escape`)
-            // and type arguments (PA33 audit: `<dyn Fn(&str) -> &str as
-            // FnOnce<(&'1 str,)>>::Output` is `&'1 str`).
+            // projection's lifetimes (`quantified-result-escape`) and
+            // type arguments (`<dyn Fn(&str) -> &str as FnOnce<(&'1
+            // str,)>>::Output` is `&'1 str`).
             let quantified = self.types.dyn_quantifies(s);
             for a in self
                 .object_refs_in(s, quantified)
@@ -2820,10 +2819,9 @@ impl super::Typed {
     /// definitions deep. A cyclic or growing equality (`where
     /// Flat<Flat<I>>: It<Item = U>`) overflows: it binds nothing and the
     /// overflow propagates, as does a projection that stays closed and
-    /// unnormalized (seventh audit `review104/eqcycle_*`: binding the
-    /// overflowed projection restarted the chain one level deeper until
-    /// the work budget, 25 s and 2.4 GB for three such equalities, and
-    /// overflowed the semantic view's stack).
+    /// unnormalized (binding the overflowed projection restarted the
+    /// chain one level deeper until the work budget, 25 s and 2.4 GB for
+    /// three such equalities, and overflowed the semantic view's stack).
     fn bind_equalities_at(
         &mut self,
         self_def: u32,
@@ -2871,8 +2869,8 @@ impl super::Typed {
 
     /// Binds the output parameters impl `self_def`'s callable bounds fix
     /// once their subjects are bound (`impl<B, F: FnMut(u8) -> B>` with
-    /// `F` a function item: `B` is its result, PA24), as an equality's
-    /// value is bound ([`Self::bind_equalities_at`]).
+    /// `F` a function item: `B` is its result), as an equality's value
+    /// is bound ([`Self::bind_equalities_at`]).
     fn bind_callable_outputs(
         &mut self,
         self_def: u32,
@@ -3008,8 +3006,9 @@ impl super::Typed {
         found
     }
 
-    /// A family's own lifetimes are its own arguments `family` (PA21
-    /// `mutation`: `Out<'a> = &'a mut u8` at `Out<'b0>` is `&'b0 mut u8`).
+    /// A family's own lifetimes are its own arguments `family`
+    /// (`mutation`: `Out<'a> = &'a mut u8` at `Out<'b0>` is `&'b0 mut
+    /// u8`).
     fn assoc_definition(
         &mut self,
         imp: u32,

@@ -1,5 +1,5 @@
-//! Closure values (PA24): a closure expression's environment keeps the
-//! regions of its captures.
+//! Closure values: a closure expression's environment keeps the regions
+//! of its captures.
 //!
 //! The walk evaluates each capture's place from its root binding's
 //! region type, in environment order: a by-value capture's field is the
@@ -266,7 +266,7 @@ impl Walk<'_, '_> {
         };
         let mut inputs: Vec<RTy> = self.rx.rt.list(params).to_vec();
         use crate::syntax::Kind;
-        // An async or `gen` block has no parameters (PA43).
+        // An async or `gen` block has no parameters.
         let own = NodeId::from_index(rec.node);
         let nodes = match self.ast.node(own).kind {
             Kind::Closure { params, .. } => Some(params),
@@ -429,11 +429,12 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// The regions of closure `id`'s inputs `inputs`, of PA9's signature
-    /// `sig`, that only its body gives: the unnamed ones of the parts its
-    /// expectation left unknown ([`crate::types::closure::Closures::
-    /// open_inputs`]). A reference that is a whole input is coerced into
-    /// it, with a region of its own.
+    /// The regions of closure `id`'s inputs `inputs`, of type checking's
+    /// signature `sig`, that only its body gives: the unnamed ones of the
+    /// parts its expectation left unknown
+    /// ([`crate::types::closure::Closures:: open_inputs`]). A reference
+    /// that is a whole input is coerced into it, with a region of its
+    /// own.
     fn body_given(&self, id: u32, sig: ty::TyId, inputs: &[RTy]) -> Vec<Rg> {
         let mut given = Vec::new();
         let typed = self.rx.typed;
@@ -819,7 +820,7 @@ impl Walk<'_, '_> {
     }
 
     /// Field ordinal `f` of a captured place of region type `base`
-    /// (PA9 type `pa9` when the base is not an aggregate).
+    /// (type `pa9` when the base is not an aggregate).
     fn capture_field(&mut self, node: NodeId, base: RTy, f: u32, pa9: ty::TyId) -> RTy {
         match self.rx.rt.kind(base) {
             TyKind::Tuple(items) => match self.rx.rt.list(items).get(f as usize) {
@@ -910,33 +911,33 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// Closure signature `sig` at a call: its own binder's regions kept,
-    /// the enclosing item's lifetimes its universals, every other region
-    /// but `'static` fresh. The fresh regions are inferred: a reference
-    /// coerced to one moves unless PA9 reborrowed it (rustc coerces to the
+    /// Closure signature `sig` at a call: its own binder's regions kept, the
+    /// enclosing item's lifetimes its universals, every other region but
+    /// `'static` fresh. The fresh regions are inferred: a reference coerced
+    /// to one moves unless type checking reborrowed it (rustc coerces to the
     /// signature's unresolved variable: `output-interfaces/explicit-return`,
     /// `nested-captures/inferred-input-port`).
     ///
-    /// PA9 states an inferred signature's item lifetimes as it met them,
-    /// unshifted: `bound(0, i)` directly under the signature's binder
-    /// (`inherited-input-regions/borrowed-to-static`: `(|&s|s)(x)` of
-    /// `x: &'c &'b u8` is `fn(&'r &'b u8) -> &'b u8` with `'b` at the
-    /// binder's level). A region of that level the binder does not bind
-    /// is the item's lifetime.
+    /// Type checking states an inferred signature's item lifetimes as it
+    /// met them, unshifted: `bound(0, i)` directly under the signature's
+    /// binder (`inherited-input-regions/borrowed-to-static`:
+    /// `(|&s|s)(x)` of `x: &'c &'b u8` is `fn(&'r &'b u8) -> &'b u8`
+    /// with `'b` at the binder's level). A region of that level the
+    /// binder does not bind is the item's lifetime.
     ///
     /// A `deduced` signature (a use's callable bound's, [`crate::types::
     /// closure::ClosureRec::bound_sig`]) states its outer lifetimes in the
     /// bound's item's numbering: each is fresh, as rustc renumbers the
-    /// closure's signature in the enclosing body, and the use relates
-    /// them ([`Walk::callable_uses`]:
-    /// `fmt.wrap_buf(|buf| ..)` for `F: FnOnce(&'b mut dyn Write) -> &'c
-    /// mut dyn Write` where `'b: 'c`, `loop177/closureregion`).
+    /// closure's signature in the enclosing body, and the use relates them
+    /// ([`Walk::callable_uses`]: `fmt.wrap_buf(|buf| ..)` for `F:
+    /// FnOnce(&'b mut dyn Write) -> &'c mut dyn Write` where `'b: 'c`).
     ///
     /// A quantified bound's own lifetimes ([`QDEPTH`]) are the signature's
     /// late-bound ones, after its binder's: the body takes any.
     ///
-    /// A struct expression PA9 typed without region arguments has fresh
-    /// ones there (`|| U { d: o }` returns a `U<'_>` that `o` outlives).
+    /// A struct expression type checking typed without region arguments
+    /// has fresh ones there (`|| U { d: o }` returns a `U<'_>` that `o`
+    /// outlives).
     pub(super) fn closure_sig_type(&mut self, sig: ty::TyId, deduced: bool) -> RTy {
         let typed = self.rx.typed;
         let universals = if deduced { 0 } else { self.rx.g.universals };
@@ -995,22 +996,22 @@ impl Walk<'_, '_> {
     }
 
     /// Signature `sig` of closure `id` with each region of an inferred
-    /// position fresh: without an expectation, an input without an
-    /// annotation and an unannotated result, and with one a result it does
-    /// not state (`R` of `F: FnMut(T) -> R` in `.map(|_| "Today")`, no
-    /// `&'static str` where the use wants a shorter one, though an earlier
-    /// argument decided it: `o.map_or("a", |i| &names[i])`). PA9 resolves them
-    /// to what
-    /// they met (an item lifetime among them), where rustc's borrow check
-    /// renumbers the closure's inferred signature: the body's requirements
-    /// relate them (`move||x` returned as `&'static T` needs `x`'s region
-    /// through the body, blamed at the closure; `(|&s|s)(x)` relates `x`'s
-    /// regions at the argument, `inherited-input-regions/borrowed-to-static`).
+    /// position fresh: without an expectation, an input without an annotation
+    /// and an unannotated result, and with one a result it does not state
+    /// (`R` of `F: FnMut(T) -> R` in `.map(|_| "Today")`, no `&'static str`
+    /// where the use wants a shorter one, though an earlier argument decided
+    /// it: `o.map_or("a", |i| &names[i])`). Type checking resolves them to
+    /// what they met (an item lifetime among them), where rustc's borrow
+    /// check renumbers the closure's inferred signature: the body's
+    /// requirements relate them (`move||x` returned as `&'static T` needs
+    /// `x`'s region through the body, blamed at the closure; `(|&s|s)(x)`
+    /// relates `x`'s regions at the argument,
+    /// `inherited-input-regions/borrowed-to-static`).
     fn inferred_positions(&mut self, id: u32, sig: RTy) -> RTy {
         let typed = self.rx.typed;
         let rec = &typed.closures.recs[id as usize];
-        // An async or `gen` block's value is inferred (PA43), an `async
-        // fn`'s is written.
+        // An async or `gen` block's value is inferred, an `async fn`'s
+        // is written.
         let (nodes, ret) = match self.ast.node(NodeId::from_index(rec.node)).kind {
             crate::syntax::Kind::Closure { params, ret, .. } => (self.ast.list(params), ret),
             _ if rec.of_fn => return sig,
@@ -1066,12 +1067,13 @@ impl Walk<'_, '_> {
 
     /// Signature `sig` of closure `id` as its calls and callable bounds
     /// meet it, with rustc's late-bound regions bound in its binder where
-    /// PA9 states them free: an annotated closure's expectation's own
-    /// regions, by the expectation's positions and indices (`infer(|x:
-    /// &u8| x)` for `F: for<'a> Fn(&'a u8) -> &'a u8` is `for<'a> fn(&'a
-    /// u8) -> &'a u8`, `generic-context/explicit-identity`); without an
-    /// expectation, its inputs' elided annotation lifetimes (rustc's
-    /// anonymous late-bound regions). Only inferred regions rebind.
+    /// type checking states them free: an annotated closure's
+    /// expectation's own regions, by the expectation's positions and
+    /// indices (`infer(|x: &u8| x)` for `F: for<'a> Fn(&'a u8) -> &'a u8`
+    /// is `for<'a> fn(&'a u8) -> &'a u8`,
+    /// `generic-context/explicit-identity`); without an expectation, its
+    /// inputs' elided annotation lifetimes (rustc's anonymous late-bound
+    /// regions). Only inferred regions rebind.
     fn late_bound(&mut self, id: u32, sig: RTy) -> RTy {
         let typed = self.rx.typed;
         let rec = &typed.closures.recs[id as usize];
@@ -1194,10 +1196,11 @@ impl Walk<'_, '_> {
     }
 
     /// Result type `ty` as the closure body's returns meet it: each region
-    /// but `'static` an inferred variable equal to it. rustc checks the
-    /// body against an unresolved return variable, so a returned
-    /// reference moves unless PA9 reborrowed it, even where PA9 resolved
-    /// the result to an item lifetime (`inherited-input-regions/nested-return`).
+    /// but `'static` an inferred variable equal to it. rustc checks the body
+    /// against an unresolved return variable, so a returned reference moves
+    /// unless type checking reborrowed it, even where type checking resolved
+    /// the result to an item lifetime
+    /// (`inherited-input-regions/nested-return`).
     fn inferred_view(&mut self, ty: RTy, node: NodeId) -> RTy {
         let mut pairs: Vec<(Rg, Rg)> = Vec::new();
         let g = &mut self.rx.g;
@@ -1221,7 +1224,8 @@ impl Walk<'_, '_> {
         view
     }
 
-    /// PA9 type `ty` with each free region but `'static` fresh.
+    /// Type checking type `ty` with each free region but `'static`
+    /// fresh.
     pub(super) fn fresh_type(&mut self, ty: ty::TyId) -> RTy {
         let typed = self.rx.typed;
         let g = &mut self.rx.g;

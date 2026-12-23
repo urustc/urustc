@@ -1,13 +1,13 @@
-//! Destructor headers (PA17): implementations of the language `Drop`
-//! trait for local structs and enums.
+//! Destructor headers: implementations of the language `Drop` trait for
+//! local structs and enums.
 //!
-//! The trait is recognized by its resolved identity (PA6's library
+//! The trait is recognized by its resolved identity (the library
 //! `ops::Drop`), however the path names it. [`Cx::find_drop_impls`] marks
 //! each such impl and its members before signatures are elaborated, so a
 //! member's signature waits for its impl's header. [`Cx::check_drop_impls`]
 //! then checks each impl in definition order, once every aggregate and its
-//! inferred outlives predicates are known: the impl's form, its target
-//! (an aggregate whose lifetime arguments are distinct impl parameters),
+//! inferred outlives predicates are known: the impl's form, its target (an
+//! aggregate whose lifetime arguments are distinct impl parameters),
 //! `Copy`, duplicates, its members, the lifetime requirements its bounds
 //! add, and its one `drop` method's qualifiers and signature. The method
 //! signature puts the impl's parameters first (early bound), so `Self` is
@@ -72,13 +72,13 @@ pub struct DropImpls {
     pub methods: FxMap<u32, Vec<u32>>,
     /// The checked impls' `Self` types.
     pub selfs: FxMap<u32, SelfInfo>,
-    /// The value paths PA6 resolved to an associated item of a type or
-    /// trait, by node key: the type or trait definition.
+    /// The value paths name resolution resolved to an associated item
+    /// of a type or trait, by node key: the type or trait definition.
     pub associated: FxMap<u64, u32>,
-    /// Per generic impl, its parameters' target ordinals (PA18).
+    /// Per generic impl, its parameters' target ordinals.
     pub inverse: FxMap<u32, Vec<u32>>,
-    /// A source core's `#[lang = "drop"]` trait, its own or imported
-    /// (PA32); `NONE` otherwise.
+    /// A source core's `#[lang = "drop"]` trait, its own or imported;
+    /// `NONE` otherwise.
     pub source_trait: u32,
 }
 
@@ -93,8 +93,8 @@ impl Cx<'_> {
             && d.members == NONE
     }
 
-    /// Records each impl of a source core's `Drop` (PA32), an ordinary
-    /// trait impl, as its aggregate's destructor the way
+    /// Records each impl of a source core's `Drop`, an ordinary trait
+    /// impl, as its aggregate's destructor the way
     /// [`Self::check_drop_impl`] records the course's: its `drop` member
     /// (a default body is none), the impl parameters' aggregate ordinals.
     pub fn register_source_drops(&mut self) {
@@ -153,10 +153,10 @@ impl Cx<'_> {
 
     /// Records the target ordinals of Drop impl `self_def`'s
     /// `#[may_dangle]` type parameters (`order` maps each impl parameter
-    /// to its ordinal) as aggregate `adt`'s blind arguments (PA36,
-    /// rustc's `destructor_constraints`): its destruction does not
-    /// require their regions (`Vec<&'a T>` dropped after `'a` ends). An
-    /// imported impl's metadata names them.
+    /// to its ordinal) as aggregate `adt`'s blind arguments (rustc's
+    /// `destructor_constraints`): its destruction does not require their
+    /// regions (`Vec<&'a T>` dropped after `'a` ends). An imported
+    /// impl's metadata names them.
     fn record_eyepatch(&mut self, adt: u32, self_def: u32, order: &[u32]) {
         if let Some(blind) = self.out.decoding.blind.get(&self_def) {
             let blind = blind.clone().into_boxed_slice();
@@ -205,8 +205,8 @@ impl Cx<'_> {
     /// Marks the impls of the language `Drop` trait and their members.
     pub fn find_drop_impls(&mut self) {
         let k = self.k;
-        // A source core's `Drop` (PA32): a client's imported role, the
-        // core's own lang trait.
+        // A source core's `Drop`: a client's imported role, the core's
+        // own lang trait.
         self.drops.source_trait = match k.source_layout {
             true => k
                 .imported
@@ -272,7 +272,7 @@ impl Cx<'_> {
     }
 
     /// Lowers every Drop impl's target ahead of the other declarations
-    /// (PA19's declaration order); its method's signature follows in
+    /// (the declaration order); its method's signature follows in
     /// definition order and its checks after the aggregates' derives.
     pub fn drop_headers(&mut self) -> TResult<()> {
         for self_def in self.drops.impls.clone() {
@@ -404,7 +404,7 @@ impl Cx<'_> {
         while let Kind::Group(inner) = ast.node(ty_node).kind {
             ty_node = inner;
         }
-        // An inherent impl may name an object type (PA23).
+        // An inherent impl may name an object type.
         let inherent = local_message == super::inherent::LOCAL;
         let object = inherent
             && matches!(
@@ -419,7 +419,7 @@ impl Cx<'_> {
             )
         };
         // A crate whose coherence is the core's may name a primitive
-        // target (PA31: `impl<T> [T]`, `impl u8`).
+        // target (`impl<T> [T]`, `impl u8`).
         let primitive = inherent
             && self.owns_primitives(file)
             && !object
@@ -432,7 +432,7 @@ impl Cx<'_> {
                 .then(|| self.reference(file, ty_node, Ns::Type))
                 .flatten();
             let Some(def) = def.filter(|&def| nominal(def)) else {
-                // An extern type has no inherent members (PA32).
+                // An extern type has no inherent members.
                 let foreign = inherent
                     && def.is_some_and(|d| self.k.defs[d as usize].kind == DefKind::ForeignType);
                 return Err(self.error(
@@ -496,12 +496,12 @@ impl Cx<'_> {
             _ => false,
         };
         if !local {
-            // An inherent impl of a library or imported (PA29) nominal: the
+            // An inherent impl of a library or imported nominal: the
             // reference names the foreign permissions it lacks.
             let message = match self.out.types.kind(template) {
                 TyKind::Adt { .. } if inherent => super::inherent::FOREIGN_NOMINAL,
                 TyKind::Dynamic { .. } if inherent => super::inherent::OBJECT_PRINCIPAL,
-                // An extern type has no inherent members (PA32).
+                // An extern type has no inherent members.
                 TyKind::Foreign { .. } if inherent => super::inherent::EXTERN_TARGET,
                 _ => local_message,
             };
@@ -530,7 +530,7 @@ impl Cx<'_> {
                     lifetimes.push((def, NONE));
                 }
                 // Type and const parameters are the impl's declared
-                // parameters (PA18).
+                // parameters.
                 (Kind::Generic(_), Some(_)) => {}
                 _ => return Err(self.error(file, generic, UNSUPPORTED)),
             }
@@ -806,7 +806,7 @@ impl Cx<'_> {
 
     /// Normalizes the `Self` types of the impls written over projections
     /// (`impl S<<T as Tr>::Out>`), which bodies name and meet members'
-    /// receivers with (PA45).
+    /// receivers with.
     pub(super) fn normalize_selfs(&mut self) {
         let of = |selfs: &FxMap<u32, SelfInfo>, types: &super::ty::Types| -> Vec<(u32, TyId)> {
             let projected = selfs.iter().map(|(&def, info)| (def, info.template));

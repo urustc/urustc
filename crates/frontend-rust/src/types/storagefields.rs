@@ -1,9 +1,9 @@
-//! The field types of by-value storage (PA42), in the printed views.
+//! The field types of by-value storage, in the printed views.
 //!
 //! The reference interns the field types of the aggregate instances an
 //! item stores by value: `identity<T, const N: usize>(x: Generic<T, N>)`
-//! interns that function's `[T; N]`. Probes `student.tests/pa42/tails/`
-//! and `walk/` against the reference give the order:
+//! interns that function's `[T; N]`. against the reference give the
+//! order:
 //!
 //! - before the bodies' annotations, in the semantic view, fields of the
 //!   generic applications the declarations name
@@ -22,7 +22,7 @@
 //!   `[U; 2]`);
 //! - then the listed fields of the generic applications the body named
 //!   anywhere, behind pointers too, in table order
-//!   ([`Cx::sweep_applications`]; `student.tests/pa21/body-types/`);
+//!   ([`Cx::sweep_applications`]);
 //! - and before that, of those named so far, each time the body reads the
 //!   field types of a generic aggregate's listed instance: at a field
 //!   expression, at a pattern and before each initializer of a struct
@@ -143,8 +143,8 @@ impl Cx<'_> {
     /// applications the declarations name: those the aggregates' fields
     /// hold, then the others in their order, each before those its own
     /// fields hold by value (`fn g<Y>(x: &P<Y>)` with `struct P<T>([T;
-    /// 2])` lists `[Y; 2]`; PA21 `contract-input`, `receiver-bounds` and
-    /// 140 probes, `student.tests/pa21/projected-applications/`).
+    /// 2])` lists `[Y; 2]`; `contract-input`, `receiver-bounds` and 140
+    /// probes).
     pub(super) fn application_fields(&mut self) {
         let mut held: Vec<(u32, u32)> = (self.out.records.of_def.iter())
             .map(|(&def, &template)| (def, template))
@@ -189,8 +189,7 @@ impl Cx<'_> {
     /// Interns the fields of application `t`, which names no type
     /// parameter, then the values of those naming projections, and so the
     /// applications they are: `A<u8, T4>` of `struct A<T, N: Z>(N::S<T>)`
-    /// lists `<T4 as Z>::S<u8>` and `[u8; 4]`, behind a pointer too
-    /// (`student.tests/pa21/field-values.txt`).
+    /// lists `<T4 as Z>::S<u8>` and `[u8; 4]`, behind a pointer too.
     /// `declared`: where the table's listing places them.
     fn field_values(&mut self, t: TyId, declared: Option<u32>) {
         let mut work = vec![t];

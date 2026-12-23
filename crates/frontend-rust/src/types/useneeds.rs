@@ -1,22 +1,22 @@
-//! Use-site lifetime requirements of trait selection (PA19): what a
-//! body's item use (a path or a method call) requires of regions through
-//! the proofs of its trait predicates, for PA15 to replay.
+//! Use-site lifetime requirements of trait selection: what a body's item
+//! use (a path or a method call) requires of regions through the proofs
+//! of its trait predicates, for the region check to replay.
 //!
 //! Body selection matches up to regions. Once a body's types resolve,
 //! each use's predicates (its item's and, for a trait member, the trait
 //! goal itself) are proved again by the declaration prover
-//! ([`super::declproof`]) over the use's arguments with every region
-//! PA15 makes fresh at the use replaced by a numbered slot, recording
-//! what the proof requires ([`super::declregions`]): an assumption's
-//! regions equal the goal's, an impl's lifetimes bind the goal's regions
-//! and its outlives predicates hold under them.
+//! ([`super::declproof`]) over the use's arguments with every region the
+//! region check makes fresh at the use replaced by a numbered slot,
+//! recording what the proof requires ([`super::declregions`]): an
+//! assumption's regions equal the goal's, an impl's lifetimes bind the
+//! goal's regions and its outlives predicates hold under them.
 //!
 //! Slots are `Region::var(n)`: `1 + i` the use's item region `i` (its
 //! lifetime parameter in index order), then the free regions of its type
-//! arguments in PA15's fold order ([`crate::regions::rty`]); `bound(0, j)`
-//! is the body owner's lifetime `j`. The records are keyed by the use's
-//! node; PA15 requires each pair at the body block. Scratch types roll
-//! back.
+//! arguments in the region check's fold order ([`crate::regions::rty`]);
+//! `bound(0, j)` is the body owner's lifetime `j`. The records are keyed
+//! by the use's node; the region check requires each pair at the body
+//! block. Scratch types roll back.
 
 use super::Cx;
 use super::assocconst::ConstOwner;
@@ -32,18 +32,18 @@ use crate::regions::rty;
 use crate::syntax::{Kind, NodeId};
 
 impl Cx<'_> {
-    /// Whether a body's recorded uses are read by PA15's checks: LowIR's
-    /// and the plain types view's, whose source core bodies are otherwise
-    /// typed as the semantic view's.
+    /// Whether a body's recorded uses are read by the region check's
+    /// checks: LowIR's and the plain types view's, whose source core
+    /// bodies are otherwise typed as the semantic view's.
     pub(super) fn records_uses(&self) -> bool {
         !self.semantics || self.types_view
     }
 
-    /// A use's type argument `ty` (at position `at`) with each region
-    /// PA15 makes fresh at the use (free ones but `'static`; a dot call's
-    /// plain receiver argument's `'static` ones too,
+    /// A use's type argument `ty` (at position `at`) with each region the
+    /// region check makes fresh at the use (free ones but `'static`; a
+    /// dot call's plain receiver argument's `'static` ones too,
     /// [`DeclProofs::slot_statics`], [`fresh_statics`]) replaced by slot
-    /// `next`, in PA15's fold order.
+    /// `next`, in the region check's fold order.
     ///
     /// [`DeclProofs::slot_statics`]: super::declproof::DeclProofs::slot_statics
     fn label_targ(&mut self, (at, ty): (usize, TyId), depth: u32, next: &mut u32) -> TyId {
@@ -143,10 +143,11 @@ impl Cx<'_> {
                 let mut raws: Vec<u32> = self.out.types.list(args).to_vec();
                 // An aggregate the typer left without region arguments (a
                 // struct expression with no expectation) has a fresh
-                // region per lifetime parameter in PA15's arguments
-                // (`regions::rty::RTypes::fill_adts`): each is a slot, so
-                // later slots keep PA15's fold order (`(*w.ix()).bump()`
-                // for `let mut w = W { r: &mut a }`, PA26 audit 164).
+                // region per lifetime parameter in the region check's
+                // arguments (`regions::rty::RTypes::fill_adts`): each is
+                // a slot, so later slots keep the region check's fold
+                // order (`(*w.ix()).bump()` for `let mut w = W { r: &mut
+                // a }`).
                 if raws.is_empty() {
                     raws = vec![Region::AUTOREF.raw(); self.out.generics_of(def).0.len()];
                 }
@@ -158,8 +159,8 @@ impl Cx<'_> {
                 let targs = self.label_list(targs, depth, next, labels);
                 TyKind::Adt { def, args, targs }
             }
-            // An opaque application's captured lifetimes are slots in
-            // PA15's fold order, as an aggregate's are (PA21 audit: its
+            // An opaque application's captured lifetimes are slots in the
+            // region check's fold order, as an aggregate's are (its
             // bounds hold under them, `f(&a)` of `fn f<'x>(_: &'x u8) ->
             // impl Read<'x>` meets `T: Read<'static>` only if `'x` does).
             TyKind::Opaque { id, args, targs } => {
@@ -172,10 +173,10 @@ impl Cx<'_> {
                 let targs = self.label_list(targs, depth, next, labels);
                 TyKind::Opaque { id, args, targs }
             }
-            // An object's regions are slots in PA15's fold order too: its
-            // lifetime arguments and type arguments under its binder, then
-            // its bound (PA23 `quantified-result-escape`: `x.get(y)` on
-            // `dyn T<'c, A = &'c u8>` returns `&'c u8`).
+            // An object's regions are slots in the region check's fold
+            // order too: its lifetime arguments and type arguments under
+            // its binder, then its bound (`quantified-result-escape`:
+            // `x.get(y)` on `dyn T<'c, A = &'c u8>` returns `&'c u8`).
             TyKind::Dynamic {
                 shape,
                 args,
@@ -211,10 +212,10 @@ impl Cx<'_> {
                 let len = self.label_with(len, depth, next, labels);
                 TyKind::ArrayN { elem, len }
             }
-            // A projection's regions are slots in PA15's fold order (its
-            // lifetime arguments, then its type arguments'), as an
-            // aggregate's are: an alias bound's proof then relates the
-            // goal to the use's own argument regions.
+            // A projection's regions are slots in the region check's
+            // fold order (its lifetime arguments, then its type
+            // arguments'), as an aggregate's are: an alias bound's proof
+            // then relates the goal to the use's own argument regions.
             TyKind::Projection {
                 def,
                 owner,
@@ -236,9 +237,9 @@ impl Cx<'_> {
                 }
             }
             // Another crate's closure names its environment's lifetimes
-            // (PA43, [`crate::regions::published`]), erased ones too; a
-            // future of an async closure's call those of the call (PA44,
-            // [`rty::Origin::Call`]), which the call's proof relates.
+            // ([`crate::regions::published`]), erased ones too; a future
+            // of an async closure's call those of the call
+            // ([`rty::Origin::Call`]), which the call's proof relates.
             TyKind::Closure { id, args, targs }
                 if args != List::EMPTY
                     || self.out.closures.recs[id as usize].is_imported()
@@ -311,12 +312,12 @@ impl Cx<'_> {
     }
 
     /// A LowIR use's function item `def` over `targs` without region
-    /// arguments (PA35): a slot per early lifetime, as PA15 gives the item
-    /// a region each ([`crate::regions::rty`]), then its type arguments'
-    /// slots; its signature is the declaration's under them, its late
-    /// lifetimes still bound. A source core's `FnOnce::Output` of the item
-    /// then names its early lifetimes' slots (`F: FnOnce(A) -> B` at
-    /// `call(x, mk)` of `fn mk<'b, U: 'b>(_: U) -> Option<&'b U>` makes
+    /// arguments: a slot per early lifetime, as the region check gives the
+    /// item a region each ([`crate::regions::rty`]), then its type
+    /// arguments' slots; its signature is the declaration's under them,
+    /// its late lifetimes still bound. A source core's `FnOnce::Output` of
+    /// the item then names its early lifetimes' slots (`F: FnOnce(A) -> B`
+    /// at `call(x, mk)` of `fn mk<'b, U: 'b>(_: U) -> Option<&'b U>` makes
     /// `B`'s region the item's, not `'static`: serde_core's
     /// `T::Owned::deserialize(d).map(Cow::Owned)`). An item without early
     /// lifetimes keeps its marker; `None` for one without arguments, whose
@@ -447,10 +448,9 @@ impl Cx<'_> {
     /// `targs`, instantiated over the use's slots and normalized keeping
     /// regions under the caller's assumptions `env` (rustc normalizes a
     /// callee's instantiated signature: `<u8 as A<'a>>::Out` is `&'a u8`
-    /// at the call, PA20 `lifetime-escape`; a trait result `Self`
-    /// selects is its implementation, PA21); `None` when nothing
-    /// normalizes or the arguments name projections (their regions are
-    /// no slots).
+    /// at the call, `lifetime-escape`; a trait result `Self` selects is
+    /// its implementation); `None` when nothing normalizes or the
+    /// arguments name projections (their regions are no slots).
     fn use_signature(
         &mut self,
         env: &[TraitRef],
@@ -517,8 +517,9 @@ impl Cx<'_> {
             .map(|(c, at)| (at, *c))
     }
 
-    /// Whether PA15 needs what a use of item `def`'s callable bounds
-    /// normalize to ([`super::Typed::use_callable_sigs`]).
+    /// Whether the region check needs what a use of item `def`'s
+    /// callable bounds normalize to
+    /// ([`super::Typed::use_callable_sigs`]).
     pub(super) fn projects_callables(&self, def: u32) -> bool {
         self.projected_callables(def).next().is_some()
     }
@@ -599,9 +600,9 @@ impl Cx<'_> {
     }
 
     /// Whether the quantified conditions of a use of `def` under `targs`
-    /// can hold with each own region a placeholder (PA21, the semantic
-    /// views, which run no region check: `impl Tr<'static> for u8` gives
-    /// no `u8: for<'r> Tr<'r>`).
+    /// can hold with each own region a placeholder (the semantic views,
+    /// which run no region check: `impl Tr<'static> for u8` gives no
+    /// `u8: for<'r> Tr<'r>`).
     fn quantified_use_holds(
         &mut self,
         env: &[TraitRef],
@@ -661,12 +662,12 @@ impl Cx<'_> {
     }
 
     /// The outlives predicates of function `def` whose type subject
-    /// normalizes at a use under `targs` under `env` (rustc normalizes
-    /// the instantiated predicates: `where <T as A>::Out: 'static` of
-    /// `type Out = u8` holds at `f::<&'x u8>()`; PA21 `projected-outlives`
-    /// with `for<'a>`), as their offsets among `def`'s predicates, which
-    /// PA15 then leaves, and what their normal forms' components require
-    /// of the use's slots ([`Cx::needs_of`]'s).
+    /// normalizes at a use under `targs` under `env` (rustc normalizes the
+    /// instantiated predicates: `where <T as A>::Out: 'static` of `type
+    /// Out = u8` holds at `f::<&'x u8>()`; `projected-outlives` with
+    /// `for<'a>`), as their offsets among `def`'s predicates, which the
+    /// region check then leaves, and what their normal forms' components
+    /// require of the use's slots ([`Cx::needs_of`]'s).
     fn use_outlives(
         &mut self,
         env: &[TraitRef],
@@ -702,7 +703,8 @@ impl Cx<'_> {
             }
             let t = self.out.types.subst(t, s);
             let normal = self.normalize_keeping(t, env);
-            // One still projected is PA15's (its node no scratch type).
+            // One still projected is the region check's (its node no
+            // scratch type).
             if normal == t || self.out.types.has_projections(normal) {
                 continue;
             }
@@ -999,12 +1001,12 @@ pub struct UseCallables {
 
 /// A use [`Body::use_needs`] replays: a callee (a function item or an
 /// aggregate), or an associated constant with its arguments' range of
-/// [`Body::const_args`] (PA20).
+/// [`Body::const_args`].
 #[derive(Clone, Copy)]
 pub enum RegionUse {
     Callee(T),
-    /// Overloaded receiver step `k`'s `deref` callee (PA32,
-    /// [`Fact::DerefStep`](super::Fact::DerefStep)): a callee whose
+    /// Overloaded receiver step `k`'s `deref` callee
+    /// ([`Fact::DerefStep`](super::Fact::DerefStep)): a callee whose
     /// records are keyed apart from the call's ([`step_key`]).
     Step(T, u8),
     Const {
@@ -1031,7 +1033,7 @@ pub enum RegionUse {
     /// matched through its fields ([`super::Typed::field_norms`]).
     Fields(T),
     /// A type unsized (or upcast) to an object whose binder quantifies
-    /// its principal or equalities (PA23, [`Body::object_use`]).
+    /// its principal or equalities ([`Body::object_use`]).
     Object(T, TyId),
     /// A type unsized to another object ([`Body::unsize_needs`]).
     Unsize(T, TyId),
@@ -1085,7 +1087,7 @@ impl Body<'_, '_> {
     }
 
     /// Records a use of an item at `node` whose callee is `callee`, when
-    /// PA15 needs its selections ([`Cx::records_uses`]).
+    /// the region check needs its selections ([`Cx::records_uses`]).
     pub(super) fn region_use(&mut self, node: NodeId, callee: T) {
         if self.cx.records_uses() || !self.cx.out.traits.quantified.is_empty() {
             self.region_uses.push((node, RegionUse::Callee(callee)));
@@ -1108,9 +1110,9 @@ impl Body<'_, '_> {
     }
 
     /// Records, at callee expression `node`, the signature of function
-    /// item value `callee` normalized at the call (eighth audit: `let h =
-    /// g; h(x, &z)` with `fn g<T: A>(_: T, o: <T as A>::Out) -> <T as
-    /// A>::Out` related nothing through the projections; rustc E0597).
+    /// item value `callee` normalized at the call (`let h = g; h(x, &z)`
+    /// with `fn g<T: A>(_: T, o: <T as A>::Out) -> <T as A>::Out` related
+    /// nothing through the projections; rustc E0597).
     pub(super) fn region_signature(&mut self, node: NodeId, callee: T) {
         if self.cx.records_uses() {
             self.region_uses.push((node, RegionUse::Signature(callee)));
@@ -1189,9 +1191,10 @@ impl Body<'_, '_> {
         Ok(failures)
     }
 
-    /// Records each recorded use's requirements for PA15, once the
-    /// body's types resolve. They name a generated body's value regions
-    /// by their marks ([`super::generated::ValueRegion`]).
+    /// Records each recorded use's requirements for the region check,
+    /// once the body's types resolve. They name a generated body's
+    /// value regions by their marks
+    /// ([`super::generated::ValueRegion`]).
     pub(super) fn use_needs(&mut self) -> super::TResult<()> {
         self.cx.out.marks_values = self.cx.records_uses();
         self.cx.out.use_callables = self.cx.callable_env(self.def);
@@ -1232,8 +1235,8 @@ impl Body<'_, '_> {
             let mut consts = Vec::new();
             for (node, item) in uses {
                 // The constants view's constant uses need what LowIR's do
-                // (PA25 `unpaid-normalization`: an impl header's `'a: 'b`
-                // the caller does not prove), recorded below.
+                // (`unpaid-normalization`: an impl header's `'a: 'b` the
+                // caller does not prove), recorded below.
                 if let RegionUse::Const { .. } = item {
                     consts.push((node, item));
                     continue;
@@ -1296,10 +1299,10 @@ impl Body<'_, '_> {
                 continue;
             }
             // A method call's or an overloaded operator's inferred type
-            // arguments are all fresh in PA15, `'static` ones too (rustc
-            // infers them; the typer's carry the receiver's: `C.contains(
-            // &name)` for `C: &[&'static str]` and `name: &'a str` takes `T
-            // = &'a str`).
+            // arguments are all fresh in the region check, `'static` ones
+            // too (rustc infers them; the typer's carry the receiver's:
+            // `C.contains(&name)` for `C: &[&'static str]` and `name: &'a
+            // str` takes `T = &'a str`).
             let callee = matches!(item, RegionUse::Callee(_) | RegionUse::Signature(_));
             let inferred = match callee {
                 true => inferred_args(self.ast.node(node).kind, || self.cx.receiver_params(def)),
@@ -1402,7 +1405,8 @@ impl Cx<'_> {
 impl super::Typed {
     /// How many type parameters method `def`'s trait or impl declares,
     /// which its type arguments list first: a dot call's receiver ones,
-    /// whose `'static` regions PA15 makes fresh ([`fresh_statics`]).
+    /// whose `'static` regions the region check makes fresh
+    /// ([`fresh_statics`]).
     pub fn receiver_params(&self, def: u32) -> usize {
         if let Some(&t) = self.traits.member_of.get(&def) {
             return self.params_of(self.traits.decls[t as usize].def).len();
@@ -1417,13 +1421,13 @@ impl super::Typed {
 }
 
 /// How many of its first type arguments the call at an expression or
-/// pattern of kind `kind` infers, which PA15 makes fresh, `'static`
-/// regions too ([`fresh_statics`]): rustc infers them, but the typer's
-/// carry whichever value it unified last (`(x,) != (d,)` for `x:
+/// pattern of kind `kind` infers, which the region check makes fresh,
+/// `'static` regions too ([`fresh_statics`]): rustc infers them, but the
+/// typer's carry whichever value it unified last (`(x,) != (d,)` for `x:
 /// Option<&'a str>` and `d: Option<&'static str>` took `T =
-/// Option<&'static str>` from `d`, so `x` had to be `'static`; PA37's
-/// `lints/unimplemented.rs`, probes `operator-statics/`). Only a path and
-/// a dot call with a turbofish write any: a path's are
+/// Option<&'static str>` from `d`, so `x` had to be `'static`; a self
+/// build's `lints/unimplemented.rs`, probes `operator-statics/`). Only a
+/// path and a dot call with a turbofish write any: a path's are
 /// [`infers_path_args`]'s, the dot call infers its `receiver`'s
 /// ([`super::Typed::receiver_params`]), and every other call (a plain dot
 /// call, an operator, a loop's `into_iter` and `next`) all of them
@@ -1438,8 +1442,8 @@ pub fn inferred_args(kind: Kind, receiver: impl FnOnce() -> usize) -> usize {
 }
 
 /// Whether expression kind `kind`, which names item `def`, is a path whose
-/// plain type arguments PA15 makes fresh, `'static` regions too
-/// ([`fresh_statics`]), but those it wrote
+/// plain type arguments the region check makes fresh, `'static` regions
+/// too ([`fresh_statics`]), but those it wrote
 /// ([`super::Fact::WrittenArgs`]): a function's or a constructor's. Rustc
 /// infers them; the typer's carry whichever value they were unified with
 /// (`r = Some(s)` for `let mut r = Some("x")`).
@@ -1465,9 +1469,9 @@ pub fn writes_argument(written: u32, at: usize) -> bool {
 /// receiver's: `C.contains(&name)` for `C: &[&'static str]` and `name:
 /// &'a str` takes `T = &'a str`). Written arguments keep them
 /// (`collect::<Result<_, &'static str>>()`), and so does one that is a
-/// closure, an object or a function item, whose signature PA24 relates
-/// through its own regions; one that only holds such a type does not
-/// (`Chain<Map<I, {closure}>, IntoIter<&'static str>>`).
+/// closure, an object or a function item, whose signature closure
+/// typing relates through its own regions; one that only holds such a
+/// type does not (`Chain<Map<I, {closure}>, IntoIter<&'static str>>`).
 pub fn fresh_statics(types: &super::ty::Types, ty: TyId) -> bool {
     !matches!(
         types.kind(ty),
@@ -1483,10 +1487,11 @@ pub fn fresh_statics(types: &super::ty::Types, ty: TyId) -> bool {
 #[derive(Clone, Copy)]
 pub(super) struct Labels {
     /// Not `'static` (a body type's region the typer left `'static` is
-    /// PA15's region there, [`super::fieldnorm`]).
+    /// the region check's region there, [`super::fieldnorm`]).
     pub(super) keep_static: bool,
-    /// Each region of a function pointer that its binder lacks, as PA15's
-    /// own types of a use have ([`crate::regions::rty::RTypes::fill_adts`]).
+    /// Each region of a function pointer that its binder lacks, as the
+    /// region check's own types of a use have
+    /// ([`crate::regions::rty::RTypes::fill_adts`]).
     pub(super) unbound: bool,
 }
 
@@ -1517,8 +1522,7 @@ impl RegionFold for Unbound {
 /// 0 below it.
 pub const STEP_COERCE: u8 = 0x80;
 
-/// The step number of an `.await`'s `poll` (PA43), above a receiver's
-/// steps.
+/// The step number of an `.await`'s `poll`, above a receiver's steps.
 pub const STEP_AWAIT: u8 = 0x7f;
 
 /// The step number of a `?`'s exit call (`from_residual`), above a

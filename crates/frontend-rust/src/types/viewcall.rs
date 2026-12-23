@@ -1,15 +1,14 @@
-//! The plain types view's inherent method calls (PA41): the call's forms
-//! at the call, and its autoref types where the reference's writeback
-//! interns them, as the walk leaves the call's receiver.
+//! The plain types view's inherent method calls: the call's forms at the
+//! call, and its autoref types where the reference's writeback interns
+//! them, as the walk leaves the call's receiver.
 //!
 //! For `l.get()` with `fn get(&self)` the reference lists `&'1 L` and the
 //! instantiated signature at the call, then, after every type typing
 //! interned eagerly (a later call's signature), its probe's `&'static L`
-//! steps and the `&'2 L` borrow (PA41 audit probes: two calls list both
-//! signatures first; a `&mut self` pick lists `&'static L`, `&'static
-//! mut L`, then `&'2 mut L`; a tuple between two calls lists between
-//! their borrows). A reference receiver's reborrow `&*r` is interned at
-//! the call.
+//! steps and the `&'2 L` borrow (probes: two calls list both signatures
+//! first; a `&mut self` pick lists `&'static L`, `&'static mut L`, then
+//! `&'2 mut L`; a tuple between two calls lists between their borrows). A
+//! reference receiver's reborrow `&*r` is interned at the call.
 
 use super::RegionRecord;
 use super::body::Body;
@@ -47,8 +46,7 @@ impl Body<'_, '_> {
     /// language trait `lang`'s method `name` in the plain types view,
     /// whose item the reference lists as it writes the operation; one
     /// taking its operands by reference (`borrows`, each one's
-    /// mutability) states its regions at the operation (PA43 probes
-    /// `student.tests/pa43/operators`).
+    /// mutability) states its regions at the operation.
     pub(super) fn view_operator(
         &mut self,
         node: NodeId,
@@ -140,8 +138,8 @@ impl Body<'_, '_> {
         Some(())
     }
 
-    /// The plain types view's inherent method call `node` (PA41
-    /// `lint-expectations/atomic-order-*`): the callee's late-bound
+    /// The plain types view's inherent method call `node`
+    /// (`lint-expectations/atomic-order-*`): the callee's late-bound
     /// lifetimes as fresh `call-argument` regions and the call's
     /// signature instantiated, then the receiver `step` (autoref'd, or a
     /// reference reborrowed) borrowed at a fresh `expression-borrow`
@@ -201,8 +199,8 @@ impl Body<'_, '_> {
         };
         let formal = self.inf.child(params, &self.cx.out.types, 0);
         let region = self.fresh_region(node, "expression-borrow");
-        // A reborrow is interned at the call (PA41 audit `r4`: `self.get()`
-        // in a `&self` method lists `&'2 L` before the next call's forms).
+        // A reborrow is interned at the call (`r4`: `self.get()` in a
+        // `&self` method lists `&'2 L` before the next call's forms).
         let borrowed = match borrow {
             0 => self.reference(mutable, region, base),
             _ => self.inf.shape(Shape::Reference(mutable, region, base)),
@@ -229,8 +227,8 @@ impl Body<'_, '_> {
     /// Interns the deferred calls' autoref types: as the writeback walk
     /// reaches a node after their receivers (`below`, in receiver
     /// order), or all of them in typing order before a `let` interns its
-    /// borrow (`below` = [`NONE`] with `sorted` false; PA41 `let`
-    /// borrows, `s3`: a call's types, then the local's).
+    /// borrow (`below` = [`NONE`] with `sorted` false; `let` borrows,
+    /// `s3`: a call's types, then the local's).
     pub(super) fn flush_view_calls(&mut self, below: u32, sorted: bool) {
         if !sorted {
             for (_, call) in std::mem::take(&mut self.view_calls) {

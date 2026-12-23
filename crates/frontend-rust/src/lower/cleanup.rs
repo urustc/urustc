@@ -211,8 +211,8 @@ impl Lower<'_> {
                     Some(op) => self.op_list((place, 0, op), stmt.source, list),
                     None => list,
                 },
-                // (Async destruction's, PA44: what is left of the value
-                // is reached from the frame.)
+                // (Async destruction's: what is left of the value is
+                // reached from the frame.)
                 StmtKind::Project(_) => {
                     let block = cleanup;
                     self.list_before(Step::Statement { at, block }, stmt.source, list)

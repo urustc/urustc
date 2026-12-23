@@ -1,5 +1,5 @@
-//! The sysroot (PA46): `lib/rustlib` beside the `bin` folder of the
-//! running compiler, or `--sysroot`'s.
+//! The sysroot: `lib/rustlib` beside the `bin` folder of the running
+//! compiler, or `--sysroot`'s.
 
 use std::path::{Path, PathBuf};
 

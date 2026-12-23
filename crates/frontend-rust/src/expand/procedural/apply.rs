@@ -1,4 +1,4 @@
-//! Attribute macros and derives of procedural macro crates (PA39).
+//! Attribute macros and derives of procedural macro crates.
 //!
 //! An attribute entry receives its arguments, the tokens inside the
 //! attribute's delimiters, and the item with every other outer attribute

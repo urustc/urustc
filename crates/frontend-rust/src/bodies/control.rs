@@ -1,5 +1,5 @@
-//! Control constructs of a body (PA10): `if`, short circuits, loops,
-//! labeled blocks and transfers.
+//! Control constructs of a body: `if`, short circuits, loops, labeled
+//! blocks and transfers.
 //!
 //! A construct allocates its blocks on entry, in a fixed order: `if` and
 //! `&&`/`||` the true path, the false path and the join; `loop` the header
@@ -12,8 +12,8 @@
 //! the left operand of `&&`/`||`) ends its locals before the branch; a
 //! branch (an `if` arm or the right operand) ends them after storing the
 //! merged value. Both end at the construct's node. Breaks and continues
-//! use PA9's recorded target and end the storage they leave; a return
-//! ends all of it after its value.
+//! use type checking's recorded target and end the storage they leave; a
+//! return ends all of it after its value.
 
 use super::build::{Builder, Frame, Task};
 use super::extended::Floors;
@@ -167,12 +167,12 @@ impl Builder<'_> {
                 self.jump(frame.header, node);
                 self.finish(node, NONE);
             }
-            kind => unreachable!("PA9 typed only profile expressions, not {kind:?}"),
+            kind => unreachable!("type checking reached only profile expressions, not {kind:?}"),
         }
     }
 
-    /// Whether a condition is a let chain (PA13): a let operand, or a
-    /// `&&` with one among its operands.
+    /// Whether a condition is a let chain: a let operand, or a `&&`
+    /// with one among its operands.
     pub(super) fn is_chain(&self, cond: NodeId) -> bool {
         let mut stack = vec![cond];
         while let Some(node) = stack.pop() {
@@ -189,9 +189,9 @@ impl Builder<'_> {
         false
     }
 
-    /// One operand of a condition chain (PA13), continuing to `then` when
-    /// it holds and to `els` otherwise. A `&&` builds its left operand
-    /// into a block for its right one, allocated first; a boolean operand
+    /// One operand of a condition chain, continuing to `then` when it
+    /// holds and to `els` otherwise. A `&&` builds its left operand into
+    /// a block for its right one, allocated first; a boolean operand
     /// fails through a block of its own and a let operand through its
     /// decision's failure block, each ending the chain's bindings.
     pub(super) fn chain(&mut self, node: NodeId, then: u32, els: u32, depth: u32) {
@@ -282,7 +282,7 @@ impl Builder<'_> {
             .typed
             .patterns
             .root(self.file, pat.index())
-            .expect("PA9 selected the let operand's pattern");
+            .expect("type checking selected the let operand's pattern");
         self.place_input(place, root);
         self.chain_let(root, place, (then, els), depth, node);
     }
@@ -345,7 +345,7 @@ impl Builder<'_> {
         self.switch_to(header, node);
     }
 
-    /// PA9's control target of a break or continue.
+    /// Type checking's control target of a break or continue.
     fn target(&self, node: NodeId) -> u32 {
         self.fact(node, |fact| match fact {
             Fact::Control(target) => Some(target),
@@ -440,13 +440,13 @@ impl Builder<'_> {
         self.finish(node, v);
     }
 
-    /// A `for` loop (PA26) once its source is evaluated, the
-    /// reference's lowering: the `into_iter` call's value moves into a
-    /// hidden mutable iterator local; the header (the loop's target)
-    /// stores `Iterator::next(&mut iterator)` into a hidden scrutinee
-    /// local and tests `Some`, the body block binding the pattern from
-    /// its payload, the other path leaving to the exit. Blocks: the
-    /// header, the exit, the payload's, then the end's.
+    /// A `for` loop once its source is evaluated, the reference's
+    /// lowering: the `into_iter` call's value moves into a hidden
+    /// mutable iterator local; the header (the loop's target) stores
+    /// `Iterator::next(&mut iterator)` into a hidden scrutinee local
+    /// and tests `Some`, the body block binding the pattern from its
+    /// payload, the other path leaving to the exit. Blocks: the header,
+    /// the exit, the payload's, then the end's.
     pub(super) fn for_into(&mut self, node: NodeId) {
         let Kind::For { pat, body, .. } = self.ast.node(node).kind else {
             unreachable!("a for loop");
@@ -486,7 +486,7 @@ impl Builder<'_> {
         // `Iterator::next(&mut iterator)`.
         let (next, ..) = self.method_fact(pat);
         let TyKind::FnItem { def, .. } = self.typed.types.kind(next) else {
-            unreachable!("PA9 selected `next`");
+            unreachable!("type checking selected `next`");
         };
         let callee = self.value(next, Rvalue::Function(def), pat);
         let signature = self.fact(pat, |fact| match fact {
@@ -548,7 +548,7 @@ impl Builder<'_> {
             }
         }
         // The body is a terminating scope: rustc's desugared `Some(pat) =>
-        // body` arm (PA34).
+        // body` arm.
         self.push(Task::ForBody { node, depth });
         self.push_terminating(body);
     }
@@ -644,7 +644,7 @@ impl Builder<'_> {
         let depth = self.depth();
         let owned = self.owned_floor();
         // Before edition 2024 its tail's temporaries belong to the
-        // enclosing scope, so a break leaves them pending (PA34).
+        // enclosing scope, so a break leaves them pending.
         let kept = match self.drops && !self.at_least_2024(node) {
             true => self.open_owned_scopes(),
             false => NONE,
@@ -661,7 +661,7 @@ impl Builder<'_> {
             floors,
         });
         self.push(Task::LabeledEnd { node, depth });
-        // Its tail has a block tail's temporary scope (PA34).
+        // Its tail has a block tail's temporary scope.
         self.sequence(node, stmts, tail);
     }
 
@@ -720,7 +720,7 @@ impl Builder<'_> {
         // Each operand is a terminating scope, but a leading lazy
         // operator, whose own operands already are (rustc's
         // `terminate_lhs`): `see(&temp())`'s temporary ends before the
-        // right operand runs, in every edition (PA34).
+        // right operand runs, in every edition.
         let lazy = matches!(
             self.ast.node(left).kind,
             Kind::Binary {

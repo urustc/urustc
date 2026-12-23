@@ -1,4 +1,4 @@
-//! Which use a closure of too weak a kind fails at (PA24).
+//! Which use a closure of too weak a kind fails at.
 //!
 //! What a closure's body does with its captures decides its kind, once the
 //! body is typed; the callable goals met before are checked then

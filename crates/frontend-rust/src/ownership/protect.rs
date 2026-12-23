@@ -1,14 +1,14 @@
-//! Guard protection (PA13): while a match guard runs, the places the
-//! match's arms test are protected shallowly (writing such a place or one
-//! containing it is rejected) and the places its bindings' views address
-//! are protected deeply (writing any overlapping place is rejected). A
-//! move of a non-`Copy` value counts as a write. Protection follows future
-//! uses: only statements on a path from the guard block that can still
-//! complete the guard (reach its success or failure block) are checked,
-//! so a path that returns or breaks out may write freely. The arm's own
-//! `ref mut` captures come first: `(ref mut a, _) if g` may bind what
-//! another arm tests. A temporary input is protected as a local is, for
-//! those captures can write it.
+//! Guard protection: while a match guard runs, the places the match's arms
+//! test are protected shallowly (writing such a place or one containing it
+//! is rejected) and the places its bindings' views address are protected
+//! deeply (writing any overlapping place is rejected). A move of a
+//! non-`Copy` value counts as a write. Protection follows future uses:
+//! only statements on a path from the guard block that can still complete
+//! the guard (reach its success or failure block) are checked, so a path
+//! that returns or breaks out may write freely. The arm's own `ref mut`
+//! captures come first: `(ref mut a, _) if g` may bind what another arm
+//! tests. A temporary input is protected as a local is, for those captures
+//! can write it.
 //!
 //! Through a view, an assignment is rejected, and so is a by-value use of
 //! a non-`Copy` binding; a pattern capture through a view reads the
@@ -162,7 +162,8 @@ impl Protection<'_> {
                 {
                     continue;
                 }
-                // A view's own misuse is PA13's, in the completing region.
+                // A view's own misuse is pattern checking's, in the
+                // completing region.
                 if !place.temp
                     && self.b.locals[self.locals + place.root as usize].role == Role::View
                 {
@@ -192,9 +193,9 @@ impl Protection<'_> {
     }
 
     /// The place statement `kind` modifies, whether it moves it, and
-    /// whether it is a mutable borrow (PA16 `loans/guards-...-009`:
+    /// whether it is a mutable borrow (`loans/guards-...-009`:
     /// `change(&mut p.0)` in a guard testing `p.0`), a `&raw mut` address
-    /// too (PA22 `pointer-addresses/cases/guard-raw-mutable`).
+    /// too (`pointer-addresses/cases/guard-raw-mutable`).
     fn modification(&self, kind: StmtKind) -> Option<(Place, bool, bool)> {
         match kind {
             StmtKind::Store { place, .. } => Some((place, false, false)),
@@ -221,7 +222,7 @@ impl Protection<'_> {
     }
 
     /// Whether `place` of a guard's view is behind a shared reference
-    /// other than the view itself: no borrow makes it mutable (PA16).
+    /// other than the view itself: no borrow makes it mutable.
     fn reads_shared(&self, place: Place) -> bool {
         let mut at = place;
         while let Place::Projection(p) = at {
@@ -283,8 +284,8 @@ impl Protection<'_> {
     /// that block, listing them in `s.reached`; each use block records its
     /// last use. A view's deep protection lasts while such a use may
     /// follow, even on a path that leaves the guard (rustc's guard
-    /// bindings are borrows; PA16 `loans/guards-...-008`: `p.0 = 1; let x
-    /// = r; return`).
+    /// bindings are borrows; `loans/guards-...-008`: `p.0 = 1; let x = r;
+    /// return`).
     fn view_region(&self, g: &GuardRec, s: &mut GuardScratch) -> u32 {
         s.search += 1;
         let mark = s.search;
@@ -519,9 +520,9 @@ impl Protection<'_> {
         }
     }
 
-    /// Resolves `place` as a move path (PA27): a union's fields share its
-    /// path (rustc's `MoveError::UnionMove`), so the selections stop at
-    /// the union nearest the root. A store (`store`) to a union's field
+    /// Resolves `place` as a move path: a union's fields share its path
+    /// (rustc's `MoveError::UnionMove`), so the selections stop at the
+    /// union nearest the root. A store (`store`) to a union's field
     /// initializes the union (rustc's `gather_init`); a store inside a
     /// union field has no path (`false`).
     pub(super) fn resolve_move(&self, place: Place, store: bool, out: &mut Resolved) -> bool {

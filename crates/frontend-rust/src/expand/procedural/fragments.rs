@@ -1,4 +1,4 @@
-//! Substituted fragments in a procedural macro's input (PA38): which
+//! Substituted fragments in a procedural macro's input: which
 //! metavariable an image token stands for, and the fragments substituted
 //! inside a fragment that a later `macro_rules!` matcher captured again.
 //!
@@ -157,7 +157,7 @@ fn substituted(info: &FileInfo, lo: u32, hi: u32, group: bool) -> Option<MetaVar
         .copied()
 }
 
-/// One step of a token's span history (PA38).
+/// One step of a token's span history.
 #[derive(Clone, Copy)]
 enum Step {
     /// A `tt` substitution moved it to its `$t`.
@@ -219,8 +219,8 @@ impl SpanAt {
 }
 
 /// rustc's span of the token (or group, `group`) at `lo..hi` of unit
-/// `file` (PA38). It replays the token's history from the earliest copy
-/// of it: a `tt` substitution may move a span to its `$t` (rustc's
+/// `file`. It replays the token's history from the earliest copy of it:
+/// a `tt` substitution may move a span to its `$t` (rustc's
 /// `maybe_use_metavar_location`), an identifier or lifetime
 /// substitution gives the token its `$x`'s span while its identifier
 /// keeps the captured one, and a procedural macro sees and returns that
@@ -293,8 +293,8 @@ pub(super) fn span_of(
 /// a syntax context.
 type Key = [u32; 4];
 
-/// A metavariable substitution of one transcription, in template order
-/// (PA38): what rustc's metavariable span table records.
+/// A metavariable substitution of one transcription, in template order:
+/// what rustc's metavariable span table records.
 #[derive(Clone, Copy)]
 enum Record {
     /// A `tt` substitution: its first image token, the copied ranges of
@@ -311,8 +311,8 @@ enum Record {
     Var { source: Span, site: Span },
 }
 
-/// The metavariable span records of one transcription (PA38), collected
-/// while its image is built when procedural macros may see them.
+/// The metavariable span records of one transcription, collected while
+/// its image is built when procedural macros may see them.
 pub(in crate::expand) struct Recorder<'a> {
     on: bool,
     sites: &'a [(u32, Span, u32)],

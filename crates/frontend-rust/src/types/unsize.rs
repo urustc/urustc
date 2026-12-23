@@ -1,15 +1,16 @@
-//! Struct unsizing over the actual final field (PA22).
+//! Struct unsizing over the actual final field.
 //!
 //! rustc's struct `Unsize` rule: struct `S`'s unsizing parameters are
 //! the type and const parameters its last field names and no other field
 //! does; `S<A>` unsizes to `S<B>` when the arguments outside them agree
-//! (up to regions, which PA15 relates) and the last field instantiated
-//! with `A` and normalized unsizes to it instantiated with `B` (an array
-//! to a slice of its element, or again a struct). The last field may be
-//! a projection (`tail: T::Out`): several parameters may change,
-//! including marker types that only select a definition and need not
-//! unsize themselves (`projected-marker-change`). A tail that is the
-//! parameter itself keeps PA18's direct path ([`Adts::tail_param`]).
+//! (up to regions, which the region check relates) and the last field
+//! instantiated with `A` and normalized unsizes to it instantiated with
+//! `B` (an array to a slice of its element, or again a struct). The last
+//! field may be a projection (`tail: T::Out`): several parameters may
+//! change, including marker types that only select a definition and need
+//! not unsize themselves (`projected-marker-change`). A tail that is the
+//! parameter itself keeps instantiation's direct path
+//! ([`Adts::tail_param`]).
 //!
 //! The per-struct facts are computed once per definition
 //! ([`Adts::unsizing`]); the instantiated tails are formed only at an
@@ -158,9 +159,9 @@ impl Body<'_, '_> {
 
     /// The semantic view's unsizing check of an autoref'd receiver
     /// `borrow` meeting its formal as the body ends: its referent's struct
-    /// tail, as a reference argument's coercion interns it (PA26 loop 157
-    /// `item-outlives-iterator`: `&'3 mut [V]` after `i.next()`'s `&'5 mut
-    /// IterMut<'3, V>`).
+    /// tail, as a reference argument's coercion interns it
+    /// (`item-outlives-iterator`: `&'3 mut [V]` after `i.next()`'s `&'5
+    /// mut IterMut<'3, V>`).
     pub(super) fn receiver_tail(&mut self, borrow: TyId) {
         if borrow == crate::names::NONE {
             return;
@@ -176,7 +177,7 @@ impl Body<'_, '_> {
     }
 
     /// Whether referent `x` reaches, through one or more references, a
-    /// referent that unsizes to `y` (`&&[u8; 2]` as `&[u8]`: PA22
+    /// referent that unsizes to `y` (`&&[u8; 2]` as `&[u8]`:
     /// `array-deref-unsize`, `struct-deref-unsize`).
     pub(super) fn deref_unsizes(&mut self, x: T, y: T) -> bool {
         let Some(mut x) = x.as_canon() else {

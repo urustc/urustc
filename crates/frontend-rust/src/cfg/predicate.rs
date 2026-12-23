@@ -30,8 +30,8 @@ pub struct Evaluator<'a> {
     config: &'a Config,
     scratch: Vec<u8>,
     ext: Ext<'a>,
-    /// A `doc(cfg(..))` predicate (PA41): one predicate whose top-level
-    /// commas are not separators, its gated names recorded in `gated`.
+    /// A `doc(cfg(..))` predicate: one predicate whose top-level commas
+    /// are not separators, its gated names recorded in `gated`.
     single: bool,
     /// A fragment's evaluator, whose gates its parent reports.
     nested: bool,
@@ -45,7 +45,7 @@ pub struct Evaluator<'a> {
     pub demanded: Option<Vec<Demand>>,
 }
 
-/// One option a predicate demands (PA46).
+/// One option a predicate demands.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Demand {
     /// The offset of its name.
@@ -55,7 +55,7 @@ pub struct Demand {
 }
 
 /// The cfg names a documentation predicate may only query with a feature
-/// or a macro allowance of it (PA41), as the reference's `doc(cfg)` gate.
+/// or a macro allowance of it, as the reference's `doc(cfg)` gate.
 const DOC_GATES: [(&str, &str); 10] = [
     ("sanitize", "cfg_sanitize"),
     ("ub_checks", "cfg_ub_checks"),
@@ -81,7 +81,7 @@ const DOC_GATES: [(&str, &str); 10] = [
     ("target_has_atomic_load_store", "cfg_target_has_atomic"),
 ];
 
-/// What generated syntax (PA8) adds to predicate evaluation.
+/// What generated syntax adds to predicate evaluation.
 #[derive(Clone, Copy, Default)]
 pub struct Ext<'a> {
     /// The opaque fragments of the unit being configured.
@@ -154,15 +154,15 @@ impl<'a> Evaluator<'a> {
         self
     }
 
-    /// An evaluator of one `doc(cfg(..))` predicate (PA41), which records
-    /// its gated names in [`Evaluator::gated`] instead of gating them.
+    /// An evaluator of one `doc(cfg(..))` predicate, which records its
+    /// gated names in [`Evaluator::gated`] instead of gating them.
     pub fn documentation(mut self) -> Evaluator<'a> {
         self.single = true;
         self
     }
 
     /// An evaluator that also consumes opaque fragments and enforces the
-    /// gated options' features with macro allowances (PA8, PA42).
+    /// gated options' features with macro allowances.
     pub fn with_ext(mut self, ext: Ext<'a>) -> Evaluator<'a> {
         self.ext = ext;
         self
@@ -315,10 +315,10 @@ impl<'a> Evaluator<'a> {
 impl Evaluator<'_> {
     /// Notes a demanded gated option without the crate feature or an
     /// allowance of the macro that spelled it, which the whole predicate
-    /// reports once valid: `target_has_atomic_load_store` (PA8) and the
-    /// reliable float options (PA42, rustc's `GATED_CFGS` the course
-    /// profile gates); a documentation predicate records each of its
-    /// gated names for its caller instead. A raw name
+    /// reports once valid: `target_has_atomic_load_store` and the
+    /// reliable float options (rustc's `GATED_CFGS` the course profile
+    /// gates); a documentation predicate records each of its gated names
+    /// for its caller instead. A raw name
     /// (`r#target_has_atomic_load_store`) is gated as its plain spelling
     /// is (the reference, rustc's E0658).
     fn gate(&mut self, name: &str, at: u32) -> Result<(), CfgError> {
@@ -429,8 +429,8 @@ fn captured_bool(src: &str, captured: &Captured<'_>, found: &OpaqueRef) -> Optio
 }
 
 /// The value of captured string literal token `node` outside a predicate
-/// (PA42's `#[target_feature(enable = $f)]`), as [`captured_string`]
-/// reads it.
+/// (target features's `#[target_feature(enable = $f)]`), as
+/// [`captured_string`] reads it.
 pub fn captured_str(src: &str, captured: Captured<'_>, node: &Node) -> Option<String> {
     let mut scratch = Vec::new();
     captured_string(src, Some(captured), node, &mut scratch, false)
@@ -440,9 +440,9 @@ pub fn captured_str(src: &str, captured: Captured<'_>, node: &Node) -> Option<St
 
 /// The value of an opaque fragment in value position: only a string
 /// literal root, from a `literal` or `expr` fragment, is a value. A
-/// documentation predicate (`doc`, PA41) reports another fragment, a
-/// suffixed string included, as a missing string and a string's escape
-/// error at the fragment.
+/// documentation predicate (`doc`) reports another fragment, a suffixed
+/// string included, as a missing string and a string's escape error at
+/// the fragment.
 fn captured_string<'s>(
     src: &'s str,
     captured: Option<Captured<'s>>,
@@ -512,7 +512,7 @@ fn predicate_name<'a>(
 }
 
 /// The value of a string literal node: an ordinary or raw string without
-/// a suffix, decoded by PA2.
+/// a suffix, decoded by literal decoding.
 fn string<'a>(src: &'a str, node: &Node, scratch: &'a mut Vec<u8>) -> Result<&'a str, CfgError> {
     let kind = match node.kind {
         NodeKind::Token(kind @ (TokenKind::Str | TokenKind::RawStr)) => kind,

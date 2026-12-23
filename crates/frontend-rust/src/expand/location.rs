@@ -1,8 +1,8 @@
-//! Caller locations (PA31): the source position a `#[track_caller]`
-//! call or a `caller_location` intrinsic passes, as `file!`, `line!` and
-//! `column!` give it ([`super::builtins`]): the outermost expansion
-//! cause of the syntax (rustc's `expansion_cause`), its requested path,
-//! its 1-based line and its 1-based column in characters.
+//! Caller locations: the source position a `#[track_caller]` call or a
+//! `caller_location` intrinsic passes, as `file!`, `line!` and `column!`
+//! give it ([`super::builtins`]): the outermost expansion cause of the
+//! syntax (rustc's `expansion_cause`), its requested path, its 1-based
+//! line and its 1-based column in characters.
 
 use super::State;
 use crate::names::{Crate, FxMap};

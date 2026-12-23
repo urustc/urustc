@@ -1,13 +1,13 @@
-//! The regions generated bodies give their resumers (PA43).
+//! The regions generated bodies give their resumers.
 //!
 //! `next` of a `gen` block yielding `&'x u8` gives a `&'x u8`: the item
 //! type a use's signature and requirements normalize to holds the body's
-//! own regions, which the walk of the body makes. PA9 marks each
-//! ([`crate::types::generated::ValueRegion`]); here a mark is the region
-//! the walk gave its position, or a variable equal to it where the use
-//! comes first (`stat(gen { yield &v })` is checked before its argument).
-//! A body of another crate is never walked: its environment's lifetimes
-//! outlive whatever it gives.
+//! own regions, which the walk of the body makes. Type checking marks
+//! each ([`crate::types::generated::ValueRegion`]); here a mark is the
+//! region the walk gave its position, or a variable equal to it where the
+//! use comes first (`stat(gen { yield &v })` is checked before its
+//! argument). A body of another crate is never walked: its environment's
+//! lifetimes outlive whatever it gives.
 
 use super::Rx;
 use super::graph::Rg;

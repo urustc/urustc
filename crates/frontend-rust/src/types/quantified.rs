@@ -1,5 +1,5 @@
-//! Quantified predicates (PA21): higher-ranked trait bounds `T: for<'a>
-//! A<'a>` and where-clause binders `for<'a> &'a T: A<'a>`.
+//! Quantified predicates: higher-ranked trait bounds `T: for<'a> A<'a>`
+//! and where-clause binders `for<'a> &'a T: A<'a>`.
 //!
 //! A quantified predicate is kept with the item's other trait predicates
 //! ([`super::traits::Traits::preds`]) in its environment form: the item's
@@ -15,9 +15,9 @@
 //!   `T: A<'x>` for any `'x`, and `for<'a> T: A<'a, 'a>` relates the
 //!   goal's two regions;
 //! - as an obligation, each own region is a fresh placeholder that
-//!   outlives only itself (PA15's [`crate::regions`] hidden placeholder
-//!   regions): a proof that needs it equal to `'static` or to a caller
-//!   region fails.
+//!   outlives only itself (the region check's [`crate::regions`] hidden
+//!   placeholder regions): a proof that needs it equal to `'static` or
+//!   to a caller region fails.
 //!
 //! [`super::traits::Traits::quantified`] marks each quantified bound by
 //! its source node with its binder's region count.
@@ -288,8 +288,8 @@ impl Cx<'_> {
     }
 
     /// Canonical quantified subject `ty` in its environment form
-    /// ([`Cx::env_ty`]) outside an open canonical quantifier (PA21
-    /// `where-callable-outlives-unused`: `for<'a> fn(&'a T): 'static`
+    /// ([`Cx::env_ty`]) outside an open canonical quantifier
+    /// (`where-callable-outlives-unused`: `for<'a> fn(&'a T): 'static`
     /// lists `fn(&'1:0 T)`).
     pub(super) fn env_subject(&mut self, ty: TyId) -> TyId {
         let outer = std::mem::replace(&mut self.canonical_quantifier, true);
@@ -378,7 +378,7 @@ impl Cx<'_> {
 
     /// The canonical form of an environment-form projection `def` over
     /// `args` and `inputs` naming an own region, interned (the semantic
-    /// view's; PA21 `result-inherited-result`: `<<Self as Family>::Item as
+    /// view's; `result-inherited-result`: `<<Self as Family>::Item as
     /// A<'^0>>::Out` for `type Item: Mid` with `trait Mid: for<'a> A<'a,
     /// Out = &'a u8>`). `None` when it names none.
     pub(super) fn quantified_projection_canon(
@@ -1075,8 +1075,8 @@ impl super::body::Body<'_, '_> {
     /// `count` own lifetimes, lifetime arguments `raws` and types under
     /// the body's aliases `s`): its projection, then its value, interned
     /// in that order with own lifetimes bound by the quantifier
-    /// (reference probe `/tmp/l130/C/probes/eb10.rs`: `for<'a> T: A<'a,
-    /// Out = &'x u8>` is `<T as A<'^0>>::Out == &'1 u8`).
+    /// (`for<'a> T: A<'a, Out = &'x u8>` is `<T as A<'^0>>::Out == &'1
+    /// u8`).
     fn equality_instance(
         &mut self,
         count: u32,
@@ -1189,17 +1189,17 @@ impl super::body::Body<'_, '_> {
     /// `vars` on its recorded hidden type, each own region a placeholder
     /// ([`placeholders_hold`]): `impl Read<'static> for u8` gives no `fn
     /// f() -> impl for<'a> Read<'a>`, reported at the opaque type. Then
-    /// on the hidden types before their erasure (`signature`), which
-    /// keep the signature's lifetimes, reported at the body as the region
-    /// phase does (PA21 `false-every-lifetime`: `&'b u8` meets no
-    /// `for<'a> All<'a>` under `impl<'a, 'b: 'a> All<'a> for &'b u8`).
+    /// on the hidden types before their erasure (`signature`), which keep
+    /// the signature's lifetimes, reported at the body as the region
+    /// phase does (`false-every-lifetime`: `&'b u8` meets no `for<'a>
+    /// All<'a>` under `impl<'a, 'b: 'a> All<'a> for &'b u8`).
     pub(super) fn quantified_opaque_bounds(
         &mut self,
         vars: &[(u32, super::infer::T)],
         signature: &[TyId],
     ) -> super::TResult<()> {
         // The semantic views leave the leak check to the region phase
-        // (reference probe `/tmp/l130/D/probes/e1`: accepted there).
+        // (accepted there).
         if self.cx.semantics {
             return Ok(());
         }
@@ -1257,8 +1257,8 @@ impl super::body::Body<'_, '_> {
                     (r.def, goal, regions)
                 })
                 .collect();
-            // A lifetime the item bounds by `'static` is one (PA21 loop 130
-            // probe `fe9`: `where 'b: 'static`).
+            // A lifetime the item bounds by `'static` is one (bound
+            // checking: `where 'b: 'static`).
             let statics: Vec<Region> = match signature {
                 Some(_) => cx
                     .owner_outlives(self.def)
@@ -1402,13 +1402,13 @@ use super::ty::List;
 use crate::names::NONE;
 
 impl Cx<'_> {
-    /// A body's shorthand `X::Item` (path `node`, name segment `last`)
-    /// of term `term` through its one quantified bound `(def, trait,
-    /// file, bound)`: the bound's application with each binder lifetime a
-    /// fresh annotation region, as `<X as Tr<'_>>::Item` (PA21
-    /// `higher-ranked-source/shorthand-local`: `T::Out` under `for<'a> T:
-    /// A<'a>` is `<T as A<'1>>::Out`). Its own supertrait's member, or a
-    /// binder lifetime in its types, stays unresolved.
+    /// A body's shorthand `X::Item` (path `node`, name segment `last`) of
+    /// term `term` through its one quantified bound `(def, trait, file,
+    /// bound)`: the bound's application with each binder lifetime a fresh
+    /// annotation region, as `<X as Tr<'_>>::Item`
+    /// (`higher-ranked-source/shorthand-local`: `T::Out` under `for<'a>
+    /// T: A<'a>` is `<T as A<'1>>::Out`). Its own supertrait's member, or
+    /// a binder lifetime in its types, stays unresolved.
     pub(super) fn quantified_shorthand(
         &mut self,
         lower: &mut Lower<'_>,
@@ -1480,8 +1480,8 @@ impl super::body::Body<'_, '_> {
     /// by quantified assumption `a`: each lifetime argument that is a
     /// region variable equal to itself, a fresh `inference` region at the
     /// site per binder region, and the arguments equal to the binder's
-    /// (PA21 `higher-ranked-source/shorthand-local`: `<T as A<'1>>::Out`
-    /// under `for<'a> T: A<'a>` is `1 = 1`, `1 = 2`; `'static = 2` for
+    /// (`higher-ranked-source/shorthand-local`: `<T as A<'1>>::Out` under
+    /// `for<'a> T: A<'a>` is `1 = 1`, `1 = 2`; `'static = 2` for
     /// `A<'static>`).
     pub(super) fn quantified_site_rows(&mut self, p: &Projection, a: TraitRef) {
         let Some(site) = self.sem.proof_site else {
@@ -1495,9 +1495,10 @@ impl super::body::Body<'_, '_> {
 
     /// A body annotation's rigid projections met by quantified
     /// assumptions, proved again at annotation `node` as the body types
-    /// it ([`Body::quantified_site_rows`]; PA21 `higher-ranked-source/
-    /// shorthand-local`: `<T as A<'1>>::Out` is `1 = 1`, `1 = 2` in the
-    /// annotation pass, then `1 = 1`, `1 = 3` at the `let`).
+    /// it ([`Body::quantified_site_rows`];
+    /// `higher-ranked-source/shorthand-local`: `<T as A<'1>>::Out` is
+    /// `1 = 1`, `1 = 2` in the annotation pass, then `1 = 1`, `1 = 3`
+    /// at the `let`).
     pub(super) fn quantified_annotation_rows(&mut self, node: NodeId, ty: TyId) {
         if !self.cx.semantics
             || self.inf.probing()
@@ -1621,8 +1622,8 @@ impl Cx<'_> {
                 .to_vec()
         });
         // The user-trait bounds before each (its goal's place among the
-        // use's trait goals, PA21 `g3`: `for<'a> T: 'a, for<'b> T:
-        // A<'b>` proves the outlives bound first).
+        // use's trait goals, `g3`: `for<'a> T: 'a, for<'b> T: A<'b>`
+        // proves the outlives bound first).
         let mut traits = 0u32;
         if let Some(item) = item {
             let ast = &self.k.files[file as usize].ast;
@@ -1726,7 +1727,7 @@ impl Cx<'_> {
 impl super::body::Body<'_, '_> {
     /// Pushes the goals of function `def`'s quantified where-clauses that
     /// name no trait at its use `node` under arguments `targs`, after its
-    /// trait goals (PA21 `higher-ranked-source/copy-parameter`,
+    /// trait goals (`higher-ranked-source/copy-parameter`,
     /// `outlives-implies-static`).
     pub(super) fn push_quantified_extras(
         &mut self,
@@ -1784,15 +1785,15 @@ impl super::body::Body<'_, '_> {
 
     /// Selects a quantified extra goal over `subject`
     /// ([`super::solve::QUANTIFIED_GOAL`]): once its subject is known, a
-    /// proof under its binder at the use (its openings, nothing more for
-    /// a built-in bound; an outlives bound's subject outliving its
-    /// opened region as the proof's type debt). Pending while open.
-    /// A subject naming the binder interns opened by the proof's regions,
-    /// then with every region erased, its bound form waiting for its
-    /// item ([`Body::write_nodes`]; reference probes `/tmp/l132/D/q/q*.rs`:
-    /// `for<'a> (&'a u8, T): Copy` at `f((&v, 3u8))` interns `&'4 u8`,
-    /// `(&'4 u8, u8)`, `&'static u8`, `(&'static u8, u8)`, the proof's
-    /// type `(&'4 u8, u8)` for an outlives bound; `composite-copy`).
+    /// proof under its binder at the use (its openings, nothing more for a
+    /// built-in bound; an outlives bound's subject outliving its opened
+    /// region as the proof's type debt). Pending while open. A subject
+    /// naming the binder interns opened by the proof's regions, then with
+    /// every region erased, its bound form waiting for its item
+    /// ([`Body::write_nodes`]; `for<'a> (&'a u8, T): Copy` at `f((&v,
+    /// 3u8))` interns `&'4 u8`, `(&'4 u8, u8)`, `&'static u8`, `(&'static
+    /// u8, u8)`, the proof's type `(&'4 u8, u8)` for an outlives bound;
+    /// `composite-copy`).
     pub(super) fn quantified_extra_goal(
         &mut self,
         subject: T,
@@ -1961,8 +1962,8 @@ impl super::body::Body<'_, '_> {
     /// non-quantified assumptions' arguments when they fit, whether or
     /// not a goal is pending: `x.value(a)` for `T: Read<u8>` and `a:
     /// &&u8` derefs `a` to `&u8`. A bare variable target decides nothing
-    /// here: its mismatch is the call's own (PA19
-    /// `bound-argument-dot-priority`).
+    /// here: its mismatch is the call's own
+    /// (`bound-argument-dot-priority`).
     pub(super) fn early_pins(&mut self, target: T) {
         let super::infer::View::Reference(_, _, referent) = self.view(target) else {
             return;
@@ -1990,15 +1991,14 @@ impl super::body::Body<'_, '_> {
     /// Unifies the where-clause picks' trait arguments with their
     /// assumptions' types once a call's arguments are checked
     /// ([`Body::unify_pins`]), as the reference does before the next
-    /// expression (PA21 audit, reference and rustc probes `revA/p/v9`-
-    /// `v19`: `x.value(&a)` for `T: for<'a> Read<&'a u8>` and `let a =
-    /// 4;` makes `a` a `u8` before integer defaulting, `let v =
-    /// x.value(); *v` dereferences a known `&u8`, `x.value(&1u16)` fails
-    /// at the call and `let r = x.value(&a); let _c: u16 = a;` at `a`).
-    /// The semantic view's too, its deferred picks ([`Pending::lazy_pins`](
-    /// super::semantic::Pending)) last, the writeback rebinding them to
-    /// the pick's instance ([`Body::type_instances`]; reference probes
-    /// `/tmp/a21c/O-p/u/p6.rs`, `v/w3.rs`: `let v = t.value();` for `T:
+    /// expression (- `v19`: `x.value(&a)` for `T: for<'a> Read<&'a u8>` and
+    /// `let a = 4;` makes `a` a `u8` before integer defaulting, `let v =
+    /// x.value(); *v` dereferences a known `&u8`, `x.value(&1u16)` fails at
+    /// the call and `let r = x.value(&a); let _c: u16 = a;` at `a`). The
+    /// semantic view's too, its deferred picks
+    /// ([`Pending::lazy_pins`](super::semantic::Pending)) last, the
+    /// writeback rebinding them to the pick's instance
+    /// ([`Body::type_instances`]; `let v = t.value();` for `T:
     /// Read<&'static u8>` meets `v`'s `inference` region at its `let`).
     pub(super) fn call_pins(&mut self) -> super::TResult<()> {
         let mut pins = std::mem::take(&mut self.pinned);
@@ -2035,14 +2035,13 @@ impl super::body::Body<'_, '_> {
 
     /// The semantic view's instances of a deferred where-clause pick
     /// `node` whose quantified assumption names its own regions only
-    /// inside its type arguments ([`Pending::instance_pins`](super::
+    /// inside its type arguments ([`Pending::instance_pins`](super:
     /// semantic::Pending)): as the pick interns, an `inference` region
     /// per binder region, then again; the pick's trait arguments are the
     /// assumption under the first, interned before the pick's types
-    /// (reference probes `/tmp/l134/F5/n/n3.rs`: `x.value()` for `T:
-    /// for<'a> Read<&'a u8>` interns `&'3 u8` before `&'static T` and
-    /// `<T as Read<&'3 u8>>::value`; PA21 `nested-callable`: `fn(&'3
-    /// u8)`). Returns the instances.
+    /// (`x.value()` for `T: for<'a> Read<&'a u8>` interns `&'3 u8`
+    /// before `&'static T` and `<T as Read<&'3 u8>>::value`;
+    /// `nested-callable`: `fn(&'3 u8)`). Returns the instances.
     pub(super) fn type_instances(&mut self, node: u32) -> super::TResult<Option<Instances>> {
         let Some((targs, assume)) = self.sem.instance_pins.remove(&node) else {
             return Ok(None);
@@ -2071,8 +2070,8 @@ impl super::body::Body<'_, '_> {
     }
 
     /// The second instances of [`Body::type_instances`], interned after
-    /// the pick's types, each first region equal to its second
-    /// (`n3.rs`: `&'4 u8` after the receiver's borrow, `3 = 4`).
+    /// the pick's types, each first region equal to its second (`&'4
+    /// u8` after the receiver's borrow, `3 = 4`).
     pub(super) fn second_type_instances(
         &mut self,
         instances: Option<(Vec<Region>, Vec<Region>, u32)>,
@@ -2096,7 +2095,7 @@ impl super::body::Body<'_, '_> {
     /// `regions`, when a pick's) at method call `node` with its
     /// assumption once its receiver is met, a quantified one's as the
     /// body's typing ends ([`Body::note_quantified_hit`]; by value or
-    /// autoref, PA21 `l130/t18`, `t19`).
+    /// autoref).
     pub(super) fn pick_regions(
         &mut self,
         node: NodeId,
@@ -2119,7 +2118,7 @@ impl super::body::Body<'_, '_> {
     /// every goal in order, then again, each first equal to its second;
     /// after the lazily created universal aliases' equalities, each goal
     /// lifetime equals the assumption's (its binder's regions the first
-    /// instantiation) where they differ (PA21 `supertrait-bound`:
+    /// instantiation) where they differ (`supertrait-bound`:
     /// `need::<'static, T>()` under `T: for<'a> A<'a>` relates `1 = 2`,
     /// then `'static = 1`; two goals number `1, 2` then `3, 4`).
     pub(super) fn finish_hits(&mut self) {

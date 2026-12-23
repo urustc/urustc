@@ -1,5 +1,5 @@
-//! Or-pattern bindings in the body walk (PA15): one binding shares its
-//! local between the alternatives, whose types are equal.
+//! Or-pattern bindings in the body walk: one binding shares its local
+//! between the alternatives, whose types are equal.
 //!
 //! A by-value reference is copied into a region of its own in each
 //! alternative, at the binding. A by-reference capture after the first

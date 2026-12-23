@@ -1,4 +1,4 @@
-//! Canonical types (PA9): one interned record per structure.
+//! Canonical types: one interned record per structure.
 //!
 //! A [`TyId`] names one canonical type. Structures are hash-consed, so two
 //! spellings of one type share an ID and equality of canonical types is
@@ -87,7 +87,7 @@ pub fn float_ty(ty: FloatTy) -> TyId {
 }
 
 /// Whether a const parameter of type `ty` is a scalar: an integer,
-/// `bool` or `char` (not a PA25 aggregate).
+/// `bool` or `char` (not a constant evaluation aggregate).
 #[inline]
 pub fn is_scalar_param(ty: TyId) -> bool {
     ty == BOOL || ty == CHAR || as_int(ty).is_some()
@@ -137,19 +137,19 @@ pub(super) fn float_is_infinite(bits: u128, ty: FloatTy) -> bool {
     bits & exp_mask == exp_mask
 }
 
-/// Generic identities for type records (PA18): each parameter's owner
-/// and its index among the owner's generics (an aggregate's or impl's
-/// lifetimes first), and each generic aggregate's lifetime count and
-/// parameter terms, which its reserved identity prints.
+/// Generic identities for type records: each parameter's owner and its
+/// index among the owner's generics (an aggregate's or impl's lifetimes
+/// first), and each generic aggregate's lifetime count and parameter
+/// terms, which its reserved identity prints.
 #[derive(Clone, Default)]
 pub struct ParamNames {
     pub params: FxMap<u32, (u32, u32)>,
     pub adts: FxMap<u32, (u32, Vec<TyId>)>,
     /// A generic function's or constructor's own item type, which prints
-    /// without its identity arguments (PA19's semantic view).
+    /// without its identity arguments (the semantic view).
     pub fns: FxMap<u32, TyId>,
     /// Functions whose written signature names a projection: their item
-    /// type over it (the plain types view, PA43).
+    /// type over it (the plain types view).
     pub written_fns: FxMap<u32, TyId>,
     /// Each `async` body's future number ([`super::generated`]).
     pub futures: FxMap<u32, u32>,
@@ -201,7 +201,7 @@ pub struct Region(u32);
 impl Region {
     pub const STATIC: Region = Region(0);
     /// The region of a dot call's autoref outside the semantic view: no
-    /// recorded variable, but not `'static` (PA15 makes it fresh, so a
+    /// recorded variable, but not `'static` (makes it fresh, so a
     /// by-value `Self` that is the borrow does not demand `'static`).
     pub const AUTOREF: Region = Region(2 << 30 | 0x3fff_ffff);
 
@@ -292,9 +292,8 @@ pub enum TyKind {
         region: Region,
         referent: TyId,
     },
-    /// A function pointer or signature; `c_abi` is its calling
-    /// convention ([`Conv`]: Rust's, `extern "C"`, or C's with a variadic
-    /// tail, PA30).
+    /// A function pointer or signature; `c_abi` is its calling convention
+    /// ([`Conv`]: Rust's, `extern "C"`, or C's with a variadic tail).
     Function {
         binders: u16,
         is_unsafe: bool,
@@ -303,10 +302,10 @@ pub enum TyKind {
         result: TyId,
     },
     /// A function item; `args` are its early-bound lifetime arguments as
-    /// [`Region::raw`] words (PA15's region types; empty in the typer's)
-    /// and `targs` its type and const arguments in declaration order
-    /// (PA18): a function item's identity includes them even when its
-    /// signature erases them.
+    /// [`Region::raw`] words (the region types; empty in the typer's)
+    /// and `targs` its type and const arguments in declaration order: a
+    /// function item's identity includes them even when its signature
+    /// erases them.
     FnItem {
         def: u32,
         sig: TyId,
@@ -315,14 +314,14 @@ pub enum TyKind {
     },
     /// A nominal struct or enum, named by its definition, with its
     /// lifetime arguments as [`Region::raw`] words and its type and const
-    /// arguments (PA18). Its identity is reserved before its fields are
+    /// arguments. Its identity is reserved before its fields are
     /// elaborated ([`super::adt`]).
     Adt {
         def: u32,
         args: List,
         targs: List,
     },
-    /// A type parameter (PA18): its definition and its ordinal among its
+    /// A type parameter: its definition and its ordinal among its
     /// owner's type and const parameters.
     Param {
         def: u32,
@@ -346,12 +345,12 @@ pub enum TyKind {
         elem: TyId,
         len: TyId,
     },
-    /// An associated type projection `<Self as Trait<..>>::Item` (PA20):
-    /// the trait's associated type definition `def`, the trait
-    /// application's region arguments as [`Region::raw`] words and its
-    /// type and const arguments with `Self` first. A normalizable one is
-    /// replaced by its implementation's definition ([`super::Typed::normalize`]);
-    /// one over a parameter's assumption stays, equal only to itself.
+    /// An associated type projection `<Self as Trait<..>>::Item`: the trait's
+    /// associated type definition `def`, the trait application's region
+    /// arguments as [`Region::raw`] words and its type and const arguments
+    /// with `Self` first. A normalizable one is replaced by its
+    /// implementation's definition ([`super::Typed::normalize`]); one over a
+    /// parameter's assumption stays, equal only to itself.
     Projection {
         def: u32,
         /// The trait declaring `def`.
@@ -359,7 +358,7 @@ pub enum TyKind {
         args: List,
         targs: List,
     },
-    /// A return-position `impl Trait` (PA21's opaque type): opaque
+    /// A return-position `impl Trait` (the opaque type): opaque
     /// declaration `id` ([`super::Typed::opaques`]) applied to its
     /// captured lifetimes as [`Region::raw`] words and its captured type
     /// and const parameters' arguments. Its uses see only its declared
@@ -370,49 +369,49 @@ pub enum TyKind {
         args: List,
         targs: List,
     },
-    /// A closure's anonymous type (PA24): closure `id`
+    /// A closure's anonymous type: closure `id`
     /// ([`super::Typed::closures`]) applied to its enclosing generic
     /// context, as an opaque type is: `args` its captured lifetimes as
-    /// [`Region::raw`] words (PA15's region types; empty in the typer's)
+    /// [`Region::raw`] words (the region types; empty in the typer's)
     /// and `targs` the enclosing item's type and const arguments.
     Closure {
         id: u32,
         args: List,
         targs: List,
     },
-    /// A trait object `dyn for<..> Principal<..> + Autos + 'r` (PA23).
-    /// `shape` is its interned identity words ([`Types::dyn_shape`]): the
-    /// principal trait ([`crate::names::NONE`] for a marker-only object),
-    /// the binder's region count, the equated associated type
-    /// declarations and the auto traits, each sorted. `args` are the
-    /// principal's lifetime arguments as [`Region::raw`] words and `targs`
-    /// its type and const arguments without `Self`, then each equality's
-    /// value in `shape`'s order; both lie under the object's binder (one
-    /// level, as a function pointer's parts). `region` is the object
-    /// lifetime bound, outside the binder.
+    /// A trait object `dyn for<..> Principal<..> + Autos + 'r`. `shape` is
+    /// its interned identity words ([`Types::dyn_shape`]): the principal
+    /// trait ([`crate::names::NONE`] for a marker-only object), the
+    /// binder's region count, the equated associated type declarations and
+    /// the auto traits, each sorted. `args` are the principal's lifetime
+    /// arguments as [`Region::raw`] words and `targs` its type and const
+    /// arguments without `Self`, then each equality's value in `shape`'s
+    /// order; both lie under the object's binder (one level, as a function
+    /// pointer's parts). `region` is the object lifetime bound, outside
+    /// the binder.
     Dynamic {
         shape: List,
         args: List,
         targs: List,
         region: Region,
     },
-    /// An extern type `unsafe extern { type V; }` (PA32), named by its
+    /// An extern type `unsafe extern { type V; }`, named by its
     /// definition: unsized without metadata (pointers to it are thin),
     /// with no value size or alignment.
     Foreign {
         def: u32,
     },
-    /// A pattern type `base is pat` (PA31, `core::pat::pattern_type!`):
-    /// `base` restricted to the values pattern `pat` accepts
-    /// ([`PatternKind`]). It is a type of its own with its base's layout.
+    /// A pattern type `base is pat` (`core::pat::pattern_type!`): `base`
+    /// restricted to the values pattern `pat` accepts ([`PatternKind`]).
+    /// It is a type of its own with its base's layout.
     Pattern {
         base: TyId,
         pat: u32,
     },
 }
 
-/// [`TyKind::Pattern`]'s pattern `!null` (PA31: `NonNull`'s field). A
-/// range pattern (PA32) is its [`Types::range_pattern`] index, from 1.
+/// [`TyKind::Pattern`]'s pattern `!null` (`NonNull`'s field). A range
+/// pattern is its [`Types::range_pattern`] index, from 1.
 pub const NOT_NULL: u32 = 0;
 
 /// The identity words of a [`TyKind::Dynamic`] ([`Types::dyn_shape`]).
@@ -445,7 +444,7 @@ const WELL_FORMED: u8 = 2;
 /// A type's [`Types::has_params`] bit: it names a type or const
 /// parameter.
 const PARAMS: u8 = 4;
-/// A type's region bit: erasing its regions changes it (PA18), so
+/// A type's region bit: erasing its regions changes it, so
 /// [`Types::erase_regions`] stops at a type without one.
 const REGIONS: u8 = 8;
 /// A type's projection bit: it holds a [`TyKind::Projection`], which a
@@ -498,8 +497,8 @@ impl Mark {
     }
 }
 
-/// A closure's shape (PA24): what its anonymous type means, stated as
-/// its enclosing body's typing completes ([`super::closure`]).
+/// A closure's shape: what its anonymous type means, stated as its
+/// enclosing body's typing completes ([`super::closure`]).
 #[derive(Clone, Copy, Debug)]
 pub struct ClosureShape {
     /// Its signature, a function pointer type over the enclosing
@@ -522,13 +521,13 @@ pub struct ClosureShape {
     /// Whether its environment is `Copy` given Copy fields (no mutable
     /// borrow captured).
     pub copy_fields: bool,
-    /// The generated body it is (PA43): an async body, a `gen` block or
-    /// a `#[coroutine]` closure, which no call reaches.
+    /// The generated body it is: an async body, a `gen` block or a
+    /// `#[coroutine]` closure, which no call reaches.
     pub generated: Option<super::generated::Generated>,
     /// A `gen` block's or coroutine's yielded type over the enclosing
     /// generics ([`NONE`](crate::names::NONE) for an async body).
     pub yields: TyId,
-    /// The futures its calls give, an async closure's (PA44).
+    /// The futures its calls give, an async closure's.
     pub futures: Option<super::asyncclosure::Futures>,
     /// The async closure whose calls give it, a future
     /// ([`super::asyncclosure`]), or [`NONE`](crate::names::NONE).
@@ -540,7 +539,7 @@ pub struct ClosureShape {
 
 impl ClosureShape {
     /// Whether its values are `Copy` when its fields are: a stated
-    /// environment's, but a generated body's never (PA43).
+    /// environment's, but a generated body's never.
     pub fn copies(&self) -> bool {
         self.copy_fields && self.generated.is_none()
     }
@@ -572,10 +571,10 @@ pub struct Types {
     /// The bits of the const value terms, interned.
     values: Vec<[u32; 4]>,
     value_map: FxMap<u128, u32>,
-    /// The type parameters relaxed by `?Sized` (PA18).
+    /// The type parameters relaxed by `?Sized`.
     unsized_params: FxMap<u32, ()>,
     /// The type parameters a written `Sized` bound sizes again despite
-    /// their `?Sized` (`X: ?Sized + Sized`; PA23 diagnostics).
+    /// their `?Sized` (`X: ?Sized + Sized`; object typing diagnostics).
     resized_params: FxMap<u32, ()>,
     /// Whether the program names an object type ([`Types::dynamic`]).
     pub objects: bool,
@@ -585,27 +584,27 @@ pub struct Types {
     /// Per unsized aggregate definition whose last field is one of its
     /// type parameters (directly or as another such aggregate's), that
     /// parameter's position: an instance is sized when its argument there
-    /// is (PA18 `W<[u8; 2]>` of `struct W<T: ?Sized>(T)`).
+    /// is (`W<[u8; 2]>` of `struct W<T: ?Sized>(T)`).
     tail_params: FxMap<u32, u32>,
     /// Every other unsized aggregate definition's last field: the
     /// metadata of a pointer to one is that field's (`OsStr`'s bytes), or
-    /// none over an extern type (PA32).
+    /// none over an extern type.
     fixed_tails: FxMap<u32, TyId>,
     /// The least type [`Types::mark_unsized`] cleared since the last
     /// [`Types::refresh_sizes`]: the types interned after it may hold its
     /// stale sized bit ([`u32::MAX`]: none).
     stale_sizes: TyId,
-    /// Per generic associated type declaration (PA21's family), its own
+    /// Per generic associated type declaration (the family), its own
     /// lifetime and type/const parameter counts: a projection's argument
     /// lists end with them, after the trait application's.
     families: FxMap<u32, (u32, u32)>,
     /// The region arguments marking a declared function item type in the
-    /// semantic view (PA19), dropped by substitution; empty otherwise.
+    /// semantic view, dropped by substitution; empty otherwise.
     pub item_marker: List,
     /// An opaque declaration of a member's result: its owner's type and
     /// const parameter count and whether the owner is a trait (whose
     /// `Self` prints last). Its application prints its own parameters
-    /// first (PA21's view).
+    /// first (the view).
     pub opaque_order: FxMap<u32, (u32, bool)>,
     /// The least extent a rollback truncated the table to since
     /// [`Types::take_rolled`] last asked: the declaration proofs' auto
@@ -636,7 +635,7 @@ pub struct Types {
     earlier: Vec<(u32, TyId)>,
     /// The types of `earlier`.
     listed_earlier: FxMap<TyId, ()>,
-    /// Per closure id ([`TyKind::Closure`]), its shape (PA24).
+    /// Per closure id ([`TyKind::Closure`]), its shape.
     pub closures: Vec<ClosureShape>,
     /// A closure application's environment field types under other
     /// arguments than its identity, stated where it is substituted.
@@ -645,19 +644,19 @@ pub struct Types {
     /// before capture analysis stated its fields ([`Types::state_fields`]).
     early_envs: FxMap<u32, Vec<List>>,
     /// The types the plain types view lists: those interned before the
-    /// closures' call signatures, which serve only their bodies (PA40,
-    /// [`Types::unlist_rest`]).
+    /// closures' call signatures, which serve only their bodies
+    /// ([`Types::unlist_rest`]).
     listed: u32,
-    /// The aggregate const values (PA25 `adt_const_params`): each its
-    /// variant (`NONE` for a tuple or array) and its fields' value bits,
-    /// an aggregate field's being its index here. A value term of an
+    /// The aggregate const values (`adt_const_params`): each its variant
+    /// (`NONE` for a tuple or array) and its fields' value bits, an
+    /// aggregate field's being its index here. A value term of an
     /// aggregate type holds its index as its bits. Never rolled back: a
     /// memoized argument's term is interned again from its bits.
     aggregates: Vec<(u32, Box<[u128]>)>,
     aggregate_map: FxMap<(u32, Box<[u128]>), u32>,
-    /// The range patterns of [`TyKind::Pattern`] (PA32), each its
-    /// inclusive ranges' bounds in the base's bits; index 0 is
-    /// [`NOT_NULL`]. Never rolled back, as [`Types::aggregates`].
+    /// The range patterns of [`TyKind::Pattern`], each its inclusive
+    /// ranges' bounds in the base's bits; index 0 is [`NOT_NULL`].
+    /// Never rolled back, as [`Types::aggregates`].
     patterns: Vec<Box<[(u128, u128)]>>,
     pattern_map: FxMap<Box<[(u128, u128)]>, u32>,
 }
@@ -959,7 +958,7 @@ impl Types {
         }
         // Only the types interned since the mark are forgotten: the work
         // is proportional to them, not to every hidden or earlier-listed
-        // type (a proof key per goal hides one; PA41 audit).
+        // type (a proof key per goal hides one).
         if !self.hidden.is_empty() || !self.reveals.is_empty() {
             for (_, id) in self.reveals.drain(mark.reveals.min(self.reveals.len())..) {
                 self.hidden.insert(id, ());
@@ -1056,7 +1055,7 @@ impl Types {
 
     /// Clears the sized bit of concrete aggregate instance `ty` whose
     /// completed storage tail is unsized though its reserved identity
-    /// reads sized (a projected last field, PA22's
+    /// reads sized (a projected last field, unsizing's
     /// [`super::tails::settle_instance_sizes`]).
     pub fn clear_sized(&mut self, ty: TyId) {
         self.flags[ty as usize] &= !SIZED;
@@ -1074,7 +1073,7 @@ impl Types {
     }
 
     /// The value term of aggregate type `ty` with `variant` (`NONE` for a
-    /// tuple or array) and field value bits `fields` (PA25).
+    /// tuple or array) and field value bits `fields`.
     pub fn const_aggregate(&mut self, ty: TyId, variant: u32, fields: Box<[u128]>) -> TyId {
         let next = self.aggregates.len() as u32;
         let index = *self
@@ -1087,8 +1086,8 @@ impl Types {
         self.const_value(ty, u128::from(index))
     }
 
-    /// The [`TyKind::Pattern`] pattern of inclusive ranges `ranges` (PA32;
-    /// bounds in the base's bits, at most two ranges), interned.
+    /// The [`TyKind::Pattern`] pattern of inclusive ranges `ranges`
+    /// (bounds in the base's bits, at most two ranges), interned.
     pub fn range_pattern(&mut self, ranges: &[(u128, u128)]) -> u32 {
         if let Some(&pat) = self.pattern_map.get(ranges) {
             return pat;
@@ -1184,7 +1183,7 @@ impl Types {
 
     /// The binder levels a trait object's arguments sit under, by its
     /// shape words: a callable principal's signature is lowered at the
-    /// object's own level (no binder of its own, PA24's
+    /// object's own level (no binder of its own, closure typing's
     /// [`super::callobj`]), another object's arguments one level in. (An
     /// item lifetime in `&dyn Fn() -> &'c u8` is the body's `'c`:
     /// `quantified-dispatch/outer-wrong`.)
@@ -1214,8 +1213,8 @@ impl Types {
     }
 
     /// Whether object shapes `s` and `t` agree up to their binders' region
-    /// counts, which region erasure clears ([`Self::erased_shape`]; PA33
-    /// audit: a closure over `&dyn Fn(&str) -> usize` meets its erased
+    /// counts, which region erasure clears ([`Self::erased_shape`]: a
+    /// closure over `&dyn Fn(&str) -> usize` meets its erased
     /// `FnOnce<(&dyn Fn(&str) -> usize,)>` application).
     pub fn same_erased_shape(&self, s: List, t: List) -> bool {
         if s == t || self.keeps_binders() {
@@ -1354,7 +1353,7 @@ impl Types {
         }
     }
 
-    /// Whether the type holds an opaque type (PA21).
+    /// Whether the type holds an opaque type.
     pub fn has_opaques(&self, ty: TyId) -> bool {
         self.flags[ty as usize] & OPAQUES != 0
     }
@@ -1405,8 +1404,7 @@ impl Types {
 
     /// [`Self::map_opaques`] memoized per sub-term and remaining depth: a
     /// hidden type naming one opaque type twice (`(m(), m())`) reveals it
-    /// once, so the work is linear in the distinct sub-terms (thirteenth
-    /// audit).
+    /// once, so the work is linear in the distinct sub-terms.
     fn reveal_memo(
         &mut self,
         ty: TyId,
@@ -1531,7 +1529,7 @@ impl Types {
                 targs: list(self, targs, memo),
                 region,
             },
-            // A closure application states its revealed environment (PA24).
+            // A closure application states its revealed environment.
             TyKind::Closure { id, args, targs } => {
                 let targs = list(self, targs, memo);
                 let fields = self.closure_fields(id, targs);
@@ -1547,8 +1545,8 @@ impl Types {
     }
 
     /// Whether the type holds a closure whose environment capture
-    /// analysis has not stated yet (PA24): its Copy, Clone and auto
-    /// traits are not known.
+    /// analysis has not stated yet: its Copy, Clone and auto traits are
+    /// not known.
     pub fn unstated_closure(&self, ty: TyId) -> bool {
         let mut stack = vec![ty];
         let mut seen: FxMap<TyId, ()> = FxMap::default();
@@ -1588,10 +1586,9 @@ impl Types {
     }
 
     /// Whether the type names a projection outside function pointers,
-    /// reading an aggregate's arguments whole (PA20's semantic view
-    /// retains a source type's normal form when it names one or differs:
-    /// `(fn(<T as A>::Out), T)` is not retained, `W<fn(<T as
-    /// A>::Out)>` is).
+    /// reading an aggregate's arguments whole (the semantic view retains
+    /// a source type's normal form when it names one or differs: `(fn(<T
+    /// as A>::Out), T)` is not retained, `W<fn(<T as A>::Out)>` is).
     pub fn projected_outside_pointers(&self, ty: TyId) -> bool {
         let mut stack = vec![ty];
         let mut seen: FxMap<TyId, ()> = FxMap::default();
@@ -1620,8 +1617,8 @@ impl Types {
     /// parameter, or has a `Self` of a known head that impls select)
     /// and sits under tuples, arrays, slices, pointers, references,
     /// function pointers or nominal arguments: normalizing it changes
-    /// those projections only (PA32: a callable bound's inputs `(B, <IR
-    /// as It>::Item)` in an impl's member; `(Acc, <IntoIter<T, N> as
+    /// those projections only (a callable bound's inputs `(B, <IR as
+    /// It>::Item)` in an impl's member; `(Acc, <IntoIter<T, N> as
     /// Iterator>::Item)` in a `DoubleEndedIterator` impl's).
     pub fn closed_projections(&self, ty: TyId) -> bool {
         let mut stack = vec![ty];
@@ -1819,16 +1816,16 @@ impl Types {
             TyKind::FnItem { targs, .. } => {
                 return SIZED | WELL_FORMED | list_params(targs);
             }
-            // An associated type is implicitly `Sized` (PA20's profile
-            // declares no relaxed associated types).
-            // An opaque type is `Sized` too (no `?Sized` bound applies).
+            // An associated type is implicitly `Sized` (the profile
+            // declares no relaxed associated types). An opaque type is
+            // `Sized` too (no `?Sized` bound applies).
             TyKind::Projection { targs, .. }
             | TyKind::Opaque { targs, .. }
             | TyKind::Closure { targs, .. } => {
                 let formed = self.list(targs).iter().all(|&t| formed(t));
                 return SIZED | if formed { WELL_FORMED } else { 0 } | list_params(targs);
             }
-            // A trait object is unsized (PA23).
+            // A trait object is unsized.
             TyKind::Dynamic { targs, .. } => {
                 let formed = self.list(targs).iter().all(|&t| formed(t));
                 return if formed { WELL_FORMED } else { 0 } | list_params(targs);
@@ -1848,7 +1845,7 @@ impl Types {
                 return SIZED | formed | PARAMS;
             }
             TyKind::Never | TyKind::Adt { .. } => (true, true),
-            // An extern type is unsized (PA32).
+            // An extern type is unsized.
             TyKind::Foreign { .. } => (false, true),
             TyKind::Prim(index) => (prim(u32::from(index)) != STR, true),
             TyKind::Slice(elem) => (false, element(elem)),
@@ -1872,7 +1869,7 @@ impl Types {
                 true,
                 self.list(params).iter().all(|&p| formed(p)) && formed(result),
             ),
-            // A pattern type is its base's values (PA31).
+            // A pattern type is its base's values.
             TyKind::Pattern { base, .. } => (sized(base), formed(base)),
         };
         let mut flags = match kind {
@@ -1945,8 +1942,8 @@ impl Types {
     }
 
     /// The tuple of `items` as a key: an existing one is not revealed
-    /// ([`Types::hide`]) and a new one is hidden (PA41: a proof's key,
-    /// which the plain types view never lists).
+    /// ([`Types::hide`]) and a new one is hidden (a proof's key, which
+    /// the plain types view never lists).
     pub fn key_tuple(&mut self, items: &[TyId]) -> TyId {
         let kind = TyKind::Tuple(self.intern_list(items));
         if let Some(id) = self.find(kind) {
@@ -2023,10 +2020,10 @@ impl Types {
 
     /// Derives again the sized and well-formed bits of the types interned
     /// after an aggregate [`Types::mark_unsized`] cleared once every field
-    /// is elaborated (PA22: `fn f(_: [S; 1])` interned `[S; 1]` before
-    /// `struct S { tail: str }` was known unsized). Children precede their
-    /// types, so one pass in table order suffices; reserved aggregate
-    /// identities and parameters keep the bits they were given.
+    /// is elaborated (`fn f(_: [S; 1])` interned `[S; 1]` before `struct S
+    /// { tail: str }` was known unsized). Children precede their types, so
+    /// one pass in table order suffices; reserved aggregate identities and
+    /// parameters keep the bits they were given.
     pub fn refresh_sizes(&mut self) {
         let from = std::mem::replace(&mut self.stale_sizes, TyId::MAX);
         if from == TyId::MAX {
@@ -2174,8 +2171,8 @@ impl Types {
     }
 
     /// [`Types::subst`] interning each list's items first first: the
-    /// reference instantiates a use's predicates in order (PA21
-    /// `callable-tuple-siblings`: `(for<'a> fn(&'a u8) -> <u8 as
+    /// reference instantiates a use's predicates in order
+    /// (`callable-tuple-siblings`: `(for<'a> fn(&'a u8) -> <u8 as
     /// A<'a>>::Out, for<'b> fn(&'b u16) -> ..)` at `f::<u8>`).
     #[inline]
     pub fn subst_in_order(&mut self, ty: TyId, s: Subst<'_>) -> TyId {
@@ -2209,9 +2206,8 @@ impl Types {
     /// (`bound(0, i)` at its root) replaced by `args[i]` and the regions
     /// of binders outside it moved out of it, in one pass: only the opened
     /// parts are interned ([`Types::subst_below`] then [`Types::unshift`]
-    /// interns the substituted part first; PA20 eleventh audit: a fn
-    /// pointer's input `&'x <T as A<'a>>::Out` opens to `&'4 <T as
-    /// A<'a>>::Out`, `review121/open_*`).
+    /// interns the substituted part first: a fn pointer's input `&'x <T as
+    /// A<'a>>::Out` opens to `&'4 <T as A<'a>>::Out`).
     #[inline]
     pub fn open_binder(&mut self, ty: TyId, args: &[Region]) -> TyId {
         if !self.has_regions(ty) {
@@ -2284,9 +2280,9 @@ impl Types {
             return list;
         }
         // Last item first, as the reference interns a substituted list
-        // (PA21 `method-distinct`: `(<u8 as Q>::Out<u8>, <u8 as
-        // Q>::Out<u16>)` interns `Out<u16>` first; probes `/tmp/l130/E/
-        // probes/u*.rs`: tuples and fn-pointer inputs alike).
+        // (`method-distinct`: `(<u8 as Q>::Out<u8>, <u8 as
+        // Q>::Out<u16>)` interns `Out<u16>` first; tuples and
+        // fn-pointer inputs alike).
         let mut items = Items::of(self.list(list));
         let len = items.as_slice().len();
         let mut changed = false;
@@ -2391,7 +2387,7 @@ impl Types {
             },
             // A declared item without type arguments that the
             // substitution leaves is still itself (the reference's use of
-            // `fn yes(_: &u8) -> bool` under `opaque<'1, yes>`, PA21
+            // `fn yes(_: &u8) -> bool` under `opaque<'1, yes>`,
             // `callable-bound-item`).
             TyKind::FnItem {
                 sig, args, targs, ..
@@ -2720,24 +2716,24 @@ impl Types {
     }
 
     /// `ty` with each region variable `from[i]` replaced by `to[i]` (the
-    /// semantic view's universal aliases and their lifetimes, PA20).
+    /// semantic view's universal aliases and their lifetimes).
     pub fn map_vars(&mut self, ty: TyId, from: &[Region], to: &[Region]) -> TyId {
         self.map_vars_at::<false>(ty, from, to, 0)
     }
 
     /// [`Types::map_vars`] of `ty`'s free regions only: under a function
     /// binder a region that binder binds stays, an outer one is matched
-    /// as its binder sees it (PA21 `forwarding/method-nested`: `'a` to
-    /// `'1` in `for<'b> fn(&'b u8, &'a u8)` keeps `'b`, which is
-    /// `bound(0, 0)` there as `'a` is outside).
+    /// as its binder sees it (`forwarding/method-nested`: `'a` to `'1`
+    /// in `for<'b> fn(&'b u8, &'a u8)` keeps `'b`, which is `bound(0,
+    /// 0)` there as `'a` is outside).
     pub fn map_free(&mut self, ty: TyId, from: &[Region], to: &[Region]) -> TyId {
         self.map_vars_at::<true>(ty, from, to, 0)
     }
 
     /// [`Types::map_vars`] of a part `depth` function binders below the
-    /// replacements' binder: a bound replacement moves under them (PA21
-    /// `callable-result-introduces-binder`: `'4` back to `'a` in `for<'b>
-    /// fn(&'b u8) -> (&'4 u8, &'b u8)` is `^1:0`).
+    /// replacements' binder: a bound replacement moves under them
+    /// (`callable-result-introduces-binder`: `'4` back to `'a` in
+    /// `for<'b> fn(&'b u8) -> (&'4 u8, &'b u8)` is `^1:0`).
     fn map_vars_at<const FREE: bool>(
         &mut self,
         ty: TyId,
@@ -3024,9 +3020,9 @@ impl Types {
     }
 
     /// The items of `list` under [`Types::static_regions`], the last one
-    /// first (the reference folds a list from its end: PA21
-    /// `callable-tuple-siblings`; probes `/tmp/l130/C/probes/t2.rs`,
-    /// `t3.rs`: tuples, fn pointer inputs and aggregate arguments).
+    /// first (the reference folds a list from its end:
+    /// `callable-tuple-siblings`; tuples, fn pointer inputs and
+    /// aggregate arguments).
     fn static_items(&mut self, list: List) -> Vec<TyId> {
         let items: Vec<TyId> = self.list(list).to_vec();
         let mut items: Vec<TyId> = items
@@ -3051,7 +3047,7 @@ impl Types {
     }
 
     /// Whether a pointer to `ty` is thin: `ty` is sized, an extern type
-    /// (PA32: no metadata) or ends in one.
+    /// (no metadata) or ends in one.
     pub fn is_thin(&self, mut ty: TyId) -> bool {
         loop {
             if self.is_sized(ty) {
@@ -3104,7 +3100,7 @@ impl Types {
                 },
                 TyKind::Pattern { base, .. } => ty = base,
                 // An aggregate whose tail is a parameter: its argument
-                // there (PA32 `MaybeDangling<P>` under `where P: Sized`).
+                // there (`MaybeDangling<P>` under `where P: Sized`).
                 TyKind::Adt { def, targs, .. } => match self
                     .tail_params
                     .get(&def)
@@ -3251,8 +3247,8 @@ impl Types {
         }
     }
 
-    /// The argument items `ty`'s row prints (PA25
-    /// [`crate::constants::argids`]): an aggregate's (a reserved
+    /// The argument items `ty`'s row prints
+    /// ([`crate::constants::argids`]): an aggregate's (a reserved
     /// identity's own parameters) and a projection's trait arguments
     /// after `Self`; `None` for other types.
     pub fn row_arguments(&self, ty: TyId, names: &ParamNames) -> Option<(Vec<Region>, Vec<TyId>)> {
@@ -3400,7 +3396,7 @@ impl Types {
                 }
             }
             // The reference's form: `Self`, then the trait's other
-            // arguments, then the (PA21) family's own arguments.
+            // arguments, then the family's own arguments.
             TyKind::Projection {
                 def,
                 owner,
@@ -3430,7 +3426,7 @@ impl Types {
             }
             // A closure's record names its signature and environment
             // (the tuple of its captures' fields) over the enclosing
-            // generics (PA40 `ffi-unwind/boundary`).
+            // generics (`ffi-unwind/boundary`).
             TyKind::Closure {
                 id: closure, targs, ..
             } => {
@@ -3453,7 +3449,8 @@ impl Types {
                 self.write_mixed(&[], self.list(targs), names, out);
                 out.push(']');
             }
-            // PA21's form: the captured lifetimes, then the types.
+            // Bound checking's form: the captured lifetimes, then the
+            // types.
             TyKind::Opaque { id, args, targs } => {
                 let _ = write!(out, "opaque id={id} arguments=[");
                 let regions: Vec<Region> = self
@@ -3499,7 +3496,7 @@ impl Types {
                 region,
             } => {
                 let shape = self.dyn_shape(shape);
-                // The principal's own arguments, regions and types (PA41's
+                // The principal's own arguments, regions and types (the
                 // view: the arguments before the bindings' values).
                 let types = self.list(targs).len();
                 let own = self.list(args).len() + types - shape.assoc.len().min(types);

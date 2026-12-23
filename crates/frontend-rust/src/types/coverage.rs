@@ -1,4 +1,4 @@
-//! Pattern coverage (PA13): exhaustiveness, whole-arm usefulness and the
+//! Pattern coverage: exhaustiveness, whole-arm usefulness and the
 //! refutability of bindings, once every body is typed and the layouts
 //! are known.
 //!
@@ -482,7 +482,7 @@ impl<'a> Graph<'a> {
     }
 
     /// The rank past the variants of another crate's `#[non_exhaustive]`
-    /// enum (PA28's atomic `Ordering`, a source graph's), which stands for
+    /// enum (the atomic `Ordering`, a source graph's), which stands for
     /// the variants that crate may add: only a wildcard covers it, and its
     /// witness is `_`.
     fn hidden_rank(&self, ty: TyId) -> Option<u128> {
@@ -649,8 +649,8 @@ impl<'a> Graph<'a> {
             (FieldSel::Tuple(at), TyKind::Tuple(list)) => {
                 (Step::Field(at), types.list(list)[at as usize])
             }
-            // A generic aggregate's field has its instance type (PA18);
-            // an aggregate over parameters has no instance record, and its
+            // A generic aggregate's field has its instance type; an
+            // aggregate over parameters has no instance record, and its
             // field pattern's input is the substituted field type.
             (FieldSel::Nominal(field), _) => {
                 let template = self.t.adts.fields[field as usize].ty;
@@ -1308,8 +1308,7 @@ pub fn variant_text(k: &Crate, t: &Typed, v: u32) -> String {
         _ => "",
     };
     // A library variant has no syntax: the reference names its enum
-    // alone (PA28 probes: `{ $ = Option, $.0 = false }`, `{ $ = Ordering
-    // }`).
+    // alone (probes: `{ $ = Option, $.0 = false }`, `{ $ = Ordering }`).
     if a.file == NONE {
         return enum_name.to_owned();
     }
@@ -1499,8 +1498,7 @@ pub fn check_crate(k: &Crate, typed: &mut Typed) -> TResult<()> {
 /// `references/root-enum-field`), or an overloaded one. An overloaded
 /// index is `*Index::index(&base, i)` and an overloaded field step
 /// `(*Deref::deref(&base)).f`, so their `Method` and `DerefStep` facts
-/// dereference too (rustc's `is_known_valid_scrutinee`;
-/// `student.tests/pa13/overloaded-index-validity.rs`).
+/// dereference too (rustc's `is_known_valid_scrutinee`).
 fn deref_place(k: &Crate, t: &Typed, file: u32, mut node: NodeId) -> bool {
     let ast = &k.files[file as usize].ast;
     loop {
@@ -1817,7 +1815,7 @@ fn check_binding(
     if let Some(w) = w {
         let text = g.render(&w);
         // Parentheses are no pattern of their own (rustc's HIR drops
-        // them; PA28 `atomic-methods/known-only-let`).
+        // them; `atomic-methods/known-only-let`).
         let ast = &k.files[file as usize].ast;
         let mut at = NodeId::from_index(node);
         while let Kind::Group(inner) = ast.node(at).kind {

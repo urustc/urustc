@@ -1,4 +1,4 @@
-//! Constructor procedures (PA12): a tuple struct's or tuple variant's
+//! Constructor procedures: a tuple struct's or tuple variant's
 //! constructor is the procedure `rg.<ctor>` when a call or a function
 //! pointer demands it. Its parameters enter slots, each is read in order
 //! (an aggregate field by snapshot), and the value is constructed in a
@@ -29,8 +29,8 @@ impl Lower<'_> {
         self.constructor_of(def, variant)
     }
 
-    /// Lowers instance `i`, a generic constructor's, as its procedure
-    /// (PA18): the variant of its result type's instance record.
+    /// Lowers instance `i`, a generic constructor's, as its procedure:
+    /// the variant of its result type's instance record.
     pub(super) fn constructor_instance(&mut self, i: u32) -> LResult<()> {
         let instance = self.mono.instances[i as usize];
         let types = &self.typed.types;
@@ -42,8 +42,7 @@ impl Lower<'_> {
         };
         let adts = &self.typed.adts;
         // A bodiless instance that is no constructor (a declared
-        // intrinsic without a runtime kernel, PA31) is outside the
-        // profile.
+        // intrinsic without a runtime kernel) is outside the profile.
         let Some(&of) = adts.variant_of.get(&instance.def) else {
             return Err(super::LowerError::new(0, 0, UNSUPPORTED));
         };

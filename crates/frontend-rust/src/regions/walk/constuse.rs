@@ -1,15 +1,15 @@
-//! Associated constant uses (PA20): what a use of a generic associated
+//! Associated constant uses: what a use of a generic associated
 //! constant requires of the body's regions.
 //!
 //! A constant's value carries no signature to relate, but its use is
 //! still an instance of its item (rustc's `instantiate_value_path`): its
-//! lifetimes are fresh, its type arguments PA9's with fresh regions, its
-//! user `Self` type and written trait arguments relate to them at the
-//! path ([`Walk::user_types`]), or at the block of the body whose own
-//! value it is ([`Walk::const_site`]), its impl header is well formed at
-//! the path, and its outlives predicates and trait selections
+//! lifetimes are fresh, its type arguments type checking's with fresh
+//! regions, its user `Self` type and written trait arguments relate to
+//! them at the path ([`Walk::user_types`]), or at the block of the body
+//! whose own value it is ([`Walk::const_site`]), its impl header is well
+//! formed at the path, and its outlives predicates and trait selections
 //! ([`Walk::use_needs`]) hold at the body block (the reference blames a
-//! constant's unpaid lifetime bound there, PA20
+//! constant's unpaid lifetime bound there,
 //! `constants/pattern/lowir/lifetime-bound-debt`). A pattern constant is
 //! the same use, reached through the selected pattern its expansion keeps
 //! the use's node in.
@@ -57,8 +57,8 @@ impl Walk<'_, '_> {
         let mut pairs = Vec::new();
         // A type's outlives predicate is required at the path (the
         // reference's `type-outlives` source, as a function item's;
-        // PA25 `rigid-pattern-context/unpaid-outlives`), a lifetime's at
-        // the body block.
+        // `rigid-pattern-context/unpaid-outlives`), a lifetime's at the
+        // body block.
         for at in preds.0..preds.1 {
             let site = match self.rx.decls.preds[at as usize].subject {
                 Ok(_) => root,
@@ -74,7 +74,7 @@ impl Walk<'_, '_> {
         self.use_needs(node, &full, targs);
         let end = self.rx.g.edges.len() as u32;
         // A trait constant's selected impl header is the use's own
-        // requirement (PA20 `trait-lifetime-debt`); an inherent one's
+        // requirement (`trait-lifetime-debt`); an inherent one's
         // where-clauses are its initializer's premises.
         let inherent = !typed.traits.member_of.contains_key(&def);
         if end > edges && inherent {
@@ -176,8 +176,9 @@ impl Walk<'_, '_> {
         })
     }
 
-    /// `ty`, PA9's type of the constant use at `node`, with the body's
-    /// lifetimes named by their aliases where it is the body's value.
+    /// `ty`, type checking's type of the constant use at `node`, with
+    /// the body's lifetimes named by their aliases where it is the
+    /// body's value.
     pub(super) fn aliased_type(&mut self, node: NodeId, ty: RTy) -> RTy {
         match self.const_site(node) == self.root {
             true => self.alias_universals(ty),
@@ -187,14 +188,13 @@ impl Walk<'_, '_> {
 
     /// The type of the use at `node` of associated constant `def` whose
     /// type names its lifetimes or type parameters: its declared type under
-    /// the use's regions for them and the use's type arguments. rustc
-    /// types the path by the impl's `Self` under fresh regions, which the
-    /// written prefix constrains (`OptIdx::NONE` of `impl<'id>
-    /// OptIdx<'id>` is an `OptIdx<'?0>` in any body); PA9's type keeps
-    /// the impl's lifetimes, which are not the body's of their index, and
-    /// the regions of an inferred argument are any value's. A type
-    /// that names projections is the one normalized at the use
-    /// ([`Walk::use_sig`]).
+    /// the use's regions for them and the use's type arguments. rustc types
+    /// the path by the impl's `Self` under fresh regions, which the written
+    /// prefix constrains (`OptIdx::NONE` of `impl<'id> OptIdx<'id>` is an
+    /// `OptIdx<'?0>` in any body); type checking's type keeps the impl's
+    /// lifetimes, which are not the body's of their index, and the regions
+    /// of an inferred argument are any value's. A type that names
+    /// projections is the one normalized at the use ([`Walk::use_sig`]).
     pub(super) fn own_const_type(&mut self, node: NodeId, def: u32) -> Option<RTy> {
         let typed = self.rx.typed;
         if !typed.inherent_headers.contains_key(&def) && !typed.traits.member_of.contains_key(&def)
@@ -218,7 +218,8 @@ impl Walk<'_, '_> {
             {
                 return Some(self.aliased_type(node, result));
             }
-            // Normalized by arguments that take no slots: PA9's type.
+            // Normalized by arguments that take no slots: type
+            // checking's type.
             let ty = self.node_type(node);
             if !self.rx.rt.t.has_projections(ty) {
                 return Some(self.aliased_type(node, ty));

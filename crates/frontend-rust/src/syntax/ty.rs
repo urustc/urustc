@@ -11,8 +11,8 @@ use crate::lexer::{Keyword, Punct, TokenKind};
 
 impl Parser<'_> {
     /// Whether identifier `tok` is edition 2015's contextual `dyn` that
-    /// starts a trait object type (PA41): a bound's start follows that
-    /// does not continue a path (rustc's `is_explicit_dyn_type`:
+    /// starts a trait object type: a bound's start follows that does
+    /// not continue a path (rustc's `is_explicit_dyn_type`:
     /// `dyn::Value` is a path, `dyn Trait` a type).
     fn dyn_2015(&mut self, tok: &Tok) -> PResult<bool> {
         if !self.cursor.idents_2015()
@@ -186,7 +186,7 @@ impl Parser<'_> {
             (self.node(lo, Kind::NeverType), false)
         } else if tok.is_kw(Keyword::For) {
             // A binder starts a function pointer type, or else a bare
-            // higher-ranked trait object (rustc's `parse_ty_common`, PA41:
+            // higher-ranked trait object (rustc's `parse_ty_common`:
             // `for<'a> Fn(&'a u8)`).
             let binders = self.binder()?;
             let next = self.tok()?;
@@ -227,7 +227,7 @@ impl Parser<'_> {
                 };
                 if allow_plus && style != PathStyle::Cast && self.at(Punct::Plus)? {
                     // `PATH + BOUNDS` is a bare trait object (rustc's
-                    // `parse_remaining_bounds_path`, PA41).
+                    // `parse_remaining_bounds_path`).
                     let first = self.path_bound(lo, path);
                     (self.bare_object(lo, first, true)?, false)
                 } else {
@@ -241,8 +241,8 @@ impl Parser<'_> {
         Ok(ty)
     }
 
-    /// A trait object written without `dyn` whose first bound is `first`
-    /// (PA41), which [`super::Ast::bare_objects`] records.
+    /// A trait object written without `dyn` whose first bound is
+    /// `first`, which [`super::Ast::bare_objects`] records.
     fn bare_object(&mut self, lo: u32, first: NodeId, allow_plus: bool) -> PResult<NodeId> {
         let bounds = self.remaining_bounds(first, allow_plus)?;
         let ty = self.node(
@@ -260,10 +260,10 @@ impl Parser<'_> {
         self.node(lo, Kind::Type { flavor, children })
     }
 
-    /// A builtin `pattern_type!`'s input (PA31, rustc's
+    /// A builtin `pattern_type!`'s input (rustc's
     /// `pattern_type::parse_pat_ty`): `TYPE is !null`, a
-    /// [`TyFlavor::NotNull`] type node over the base, or `TYPE is RANGES`
-    /// (PA32), a [`TyFlavor::PatRange`] node over the base and the range
+    /// [`TyFlavor::NotNull`] type node over the base, or `TYPE is
+    /// RANGES`, a [`TyFlavor::PatRange`] node over the base and the range
     /// pattern. The reference takes a range or exactly two range
     /// alternatives (a leading `|` makes an alternative of one): another
     /// count is reported at the pattern, then another alternative at

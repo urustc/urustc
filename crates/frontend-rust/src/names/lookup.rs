@@ -52,7 +52,7 @@ impl Crate {
     /// Whether the extern prelude applies in a module: no
     /// `no_implicit_prelude` on it or an ancestor. A `no_core` crate keeps
     /// its `--extern` crates (rustc's extern prelude; the reference's
-    /// source clients, PA31 `derived-sizing`).
+    /// source clients, `derived-sizing`).
     #[inline]
     pub fn extern_prelude_enabled(&self, module: u32) -> bool {
         module == NONE || !self.modules[module as usize].no_implicit_prelude
@@ -107,10 +107,10 @@ impl Crate {
 
     /// What the first segment `name` of a crate-relative path in `module`
     /// of unit `unit` names when its crate root has no such member
-    /// (edition 2015's import paths and `::name`, PA41). A 2015 macro's
-    /// path in a crate of edition 2018 or later also sees its extern
-    /// prelude (rustc's `ModuleAndExternPrelude`). In a 2015 crate it is
-    /// the crate rustc injects as a root member (`extern crate std;`, or
+    /// (edition 2015's import paths and `::name`). A 2015 macro's path in
+    /// a crate of edition 2018 or later also sees its extern prelude
+    /// (rustc's `ModuleAndExternPrelude`). In a 2015 crate it is the
+    /// crate rustc injects as a root member (`extern crate std;`, or
     /// `core` under `no_std`): a single crate's library, which a whole
     /// graph's crates and source clients declare as text instead.
     pub fn root_fallback(&mut self, module: u32, unit: u32, name: NameId) -> Option<Binding> {
@@ -139,7 +139,7 @@ impl Crate {
     }
 
     /// The root module of the procedural macro crate that is the extern
-    /// crate `name` of `module`'s crate (PA38).
+    /// crate `name` of `module`'s crate.
     pub fn procedural_root(&self, module: u32, name: NameId) -> Option<u32> {
         if self.procedural_externs.is_empty() {
             return None;
@@ -164,7 +164,7 @@ impl Crate {
         {
             return Some(binding);
         }
-        // A procedural macro crate (PA38).
+        // A procedural macro crate.
         if let Some(root) = self.procedural_root(module, name) {
             return Some(Binding {
                 scope: self.ensure_extern_prelude_of(module),
@@ -215,7 +215,7 @@ impl Crate {
         Some(binding)
     }
 
-    /// The language struct a language-item path head names (PA32's
+    /// The language struct a language-item path head names (core's
     /// `$format_argument`, rustc's `expr_lang_item_type_relative`): the
     /// crate's own `#[lang]` struct, else its source core's.
     pub fn lang_struct(&self, name: &str) -> Option<u32> {
@@ -225,7 +225,7 @@ impl Crate {
             .or_else(|| self.imported.source_role(crate::metadata::LANG_ROLE, name))
     }
 
-    /// alloc's `Box` (`#[lang = "owned_box"]`, PA33), or [`NONE`]: its
+    /// alloc's `Box` (`#[lang = "owned_box"]`), or [`NONE`]: its
     /// dereference is a builtin place, not `Deref::deref`.
     pub fn owned_box_def(&self) -> u32 {
         self.owned_box
@@ -246,8 +246,8 @@ impl Crate {
     }
 
     /// The binding a def-site name of the expansion with `context` has in
-    /// `scope` (PA38): an item or import that expansion named at its
-    /// definition site.
+    /// `scope`: an item or import that expansion named at its definition
+    /// site.
     pub fn def_site_binding(
         &self,
         scope: u32,
@@ -263,7 +263,7 @@ impl Crate {
     }
 
     /// Binds `binding` among the def-site names of the expansion with
-    /// `context` (PA38, [`Crate::def_site_items`]), replacing an earlier
+    /// `context` ([`Crate::def_site_items`]), replacing an earlier
     /// binding of the key.
     pub fn bind_def_site(&mut self, context: u32, binding: Binding) {
         let key = (
@@ -278,8 +278,8 @@ impl Crate {
         }
     }
 
-    /// The def-site bindings of `scope` (PA38), in binding order, with
-    /// their expansion contexts.
+    /// The def-site bindings of `scope`, in binding order, with their
+    /// expansion contexts.
     pub fn def_site_bindings_of(&self, scope: u32) -> Vec<(Binding, u32)> {
         let keys = self
             .def_site_scopes
@@ -293,7 +293,7 @@ impl Crate {
     /// Whether member definition `def`, which a procedural macro named
     /// with a def-site span, is hidden from a use at a def-site span of
     /// the expansion with `context` ([`NONE`]: any other span), as rustc's
-    /// hygienic member matching hides it (PA38).
+    /// hygienic member matching hides it.
     pub fn hides_member(&self, def: u32, context: u32) -> bool {
         !self.def_site_members.is_empty()
             && self
@@ -303,8 +303,8 @@ impl Crate {
     }
 
     /// What a def-site path head of procedural crate `krate` finds past
-    /// its expansion's own def-site names (PA38): the macro crate's root,
-    /// then the preludes of the crate it expands in, seen from `scope`.
+    /// its expansion's own def-site names: the macro crate's root, then
+    /// the preludes of the crate it expands in, seen from `scope`.
     pub fn def_site_root_lookup(
         &mut self,
         krate: u32,
@@ -325,7 +325,7 @@ impl Crate {
 
     /// Where a def-site `crate`, `self` or `super` (`text`) of the
     /// expansion with `context` of procedural crate `krate` starts in
-    /// `module` (PA38). `crate` is the macro crate's root, as in rustc's
+    /// `module`. `crate` is the macro crate's root, as in rustc's
     /// `resolve_crate_root`. `self` is the nearest module the expansion
     /// named at its definition site, else the macro crate's root
     /// (`resolve_self`); `super` is the same search from that module's
@@ -365,7 +365,7 @@ impl Crate {
     }
 
     /// What `--extern` left the name of the path at `offset` of unit `file`
-    /// with, when it is no one crate's (PA46).
+    /// with, when it is no one crate's.
     pub fn unusable_at(&self, file: u32, offset: u32) -> Option<&str> {
         let text = self.files[file as usize].text.get(offset as usize..)?;
         let text = text.strip_prefix("::").unwrap_or(text).trim_start();
@@ -427,9 +427,9 @@ impl Crate {
                 (d.members != NONE).then_some(d.members)
             }
             DefKind::BuiltinTrait if self.has_trait_members(def) => Some(d.members),
-            // `ManuallyDrop::new`, its constructor (PA26).
+            // `ManuallyDrop::new`, its constructor.
             DefKind::Struct if def == self.library.manually_drop => Some(d.members),
-            // `AtomicU32::new` and its methods (PA28).
+            // `AtomicU32::new` and its methods.
             DefKind::Struct if def == self.library.atomic_u32 => Some(d.members),
             _ => None,
         }
@@ -475,10 +475,10 @@ impl Crate {
     }
 
     /// The `Self` a value path `Self` names from `scope`: the innermost
-    /// impl's or trait's, across item boundaries (PA19's typer rejects a
+    /// impl's or trait's, across item boundaries (the typer rejects a
     /// trait's), and whether a nested item reaches it from a generic
-    /// owner (rustc's E0401: it cannot capture the owner's parameters;
-    /// a trait's `Self` is one).
+    /// owner (rustc's E0401: it cannot capture the owner's parameters; a
+    /// trait's `Self` is one).
     pub fn self_ctor_lookup(&self, scope: u32, name: NameId) -> Option<(u32, bool)> {
         let mut at = scope;
         let mut nested = false;
@@ -568,7 +568,7 @@ impl Crate {
     /// The extern prelude, the standard prelude and the primitive types.
     pub fn prelude_lookup(&mut self, scope: u32, ns: Ns, name: NameId) -> Option<Binding> {
         let module = self.scopes[scope as usize].module;
-        // A `no_core` crate's source prelude (PA32) follows its extern
+        // A `no_core` crate's source prelude follows its extern
         // prelude.
         let source_prelude = self.source_prelude_of(module);
         if source_prelude != NONE && self.extern_prelude_enabled(module) {
@@ -614,9 +614,9 @@ impl Crate {
             .map(|def| synthetic(def, name, Ns::Type))
     }
 
-    /// The primitive type named `name`. During expansion (PA8) the
-    /// primitives are not defined yet, so a macro path's first segment
-    /// never finds one; a primitive is never a module anyway.
+    /// The primitive type named `name`. During expansion the primitives
+    /// are not defined yet, so a macro path's first segment never finds
+    /// one; a primitive is never a module anyway.
     pub fn primitive(&self, name: NameId) -> Option<u32> {
         self.primitives
             .iter()

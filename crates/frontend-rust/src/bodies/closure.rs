@@ -1,4 +1,4 @@
-//! Closure bodies and values (PA24).
+//! Closure bodies and values.
 //!
 //! A closure's body is a body of its own after its enclosing one's:
 //! local 0 is its environment receiver (`&Env` for `Fn`, `&mut Env` for
@@ -130,7 +130,7 @@ impl Builder<'_> {
     }
 
     /// The async callable member call `node` is of and its signature
-    /// (PA44, [`Fact::AsyncCall`]).
+    /// ([`Fact::AsyncCall`]).
     pub(super) fn async_member(&self, node: NodeId) -> Option<(TyId, TyId)> {
         self.facts(node).iter().find_map(|&(_, fact)| match fact {
             Fact::AsyncCall { callee, signature } => Some((callee, signature)),
@@ -151,7 +151,7 @@ impl Builder<'_> {
         let (TyKind::FnItem { def, .. }, TyKind::Function { params, .. }) =
             (types.kind(member), types.kind(signature))
         else {
-            unreachable!("PA9 selected the member");
+            unreachable!("type checking selected the member");
         };
         let tuple = types.list(params)[1];
         let tuple = self.made(tuple, NONE, inputs, node);
@@ -291,7 +291,7 @@ impl Builder<'_> {
         let typed = self.typed;
         let key = node_key(self.file, node.index());
         let Some(&id) = typed.closures.of_node.get(&key) else {
-            unreachable!("PA9 typed the closure");
+            unreachable!("type checking reached the closure");
         };
         let rec = &typed.closures.recs[id as usize];
         let shape = typed.types.closures[id as usize];
@@ -315,8 +315,8 @@ impl Builder<'_> {
             values.push(self.value(fields[i], rvalue, node));
         }
         let mut v = self.aggregate_value(node, NONE, &values);
-        // What PA9 recorded at an async or `gen` block is its own value's
-        // adjustment (PA43).
+        // What type checking recorded at an async or `gen` block is its
+        // own value's adjustment.
         v = match rec.body == rec.node {
             true => self.adjust_regions(node, v),
             false => self.adjust(node, v),

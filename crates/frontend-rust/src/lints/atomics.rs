@@ -1,20 +1,19 @@
-//! `invalid_atomic_ordering` (PA28), after rustc_lint's
-//! `InvalidAtomicOrdering`, deny by default: a dot call of
-//! `AtomicU32::load` with ordering `Release` or `AcqRel`, of `store` with
-//! `Acquire` or `AcqRel`, or of `compare_exchange` or
-//! `compare_exchange_weak` with failure ordering `Release` or `AcqRel`.
-//! The ordering argument names the variant itself through parentheses (an
-//! import of it counts; a constant or a block does not), as rustc's
-//! `match_ordering` resolves a path; a path call (`AtomicU32::load(&a,
-//! ..)`) or a reified method is not linted (rustc matches method calls
-//! only). The lint reports at the ordering argument, at the call's
-//! levels (a closure's are its function's).
+//! `invalid_atomic_ordering`, after rustc_lint's `InvalidAtomicOrdering`,
+//! deny by default: a dot call of `AtomicU32::load` with ordering
+//! `Release` or `AcqRel`, of `store` with `Acquire` or `AcqRel`, or of
+//! `compare_exchange` or `compare_exchange_weak` with failure ordering
+//! `Release` or `AcqRel`. The ordering argument names the variant itself
+//! through parentheses (an import of it counts; a constant or a block
+//! does not), as rustc's `match_ordering` resolves a path; a path call
+//! (`AtomicU32::load(&a, ..)`) or a reified method is not linted (rustc
+//! matches method calls only). The lint reports at the ordering argument,
+//! at the call's levels (a closure's are its function's).
 //!
-//! It is part of the late lint pass ([`super::staticrefs::check_call_lints`]),
-//! after the discarded-value lints: per closure unit its findings come
-//! before its null arguments, as the reference orders them
-//! (`student.tests/pa28/l218/order`). A program without `AtomicU32` costs
-//! nothing; otherwise one scan of the method facts finds the calls.
+//! It is part of the late lint pass
+//! ([`super::staticrefs::check_call_lints`]), after the discarded-value
+//! lints: per closure unit its findings come before its null arguments, as
+//! the reference orders them. A program without `AtomicU32` costs nothing;
+//! otherwise one scan of the method facts finds the calls.
 
 use super::Linter;
 use crate::names::NONE;

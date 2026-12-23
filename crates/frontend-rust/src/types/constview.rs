@@ -1,4 +1,4 @@
-//! The constants view's values (PA25), collected once typing ends.
+//! The constants view's values, collected once typing ends.
 //!
 //! `--emit-constants` prints the value graph of a checked crate: each
 //! closed initializer's value, the values its bodies' promoted borrows
@@ -6,7 +6,7 @@
 //! instances its bodies name. The constant evaluator ([`super::discr`])
 //! computes them here, while the typer's facts are indexed, and the view
 //! ([`crate::constants`]) selects and prints them after the remaining
-//! checks: which borrows are promoted is PA15's decision.
+//! checks: which borrows are promoted is the region check's decision.
 //!
 //! - Closed initializers are those `evaluate_initializers` solved (a
 //!   `static mut`'s too, evaluated here).
@@ -194,7 +194,7 @@ impl Cx<'_> {
     fn declaration(&self, def: u32, bodied: &FxMap<u32, ()>) -> Option<Decl> {
         let d = &self.k.defs[def as usize];
         // The library's slice `len`, once a probe published it: a
-        // generic `const fn` (reference probes `l149/view/len*`).
+        // generic `const fn`.
         if def == self.k.library.slice_len
             && let Some(&ty) = self.out.def_ty.get(def as usize)
             && let TyKind::FnItem { sig, .. } = self.out.types.kind(ty)

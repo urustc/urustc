@@ -1,7 +1,7 @@
-//! Nominal declarations in crate metadata: a struct's record (PA29, PA31)
-//! and a source core's enum and variant records (version 11), read and
-//! written here for the decoder ([`super::Artifact::decl`]) and the
-//! provider's encoder ([`super::export`]).
+//! Nominal declarations in crate metadata: a struct's record and a source
+//! core's enum and variant records (version 11), read and written here
+//! for the decoder ([`super::Artifact::decl`]) and the provider's encoder
+//! ([`super::export`]).
 //!
 //! A struct's payload is its derives, `#[must_use]` contract, shape (a
 //! union's is code 3, version 24), representation hints, fields,

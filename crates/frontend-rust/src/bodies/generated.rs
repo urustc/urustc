@@ -1,4 +1,4 @@
-//! Generated bodies (PA43, [`crate::types::generated`]): async blocks and
+//! Generated bodies ([`crate::types::generated`]): async blocks and
 //! functions, `gen` blocks and `#[coroutine]` closures.
 //!
 //! A generated body's local 0 is its environment by value, whoever
@@ -16,9 +16,9 @@
 //! The future's body first moves each one into a local and binds its
 //! pattern, in order (rustc's `let` statements of the desugared body), so
 //! they end in reverse order after the body's own storage, whatever the
-//! body uses. So does a future of an async closure (PA44,
-//! [`crate::types::asyncclosure`]), whose last field holds the closure it
-//! captures through.
+//! body uses. So does a future of an async closure
+//! ([`crate::types::asyncclosure`]), whose last field holds the closure
+//! it captures through.
 
 use super::build::Builder;
 use super::extended::Floors;
@@ -285,12 +285,12 @@ impl Builder<'_> {
             unreachable!("a signature");
         };
         let &[pin, context] = typed.types.list(params) else {
-            unreachable!("PA9 typed `poll`");
+            unreachable!("type checking reached `poll`");
         };
         let (TyKind::FnItem { def, .. }, TyKind::Adt { targs, .. }) =
             (typed.types.kind(poll), typed.types.kind(pin))
         else {
-            unreachable!("PA9 typed `poll`");
+            unreachable!("type checking reached `poll`");
         };
         let callee = self.value(poll, Rvalue::Function(def), node);
         let pointer = typed.types.list(targs)[0];
@@ -306,7 +306,10 @@ impl Builder<'_> {
         let input = self.value(context, Rvalue::Borrow(Place::Projection(input)), node);
         let polled = self.call_values(result, signature, callee, &[receiver, input], node);
         let place = Place::Temporary(polled);
-        let known = typed.suspension.future.expect("PA9 typed the await");
+        let known = typed
+            .suspension
+            .future
+            .expect("type checking reached the await");
         let test = Rvalue::IsVariant {
             variant: known.ready,
             place,

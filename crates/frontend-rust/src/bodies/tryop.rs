@@ -1,5 +1,5 @@
-//! The `?` operator (PA32, [`crate::types::tryop`]): rustc's
-//! `match Try::branch(x) { Continue(v) => v, Break(r) => return
+//! The `?` operator ([`crate::types::tryop`]): rustc's `match
+//! Try::branch(x) { Continue(v) => v, Break(r) => return
 //! FromResidual::from_residual(r) }`. The `branch` call's value is the
 //! scrutinee temporary, tested for `Continue`. The `Break` path moves the
 //! residual out, calls `from_residual` and returns its value (every open
@@ -20,7 +20,10 @@ impl Builder<'_> {
     pub(super) fn try_end(&mut self, node: NodeId) {
         let operand = self.pop_result();
         let callee = self.pop_result();
-        let protocol = self.typed.try_protocol.expect("PA9 typed the `?` protocol");
+        let protocol = self
+            .typed
+            .try_protocol
+            .expect("type checking reached the `?` protocol");
         let (residual_callee, residual_signature) = self.fact(node, |fact| match fact {
             Fact::Residual { callee, signature } => Some((callee, signature)),
             _ => None,
@@ -62,7 +65,7 @@ impl Builder<'_> {
         let residual_ty = self.typed.types.list(params)[0];
         let residual = self.payload(flow_ty, protocol.brk, residual_ty, place, node);
         let TyKind::FnItem { def, .. } = self.typed.types.kind(residual_callee) else {
-            unreachable!("PA9 selected `from_residual`");
+            unreachable!("type checking selected `from_residual`");
         };
         let from = self.value(residual_callee, Rvalue::Function(def), node);
         let returned = self.call_value(result, residual_signature, from, residual, node);
@@ -91,14 +94,14 @@ impl Builder<'_> {
         self.finish(node, output);
     }
 
-    /// `try { stmts; tail }` (PA32, [`crate::types::tryop`]): a labeled
-    /// block's frame for its `?`s' breaks (the `try` node's merge local
-    /// and exit), around the inner block whose tail is
+    /// `try { stmts; tail }` ([`crate::types::tryop`]): a labeled block's
+    /// frame for its `?`s' breaks (the `try` node's merge local and
+    /// exit), around the inner block whose tail is
     /// `Try::from_output(tail)` (`()` without one): the callee, the tail,
     /// the call, inside the tail's temporaries' scope.
     pub(super) fn try_block(&mut self, node: NodeId, block: NodeId) {
         let Kind::Block { stmts, tail, .. } = self.ast.node(block).kind else {
-            unreachable!("PA9 typed the try block");
+            unreachable!("type checking reached the try block");
         };
         let merge = self.merge_local(self.ty(node), node);
         let exit = if self.live() {

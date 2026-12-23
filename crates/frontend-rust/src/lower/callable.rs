@@ -1,5 +1,5 @@
-//! Callable object entries (PA24): the procedures a callable object's
-//! vtable slots name when mono leaves them to the lowering
+//! Callable object entries: the procedures a callable object's vtable
+//! slots name when mono leaves them to the lowering
 //! ([`crate::mono::CALLABLE_SLOT`]).
 //!
 //! A reference to a callable object fills its slots with the object
@@ -53,7 +53,7 @@ impl Lower<'_> {
             .virtuals
             .push((crate::lowir::CALLABLE_TARGET, number));
         // A source core's slot application is the rust-call argument
-        // tuple's (PA33), its result the slot's.
+        // tuple's, its result the slot's.
         self.objects.signatures.push((sig, output));
         self.objects.depths.push(NONE);
         self.objects.targets.insert(concrete, sym);
@@ -82,8 +82,7 @@ impl Lower<'_> {
     }
 
     /// The callable kind of trait `def`: the library's callable traits',
-    /// or a source core's `fn`, `fn_mut` and `fn_once` language traits'
-    /// (PA32).
+    /// or a source core's `fn`, `fn_mut` and `fn_once` language traits'.
     fn callable_trait_kind(&self, def: u32) -> Option<u8> {
         let lang = || {
             self.typed
@@ -111,8 +110,8 @@ impl Lower<'_> {
         seen.insert((apps[0].def, apps[0].targs), ());
         let (mut stack, mut slot) = (vec![0usize], 0u32);
         while let Some(i) = stack.pop() {
-            // A source core's callable trait's method is its first member
-            // (PA32).
+            // A source core's callable trait's method is its first
+            // member.
             let lang = self
                 .typed
                 .traits
@@ -150,7 +149,7 @@ impl Lower<'_> {
             TyKind::FnItem { def, targs, .. }
                 if targs == crate::types::ty::List::EMPTY && !self.typed.defines_opaque(def) =>
             {
-                // (A provider-compiled function is its declaration, PA32.)
+                // (A provider-compiled function is its declaration, core.)
                 (self.body_of.get(def as usize).is_some_and(|&at| at != NONE)
                     || self.is_ctor(def)
                     || self.mono.declared.contains_key(&def))
@@ -265,8 +264,8 @@ impl Lower<'_> {
     }
 
     /// Whether slot `slot` of object `object`'s layout is a source core's
-    /// callable trait method (PA33), which takes its inputs as one
-    /// rust-call tuple.
+    /// callable trait method, which takes its inputs as one rust-call
+    /// tuple.
     pub(super) fn rust_call_slot(&self, object: TyId, slot: u32) -> bool {
         let Some(s) = self
             .mono
@@ -287,8 +286,8 @@ impl Lower<'_> {
 
     /// Passes the elements of rust-call argument tuple `tuple`, received
     /// as `param` by its representation (none when zero-sized), as the
-    /// slot's inputs (PA33): a scalar loaded from its offset, an object by
-    /// its address, which the callee copies.
+    /// slot's inputs: a scalar loaded from its offset, an object by its
+    /// address, which the callee copies.
     pub(super) fn spread_tuple(&mut self, tuple: TyId, param: Option<Operand>) -> LResult<()> {
         let unsupported = || super::LowerError::new(0, 0, UNSUPPORTED);
         let TyKind::Tuple(items) = self.typed.types.kind(tuple) else {

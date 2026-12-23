@@ -1,4 +1,4 @@
-//! Trait obligations (PA19): a body's assumptions and the selection of an
+//! Trait obligations: a body's assumptions and the selection of an
 //! assumption or implementation for each goal.
 //!
 //! A goal is a complete trait application `Self: Trait<args>` over a
@@ -28,7 +28,7 @@ use crate::syntax::NodeId;
 
 /// The trait of a quantified where-clause goal that names no trait (an
 /// outlives or built-in bound): the semantic view proves it under its
-/// binder (PA21, [`Body::quantified_extra_goal`]).
+/// binder ([`Body::quantified_extra_goal`]).
 pub const QUANTIFIED_GOAL: u32 = NONE - 1;
 
 pub const UNPROVED: &str =
@@ -36,7 +36,7 @@ pub const UNPROVED: &str =
 /// An overloaded index's `Output` over an undecided integer literal.
 const OPEN_INPUTS: &str = "projection inputs require completed inference";
 /// An impl a written projection settled through whose requirements fail
-/// (PA20 `inferred-parents`).
+/// (`inferred-parents`).
 pub const PARENT: &str = "selected projection parent requirements are not satisfied";
 /// A failed goal whose inferred argument an assumption gives as a
 /// projection the argument does not normalize to.
@@ -66,10 +66,10 @@ pub struct Goal {
     pub serial: u32,
     /// 0 for a use's own requirement, else the commit whose impl
     /// condition the goal is (its conditions share it; only a use's own
-    /// goals record their implementation, PA19).
+    /// goals record their implementation).
     pub group: u32,
     /// The region count of the binder of a quantified predicate's goal
-    /// (the semantic view proves it under the binder, PA21), else 0.
+    /// (the semantic view proves it under the binder), else 0.
     pub binder: u32,
     /// Whether the goal is a quantified supertrait's, elaborated from a
     /// written bound (its instance is listed, [`Body::condition_instance`]).
@@ -186,7 +186,7 @@ impl Body<'_, '_> {
     /// goal it reaches (`targs`), in creation order: the reference
     /// normalizes a goal's projections as it selects the goal
     /// (`independent-assumptions/dispatch-run`: `U: B<<T as A>::Out>`'s
-    /// impl before `U: B<u8>`'s; `loop103/m3`: after `T: A<'a>`'s).
+    /// impl before `U: B<u8>`'s: after `T: A<'a>`'s).
     fn settle_held(&mut self, targs: &[T], selected: bool) -> TResult<()> {
         let mut due: Vec<u32> = Vec::new();
         let mut pointers: Vec<(T, Vec<u32>)> = Vec::new();
@@ -314,8 +314,8 @@ impl Body<'_, '_> {
     /// The semantic view's use predicates among `preds` alpha-equivalent
     /// to an earlier one (`for<'unused, 'a> T: A<'a>` after `for<'a> T:
     /// A<'a>`), which push no goal (rustc's elaboration dedups them by
-    /// their anonymized form; PA21 `alternative-unused-slot`); `None`
-    /// when no two quantified ones share a trait.
+    /// their anonymized form; `alternative-unused-slot`); `None` when no
+    /// two quantified ones share a trait.
     fn alpha_duplicates(&mut self, preds: &[TraitRef]) -> Option<Vec<bool>> {
         if !self.cx.semantics || preds.len() < 2 {
             return None;
@@ -354,8 +354,8 @@ impl Body<'_, '_> {
     ) {
         let early = regions.is_some();
         let group = if top { 0 } else { self.inf.goal_serial + 1 };
-        // An impl's alpha-equivalent conditions are each proved (probe
-        // `/tmp/l131/G/p/a14`); a use's own push one goal.
+        // An impl's alpha-equivalent conditions are each proved; a
+        // use's own push one goal.
         let mut seen = if top {
             self.alpha_duplicates(preds)
         } else {
@@ -409,10 +409,10 @@ impl Body<'_, '_> {
                 p.condition = !top;
             }
             // An associated equality: its projection normalizes to the
-            // value (PA20).
+            // value.
             if self.cx.out.traits.is_equality(p.def) {
                 // Over the early item's lifetimes (the semantic view's
-                // site proof relates them, `loop103/e1`).
+                // site proof relates them).
                 let args = match regions {
                     Some(rs) if self.cx.semantics && p.args != List::EMPTY => {
                         let raws: Vec<u32> = self
@@ -505,12 +505,12 @@ impl Body<'_, '_> {
         }
     }
 
-    /// The semantic view's argument templates of associated equality
-    /// `p` of a use over early lifetimes `rs`: its projection is interned
+    /// The semantic view's argument templates of associated equality `p`
+    /// of a use over early lifetimes `rs`: its projection is interned
     /// under them (its inputs, then the projection), then its value; with
     /// closed type arguments `targs` its application too, structurally
-    /// (`loop103/e4`: `<T as A<'2>>::Out`, `(&'2 u8, &'3 u8)`, then `<&'1
-    /// u8 as A<'2>>::Out`; `canonical-queries/caller-equality`: `<<u8 as
+    /// (`<T as A<'2>>::Out`, `(&'2 u8, &'3 u8)`, then `<&'1 u8 as
+    /// A<'2>>::Out`; `canonical-queries/caller-equality`: `<<u8 as
     /// A<'1>>::Out as A<'1>>::Out` over the unnormalized inner one).
     fn equality_under(
         &mut self,
@@ -602,8 +602,8 @@ impl Body<'_, '_> {
     /// Progresses what may decide an unknown structural base (a field,
     /// index or dereference operand): the pending goals, which settle the
     /// projections they decide, or else only the pending projections (a
-    /// generic aggregate's projection field `w.v.0`, PA20; the goal pass
-    /// was skipped with no goal, leaving "type annotations needed").
+    /// generic aggregate's projection field `w.v.0`; the goal pass was
+    /// skipped with no goal, leaving "type annotations needed").
     pub(super) fn progress_pending(&mut self) -> TResult<()> {
         if !self.goals.is_empty() || !self.pinned.is_empty() || !self.sem.lazy_pins.is_empty() {
             return self.process_goals();
@@ -760,8 +760,8 @@ impl Body<'_, '_> {
     /// `CoerceUnsized` source keeps its own pointee (alloc's
     /// `NonNull::from(&inner)` for `NonNull<ArcInner<[u8]>>` selects
     /// `From<&T>` with `T = ArcInner<[u8; 1]>`, then unsizes; unifying
-    /// first would take the slice). Other open sources unify first (PA24
-    /// `method-value-wrong-result`: `Option<U>` for `Option<B::Item>`
+    /// first would take the slice). Other open sources unify first
+    /// (`method-value-wrong-result`: `Option<U>` for `Option<B::Item>`
     /// fails at the call). So is a reference to an open referent coerced
     /// to an object's (std's `builder.field("fd", self.0.as_inner())`:
     /// `Socket`'s one `AsInner<FileDesc>` decides `&?I` before it unsizes
@@ -1128,15 +1128,15 @@ impl Body<'_, '_> {
             }
             self.goals.truncate(write);
             self.sem.unassumed = kept;
-            // Projections whose `Self` the pass decided (PA20).
+            // Projections whose `Self` the pass decided.
             if self.inf.has_projection_work() && self.normalize_projections()? {
                 progress = true;
             }
-            // And opaque applications whose arguments it decided (PA21).
+            // And opaque applications whose arguments it decided.
             if self.inf.has_opaques() && self.settle_opaques()? {
                 progress = true;
             }
-            // Trait results the pass completed are proved again (PA21).
+            // Trait results the pass completed are proved again.
             self.reprove_results();
             if !progress {
                 self.late_keys();
@@ -1252,10 +1252,10 @@ impl Body<'_, '_> {
     }
 
     /// Whether the use at `node`, a goal of which failed, brings an
-    /// application of a family whose parent no longer holds: its
-    /// signature is not well formed (PA21 `borrowed-results/missing-bound`:
-    /// `fn get(&self) -> Self::Item<'_>` of `impl<H: Header> Lookup for
-    /// Directory<'_, H>`).
+    /// application of a family whose parent no longer holds: its signature
+    /// is not well formed (`borrowed-results/missing-bound`: `fn get(&self)
+    /// -> Self::Item<'_>` of `impl<H: Header> Lookup for Directory<'_,
+    /// H>`).
     fn fails_family(&mut self, node: NodeId) -> bool {
         if self.inf.probing() {
             return false;
@@ -1505,9 +1505,8 @@ impl Body<'_, '_> {
         // A `let`'s pre-generalization progress leaves a use's goal on a
         // known `Self` (`mk::<u8>(4, &x)`, `<u8 as A>::f(..)`) or on one a
         // bare variable formal took (`mk(4u8, &x)` for `t: T`) to the
-        // body's end, as the reference does (`loop116/p*`, `r2`, `s9`; an
-        // open `Self` that `t: &T` or `t: (T,)` decides commits before,
-        // `r1`, `r5`, `s5`).
+        // body's end, as the reference does (an open `Self` that `t: &T`
+        // or `t: (T,)` decides commits before, `r1`, `r5`, `s5`).
         let hold = self.sem.hold_bare && self.goals[at].top();
         // So is one whose `Self` is known but for projections under its
         // fn pointers (`callable-executed-identity`).
@@ -1632,7 +1631,7 @@ impl Body<'_, '_> {
     /// written assumptions and their supertraits) win over an alias's
     /// item bounds: core's `try_collect` infers `try_process`'s `U` from
     /// its `Self::Item: Try<Residual: Residual<B>>`, not `Try`'s `type
-    /// Residual: Residual<Self::Output>` (`loop177/whereclause/`).
+    /// Residual: Residual<Self::Output>`.
     pub(super) fn env_matches(
         &mut self,
         env: &[TraitRef],
@@ -1706,9 +1705,10 @@ impl Body<'_, '_> {
 
     /// Keeps the impls a body of its whole-graph crate sees: its own
     /// crate's and the earlier crates', its `--extern` dependencies.
-    /// rustc checks each crate against its dependencies alone (PA35:
-    /// serde_json's `impl PartialEq<Value> for u32` must not make core's
-    /// `v == (ErrorKind::X as _)` ambiguous). The last crate sees all.
+    /// rustc checks each crate against its dependencies alone
+    /// (serde_json's `impl PartialEq<Value> for u32` must not make
+    /// core's `v == (ErrorKind::X as _)` ambiguous). The last crate sees
+    /// all.
     fn visible_impls(&mut self, impls: &mut crate::short::Short<u32, 8>) {
         let k = self.cx.k;
         if k.guests.is_empty() {
@@ -1829,8 +1829,8 @@ impl Body<'_, '_> {
 
     /// A bound's type arguments `targs` with the projections an opaque
     /// type's own arguments made of them normalized, their lifetimes kept
-    /// (PA21 `projected-inputs/explicit`: `impl Parser<I, I::Slice, E>` for
-    /// `I = &u8`): an inferred argument they give reaches PA15.
+    /// (`projected-inputs/explicit`: `impl Parser<I, I::Slice, E>` for `I =
+    /// &u8`): an inferred argument they give reaches the region check.
     fn normal_arguments(&mut self, targs: List) -> List {
         let types = &self.cx.out.types;
         if !types.list(targs).iter().any(|&t| types.has_projections(t)) {
@@ -1845,9 +1845,9 @@ impl Body<'_, '_> {
     }
 
     /// A `no_core` crate's builtin language traits: `sized` holds for the
-    /// sized types (PA25), `meta_sized`, `pointee_sized`, `destruct` and
+    /// sized types, `meta_sized`, `pointee_sized`, `destruct` and
     /// `pointee_trait` and `discriminant_kind` for any, `tuple_trait` for
-    /// the tuples and `fn_ptr_trait` for the function pointers (PA32).
+    /// the tuples and `fn_ptr_trait` for the function pointers.
     fn lang_outcome(&mut self, trait_def: u32, self_ty: T) -> Option<Outcome> {
         use super::traits::Lang;
         Some(match self.cx.out.traits.lang_of(trait_def)? {
@@ -1877,9 +1877,9 @@ impl Body<'_, '_> {
     /// A source core's `Copy` and `Clone` of the types rustc implements
     /// them for itself (`copy_clone_conditions`): a tuple or pattern type
     /// when its elements or base do, a function item or pointer always
-    /// (PA32 core: `unsafe impl<A: CloneFromCell> CloneFromCell for
-    /// (A,)` owes `(A,): Clone`), a closure when its environment's fields
-    /// do (its client's `F: Clone` bounds). Other types are their impls'.
+    /// (core: `unsafe impl<A: CloneFromCell> CloneFromCell for (A,)` owes
+    /// `(A,): Clone`), a closure when its environment's fields do (its
+    /// client's `F: Clone` bounds). Other types are their impls'.
     fn builtin_copy_clone(
         &mut self,
         trait_def: u32,
@@ -2001,14 +2001,14 @@ impl Body<'_, '_> {
         {
             return Ok(Outcome::Ambiguous);
         }
-        // An opaque `Self` meets its published bounds first (PA21); a
+        // An opaque `Self` meets its published bounds first; a
         // generalized one interns here.
         if let Some(c) = self.interned_opaque(self_ty).as_canon()
             && matches!(self.cx.out.types.kind(c), TyKind::Opaque { .. })
         {
             // The semantic view interns the goal's `Self` with its
-            // regions erased first (reference probes: `f(&x).v()` for
-            // `fn f(x: &u8) -> impl V` interns `opaque<'static>`).
+            // regions erased first (`f(&x).v()` for `fn f(x: &u8) ->
+            // impl V` interns `opaque<'static>`).
             if self.cx.semantics {
                 self.cx.out.types.erase_regions(c);
             }
@@ -2033,7 +2033,7 @@ impl Body<'_, '_> {
         if let Some(outcome) = self.assumption_candidate(trait_def, targs, commit) {
             return Ok(outcome);
         }
-        // The library's operator and comparison implementations (PA26).
+        // The library's operator and comparison implementations.
         if let Some(outcome) = self.library_outcome(trait_def, targs, depth)? {
             return Ok(outcome);
         }
@@ -2044,7 +2044,7 @@ impl Body<'_, '_> {
         {
             return Ok(outcome);
         }
-        // A source core's function items, pointers and closures (PA32).
+        // A source core's function items, pointers and closures.
         if let Some(outcome) =
             self.source_callable_outcome(trait_def, targs, commit.map(|c| c.node))
         {
@@ -2057,7 +2057,7 @@ impl Body<'_, '_> {
         if let Some(outcome) = self.builtin_copy_clone(trait_def, self_ty, depth)? {
             return Ok(outcome);
         }
-        // An object meets its own traits (PA23).
+        // An object meets its own traits.
         if let Some(outcome) = self.object_candidate(trait_def, targs, commit) {
             return Ok(outcome);
         }
@@ -2072,7 +2072,7 @@ impl Body<'_, '_> {
             return Ok(Outcome::Ambiguous);
         }
         // An auto trait's type without an implementation of its own meets
-        // it through its components (PA20 `custom-auto-source`); a numeric
+        // it through its components (`custom-auto-source`); a numeric
         // variable is a primitive's.
         if self.cx.out.traits.is_auto(trait_def)
             && (matches!(self.view(self_ty), View::Var(_))
@@ -2082,14 +2082,13 @@ impl Body<'_, '_> {
         }
         // A complete goal that recurs while its candidates are evaluated
         // (`impl<T: A> A for T` for `u8: A`) is an inductive cycle: no
-        // proof (`impl-selection-cyclic-goal-is-not-proof`).
-        // Its key is the fully resolved goal: an impl condition
-        // instantiated as a local shape over bound variables (`Flat<?v>`
-        // with `?v = u8`) is the same goal (seventh audit
-        // `review104/eqcycle_body_mutual`: mutual impls through
-        // equalities recursed to the depth limit at every level).
-        // (A quantified goal's local types are interned opened by its
-        // proof, not here: [`Body::opened_goal_types`].)
+        // proof (`impl-selection-cyclic-goal-is-not-proof`). Its key is
+        // the fully resolved goal: an impl condition instantiated as a
+        // local shape over bound variables (`Flat<?v>` with `?v = u8`)
+        // is the same goal (mutual impls through equalities recursed to
+        // the depth limit at every level). (A quantified goal's local
+        // types are interned opened by its proof, not here:
+        // [`Body::opened_goal_types`].)
         let opened = commit.is_some_and(|c| c.binder > 0)
             && self.cx.semantics
             && targs.iter().any(|t| t.as_canon().is_none());
@@ -2139,9 +2138,9 @@ impl Body<'_, '_> {
         }
         // Several: an impl whose sized parameter takes a type whose
         // completed storage tail is unsized does not apply, its sized bit
-        // or the projected-tail set not yet showing it (PA22
-        // `tail-overlap`: `[u8; <Q as K>::N]` written before `struct Q {
-        // t: [u8] }`'s fields complete, beside `impl<T> K for T`).
+        // or the projected-tail set not yet showing it (`tail-overlap`:
+        // `[u8; <Q as K>::N]` written before `struct Q { t: [u8] }`'s
+        // fields complete, beside `impl<T> K for T`).
         if viable.len() > 1 {
             let mut kept = Vec::with_capacity(viable.len());
             for (imp, outcome) in viable {
@@ -2253,15 +2252,15 @@ impl Body<'_, '_> {
     /// over `targs` matched with `vars`, for real at `commit`: its
     /// semantic proof and records, then its own conditions as new goals.
     /// `mark` is the declared-header log length when the selection began;
-    /// `fresh` whether the goal is a fresh auto trait condition.
-    /// Records that the conditions of the impl the goal being selected
-    /// commits (the next group) lie one commit below that goal's: a
-    /// chain past the recursion limit overflows (rustc's E0275; PA45
-    /// audit `traits/inductive-overflow/simultaneous`: `impl<T: A> B for
-    /// T` and `impl<T: B> A for T` for an integer variable committed
-    /// conditions forever, no complete goal repeating).
-    /// An auto trait's own ancestor check reports a complete chain first
-    /// ([`super::autoproof::AUTO_DEPTH`]; PA23 `cycle-swap`).
+    /// `fresh` whether the goal is a fresh auto trait condition. Records
+    /// that the conditions of the impl the goal being selected commits
+    /// (the next group) lie one commit below that goal's: a chain past
+    /// the recursion limit overflows (rustc's E0275;
+    /// `traits/inductive-overflow/simultaneous`: `impl<T: A> B for T` and
+    /// `impl<T: B> A for T` for an integer variable committed conditions
+    /// forever, no complete goal repeating). An auto trait's own ancestor
+    /// check reports a complete chain first
+    /// ([`super::autoproof::AUTO_DEPTH`]; `cycle-swap`).
     fn condition_nesting(&mut self, node: NodeId, trait_def: u32, self_ty: T) -> TResult<u32> {
         let parent = self.autos.group;
         let level = self.autos.nesting.get(&parent).copied().unwrap_or(0) + 1;
@@ -2298,12 +2297,11 @@ impl Body<'_, '_> {
             serial,
         } = commit;
         let self_def = self.cx.out.traits.impls[imp as usize].self_def;
-        // A selection that declared its impl's header on
-        // demand proves it quantified (PA20 loop 111,
-        // `interleaved-trait-lookup`: `impl P for
-        // X<{<u16 as Q<'static>>::C}>` before `impl<'a>
-        // Q<'a> for u16`; a second such use, or an impl
-        // declared before, is an inference).
+        // A selection that declared its impl's header on demand proves
+        // it quantified (`interleaved-trait-lookup`: `impl P for
+        // X<{<u16 as Q<'static>>::C}>` before `impl<'a> Q<'a> for u16`;
+        // a second such use, or an impl declared before, is an
+        // inference).
         let quantified = self.cx.ready.declared_log[mark..].contains(&self_def);
         // One whose subject proof opened its proof proves in
         // it ([`super::subjectproof`]).
@@ -2381,8 +2379,8 @@ impl Body<'_, '_> {
 
     /// Selects the conditions of a quantified goal's impl pushed from
     /// `mark` on inside its proof (rustc evaluates them in the binder's
-    /// scope): their relations precede the binder's openings (PA21
-    /// `universal-inherent/assumed-through-capture`: `u16: Aux<'4>` by
+    /// scope): their relations precede the binder's openings
+    /// (`universal-inherent/assumed-through-capture`: `u16: Aux<'4>` by
     /// the caller's `u16: Aux<'x>`). A condition not proved now stays
     /// pending.
     fn prove_conditions(&mut self, mark: usize) {
@@ -2456,7 +2454,7 @@ impl Body<'_, '_> {
             return;
         }
         for &p in preds.iter() {
-            // A quantified one's form is canonical (PA21: no `<u8 as
+            // A quantified one's form is canonical (no `<u8 as
             // A<'^4096>>::Out` proving `u8: Mid` for `trait Mid: for<'a>
             // A<'a, Out = &'a u8>`).
             if self.cx.out.traits.is_equality(p.def)
@@ -2472,14 +2470,14 @@ impl Body<'_, '_> {
     /// Unifies an assumption's canonical arguments with goal arguments.
     /// Whether rigid projection `targs[0]` meets `trait_def` over `targs`
     /// by an item bound of its associated type or a where-clause of its
-    /// trait on that type, its trait application holding in turn
-    /// (rustc's alias-bound candidate; [`Cx::alias_bound_proves`] for
+    /// trait on that type, its trait application holding in turn (rustc's
+    /// alias-bound candidate; [`Cx::alias_bound_proves`] for
     /// declarations). The body's assumptions hold those two levels deep
     /// ([`Cx::close_results`]); this proves longer chains, after every
-    /// other candidate failed (thirteenth audit: `let _x: Option<<<<<<T
-    /// as A<'a>>::Out as A<'a>>::Out as A<'a>>::Out as A<'a>>::Out as
-    /// A<'a>>::Out>` for `type Out: A<'a>`). Outside a probe the matched
-    /// bound's arguments are unified with `targs`.
+    /// other candidate failed (`let _x: Option<<<<<<T as A<'a>>::Out as
+    /// A<'a>>::Out as A<'a>>::Out as A<'a>>::Out as A<'a>>::Out>` for
+    /// `type Out: A<'a>`). Outside a probe the matched bound's arguments
+    /// are unified with `targs`.
     pub(super) fn alias_bound_holds(
         &mut self,
         trait_def: u32,
@@ -2583,8 +2581,9 @@ impl Body<'_, '_> {
 
     /// [`Body::match_impl`] with the impl's lifetimes instantiated as
     /// `regions` (else kept as its bound regions, which unification
-    /// ignores): a goal variable the header binds takes them (PA20
-    /// `partial-unique-reference-header`, [`Body::open_header_regions`]).
+    /// ignores): a goal variable the header binds takes them
+    /// (`partial-unique-reference-header`,
+    /// [`Body::open_header_regions`]).
     pub fn match_impl_under(
         &mut self,
         imp: u32,
@@ -2847,7 +2846,7 @@ impl Body<'_, '_> {
         if self.cx.out.traits.is_equality(p.def) {
             // An opaque type's bounds decide nothing while its arguments
             // are open (`Load(sample(&value))` over `impl Read<Item =
-            // &?T>`, PA21 `item-borrows`): the committed goal's do.
+            // &?T>`, `item-borrows`): the committed goal's do.
             if self.open_opaque(goal[0]) {
                 return Ok(Outcome::Ambiguous);
             }
@@ -2960,8 +2959,7 @@ impl Body<'_, '_> {
             return;
         }
         // A chain of equalities as deep as the limit is a cycle or grows
-        // (seventh audit `review104/eqcycle_body_*`: each selection
-        // repeated the whole chain, unbounded in time).
+        // (each selection repeated the whole chain, unbounded in time).
         if depth + 1 >= super::assoc::PROJECTION_DEPTH {
             self.equality_overflow = true;
             return;
@@ -3061,9 +3059,9 @@ impl Body<'_, '_> {
                 // Its inputs still open (a caller's variable, an impl
                 // parameter a later equality binds): it waits as a pending
                 // projection, as rustc's nested projection obligation
-                // (seventh audit `review104/eqbind_*`: `<Flat<T> as
-                // It>::Item` instantiated before `T` is known left `U`
-                // free, then an integer default or any argument).
+                // (`<Flat<T> as It>::Item` instantiated before `T` is
+                // known left `U` free, then an integer default or any
+                // argument).
                 None if q.targs.iter().any(|&t| self.has_vars(t)) => {
                     let mut q = q;
                     q.bound = bound;
@@ -3190,7 +3188,7 @@ impl Body<'_, '_> {
                 .copied()
                 .unwrap_or(0);
             // A complete argument of a sized parameter whose completed
-            // storage tail is unsized fails it (PA22 `tail-overlap`: the
+            // storage tail is unsized fails it (`tail-overlap`: the
             // blanket `impl<T> B for T` never applies to `S<u8>` whose
             // tail `<u8 as A>::Out` is `[u8]`).
             let sized = !self.cx.out.types.is_unsized_param(pdef)
@@ -3361,10 +3359,9 @@ impl Body<'_, '_> {
     /// [`Body::composite_conditions`]'s where-clause `subject: traits`
     /// whose normal form a closure's signature decides, normalized in the
     /// body's inference under `vars` (rustc normalizes the impl's nested
-    /// obligation with the closure's pending signature: PA24
-    /// `l146/equality-parents/q2`, `Wrap<I> where I::Item: Copy` of
-    /// `Wrap<FilterMap<Counter, C>>`). Undecided while the normal form is
-    /// incomplete.
+    /// obligation with the closure's pending signature:, `Wrap<I> where
+    /// I::Item: Copy` of `Wrap<FilterMap<Counter, C>>`). Undecided while
+    /// the normal form is incomplete.
     fn closure_condition(&mut self, subject: TyId, traits: u8, vars: &[T]) -> Outcome {
         let mark = self.inf.projections.len();
         let v = self.inf.instantiate(&mut self.cx.out.types, subject, vars);
@@ -3388,8 +3385,7 @@ impl Body<'_, '_> {
     /// After the semantic view's scratch rollback to `mark`, taken at
     /// rollback `generation`: when that rollback was the only one and the
     /// equality-normal memo names only types interned before `mark`, the
-    /// memo stays valid at the new generation (seventh audit
-    /// `review104/gen/eqbindscale.py chaincomp`: a chain of N impls with a
+    /// memo stays valid at the new generation (a chain of N impls with a
     /// composite where-clause cleared it at every level, cubic in N).
     fn keep_equality_normals(&mut self, generation: u32, mark: super::ty::Mark) {
         let now = self.cx.out.types.rollbacks();

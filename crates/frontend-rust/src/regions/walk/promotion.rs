@@ -1,8 +1,8 @@
-//! Promotion qualifications of a borrowed operand (PA15, PA17, PA28):
-//! whether its storage is a variable, and whether its projection base may
-//! hold interior-mutable storage (rustc's `validate_ref`) or a value that
-//! needs destruction (`validate_local`); and which calls of constants are
-//! constant (`validate_call`).
+//! Promotion qualifications of a borrowed operand: whether its storage is
+//! a variable, and whether its projection base may hold interior-mutable
+//! storage (rustc's `validate_ref`) or a value that needs destruction
+//! (`validate_local`); and which calls of constants are constant
+//! (`validate_call`).
 
 use super::Walk;
 use crate::names::DefKind;
@@ -11,12 +11,12 @@ use crate::syntax::{Kind, NodeId};
 use crate::types::ty::TyKind;
 
 impl Walk<'_, '_> {
-    /// Whether a call of item `c` with constant arguments is constant,
-    /// and so promoted where it is borrowed: a `#[rustc_promotable]`
-    /// `const fn`'s (PA31) always, any `const fn`'s in a constant's or
-    /// static's initializer (PA25 `initializer-call-borrows/table`) unless
-    /// a branch may skip it, since the promoted call runs in any case
-    /// (rustc's `promotion_safe_blocks`).
+    /// Whether a call of item `c` with constant arguments is constant, and
+    /// so promoted where it is borrowed: a `#[rustc_promotable]` `const
+    /// fn`'s always, any `const fn`'s in a constant's or static's
+    /// initializer (`initializer-call-borrows/table`) unless a branch may
+    /// skip it, since the promoted call runs in any case (rustc's
+    /// `promotion_safe_blocks`).
     pub(super) fn promoted_call(&self, c: RTy) -> bool {
         let TyKind::FnItem { def, .. } = self.rx.rt.kind(c) else {
             return false;
@@ -27,8 +27,8 @@ impl Walk<'_, '_> {
     }
 
     /// Whether borrowed operand `node` is a field or element: a mutable
-    /// borrow of one is not promoted (PA16: `&mut ([], 1).0`; only a
-    /// whole empty array's is).
+    /// borrow of one is not promoted (`&mut ([], 1).0`; only a whole
+    /// empty array's is).
     pub(super) fn projects(&self, mut node: NodeId) -> bool {
         while let Kind::Group(inner) = self.ast.node(node).kind {
             node = inner;
@@ -62,7 +62,7 @@ impl Walk<'_, '_> {
     }
 
     /// Whether the temporary of borrowed operand `node` needs destruction
-    /// by its value (PA17, rustc's `validate_local` `NeedsDrop` test of a
+    /// by its value (rustc's `validate_local` `NeedsDrop` test of a
     /// candidate's base temporary): its fields' and elements' base value
     /// is qualified ([`crate::types::constdrop::value_needs_drop`]), so
     /// `&A.0` of a constant `A` holding a destructor is not promoted.

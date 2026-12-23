@@ -1,4 +1,4 @@
-//! The lint levels a command line sets (PA46): rustc's `-A`, `-W`,
+//! The lint levels a command line sets: rustc's `-A`, `-W`,
 //! `--force-warn`, `-D` and `-F` in order, under its `--cap-lints`. They
 //! are the outermost levels of the one crate the command line compiles;
 //! the libraries around it stay under their own cap.

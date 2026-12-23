@@ -1,12 +1,12 @@
-//! Attribute syntax (PA3).
+//! Attribute syntax.
 //!
 //! Attributes are read from a token [`Forest`] at a position the syntax
-//! owner chooses: the root siblings for the PA3 dump, and later the
-//! attributes a parser demands on items, fields, statements or parameters.
-//! An attribute is a simple path and one input. The input stays typed
-//! tokens: a delimited group, or the expression tokens after `=`.
-//! Documentation comments become [`AttrKind::Doc`] with a borrowed body
-//! range, so no synthetic `doc = "..."` string is printed or relexed.
+//! owner chooses: the root siblings for the token trees dump, and later
+//! the attributes a parser demands on items, fields, statements or
+//! parameters. An attribute is a simple path and one input. The input
+//! stays typed tokens: a delimited group, or the expression tokens after
+//! `=`. Documentation comments become [`AttrKind::Doc`] with a borrowed
+//! body range, so no synthetic `doc = "..."` string is printed or relexed.
 //!
 //! Errors are reported where the missing or unexpected element begins. A
 //! sequence that runs out reports the offset of the node after it (see

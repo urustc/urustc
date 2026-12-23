@@ -1,6 +1,6 @@
-//! Associated item constraints on trait bounds (PA20; PA21 families):
-//! `Tr<Out = X>` equalities and `Tr<Out: B>` bounds, the declaration
-//! and application each names, and their projections.
+//! Associated item constraints on trait bounds (families): `Tr<Out =
+//! X>` equalities and `Tr<Out: B>` bounds, the declaration and
+//! application each names, and their projections.
 
 use super::elab::{Lower, Mode};
 use super::infer::T;
@@ -127,7 +127,7 @@ impl Cx<'_> {
                 items.push(value);
                 let targs = self.out.types.intern_list(&items);
                 // A canonical quantifier's equality in its environment
-                // form (PA21).
+                // form.
                 if self.canonical_quantifier {
                     let key = crate::names::node_key(file, arg.index());
                     self.out
@@ -149,8 +149,8 @@ impl Cx<'_> {
                 });
                 self.note_quantified(file, arg.index());
                 // A quantified one's binder regions are no item lifetimes:
-                // nothing interns before the signature probe (PA21
-                // `gat-values/quantified-equality`).
+                // nothing interns before the signature probe
+                // (`gat-values/quantified-equality`).
                 if self.semantics
                     && self.out.bound_owner != crate::names::NONE
                     && self.quantifier.is_none()
@@ -211,8 +211,7 @@ impl Cx<'_> {
     /// A function's family equality constraint over its lifetimes under
     /// the aliases its body opens: the reference interns the projection,
     /// then the value, each early lifetime its alias (`'1`.. in early
-    /// order, a lifetime a trait bound names) as the constraint lowers
-    /// (probes `/tmp/l130/E/probes/b*.rs`, `binding-lifetime-explicit`);
+    /// order, a lifetime a trait bound names) as the constraint lowers;
     /// a trait lifetime's (`G<'a, Out = u8>`) and a bound's (`Out<'a>:
     /// G`) wait for the body. `lifetimes` are the declared `(def,
     /// index)` slots.
@@ -317,7 +316,7 @@ impl Cx<'_> {
         while at < out.len() && out.len() < 256 {
             let r = out[at];
             at += 1;
-            // A stated library trait's supertrait (PA26 `IndexMut:
+            // A stated library trait's supertrait (`IndexMut:
             // Index<Rhs>`) has no syntax.
             if let Some(index) = self.library_super(r) {
                 if !out.contains(&index) {
@@ -337,7 +336,7 @@ impl Cx<'_> {
                 continue;
             };
             // An imported trait's supertraits are its metadata predicates
-            // (PA32: a client's `F: Fn(A) -> R` reaches `FnOnce`).
+            // (a client's `F: Fn(A) -> R` reaches `FnOnce`).
             if self.k.defs[r.def as usize].file == crate::names::NONE
                 && self.k.imported.contains(r.def)
             {

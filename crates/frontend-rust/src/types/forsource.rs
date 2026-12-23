@@ -1,5 +1,5 @@
-//! `for` loops of a source core (PA32): rustc lowers `for pat in iter {
-//! body }` to
+//! `for` loops of a source core: rustc lowers `for pat in iter { body
+//! }` to
 //!
 //! ```text
 //! match IntoIterator::into_iter(iter) {
@@ -11,19 +11,18 @@
 //!
 //! over the language items `into_iter` (core's `IntoIterator` member),
 //! `iterator` and its `next` member, and `Option`'s `Some` variant. A
-//! source core (or its client) types the loop through them as PA26 types
-//! it through the course library's iteration traits
+//! source core (or its client) types the loop through them as operator
+//! typing types it through the course library's iteration traits
 //! ([`super::body::Body::for_expr`]); the later phases read the calls'
 //! facts alone.
 //!
-//! The reference's rules (probes `student.tests/pa32/loop177/forloop/`):
-//! the iterated expression is typed first; a source crate without the
-//! protocol is then "source iteration requires its actual tagged
-//! declarations" at the loop, and a loop in a `const fn` an early
-//! (signature-time) evaluation types "source iteration lost its actual
-//! Option variant" (whether or not the evaluation reaches it). In a
-//! `const fn` the `into_iter` and `next` calls follow PA31's `const`
-//! rules (`constfn`'s `Kind::For`).
+//! The reference's rules: the iterated expression is typed first; a
+//! source crate without the protocol is then "source iteration requires
+//! its actual tagged declarations" at the loop, and a loop in a `const
+//! fn` an early (signature-time) evaluation types "source iteration lost
+//! its actual Option variant" (whether or not the evaluation reaches
+//! it). In a `const fn` the `into_iter` and `next` calls follow a source
+//! core's `const` rules (`constfn`'s `Kind::For`).
 
 use super::Cx;
 use super::traits::Lang;

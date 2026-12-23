@@ -24,7 +24,7 @@
 //! per-body work budget ([`WORK`]); the blame runs once, for the reported
 //! error.
 //!
-//! A type parameter's outlives tests (PA18) use a rigid hidden region per
+//! A type parameter's outlives tests use a rigid hidden region per
 //! parameter ([`Graph::param`]): the parameter outlives the local region
 //! (rustc's implicit body bound) and what its assumptions' closure gives
 //! it, its declared and implied bounds. `T: 'r` is the requirement
@@ -132,10 +132,10 @@ pub struct Hidden {
     pub scope: Option<Scope>,
 }
 
-/// The regions of a closure body walked in its owner's graph (PA24):
-/// rustc checks the body on its own, its signature's and captures'
-/// regions free, so a borrow of the body's locals (its scope) may not
-/// outlive them (its exterior).
+/// The regions of a closure body walked in its owner's graph: rustc
+/// checks the body on its own, its signature's and captures' regions
+/// free, so a borrow of the body's locals (its scope) may not outlive
+/// them (its exterior).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
     /// The body's locals' scope, within the enclosing closure's scope
@@ -154,8 +154,8 @@ pub enum Scope {
     Placeholder { of: Rg, annotated: bool, at: u32 },
 }
 
-/// A closure body walked in the graph (PA24): its closure expression,
-/// the requirements made while walking it (edge indices), and the first
+/// A closure body walked in the graph: its closure expression, the
+/// requirements made while walking it (edge indices), and the first
 /// variable and hidden region it made; earlier regions are its exterior's.
 #[derive(Clone, Copy, Debug)]
 pub struct BodyMark {
@@ -181,9 +181,9 @@ pub struct Edge {
     pub long: Rg,
     pub short: Rg,
     pub source: u32,
-    /// An object's supertrait binding requires it (PA23,
-    /// [`Graph::require_as`]): of parallel requirements the blame meets
-    /// the latest.
+    /// An object's supertrait binding requires it
+    /// ([`Graph::require_as`]): of parallel requirements the blame
+    /// meets the latest.
     pub binding: bool,
     /// A well-formedness requirement the reference leaves out where a
     /// borrow or a call's formal states it: checked, but neither listed
@@ -332,7 +332,7 @@ impl Graph {
     /// reborrow's direct ones: a reborrowed reference's region reaches
     /// the target through the borrow's own region too, and the blame
     /// search meets that path, or any other requirement into the target,
-    /// first (PA21 `families/callable-formation/repeated-slot`: `x` in
+    /// first (`families/callable-formation/repeated-slot`: `x` in
     /// `F::get(x)` against the returned family's equality, while
     /// `return-static` still blames the argument).
     pub fn weaken(&mut self, from: usize, long: Rg, short: Rg) {
@@ -712,9 +712,9 @@ impl Graph {
         (local, exterior)
     }
 
-    /// A closure signature's own region in its body (PA24): a
-    /// placeholder within scope `parent`, outliving the body's regions
-    /// but not its exterior ([`Graph::walk`]).
+    /// A closure signature's own region in its body: a placeholder
+    /// within scope `parent`, outliving the body's regions but not its
+    /// exterior ([`Graph::walk`]).
     pub fn scoped_placeholder(&mut self, parent: Rg, annotated: bool, at: u32) -> Rg {
         let rg = HIDDEN << TAG | (self.hidden.len() as u32 & INDEX);
         self.hidden.push(Hidden {
@@ -1033,7 +1033,7 @@ impl Graph {
         let mut closure = Closure::new(self);
         let first_hidden = 2 + universals + self.vars as usize;
         // A type parameter's outlives tests come first (rustc's
-        // `check_type_tests` before `check_universal_regions`: PA21
+        // `check_type_tests` before `check_universal_regions`:
         // `required-results/escape`, `need(x)` before `&v: 'static`).
         let hidden = |param: bool| {
             (first_hidden..n).filter(move |&at| {
@@ -1154,19 +1154,19 @@ impl Graph {
     }
 
     /// The first failure `(start, reached)` in the reference's order over
-    /// closure bodies, rustc's per-body borrow checks: the owner's own
-    /// type tests, the universal regions (a closure's requirements
-    /// between them propagate to its owner); then each closure body in completion order (innermost first,
-    /// siblings in source order), its own type tests then its own scope
-    /// regions and placeholders; then the owner's other placeholders
-    /// (probes `/tmp/l144/ro`: `a7`, `a8`, `b1`–
-    /// `b7`, `fx1`; `projected-captures/nested-input-escape`). A type
-    /// parameter's test belongs to its requirement's body; a closure
-    /// body's projection component requirements ([`Graph::component_pairs`])
-    /// are walked only from that body's pass on, so a universal region
-    /// failing through one fails with that body's type tests. The filters
-    /// are left in the scratch for the blame. Only run once a failure is
-    /// known; each pass's walks are [`Graph::check`]'s.
+    /// closure bodies, rustc's per-body borrow checks: the owner's own type
+    /// tests, the universal regions (a closure's requirements between them
+    /// propagate to its owner); then each closure body in completion order
+    /// (innermost first, siblings in source order), its own type tests then
+    /// its own scope regions and placeholders; then the owner's other
+    /// placeholders (`a7`, `a8`, `b1`–`b7`, `fx1`;
+    /// `projected-captures/nested-input-escape`). A type parameter's test
+    /// belongs to its requirement's body; a closure body's projection
+    /// component requirements ([`Graph::component_pairs`]) are walked only
+    /// from that body's pass on, so a universal region failing through one
+    /// fails with that body's type tests. The filters are left in the scratch
+    /// for the blame. Only run once a failure is known; each pass's walks are
+    /// [`Graph::check`]'s.
     fn ordered_failure(
         &self,
         closure: &mut Closure,
@@ -1273,7 +1273,7 @@ impl Graph {
         // type tests, its universal regions' paths through its projection
         // tests, its own regions), each owner placeholder where it was made
         // (`receiver-adapters/quantified-identity`: a call's higher-ranked
-        // bound after the closure it relates; `/tmp/l144/ro/e1`, `e7`).
+        // bound after the closure it relates).
         let rest = &mut groups[owner_end..];
         rest.sort_unstable_by_key(|&(b, kind, at)| match b {
             OWNER => (at - first_hidden as u32, 1, 0, kind, at),
@@ -1441,8 +1441,8 @@ impl Graph {
 
     /// The first declared type test ([`CheckScratch::tests`]) a rigid
     /// region reaches and may not hold, and the region it fails at: rustc
-    /// checks a projection's test before the lifetimes (PA20
-    /// `result-contracts/header-wrong-lifetime`).
+    /// checks a projection's test before the lifetimes
+    /// (`result-contracts/header-wrong-lifetime`).
     fn failing_test(&self, s: &mut CheckScratch, closure: &mut Closure) -> Option<(u32, u32)> {
         if s.tests.is_empty() {
             return None;
@@ -1872,7 +1872,7 @@ impl Graph {
     /// A requirement of [`CheckScratch::prefer`] on some path from `u` to
     /// `to` when the blamed path has none: the reference blames a
     /// caller-input premise before an annotation failing the same pair
-    /// (PA25 `caller-input-premises/body-debt`).
+    /// (`caller-input-premises/body-debt`).
     fn preferred_route(&self, u: u32, to: u32, s: &CheckScratch) -> Option<u32> {
         let preferred = |k: u32| s.prefer.iter().any(|&(lo, hi)| (lo..hi).contains(&k));
         if s.prefer.is_empty() || s.path.iter().any(|&k| preferred(k)) {
@@ -1935,8 +1935,8 @@ impl Graph {
     /// Of the requirements parallel to edge `index` (the same regions and
     /// class, met later into `at`, from adjacency position `k`), the
     /// latest when one of them is an object binding's (the reference
-    /// blames the latest: PA23 `supertrait-bindings/required-at-use`, a
-    /// call's reborrow of the annotated object; `index` otherwise).
+    /// blames the latest: `supertrait-bindings/required-at-use`, a call's
+    /// reborrow of the annotated object; `index` otherwise).
     fn latest_parallel(&self, s: &CheckScratch, (k, at): (u32, usize), index: u32, u: u32) -> u32 {
         let e = self.edges[index as usize];
         let class = |i: u32| {
@@ -2249,14 +2249,14 @@ impl Graph {
 }
 
 impl Graph {
-    /// The member constraints of a defining body's hidden regions (PA21;
-    /// rustc's `apply_member_constraint`), each `(h, choices)` with its
+    /// The member constraints of a defining body's hidden regions
+    /// (rustc's `apply_member_constraint`), each `(h, choices)` with its
     /// opaque type's captured universals and `'static`: a choice is
     /// permitted when every rigid region reaching `h` may outlive it and
     /// it may outlive every rigid region `h` reaches; the permitted
     /// choices comparable with all the others must have a least one.
-    /// Each member's least choice, or the index of the first without
-    /// one (`None` when the walks exceed [`WORK`] steps).
+    /// Each member's least choice, or the index of the first without one
+    /// (`None` when the walks exceed [`WORK`] steps).
     pub fn choose(
         &self,
         members: &[(Rg, &[Rg])],
@@ -2626,8 +2626,8 @@ mod tests {
     #[test]
     fn blame_meets_the_latest_parallel_binding() {
         // `'b: 'a` required by an annotated object's binding (40), then by
-        // a call's reborrow of it (41): the latest is blamed (PA23
-        // `supertrait-bindings/required-at-use`); parallel requirements
+        // a call's reborrow of it (41): the latest is blamed
+        // (`supertrait-bindings/required-at-use`); parallel requirements
         // none of which is a binding's keep the first.
         let (a, b) = (universal(0), universal(1));
         let mut g = Graph::default();

@@ -1,5 +1,5 @@
-//! Trait impl specialization (`min_specialization`, PA31
-//! `specialization-transport`; probes `/tmp/l177/sp`).
+//! Trait impl specialization (`min_specialization`,
+//! `specialization-transport`).
 //!
 //! Under the feature, two source impls whose headers overlap are ordered
 //! when one's header is an instance of the other's (`impl Answer for [u8;
@@ -210,7 +210,7 @@ impl super::Typed {
     /// ([`NONE`]) a wildcard: once the projection's inputs are concrete
     /// and it normalizes, its value must match the normal form, as
     /// rustc's evaluation of the candidate's nested obligations does
-    /// (PA33: core's `TrustedLen for FlattenCompat<I, <&'a [T; N] as
+    /// (core's `TrustedLen for FlattenCompat<I, <&'a [T; N] as
     /// IntoIterator>::IntoIter>` is no impl at `I = slice::Iter<'_,
     /// Vec<i32>>`, whose `Item` is `&Vec<i32>`, so alloc's
     /// `SpecFromIterNested` keeps its default for a flattened vector).
@@ -576,7 +576,7 @@ impl Cx<'_> {
 
     /// Whether the crate is typed by a source core's rules: it declares
     /// the `sized` language trait, or is a library over the core that
-    /// does (PA46).
+    /// does.
     pub(super) fn source_core(&self) -> bool {
         self.k.source_library
             || self
@@ -589,8 +589,8 @@ impl Cx<'_> {
     /// Impl `at`'s error for an omitted required item `message`: an
     /// overlap with another source impl of its trait is the error
     /// instead, at the later impl (the reference orders the impls before
-    /// deciding the omission: probes `u3`, `std/m1`..`m7`; a where-clause
-    /// that keeps them disjoint leaves the omission).
+    /// deciding the omission:, `std/m1`..`m7`; a where-clause that keeps
+    /// them disjoint leaves the omission).
     pub(super) fn missing_error(&mut self, at: u32, message: &'static str) -> TypeError {
         let trait_def = self.out.traits.impls[at as usize].tref.def;
         for other in 0..self.out.traits.impls.len() as u32 {
@@ -636,9 +636,8 @@ impl Cx<'_> {
         missing.sort_by_key(|m| (m.0, m.1));
         missing.dedup_by_key(|m| (m.0, m.1));
         // A specializing impl's omission first; an unordered impl's
-        // after the overrides (probes `loop177/typing2` `fl_h4`,
-        // `fl_m2`: the reference rejects a child's type before its
-        // parent's omitted one).
+        // after the overrides (`fl_h4`, `fl_m2`: the reference rejects
+        // a child's type before its parent's omitted one).
         let (roots, children): (Vec<_>, Vec<_>) = missing
             .into_iter()
             .partition(|m| !self.out.traits.spec_parent.contains_key(&m.0));
@@ -654,8 +653,7 @@ impl Cx<'_> {
             .collect();
         children.sort_unstable();
         // The overriding types, `min_specialization`'s always-applicable
-        // impls, then the overriding members (probes `r1`..`r6`,
-        // `v1`..`v4`).
+        // impls, then the overriding members.
         for &(at, _) in &children {
             self.final_types(at)?;
         }
@@ -670,8 +668,7 @@ impl Cx<'_> {
         }
         self.check_missing(roots)?;
         // A source core's `default` inherent member, after the overrides
-        // (probes `q6`, `r17`, `v1`, `v5`; a library crate's is accepted:
-        // PA19 `default-methods/inherent`).
+        // (a library crate's is accepted: `default-methods/inherent`).
         if self.source_core()
             && self
                 .out
@@ -1040,8 +1037,7 @@ impl Cx<'_> {
 
     /// A specializing impl `at` of a trait with associated constants, and
     /// one that defines an associated type its ancestor or trait fixes:
-    /// before the always-applicable rules (probes `loop177/typing2`
-    /// `fl_v1`..`fl_v3`, `fl_w1`).
+    /// before the always-applicable rules (`fl_v1`..`fl_v3`, `fl_w1`).
     fn final_types(&self, at: u32) -> TResult<()> {
         let traits = &self.out.traits;
         let i = &traits.impls[at as usize];

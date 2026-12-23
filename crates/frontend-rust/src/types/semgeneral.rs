@@ -72,7 +72,7 @@ impl Body<'_, '_> {
     }
 
     /// Whether a value's type is known to hold an opaque type, which
-    /// PA21's view always generalizes.
+    /// bound checking's view always generalizes.
     fn holds_opaque(&mut self, t: T) -> bool {
         self.cx.generic_semantics && self.inf.holds_opaque(t, &self.cx.out.types)
     }
@@ -113,12 +113,13 @@ impl Body<'_, '_> {
 
     /// Whether a value of type `from` at `node` keeps its regions as it
     /// decides an unresolved variable. A reference generalizes as a `let`'s
-    /// initializer and as an argument of a callee with trait predicates,
-    /// an aggregate as a `let`'s when it has lifetimes of its own (`Y<'a>`,
+    /// initializer and as an argument of a callee with trait predicates, an
+    /// aggregate as a `let`'s when it has lifetimes of its own (`Y<'a>`,
     /// not `W<&'a u8>`) or is a pinned reference (`Pin<&'a mut T>`), a
-    /// tuple as a `let`'s in PA21's view, any other type as an argument
-    /// read from a place; one holding an opaque type, a call's normalized
-    /// result bound by a `let` and a value decided elsewhere always do.
+    /// tuple as a `let`'s in bound checking's view, any other type as an
+    /// argument read from a place; one holding an opaque type, a call's
+    /// normalized result bound by a `let` and a value decided elsewhere
+    /// always do.
     fn keeps_regions(&mut self, node: NodeId, from: T, argument: Option<Arguments>) -> bool {
         if self.sem.let_coercion {
             return self.let_keeps_regions(node, from);
@@ -182,11 +183,11 @@ impl Body<'_, '_> {
             let region = self.fresh_region(node, "inference");
             let referent = self.generalize(node, x, 0);
             // Uninterned until writeback reaches the coerced node or an
-            // earlier use (a generic callee's item; `student.tests/pa28/
-            // l169/g12`: `g(&n)` after a `read` keeps `read`'s id; PA21
-            // `static-reference`: an opaque body's `&7u8` interns it at
-            // the body, before the borrow), its record patched then.
-            // A probe's shapes roll back: interned now.
+            // earlier use (a generic callee's item: `g(&n)` after a
+            // `read` keeps `read`'s id; `static-reference`: an opaque
+            // body's `&7u8` interns it at the body, before the borrow),
+            // its record patched then. A probe's shapes roll back:
+            // interned now.
             if self.inf.probing() {
                 let general = self.cx.out.types.intern(TyKind::Reference {
                     mutable,
@@ -226,11 +227,11 @@ impl Body<'_, '_> {
             return None;
         }
         // A rigid projection generalizes to itself under the aliases,
-        // proved there (`generic-call-after`: `let y = f(x)`). A `let`
-        // of a local keeps its type until the body typed an instantiating
-        // use ([`Pending::item_uses`](super::semantic::Pending);
-        // `loop120/tc_h1`: `let y = x;` for `x: T::Out`; `tc_h3`, `tc_h4`:
-        // after `take::<T::Out>`, it generalizes; `review121/let_*`).
+        // proved there (`generic-call-after`: `let y = f(x)`). A `let` of
+        // a local keeps its type until the body typed an instantiating use
+        // ([`Pending::item_uses`](super::semantic::Pending): `let y = x;`
+        // for `x: T::Out`; `tc_h3`, `tc_h4`: after `take::<T::Out>`, it
+        // generalizes).
         if self.cx.semantics
             && matches!(self.cx.out.types.kind(actual), TyKind::Projection { .. })
             && self.cx.out.types.has_params(actual)
@@ -256,12 +257,11 @@ impl Body<'_, '_> {
             return Some(target);
         }
         // An aggregate's lifetimes named by a projection in its fields
-        // stay the value's (PA20 `field-normalization/generic-lifetime-
+        // stay the value's (`field-normalization/generic-lifetime-
         // explicit`: `W<'a, T>` with field `<T as A<'a>>::Out`), its
         // others generalize (`let w = C` for `C: W<'static>` with field
         // `&'b u8`). A `let`'s aggregate is interned at writeback, but a
-        // local's (`let r = p;` for `p: W<&'q u8>`, `audit/review117/
-        // localpath_*`) as it generalizes.
+        // local's (`let r = p;` for `p: W<&'q u8>`) as it generalizes.
         if self.sem.let_coercion
             && matches!(self.cx.out.types.kind(actual), TyKind::Adt { .. })
             && !self.local_path(node)

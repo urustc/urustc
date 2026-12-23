@@ -1,5 +1,5 @@
-//! Lint attribute forms and forbidden weakenings (PA41 audit), as the
-//! reference checks them during expansion.
+//! Lint attribute forms and forbidden weakenings, as the reference
+//! checks them during expansion.
 //!
 //! Collection checks the lint attributes (`allow`, `expect`, `warn`,
 //! `deny`, `forbid`) of every attributed node it reaches, in source

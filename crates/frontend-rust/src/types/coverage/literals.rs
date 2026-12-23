@@ -1,5 +1,5 @@
-//! Exact slices of scalar literals as coverage classes (PA13): `b"ab"`,
-//! `[1, 2]`.
+//! Exact slices of scalar literals as coverage classes: `b"ab"`, `[1,
+//! 2]`.
 //!
 //! When every slice pattern of one type in a query is such a literal, the
 //! query decides that type's slices by one rank, as it does strings: a

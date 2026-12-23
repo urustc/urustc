@@ -77,13 +77,12 @@ impl Body<'_, '_> {
         Some(item)
     }
 
-    /// Interns the declared signature of the generic free function
-    /// `callee` a call opens, over the function's own parameters and the
-    /// call's late-bound regions, the first `first`: the reference opens
-    /// the declaration before its type arguments. A projection in it is
+    /// Interns the declared signature of the generic free function `callee`
+    /// a call opens, over the function's own parameters and the call's
+    /// late-bound regions, the first `first`: the reference opens the
+    /// declaration before its type arguments. A projection in it is
     /// normalized first, so no such row is listed, nor does the generic view
-    /// list one of a single lifetime
-    /// (`student.tests/pa20/listing-rows/opened.txt`).
+    /// list one of a single lifetime.
     pub(super) fn open_template(&mut self, callee: T, first: u32) {
         let View::FnItem(def, ..) = self.view(callee) else {
             return;

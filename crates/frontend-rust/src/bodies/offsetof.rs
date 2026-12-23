@@ -1,8 +1,8 @@
-//! `builtin # offset_of(T, path)` (PA32, [`crate::types`]'s
-//! `offsetof`): rustc 1.98's desugaring, one call of the `offset_of`
-//! language intrinsic per step of the path (`offset_of::<C>(variant,
-//! field)`, its two arguments constants), summed left to right. The
-//! constant machine and the lowering evaluate each call by kernel.
+//! `builtin # offset_of(T, path)` ([`crate::types`]'s `offsetof`):
+//! rustc 1.98's desugaring, one call of the `offset_of` language
+//! intrinsic per step of the path (`offset_of::<C>(variant, field)`,
+//! its two arguments constants), summed left to right. The constant
+//! machine and the lowering evaluate each call by kernel.
 
 use super::Rvalue;
 use super::build::Builder;
@@ -27,7 +27,7 @@ impl Builder<'_> {
                 continue;
             };
             let TyKind::FnItem { def, sig, .. } = self.typed.types.kind(callee) else {
-                unreachable!("PA9 selected the intrinsic");
+                unreachable!("type checking selected the intrinsic");
             };
             let function = self.value(callee, Rvalue::Function(def), node);
             let variant = self.scalar_value(

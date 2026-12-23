@@ -1,7 +1,7 @@
-//! SIMD intrinsics on the constant machine (PA42): a source core's
-//! `simd_*` declarations a constant calls, executed lane by lane over
+//! SIMD intrinsics on the constant machine: a source core's `simd_*`
+//! declarations a constant calls, executed lane by lane over
 //! `repr(simd)` vectors ([`Lower::vector_shape`]) as the reference
-//! executes them (probes `student.tests/pa42/constsimd/`):
+//! executes them:
 //!
 //! - `simd_add`, `simd_sub`, `simd_mul` wrap on integer lanes; `simd_div`
 //!   and `simd_rem` fault as the operators do (a zero divisor, `MIN /
@@ -39,13 +39,12 @@
 //! "invalid monomorphization of a SIMD intrinsic: expected a return type
 //! with the input's length". Lanes are read through a [`LaneView`]: each
 //! operand's writes sorted once, so a lane costs a binary search plus its
-//! own writes (a kernel is linear in its lanes, not quadratic: PA42
-//! audit). A lane's bits read pointer bytes as the fault "constant numeric
-//! read uses symbolic pointer bytes"; the kernels that move lanes
-//! (`extract`, `insert`, `select`, `splat`, [`super::constsimdlanes`]'s
-//! shuffles, bitmask selects and gathers) copy their bytes, so a pointer
-//! lane keeps its relocation. [`super::constsimdlanes`] has the other
-//! kernels.
+//! own writes (a kernel is linear in its lanes, not quadratic). A lane's
+//! bits read pointer bytes as the fault "constant numeric read uses
+//! symbolic pointer bytes"; the kernels that move lanes (`extract`,
+//! `insert`, `select`, `splat`, [`super::constsimdlanes`]'s shuffles,
+//! bitmask selects and gathers) copy their bytes, so a pointer lane keeps
+//! its relocation. [`super::constsimdlanes`] has the other kernels.
 
 use std::borrow::Cow;
 use std::rc::Rc;

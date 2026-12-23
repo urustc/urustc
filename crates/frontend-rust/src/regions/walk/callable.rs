@@ -1,7 +1,7 @@
-//! Callable bounds at uses (PA24, PA21 audit): a use of a function whose
-//! own bounds, or whose inherent impl's, are `F: Fn(A..) -> R` (`FnMut`,
-//! `FnOnce`) meets each under the use's arguments, at the path (an
-//! inherent member's parameters continue its impl's).
+//! Callable bounds at uses: a use of a function whose own bounds, or
+//! whose inherent impl's, are `F: Fn(A..) -> R` (`FnMut`, `FnOnce`)
+//! meets each under the use's arguments, at the path (an inherent
+//! member's parameters continue its impl's).
 //!
 //! The subject's callable signature is a function item's (its late
 //! regions its binder), a pointer's, a reference's referent's (`&F` is
@@ -24,11 +24,11 @@ use crate::types::ty::{self, Region, TyKind};
 use crate::types::{Fact, FnRecord};
 
 impl Walk<'_, '_> {
-    /// An overloaded compound assignment (PA24's `sum += value` on an
-    /// inference variable, a call of the operator method): its left
-    /// place is borrowed mutably for the call (the borrow's region is
-    /// the node's), then the right operand is evaluated. The method's use
-    /// is identified by the operands' own region types, as the reference
+    /// An overloaded compound assignment (closure typing's `sum += value`
+    /// on an inference variable, a call of the operator method): its left
+    /// place is borrowed mutably for the call (the borrow's region is the
+    /// node's), then the right operand is evaluated. The method's use is
+    /// identified by the operands' own region types, as the reference
     /// keys its instance: `t &= r` twice is one instance, each `t &= &w`
     /// its own.
     pub(super) fn assign_call(&mut self, node: NodeId, left: NodeId, right: NodeId) -> Val {
@@ -400,10 +400,11 @@ impl Walk<'_, '_> {
         None
     }
 
-    /// A call through a callable bound (PA24's `Fn` family): the callee
-    /// dereferenced, then borrowed as PA9 recorded (a fresh loan region,
-    /// not two-phase) or moved, then the arguments against the bound's
-    /// signature, whose binder opens as a function pointer's does.
+    /// A call through a callable bound (closure typing's `Fn` family):
+    /// the callee dereferenced, then borrowed as type checking recorded
+    /// (a fresh loan region, not two-phase) or moved, then the arguments
+    /// against the bound's signature, whose binder opens as a function
+    /// pointer's does.
     pub(super) fn callable_call(
         &mut self,
         node: NodeId,
@@ -418,7 +419,7 @@ impl Walk<'_, '_> {
                 Fact::Call { signature } => Some(signature),
                 _ => None,
             })
-            .expect("PA9 recorded the call's signature");
+            .expect("type checking recorded the call's signature");
         let stepped = self
             .facts(node)
             .iter()
@@ -431,7 +432,7 @@ impl Walk<'_, '_> {
             if v.ty == NEVER {
                 self.reachable = false;
             }
-            // An aggregate callee's overloaded `Deref` steps (PA33).
+            // An aggregate callee's overloaded `Deref` steps.
             if let Some((_, after)) = self.receiver_steps(node, v) {
                 v = after;
             }
@@ -452,7 +453,7 @@ impl Walk<'_, '_> {
             if borrow != 0 {
                 let mut place = self.borrowed(v.place, borrow == 2, v.ty);
                 // Interior-mutable constant storage is a fresh temporary,
-                // as an autoref receiver's (PA28).
+                // as an autoref receiver's.
                 if matches!(place, Place::Const | Place::ConstBase)
                     && derefs == 0
                     && self.interior_base(callee)
@@ -484,11 +485,11 @@ impl Walk<'_, '_> {
             let place = Place::Local;
             return Val { ty, place };
         }
-        // A closure's signature leaves its inferred regions to the call
-        // (PA24: an annotated `&u8` input is not `'static`); a closure
-        // whose body this graph walked shares that walk's signature. One an
-        // overloaded step reached is the last step's referent (PA46: `r(x)`
-        // for `r: Rc<_>` of a closure).
+        // A closure's signature leaves its inferred regions to the call (an
+        // annotated `&u8` input is not `'static`); a closure whose body
+        // this graph walked shares that walk's signature. One an overloaded
+        // step reached is the last step's referent (`r(x)` for `r: Rc<_>`
+        // of a closure).
         let closure = match (stepped, self.rx.rt.kind(subject)) {
             (true, TyKind::Closure { id, .. }) => Some(id),
             _ => crate::regions::node_type(self.rx.typed, self.file, callee)

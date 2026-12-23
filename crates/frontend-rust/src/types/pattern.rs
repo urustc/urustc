@@ -1,4 +1,4 @@
-//! Pattern selection (PA13): typing every pattern once into the sparse
+//! Pattern selection: typing every pattern once into the sparse
 //! selected-pattern arenas ([`super::select`]).
 //!
 //! A pattern is selected against its input type and the default binding
@@ -9,7 +9,7 @@
 //! rejects written binding qualifiers and reference patterns under a
 //! non-move default. A binding captures by value or through a fresh
 //! `pattern-borrow` region. Alternatives of an or-pattern share their
-//! binding definitions (PA6 defines the first alternative's): a later
+//! binding definitions (defines the first alternative's): a later
 //! alternative's binding is mapped by name and its local type unified with
 //! the first's, a differing outer region becoming a region equality.
 //!
@@ -50,7 +50,7 @@ const NOT_CONSTRUCTOR: &str = "pattern requires a resolved constructor";
 const CONSTRUCTOR_FORM: &str = "variant pattern does not match its constructor form";
 const SINGLE_VARIANT: &str = "expected a single variant name";
 const RANGE_END: &str = "pattern endpoint requires a scalar literal or constant";
-/// A pattern constant a caller's assumption would select (PA20).
+/// A pattern constant a caller's assumption would select.
 const SYMBOLIC: &str = "concrete dispatch cannot use a symbolic assumption";
 const QUALIFIER: &str =
     "explicit binding qualifiers require the move default binding mode in edition 2024";
@@ -605,7 +605,7 @@ impl Body<'_, '_> {
         match self.cx.reference(self.file, pat, Ns::Value) {
             Some(def) => reference(def),
             // An associated constant of that name with a reference type
-            // (PA20; its use is selected only when typed).
+            // (its use is selected only when typed).
             None if self.assoc_path(pat) => self.assoc_name(pat).is_some_and(|name| {
                 let traits = &self.cx.out.traits;
                 let declared = traits
@@ -684,8 +684,8 @@ impl Body<'_, '_> {
         let mut derefs = self.derefs(pat);
         // A constant declared through a projection (`const C: Self::Out`)
         // peels by its selected type: typed first, a reference constant
-        // matches a reference input itself (PA25
-        // `projected-initializer-patterns`).
+        // matches a reference input itself
+        // (`projected-initializer-patterns`).
         if derefs
             && self.typed_path.is_none_or(|(typed, _)| typed != pat)
             && self.projected_constant(pat)
@@ -753,7 +753,7 @@ impl Body<'_, '_> {
             },
             Kind::Name | Kind::Path { .. } => match self.cx.reference(self.file, pat, Ns::Value) {
                 // A trait's constant `A::C` is selected over its use's
-                // `Self` (PA20 `trait-inferred`).
+                // `Self` (`trait-inferred`).
                 Some(def) if self.cx.out.traits.member_of.contains_key(&def) => {
                     self.assoc_pattern(pat, input)?
                 }
@@ -843,10 +843,10 @@ impl Body<'_, '_> {
         Ok(())
     }
 
-    /// A binding `[ref] [mut] name [@ sub]`. From edition 2024 a
-    /// qualifier needs the move default binding mode; before it, `ref` and
-    /// `ref mut` bind explicitly and `mut` resets the mode to move (rustc's
-    /// RFC 2005 rules by the pattern's edition, PA34).
+    /// A binding `[ref] [mut] name [@ sub]`. From edition 2024 a qualifier
+    /// needs the move default binding mode; before it, `ref` and `ref mut`
+    /// bind explicitly and `mut` resets the mode to move (rustc's RFC 2005
+    /// rules by the pattern's edition).
     #[allow(clippy::too_many_arguments)]
     fn binding(
         &mut self,
@@ -1072,7 +1072,7 @@ impl Body<'_, '_> {
         if inner != operand {
             self.record(operand, t);
         }
-        // A `no_core` crate's negative literal owes `neg` (PA31).
+        // A `no_core` crate's negative literal owes `neg`.
         self.source_operator(node, super::opcall::LANG_NEG)?;
         self.negate_literal(operand);
         self.check_class(node, t, OpClass::Signed, Operator::Unary)?;
@@ -1137,7 +1137,7 @@ impl Body<'_, '_> {
         inclusive: bool,
         input: T,
     ) -> TResult<PKind> {
-        // An obsolete `a...b` lints as typing reaches it (PA41).
+        // An obsolete `a...b` lints as typing reaches it.
         if inclusive && self.cx.deprecated.is_some() && self.ast.is_ellipsis_range(pat) {
             let text = &self.cx.k.files[self.file as usize].text;
             let site = super::foreign::UnsafeLint {
@@ -1177,8 +1177,8 @@ impl Body<'_, '_> {
     }
 
     /// Whether pattern `pat`'s span edition is 2024 or later (rustc's
-    /// `pat.span`, PA41): its binding modifiers and reference patterns
-    /// may not meet a by-reference default binding mode.
+    /// `pat.span`): its binding modifiers and reference patterns may
+    /// not meet a by-reference default binding mode.
     fn at_least_2024(&self, pat: NodeId) -> bool {
         let lo = self.ast.node(pat).span.lo;
         self.cx.edition_at(self.file, lo).at_least_2024()
@@ -1186,7 +1186,7 @@ impl Body<'_, '_> {
 
     /// `&pat` or `&mut pat`: an explicit dereference in move mode. Before
     /// edition 2024 it may meet a by-reference default mode, which it
-    /// resets to move (PA34).
+    /// resets to move.
     fn reference_pattern(
         &mut self,
         pat: NodeId,
@@ -1263,10 +1263,10 @@ impl Body<'_, '_> {
     }
 
     /// Unifies a constructor pattern's input with the variant's aggregate
-    /// and returns the aggregate's type arguments (PA18): those the path
-    /// `named` writes (`S::<u8, _> { .. }`, `E::V::<T>(_)`, `E::<T>::V`)
-    /// and inferred ones. No path is `named` when the constructor was
-    /// found through a type the input already has.
+    /// and returns the aggregate's type arguments: those the path `named`
+    /// writes (`S::<u8, _> { .. }`, `E::V::<T>(_)`, `E::<T>::V`) and
+    /// inferred ones. No path is `named` when the constructor was found
+    /// through a type the input already has.
     fn constructor(
         &mut self,
         pat: NodeId,
@@ -1315,7 +1315,7 @@ impl Body<'_, '_> {
     }
 
     /// The constructor a `Self`-rooted pattern path `path` names in an
-    /// impl, its input the impl's `Self` type (PA19).
+    /// impl, its input the impl's `Self` type.
     fn self_pattern(
         &mut self,
         pat: NodeId,
@@ -1384,8 +1384,8 @@ impl Body<'_, '_> {
     }
 
     /// Whether value path `node` (unresolved by name) names an associated
-    /// constant (PA20): its last name is some associated constant's, and
-    /// a type-qualified path's type is no enum with such a variant.
+    /// constant: its last name is some associated constant's, and a
+    /// type-qualified path's type is no enum with such a variant.
     fn assoc_path(&self, node: NodeId) -> bool {
         let k = self.cx.k;
         let Some(name) = self.assoc_name(node) else {
@@ -1430,8 +1430,8 @@ impl Body<'_, '_> {
         let text = &k.files[self.file as usize].text[self.ast.node(last).span.range()];
         let text = text.strip_prefix("r#").unwrap_or(text);
         let name = k.names.find(text)?.0;
-        // The published primitive constants (`u8::MAX`, `f32::MIN`, PA26):
-        // a primitive base's own (an integer has no `MIN`, loop 215).
+        // The published primitive constants (`u8::MAX`, `f32::MIN`): a
+        // primitive base's own (an integer has no `MIN`).
         let primitive = matches!(text, "MAX" | "MIN")
             && k.library.primitive_max[1] != NONE
             && (text == "MAX" || self.primitive_min_base(node));
@@ -1455,8 +1455,8 @@ impl Body<'_, '_> {
         }
     }
 
-    /// An associated constant used as a pattern (PA20): typed as a value
-    /// path, its use selected and evaluated after typing like a named
+    /// An associated constant used as a pattern: typed as a value path,
+    /// its use selected and evaluated after typing like a named
     /// constant's (a pseudo constant past the definitions).
     fn assoc_pattern(&mut self, pat: NodeId, input: T) -> TResult<PKind> {
         let (id, ty) = self.assoc_value(pat, input)?;
@@ -1778,7 +1778,7 @@ impl Body<'_, '_> {
         let mut shallow = self.inf.shallow(input);
         // A scrutinee that is a pending projection (a projected tail
         // field, `&s.tail` of `tail: T::Out`) normalizes first: its
-        // definition may be a slice (PA22 `different-length`).
+        // definition may be a slice (`different-length`).
         if matches!(self.view(shallow), View::Var(_)) && self.pending_projection(shallow) {
             self.normalize_projections()?;
             shallow = self.inf.shallow(input);
@@ -1792,8 +1792,8 @@ impl Body<'_, '_> {
                 return Err(self.error(pat, super::ANNOTATIONS_NEEDED));
             }
         }
-        // A length term (a generic call's inferred length, PA18) is a
-        // known length once resolved; an open one takes the pattern's.
+        // A length term (a generic call's inferred length) is a known
+        // length once resolved; an open one takes the pattern's.
         let view = match self.view(shallow) {
             View::ArrayN(elem, len) => match self.view(len) {
                 View::Len(len) => View::Array(elem, len),
@@ -1994,7 +1994,7 @@ impl Body<'_, '_> {
 
     /// The variant constructor a type-relative path `<E>::Name` names,
     /// recorded as the path's value reference, and the enum's type and
-    /// const arguments, which the variant takes (PA18: `<E<_>>::V`,
+    /// const arguments, which the variant takes (`<E<_>>::V`,
     /// `<A<u16>>::V`).
     pub fn qualified_variant(&mut self, node: NodeId) -> TResult<(u32, Vec<T>)> {
         let (t, name) = self.qualified_prefix(node)?;
@@ -2051,7 +2051,7 @@ impl Body<'_, '_> {
             View::Adt(def, children) if self.cx.k.defs[def as usize].kind == DefKind::Enum => {
                 (def, children)
             }
-            // Associated items of other types are PA19's.
+            // Associated items of other types are trait selection's.
             _ => return None,
         };
         let types = &self.cx.out.types;

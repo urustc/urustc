@@ -1,5 +1,5 @@
-//! Capture analysis (PA24): each closure's captured places, their
-//! permissions and the closure's kind, from its typed body.
+//! Capture analysis: each closure's captured places, their permissions
+//! and the closure's kind, from its typed body.
 //!
 //! Once the crate's typing ends (its facts sorted), each closure's body
 //! is walked as rustc's `ExprUseVisitor` walks it: a place an operand
@@ -336,8 +336,8 @@ impl Cx<'_> {
             }
         };
         // A goal's failure wins over a built-in need's at the same use
-        // (PA32: a source client's `F: Clone` is both; the reference
-        // reports the trait obligation).
+        // (a source client's `F: Clone` is both; the reference reports
+        // the trait obligation).
         for g in std::mem::take(&mut self.closure_owed.goals) {
             let env = self.assumptions(g.body);
             let waits = self.closure_owed.waits;
@@ -366,7 +366,7 @@ impl Cx<'_> {
     }
 
     /// The closures' symbol numbers: source order, after every source
-    /// provider's (an imported closure keeps its provider's, PA32).
+    /// provider's (an imported closure keeps its provider's).
     fn number_closures(&mut self) {
         let mut order: Vec<(u32, u32, u32)> = Vec::with_capacity(self.out.closures.recs.len());
         for (id, r) in self
@@ -428,8 +428,8 @@ impl Cx<'_> {
 
     /// rustc's `closure_analyze` order: a closure after the closures
     /// inside it, siblings in source order, so a closure called inside
-    /// a later one has its kind (PA24 `adjusted-places/call-mutable`:
-    /// `|| r()` for `r: &mut G` captures `*r` mutably). Nesting is the
+    /// a later one has its kind (`adjusted-places/call-mutable`: `||
+    /// r()` for `r: &mut G` captures `*r` mutably). Nesting is the
     /// closures' name scopes', not their spans: a closure in a macro's
     /// argument inside another has the expansion's span (core's
     /// `io/error.rs`: `|fmt| write!(fmt, .., fmt::from_fn(|fmt| ..))`).
@@ -443,7 +443,7 @@ impl Cx<'_> {
     /// order it was typed, a closure before a later one that names it.
     fn closure_order(&self) -> Vec<u32> {
         let recs = &self.out.closures.recs;
-        // A provider's closure (PA32) has no source.
+        // A provider's closure has no source.
         let spans: Vec<_> = (recs.iter())
             .map(|r| {
                 let span = match r.is_imported() {
@@ -481,8 +481,8 @@ impl Cx<'_> {
         let mut path: Vec<u32> = Vec::new();
         let mut kids: Vec<Vec<u32>> = vec![Vec::new(); recs.len()];
         let mut roots: Vec<u32> = Vec::new();
-        // A provider's closure has nothing to analyze, and an
-        // async closure's futures are stated with it (PA44).
+        // A provider's closure has nothing to analyze, and an async
+        // closure's futures are stated with it.
         for (id, &s) in scopes
             .iter()
             .enumerate()
@@ -532,8 +532,9 @@ impl Cx<'_> {
         order
     }
 
-    /// The name scope PA6 opened for closure `r`, keyed by its owner's
-    /// module's file inclusion (a guest crate's unit is not its file).
+    /// The name scope name resolution opened for closure `r`, keyed by
+    /// its owner's module's file inclusion (a guest crate's unit is not
+    /// its file).
     fn closure_scope(&self, r: &super::closure::ClosureRec) -> u32 {
         let k = self.k;
         let module = k
@@ -592,19 +593,19 @@ impl Cx<'_> {
             std::mem::take(&mut walk.fakes),
         );
         // Before edition 2021 of the closure's origin a closure captures
-        // whole variables (rustc's `enable_precise_capture`, PA41's
-        // hosted `capture_scope`).
+        // whole variables (rustc's `enable_precise_capture`, the edition
+        // rules's hosted `capture_scope`).
         let precise = self.edition_at(file, extent.lo) >= crate::edition::Edition::E2021;
-        // Without precise captures a variable that is only inspected
-        // (`let _ = x`, `match x { _ => .. }`) is captured too: rustc seeds
-        // every mentioned upvar, by value in a `move` closure, and those
-        // only inspected follow the used ones (PA41).
+        // Without precise captures a variable that is only inspected (`let
+        // _ = x`, `match x { _ => .. }`) is captured too: rustc seeds every
+        // mentioned upvar, by value in a `move` closure, and those only
+        // inspected follow the used ones.
         let mut uses = uses;
         if !precise {
             uses.extend(fakes.iter().cloned());
         }
         // A `move` async closure's futures borrow what they use of it but
-        // through a shared reference, which they copy (PA44).
+        // through a shared reference, which they copy.
         let held = |u: &Use| {
             !(u.path.iter()).any(|&(step, ty)| {
                 let ty = self.out.types.kind(ty);
@@ -794,8 +795,7 @@ impl Cx<'_> {
         }
         // A root's captures are in its fields' order, which is the order
         // the closure destroys them in: capturing every field keeps the
-        // order the whole value has (rustc's `compute_min_captures`,
-        // `preserve_field_drop_order.rs`).
+        // order the whole value has (rustc's `compute_min_captures`).
         let fields = |u: &Use| -> Vec<u32> {
             let field = |&(step, _): &(Step, TyId)| match step {
                 Step::Field(at) => Some(at),
@@ -880,7 +880,7 @@ fn closure_call_signature(types: &mut super::ty::Types, sig: TyId, kind: u8, ty:
 
 /// The plain types view's closure call signatures, after every type it
 /// lists: the reference interns none for a closure without captures
-/// (PA40 `ffi-unwind/boundary`), and the bodies need them.
+/// (`ffi-unwind/boundary`), and the bodies need them.
 pub(super) fn intern_late_calls(out: &mut super::Typed) {
     let late = std::mem::take(&mut out.closures.late_calls);
     if late.is_empty() {
@@ -919,7 +919,7 @@ fn truncate(types: &super::ty::Types, u: &mut Use, len: usize) {
 
 /// rustc's `restrict_capture_precision`: an index captures its whole
 /// array; nothing is captured through a raw pointer or inside a union
-/// (PA27, `restrict_precision_for_unsafe`).
+/// (`restrict_precision_for_unsafe`).
 fn restrict_precision(types: &super::ty::Types, adts: &super::adt::Adts, u: &mut Use) {
     for at in 0..u.path.len() {
         let (step, before) = u.path[at];
@@ -989,7 +989,7 @@ impl Walk<'_, '_> {
         let ast = self.ast;
         match ast.node(node).kind {
             Kind::Group(inner) => self.place(inner),
-            // Nor is a source core's overloaded dereference (PA32).
+            // Nor is a source core's overloaded dereference.
             Kind::Field { .. }
             | Kind::Unary {
                 op: UnOp::Deref, ..
@@ -1044,8 +1044,8 @@ impl Walk<'_, '_> {
                 self.deref(&mut p);
                 Some(p)
             }
-            // An overloaded index (PA26) is no place of its base: its
-            // base is its method's receiver ([`Captures::walk`]).
+            // An overloaded index is no place of its base: its base is
+            // its method's receiver ([`Captures::walk`]).
             Kind::Index { .. }
                 if self
                     .facts(node)
@@ -1080,8 +1080,8 @@ impl Walk<'_, '_> {
     }
 
     /// The type of the place a dereference of a place of type `ty` names.
-    /// alloc's `Box` owns its pointee, a place of its own (PA33), as the
-    /// body builder projects it: `p.normals` of `p: &mut Box<S>` is
+    /// alloc's `Box` owns its pointee, a place of its own, as the body
+    /// builder projects it: `p.normals` of `p: &mut Box<S>` is
     /// `(**p).normals`.
     fn place_referent(&self, ty: TyId) -> Option<TyId> {
         let types = &self.cx.out.types;
@@ -1098,8 +1098,8 @@ impl Walk<'_, '_> {
     /// A use of place `p`. Any but a move is a borrow (rustc's `borrow`
     /// delegate, which copies, reborrows and assignments reach too): one
     /// into a packed aggregate borrows the aggregate, and a place behind
-    /// a raw pointer is borrowed shared whatever the use (PA27: raw
-    /// pointers don't inherit mutability).
+    /// a raw pointer is borrowed shared whatever the use (raw pointers
+    /// don't inherit mutability).
     fn record(&mut self, p: PlaceExpr, mode: CaptureMode, node: NodeId) {
         self.record_within(p, mode, node, usize::MAX);
     }
@@ -1153,8 +1153,8 @@ impl Walk<'_, '_> {
             return;
         }
         if let Some(mut p) = self.place(node) {
-            // A coercion through overloaded `Deref` steps (PA32) borrows
-            // the place its first step dereferences.
+            // A coercion through overloaded `Deref` steps borrows the
+            // place its first step dereferences.
             let step = self.facts(node).iter().find_map(|&(_, f)| match f {
                 Fact::CoerceStep {
                     signature, derefs, ..
@@ -1330,7 +1330,7 @@ impl Walk<'_, '_> {
     /// `formals`: a shared reference passed for a declared reference
     /// parameter is reborrowed (the target, the callee's instantiated
     /// parameter, has fresh regions in rustc's `coerce_borrowed_pointer`,
-    /// never the argument's own type: `|| take(x)` captures `*x`; PA25
+    /// never the argument's own type: `|| take(x)` captures `*x`;
     /// `inline-specialized/captured-late`), one for a type parameter
     /// copied.
     fn arguments(&mut self, items: crate::syntax::ListId, formals: &[TyId]) {
@@ -1444,8 +1444,8 @@ impl Walk<'_, '_> {
                         .any(|&(_, f)| matches!(f, Fact::Method { .. }))
                 {
                     // An overloaded comparison borrows both operands
-                    // (PA26: its method's autoref'd arguments, rustc's
-                    // by-ref binop adjustments).
+                    // (its method's autoref'd arguments, rustc's by-ref
+                    // binop adjustments).
                     self.borrow(left, CaptureMode::Shared);
                     self.borrow(right, CaptureMode::Shared);
                 } else {
@@ -1478,9 +1478,8 @@ impl Walk<'_, '_> {
             }
             Kind::Index { value, index } => {
                 // An overloaded one borrows its base as its method's
-                // receiver (PA26), after its index: the reference's
-                // capture order (`index-capture/dynamic-index-captured`;
-                // probes `student.tests/pa26/l151/index/c*.rs`, `d*.rs`).
+                // receiver, after its index: the reference's capture
+                // order (`index-capture/dynamic-index-captured`).
                 if self
                     .facts(node)
                     .iter()
@@ -1818,9 +1817,9 @@ impl Walk<'_, '_> {
         self.record(p, mode, value);
     }
 
-    /// A destructuring assignment (PA32): its right operand used as a
-    /// `let` of the assignee's shape with a fresh binding per leaf would
-    /// (rustc's desugaring), then each leaf mutated.
+    /// A destructuring assignment: its right operand used as a `let` of
+    /// the assignee's shape with a fresh binding per leaf would (rustc's
+    /// desugaring), then each leaf mutated.
     fn destructure(&mut self, left: NodeId, right: NodeId) {
         let source = &self.cx.k.files[self.file as usize];
         let entries = super::destructure::assignees(self.ast, &source.configured, left);
@@ -1899,8 +1898,8 @@ impl Walk<'_, '_> {
             self.consume(callee);
             return;
         };
-        // An aggregate callee's overloaded `Deref` steps (PA33) borrow
-        // it, as a receiver's.
+        // An aggregate callee's overloaded `Deref` steps borrow it, as
+        // a receiver's.
         if let Some((derefs, borrow)) = self.step_borrow(call) {
             for _ in 0..derefs {
                 self.deref(&mut p);
@@ -1964,8 +1963,8 @@ impl Walk<'_, '_> {
                 found = Some((derefs, borrow));
             }
         }
-        // A receiver's overloaded `Deref` steps (PA32) borrow the place
-        // its first step dereferences, as that call's autoref.
+        // A receiver's overloaded `Deref` steps borrow the place its
+        // first step dereferences, as that call's autoref.
         let Some((derefs, borrow)) = self.step_borrow(call).or(found) else {
             self.consume(receiver);
             return;

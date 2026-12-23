@@ -1,6 +1,6 @@
 //! The arguments' tuple of a call through a type's own callable impl
-//! (PA32, [`crate::mono::Mono::impl_calls`]): the rust-call convention
-//! passes the call's arguments as one tuple value, after the callee.
+//! ([`crate::mono::Mono::impl_calls`]): the rust-call convention passes
+//! the call's arguments as one tuple value, after the callee.
 
 use super::LResult;
 use super::Lower;

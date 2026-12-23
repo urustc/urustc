@@ -1,22 +1,22 @@
-//! Intrinsic helper procedures (PA26 `iteration/mutable-collections`,
-//! PA28): a call of a memory intrinsic is `call @rg.intrinsic.NAME.tN`,
-//! a procedure of its own with `[binding=internal]`. `N` is the helper's
-//! zero-based order of first demand in the unit, across intrinsic names
-//! (the PA26 handout's naming rule): each distinct helper takes the next
-//! number when lowering first demands it ([`Lower::demand_intrinsic`]:
-//! a call or reification in procedure order, a constant's inlined
-//! address at its use, and a static's relocation when the data is
-//! named after the queue drains), and repeated uses share it. A helper
-//! is made earlier, while a constant naming it is evaluated; interned
-//! types play no part in the number.
+//! Intrinsic helper procedures (`iteration/mutable-collections`): a call
+//! of a memory intrinsic is `call @rg.intrinsic.NAME.tN`, a procedure of
+//! its own with `[binding=internal]`. `N` is the helper's zero-based
+//! order of first demand in the unit, across intrinsic names (the
+//! operator typing handout's naming rule): each distinct helper takes
+//! the next number when lowering first demands it
+//! ([`Lower::demand_intrinsic`]: a call or reification in procedure
+//! order, a constant's inlined address at its use, and a static's
+//! relocation when the data is named after the queue drains), and
+//! repeated uses share it. A helper is made earlier, while a constant
+//! naming it is evaluated; interned types play no part in the number.
 //!
 //! A helper's identity is the callee's function item type, as the
 //! reference keys it: a `ptr` function or atomic method by the lowering's
 //! item type, so `read::<&'1 u32>` and `read::<&'2 u32>` of one body are
-//! two helpers while two bodies' `read::<&'1 u32>` share one (PA28 loop
-//! 218, `student.tests/pa28/l218/names`), and PA26's `ptr::read` in an
-//! `IterMut::next` instance by its element with regions erased (`[&dyn
-//! Tr; 2]` looped twice names one).
+//! two helpers while two bodies' `read::<&'1 u32>` share one (raw memory
+//! lowering), and operator typing's `ptr::read` in an `IterMut::next`
+//! instance by its element with regions erased (`[&dyn Tr; 2]` looped
+//! twice names one).
 
 use super::{Lower, Sym};
 use crate::lowir::{Inst, Operand, Term, Ty};
@@ -29,10 +29,11 @@ pub(super) struct Helpers {
     pub(super) procs: Vec<Proc>,
     /// The helpers demanded so far: the next demanded helper's number.
     pub(super) demanded: u32,
-    /// By function item type (the lowering's), its PA28 helper.
+    /// By function item type (the lowering's), its raw memory lowering
+    /// helper.
     pub(super) items: FxMap<TyId, u32>,
     /// By element type with regions erased ([`Helpers::keys`]), the
-    /// helper of PA26's slice `read`.
+    /// helper of operator typing's slice `read`.
     reads: FxMap<TyId, u32>,
     /// The table of the erased element types.
     keys: Types,
@@ -53,21 +54,21 @@ impl Default for Helpers {
 /// An intrinsic procedure.
 #[derive(Clone, Copy)]
 pub(super) enum Proc {
-    /// PA26's `ptr::read` of a `(size, align)` object in an `IterMut`
-    /// body.
+    /// Operator typing's `ptr::read` of a `(size, align)` object in an
+    /// `IterMut` body.
     SliceRead(u64, u32),
     /// A `ptr` function ([`crate::names::library::PTR_FNS`] index) over
-    /// its element type (the lowering's table), PA28.
+    /// its element type (the lowering's table), raw memory lowering.
     Ptr(usize, TyId),
     /// An atomic method ([`crate::names::library::ATOMIC_METHODS`]
-    /// index), PA28.
+    /// index), raw memory lowering.
     Atomic(usize),
 }
 
 impl Lower<'_> {
     /// A call of `ptr::read` of a `size`-byte object at `src` into `dst`
     /// from an `IterMut::next` body over elements `elem`: its helper, one
-    /// per element with regions erased (PA26 `empty-zst`'s two loops call
+    /// per element with regions erased (`empty-zst`'s two loops call
     /// one).
     pub(super) fn read_intrinsic(
         &mut self,
@@ -100,8 +101,9 @@ impl Lower<'_> {
         });
     }
 
-    /// Intrinsic procedure `sym`: PA26's `read(dst, src)` copies the
-    /// object; PA28's are [`Lower::pa28_procedure`]'s.
+    /// Intrinsic procedure `sym`: operator typing's `read(dst, src)`
+    /// copies the object; raw memory lowering's are
+    /// [`Lower::pa28_procedure`]'s.
     pub(super) fn intrinsic_procedure(&mut self, sym: Sym) -> super::LResult<()> {
         let (size, align) = match self.helpers.procs[(sym - crate::lowir::SYM_INTRINSIC) as usize] {
             Proc::SliceRead(size, align) => (size, align),
@@ -175,8 +177,8 @@ fn erased(to: &mut Types, from: &Types, ty: TyId) -> Option<TyId> {
             return Some(to.const_value(scalar, from.value(value)));
         }
         // Function pointers, items, closures and objects too, each region
-        // erased (PA26 audit: `[fn() -> u64; 2]` or `[&dyn Tr; 2]` looped
-        // over twice named two `read` procedures, the reference one).
+        // erased (`[fn() -> u64; 2]` or `[&dyn Tr; 2]` looped over twice
+        // named two `read` procedures, the reference one).
         TyKind::Function {
             binders,
             is_unsafe,

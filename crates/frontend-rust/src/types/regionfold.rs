@@ -1,11 +1,11 @@
-//! Region folds over PA9's types in region-slot order (PA43).
+//! Region folds over type checking's types in region-slot order.
 //!
 //! The region checker numbers a type's regions by its preorder visit
 //! ([`crate::regions::rty::RTypes::visit`]): a reference's before its
 //! referent's, an object's bound before its arguments', an aggregate's
 //! lifetime arguments before its type arguments'. A fold here meets a
-//! PA9 type's regions in that order, so the n-th one it maps is the n-th
-//! one the checker's copy of the type has.
+//! type checking type's regions in that order, so the n-th one it maps
+//! is the n-th one the checker's copy of the type has.
 
 use super::ty::{List, Region, TyId, TyKind, Types};
 

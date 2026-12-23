@@ -1,6 +1,6 @@
-//! Float math intrinsics at runtime (PA36): std's `f32` and `f64`
-//! methods call core's declared float intrinsics, which lower as the
-//! reference's do (and rustc's at `-O0` on the x86-64 baseline):
+//! Float math intrinsics at runtime: std's `f32` and `f64` methods call
+//! core's declared float intrinsics, which lower as the reference's do
+//! (and rustc's at `-O0` on the x86-64 baseline):
 //!
 //! - the rounding, square root, fused multiply-add, exponential,
 //!   logarithm, power and sine/cosine kernels call their C library
@@ -26,11 +26,10 @@ use crate::lowir::{BinOp, FLOAT_KERNELS, Inst, LitKind, Operand, Pred, SYM_FLOAT
 use crate::names::NONE;
 use crate::types::ty::{TyId, as_float};
 
-/// Float intrinsic `name` over argument bits `args` at compile time
-/// (PA36): its result's bits and byte width, or `None` for another
-/// intrinsic or an `f16`/`f128` operand
-/// ([`crate::types::constintrinsic::float_kernel`]'s rule, shared with the
-/// typer's machine).
+/// Float intrinsic `name` over argument bits `args` at compile time: its
+/// result's bits and byte width, or `None` for another intrinsic or an
+/// `f16`/`f128` operand ([`crate::types::constintrinsic::float_kernel`]'s
+/// rule, shared with the typer's machine).
 pub(super) fn const_float(name: &str, targs: &[TyId], args: &[u128]) -> Option<(u128, u32)> {
     let wide = match name {
         "fabs" => match targs {

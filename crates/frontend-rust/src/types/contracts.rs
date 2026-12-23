@@ -1,4 +1,4 @@
-//! The semantic view's result contracts under a body's regions (PA20).
+//! The semantic view's result contracts under a body's regions.
 //!
 //! The reference instantiates a trait's contracts (its associated types'
 //! result bounds and its header where-clauses on them) whose bounds name
@@ -116,8 +116,8 @@ impl Cx<'_> {
         }
         let (mut any, mut children, mut templates) = (false, Vec::new(), Vec::new());
         for (subject, bound) in self.contracts_of(t) {
-            // A quantified one's instances are its quantifier rows' (PA21
-            // `result-captured-owner`: `f::<&u8>` under `T: Family<'x>`
+            // A quantified one's instances are its quantifier rows'
+            // (`result-captured-owner`: `f::<&u8>` under `T: Family<'x>`
             // interns no `<Self as Family<'1>>::Item`).
             if !self.names_lifetimes(subject, &bound) || self.quantified_contract(subject, &bound) {
                 continue;
@@ -197,15 +197,15 @@ impl Cx<'_> {
     /// lifetimes, a built-in bound, a trait bound with a built-in
     /// supertrait) on their subjects, under `r`'s arguments put under
     /// `aliases` and its lifetimes `regions`, interned in written order
-    /// with or without a rigid signature (`header-second-lifetime`; loop
-    /// 102 `pq/z6`: `fn f<'a, T: A<'a>>(y: u8)` interns `<T as
-    /// A<'1>>::Out` for `where Self::Out: 'a`, `x2` for `Self::Out:
-    /// Need` with `trait Need: Sized`). A trait bound without one or a
-    /// member's result bound interns nothing here (no `<T as
-    /// A<'1>>::Out` for `where Self::Out: B<'a>` or `type Out: B<'a>`);
-    /// the nested projections those prove are the signature's
-    /// ([`Cx::signature_selves`]). Without `outlives`, the outlives
-    /// clauses are skipped ([`Body::contract_instances`]).
+    /// with or without a rigid signature (`header-second-lifetime`;
+    /// `pq/z6`: `fn f<'a, T: A<'a>>(y: u8)` interns `<T as A<'1>>::Out`
+    /// for `where Self::Out: 'a`, `x2` for `Self::Out: Need` with `trait
+    /// Need: Sized`). A trait bound without one or a member's result
+    /// bound interns nothing here (no `<T as A<'1>>::Out` for `where
+    /// Self::Out: B<'a>` or `type Out: B<'a>`); the nested projections
+    /// those prove are the signature's ([`Cx::signature_selves`]).
+    /// Without `outlives`, the outlives clauses are skipped
+    /// ([`Body::contract_instances`]).
     fn header_selves(
         &mut self,
         r: TraitRef,
@@ -268,11 +268,11 @@ impl Cx<'_> {
 
     /// Whether trait `def` (a default body's trait) lists a header
     /// where-clause ([`Cx::listed_where`], not an outlives one) on another
-    /// trait's projection `projection` (over `def`'s lifetimes, or
-    /// their `aliases`): the body's signature proof interns it under the
-    /// proof's regions as [`Cx::header_listed`] does (`loop103/p_i1`:
-    /// `A`'s `where Self::Out: Copy` on `B`'s `Out` interns `<Self as
-    /// B<'2>>::Out` for `x: Self::Out`).
+    /// trait's projection `projection` (over `def`'s lifetimes, or their
+    /// `aliases`): the body's signature proof interns it under the proof's
+    /// regions as [`Cx::header_listed`] does (`A`'s `where Self::Out:
+    /// Copy` on `B`'s `Out` interns `<Self as B<'2>>::Out` for `x:
+    /// Self::Out`).
     pub(super) fn lists_other_subject(
         &mut self,
         def: u32,
@@ -546,13 +546,12 @@ impl Cx<'_> {
 
 impl super::body::Body<'_, '_> {
     /// [`Cx::contracts_under`] of the body's listed assumptions
-    /// ([`Cx::direct_assumptions`]) under its universal aliases, in
-    /// order, its second step's built-in header
-    /// where-clauses alone: the rest ran under `'1..'k` before the
-    /// impls' requirement goals ([`Cx::function_contracts`]; `loop123/k15`:
-    /// `where Self::Out: Copy` interns `<T as A<'2, '3>>::Out` under an
-    /// annotation's `'1`, `k16`'s `where Self::Out: 'b` and `k17`'s nested
-    /// projection nothing).
+    /// ([`Cx::direct_assumptions`]) under its universal aliases, in order,
+    /// its second step's built-in header where-clauses alone: the rest ran
+    /// under `'1..'k` before the impls' requirement goals
+    /// ([`Cx::function_contracts`]: `where Self::Out: Copy` interns `<T as
+    /// A<'2, '3>>::Out` under an annotation's `'1`, `k16`'s `where
+    /// Self::Out: 'b` and `k17`'s nested projection nothing).
     pub(super) fn contract_instances(&mut self) {
         if !self.cx.semantics || self.aliases.is_empty() {
             return;
@@ -577,8 +576,8 @@ impl super::body::Body<'_, '_> {
     ) {
         // A function whose header elaboration never ran (elided
         // lifetimes) has no listed set: its paths keep their header
-        // contracts' proofs (twelfth audit, `review125/elided_r11`: `fn
-        // u0<'a, T: A<'a>>(_x: T::Out, _y: &u8)`'s `type-outlives` row).
+        // contracts' proofs (`fn u0<'a, T: A<'a>>(_x: T::Out, _y:
+        // &u8)`'s `type-outlives` row).
         if !self.cx.semantics || !self.cx.assoc_wheres.listed.contains_key(&def) {
             return;
         }
@@ -597,11 +596,11 @@ impl super::body::Body<'_, '_> {
         }
     }
 
-    /// A function path `node` no call applies (a function item value,
-    /// `let _ = [use_it::<u8>];`) whose listed predicates did not prove
-    /// at the path ([`Body::listed_at_path`]) keeps its header contracts'
-    /// proofs and its signature's completion at its quantified proof,
-    /// as before the listed proofs (twelfth audit, `review125/value_u09`).
+    /// A function path `node` no call applies (a function item value, `let
+    /// _ = [use_it::<u8>];`) whose listed predicates did not prove at the
+    /// path ([`Body::listed_at_path`]) keeps its header contracts' proofs
+    /// and its signature's completion at its quantified proof, as before
+    /// the listed proofs.
     pub(super) fn listed_value(&mut self, node: NodeId) {
         if !self.cx.semantics || self.sem.callee == Some(node.index()) {
             return;
@@ -614,10 +613,10 @@ impl super::body::Body<'_, '_> {
     /// Proves path `node`'s listed predicates ([`Body::listed_proofs`])
     /// at once when its type arguments are closed and its callee's item
     /// type `item` has a signature naming no projection: before that
-    /// signature is instantiated (`loop123/w1`: `<u8 as A0<'1>>::Out`,
-    /// `&'2 u8`, `&'1 u8`, then `fn(u8)`; `o1`: then `fn(&'1 u8)`). Its
-    /// outlives rows are returned, recorded after the path's written
-    /// ones ([`Body::use_outlives`]; `o4`: `T: 'a`'s first).
+    /// signature is instantiated (`<u8 as A0<'1>>::Out`, `&'2 u8`, `&'1
+    /// u8`, then `fn(u8)`; `o1`: then `fn(&'1 u8)`). Its outlives rows
+    /// are returned, recorded after the path's written ones
+    /// ([`Body::use_outlives`]; `o4`: `T: 'a`'s first).
     pub(super) fn listed_at_path(
         &mut self,
         node: NodeId,
@@ -647,14 +646,14 @@ impl super::body::Body<'_, '_> {
     /// are normalized, else (`late`) after the arguments. Each subject
     /// is instantiated once, in order, then all are proved at the path
     /// as an annotation's ([`Body::site_proof_at`]: an `inference`
-    /// region per impl lifetime; `loop123/w2`: `<u8 as A0<'4>>::Out`,
-    /// `<u8 as A1<'4>>::Out`, then `&'5 u8`, `&'4 u8`, `&'6 u8`); an
-    /// outlives one then requires its normal form to outlive the bound,
-    /// as a written one of the use does (`loop123/c1`: `<u8 as A<'1,
-    /// '2>>::Out`, `&'4 u8`, `&'2 u8`, then `&'2 u8: '2`; `c7`: both
-    /// signature projections' quantified proofs first; `c9`: after the
-    /// arguments decided `T`; `header-nested-lifetime`: none for `T:
-    /// A<'a>` whose `A` lists none).
+    /// region per impl lifetime: `<u8 as A0<'4>>::Out`, `<u8 as
+    /// A1<'4>>::Out`, then `&'5 u8`, `&'4 u8`, `&'6 u8`); an outlives
+    /// one then requires its normal form to outlive the bound, as a
+    /// written one of the use does (`<u8 as A<'1, '2>>::Out`, `&'4 u8`,
+    /// `&'2 u8`, then `&'2 u8: '2`; `c7`: both signature projections'
+    /// quantified proofs first; `c9`: after the arguments decided `T`;
+    /// `header-nested-lifetime`: none for `T: A<'a>` whose `A` lists
+    /// none).
     pub(super) fn listed_proofs(&mut self, head: NodeId, late: bool) -> super::TResult<()> {
         let Some((def, targs, regions)) = self.sem.listed_uses.get(&head.index()).cloned() else {
             return Ok(());
@@ -799,9 +798,9 @@ impl Cx<'_> {
     /// body, in definition order, has the second step of
     /// [`Cx::contracts_under`] its body's universal aliases would take,
     /// under `'1..'k` for its lifetimes whatever its body numbers them
-    /// (`loop123/k1`: `<T as A<'1, '2>>::Out` before the impl's `<u8 as
-    /// A<'^0, '^1>>::Out`, though the body's aliases are `'2`, `'3`
-    /// after an annotation's `'1`; `loop122/nest_f12`, `nest_f13`).
+    /// (`<T as A<'1, '2>>::Out` before the impl's `<u8 as A<'^0,
+    /// '^1>>::Out`, though the body's aliases are `'2`, `'3` after an
+    /// annotation's `'1`, `nest_f13`).
     pub(super) fn function_contracts(&mut self) {
         if !self.semantics {
             return;
@@ -821,15 +820,15 @@ impl Cx<'_> {
                 continue;
             }
             // Its listed assumptions alone: a trait's where-clause or a
-            // member's bound on a projection is no root (`loop123/n4`,
-            // `n7`, `n8`: nothing for `T: A<'a>` whose `A` has `where
-            // Self::Out: B<'a>`; `n6`: a written `T::Out: B<'a>` is).
-            // Their result contracts (which name no lifetime the roots
-            // do not) are closed only to normalize a projected signature,
-            // one level as its declaration's probes close them (PA20 loop
-            // 124 `x1`: no `<T as A<'^0>>::Out` for `fn f<'a, T:
-            // A<'a>>(x: &'a T)` with `type Out: B<'a>`; `r3`: no `<<T as
-            // A<'^1>>::Out as A<'^1>>::Out` for `type Out: A<'a>`).
+            // member's bound on a projection is no root (nothing for `T:
+            // A<'a>` whose `A` has `where Self::Out: B<'a>`; `n6`: a
+            // written `T::Out: B<'a>` is). Their result contracts (which
+            // name no lifetime the roots do not) are closed only to
+            // normalize a projected signature, one level as its
+            // declaration's probes close them (`x1`: no `<T as
+            // A<'^0>>::Out` for `fn f<'a, T: A<'a>>(x: &'a T)` with `type
+            // Out: B<'a>`; `r3`: no `<<T as A<'^1>>::Out as A<'^1>>::Out`
+            // for `type Out: A<'a>`).
             let env = self.direct_assumptions(def);
             if !self.names_own_lifetimes(def, &env) {
                 continue;
@@ -1005,10 +1004,9 @@ impl Cx<'_> {
         for t in traits {
             let mut templates: Vec<TyId> = Vec::new();
             for (subject, bound) in self.contracts_of(t) {
-                // A quantified bound probes nothing (PA21 `result-captured-
+                // A quantified bound probes nothing (`result-captured-
                 // owner`: `type Item: for<'a> A<'a, Out = (&'a u8, &'x
-                // u8)>` interns no `<Self as Family<'1>>::Item`; probe
-                // student.tests/pa21/semantic/captured-trait.rs).
+                // u8)>` interns no `<Self as Family<'1>>::Item`).
                 if self.quantified_contract(subject, &bound) {
                     continue;
                 }
@@ -1022,7 +1020,7 @@ impl Cx<'_> {
                     templates.push(subject);
                 }
             }
-            // Then its implied predicates' (`loop123/a5`, `a10`).
+            // Then its implied predicates'.
             if let Some(implied) = self.assoc_wheres.elaborated.get(&t) {
                 templates.extend_from_slice(implied);
             }
@@ -1059,7 +1057,7 @@ impl Cx<'_> {
         if !self.semantics || count == 0 || lifetimes == 0 {
             return;
         }
-        // Not a quantified one's (PA21 `result-captured-owner`).
+        // Not a quantified one's (`result-captured-owner`).
         let proves = self.member_contracts(tref.def).iter().any(|(subject, b)| {
             !matches!(b, ContractBound::Outlives(_))
                 && self.names_lifetimes(*subject, b)
@@ -1138,9 +1136,9 @@ impl Cx<'_> {
                     continue;
                 }
                 // A trait bound without other type arguments substitutes
-                // nothing into the header (PA20 loop 124 `z1`..`z4`: no
-                // `&'2 T` for `type Value: A<'a>` at `impl<'a, 'b, T:
-                // A<'a>> P<'a> for &'b T`).
+                // nothing into the header (`z1`..`z4`: no `&'2 T` for
+                // `type Value: A<'a>` at `impl<'a, 'b, T: A<'a>> P<'a>
+                // for &'b T`).
                 let header =
                     self.out.traits.is_equality(p.def) || self.out.types.list(p.targs).len() > 1;
                 if targs.is_empty() && header {
@@ -1178,9 +1176,9 @@ impl Cx<'_> {
                         args,
                         targs: list,
                     });
-                    // Its projection's normal form, then its value's (PA26
-                    // loop 157 `an2`: `&'5 [T]`, `&'5 T` for `Item =
-                    // Self::Item` at `impl<'a, T> IntoTr for &'a [T]`).
+                    // Its projection's normal form, then its value's
+                    // (`an2`: `&'5 [T]`, `&'5 T` for `Item = Self::Item`
+                    // at `impl<'a, T> IntoTr for &'a [T]`).
                     let value = self
                         .out
                         .types
@@ -1193,9 +1191,10 @@ impl Cx<'_> {
                         false => self.out.types.subst(value, s),
                     };
                     // A declaration probe: its goals naming type parameters
-                    // open every candidate of their heads ([`Typed::open_header`];
-                    // PA26 loop 157: `&'3 [T; N]`, then `&'3 mut I` through
-                    // the blanket impl, for `<&'1 [T] as IntoIterator>::IntoIter`).
+                    // open every candidate of their heads
+                    // ([`Typed::open_header`]; operator typing: `&'3 [T; N]`,
+                    // then `&'3 mut I` through the blanket impl, for `<&'1
+                    // [T] as IntoIterator>::IntoIter`).
                     let base = self.out.fresh_base.replace(counter);
                     let open = std::mem::replace(&mut self.out.open_candidates, true);
                     self.normalize_keeping(projection, &[]);
@@ -1223,14 +1222,14 @@ impl Cx<'_> {
     }
 
     /// The semantic view's proof of member bound `p` (sourced at `(file,
-    /// node)`) of trait impl `at`'s definition `defined` when quantified,
-    /// at the impl's conformance under `'1..'k` for its `k` lifetimes
-    /// (an impl with lifetimes, whatever its trait's; PA21
-    /// `result-captured-owner`, probes student.tests/pa21/semantic/
+    /// node)`) of trait impl `at`'s definition `defined` when quantified, at
+    /// the impl's conformance under `'1..'k` for its `k` lifetimes (an impl
+    /// with lifetimes, whatever its trait's; `result-captured-owner`,
     /// captured-impl*.rs): a trait bound's row over the definition under
     /// them, then its selection's fresh regions after `counter` and the
-    /// binder's; an equality's rows under them ([`Cx::quantified_conformance`]),
-    /// then its opened projection normalized. Whether `p` is quantified.
+    /// binder's; an equality's rows under them
+    /// ([`Cx::quantified_conformance`]), then its opened projection
+    /// normalized. Whether `p` is quantified.
     pub(super) fn quantified_member_proof(
         &mut self,
         at: u32,
@@ -1300,9 +1299,8 @@ impl Cx<'_> {
 
     /// Whether trait impl `at` has lifetimes: its members' bounds are
     /// viewed at its conformance ([`Cx::impl_conformance`]), whatever its
-    /// trait's (PA26 loop 157 `v/d`: `It<'1>`, `It<'2>` for `impl<'a>
-    /// IntoTr for &'a u8 { type IntoIter = It<'a>; }` and `type IntoIter:
-    /// Tr`).
+    /// trait's (`v/d`: `It<'1>`, `It<'2>` for `impl<'a> IntoTr for &'a u8
+    /// { type IntoIter = It<'a>; }` and `type IntoIter: Tr`).
     pub(super) fn conforms_with_lifetimes(&self, at: u32) -> bool {
         self.out.traits.impls[at as usize].lifetimes > 0
     }
@@ -1385,11 +1383,10 @@ impl Cx<'_> {
     }
 
     /// The unique impl of `trait_def` over `goal` (up to regions) proved
-    /// under fresh regions after `counter`: its header's types interned
-    /// under them, its own type parameters kept, as a candidate opens
-    /// ([`Typed::open_header`]; PA26 loop 157 `v/e`: `It<'2, T>` of `impl<'a,
-    /// T> Tr for It<'a, T>` for the goal `It<'1, U>`)
-    /// ([`Cx::impl_conformance`]).
+    /// under fresh regions after `counter`: its header's types interned under
+    /// them, its own type parameters kept, as a candidate opens
+    /// ([`Typed::open_header`]; `v/e`: `It<'2, T>` of `impl<'a, T> Tr for
+    /// It<'a, T>` for the goal `It<'1, U>`) ([`Cx::impl_conformance`]).
     fn fresh_header(&mut self, trait_def: u32, goal: &[TyId], counter: &mut u32) {
         let erased: Vec<TyId> = goal
             .iter()
@@ -1525,16 +1522,15 @@ enum ContractBound {
 }
 
 impl super::body::Body<'_, '_> {
-    /// The semantic view's proofs at trait member path `node` (item
-    /// `item` over its trait's arguments `targs`, `Self` first) of its
-    /// trait's built-in where-clauses on projection subjects (`where
-    /// Self::Out: Copy`), instantiated under the item's trait lifetimes:
-    /// a subject the instantiated signature brought (`brought..`) is
-    /// proved again after its quantified proof ([`Body::member_where_again`];
-    /// `loop103/p_i1`, `inherited-lifetime`: `&'3 u8` after the proof's
-    /// `&'2 u8`, `&'1 u8`), another at once at the path as an annotation's
-    /// (`p_i5`, `p_i7`: `1 = 1`, `1 = 2`). Nothing while a member's
-    /// arguments are open.
+    /// The semantic view's proofs at trait member path `node` (item `item`
+    /// over its trait's arguments `targs`, `Self` first) of its trait's
+    /// built-in where-clauses on projection subjects (`where Self::Out:
+    /// Copy`), instantiated under the item's trait lifetimes: a subject the
+    /// instantiated signature brought (`brought..`) is proved again after its
+    /// quantified proof ([`Body::member_where_again`], `inherited-lifetime`:
+    /// `&'3 u8` after the proof's `&'2 u8`, `&'1 u8`), another at once at the
+    /// path as an annotation's (`p_i5`, `p_i7`: `1 = 1`, `1 = 2`). Nothing
+    /// while a member's arguments are open.
     pub(super) fn member_where_proofs(
         &mut self,
         node: NodeId,

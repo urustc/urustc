@@ -1,8 +1,8 @@
-//! `unsafe_op_in_unsafe_fn` (PA27): an unsafe operation in an unsafe
-//! function's body (or one of its closures) outside an explicit `unsafe`
-//! block, warn by default in edition 2024; and `ffi_unwind_calls` (PA40),
-//! allow by default: a call that can let a foreign unwind into a body
-//! that can unwind. Typing records the uses in order
+//! `unsafe_op_in_unsafe_fn`: an unsafe operation in an unsafe function's
+//! body (or one of its closures) outside an explicit `unsafe` block, warn
+//! by default in edition 2024; and `ffi_unwind_calls`, allow by default:
+//! a call that can let a foreign unwind into a body that can unwind.
+//! Typing records the uses in order
 //! ([`crate::types::foreign::UnsafeLint`]); each is reported at its
 //! node's levels: the function's (its lint parents and its body's inner
 //! attributes included), then each attributed node from the body down to
@@ -48,7 +48,7 @@ pub fn report(
 }
 
 /// The levels at a body node: its definition's, then each attributed node
-/// from the body down (a deprecated declaration's use shares them, PA31).
+/// from the body down (a deprecated declaration's use shares them).
 pub fn site_levels(
     linter: &mut Linter<'_>,
     bodies: &mut Bodies,

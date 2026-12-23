@@ -1,6 +1,6 @@
-//! Overloaded dereferences of a source core (PA32): with the `deref`
-//! language trait, rustc's `*operand` of a type other than a reference or
-//! raw pointer is `*Deref::deref(&operand)` (`check_expr_unop`'s
+//! Overloaded dereferences of a source core: with the `deref` language
+//! trait, rustc's `*operand` of a type other than a reference or raw
+//! pointer is `*Deref::deref(&operand)` (`check_expr_unop`'s
 //! `lookup_derefing`), and a field expression whose base lacks the field
 //! takes an overloaded step of its autoderef (`Autoderef`'s
 //! `overloaded_deref_ty`). A mutable use makes either
@@ -14,14 +14,13 @@
 //! the reference the node's place dereferences; a field node's
 //! `AutoDeref` fact counts the references after the step.
 //!
-//! The reference's rules (probes `student.tests/pa32/loop177/deref/`):
-//! `*n` of a type without a `Deref` implementation, or a field missing
-//! from its base (any type but an unknown one, after an overloaded step
-//! too), is the `Target` projection's error ("associated type requires an
-//! unambiguous validated implementation"); a field through a type without `DerefMut` assigned
-//! or borrowed mutably owes it ("trait obligation requires ..."); a value
-//! moved out of `*w` is a move out of a reference. A field's earlier steps
-//! (`w.inner` for `w: W<W<In>>`) are its node's
+//! The reference's rules: `*n` of a type without a `Deref` implementation, or
+//! a field missing from its base (any type but an unknown one, after an
+//! overloaded step too), is the `Target` projection's error ("associated type
+//! requires an unambiguous validated implementation"); a field through a type
+//! without `DerefMut` assigned or borrowed mutably owes it ("trait obligation
+//! requires ..."); a value moved out of `*w` is a move out of a reference. A
+//! field's earlier steps (`w.inner` for `w: W<W<In>>`) are its node's
 //! [`Fact::DerefStep`](super::Fact::DerefStep)s, as a receiver's.
 //!
 //! A method call's receiver autoderefs through `Deref` too (rustc's
@@ -33,8 +32,7 @@
 //! obligation requires ..."). An index base's steps are `DerefStep`s of
 //! the index node ([`Body::index_step`]), a reference coercion's
 //! [`Fact::CoerceStep`](super::Fact::CoerceStep)s of the coerced node
-//! ([`Body::overloaded_coercion`], rustc's `coerce_borrowed_pointer`);
-//! probes `student.tests/pa32/loop177/derefrecv/`.
+//! ([`Body::overloaded_coercion`], rustc's `coerce_borrowed_pointer`);.
 
 use super::TResult;
 use super::body::{Body, PFact};
@@ -226,9 +224,9 @@ impl Body<'_, '_> {
     }
 
     /// The plain types view's overloaded step of field `node` from `base`
-    /// (PA41 `source-field-autorefs/raw-warn`): `deref`'s late-bound
-    /// lifetime at a fresh `call-argument` region, and the base borrowed
-    /// at a fresh `expression-borrow` region meeting its formal by a
+    /// (`source-field-autorefs/raw-warn`): `deref`'s late-bound lifetime
+    /// at a fresh `call-argument` region, and the base borrowed at a
+    /// fresh `expression-borrow` region meeting its formal by a
     /// same-shape coercion; the call itself prints no operation row. A
     /// body typed as the semantic view's has instantiated the formal.
     fn types_view_deref_step(&mut self, node: NodeId, base: T) {
@@ -302,11 +300,11 @@ impl Body<'_, '_> {
     }
 
     /// Field expression `node`'s builtin steps through alloc's `Box`
-    /// (PA33, rustc's `builtin_deref` in autoderef) from `t`, its base
-    /// below the references its `AutoDeref` fact (recorded from fact
-    /// position `facts`) counts: a box without field `text` (its own
-    /// `0` and `1` in `boxed.rs`) derefs to its pointee and on through
-    /// references, one count of steps the place follows by type.
+    /// (rustc's `builtin_deref` in autoderef) from `t`, its base below
+    /// the references its `AutoDeref` fact (recorded from fact position
+    /// `facts`) counts: a box without field `text` (its own `0` and `1`
+    /// in `boxed.rs`) derefs to its pointee and on through references,
+    /// one count of steps the place follows by type.
     pub(super) fn box_field_steps(
         &mut self,
         node: NodeId,
@@ -554,7 +552,7 @@ impl Body<'_, '_> {
         // A shared reference already of the target's referent takes no
         // step: the caller coerces the value itself, as without `Deref`
         // (the reference: no reborrow of `*self` as `Self` in `impl<T>
-        // Clone for &T`, probe `/tmp/pa41/lr/provider-s2`).
+        // Clone for &T`).
         if !mutable && self.same_shape(x, y) {
             return Ok(false);
         }
@@ -802,10 +800,10 @@ impl Body<'_, '_> {
         Ok(self.normalize_one(&p))
     }
 
-    /// Whether a reference coercion between referents `x` and `y` may
-    /// take overloaded `Deref` steps: a source core's, both known and of
+    /// Whether a reference coercion between referents `x` and `y` may take
+    /// overloaded `Deref` steps: a source core's, both known and of
     /// different shapes (a target the inference built still: `&mut ?T`
-    /// whose `T` the call's expected output decided, PA32 core `cell.rs`'s
+    /// whose `T` the call's expected output decided, core `cell.rs`'s
     /// `mem::replace(&mut self.borrow_mut(), t)`).
     pub(super) fn derefs_toward(&mut self, x: T, y: T) -> bool {
         if !self.cx.sourced() || self.cx.out.traits.lang_trait(Lang::Deref).is_none() {

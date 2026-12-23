@@ -1,9 +1,9 @@
-//! Imported traits and trait impls (PA31, metadata version 10): a source
-//! core's trait is stated as a library trait is ([`super::libtraits`]),
-//! without syntax: its `Self` and parameters, supertraits and member
-//! functions; each of its impls in the graph follows it, indexed for
-//! selection with the library's stated impls ([`Cx::check_trait_impls`]). A function's or
-//! impl's trait predicates are recorded with no source node.
+//! Imported traits and trait impls (metadata version 10): a source core's
+//! trait is stated as a library trait is ([`super::libtraits`]), without
+//! syntax: its `Self` and parameters, supertraits and member functions; each
+//! of its impls in the graph follows it, indexed for selection with the
+//! library's stated impls ([`Cx::check_trait_impls`]). A function's or impl's
+//! trait predicates are recorded with no source node.
 //!
 //! A trait is declared once; its impls in the graph are stated by their
 //! `Self` heads ([`Cx::state_impls`]: one scan of the graph's impl heads,
@@ -580,7 +580,7 @@ impl Cx<'_> {
                 file: NONE,
                 node: NONE,
             });
-            // Its bound's constness (`[const]`, `const`; PA31).
+            // Its bound's constness (`[const]`, `const`).
             if constness != crate::syntax::BOUND_PLAIN {
                 self.out.traits.imported_constness.insert(at, constness);
             }

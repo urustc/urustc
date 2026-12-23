@@ -1,7 +1,7 @@
-//! The library operator traits (PA26): `ops`'s arithmetic, bitwise and
-//! shift traits, `Neg`, `Not`, the compound assignment traits, `Index`
-//! and `IndexMut`, which PA6 publishes at their first lookup without
-//! syntax ([`crate::names::library::OP_TRAITS`]).
+//! The library operator traits: `ops`'s arithmetic, bitwise and shift
+//! traits, `Neg`, `Not`, the compound assignment traits, `Index` and
+//! `IndexMut`, which name resolution publishes at their first lookup
+//! without syntax ([`crate::names::library::OP_TRAITS`]).
 //!
 //! Each is a trait declaration as a source trait's, stated here instead
 //! of elaborated from syntax: its `Self` (the definition after the trait)
@@ -18,13 +18,12 @@
 //!   -> &mut <Self as Index<Rhs>>::Output`.
 //!
 //! A source impl of one is checked, selected and normalized as any trait
-//! impl (PA19, PA20), and its members found by the same qualified,
-//! lexical and bound lookups. The library's own implementations for the
-//! primitives are rules ([`Cx::primitive_op_impl`]): a goal or projection
-//! whose `Self` is a primitive decides by them; an instance of the
-//! trait's method over primitives is lowered as the builtin operator
-//! ([`crate::lower`]'s library procedures, the reference's instance of
-//! the trait method).
+//! impl, and its members found by the same qualified, lexical and bound
+//! lookups. The library's own implementations for the primitives are
+//! rules ([`Cx::primitive_op_impl`]): a goal or projection whose `Self`
+//! is a primitive decides by them; an instance of the trait's method over
+//! primitives is lowered as the builtin operator ([`crate::lower`]'s
+//! library procedures, the reference's instance of the trait method).
 
 use super::generics::ParamDecl;
 use super::traits::{TraitDecl, TraitPred, TraitRef};
@@ -262,9 +261,9 @@ impl Cx<'_> {
         }
     }
 
-    /// [`Cx::check_conformance`] against library trait method `declared`
-    /// (PA26): it has a receiver, no own parameters and its signature's
-    /// parameter count.
+    /// [`Cx::check_conformance`] against library trait method
+    /// `declared`: it has a receiver, no own parameters and its
+    /// signature's parameter count.
     pub(super) fn check_library_conformance(
         &mut self,
         declared: u32,
@@ -286,7 +285,7 @@ impl Cx<'_> {
             }
         });
         // An imported trait's member declares a receiver as its record
-        // says (PA31); a library trait's does.
+        // says; a library trait's does.
         let flags = self.imported_member_flags(declared);
         if has_self != flags.is_none_or(|f| f & crate::metadata::MEMBER_RECEIVER != 0) {
             return Err(self.error(file, node, super::traits::RECEIVER_PRESENCE));
@@ -327,17 +326,17 @@ impl Cx<'_> {
     /// type (a crate aggregate or object, behind references, which are
     /// fundamental) before any uncovered type parameter (one behind
     /// references only). A tuple, array, primitive or library aggregate
-    /// is not local whatever it holds (PA26 `primitive-assignment/
-    /// orphan`, `tuple-local`, `library-wrapper`, `uncovered`). Its
-    /// header is settled: a projection is its normal form
-    /// (`projected-local`: `<() as Pick>::Out` for `Out = C`).
+    /// is not local whatever it holds (`primitive-assignment/orphan`,
+    /// `tuple-local`, `library-wrapper`, `uncovered`). Its header is
+    /// settled: a projection is its normal form (`projected-local`:
+    /// `<() as Pick>::Out` for `Out = C`).
     pub(super) fn check_library_orphan(&mut self, at: u32) -> super::TResult<()> {
         let (self_def, tref) = {
             let i = &self.out.traits.impls[at as usize];
             (i.self_def, i.tref)
         };
-        // An imported crate's trait is as foreign as the library's (PA31;
-        // the reference reports its uncovered parameter as an orphan).
+        // An imported crate's trait is as foreign as the library's (the
+        // reference reports its uncovered parameter as an orphan).
         let imported = self.library_trait(tref.def).is_none();
         if imported && !self.k.imported.contains(tref.def) {
             return Ok(());
@@ -440,12 +439,12 @@ pub(super) const UNCOVERED: &str =
 
 /// The `Output` of the library's implementation of operator trait `kind`
 /// for primitive `self_ty` with right operand `rhs` (`None` for `Neg`
-/// and `Not`), if the library has one (the reference's: probes
-/// `/tmp/l151/p/e4.rs`, PA26 `primitive-binary`): `u8: Add<u8>` and
-/// `u8: Add<&u8>` give `u8`; a shift takes any integer right operand;
-/// `bool` has the bitwise ones; `i8: Neg` and `bool: Not` give
-/// themselves; a compound assignment's gives `()`. A reference `Self`
-/// has none, nor has a mutable reference right operand.
+/// and `Not`), if the library has one (the reference's:,
+/// `primitive-binary`): `u8: Add<u8>` and `u8: Add<&u8>` give `u8`; a
+/// shift takes any integer right operand; `bool` has the bitwise ones;
+/// `i8: Neg` and `bool: Not` give themselves; a compound assignment's
+/// gives `()`. A reference `Self` has none, nor has a mutable reference
+/// right operand.
 pub fn primitive_op_output(
     types: &super::ty::Types,
     kind: LibTraitKind,

@@ -1,10 +1,10 @@
 //! Text adapter for `--emit-literals`: formats decoded literal values as
 //! records.
 //!
-//! The view pulls PA1 tokens, decodes each literal token with the typed
-//! decoder and formats the value. It never reparses another view's text.
-//! Non-literal tokens are skipped. One scratch buffer, reused across
-//! literals, holds text whose escapes change its bytes.
+//! The view pulls the lexer tokens, decodes each literal token with the
+//! typed decoder and formats the value. It never reparses another view's
+//! text. Non-literal tokens are skipped. One scratch buffer, reused
+//! across literals, holds text whose escapes change its bytes.
 
 use std::io::{self, Write};
 
@@ -165,7 +165,7 @@ mod tests {
                 Some((8, "invalid escape"))
             )
         );
-        // A lexical error reports PA1's diagnostic.
+        // A lexical error reports the lexer's diagnostic.
         assert_eq!(
             view("1 \"open"),
             (

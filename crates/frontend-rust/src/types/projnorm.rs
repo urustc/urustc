@@ -62,10 +62,10 @@ impl Body<'_, '_> {
     /// `mark` agree with the goal arguments unification gave them: once
     /// complete, each one's normal form under the body's assumptions is
     /// its argument up to regions, as rustc normalizes the impl header
-    /// before unifying it (PA20 `projected-lifetime-headers/other-
-    /// argument`: `impl<'de, A: Seq<'de>> Convert<'de, A::Error> for
-    /// D<A>` is no `D<A>: Convert<'de, u8>`, nor `D<S>: Convert<'static,
-    /// u8>` under `type Error = u16`). An open one decides nothing.
+    /// before unifying it (`projected-lifetime-headers/other- argument`:
+    /// `impl<'de, A: Seq<'de>> Convert<'de, A::Error> for D<A>` is no
+    /// `D<A>: Convert<'de, u8>`, nor `D<S>: Convert<'static, u8>` under
+    /// `type Error = u16`). An open one decides nothing.
     pub(super) fn header_projections_hold(&mut self, mark: usize) -> bool {
         if self.inf.projections.len() <= mark {
             return true;
@@ -265,8 +265,8 @@ impl Body<'_, '_> {
                 .collect(),
         };
         let closed = resolved.is_some();
-        // A goal subject is proved for its goal alone (`loop103/m5`: a
-        // where-clause written twice proves its subject twice).
+        // A goal subject is proved for its goal alone (a where-clause
+        // written twice proves its subject twice).
         if let Some(targs) = resolved.filter(|_| p.goal_at == NONE) {
             let binder = if self.cx.semantics { p.binder } else { 0 };
             let first = *self
@@ -289,7 +289,7 @@ impl Body<'_, '_> {
                     self.differing(&p)?;
                 }
                 // Another use's proof of the same application is its own
-                // (PA21 `proof` rows).
+                // (`proof` rows).
                 if self.projection_due(&p) {
                     let open = self.open_projection_proof(&p);
                     self.close_projection_proof(at, &p, open, true);
@@ -339,8 +339,8 @@ impl Body<'_, '_> {
             && (p.targs.first()).is_some_and(|&t| self.has_vars(t) || self.holds_open_closure(t));
         let mark = self.inf.projections.len();
         self.projection_pick = None;
-        // A use's proof of its signature's application (PA21 `proof`
-        // rows) spans its normalization.
+        // A use's proof of its signature's application (`proof` rows)
+        // spans its normalization.
         let proof = self
             .projection_due(&p)
             .then(|| self.open_projection_proof(&p));
@@ -834,7 +834,7 @@ impl Body<'_, '_> {
     /// application ([`Body::normalize_one`]'s candidates).
     pub(super) fn projection_candidate(&mut self, p: &Projection) -> bool {
         let env = self.env();
-        // A family's own arguments follow its trait application's (PA21):
+        // A family's own arguments follow its trait application's:
         // assumptions of the trait, impls and item bounds meet the trait
         // part, as in [`Body::normalize_one`] (`T::wrap(v)` for `fn
         // wrap<X>(x: X) -> Self::G<X>` under `T: F`).
@@ -860,7 +860,7 @@ impl Body<'_, '_> {
         let Some(self_ty) = p.targs.first().map(|&t| self.inf.shallow(t)) else {
             return true;
         };
-        // The built-in `Pointee` (PA31) and `DiscriminantKind` (PA32).
+        // The built-in `Pointee` and `DiscriminantKind`.
         if super::pointee::is_pointee(&self.cx.out.traits, p.owner)
             || super::pointee::is_discriminant_kind(&self.cx.out.traits, p.owner)
         {
@@ -872,7 +872,7 @@ impl Body<'_, '_> {
         {
             return true;
         }
-        // A library operator implementation for a primitive (PA26).
+        // A library operator implementation for a primitive.
         self.inf.probe();
         let library = !matches!(
             self.primitive_op(p.owner, &p.targs[..nt]),
@@ -888,7 +888,7 @@ impl Body<'_, '_> {
         if self.opaque_projection_candidate(p, self_ty, nt) == Some(true) {
             return true;
         }
-        // So does an object `Self` its own equalities (PA23).
+        // So does an object `Self` its own equalities.
         if let Some(c) = self.known_object(self_ty)
             && self
                 .cx
@@ -921,11 +921,11 @@ impl Body<'_, '_> {
         let matched = impls.into_iter().any(|imp| {
             self.inf.probe();
             let mut matched = self.match_impl(imp, trait_targs);
-            // An impl's where-clauses validate it: a blanket header
-            // whose condition fails is no candidate (PA26: `<&C as
+            // An impl's where-clauses validate it: a blanket header whose
+            // condition fails is no candidate (`<&C as
             // IntoIterator>::IntoIter` for `C: Iterator` alone,
-            // `iteration/shared-reference-reject`; PA24: `go(c)` for `fn
-            // go<F: P>(f: F) -> F::Out` and `impl<F, T> P for F where F:
+            // `iteration/shared-reference-reject`: `go(c)` for `fn go<F:
+            // P>(f: F) -> F::Out` and `impl<F, T> P for F where F:
             // FnOnce(&u8) -> Res<T, Er>` with `c` returning `Res<(), u8>`
             // fails its output projection, the reference's order,
             // `blanket-callable-projections/conflicting-result`).
@@ -933,8 +933,8 @@ impl Body<'_, '_> {
                 let outcome = self.impl_conditions(imp, vars, 1);
                 // A condition on a closed projection (`impl<P> Read for
                 // Cursor<P> where P: Pattern<Searcher: Reverse>` for `P =
-                // bool`) is judged by its normal form (PA29
-                // `written-associated-result/reject-bound`, the
+                // bool`) is judged by its normal form
+                // (`written-associated-result/reject-bound`, the
                 // reference's projection error).
                 if matches!(outcome, Ok(super::solve::Outcome::Failed)) {
                     matched = None;
@@ -1027,8 +1027,8 @@ impl Body<'_, '_> {
             }
         }
         let env = self.env();
-        // A family's own arguments follow its trait application's (PA21):
-        // impls and assumptions of the trait meet the trait part.
+        // A family's own arguments follow its trait application's: impls
+        // and assumptions of the trait meet the trait part.
         let nt = self.trait_part(p);
         let trait_targs = &p.targs[..nt];
         if self.awaits_assumption(&env, p.owner, trait_targs) {
@@ -1072,8 +1072,8 @@ impl Body<'_, '_> {
                         .collect();
                     let a = self.cx.instantiate_quantified(*a, &goal, &regions);
                     let value = self.cx.out.types.list(a.targs)[p.targs.len()];
-                    // As below (PA44: `type CallOnceFuture: Future<Output
-                    // = Self::Output>` under `F: AsyncFnOnce(&u8) -> u8`).
+                    // As below (`type CallOnceFuture: Future<Output =
+                    // Self::Output>` under `F: AsyncFnOnce(&u8) -> u8`).
                     if self.cx.out.types.has_projections(value) {
                         return Some(T::canon(self.cx.normalize_assuming(value, &env)));
                     }
@@ -1081,14 +1081,14 @@ impl Body<'_, '_> {
                 }
                 // A value naming another projection the assumptions decide
                 // is theirs (an item bound's `IntoIter: Iterator<Item =
-                // Self::Item>` under `I: IntoIterator<Item = u8>`, PA26
+                // Self::Item>` under `I: IntoIterator<Item = u8>`,
                 // `iteration/generic-into-iterator`).
                 let value = items[p.targs.len()];
                 return Some(T::canon(self.cx.normalize_assuming(value, &env)));
             }
         }
         // A library operator trait's `Output` for a primitive `Self` is
-        // the library implementation's (PA26).
+        // the library implementation's.
         match self.primitive_op(p.owner, &p.targs) {
             super::libtraits::PrimOp::Holds(output) => return Some(T::canon(output)),
             super::libtraits::PrimOp::Wait => return None,
@@ -1106,7 +1106,7 @@ impl Body<'_, '_> {
         if let Some(output) = self.source_callable_output(p, self_ty) {
             return Some(output);
         }
-        // A generated body's (PA43).
+        // A generated body's.
         if let Some(value) = self.generated_projection(p.def, p.owner, self_ty) {
             return Some(value);
         }
@@ -1114,15 +1114,14 @@ impl Body<'_, '_> {
             return Some(value);
         }
         // An opaque `Self` normalizes through its published equalities,
-        // else stays rigid (PA21) when its bounds name the trait; another
+        // else stays rigid when its bounds name the trait; another
         // trait's projection is an impl's (rustc's impl candidates for an
         // opaque: `<impl Iterator as IntoIterator>::IntoIter` through
         // `impl<I: Iterator> IntoIterator for I`, a `for` loop over an
-        // opaque; probes `student.tests/pa26/l155/opaque/`). So is one of
-        // arguments its bounds do not meet (PA21 `receiver-results/
-        // explicit`: `Tag<u16>` of an `impl Tag<u8>` through `impl<H>
-        // Tag<u16> for H`), or no projection of it (`forwarded-equations/
-        // wrong-input`).
+        // opaque). So is one of arguments its bounds do not meet
+        // (`receiver-results/explicit`: `Tag<u16>` of an `impl Tag<u8>`
+        // through `impl<H> Tag<u16> for H`), or no projection of it
+        // (`forwarded-equations/wrong-input`).
         if let Some(c) = self_ty.as_canon()
             && matches!(self.cx.out.types.kind(c), TyKind::Opaque { .. })
             && let Some(normal) = self.opaque_self_normal(p, c, nt)
@@ -1133,7 +1132,7 @@ impl Body<'_, '_> {
             return Some(value);
         }
         // An object `Self` normalizes through the equalities it writes or
-        // its supertraits fix (PA23).
+        // its supertraits fix.
         if let Some(c) = self.known_object(self_ty)
             && let Some(normal) = self.object_self_normal(p, c)
         {
@@ -1183,7 +1182,7 @@ impl Body<'_, '_> {
             return normal.map(|t| T::canon(self.cx.normalize_assuming(t, &env)));
         }
         // A local `Self` structure narrows them by its heads too
-        // (`loop115/scale115.py partial`: `<G7<_> as A>::C`).
+        // (`<G7<_> as A>::C`).
         let impls = self.goal_candidates(p.owner, Some(self_ty));
         if self.open_between(&impls, trait_targs) {
             return None;
@@ -1198,7 +1197,7 @@ impl Body<'_, '_> {
             }
         }
         // Several headers: the unique impl whose where-clauses may hold
-        // (PA20 `rigid-candidate-headers`). A sole header whose decided
+        // (`rigid-candidate-headers`). A sole header whose decided
         // where-clauses fail is no candidate either: the projection stays
         // pending (`unsatisfied-conditional-header`: `impl<T: B> A<T> for
         // W<u8>` for `<W<_> as A<C>>::Out`); undecided ones remain its
@@ -1207,14 +1206,14 @@ impl Body<'_, '_> {
         // Only several headers are winnowed by where-clauses their unknowns
         // cannot meet ([`Body::where_refuted`]; rustc evaluates candidates
         // only to choose among several): a sole header is selected, and its
-        // failing where-clauses are its parent requirements
-        // (`l146/equality-parents/p2`: `FilterMap<u8, C>: Source<Item = i64>`
-        // for `impl<B, I: Source, F: FnMut(I::Item) -> Option<B>>`).
+        // failing where-clauses are its parent requirements (`FilterMap<u8,
+        // C>: Source<Item = i64>` for `impl<B, I: Source, F: FnMut(I::Item)
+        // -> Option<B>>`).
         let several = viable.len() > 1;
         viable.retain(|&imp| self.impl_may_apply(imp, trait_targs, several));
         // Among several, an impl whose sized parameter would take an
-        // unsized tail does not apply (PA22 `tail-overlap`: `<str as
-        // K>::O` beside `impl<T> K for T`), as [`Typed::pick_candidate`].
+        // unsized tail does not apply (`tail-overlap`: `<str as K>::O`
+        // beside `impl<T> K for T`), as [`Typed::pick_candidate`].
         if viable.len() > 1 {
             viable.retain(|&imp| self.impl_sized_may_apply(imp, trait_targs));
         }
@@ -1412,7 +1411,7 @@ impl Body<'_, '_> {
         }
         // Inference selects it as it does a wrapper's: a normal form is
         // erased, and a function item's result `'static` (`drive(relay(
-        // read)).run(i)`, PA24 `item-callback-input/opaque-first`).
+        // read)).run(i)`, `item-callback-input/opaque-first`).
         if !self.cx.semantics {
             let types = &mut self.cx.out.types;
             return Some(self.inf.instantiate(types, value, &[]));
@@ -1421,8 +1420,8 @@ impl Body<'_, '_> {
         let value = self.cx.normalize_assuming(value, &env);
         let types = &mut self.cx.out.types;
         // One of a closure or generated body this body is typing is its
-        // pending signature's (PA44: `id(async { "a" })` for `async fn
-        // id<A: Future>(a: A) -> A::Output`).
+        // pending signature's (`id(async { "a" })` for `async fn id<A:
+        // Future>(a: A) -> A::Output`).
         Some(
             match types.has_projections(value) && projects_unstated(types, value) {
                 true => self.inf.instantiate(types, value, &[]),
@@ -1453,11 +1452,10 @@ impl Body<'_, '_> {
     /// supertrait are not told apart; `None` when no equality meets.
     fn object_self_normal(&mut self, p: &Projection, c: TyId) -> Option<Option<T>> {
         // A quantified object's binder is instantiated by the
-        // projection's lifetimes (PA23 `quantified-result-escape`:
-        // `<dyn for<'b> T<'b, A = &'b u8> as T<'1>>::A` is `&'1 u8`)
-        // and its known type arguments, as the typed normalizer's
-        // (PA33 audit): the binder's regions follow the goal's
-        // inputs, not `'static`.
+        // projection's lifetimes (`quantified-result-escape`: `<dyn
+        // for<'b> T<'b, A = &'b u8> as T<'1>>::A` is `&'1 u8`) and its
+        // known type arguments, as the typed normalizer's: the binder's
+        // regions follow the goal's inputs, not `'static`.
         let quantified = self.cx.out.types.dyn_quantifies(c);
         let refs = self.cx.out.object_refs_in(c, quantified);
         let mut hit: Option<&TraitRef> = None;
@@ -1529,7 +1527,7 @@ impl Body<'_, '_> {
     /// header declared since `declared`, or its definition elaborated
     /// on demand), else `inference`; the header meets the goal under
     /// them (the reference: `<G<_> as A>::C` for `impl<'a> A for G<&'a
-    /// u8>` makes `G<&'1 u8>`, not the impl's `'a`, `loop115/pu`).
+    /// u8>` makes `G<&'1 u8>`, not the impl's `'a`).
     fn open_header_regions(
         &mut self,
         p: &Projection,
@@ -1539,8 +1537,8 @@ impl Body<'_, '_> {
         let site = self.sem.proof_site?;
         // An annotation's quantified proof under a fn pointer's binder
         // matches a header naming the impl's lifetimes under its own
-        // regions too, before the proof's (PA20 loop 126 `m11`: `W<&'2
-        // u8>`, then `W<&'3 u8>` for `fn(<W<_> as A<'b>>::Out)`).
+        // regions too, before the proof's (`m11`: `W<&'2 u8>`, then
+        // `W<&'3 u8>` for `fn(<W<_> as A<'b>>::Out)`).
         let pointer = p.binder > 0 && self.sem.annotation_site.is_some();
         if !self.cx.semantics
             || self.inf.probing()
@@ -1678,8 +1676,8 @@ impl Body<'_, '_> {
         }
         // Lowir keeps the goal's regions in the definition, as rustc's
         // normalization does: an erased `'static` would pin a later use's
-        // instantiation (`id(s.out())`, `s.out().n()`) while PA15 reads
-        // the call's signature normalized at the use.
+        // instantiation (`id(s.out())`, `s.out().n()`) while the region
+        // check reads the call's signature normalized at the use.
         let template = match self.cx.semantics {
             false => match self.goal_regions(p, imp) {
                 Some(regions) => self.cx.out.types.subst(
@@ -1720,7 +1718,7 @@ impl Body<'_, '_> {
     }
 
     /// The number of projection `p`'s type arguments that are its trait
-    /// application's (a family's own follow them, PA21).
+    /// application's (a family's own follow them).
     pub(super) fn trait_part(&self, p: &Projection) -> usize {
         let (_, own) = self.cx.out.types.family_counts(p.def);
         p.targs.len().saturating_sub(own)
@@ -1776,23 +1774,22 @@ impl Body<'_, '_> {
     /// Whether a where-clause of impl `imp`, matched with `vars` some of
     /// which are still unknown, has a structural `Self` (a known head)
     /// that no assumption and no impl header of its trait may meet: the
-    /// impl does not apply whatever the unknowns become, as rustc's
-    /// nested obligation without candidates rejects it (core's `impl<T>
-    /// Default for Iter<'_, T>`'s `(&[]).into_iter()`: `&[_; 0]:
-    /// Iterator` has no impl, so the blanket `impl<I: Iterator>
-    /// IntoIterator for I` gives way to `impl IntoIterator for &[T;
-    /// N]`). Auto and library traits and the language traits with
-    /// builtin rules no header states (all but `iterator`, `index`,
-    /// `index_mut`, `Try`, `deref`, `deref_mut`, and the call traits of a
-    /// source core, whose built-in callables no structural `Self` is) are
-    /// never refuted here.
-    /// A candidate header meets the goal unless its own where-clauses are
-    /// refuted, to [`REFUTE_DEPTH`] levels (`&mut [_; 0]: Iterator` meets
-    /// `impl<I: Iterator + ?Sized> Iterator for &mut I` only if `[_; 0]:
-    /// Iterator` may hold, core's `IterMut`). A callable bound no known
-    /// subject meets refutes too (PA24 `opaque-callback-results/single`:
-    /// `<Optional<F> as Parser<I>>::Output` beside `impl<I, O, F: FnMut(I)
-    /// -> O> Parser<I> for F`).
+    /// impl does not apply whatever the unknowns become, as rustc's nested
+    /// obligation without candidates rejects it (core's `impl<T> Default
+    /// for Iter<'_, T>`'s `(&[]).into_iter()`: `&[_; 0]: Iterator` has no
+    /// impl, so the blanket `impl<I: Iterator> IntoIterator for I` gives
+    /// way to `impl IntoIterator for &[T; N]`). Auto and library traits
+    /// and the language traits with builtin rules no header states (all
+    /// but `iterator`, `index`, `index_mut`, `Try`, `deref`, `deref_mut`,
+    /// and the call traits of a source core, whose built-in callables no
+    /// structural `Self` is) are never refuted here. A candidate header
+    /// meets the goal unless its own where-clauses are refuted, to
+    /// [`REFUTE_DEPTH`] levels (`&mut [_; 0]: Iterator` meets `impl<I:
+    /// Iterator + ?Sized> Iterator for &mut I` only if `[_; 0]: Iterator`
+    /// may hold, core's `IterMut`). A callable bound no known subject
+    /// meets refutes too (`opaque-callback-results/single`: `<Optional<F>
+    /// as Parser<I>>::Output` beside `impl<I, O, F: FnMut(I) -> O>
+    /// Parser<I> for F`).
     fn where_refuted(&mut self, imp: u32, vars: &[T], depth: u32) -> bool {
         let self_def = self.cx.out.traits.impls[imp as usize].self_def;
         if self.cx.callables.contains_key(&self_def)
@@ -1927,13 +1924,13 @@ impl Body<'_, '_> {
         }
     }
 
-    /// Whether a selection through the impl with definition `self_def`
-    /// of a projection under `binder` fn pointers interns its erased key:
+    /// Whether a selection through the impl with definition `self_def` of
+    /// a projection under `binder` fn pointers interns its erased key:
     /// outside fn pointers its trait application is proved well-formed
-    /// (`loop105/c3`: `<&u8 as A>::Out` under `impl<T> A for T`), under
-    /// one only when the impl has where-clauses to prove (`h3`: `impl<T:
-    /// Copy>`; none for `c1`'s `impl<T>`): trait predicates, built-in
-    /// bounds on its parameters (`T: Copy`) or on composite subjects.
+    /// (`<&u8 as A>::Out` under `impl<T> A for T`), under one only when
+    /// the impl has where-clauses to prove (`h3`: `impl<T: Copy>`; none
+    /// for `c1`'s `impl<T>`): trait predicates, built-in bounds on its
+    /// parameters (`T: Copy`) or on composite subjects.
     pub(super) fn keys_selection(&self, self_def: u32, binder: u32) -> bool {
         if binder == 0 {
             return true;
@@ -2013,7 +2010,7 @@ impl Body<'_, '_> {
     /// Whether result `t` of a quantified equality (`for<'a> F: A<'a,
     /// Out = X>`) names a lifetime the bound quantifies while `value` is
     /// unknown: no one `X` is every lifetime's result, so it decides
-    /// nothing (PA21 `equality-arguments/binder-result`).
+    /// nothing (`equality-arguments/binder-result`).
     fn decides_nothing(&mut self, value: T, t: T) -> bool {
         if self.inf.probing() || !matches!(self.view(value), View::Var(_)) {
             return false;

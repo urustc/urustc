@@ -1,6 +1,6 @@
-//! Proofs at a projection's normalization site (PA21): a projection a
-//! path's instantiation brings is normalized in the semantic view under
-//! a quantified proof at the path when its selected impl has lifetimes,
+//! Proofs at a projection's normalization site: a projection a path's
+//! instantiation brings is normalized in the semantic view under a
+//! quantified proof at the path when its selected impl has lifetimes,
 //! its header's where-clauses and goal regions recorded as the reference
 //! prints them (split from `assoc.rs`, the normalization owner).
 
@@ -14,7 +14,7 @@ use crate::names::{FxMap, NONE, node_key};
 use crate::syntax::{Kind, NodeId};
 
 /// The call-site proofs of a projection a reference argument decided
-/// (PA26 loop 157, [`Body::quantified_proof`]).
+/// ([`Body::quantified_proof`]).
 #[derive(Default)]
 pub(super) struct CallSite {
     /// The call whose argument is being checked and its callee's path
@@ -251,7 +251,7 @@ impl Body<'_, '_> {
         // Known impl arguments: the header meets the goal under its own
         // type parameters (`W<'6, T>`, no `W<'6, u8>`) and the value is
         // instantiated in one substitution (`&'6 mut u8`, no `&'6 mut T`;
-        // PA26 loop 157 reference probes `l157/g/g1.rs`, `g3.rs`).
+        // operator typing).
         let canon = self.known_args(vars);
         for (t, &g) in items.into_iter().zip(&goal) {
             let t = self.cx.out.types.subst(t, s);
@@ -288,7 +288,7 @@ impl Body<'_, '_> {
                 self.proof_relation(false, g, q);
             }
             // Then the impl's lifetime outlives predicates under them
-            // (PA21 `higher-ranked-source/local-private-intersection`).
+            // (`higher-ranked-source/local-private-intersection`).
             let region = |r: Region| match r.as_bound() {
                 Some((0, k)) => regions.get(k as usize).copied().unwrap_or(Region::STATIC),
                 _ => r,
@@ -346,9 +346,8 @@ impl Body<'_, '_> {
     /// outside the signature its projection is `binder` binders under (a
     /// `for` loop over a parameter's declared type, [`Body::for_call`]):
     /// a fresh `quantified-proof` region each, before the impl's, and the
-    /// opened goal interned (PA26 loop 160 fixture `mutable-slice`:
-    /// `&'b1 mut [u8]` interns `&'2 mut [u8]`, then the impl's `IM<'3,
-    /// u8>`).
+    /// opened goal interned (fixture `mutable-slice`: `&'b1 mut [u8]`
+    /// interns `&'2 mut [u8]`, then the impl's `IM<'3, u8>`).
     fn open_escaping(&mut self, node: NodeId, binder: u32, goal: &[TyId]) {
         let mut found: Vec<Region> = Vec::new();
         for &g in goal {
@@ -416,9 +415,9 @@ impl Body<'_, '_> {
     /// (the selection key), a fresh `inference` region at the use per
     /// impl lifetime, the impl's header types and `value` under them;
     /// the goal's regions equal the header's once a goal over the
-    /// projection is proved ([`Body::flush_goal_pairs`]; `loop103/m3`:
-    /// `<u8 as A<'static>>::Out`, `&'3 u8`, then `N`'s `3 = 4`, then `1
-    /// = 3`; `m6`: `'a` then `'c`, the `Self` pairs first).
+    /// projection is proved ([`Body::flush_goal_pairs`]: `<u8 as
+    /// A<'static>>::Out`, `&'3 u8`, then `N`'s `3 = 4`, then `1 = 3`;
+    /// `m6`: `'a` then `'c`, the `Self` pairs first).
     pub(super) fn goal_proof(
         &mut self,
         p: &Projection,
@@ -456,9 +455,9 @@ impl Body<'_, '_> {
             let t =
                 self.site_proof_at(NodeId::from_index(p.goal_at), p, imp, vars, value, false)?;
             // An opaque bound's equality relates its normal form to the
-            // declared value, region by region (PA21 reference probes:
-            // `-> impl Get<Item = &u8>` over `First<'4>` records `4 =
-            // 'b0` after the header's pairs).
+            // declared value, region by region (reference probes: `->
+            // impl Get<Item = &u8>` over `First<'4>` records `4 = 'b0`
+            // after the header's pairs).
             if self.sem.opaque_site
                 && let (Some(normal), Some(declared)) = (self.complete(t), self.complete(p.var))
             {
@@ -537,9 +536,9 @@ impl Body<'_, '_> {
     }
 
     /// The semantic view's proof of a projection over an opaque `Self`
-    /// through its published equality over `goal`: each body region of
-    /// the goal equal to itself, in region order (PA21 reference: `f.get()`
-    /// for `f: opaque<'4>` of `-> impl Get<Item = &u8>` records `4 = 4`).
+    /// through its published equality over `goal`: each body region of the
+    /// goal equal to itself, in region order (reference: `f.get()` for `f:
+    /// opaque<'4>` of `-> impl Get<Item = &u8>` records `4 = 4`).
     pub(super) fn opaque_goal_regions(&mut self, goal: &[TyId]) {
         if !self.cx.semantics || self.inf.probing() {
             return;
@@ -622,8 +621,8 @@ impl Body<'_, '_> {
             .map(|q| q.tref)
             .filter(|q| self.cx.out.types.list(q.targs).first() == Some(&own))
             .collect();
-        // A built-in where-clause bounds it too (`where Self::Out: Copy`,
-        // `loop103/i3`).
+        // A built-in where-clause bounds it too (`where Self::Out:
+        // Copy`).
         let builtin = self
             .cx
             .assoc_wheres(p.owner)
@@ -724,10 +723,9 @@ impl Body<'_, '_> {
 
     /// A call argument whose referent decided its callee path's deferred
     /// projections normalizes them before its reborrow region, each proved
-    /// again at the call (PA26 loop 157 reference probes `l157/b/p1.rs`,
-    /// `l157/c/c1.rs`: `Tr::nx(&mut i)` makes the path's
-    /// `quantified-proof` region, `4 = 4` and the call's `inference`
-    /// region before the reborrow's).
+    /// again at the call (operator typing: `Tr::nx(&mut i)` makes the
+    /// path's `quantified-proof` region, `4 = 4` and the call's
+    /// `inference` region before the reborrow's).
     pub(super) fn reborrow_site_proofs(&mut self) -> super::TResult<()> {
         if !self.cx.semantics || self.inf.probing() || !self.inf.has_projection_work() {
             return Ok(());
@@ -744,8 +742,8 @@ impl Body<'_, '_> {
     /// Meets item `from` (type arguments `targs`) reified to `to` through
     /// its signature `sig`. An item whose type arguments the target
     /// decides meets it under the universal aliases, proving its
-    /// projections at the path (PA26 `reified-next`; none for `take` or
-    /// `<S<'a> as Tr>::m`'s aliases, loop 160 probes `l160/rf/r4`, `r6`).
+    /// projections at the path (`reified-next`; none for `take` or
+    /// `<S<'a> as Tr>::m`'s aliases).
     pub(super) fn reify_item(
         &mut self,
         node: NodeId,
@@ -772,11 +770,11 @@ impl Body<'_, '_> {
         Ok(())
     }
 
-    /// Reification target `to` as the item's signature meets it: a
-    /// target naming the function's lifetimes takes them through the
-    /// universal aliases (PA26 `reified-next`: `for<'b> fn(&'b mut
-    /// IterMut<'a, u8>)` infers `Self = IterMut<'2, u8>`, not the escaping
-    /// `IterMut<'b1, u8>`).
+    /// Reification target `to` as the item's signature meets it: a target
+    /// naming the function's lifetimes takes them through the universal
+    /// aliases (`reified-next`: `for<'b> fn(&'b mut IterMut<'a, u8>)`
+    /// infers `Self = IterMut<'2, u8>`, not the escaping `IterMut<'b1,
+    /// u8>`).
     pub(super) fn aliased_target(&mut self, node: NodeId, to: T) -> T {
         if !self.cx.semantics || self.def == NONE {
             return to;
@@ -821,9 +819,9 @@ impl Body<'_, '_> {
 
     /// Normalizes the projections path `node` reified against a target
     /// naming the function's lifetimes: each quantified at the path before
-    /// the call, `twice` when the target decided its `Self` (PA26
-    /// `reified-next`: `IM<'5>`, `IM<'6>`, then the call's `'7`; loop 160
-    /// probes `l160/rf`: once for `<S<'a> as Tr>::m`).
+    /// the call, `twice` when the target decided its `Self`
+    /// (`reified-next`: `IM<'5>`, `IM<'6>`, then the call's `'7`; once for
+    /// `<S<'a> as Tr>::m`).
     pub(super) fn reified_proofs(&mut self, node: NodeId, twice: bool) -> super::TResult<()> {
         let site = twice.then_some((node, node.index()));
         let outer = std::mem::replace(&mut self.sem.site.proof, site);
@@ -837,9 +835,8 @@ impl Body<'_, '_> {
     /// Normalizes method call `node`'s own projections (`own`, of
     /// `callee`) before its arguments: each under a quantified proof at
     /// the call, and again at the call when the receiver is `borrowed`
-    /// (PA26 loop 157 reference probes `l157/b/p2.rs`: `i.nx()` makes
-    /// `IM<'7>`, `4 = 4`, then `IM<'8>`; `l157/d/d1.rs`: `i.by()` only the
-    /// first).
+    /// (operator typing: `i.nx()` makes `IM<'7>`, `4 = 4`, then `IM<'8>`:
+    /// `i.by()` only the first).
     pub(super) fn method_site_proofs(
         &mut self,
         node: NodeId,
@@ -874,10 +871,9 @@ impl Body<'_, '_> {
 
     /// Interns the declared result of the call's `callee` under its
     /// arguments, its projections unnormalized, as a call whose projection
-    /// a reference argument decided writes its signature back (PA26 loop
-    /// 157 reference probes `l157/c/c1.rs`, `l157/b/p2.rs`:
-    /// `Option<<IM<'4> as Tr>::Item>` between the signature's input and
-    /// the signature; none for a by-value argument, `c2.rs`, `d1.rs`).
+    /// a reference argument decided writes its signature back (operator
+    /// typing: `Option<<IM<'4> as Tr>::Item>` between the signature's
+    /// input and the signature; none for a by-value argument).
     pub(super) fn site_result(&mut self, callee: T) {
         let super::infer::View::FnItem(def, _, targs) = self.view(callee) else {
             return;
@@ -928,8 +924,7 @@ impl Body<'_, '_> {
         let count = self.cx.impl_lifetime_count(self_def);
         // An annotation's proof through an impl without lifetimes relates
         // the goal's regions alone, then keys the selection
-        // ([`Body::selection_key`]; `loop106/k1`: `1 = 1`, then `&'static
-        // u8`).
+        // ([`Body::selection_key`]: `1 = 1`, then `&'static u8`).
         let keyed = count == 0 && self.sem.annotation_site.is_some() && !quantified;
         if count == 0 && !keyed {
             return None;
@@ -950,10 +945,10 @@ impl Body<'_, '_> {
         let body = (self.file, self.root.index());
         // In region order (`member-explicit-outlives`: `<S<'1> as
         // A<'2>>::Out` and `conditional-lifetimes`: `<&'2 u8 as
-        // A<'1>>::Out` both list `'1` first).
-        // Opened lifetimes keep their order in the projection, its `Self`
-        // first (`field-normalization/lifetime-only`: `<&'b u8 as
-        // A<'a>>::Out` opens `'b`, then `'a`; `loop118/d1`–`d3`).
+        // A<'1>>::Out` both list `'1` first). Opened lifetimes keep their
+        // order in the projection, its `Self` first
+        // (`field-normalization/lifetime-only`: `<&'b u8 as A<'a>>::Out`
+        // opens `'b`, then `'a`).
         let mut own: Vec<Region> = Vec::with_capacity(given.len() + goal.len());
         if let Some(&first) = goal.first() {
             super::semantic::regions_of(&self.cx.out.types, first, &mut own);
@@ -964,8 +959,7 @@ impl Body<'_, '_> {
         }
         // The impl's where-clauses an assumption meets under the universal
         // aliases: each alias equal to itself among the goal's regions
-        // (PA20 loop 110 `caller-bound-matches`: `1 = 1`, then `'a`
-        // opened).
+        // (`caller-bound-matches`: `1 = 1`, then `'a` opened).
         let wheres: Vec<(u32, Region)> =
             match keyed || quantified || self.sem.alias_site.is_some() || self.aliases.is_empty() {
                 true => Vec::new(),
@@ -996,8 +990,8 @@ impl Body<'_, '_> {
             }
         }
         if keyed {
-            // The goal under its opened regions, then erased (`loop106/k6`:
-            // `&'1 u8`, then `&'static u8`) when the selection is keyed
+            // The goal under its opened regions, then erased (`&'1 u8`,
+            // then `&'static u8`) when the selection is keyed
             // ([`Body::keys_selection`]).
             let (from, to): (Vec<Region>, Vec<Region>) = opened.iter().copied().unzip();
             let erase = self.keys_selection(self_def, p.binder);
@@ -1044,7 +1038,7 @@ impl Body<'_, '_> {
         for (t, &g) in items.into_iter().zip(&goal) {
             let i = match &known {
                 // The header meets the goal under its own type parameters
-                // (PA26 loop 157 `l157/g/g1.rs`: `W<'7, T>` at the call).
+                // (operator typing: `W<'7, T>` at the call).
                 Some(types) if !self.cx.out.types.has_projections(t) => {
                     let t = self.cx.out.types.subst(t, s);
                     super::semantic::region_pairs_under(
@@ -1162,10 +1156,10 @@ impl Body<'_, '_> {
     /// `'static` as is, a function lifetime or an alias's lifetime
     /// argument opened by a fresh `inference` region equal to it (`'a`
     /// in `let x: <S as A<'a>>::Out`: `1 = 'a`, then the header's `1 =
-    /// 2`; `X<'static>`: `1 = 'static`).
-    /// A goal with a fn pointer leaves its bound regions unrelated: the
-    /// pointer's own and the function's (shifted under it) are not told
-    /// apart (`loop106/n3`: `(&u8, for<'b> fn(&'b u8))`).
+    /// 2`; `X<'static>`: `1 = 'static`). A goal with a fn pointer
+    /// leaves its bound regions unrelated: the pointer's own and the
+    /// function's (shifted under it) are not told apart (`(&u8, for<'b>
+    /// fn(&'b u8))`).
     fn open_goal_regions(
         &mut self,
         site: NodeId,
@@ -1187,8 +1181,8 @@ impl Body<'_, '_> {
                 continue;
             }
             // A quantified proof opens the goal's pointer-bound regions
-            // unrelated (PA20 loop 110 `ambient-reference-binder`: `'a` of
-            // `for<'a> fn(<W<_> as A<'a>>::Out)`, then the impl's).
+            // unrelated (`ambient-reference-binder`: `'a` of `for<'a>
+            // fn(<W<_> as A<'a>>::Out)`, then the impl's).
             if quantified
                 && !pointer
                 && r.as_bound().is_some_and(|(d, _)| d < p.pointers)
@@ -1229,8 +1223,8 @@ impl Body<'_, '_> {
     /// the proof's `regions`) in projection `p`'s arguments to the goal
     /// regions the proof's value mapping (`from` to `to`) gives them,
     /// interning the goal under them, and rebinds the arguments'
-    /// variables to its body-level form (PA20 loop 126 `captured-outer-
-    /// input`: `W<&^1:0 u8>`, then `_` is `&^0:0 u8`).
+    /// variables to its body-level form (`captured-outer- input`:
+    /// `W<&^1:0 u8>`, then `_` is `&^0:0 u8`).
     fn rebind_matched(
         &mut self,
         p: &Projection,
@@ -1259,9 +1253,9 @@ impl Body<'_, '_> {
     /// its header meets at goal region `g`, given the aliases its
     /// where-clauses meet (`wheres`, by impl lifetime): the lowest body
     /// region among `g` and those aliases; a function lifetime `g` is the
-    /// lowest alias, related to it as the body ends (PA20 loop 110
-    /// `caller-bound-matches`: `&'1 u8` for `P<'a, _, U>`, then `'a =
-    /// '1`; `loop94/v5`: `&'1 u8` for `P<'_, _, U>` over the alias `'2`).
+    /// lowest alias, related to it as the body ends
+    /// (`caller-bound-matches`: `&'1 u8` for `P<'a, _, U>`, then `'a =
+    /// '1`: `&'1 u8` for `P<'_, _, U>` over the alias `'2`).
     fn where_representative(
         &mut self,
         g: Region,
@@ -1294,9 +1288,9 @@ impl Body<'_, '_> {
 
     /// The pairs of impl `self_def`'s lifetimes (by index) with the
     /// universal aliases of the body assumptions its trait where-clauses
-    /// meet, its type arguments `known`, in where-clause order (PA20 loop
-    /// 110: `impl<'a, U: B<'a>>` under `U: B<'a>` pairs `'a` with `'a`'s
-    /// alias). Interns nothing.
+    /// meet, its type arguments `known`, in where-clause order
+    /// (projection: `impl<'a, U: B<'a>>` under `U: B<'a>` pairs `'a` with
+    /// `'a`'s alias). Interns nothing.
     fn where_aliases(&mut self, self_def: u32, known: &[TyId]) -> Vec<(u32, Region)> {
         let preds: Vec<TraitRef> = self
             .cx
@@ -1450,10 +1444,9 @@ impl Body<'_, '_> {
     }
 
     /// An impl's inferred arguments `vars` when all are known: types, and
-    /// const parameters' lengths as their value terms (PA26 loop 159
-    /// `mutable-array`: `impl<'a, T, const N: usize> IntoIterator for &'a
-    /// mut [T; N]` keeps its header `&'2 mut [T; N]` and gives `IM<'2,
-    /// u8>` at once).
+    /// const parameters' lengths as their value terms (`mutable-array`:
+    /// `impl<'a, T, const N: usize> IntoIterator for &'a mut [T; N]`
+    /// keeps its header `&'2 mut [T; N]` and gives `IM<'2, u8>` at once).
     pub(super) fn known_args(&mut self, vars: &[T]) -> Option<Vec<TyId>> {
         let mut known = Vec::with_capacity(vars.len());
         for &v in vars {
@@ -1479,11 +1472,11 @@ impl Body<'_, '_> {
     /// candidates of the where-clause goals each matching one meets
     /// ([`Body::probe_wheres`]). A `lazy` proof extends the pool with
     /// fresh regions of that origin at `node`; a fixed one skips a
-    /// candidate with more lifetimes than it has. PA26 loop 159 reference
-    /// fixtures (`student.tests/pa26/l159`): `mutable-array`'s `for`
-    /// proves `&'1 mut [u8; 2]: IntoIterator` under `&'2 mut I` (through
-    /// the blanket `IntoIterator for I`), `&'2 mut [T]` and `&'2 mut [T;
-    /// N]`, and its implementation-use interns them under `'5`.
+    /// candidate with more lifetimes than it has. Operator typing
+    /// reference fixtures: `mutable-array`'s `for` proves `&'1 mut [u8;
+    /// 2]: IntoIterator` under `&'2 mut I` (through the blanket
+    /// `IntoIterator for I`), `&'2 mut [T]` and `&'2 mut [T; N]`, and its
+    /// implementation-use interns them under `'5`.
     pub(super) fn probe_headers(
         &mut self,
         node: NodeId,
@@ -1504,8 +1497,8 @@ impl Body<'_, '_> {
         };
         // Narrowed by its first argument's head, which does not tell an
         // array from a slice (`&'2 mut [T]` for `&'1 mut [u8; 2]`,
-        // `mutable-slice`'s `&'6 mut [T; N]` for `&'1 mut [u8]`; PA26 loop
-        // 159 probes `l159/h/h1.rs`, `h2.rs`: no `&'3 S2` for `&'1 S1`).
+        // `mutable-slice`'s `&'6 mut [T; N]` for `&'1 mut [u8]`; operator
+        // typing: no `&'3 S2` for `&'1 S1`).
         let sub = super::traits::first_child(types, self_ty)
             .and_then(|c| super::traits::head_key(types, c));
         let candidates = match sub {
@@ -1575,7 +1568,7 @@ impl Body<'_, '_> {
     /// `goal`, each probed as [`Body::probe_headers`] under `pool`
     /// (`slice-iter-mut`'s `IntoIterator::into_iter` through `impl<I:
     /// Iterator> IntoIterator for I` proves `IM<'1, u8>: Iterator` under
-    /// `IM<'3, T>`; PA26 loop 157 probe `l157/probes/f-f5`: `IM<'6>`).
+    /// `IM<'3, T>`; operator typing: `IM<'6>`).
     pub(super) fn probe_wheres(
         &mut self,
         node: NodeId,
@@ -1626,9 +1619,9 @@ impl Body<'_, '_> {
 
 /// Whether impl header type `h` (its parameters and regions open) may meet
 /// goal type `g` in the reference's candidate rejection: structurally, an
-/// array and a slice alike, lengths and regions ignored (PA26 loop 159
-/// probes `l159/h/h4.rs`: `&'a W<S2>` is no candidate for `&'1 W<S1>`;
-/// fixture `mutable-array`: `&'a mut [T]` is one for `&'1 mut [u8; 2]`).
+/// array and a slice alike, lengths and regions ignored (operator typing:
+/// `&'a W<S2>` is no candidate for `&'1 W<S1>`; fixture `mutable-array`:
+/// `&'a mut [T]` is one for `&'1 mut [u8; 2]`).
 fn may_match(types: &super::ty::Types, h: TyId, g: TyId, depth: u32) -> bool {
     const DEPTH: u32 = 16;
     if depth > DEPTH || h == g {

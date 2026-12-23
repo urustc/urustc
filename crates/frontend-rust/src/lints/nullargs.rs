@@ -1,5 +1,5 @@
-//! `invalid_null_arguments` (PA28), after rustc_lint's `PtrNullChecks`,
-//! deny by default: a call of `ptr::write_bytes` whose destination, or of
+//! `invalid_null_arguments`, after rustc_lint's `PtrNullChecks`, deny by
+//! default: a call of `ptr::write_bytes` whose destination, or of
 //! `ptr::copy` or `ptr::copy_nonoverlapping` whose source or destination,
 //! is a null pointer, unless the pointee is a 1-ZST (size 0, alignment
 //! 1). The reference lints these three counted transfers only (rustc also
@@ -17,8 +17,7 @@
 //! published; a file's plain `let`s are indexed only when an argument
 //! names a local. They are reported in the late lint pass
 //! ([`super::staticrefs::check_call_lints`]), per closure unit after its
-//! atomic orderings, as the reference orders them
-//! (`student.tests/pa28/l218/null`, `order`).
+//! atomic orderings, as the reference orders them (`order`).
 
 use super::Linter;
 use crate::names::library::{PTR_COPY, PTR_COPY_NONOVERLAPPING, PTR_WRITE_BYTES};

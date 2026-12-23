@@ -1,4 +1,4 @@
-//! Return-position `impl Trait` in trait methods (PA21).
+//! Return-position `impl Trait` in trait methods.
 //!
 //! A trait method's `impl Bounds` result is an opaque declaration of its
 //! own (a trait result, [`super::opaque::Opaque::trait_result`]) over the
@@ -163,8 +163,7 @@ impl Cx<'_> {
         self.out.types.rollback(mark);
         let at = self.out.traits.impl_member[&own];
         // The trait's lifetimes are the implementation's parent regions
-        // (PA21 `impl-parent-lifetime`: none for `impl<'a> Make for
-        // S<'a>`).
+        // (`impl-parent-lifetime`: none for `impl<'a> Make for S<'a>`).
         let self_def = self.out.traits.impls[at as usize].self_def;
         let parent_regions = self
             .out
@@ -192,7 +191,7 @@ impl Cx<'_> {
             )
         };
         // The impl method's signature over them binds nothing, as the
-        // other views (PA21 `input-output-wf`: `fn(&'a T) -> &'a T`).
+        // other views (`input-output-wf`: `fn(&'a T) -> &'a T`).
         if self.semantics
             && let Some((params, result, callable)) = self.signature_parts(own)
         {
@@ -225,10 +224,10 @@ impl Cx<'_> {
     }
 
     /// The semantic view's quantifier instances of the trait results'
-    /// quantified bounds an impl method's conformance proves (reference
-    /// probes `/tmp/l130/D/probes/{m1,r5}`): each over the trait result
-    /// under the impl's application (the conformance view's), then over
-    /// its implementation (`implemented`: declaration, printed type).
+    /// quantified bounds an impl method's conformance proves: each over
+    /// the trait result under the impl's application (the conformance
+    /// view's), then over its implementation (`implemented`:
+    /// declaration, printed type).
     fn conformance_instances(
         &mut self,
         implemented: &[(u32, TyId)],
@@ -250,7 +249,7 @@ impl Cx<'_> {
             };
             let subject = self.out.types.subst(app, s);
             // An equality's row is its projection over the subject, its
-            // binder's regions kept (PA21 `gat-result`: `<opaque<u16> as
+            // binder's regions kept (`gat-result`: `<opaque<u16> as
             // Get>::V<'^0> == &'^0 u8`).
             let kept = Subst {
                 regions: None,
@@ -309,10 +308,9 @@ impl Cx<'_> {
     /// each part's candidate takes `c` regions (an equality's trait part
     /// first, `c` more); an equality interns its opened projection and
     /// value, both `'static`, then the candidate's projection and value
-    /// (reference probes `/tmp/l134/F2/p/c{1,2,3}.rs`: `for<'a> Get<'a,
-    /// A = &'a u8, B = &'a u16>` interns `<opaque as Get<'1>>::A`, `&'1
-    /// u8`, `'static` forms, `<opaque as Get<'4>>::A`, `&'4 u8`, then
-    /// `B`'s at `'1` and `'6`).
+    /// (`for<'a> Get<'a, A = &'a u8, B = &'a u16>` interns `<opaque as
+    /// Get<'1>>::A`, `&'1 u8`, `'static` forms, `<opaque as Get<'4>>::A`,
+    /// `&'4 u8`, then `B`'s at `'1` and `'6`).
     pub(super) fn conformance_equality_types(
         &mut self,
         self_def: u32,
@@ -872,11 +870,11 @@ impl Cx<'_> {
                     .collect();
                 // An equality's projection normalizes to its value (rustc's
                 // `check_type_bounds`: `impl G<V = u16>` or `u8` with `type
-                // V = u16` for `impl G<V = u8>`, E0271).
-                // A quantified bound's own regions are placeholders: `impl
-                // V<'static> for u8` does not implement `impl for<'a>
-                // V<'a>` (PA21 `missing-quantifier`, rustc's leak check
-                // in `compare_impl_method`).
+                // V = u16` for `impl G<V = u8>`, E0271). A quantified
+                // bound's own regions are placeholders: `impl V<'static>
+                // for u8` does not implement `impl for<'a> V<'a>`
+                // (`missing-quantifier`, rustc's leak check in
+                // `compare_impl_method`).
                 if super::quantified::ref_has_local(&self.out.types, &r) {
                     let regions: Vec<super::ty::Region> = self
                         .out
@@ -910,9 +908,10 @@ impl Cx<'_> {
     /// `ty` (a use's signature, its regions kept) with each trait result
     /// application whose `Self` selects an impl replaced by that impl's
     /// implementation under the application's regions (rustc normalizes
-    /// the synthesized projection with its arguments, so PA15 sees what
-    /// the implementation captures: `<u8 as Make>::make(&x)` for `fn
-    /// make<'a>(x: &'a u8) -> impl Copy + use<>` holds no loan of `x`).
+    /// the synthesized projection with its arguments, so the region
+    /// check sees what the implementation captures: `<u8 as
+    /// Make>::make(&x)` for `fn make<'a>(x: &'a u8) -> impl Copy +
+    /// use<>` holds no loan of `x`).
     pub(super) fn select_trait_results_keeping(&mut self, ty: TyId) -> TyId {
         if !self.out.types.has_trait_results(ty) {
             return ty;
@@ -1122,14 +1121,12 @@ impl Body<'_, '_> {
     /// result under its open proof's binder openings (`own` method
     /// lifetimes, an impl without lifetimes) and its arguments `vars`
     /// when complete (else over the trait method's own parameters, as
-    /// `declared`), interned: the
-    /// reference meets the definition there first, as a family member's
-    /// ([`Body::family_regions`]). Probes `/tmp/l134/F5/s/s6.rs`: `<u8
-    /// as A>::f(&n)` for `fn f<'a>(x: &'a u8) -> (impl Copy + 'a, impl
-    /// Copy + 'a)` interns `opaque3<'2>` (the second result's proof
-    /// opening `'2`) before the call's types; `s3.rs`: `opaque3<'2, u8>`
-    /// for `f::<u8>`; `shared-method-input`: `opaque3<'2, T>` while `T`
-    /// is open.
+    /// `declared`), interned: the reference meets the definition there
+    /// first, as a family member's ([`Body::family_regions`]).: `<u8 as
+    /// A>::f(&n)` for `fn f<'a>(x: &'a u8) -> (impl Copy + 'a, impl Copy
+    /// + 'a)` interns `opaque3<'2>` (the second result's proof opening
+    /// `'2`) before the call's types: `opaque3<'2, u8>` for `f::<u8>`;
+    /// `shared-method-input`: `opaque3<'2, T>` while `T` is open.
     fn opened_result(&mut self, (template, declared): (TyId, TyId), own: u32, vars: &[T]) {
         if !self.cx.semantics || self.inf.probing() || !self.proving() {
             return;
@@ -1240,12 +1237,12 @@ impl Body<'_, '_> {
 
     /// The semantic view's rows of a use's application of trait result
     /// `id` (over `targs`, lifetimes `args`) that settles as itself
-    /// because the impl its `Self` selects keeps the trait's default
-    /// body: each lifetime argument equal to itself, all of them twice
-    /// (reference probes `/tmp/l131/D/probes/d{1,3,5,8,12}.rs`: `S.make()`
-    /// for `fn make(&self) -> impl Value { 7u8 }` records `'1 = '1`
-    /// twice; `fn make(&self, y: &'b u8)` records `'1 = '1`, `'2 = '2`,
-    /// then both again; an impl's override records them once, not here).
+    /// because the impl its `Self` selects keeps the trait's default body:
+    /// each lifetime argument equal to itself, all of them twice
+    /// (`S.make()` for `fn make(&self) -> impl Value { 7u8 }` records `'1
+    /// = '1` twice; `fn make(&self, y: &'b u8)` records `'1 = '1`, `'2 =
+    /// '2`, then both again; an impl's override records them once, not
+    /// here).
     pub(super) fn default_result_rows(&mut self, id: u32, targs: &[T], args: super::ty::List) {
         // The callee signature's application under its binder is no use.
         let free = |r: &u32| super::ty::Region::from_raw(*r).as_bound().is_none();
@@ -1283,10 +1280,9 @@ impl Body<'_, '_> {
     /// lifetime, the impl's trait arguments interned under them, the
     /// goal's application, the goal's regions equal to the header's
     /// (goal first), and the implementation under them; the normal form
-    /// maps them to the goal's (PA21 `impl-parent-lifetime`: `S<'4>`,
-    /// `&'4 u8`, then `&'1 u8`; `trait-parent-lifetime`). `None`
-    /// otherwise, as [`Body::quantified_proof`](super::assoc) for
-    /// associated types.
+    /// maps them to the goal's (`impl-parent-lifetime`: `S<'4>`, `&'4
+    /// u8`, then `&'1 u8`; `trait-parent-lifetime`). `None` otherwise,
+    /// as [`Body::quantified_proof`](super::assoc) for associated types.
     fn result_proof_target(
         &mut self,
         imp: u32,

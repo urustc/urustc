@@ -1,6 +1,6 @@
-//! Calls of the selected x86 LLVM intrinsics (PA42,
-//! [`crate::isa::llvmx86`]): one assembly block per call, the row's
-//! patched machine code as `.byte` text over its fixed registers.
+//! Calls of the selected x86 LLVM intrinsics ([`crate::isa::llvmx86`]):
+//! one assembly block per call, the row's patched machine code as
+//! `.byte` text over its fixed registers.
 //!
 //! A vector operand travels by storage (`v128`, `obj<32x32>` or
 //! `obj<64x64>` in its `xmm` group); a mask register holds a `u16`
@@ -147,7 +147,7 @@ impl Lower<'_> {
                 if param.is_some() && (ty, bytes) != (operand.ty, operand.bytes) {
                     // LLVM integers carry no sign: an input of the other
                     // sign is the output type's bits (`crc32.32.8` declared
-                    // `(u32, u8) -> i32`, as rustc accepts; PA42 audit
+                    // `(u32, u8) -> i32`, as rustc accepts;
                     // `llvmaudit/sign1`).
                     let narrow =
                         |t| matches!(t, Ty::I8 | Ty::U8 | Ty::I16 | Ty::U16 | Ty::I32 | Ty::U32);

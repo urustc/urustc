@@ -1,4 +1,4 @@
-//! Anonymous constants as const arguments (PA18): `A<{1+2}>`, `A<C>`,
+//! Anonymous constants as const arguments: `A<{1+2}>`, `A<C>`,
 //! `f::<{E::B as usize}>()`, a default `{S(3).0}`.
 //!
 //! rustc evaluates such an argument through queries wherever a type
@@ -95,8 +95,8 @@ pub struct AnonState {
     /// callees from the facts in their final sorted order: the demands
     /// after typing (constant uses, pattern ranges and constants) do; the
     /// eager initializer pass leaves a method call to the demand that
-    /// reads it (PA26 `mutable-static-unsafe`: `const N: usize =
-    /// A.len()` over a `static mut` reports the unsafe access first).
+    /// reads it (`mutable-static-unsafe`: `const N: usize = A.len()` over
+    /// a `static mut` reports the unsafe access first).
     pub facts_sorted: bool,
     /// The definition whose unchecked body stopped the last solve.
     pub missing: Cell<Option<u32>>,
@@ -119,13 +119,13 @@ pub struct AnonState {
     /// select make their impls ready, [`super::readiness`]).
     pub depth: u32,
     /// The module of the body whose repeat count is evaluated, for an
-    /// expression without a scope of its own (PA20's associated paths
+    /// expression without a scope of its own (the associated paths
     /// check privacy there).
     pub module: Option<u32>,
     /// Which of the range pattern family's language items (`RangeMin`,
     /// `RangeMax`, `RangeSub`) a range pattern type's ends may owe the
-    /// crate or its source core declares, found at the first one (PA32,
-    /// [`super::patterntype`]).
+    /// crate or its source core declares, found at the first one
+    /// ([`super::patterntype`]).
     pub range_family: Option<[bool; 3]>,
     /// Per file, its modules' syntax spans (`lo`, `hi`, module): an
     /// inline `mod` item's, or the whole file for its root module; built
@@ -135,8 +135,8 @@ pub struct AnonState {
 }
 
 /// The nesting of an aggregate const argument's value term, and the
-/// elements of a repeat expression one may expand (PA25: each element's
-/// bits are stored).
+/// elements of a repeat expression one may expand (each element's bits
+/// are stored).
 const VALUE_DEPTH: u32 = 256;
 const REPEAT_TERM_LIMIT: u64 = 1 << 16;
 
@@ -146,11 +146,11 @@ impl Cx<'_> {
     pub(super) fn anon_value(&mut self, file: u32, expr: NodeId, ty: TyId) -> TResult<TyId> {
         let key = node_key(file, expr.index());
         // A value is interned again: the scratch mark it was first
-        // interned under may have been rolled back (eighth audit: `trait B
-        // where [u8; <u8 as A>::C]: Sized` was first evaluated in one
-        // owner's trait-use check, whose types roll back, and the next
-        // owner's lowering read the stale term). Evaluating again would
-        // repeat the evaluation's records.
+        // interned under may have been rolled back (`trait B where [u8;
+        // <u8 as A>::C]: Sized` was first evaluated in one owner's
+        // trait-use check, whose types roll back, and the next owner's
+        // lowering read the stale term). Evaluating again would repeat the
+        // evaluation's records.
         match self.anon.values.get(&key) {
             Some(&(_, Some((ty, bits)))) => return Ok(self.out.types.const_value(ty, bits)),
             Some(&(term, None)) if (term as usize) < self.out.types.len() => return Ok(term),
@@ -207,10 +207,10 @@ impl Cx<'_> {
     fn evaluate_anon(&mut self, file: u32, expr: NodeId, ty: TyId) -> TResult<TyId> {
         let key = node_key(file, expr.index());
         self.force_items()?;
-        // The scope it appears in names its module (resolution records
-        // it by file: a guest's units are numbered apart from its files);
-        // a literal's is the module whose syntax holds it (PA32: `const
-        // _: [(); f::<R>()]` names a private `R` of its module).
+        // The scope it appears in names its module (resolution records it
+        // by file: a guest's units are numbered apart from its files); a
+        // literal's is the module whose syntax holds it (`const _: [();
+        // f::<R>()]` names a private `R` of its module).
         let module = match (self.k.anon_scopes.get(&key), self.anon.module) {
             (Some(&(scope, _)), _) => self.k.scopes[scope as usize].module,
             (None, Some(module)) => module,
@@ -223,9 +223,10 @@ impl Cx<'_> {
         // A const argument's body has no annotation pass regions.
         let annotations = self.suspend_annotation_regions();
         // The storage of the constants its readied impls declare is
-        // elaborated after the body's types are written back (PA20
-        // `storage-unused-projection`: the tuple `(<u8 as A>::C, 3usize)`
-        // before `C: W<u8>`'s field projection `<u8 as P>::Out`).
+        // elaborated after the body's types are written back
+        // (`storage-unused-projection`: the tuple `(<u8 as A>::C,
+        // 3usize)` before `C: W<u8>`'s field projection `<u8 as
+        // P>::Out`).
         let outer_storage = self.ready.storage_deferred.replace(Vec::new());
         let outer_fields = self.ready.fields_deferred.replace(Vec::new());
         let mut checked = check_anon(self, file, expr, ty, module);
@@ -247,14 +248,14 @@ impl Cx<'_> {
         lifetimes |= self.reads_lifetime(uses_from);
         self.next_region = saved;
         // The reference proves an argument's lifetimes in a body of its
-        // own, numbered with the ordinary concrete bodies (PA20
-        // `value-readiness`, `const-arguments/static-trait-argument`).
+        // own, numbered with the ordinary concrete bodies
+        // (`value-readiness`, `const-arguments/static-trait-argument`).
         if lifetimes || self.writes_lifetime(file, expr) {
             self.out.lifetime_anons += 1;
         }
         self.resolve_early_uses()?;
-        // The semantic view proves its demanded selections again (PA20
-        // loop 111, [`super::evalproof`]).
+        // The semantic view proves its demanded selections again
+        // ([`super::evalproof`]).
         if self.semantics {
             self.anon_eval_proofs(file, expr);
         }
@@ -276,8 +277,8 @@ impl Cx<'_> {
     }
 
     /// The value term bits of a const argument's `value` of type `ty`: a
-    /// scalar's bits, or an aggregate's interned index (PA25
-    /// `adt_const_params`; [`super::ty::Types::const_aggregate`]).
+    /// scalar's bits, or an aggregate's interned index
+    /// (`adt_const_params`; [`super::ty::Types::const_aggregate`]).
     fn value_bits(&mut self, ty: TyId, value: Value, depth: u32) -> Option<u128> {
         // Nesting follows the type's: a written aggregate is finite.
         if depth > VALUE_DEPTH {
@@ -420,7 +421,8 @@ impl Cx<'_> {
             }
         }
         // Field and constructor types are elaborated as an expression
-        // reads them ([`Cx::ready_fields`], PA20 value readiness).
+        // reads them ([`Cx::ready_fields`], projection value
+        // readiness).
         Ok(())
     }
 
@@ -497,8 +499,8 @@ impl Cx<'_> {
             Dep::Inst(i) => self.consts.insts[i as usize].0,
             Dep::Enum(_) | Dep::Anon(..) => return None,
         };
-        // An imported constant's value is its provider's (PA29
-        // `nested-constant-owners`: `[0; base::FREE[0] as usize]`).
+        // An imported constant's value is its provider's
+        // (`nested-constant-owners`: `[0; base::FREE[0] as usize]`).
         if self.k.imported.contains(def) {
             return None;
         }
@@ -542,7 +544,7 @@ impl Cx<'_> {
             checked?;
             self.anon.checked.insert(def, ());
             self.resolve_early_uses()?;
-            // Its scan reads its typed method callees (PA32).
+            // Its scan reads its typed method callees.
             self.index_facts();
             for dep in self.body_deps(def)? {
                 if let Some(next) = self.unchecked_body(dep) {
@@ -578,14 +580,14 @@ impl Cx<'_> {
             DefKind::Const | DefKind::Static => {
                 self.ensure_item_type(def)?;
                 // A selected impl constant's type matches its
-                // declaration before its value is read (PA20).
+                // declaration before its value is read.
                 self.early_const_type(def)?;
                 self.ready_impl_initializer(def)?;
                 body::check_initializer(self, scratch, def)
             }
             DefKind::Enum => body::check_discriminants(self, scratch, def),
-            // A `const fn` an early evaluation calls (PA25), as the main
-            // loop would check it; the loop then skips it.
+            // A `const fn` an early evaluation calls, as the main loop
+            // would check it; the loop then skips it.
             DefKind::Function if def < self.leaks.next || self.leaks.early.contains_key(&def) => {
                 Ok(())
             }
@@ -619,9 +621,9 @@ impl Cx<'_> {
     }
 
     /// Re-entering associated constant `def`'s initializer while it is
-    /// checked (PA20): a declaration cycle at the argument being
-    /// evaluated when the initializer writes it, else a body cycle at
-    /// the initializer.
+    /// checked: a declaration cycle at the argument being evaluated
+    /// when the initializer writes it, else a body cycle at the
+    /// initializer.
     fn initializer_cycle(&self, def: u32) -> super::TypeError {
         let (file, node, item) = self.item_of(def);
         let init = match item.kind {
@@ -699,11 +701,11 @@ impl Cx<'_> {
 }
 
 /// Types a const argument expression against its parameter's type, like
-/// a constant initializer in module `module` (PA18).
+/// a constant initializer in module `module`.
 fn check_anon(cx: &mut Cx<'_>, file: u32, value: NodeId, ty: TyId, module: u32) -> TResult<()> {
     let owner = cx.k.root_def;
     // Its traits in scope are those where it appears, not the crate
-    // root's (PA35: a guest's `[u8; Self::MAX_STR_LEN]`).
+    // root's (a guest's `[u8; Self::MAX_STR_LEN]`).
     let scope =
         cx.k.anon_scopes
             .get(&node_key(file, value.index()))
@@ -723,7 +725,7 @@ fn check_anon(cx: &mut Cx<'_>, file: u32, value: NodeId, ty: TyId, module: u32) 
     Ok(())
 }
 
-/// An anonymous constant's body (PA16): an explicit enum discriminant
+/// An anonymous constant's body: an explicit enum discriminant
 /// ([`super::adt::Adts::discriminant_bodies`]) or a typed const
 /// argument, array length or repeat count, checked like a constant
 /// initializer of type `ty` (rustc borrow-checks every anonymous

@@ -1,14 +1,15 @@
-//! The move paths an ownership inspection shows (PA14).
+//! The move paths an ownership inspection shows.
 //!
 //! Every local has a root path, in local order. Each body projection then
-//! demands, in projection order, the path of its place: a field of a
-//! tuple or nominal (the enum-wide field ordinal), or a selected constant
-//! element or subarray (PA13's `Element` projections). A temporary gets
-//! its root path when a projection first selects from it. Projections of
-//! the same parent and selection share a path. Ordinary indexing keeps the
-//! array indivisible, so neither an index projection nor anything below it
-//! has a path, and a dereference has none either, except a guard view's:
-//! the view is the binding it views, so its fields are its own paths.
+//! demands, in projection order, the path of its place: a field of a tuple
+//! or nominal (the enum-wide field ordinal), or a selected constant
+//! element or subarray (pattern checking's `Element` projections). A
+//! temporary gets its root path when a projection first selects from it.
+//! Projections of the same parent and selection share a path. Ordinary
+//! indexing keeps the array indivisible, so neither an index projection
+//! nor anything below it has a path, and a dereference has none either,
+//! except a guard view's: the view is the binding it views, so its fields
+//! are its own paths.
 //!
 //! A path's subtree is a half-open bit interval laid out depth first:
 //! roots in ID order, children in creation order, each path's own
@@ -101,8 +102,8 @@ impl PathScratch {
             }
             let parent_ty = out[base + parent as usize].ty;
             // A union's fields share its own path: a move out of one
-            // moves the union, a read of any needs all of it (PA27,
-            // rustc's `MoveError::UnionMove`).
+            // moves the union, a read of any needs all of it (rustc's
+            // `MoveError::UnionMove`).
             if matches!(proj.kind, ProjKind::Field(_))
                 && res
                     .typed

@@ -1,4 +1,4 @@
-//! Body construction (PA10): one pass over each body's typed syntax.
+//! Body construction: one pass over each body's typed syntax.
 //!
 //! Construction is a loop over an explicit task stack. An expression task
 //! pushes its continuation and then its operands, so operands complete
@@ -50,7 +50,7 @@ const VIEW: u32 = 1 << 31;
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Task {
     Expr(NodeId),
-    /// A closure expression's value (PA24).
+    /// A closure expression's value.
     Closure(NodeId),
     Stmt(NodeId),
     /// Pushes the unit value of a block or return without an operand.
@@ -70,7 +70,7 @@ pub(super) enum Task {
     Assign(NodeId),
     Compound(NodeId),
     /// A destructuring assignment's leaf values, once its right operand's
-    /// place is formed (PA32).
+    /// place is formed.
     DestructureRead {
         node: NodeId,
         left: NodeId,
@@ -82,22 +82,22 @@ pub(super) enum Task {
     },
     /// Its unit value.
     DestructureEnd(NodeId),
-    /// An inline assembly block's call, once its operands are evaluated
-    /// (PA32).
+    /// An inline assembly block's call, once its operands are
+    /// evaluated.
     Asm(NodeId),
     /// An inline assembly output's place, formed in operand order after
-    /// its input (PA32).
+    /// its input.
     AsmPlace(NodeId),
     Cast(NodeId),
     Call(NodeId),
-    /// A method call's callee value (PA19).
+    /// A method call's callee value.
     MethodCallee(NodeId),
-    /// A method call's adjusted receiver from its place (PA19).
+    /// A method call's adjusted receiver from its place.
     MethodReceiver(NodeId),
-    /// An overloaded comparison's right operand's autoref (PA26).
+    /// An overloaded comparison's right operand's autoref.
     OperandBorrow(NodeId),
-    /// A callable-bound call's borrowed callee from its place (PA24's
-    /// `Fn`/`FnMut`).
+    /// A callable-bound call's borrowed callee from its place (closure
+    /// typing's `Fn`/`FnMut`).
     CallableReceiver(NodeId),
     Return(NodeId),
     Break(NodeId),
@@ -115,16 +115,15 @@ pub(super) enum Task {
         then: bool,
     },
     LoopEnd(NodeId),
-    /// A `for` loop's `into_iter` call once its source is evaluated
-    /// (PA26).
+    /// A `for` loop's `into_iter` call once its source is evaluated.
     ForInto(NodeId),
-    /// A `?` operator once its `branch` callee and operand are evaluated
-    /// (PA32).
+    /// A `?` operator once its `branch` callee and operand are
+    /// evaluated.
     Try(NodeId),
     /// An `.await` once its `into_future` callee and operand are
-    /// evaluated (PA43).
+    /// evaluated.
     Await(NodeId),
-    /// A `yield` once its value is evaluated (PA43).
+    /// A `yield` once its value is evaluated.
     Yield(NodeId),
     /// The end of a `for` loop's body: `depth` is the storage below the
     /// hidden iterator.
@@ -173,7 +172,7 @@ pub(super) enum Task {
     ReadPlace(NodeId),
     BorrowEnd(NodeId),
     /// A raw address of a raw pointer's own referent: the pointer's value
-    /// retyped (PA22).
+    /// retyped.
     RawRetype(NodeId),
     Reborrow(NodeId),
     /// The mutable reference place a raw pointer cast reborrows: the cast.
@@ -193,15 +192,15 @@ pub(super) enum Task {
     GuardEnd,
     /// The end of a statement's temporaries' scope.
     TempScopeEnd(NodeId),
-    /// A `try` block's `from_output` call on its tail (PA32).
+    /// A `try` block's `from_output` call on its tail.
     TryOutput(NodeId),
     /// A `try` block's end: its value joins its `?`s' breaks.
     TryBlockEnd {
         node: NodeId,
         depth: u32,
     },
-    /// A block tail's temporaries' scope opens (PA17, with destruction):
-    /// of this expression, or of one around it.
+    /// A block tail's temporaries' scope opens (with destruction): of
+    /// this expression, or of one around it.
     TailStart(Option<NodeId>),
     /// It ends: its unconsumed owning temporaries are destroyed, except
     /// the tail's value.
@@ -269,7 +268,7 @@ pub(super) enum Task {
 /// A transfer target: a loop, `while` or labeled block.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Frame {
-    /// The target node of PA9's control facts.
+    /// The target node of type checking's control facts.
     pub node: u32,
     /// The block `continue` enters, or [`NONE`] for a labeled block.
     pub header: u32,
@@ -278,17 +277,17 @@ pub(super) struct Frame {
     pub merge: u32,
     /// The storage depth inside the target, which transfers end down to.
     pub depth: u32,
-    /// The owning temporaries pending at the target's entry (PA17): a
-    /// transfer destroys only those evaluated inside it.
+    /// The owning temporaries pending at the target's entry: a transfer
+    /// destroys only those evaluated inside it.
     pub owned: u32,
     /// For a labeled block before edition 2024, the open temporaries'
-    /// scopes at its entry, else [`NONE`] (PA34): its tail's temporaries
-    /// belong to the enclosing scope (rustc's tail expression scope by
+    /// scopes at its entry, else [`NONE`]: its tail's temporaries belong
+    /// to the enclosing scope (rustc's tail expression scope by
     /// edition), so a break destroys only those of the scopes opened
     /// since; once a statement ends, its own are gone.
     pub kept: u32,
     /// The temporaries' and `super let` scopes at its entry: a transfer
-    /// ends those opened since (PA16).
+    /// ends those opened since.
     pub floors: Floors,
 }
 
@@ -306,8 +305,8 @@ pub(super) struct Scratch {
     /// Per stack entry, the innermost extended storage link at or below
     /// it, or [`NONE`].
     pub(super) ext_below: Vec<u32>,
-    /// Per stack entry, the owning entries at or below it (PA17: a scope
-    /// end destroys values).
+    /// Per stack entry, the owning entries at or below it (a scope end
+    /// destroys values).
     pub(super) owning: Vec<u32>,
     frames: Vec<Frame>,
     /// Whether each block of the body has an incoming path.
@@ -342,10 +341,10 @@ pub(super) struct Builder<'a> {
     /// The expansion, whose invocations and span editions the builder
     /// reads.
     expansion: Option<&'a crate::expand::State>,
-    /// PA15's coercion adjustments by node key (PA16), when given.
+    /// The region check's coercion adjustments by node key, when given.
     pub coercions: Option<&'a FxMap<u64, Coercion>>,
     /// The rvalue operands of the reference casts being built whose
-    /// reborrow is a retyping of their value, innermost last (PA22).
+    /// reborrow is a retyping of their value, innermost last.
     pub direct_casts: Vec<u32>,
     /// The node keys of the expanded invocation slots, sorted; built when
     /// an attributed expression first needs them.
@@ -393,7 +392,7 @@ pub(super) struct Builder<'a> {
     pub view_mode: bool,
     /// A plain `let` destructuring declares each binding where it is
     /// captured (rustc's `StorageLive` before each binding's assignment,
-    /// PA16 `loans/field-disjointness-...-007`).
+    /// `loans/field-disjointness-...-007`).
     pub lazy_locals: bool,
     /// The loans view's bindings of the pattern being captured start their
     /// storage each at its capture ([`Builder::declare_at_capture`]).
@@ -416,19 +415,19 @@ pub(super) struct Builder<'a> {
     /// temporary, the borrowing node and the storage depth of the
     /// innermost open temporary scope at the borrow.
     pub(super) temp_borrows: Vec<(u32, u32, u32)>,
-    /// Whether implicit destruction is built (PA17, LowIR only).
+    /// Whether implicit destruction is built (LowIR only).
     pub drops: bool,
-    /// Which calls and exits have unwind edges (PA40, LowIR only).
+    /// Which calls and exits have unwind edges (LowIR only).
     pub edges: super::Edges,
     /// The body's resume block once an edge needs it, or [`NONE`].
     pub(super) resume: u32,
-    /// The body's unwind edges and their chains' places (PA40).
+    /// The body's unwind edges and their chains' places.
     pub(super) edges_built: Vec<super::unwind::Edge>,
     pub(super) chain_places: Vec<Place>,
     pub(super) last_chain: super::unwind::LastChain,
-    /// The result an exit's destruction interrupts (PA40): a block's
-    /// tail value or an exit's destination local (or [`NONE`]), which the
-    /// cleanup point right after the destruction leaves undestroyed.
+    /// The result an exit's destruction interrupts: a block's tail value
+    /// or an exit's destination local (or [`NONE`]), which the cleanup
+    /// point right after the destruction leaves undestroyed.
     pub(super) interrupted: (u32, u32),
     /// The root of the body being built.
     pub(super) body_root: NodeId,
@@ -441,12 +440,12 @@ pub(super) struct Builder<'a> {
     inline_root: u32,
     /// Each outlined constant's index, by node key.
     inline_index: FxMap<u64, u32>,
-    /// PA15's extending borrows and extended `super let` statements by
-    /// node key.
+    /// The region check's extending borrows and extended `super let`
+    /// statements by node key.
     pub(super) extended: Option<&'a FxMap<u64, ()>>,
-    /// PA15's promoted borrows by node key: their temporaries move to
-    /// static storage, never destroyed (PA17, rustc's `promote_consts`
-    /// removes the promoted temporaries' drops).
+    /// The region check's promoted borrows by node key: their
+    /// temporaries move to static storage, never destroyed (rustc's
+    /// `promote_consts` removes the promoted temporaries' drops).
     promoted: Option<&'a FxMap<u64, ()>>,
     /// The owning values evaluated in open temporary scopes, in order,
     /// and the owning `super let` locals destroyed with them
@@ -455,9 +454,9 @@ pub(super) struct Builder<'a> {
     /// The open block tails without a scope of their own (before edition
     /// 2024): the open scopes and the storage depth at the block's entry.
     pub(super) plain_tails: Vec<(u32, u32)>,
-    /// The open let-chain scopes: owner node, owned floor (PA17), or
-    /// [`NONE`] without a scope of their own, and the temporaries' and
-    /// `super let` scopes at their entry (PA16).
+    /// The open let-chain scopes: owner node, owned floor, or [`NONE`]
+    /// without a scope of their own, and the temporaries' and `super
+    /// let` scopes at their entry.
     pub(super) chain_floors: Vec<(u32, u32, Floors)>,
     /// The open temporary scopes: statements, condition operands,
     /// branches and block tails.
@@ -476,9 +475,9 @@ pub(super) struct Builder<'a> {
     /// The extended storage of the open `let`s, in evaluation order: the
     /// stack index of the `let`'s marker and the entry.
     pub(super) pending_ext: Vec<(u32, u32)>,
-    /// The closure body being built's upvars (PA24).
+    /// The closure body being built's upvars.
     pub(super) upvars: Option<Box<super::closure::Upvars>>,
-    /// The generated body being built (PA43).
+    /// The generated body being built.
     pub(super) generated: Option<super::generated::Own>,
     /// The binding definitions of the body's `super let` statements and
     /// whether each one's storage is extended ([`super::superlet`]).
@@ -490,12 +489,13 @@ pub(super) struct Builder<'a> {
 }
 
 /// The typed bodies of the crate, and the lint scopes and discarded
-/// statement expressions in body order. With PA15's coercion adjustments
-/// (PA16), where PA9 recorded no reborrow, constraint or pointer
-/// adjustment at a node, a region-sensitive coercion there reborrows or
-/// constrains the value. PA15's extending borrows and `super let`
-/// statements place extended storage; with `drops`, implicit destruction
-/// is built (PA17), and its promoted borrows' temporaries are not destroyed.
+/// statement expressions in body order. With the region check's coercion
+/// adjustments, where type checking recorded no reborrow, constraint or
+/// pointer adjustment at a node, a region-sensitive coercion there reborrows
+/// or constrains the value. The region check's extending borrows and `super
+/// let` statements place extended storage; with `drops`, implicit
+/// destruction is built, and its promoted borrows' temporaries are not
+/// destroyed.
 pub fn build_crate_with(
     expanded: &Expanded,
     typed: &Typed,
@@ -511,7 +511,7 @@ pub fn build_crate_with(
     builder.outline = outline;
     builder.extended = extended;
     builder.promoted = Some(promoted);
-    // Each body's closures follow it, outermost first (PA24).
+    // Each body's closures follow it, outermost first.
     let mut closures: FxMap<u32, Vec<u32>> = FxMap::default();
     for (id, r) in typed
         .closures
@@ -537,9 +537,9 @@ pub fn build_crate_with(
     builder.inline_bodies();
     // Each anonymous constant (an explicit enum discriminant, an array
     // length, a const argument) is a constant body of its own, checked
-    // like any typed body (rustc borrow-checks every one; PA16 "check
-    // every typed body") and then dropped ([`Bodies::drop_checked_only`]);
-    // its lints are not reported.
+    // like any typed body (rustc borrow-checks every one; the loan check
+    // "check every typed body") and then dropped
+    // ([`Bodies::drop_checked_only`]); its lints are not reported.
     let anons = typed.anon_bodies(&expanded.krate);
     if !anons.is_empty() {
         builder.out.checked_only = Some(super::Marks::of(&builder.out));
@@ -760,13 +760,13 @@ impl<'a> Builder<'a> {
             let Kind::Parameter { pat, .. } = ast.node(param).kind else {
                 unreachable!("signatures have only typed parameters");
             };
-            // A drop method's shorthand receiver binds `self` (PA17).
+            // A drop method's shorthand receiver binds `self`.
             let pat = crate::types::drops::receiver_binding(ast, param).unwrap_or(pat);
             let ty = self.typed.types.list(params)[index];
             let role = Role::Parameter(index as u32);
             match self.typed.patterns.root(file, pat.index()) {
                 // With destruction, a parameter's bindings follow it, so
-                // they drop before it and after later parameters (PA17).
+                // they drop before it and after later parameters.
                 Some(root) if self.drops => {
                     let local = self.new_local(ty, role, NONE, false, pat);
                     self.bind_root(root, Place::Local(local), pat);
@@ -897,10 +897,10 @@ impl<'a> Builder<'a> {
     pub(super) fn run(&mut self, root: NodeId) {
         self.push(Task::BodyEnd(root));
         // A closure's body expression is a terminating scope (rustc's
-        // body root): its temporaries end before it returns (PA33
-        // `|v| v.to_string().len()`); a block's tail has its own from
+        // body root): its temporaries end before it returns (`|v|
+        // v.to_string().len()`); a block's tail has its own from
         // edition 2024, and before it ends in the body's, after the
-        // block's locals (PA34).
+        // block's locals.
         let block = matches!(self.ast.node(root).kind, Kind::Block { .. });
         let tail_scope = self.at_least_2024(root);
         if self.upvars.is_some() && !block || block && !tail_scope {
@@ -939,8 +939,9 @@ impl<'a> Builder<'a> {
             }
             Task::BlockEnd { node, depth } => {
                 let mut v = self.pop_result();
-                // PA15's adjustments of an async or `gen` block are its
-                // closure's value's, PA9's its own value's.
+                // The region check's adjustments of an async or `gen`
+                // block are its closure's value's, type checking's its
+                // own value's.
                 v = match self.is_own_block(node) {
                     true => self.adjust_typed(node, v),
                     false => self.adjust(node, v),
@@ -1031,12 +1032,12 @@ impl<'a> Builder<'a> {
             Task::StructEnd(node) => self.struct_end(node),
             Task::LetPlaceEnd(node) => {
                 let place = self.pop_place();
-                // Only the borrow check (built with PA15's coercions)
-                // records the mention; the earlier BodyIR view has none.
-                // A projected place's `project` statements already use
-                // its base, so only a whole local is mentioned (the
-                // reference's loans view: `let _ = *alias;` inside a guard
-                // adds no point, PA16 `loans/guard-alias-read`).
+                // Only the borrow check (built with the region check's
+                // coercions) records the mention; the earlier BodyIR view
+                // has none. A projected place's `project` statements
+                // already use its base, so only a whole local is mentioned
+                // (the reference's loans view: `let _ = *alias;` inside a
+                // guard adds no point, `loans/guard-alias-read`).
                 if self.coercions.is_some() && matches!(place, Place::Local(_)) {
                     self.emit(StmtKind::Mention(place), node);
                 }
@@ -1127,12 +1128,12 @@ impl<'a> Builder<'a> {
         &typed.facts[starts[at] as usize..starts[at + 1] as usize]
     }
 
-    /// The node's fact selected by `pick`; PA9 recorded it.
+    /// The node's fact selected by `pick`; type checking recorded it.
     pub fn fact<F: Copy>(&self, node: NodeId, pick: impl Fn(Fact) -> Option<F>) -> F {
         self.facts(node)
             .iter()
             .find_map(|&(_, fact)| pick(fact))
-            .expect("PA9 recorded the node's fact")
+            .expect("type checking recorded the node's fact")
     }
 
     // ----- emission -----
@@ -1186,8 +1187,7 @@ impl<'a> Builder<'a> {
         if !self.live() {
             return NONE;
         }
-        // A concrete generic aggregate's variants are its instance's
-        // (PA18).
+        // A concrete generic aggregate's variants are its instance's.
         let adts = &self.typed.adts;
         let rvalue = match rvalue {
             Rvalue::Aggregate { variant, args } if !adts.inst_of.is_empty() => Rvalue::Aggregate {
@@ -1307,7 +1307,7 @@ impl<'a> Builder<'a> {
 
     /// Ends the innermost statement's temporaries' scope: each temporary
     /// it borrowed ends before the next point (rustc drops a statement's
-    /// temporaries at its end; PA16 `loans/storage-ends-...-003`).
+    /// temporaries at its end; `loans/storage-ends-...-003`).
     fn temp_scope_end(&mut self, source: NodeId) {
         let first = self.temp_scopes.pop().expect("an open statement scope");
         self.end_owned(source, NONE);
@@ -1324,7 +1324,7 @@ impl<'a> Builder<'a> {
     /// Ends an edition-2024 block tail's temporaries' scope: each
     /// temporary the tail borrowed ends with the block, but its result
     /// and extended temporaries, which pass to the enclosing scope
-    /// (rustc's tail expression scope; PA19 `call-argument-context`:
+    /// (rustc's tail expression scope; `call-argument-context`:
     /// `f({&&a})`).
     pub(super) fn tail_temps_end(&mut self, keep: u32) {
         let first = self.temp_scopes.pop().expect("an open tail scope");
@@ -1506,7 +1506,7 @@ impl<'a> Builder<'a> {
         self.new_local(ty, Role::Merge, NONE, true, node)
     }
 
-    /// Whether destroying a value of type `ty` runs code (PA17).
+    /// Whether destroying a value of type `ty` runs code.
     pub fn needs_drop(&self, ty: TyId) -> bool {
         self.drops && self.typed.layouts.get(ty).needs_drop()
     }
@@ -1544,7 +1544,7 @@ impl<'a> Builder<'a> {
         if !temps.is_empty() || self.owning_above(depth) {
             self.end_owning(depth as usize, temps, ends, source);
             // The destruction and then the storage ends are each
-            // followed by a cleanup point (PA40); the first leaves the
+            // followed by a cleanup point; the first leaves the
             // interrupted result.
             self.cleanup_point(depth, floor, NONE, source);
             self.interrupted = (NONE, NONE);
@@ -1663,7 +1663,7 @@ impl<'a> Builder<'a> {
             .iter()
             .rev()
             .find(|frame| frame.node == node)
-            .expect("PA9 recorded an enclosing target")
+            .expect("type checking recorded an enclosing target")
     }
 
     /// The place of a local or parameter: a guard reads a viewed binding
@@ -1832,7 +1832,7 @@ impl<'a> Builder<'a> {
                 }
             }
             Kind::Closure { .. } => self.push(Task::Closure(node)),
-            // A `const` closure is its closure's value (PA32).
+            // A `const` closure is its closure's value.
             Kind::ConstClosure(inner) => {
                 self.push(Task::Adjust(node));
                 self.push(Task::Expr(inner));
@@ -1846,8 +1846,8 @@ impl<'a> Builder<'a> {
                 self.push(Task::Expr(value));
             }
             // A source client's `start..=end` is the call of its
-            // `RangeInclusive::new` (PA31): the callee, both values,
-            // then the call.
+            // `RangeInclusive::new`: the callee, both values, then the
+            // call.
             Kind::Range {
                 start: Some(start),
                 end: Some(end),
@@ -1858,7 +1858,7 @@ impl<'a> Builder<'a> {
                 self.push(Task::Expr(start));
                 self.push(Task::MethodCallee(node));
             }
-            // Another range is its language struct's record (PA26, PA32).
+            // Another range is its language struct's record.
             Kind::Range { start, end, .. } => {
                 self.push(Task::Aggregate(node));
                 for value in [end, start].into_iter().flatten() {
@@ -1872,7 +1872,7 @@ impl<'a> Builder<'a> {
                 }
                 for init in self.active_items(fields).into_iter().rev() {
                     let Kind::FieldInit { value, .. } = ast.node(init).kind else {
-                        unreachable!("PA9 typed the initializers");
+                        unreachable!("type checking reached the initializers");
                     };
                     self.push(Task::Expr(value));
                 }
@@ -1885,7 +1885,7 @@ impl<'a> Builder<'a> {
                 let v = self.value(self.ty(node), rvalue, node);
                 self.finish(node, v);
             }
-            // An async or `gen` block is its closure's value (PA43).
+            // An async or `gen` block is its closure's value.
             Kind::Block { flavor, .. } if flavor.is_coroutine() && !self.is_own_block(node) => {
                 self.push(Task::Closure(node))
             }
@@ -1911,8 +1911,8 @@ impl<'a> Builder<'a> {
                 op: UnOp::RawConst | UnOp::RawMut,
                 operand,
             } => self.raw_address_start(node, operand),
-            // A `?` (PA32): its `branch` callee, the operand by value,
-            // then the call and its two paths.
+            // A `?`: its `branch` callee, the operand by value, then
+            // the call and its two paths.
             Kind::Unary {
                 op: UnOp::Try,
                 operand,
@@ -1936,9 +1936,8 @@ impl<'a> Builder<'a> {
                     None => Task::Unit(node),
                 });
             }
-            // An overloaded `-` or `!` (PA26) is the call of its
-            // operator method: the callee, the operand by value, then the
-            // call.
+            // An overloaded `-` or `!` is the call of its operator
+            // method: the callee, the operand by value, then the call.
             Kind::Unary { operand, .. }
                 if self
                     .facts(node)
@@ -2031,7 +2030,8 @@ impl<'a> Builder<'a> {
     /// An attributed expression: its owned syntax inside the lint scopes
     /// of its attributes.
     fn attributed(&mut self, node: NodeId) {
-        let owned = walk::active(self.ast, self.configured, node).expect("PA9 typed the owner");
+        let owned =
+            walk::active(self.ast, self.configured, node).expect("type checking reached the owner");
         self.push(Task::Adjust(node));
         if self.fn_body != Some(node) {
             self.open_scopes(node, owned);
@@ -2081,9 +2081,9 @@ impl<'a> Builder<'a> {
     }
 
     /// Whether `node`'s span edition is 2024 or later, which decides its
-    /// temporary scopes (rustc's `blk.span` and `expr.span`, PA41): a
-    /// token a `macro_rules!` rule wrote has its definition crate's
-    /// edition ([`crate::expand::editions`]).
+    /// temporary scopes (rustc's `blk.span` and `expr.span`): a token a
+    /// `macro_rules!` rule wrote has its definition crate's edition
+    /// ([`crate::expand::editions`]).
     pub(super) fn at_least_2024(&self, node: NodeId) -> bool {
         let lo = self.ast.node(node).span.lo;
         let edition = match self.expansion {
@@ -2093,10 +2093,10 @@ impl<'a> Builder<'a> {
         edition.at_least_2024()
     }
 
-    /// Pushes loop body `node`, a terminating scope (rustc's loop
-    /// bodies, and a `for` body as its desugared arm): before edition 2024, when a block tail has no scope of
-    /// its own, the temporaries it evaluated end with it, after the
-    /// block's locals (PA34); from 2024 the tail's scope ends them.
+    /// Pushes loop body `node`, a terminating scope (rustc's loop bodies, and
+    /// a `for` body as its desugared arm): before edition 2024, when a block
+    /// tail has no scope of its own, the temporaries it evaluated end with
+    /// it, after the block's locals; from 2024 the tail's scope ends them.
     pub(super) fn push_terminating(&mut self, node: NodeId) {
         let scoped = !self.at_least_2024(node);
         self.push_scoped(node, scoped);
@@ -2108,7 +2108,7 @@ impl<'a> Builder<'a> {
     /// ([`Builder::leave_arm`]), as rustc's scope exit follows
     /// `expr_into_dest`: before edition 2024 a block branch's tail
     /// temporaries end there, and in every edition an arm expression's
-    /// (`D(1) => get(&temp())`, PA34 probe `tmp/u1`).
+    /// (`D(1) => get(&temp())`).
     pub(super) fn push_branch(&mut self, node: NodeId) {
         self.push(Task::Expr(node));
         self.push(Task::TailStart(None));
@@ -2157,7 +2157,7 @@ impl<'a> Builder<'a> {
         match tail {
             // An edition-2024 tail's temporaries end with the tail; an
             // earlier edition's belong to the enclosing scope (rustc's
-            // tail expression scope by the block's edition, PA34).
+            // tail expression scope by the block's edition).
             Some(tail) if self.at_least_2024(node) => {
                 self.push(Task::TailEnd(node));
                 self.push(Task::Expr(tail));
@@ -2183,12 +2183,12 @@ impl<'a> Builder<'a> {
         let def = self
             .typed
             .value_ref(self.file, node)
-            .expect("PA9 typed the path");
+            .expect("type checking reached the path");
         let rvalue = match self.k.defs[def as usize].kind {
             DefKind::Local | DefKind::Parameter => Rvalue::Read(self.local_place(def, node)),
             DefKind::Function => Rvalue::Function(def),
             // A const parameter reads as a constant of the parameter's
-            // definition; an instance substitutes its value (PA18).
+            // definition; an instance substitutes its value.
             DefKind::Const | DefKind::Generic => match self
                 .typed
                 .const_uses
@@ -2207,7 +2207,7 @@ impl<'a> Builder<'a> {
                     Rvalue::Aggregate { variant, args }
                 }
             },
-            kind => unreachable!("PA9 typed a {} path", kind.name()),
+            kind => unreachable!("type checking reached a {} path", kind.name()),
         };
         self.value(self.ty(node), rvalue, node)
     }
@@ -2237,8 +2237,8 @@ impl<'a> Builder<'a> {
     }
 
     fn aggregate_end(&mut self, node: NodeId) {
-        // A range is its record: `start`, then `end`, those it has (PA26,
-        // PA32's source forms).
+        // A range is its record: `start`, then `end`, those it has (the
+        // source forms).
         let (count, variant) = match self.ast.node(node).kind {
             Kind::Tuple(items) | Kind::Array(items) => (self.active_items(items).len(), NONE),
             Kind::Range { start, end, .. } => {
@@ -2276,7 +2276,7 @@ impl<'a> Builder<'a> {
         let adts = &self.typed.adts;
         let v = adts.variants[variant as usize];
         // A union literal's one field is its only operand: every field
-        // lies at offset zero and the operand has the field's type (PA27).
+        // lies at offset zero and the operand has the field's type.
         if adts.adts[v.adt as usize].is_union {
             let v = self.aggregate_value(node, variant, &explicit);
             self.finish(node, v);
@@ -2299,7 +2299,7 @@ impl<'a> Builder<'a> {
                 continue;
             }
             let Some(base) = base_place else {
-                unreachable!("PA9 checked the initializers");
+                unreachable!("type checking reached the initializers");
             };
             let field = v.first + at;
             // A concrete generic aggregate's field has its instance's type.
@@ -2317,13 +2317,14 @@ impl<'a> Builder<'a> {
         self.finish(node, v);
     }
 
-    /// Applies PA9's adjustments of `node` to its value, then PA15's.
+    /// Applies type checking's adjustments of `node` to its value, then
+    /// the region check's.
     pub fn adjust(&mut self, node: NodeId, v: u32) -> u32 {
         let v = self.adjust_typed(node, v);
         self.adjust_regions(node, v)
     }
 
-    /// Applies PA9's adjustments of `node` to its value.
+    /// Applies type checking's adjustments of `node` to its value.
     fn adjust_typed(&mut self, node: NodeId, mut v: u32) -> u32 {
         for &(_, fact) in self.facts(node) {
             if let Fact::Adjust { kind, target } = fact {
@@ -2336,8 +2337,8 @@ impl<'a> Builder<'a> {
                     }
                     AdjustKind::FunctionPointer => self.value(target, Rvalue::Reify(v), node),
                     // A reference cast's rvalue operand is retyped in
-                    // place, never spilled for a reborrow (PA22
-                    // `reference-unsizing/grouped`).
+                    // place, never spilled for a reborrow
+                    // (`reference-unsizing/grouped`).
                     AdjustKind::Reborrow if self.direct_casts.last() == Some(&node.index()) => {
                         self.direct_casts.pop();
                         self.value(target, Rvalue::Constrain(v), node)
@@ -2374,7 +2375,7 @@ impl<'a> Builder<'a> {
         v
     }
 
-    /// Applies PA15's adjustment of `node` to its value.
+    /// Applies the region check's adjustment of `node` to its value.
     pub(super) fn adjust_regions(&mut self, node: NodeId, v: u32) -> u32 {
         match self.extra_adjust(node) {
             Some(AdjustKind::Reborrow) => self.reborrow(node, Place::Temporary(v)),
@@ -2383,16 +2384,17 @@ impl<'a> Builder<'a> {
         }
     }
 
-    /// PA15's coercion at `node`, for the views that check regions.
+    /// The region check's coercion at `node`, for the views that check
+    /// regions.
     fn region_coercion(&self, node: NodeId) -> Option<Coercion> {
         let key = crate::names::node_key(self.file, node.index());
         self.coercions?.get(&key).copied()
     }
 
-    /// Whether the reference PA9 reborrows at `node` moves instead: its
-    /// region is the target's own, and so is its referent, which an
-    /// unsizing or deref coercion changes (`match c { _ => v }` of `v:
-    /// &'a mut [u8; 4]` as `&'a mut [u8]`).
+    /// Whether the reference type checking reborrows at `node` moves
+    /// instead: its region is the target's own, and so is its referent,
+    /// which an unsizing or deref coercion changes (`match c { _ => v
+    /// }` of `v: &'a mut [u8; 4]` as `&'a mut [u8]`).
     pub(super) fn moves_whole(&self, node: NodeId) -> bool {
         let converts = |&(_, fact): &(u64, Fact)| match fact {
             Fact::Reborrow { derefs, unsize, .. } => derefs != 1 || unsize,
@@ -2407,8 +2409,8 @@ impl<'a> Builder<'a> {
         self.coercions.is_some() && !self.drops
     }
 
-    /// PA15's adjustment of `node` where PA9 recorded no reborrow,
-    /// constraint or pointer adjustment.
+    /// The region check's adjustment of `node` where type checking
+    /// recorded no reborrow, constraint or pointer adjustment.
     pub fn extra_adjust(&self, node: NodeId) -> Option<AdjustKind> {
         let Coercion::Adjust(kind) = self.region_coercion(node)? else {
             return None;
@@ -2444,8 +2446,8 @@ impl<'a> Builder<'a> {
                     .iter()
                     .any(|(_, f)| matches!(f, Fact::Method { .. })) =>
             {
-                // An overloaded compound assignment (PA24) is the call of
-                // its operator method: the callee, the left operand's
+                // An overloaded compound assignment is the call of its
+                // operator method: the callee, the left operand's
                 // autoref, the right operand, then the call (rustc's
                 // operand order for an overloaded operator).
                 self.push(Task::Call(node));
@@ -2457,9 +2459,9 @@ impl<'a> Builder<'a> {
             }
             AddAssign | SubAssign | MulAssign | DivAssign | RemAssign | BitXorAssign
             | BitAndAssign | BitOrAssign | ShlAssign | ShrAssign => Task::Compound(node),
-            // An overloaded comparison (PA26) is the call of its
-            // comparison method: the callee, the left operand's autoref,
-            // the right operand's, then the call.
+            // An overloaded comparison is the call of its comparison
+            // method: the callee, the left operand's autoref, the right
+            // operand's, then the call.
             Eq | Ne | Lt | Le | Gt | Ge
                 if self
                     .facts(node)
@@ -2474,7 +2476,7 @@ impl<'a> Builder<'a> {
                 self.push(Task::MethodCallee(node));
                 return;
             }
-            // An overloaded operator (PA26) is the call of its operator
+            // An overloaded operator is the call of its operator
             // method: the callee, the left operand by value, the right
             // operand, then the call.
             _ if self
@@ -2595,8 +2597,8 @@ impl<'a> Builder<'a> {
             Fact::Cast { kind, source, .. } => Some((kind, source)),
             _ => None,
         });
-        // A reference cast is its operand's coercion (PA22), as is an
-        // array's to its own type.
+        // A reference cast is its operand's coercion, as is an array's
+        // to its own type.
         let array = |ty| matches!(ty, TyKind::Array { .. } | TyKind::ArrayN { .. });
         if kind == CastKind::Coercion
             || kind == CastKind::Identity && array(self.typed.types.kind(source))
@@ -2604,8 +2606,8 @@ impl<'a> Builder<'a> {
             return self.finish(node, value);
         }
         // A mutable reference cast to a raw pointer is reborrowed first,
-        // as at a coercion site (PA20 `pointer-join`: `&mut a as *mut
-        // u8` through a temporary).
+        // as at a coercion site (`pointer-join`: `&mut a as *mut u8`
+        // through a temporary).
         if kind == CastKind::PointerToPointer
             && matches!(
                 self.typed.types.kind(source),
@@ -2630,17 +2632,17 @@ impl<'a> Builder<'a> {
     fn call(&mut self, node: NodeId) {
         let count = match self.ast.node(node).kind {
             Kind::Call { args, .. } => self.ast.list(args).len(),
-            // A method call's receiver is its first argument (PA19).
+            // A method call's receiver is its first argument.
             Kind::MethodCall(id) => self.ast.list(self.ast.method(id).args).len() + 1,
             Kind::GenericMethodCall { args, .. } => self.ast.list(args).len() + 1,
-            // An overloaded operator's operands (PA24, PA26).
+            // An overloaded operator's operands.
             Kind::Binary { .. } | Kind::Index { .. } | Kind::Range { .. } => 2,
             Kind::Unary { .. } | Kind::Field { .. } => 1,
             _ => unreachable!("a call"),
         };
-        // An overloaded index's call (PA26), or an overloaded
-        // dereference's (PA32), is its place's reference, not the node's
-        // value: no adjustment applies to it.
+        // An overloaded index's call, or an overloaded dereference's, is
+        // its place's reference, not the node's value: no adjustment
+        // applies to it.
         let index = matches!(
             self.ast.node(node).kind,
             Kind::Index { .. }
@@ -2757,9 +2759,9 @@ impl<'a> Builder<'a> {
         };
         if root.is_some() {
             self.push(Task::LetPatternEnd(node));
-            // A place initializer binds in place: PA15's fresh relation of
-            // an unannotated pattern is no value of its own (PA16
-            // `pattern-native/whole-rest`: `let [rest @ ..] = s` selects
+            // A place initializer binds in place: the region check's fresh
+            // relation of an unannotated pattern is no value of its own
+            // (`pattern-native/whole-rest`: `let [rest @ ..] = s` selects
             // from `s`).
             if self.equality_place(init).is_some() {
                 self.place(init);
@@ -2769,14 +2771,14 @@ impl<'a> Builder<'a> {
             return;
         }
         // A wildcard does not read a plain local place (`let _ = x;`); a
-        // projected place is formed but not read.
-        // A wildcard mentions a place without reading it (rustc's
-        // `PlaceMention`, PA16 `mentions/expired-reference-mention`); a
-        // projected place is formed first.
+        // projected place is formed but not read. A wildcard mentions a
+        // place without reading it (rustc's `PlaceMention`,
+        // `mentions/expired-reference-mention`); a projected place is
+        // formed first.
         if self.is_wildcard(stmt.pat) && self.equality_place(init).is_some() {
             // A closure body's wildcard on a place it does not capture
-            // is only the enclosing body's fake read (PA24
-            // `captures/wildcard-initialized`).
+            // is only the enclosing body's fake read
+            // (`captures/wildcard-initialized`).
             if self.uncaptured_place(init) {
                 self.unit(node);
                 return;
@@ -2800,7 +2802,7 @@ impl<'a> Builder<'a> {
             .typed
             .patterns
             .root(self.file, stmt.pat.index())
-            .expect("PA9 selected the pattern");
+            .expect("type checking selected the pattern");
         // A by-reference binding makes the initializer's temporary the
         // `let`'s extended storage (rustc's `is_binding_pat`); a `super
         // let`'s lives as its bindings do: extended with them, or in the
@@ -2885,10 +2887,10 @@ impl<'a> Builder<'a> {
 
     /// Whether a `let`'s initializer is a local (`Some(false)`) or
     /// projection (`Some(true)`: a field, index or dereference) place
-    /// whose only adjustments are region equalities (PA9's same-shape
-    /// coercion, PA15's fresh relation): a rooted pattern binds in place,
-    /// a wildcard reads nothing (rustc's `PlaceMention` of `let _ = *r`
-    /// neither reads nor moves `*r`).
+    /// whose only adjustments are region equalities (the same-shape
+    /// coercion, the region check's fresh relation): a rooted pattern
+    /// binds in place, a wildcard reads nothing (rustc's `PlaceMention`
+    /// of `let _ = *r` neither reads nor moves `*r`).
     pub(super) fn equality_place(&self, init: NodeId) -> Option<bool> {
         let equality = self.facts(init).iter().all(|(_, fact)| match fact {
             Fact::Adjust { kind, .. } => *kind == AdjustKind::Equality,

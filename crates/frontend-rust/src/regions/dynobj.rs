@@ -1,4 +1,4 @@
-//! Trait object regions (PA23).
+//! Trait object regions.
 //!
 //! A trait object `dyn P<'x..> + 'r` is well formed when the object
 //! lifetime `'r` outlives every region its principal's traits declare
@@ -446,7 +446,7 @@ impl Rx<'_> {
 impl Rx<'_> {
     /// Relates a coercion's source value `a` to its target `b` as
     /// [`Rx::relate_coerced`] does, except that a struct value unsizing
-    /// to another application of the struct (PA32's `CoerceUnsized`
+    /// to another application of the struct (core's `CoerceUnsized`
     /// coercion, `AdjustKind::Unsize`) relates as the selected impl's
     /// arguments ([`Rx::relate_struct_coerced`]), not by the struct's
     /// variances (an invariant `T` of `Iv<&'static u8>` as `Iv<&'a dyn

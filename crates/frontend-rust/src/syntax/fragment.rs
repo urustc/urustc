@@ -1,5 +1,5 @@
-//! Macro fragments (PA7): the ordinary grammar over pre-classified
-//! invocation tokens.
+//! Macro fragments: the ordinary grammar over pre-classified invocation
+//! tokens.
 //!
 //! A `macro_rules!` matcher asks for one grammar fragment at a token
 //! position, possibly inside a compound token that an earlier fragment
@@ -68,7 +68,7 @@ impl FragmentArena {
 
 impl FragmentArena {
     /// The arena's syntax and attribute tokens, for installing parsed
-    /// fragments into a unit (PA8).
+    /// fragments into a unit.
     pub fn source(&self) -> super::copy::CopySource<'_> {
         super::copy::CopySource {
             ast: self.ast.as_ref().expect("the fragment arena is not in use"),
@@ -79,8 +79,8 @@ impl FragmentArena {
 
 impl FragmentArena {
     /// Moves the syntax of a finished fragment parse, nodes
-    /// `first..=last`, to its capture's re-spelled image (PA8: a capture
-    /// that holds generated documentation tokens is spelled as its tokens
+    /// `first..=last`, to its capture's re-spelled image (a capture that
+    /// holds generated documentation tokens is spelled as its tokens
     /// joined by spaces): the copy's spans follow `pieces` ([`Shift`]),
     /// so installing it later moves them by one delta. Returns the copy
     /// of `last`; the copy has as many nodes as the original.
@@ -147,8 +147,8 @@ pub struct Parsed {
 
 /// Parses `fragment` over `list` (whose spellings are in `src`) starting
 /// at `list[index]`, whose unconsumed part is `first`. The end of input is
-/// at offset `eof`. Opaque fragments the tokens hold (PA8 `refs`, whose
-/// syntax is in the arena) are installed from their typed facts.
+/// at offset `eof`. Opaque fragments the tokens hold (`refs`, whose syntax
+/// is in the arena) are installed from their typed facts.
 #[allow(clippy::too_many_arguments)]
 pub fn parse_fragment(
     src: &str,

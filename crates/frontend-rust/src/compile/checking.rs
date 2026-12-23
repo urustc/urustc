@@ -23,7 +23,7 @@ const SELF_DEPENDENCY: &str = "duplicate or self metadata dependency";
 /// checks, the item attribute contracts (each item's `#[must_use]`
 /// first), the roles and linkage. A deprecated declaration's imports are
 /// reported between the contract passes; the crate's deprecations, when
-/// any, are returned for typing to report the value paths (PA31).
+/// any, are returned for typing to report the value paths.
 pub(super) fn declarations(
     linter: &mut Linter<'_>,
     request: &Request,
@@ -61,10 +61,9 @@ pub(super) fn declarations(
     Ok(Some(found).filter(|found| deprecation::any(linter.k, found)))
 }
 
-/// Caller tracking (PA31): the attributed and inherited tracked
-/// functions and the `Location` type, the crate's or its graph's; the
-/// drop glue function (PA32) and the runtime's panic functions (PA40),
-/// likewise.
+/// Caller tracking: the attributed and inherited tracked functions and
+/// the `Location` type, the crate's or its graph's; the drop glue
+/// function and the runtime's panic functions, likewise.
 pub(super) fn settle_tracked(k: &Crate, linter: &Linter<'_>, typed: &mut Typed) {
     let location = linter.roles.lang_item("panic_location");
     let location = location.or_else(|| {
@@ -85,7 +84,7 @@ pub(super) fn settle_tracked(k: &Crate, linter: &Linter<'_>, typed: &mut Typed) 
         .map(|name| role(name))
         .collect();
     // A client of hosted libraries calls their compiled panics, which it
-    // names nowhere else (PA46).
+    // names nowhere else.
     if k.hosted {
         for def in typed.runtime_panics.clone() {
             typed.demand_member(def);
@@ -93,10 +92,10 @@ pub(super) fn settle_tracked(k: &Crate, linter: &Linter<'_>, typed: &mut Typed) 
     }
 }
 
-/// Types the crate (PA9) with typing's lint callbacks, returning the
-/// linter with the result and the selected entry. An executable selects
-/// its `main` between the item signatures and the bodies (`executable`:
-/// not a library), as rustc checks the entry before `typeck`.
+/// Types the crate with typing's lint callbacks, returning the linter
+/// with the result and the selected entry. An executable selects its
+/// `main` between the item signatures and the bodies (`executable`: not
+/// a library), as rustc checks the entry before `typeck`.
 pub(super) fn type_crate(
     expanded: &'static Expanded,
     (view, executable): (View, bool),
@@ -111,9 +110,9 @@ pub(super) fn type_crate(
     let k = &expanded.krate;
     let mut entry = None;
     // The bodies' unsafety precedes the errors of typing's last checks
-    // (`unsafe_op_in_unsafe_fn`'s uses where the views lint; PA27).
+    // (`unsafe_op_in_unsafe_fn`'s uses where the views lint).
     let mut unsafe_bodies = unsafeops::Bodies::default();
-    // Typing reports both the unsafety and the interface lints (PA31).
+    // Typing reports both the unsafety and the interface lints.
     let shared = RefCell::new(linter);
     let mut unsafe_lints =
         |kind: types::foreign::BodyLint, lint: &types::foreign::UnsafeLint| -> TResult<()> {
@@ -126,7 +125,7 @@ pub(super) fn type_crate(
     let mut deprecated = deprecations
         .filter(|_| shared.borrow().is_some())
         .map(deprecation::Reporter::new);
-    // Pre-2021 `...` range patterns lint as typing reaches them (PA41).
+    // Pre-2021 `...` range patterns lint as typing reaches them.
     let ellipsis = shared.borrow().is_some()
         && (k.files.iter()).any(|f| !f.ast.ellipsis_ranges_from(0).is_empty());
     let unreachable = shared.borrow().as_ref().is_some_and(|l| l.asks_unreachable);
@@ -174,7 +173,7 @@ pub(super) fn type_crate(
                 lints::naming::check(linter).map_err(static_type_error)?;
                 lints::interface::check_interface(linter, resolve).map_err(static_type_error)?;
             }
-            // A `#![no_main]` crate has no entry (PA32's consumers export
+            // A `#![no_main]` crate has no entry (the consumers export
             // their C `main`).
             if view == View::LowIr
                 && executable
@@ -358,20 +357,18 @@ pub(super) fn body_forms(
     published: bool,
 ) -> (bodies::Outline, bodies::Edges) {
     let k = &expanded.krate;
-    // A LowIR program reads its inline constants as constants of
-    // their own (PA25), as does a crate compiled apart (PA46, whose
-    // artifact publishes them), but not another importing crate or
-    // library, whose templates keep them in place; a source core
-    // without guests only its assembly `const` operands (PA42: the
-    // reference's immediates).
+    // A LowIR program reads its inline constants as constants of their
+    // own, as does a crate compiled apart (whose artifact publishes
+    // them), but not another importing crate or library, whose
+    // templates keep them in place; a source core without guests only
+    // its assembly `const` operands (the reference's immediates).
     let alone = k.imported.start == k.imported.end && !published;
     let outline = match view == View::LowIr && (alone || k.separate()) {
         false => bodies::Outline::None,
         true if k.no_core && !k.separate() && k.guests.is_empty() => bodies::Outline::Assembly,
         true => bodies::Outline::All,
     };
-    // A LowIR program's calls that may unwind end in unwind edges
-    // (PA40).
+    // A LowIR program's calls that may unwind end in unwind edges.
     let edges = match (view, expanded.state.config.unwind) {
         (View::LowIr, true) => bodies::Edges::Unwind,
         (View::LowIr, false) => bodies::Edges::Abort,

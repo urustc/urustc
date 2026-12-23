@@ -1,5 +1,5 @@
-//! rustc's precise live drops (PA32, `const_precise_live_drops`): the
-//! const check of a body rustc checks after its `RemoveUninitDrops` pass
+//! rustc's precise live drops (`const_precise_live_drops`): the const
+//! check of a body rustc checks after its `RemoveUninitDrops` pass
 //! (`rustc_mir_transform/src/remove_uninit_drops.rs`, then
 //! `check_consts/post_drop_elaboration.rs`) sees only the `drop`s that
 //! may destroy something; a kept one is checked unchanged.

@@ -1,4 +1,4 @@
-//! Body checking (PA9): expressions, statements and local bindings.
+//! Body checking: expressions, statements and local bindings.
 //!
 //! Checking is bidirectional. An expectation flows into an expression;
 //! the expression's own type is recorded on its node; a coercion site
@@ -37,8 +37,8 @@ const OCCURS: &str = "type variable occurs in its own type";
 pub(super) const PROJECTION_EQUALITY: &str =
     "body types require a provable associated-result equality";
 /// Equal types whose function pointer binders bind different positions
-/// (PA21: `for<'b> fn(&'b u8, &'a u8)` against `for<'b> fn(&'a u8, &'b u8)`
-/// as a projection's argument).
+/// (`for<'b> fn(&'b u8, &'a u8)` against `for<'b> fn(&'a u8, &'b u8)` as a
+/// projection's argument).
 pub(super) const BINDER_IDENTITY: &str = "invalid lifetime constraint identity";
 pub(super) const SELF_ARGS: &str = "Self cannot take lifetime arguments";
 const PRIVATE_TYPE: &str = "semantic type or associated item is private";
@@ -128,16 +128,16 @@ pub enum PFact {
     },
     /// A repeated array element that must be Copy once resolved.
     Copy(T),
-    /// A generic function item's call obligations (PA18).
+    /// A generic function item's call obligations.
     Bounds(T),
     /// A generic associated constant's use: `def` over `count` arguments
-    /// from `first` of [`Body::const_args`] (PA20).
+    /// from `first` of [`Body::const_args`].
     Constant {
         def: u32,
         first: u32,
         count: u32,
     },
-    /// A method call's selected callee and receiver adjustment (PA19).
+    /// A method call's selected callee and receiver adjustment.
     Method {
         callee: T,
         derefs: u8,
@@ -147,12 +147,12 @@ pub enum PFact {
     /// A join branch's reborrow into the join, withdrawn because the
     /// branch's type is the join's determined target (value rules).
     Retracted,
-    /// A `?` operator's `from_residual` call ([`Fact::Residual`], PA32).
+    /// A `?` operator's `from_residual` call ([`Fact::Residual`]).
     Residual {
         callee: T,
         signature: T,
     },
-    /// An `.await`'s `poll` call ([`Fact::Poll`], PA43).
+    /// An `.await`'s `poll` call ([`Fact::Poll`]).
     Poll {
         callee: T,
         signature: T,
@@ -164,25 +164,24 @@ pub enum PFact {
         derefs: u8,
         receiver: T,
     },
-    /// The async callable member that call is of ([`Fact::AsyncCall`],
-    /// PA44).
+    /// The async callable member that call is of ([`Fact::AsyncCall`]).
     AsyncCall {
         callee: T,
         signature: T,
     },
-    /// A `builtin # offset_of` step ([`Fact::OffsetStep`], PA32): the
+    /// A `builtin # offset_of` step ([`Fact::OffsetStep`]): the
     /// intrinsic and the step's field in [`Body::offset_fields`].
     OffsetStep {
         callee: T,
         step: u32,
     },
-    /// An inline assembly block ([`Fact::Asm`], PA32).
+    /// An inline assembly block ([`Fact::Asm`]).
     Asm {
         signature: T,
         record: u32,
     },
     /// A method receiver's overloaded autoderef step
-    /// ([`Fact::DerefStep`], PA32) and the type it dereferences.
+    /// ([`Fact::DerefStep`]) and the type it dereferences.
     DerefStep {
         callee: T,
         signature: T,
@@ -190,7 +189,7 @@ pub enum PFact {
         base: T,
     },
     /// A reference coercion's overloaded autoderef step
-    /// ([`Fact::CoerceStep`], PA32).
+    /// ([`Fact::CoerceStep`]).
     CoerceStep {
         callee: T,
         signature: T,
@@ -251,15 +250,15 @@ pub struct Body<'c, 'a> {
     pub facts: &'c mut Vec<(u32, PFact)>,
     pub(super) bindings: &'c mut Vec<(u32, T)>,
     /// The leading [`Body::bindings`] that are parameters an
-    /// `unsized_fn_params` crate may leave unsized (PA32).
+    /// `unsized_fn_params` crate may leave unsized.
     unsized_params: usize,
     pub(super) locals: &'c mut FxMap<u32, T>,
     /// The body's pattern selections.
     pub(super) pp: &'c mut super::pattern::Pending,
     /// The return type, or `None` outside a function.
     pub ret: Option<T>,
-    /// What suspends the generated body around the node being typed
-    /// (PA43); none outside one.
+    /// What suspends the generated body around the node being typed;
+    /// none outside one.
     pub(super) generated: Option<super::generated::Suspends>,
     /// The body's root node.
     pub root: NodeId,
@@ -267,7 +266,7 @@ pub struct Body<'c, 'a> {
     pub frames: Vec<Frame>,
     /// Whether evaluation so far definitely transfers control.
     pub div: bool,
-    /// Whether what control left unreachable is reported (PA41).
+    /// Whether what control left unreachable is reported.
     pub(super) div_reported: bool,
     /// Whether an enclosing expression of the body diverged before the
     /// current one: it is unreachable (an inline constant's status).
@@ -316,7 +315,7 @@ pub struct Body<'c, 'a> {
     /// The plain types view's universal aliases ([`super::receiver`]).
     pub(super) view_aliases: super::receiver::ViewAliases,
     /// The arguments of the body's associated constant uses
-    /// ([`PFact::Constant`], PA20).
+    /// ([`PFact::Constant`]).
     pub(super) const_args: Vec<T>,
     /// The fields [`PFact::OffsetStep`]s select: the variant and ordinal
     /// in the step's container, and the type.
@@ -327,11 +326,11 @@ pub struct Body<'c, 'a> {
     /// The semantic view's expression borrows of known referents, whose
     /// types are interned as the body ends (`dispatch-late-lifetimes`).
     pub(super) lazy_borrows: FxMap<T, ()>,
-    /// The types view's unannotated `let` initializer being typed, or
-    /// the operand of its borrow chain: a borrow there stays lazy until
-    /// the local's type interns before it (PA41, [`Body::inferred_reference`]).
+    /// The types view's unannotated `let` initializer being typed, or the
+    /// operand of its borrow chain: a borrow there stays lazy until the
+    /// local's type interns before it ([`Body::inferred_reference`]).
     pub(super) let_borrow: u32,
-    /// The closures typed in this body (PA24).
+    /// The closures typed in this body.
     pub(super) closures: Vec<super::closure::Pending>,
     /// Each pending closure's first entry in `closures`, by id.
     pub(super) closure_at: FxMap<u32, u32>,
@@ -339,8 +338,8 @@ pub struct Body<'c, 'a> {
     /// the closure, interned as the body's writeback types them
     /// ([`Body::closure_borrow`]).
     pub(super) closure_borrows: Vec<(super::ty::Region, TyId)>,
-    /// The inline assembly blocks typed in this body (PA32), checked as
-    /// typing ends ([`super::asm`]).
+    /// The inline assembly blocks typed in this body, checked as typing
+    /// ends ([`super::asm`]).
     pub(super) asms: Vec<super::asm::Pending>,
     /// The module the body's privacy is checked from.
     pub module: u32,
@@ -348,16 +347,16 @@ pub struct Body<'c, 'a> {
     pub def: u32,
     /// The enclosing explicit `unsafe` blocks.
     pub unsafe_depth: u32,
-    /// The inline `const` blocks around the node being typed (PA31: a
+    /// The inline `const` blocks around the node being typed (a
     /// comptime function may be called in one).
     pub const_depth: u32,
-    /// The const-closure context (PA32).
+    /// The const-closure context.
     pub closure_context: super::callsource::ClosureContext,
-    /// The body's first runtime call of a comptime function (PA31).
+    /// The body's first runtime call of a comptime function.
     pub comptime_call: Option<NodeId>,
-    /// The body's unsafe operation contexts (PA27).
+    /// The body's unsafe operation contexts.
     pub places: super::foreign::UnsafePlaces,
-    /// The pending trait goals (PA19).
+    /// The pending trait goals.
     pub goals: Vec<super::solve::Goal>,
     /// The serial of the first goal the innermost call or statement being
     /// typed added: an open argument or aggregate expectation progresses
@@ -386,19 +385,18 @@ pub struct Body<'c, 'a> {
     pub(super) open_operators: Vec<super::opcall::OpenOperator>,
     /// The `?` operators' `FromResidual` goals (node, trait, return and
     /// residual types), owed as typing ends (the reference reports them
-    /// after the body's other errors; PA32 [`super::tryop`]).
+    /// after the body's other errors; [`super::tryop`]).
     pub(super) try_goals: Vec<(NodeId, u32, T, T)>,
     /// Each overloaded index by node: its base and index types, its
     /// base's dereference count and the positions of its `Call` fact
     /// (`Method` follows) and region use, which a mutable use rewrites
-    /// to `IndexMut`'s
-    /// ([`Body::index_mutably`], PA26).
+    /// to `IndexMut`'s ([`Body::index_mutably`]).
     pub(super) index_calls: FxMap<u32, (T, T, u8, (usize, usize))>,
     /// The fact positions of the method call being probed's overloaded
-    /// receiver steps, in order ([`Body::receiver_deref`], PA32).
+    /// receiver steps, in order ([`Body::receiver_deref`]).
     pub(super) receiver_derefs: Vec<usize>,
-    /// Each index expression's overloaded base steps' fact positions
-    /// (PA32), which a mutable use makes `deref_mut` calls
+    /// Each index expression's overloaded base steps' fact positions,
+    /// which a mutable use makes `deref_mut` calls
     /// ([`Body::index_mutably`]).
     pub(super) index_steps: FxMap<u32, Vec<usize>>,
     /// The first associated equality whose projection's normal form is
@@ -422,7 +420,7 @@ pub struct Body<'c, 'a> {
     pub open_definition: Option<u32>,
     /// The goals committed to a unique impl while their arguments, or a
     /// closure a use's subject names, were incomplete: other goals must
-    /// complete them (PA19).
+    /// complete them.
     pub partial: Vec<super::leftover::Partial>,
     /// The goals (serial and node) an opaque type's published bounds met
     /// while its own arguments were open, and that subject: still pending
@@ -431,7 +429,7 @@ pub struct Body<'c, 'a> {
     /// The impls written projections settled through, with their
     /// arguments, by projection node: their where-clauses are goals at
     /// that node ([`Body::parent_nodes`]) and their built-in bounds are
-    /// checked once inference stops (PA20 `inferred-parents`).
+    /// checked once inference stops (`inferred-parents`).
     pub parent_picks: Vec<(NodeId, u32, Vec<T>)>,
     /// The impls goals committed to over arguments still open, with
     /// built-in bounds ([`Body::builtin_goals`]): checked once inference
@@ -452,12 +450,11 @@ pub struct Body<'c, 'a> {
     /// node ([`Body::site_item_argument`]).
     pub goal_sites: FxMap<u32, NodeId>,
     /// The `impl` type nodes whose opaque declarations' bounds the body
-    /// owes (PA21): a failure there is a user trait obligation's.
+    /// owes: a failure there is a user trait obligation's.
     pub opaque_nodes: FxMap<u32, ()>,
     /// A defining body's calls of its own item: each call's result, the
     /// hidden variable it uses, the call, and the opaque application it
-    /// is until something decides it (PA21,
-    /// [`Body::settle_defining_uses`]).
+    /// is until something decides it ([`Body::settle_defining_uses`]).
     pub defining_uses: Vec<(T, T, NodeId, T)>,
     /// Such calls over pending arguments: their result variables and
     /// calls, until the arguments show the body's identity.
@@ -481,14 +478,14 @@ pub struct Body<'c, 'a> {
     /// The coinductive proof state of committed auto trait conditions.
     pub(super) autos: super::autotraits::AutoCommits,
     /// The trait arguments of where-clause picks, each to equal its
-    /// assumption's once the call's arguments are checked (PA19).
+    /// assumption's once the call's arguments are checked.
     pub pinned: Vec<(NodeId, Vec<T>, u32)>,
-    /// Item uses whose selections PA15 replays ([`super::useneeds`]):
-    /// the use's node and its item.
+    /// Item uses whose selections the region check replays
+    /// ([`super::useneeds`]): the use's node and its item.
     pub region_uses: Vec<(NodeId, super::useneeds::RegionUse)>,
     /// Whether an inherent candidate was rejected by its quantified
     /// conditions alone ([`Body::quantified_fails`]): the path then has
-    /// no inherent member that "does not apply" (PA21).
+    /// no inherent member that "does not apply".
     pub leak_rejected: bool,
     /// The refusal of the unstable inherent item a value path names, left
     /// while stable trait members are looked up ([`super::unstable`]).
@@ -528,15 +525,16 @@ pub struct Body<'c, 'a> {
     pub lazy_aliases: bool,
     /// Whether the body's normalized signature keeps projections: its
     /// assumptions' contracts are then instantiated under their `Self`
-    /// too (PA20 [`super::contracts`]).
+    /// too ([`super::contracts`]).
     pub rigid_signature: bool,
     /// The normalized signature's parameter and result types when it
     /// keeps projections ([`super::contracts`]' nested projections).
     pub signature_types: Vec<TyId>,
     /// The assumptions under [`Body::aliases`], once a goal needs them.
     pub aliased_env: Option<std::rc::Rc<Vec<super::semantic::Aliased>>>,
-    /// The block scopes PA6 opened around the expression being checked,
-    /// innermost last (trait method lookup sees their traits, PA19).
+    /// The block scopes name resolution opened around the expression
+    /// being checked, innermost last (trait method lookup sees their
+    /// traits).
     pub scopes: Vec<u32>,
     /// Candidate evaluations so far.
     pub trait_work: u64,
@@ -555,7 +553,7 @@ pub struct Body<'c, 'a> {
     /// The canonical parent applications (trait, arguments)
     /// [`Body::alias_bound_holds`] proved, while the type table counts
     /// the first number of rollbacks: N nested projections re-proved
-    /// each one's chain, N^2 steps (`review128/scale128.py aliaschain`).
+    /// each one's chain, N^2 steps.
     pub alias_proved: (u32, ProvedParents),
     /// The candidate signatures of each call whose callable bounds the
     /// arguments select ([`Body::ambiguous_callee`]): its fact records
@@ -569,7 +567,7 @@ pub struct Body<'c, 'a> {
     /// its path, and the callee ([`Body::arg_coerce`]).
     pub called_member: Option<(u32, T)>,
     pub env_traits: bool,
-    /// The semantic view's selections (PA19, only for that view).
+    /// The semantic view's selections (only for that view).
     pub sem: super::semantic::Pending,
 }
 
@@ -589,7 +587,7 @@ pub fn check_function(cx: &mut Cx<'_>, scratch: &mut Scratch, def: u32) -> TResu
     let signature = super::elab::signature_of(&cx.out.types, item_ty);
     // The body sees its signature normalized (rustc's typeck normalizes
     // the `fn_sig`): `<S as T>::A` is its impl's definition, a projection
-    // on a parameter stays rigid (PA20).
+    // on a parameter stays rigid.
     let body_signature = if cx.out.types.has_projections(signature) {
         let env = cx.assumptions(def);
         cx.normalize_keeping(signature, &env)
@@ -615,7 +613,7 @@ pub fn check_function(cx: &mut Cx<'_>, scratch: &mut Scratch, def: u32) -> TResu
     body.cx.install_annotation_regions(def);
     body.def = def;
     body.module = module;
-    // A safe function with target features is no unsafe context (PA42).
+    // A safe function with target features is no unsafe context.
     body.places.unsafe_fn = is_unsafe && !body.cx.safe_target_fn(def);
     body.places.unwinds = body.cx.expansion.config.unwind && (c_abi.is_rust() || c_abi.unwinds());
     body.adopt_annotation_pass();
@@ -656,7 +654,7 @@ pub fn check_function(cx: &mut Cx<'_>, scratch: &mut Scratch, def: u32) -> TResu
         body.param_goals(binding.unwrap_or(pat), param_types[at], true);
         body.family_wf_rows(param, param_types[at]);
         match binding {
-            // A drop method's shorthand receiver binds `self` (PA17).
+            // A drop method's shorthand receiver binds `self`.
             Some(binding) => body.pattern(binding, t)?,
             None => {
                 body.bind_pattern(pat, t, true, None)?;
@@ -674,11 +672,10 @@ pub fn check_function(cx: &mut Cx<'_>, scratch: &mut Scratch, def: u32) -> TResu
     }
     body.family_wf_rows(root, result);
     body.signature_equalities(&[result]);
-    // An `async fn`'s body checks against its written result (PA43).
+    // An `async fn`'s body checks against its written result.
     let future = body.cx.out.async_fns.get(&def).copied();
     let value = future.map_or(result, |f| body.body_output(f.output));
-    // A defining body checks against its opaque results' hidden types
-    // (PA21).
+    // A defining body checks against its opaque results' hidden types.
     let opened = body.open_opaques(def, value)?;
     let expected = opened.as_ref().map_or(T::canon(value), |o| o.0);
     if opened.is_some() {
@@ -729,7 +726,7 @@ pub fn check_function(cx: &mut Cx<'_>, scratch: &mut Scratch, def: u32) -> TResu
 }
 
 pub fn check_initializer(cx: &mut Cx<'_>, scratch: &mut Scratch, def: u32) -> TResult<()> {
-    // A foreign static has no initializer (PA30).
+    // A foreign static has no initializer.
     if cx.k.foreign.contains_key(&def) {
         return Ok(());
     }
@@ -772,9 +769,9 @@ pub fn check_initializer(cx: &mut Cx<'_>, scratch: &mut Scratch, def: u32) -> TR
     cx.end_annotation_regions();
     // A constant's or static's initializer may call only constructors
     // and `const fn`s, used or not (rustc's const checking of every
-    // constant item, PA20; a static's too, E0015 "in statics": PA45
-    // audit `static/static-vec-repeat-not-constant`).
-    // A deferred trait callable precedes it ([`Body::defer_callable`]).
+    // constant item; a static's too, E0015 "in statics":
+    // `static/static-vec-repeat-not-constant`). A deferred trait
+    // callable precedes it ([`Body::defer_callable`]).
     if kind == InitKind::Const
         && let Some(error) = cx.deferred_callable.take()
     {
@@ -1047,7 +1044,7 @@ impl<'c, 'a> Body<'c, 'a> {
 
     /// Whether `a` and `b` are both rigid projections, in a crate that
     /// equates some associated type: assumptions could prove them equal
-    /// (PA21 `family-receiver-alias-mismatch`).
+    /// (`family-receiver-alias-mismatch`).
     #[cold]
     fn distinct_aliases(&mut self, a: T, b: T) -> bool {
         let mut rigid = |t: T| {
@@ -1085,7 +1082,7 @@ impl<'c, 'a> Body<'c, 'a> {
 
     /// A call's signature with its late-bound regions as fresh
     /// `call-argument` regions at call `node`, which the semantic view
-    /// records (PA19); other views keep the binder.
+    /// records; other views keep the binder.
     pub(super) fn instantiate_call(&mut self, node: NodeId, sig: T) -> T {
         if let Some(opened) = self.open_pointer(node, sig) {
             return opened;
@@ -1100,10 +1097,10 @@ impl<'c, 'a> Body<'c, 'a> {
     /// call (`callable-projections/concrete-outlives`: `f(x)` for `f:
     /// fn(&'a u8) -> &'a u8` expects `&'1 u8`). Input by input, then the
     /// result, the pointer's own late-bound lifetimes take the call's
-    /// regions, the type moves out of its binder (`&'a T::Out` as
-    /// `&'0 <T as A<'0>>::Out`) and takes the aliases (PA20 loop 119,
-    /// `loop119/o2`, `o4`, `o5`). Its result's projections are proved
-    /// here, its inputs' at their arguments ([`Body::call`]).
+    /// regions, the type moves out of its binder (`&'a T::Out` as `&'0
+    /// <T as A<'0>>::Out`) and takes the aliases (projection). Its
+    /// result's projections are proved here, its inputs' at their
+    /// arguments ([`Body::call`]).
     fn open_pointer(&mut self, node: NodeId, sig: T) -> Option<T> {
         if !self.cx.semantics {
             return None;
@@ -1128,7 +1125,7 @@ impl<'c, 'a> Body<'c, 'a> {
             return None;
         };
         // The call's regions come before the aliases it creates
-        // (`loop126/c1`: `call-argument`, then `universal-alias`).
+        // (`call-argument`, then `universal-alias`).
         let vars = self.call_regions(node, sig);
         self.ensure_aliases(node);
         if self.aliases.is_empty() {
@@ -1287,7 +1284,7 @@ impl<'c, 'a> Body<'c, 'a> {
 
     /// Whether function item `item` has region arguments, or type
     /// arguments naming regions, `'static` included (`g::<&'static u8>`,
-    /// loop 105 `f1`, `f2`).
+    /// `f1`, `f2`).
     pub(super) fn item_regions(&self, item: TyId) -> bool {
         let types = &self.cx.out.types;
         let TyKind::FnItem { args, targs, .. } = types.kind(item) else {
@@ -1383,7 +1380,7 @@ impl<'c, 'a> Body<'c, 'a> {
             let region = self.fresh_region(init, "inference");
             let referent = self.fresh_open(init, x);
             // The types view interns the local's type, then the
-            // initializer's borrows (PA41), after the calls before it.
+            // initializer's borrows, after the calls before it.
             if !self.cx.semantics {
                 if !self.view_calls.is_empty() {
                     self.flush_view_calls(NONE, false);
@@ -1410,8 +1407,7 @@ impl<'c, 'a> Body<'c, 'a> {
             // selection whose `Self` it is interns it first. Writeback
             // interns it at its pattern, before the initializer's types
             // (`owned-memory-native/direct-reference-cell`: `let q =
-            // read(&raw const r)`; `student.tests/pa28/l169/q1`: `let r =
-            // &id(5u8)`).
+            // read(&raw const r)`: `let r = &id(5u8)`).
             let target = self
                 .inf
                 .shape(super::infer::Shape::Reference(mutable, region, referent));
@@ -1422,8 +1418,8 @@ impl<'c, 'a> Body<'c, 'a> {
                 .insert(target, self.deferred_borrows.len() as u32);
             // Recorded here, its types patched in as they intern: the
             // reference lists a body's coercions in typing order after its
-            // method receivers' (`loop119/t6`, `m4`;
-            // `borrowed-receiver-reborrows-mutable-reference`).
+            // method receivers'
+            // (`borrowed-receiver-reborrows-mutable-reference`).
             let at = self.push_region_at(RegionRecord::Coercion {
                 body: (self.file, self.root.index()),
                 source: (self.file, init.index()),
@@ -1462,9 +1458,8 @@ impl<'c, 'a> Body<'c, 'a> {
         }
         // A late call's result interns after its callee's item and
         // signature ([`Body::write_nodes`]), the local's at its pattern
-        // before them (`/tmp/l130/B/probes/k6.rs`: `let p = f(&v);` for
-        // `fn f<'x, T>(x: &'x T) -> &'x T` interns `&'4 u8`, `f::<u8>`,
-        // then `&'1 u8`).
+        // before them (`let p = f(&v);` for `fn f<'x, T>(x: &'x T) ->
+        // &'x T` interns `&'4 u8`, `f::<u8>`, then `&'1 u8`).
         if self.cx.semantics && self.sem.late_calls.contains_key(&init.index()) {
             let target = self.fresh_deferred(init, value);
             self.deferred_record(init, value, target);
@@ -1612,17 +1607,17 @@ impl<'c, 'a> Body<'c, 'a> {
         self.coerce(node, t, target)
     }
 
-    /// [`Body::expr_coerce`] for a call argument: a function item's
-    /// target first takes what the pending goals determine (rustc's
+    /// [`Body::expr_coerce`] for a call argument: a function item's target
+    /// first takes what the pending goals determine (rustc's
     /// `resolve_vars_with_obligations`; the fixtures keep any other
-    /// argument's coercion to an open target a unification, PA19
+    /// argument's coercion to an open target a unification,
     /// `impl-lifetimes/both-elided`, `trait-bounds/trait-call-wrong-type`),
     /// as does a `formal` reference target with an open referent (not an
     /// input the call's expected result gave) and a bare variable one that
-    /// its bound gives another type ([`Body::bare_target`]) or that is
-    /// an input of the trait's method called ([`Body::trait_input`]).
-    /// `formal` is the call whose formal input `target` is (`None` for an
-    /// input the call's expectation gives).
+    /// its bound gives another type ([`Body::bare_target`]) or that is an
+    /// input of the trait's method called ([`Body::trait_input`]). `formal`
+    /// is the call whose formal input `target` is (`None` for an input the
+    /// call's expectation gives).
     pub fn arg_coerce(&mut self, node: NodeId, target: T, formal: Option<NodeId>) -> TResult<T> {
         if let View::Var(var) = self.view(target)
             && self.cx.semantics
@@ -1767,7 +1762,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 self.unsafe_depth += context;
                 self.const_depth += constant;
                 // An inline constant is a body of its own: no `return`
-                // or loop of its holder reaches into it (PA25).
+                // or loop of its holder reaches into it.
                 let outer = (constant == 1).then(|| self.enter_inline_const(node));
                 let known = match (outer.is_some(), expect) {
                     (true, Expect::Has(t)) => self.inline_expected(node, t),
@@ -1816,8 +1811,8 @@ impl<'c, 'a> Body<'c, 'a> {
         }
     }
 
-    /// The scope PA6 opened for block `node`, keyed by its module's file
-    /// inclusion.
+    /// The scope name resolution opened for block `node`, keyed by its
+    /// module's file inclusion.
     pub(super) fn block_scope(&self, node: NodeId) -> Option<u32> {
         let k = self.cx.k;
         // An anonymous constant's owner is the crate root; its blocks are
@@ -1995,7 +1990,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 None => target,
             };
             // The types view's local interns before its initializer's
-            // borrows (PA41 probes `/tmp/pa41/recv/o1.rs`).
+            // borrows.
             let borrowing = match self.cx.types_view && stmt.ty.is_none() {
                 true => self.ungrouped(init).index(),
                 false => NONE,
@@ -2087,15 +2082,15 @@ impl<'c, 'a> Body<'c, 'a> {
         Ok(t)
     }
 
-    /// The semantic view types an annotated `let`'s initializer under
-    /// the body's universal aliases once an open alias annotation created
+    /// The semantic view types an annotated `let`'s initializer under the
+    /// body's universal aliases once an open alias annotation created
     /// them ([`Pending::aliased_lets`](super::semantic::Pending)): the
     /// annotation, then itself under the aliases, the expectation its
-    /// parts coerce to; the whole coerces to the annotation (PA20 loop
-    /// 126: `let p: (fn(&'b u8), u8) = (g, 1)` coerces `g` to `fn(&'1
-    /// u8)`, then `(fn(&'1 u8), u8)` to the annotation, `loop126/c9`..
-    /// `c11`, `n9`; a fn pointer's `for<'a> fn(&'1 u8, &'a u8)` follows
-    /// its annotation, `captured-outer-input`, `c8`, `c15`).
+    /// parts coerce to; the whole coerces to the annotation (projection:
+    /// `let p: (fn(&'b u8), u8) = (g, 1)` coerces `g` to `fn(&'1 u8)`,
+    /// then `(fn(&'1 u8), u8)` to the annotation.. `c11`, `n9`; a fn
+    /// pointer's `for<'a> fn(&'1 u8, &'a u8)` follows its annotation,
+    /// `captured-outer-input`, `c8`, `c15`).
     fn aliased_expectation(&mut self, target: T) -> T {
         if !self.cx.semantics || !self.sem.aliased_lets || self.aliases.is_empty() {
             return target;
@@ -2145,9 +2140,9 @@ impl<'c, 'a> Body<'c, 'a> {
     }
 
     /// `template` with its type and const parameters replaced by the
-    /// arguments `targs` of a viewed generic type (PA18).
+    /// arguments `targs` of a viewed generic type.
     pub fn instantiate_with(&mut self, template: TyId, targs: super::infer::Children) -> T {
-        // A projection without parameters still normalizes (PA20).
+        // A projection without parameters still normalizes.
         if !self.cx.out.types.has_params(template) && !self.cx.out.types.has_projections(template) {
             return T::canon(template);
         }
@@ -2241,8 +2236,9 @@ impl<'c, 'a> Body<'c, 'a> {
             Some(def) if projected && self.cx.k.defs[def as usize].kind == DefKind::Const => {
                 Ok(NONE)
             }
-            // A static is a place of its own (PA24 `generic-captures/
-            // cleanup`: `unsafe { COUNT += 1 }` in a destructor).
+            // A static is a place of its own
+            // (`generic-captures/cleanup`: `unsafe { COUNT += 1 }` in a
+            // destructor).
             Some(def) if self.cx.k.defs[def as usize].kind == DefKind::Static => Ok(NONE),
             _ => Err(self.error(place, "assignment requires a local place")),
         }
@@ -2286,15 +2282,14 @@ impl<'c, 'a> Body<'c, 'a> {
                 match ty {
                     Some(ty) if class_admits(class, ty) => Ok(()),
                     // An opaque operand owes the operator's trait, which
-                    // its bounds never publish (PA21 `hidden-equality`).
+                    // its bounds never publish (`hidden-equality`).
                     Some(ty) if matches!(self.cx.out.types.kind(ty), TyKind::Opaque { .. }) => {
                         Err(self.error(node, super::solve::UNPROVED))
                     }
                     // A value no builtin operator takes (a reference,
                     // aggregate, parameter, ...: not a primitive or raw
                     // pointer) is not a scalar, a unary operator's at its
-                    // operand (the reference's; probes
-                    // `student.tests/pa26/l151/scalar`).
+                    // operand (the reference's).
                     Some(ty)
                         if !matches!(
                             self.cx.out.types.kind(ty),
@@ -2322,9 +2317,9 @@ impl<'c, 'a> Body<'c, 'a> {
         for t in std::mem::take(&mut self.sem.settled) {
             self.cx.out.types.reveal(t);
         }
-        // Trait goals progress before and after numeric defaults (PA19).
-        // One that fails only now is reported after a projection inference
-        // left open (`array-header-arguments/wrong-length`).
+        // Trait goals progress before and after numeric defaults. One that
+        // fails only now is reported after a projection inference left
+        // open (`array-header-arguments/wrong-length`).
         if let Err(e) = self.process_goals() {
             return Err(match self.first_unresolved() {
                 Some((node, left @ (Left::Projection | Left::Constant)))
@@ -2509,7 +2504,7 @@ impl<'c, 'a> Body<'c, 'a> {
 
     /// Whether storage of type `ty` is sized, by its bit, the owner's
     /// assumptions or the parameters its where clauses size (`sized`, found
-    /// once), and so is its completed tail (PA22 `let value: S<u16>`).
+    /// once), and so is its completed tail (`let value: S<u16>`).
     pub(super) fn storage_sized(&mut self, ty: TyId, sized: &mut Option<Vec<u32>>) -> bool {
         if !self.cx.out.types.is_sized(ty) && sized.is_none() {
             *sized = Some(self.cx.sized_params(self.def));
@@ -2529,7 +2524,7 @@ impl<'c, 'a> Body<'c, 'a> {
 
     /// Whether each associated constant use's arguments are known: an open
     /// const argument is reported at its path, an open type argument as
-    /// the body's (PA20 `omitted-owner-arguments/generic-undetermined`).
+    /// the body's (`omitted-owner-arguments/generic-undetermined`).
     fn closed_constants(&mut self, root_error: &TypeError) -> TResult<()> {
         for at in 0..self.facts.len() {
             let (node, PFact::Constant { def, first, count }) = self.facts[at] else {
@@ -2838,7 +2833,7 @@ pub fn class_admits(class: OpClass, ty: TyId) -> bool {
 /// own type, and the facts their coercions into the join recorded
 /// ([`Body::join`]): a match's every arm once a reference join records
 /// one ([`Body::join_arms`]), so `let e: &[u8] = match b { 0 => b"ab", 1
-/// => b"cd", _ => b"ef" }` unsizes each arm (PA37 stage 1's `quoted`).
+/// => b"cd", _ => b"ef" }` unsizes each arm (stage 1's `quoted`).
 pub(super) struct Joined {
     pub branches: Vec<(NodeId, T)>,
     pub facts: Vec<std::ops::Range<usize>>,

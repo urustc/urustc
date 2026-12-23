@@ -1,4 +1,4 @@
-//! Control flow and operator chains of a body (PA9).
+//! Control flow and operator chains of a body.
 //!
 //! Loops, `while` loops and labeled blocks are frames that `break` and
 //! `continue` target. A loop's result type is its expectation or, without
@@ -44,10 +44,10 @@ pub(super) const NO_SIGNATURE: &str = "call requires a known function signature"
 pub enum FrameKind {
     Loop,
     While,
-    /// A `for` loop (PA26).
+    /// A `for` loop.
     For,
     Block,
-    /// A `try` block (PA32): only its `?`s target it.
+    /// A `try` block: only its `?`s target it.
     Try,
 }
 
@@ -155,7 +155,7 @@ impl Body<'_, '_> {
         Ok(unit)
     }
 
-    /// A `for` loop (PA26), rustc's desugaring: `match
+    /// A `for` loop, rustc's desugaring: `match
     /// IntoIterator::into_iter(iter) { mut it => loop { match
     /// Iterator::next(&mut it) { None => break, Some(pat) => body } } }`.
     /// The `into_iter` call's facts are the loop node's, owing
@@ -171,7 +171,7 @@ impl Body<'_, '_> {
     ) -> TResult<T> {
         use crate::names::library::{ITER_INTO, ITER_ITERATOR};
         // The source first (the reference's order), then a source core's
-        // protocol (PA32), else the library's.
+        // protocol, else the library's.
         let source = self.expr(iter, Expect::None)?;
         let protocol = self.cx.iter_protocol();
         let (into, iterator, option) = match protocol {
@@ -201,16 +201,16 @@ impl Body<'_, '_> {
                 }
             }
         };
-        // A `const fn` the signature-time machine evaluates (PA32).
+        // A `const fn` the signature-time machine evaluates.
         if protocol.is_some() && self.cx.leaks.early.contains_key(&self.def) {
             return Err(self.error(node, super::forsource::EARLY));
         }
         // A source core's loop calls its members as rustc's desugaring
-        // does: the `IntoIter` projection fails before the goal (PA32).
+        // does: the `IntoIter` projection fails before the goal.
         let next = match self.cx.semantics && protocol.is_none() {
             true => {
                 // The function's lifetimes are body regions from the loop
-                // on (PA26 loop 159 reference fixtures `slice-reborrow`,
+                // on (reference fixtures `slice-reborrow`,
                 // `mutable-slice`: a `universal-alias` region at the loop
                 // first).
                 self.ensure_aliases(node);
@@ -300,7 +300,7 @@ impl Body<'_, '_> {
                 None => Err(self.error(node, UNSUPPORTED)),
             };
         }
-        // A `try` block is no transfer's target (PA32).
+        // A `try` block is no transfer's target.
         let Some(at) = self.frames.iter().rposition(|f| f.kind != FrameKind::Try) else {
             return Err(self.error(node, OUTSIDE_LOOP));
         };
@@ -470,10 +470,9 @@ impl Body<'_, '_> {
 
     /// The common type of two `if` branches (or match arms) evaluated
     /// toward `expect`. The borrows its coercions defer are written back
-    /// as the join's node ends, in their order (`review108/join_k01`:
-    /// the `else` branch's first).
-    /// A match passes its `plain` arms ([`Self::join_arms`]); an `if`
-    /// joins once.
+    /// as the join's node ends, in their order (the `else` branch's
+    /// first). A match passes its `plain` arms ([`Self::join_arms`]); an
+    /// `if` joins once.
     pub(super) fn join(
         &mut self,
         node: NodeId,
@@ -598,8 +597,8 @@ impl Body<'_, '_> {
             // moved to a new type: each recorded arm coerces to it from its
             // own type, its step into the earlier join withdrawn, as the
             // last arm did (`named`'s `&[Lint; 1]` arms, then `"unused" =>
-            // &[_; 3]`, as `&'static [Lint]` under PA37's stage 1). No
-            // record survives: every arm is plain.
+            // &[_; 3]`, as `&'static [Lint]` under a self build's stage 1).
+            // No record survives: every arm is plain.
             (Some(mut record), None) if moved => {
                 let steps = self.recoerce_arms(&mut record, a, joined)?;
                 let a_own = match record.branches.iter().find(|&&(arm, _)| arm == a) {
@@ -731,7 +730,7 @@ impl Body<'_, '_> {
     ) -> TResult<T> {
         // A branch whose type is a pending projection with a known
         // `Self` normalizes first (rustc normalizes a call's result at
-        // once): its normal form joins (PA20 `pending-joins`). So does a
+        // once): its normal form joins (`pending-joins`). So does a
         // reference to one (`&v[..]` with `&[2, 3]`, `v` a vector of
         // integers).
         let pending = |this: &mut Self, t: T| match this.view(t) {
@@ -816,8 +815,8 @@ impl Body<'_, '_> {
                     self.defining_branch(b, ta, tb)?;
                 }
                 // Address branches each coerce to an expected raw pointer
-                // first, unsizing apart (PA22 `contextual-join`: `&[u8;
-                // 2]` and `&[u8; 3]` as `*const [u8]`).
+                // first, unsizing apart (`contextual-join`: `&[u8; 2]`
+                // and `&[u8; 3]` as `*const [u8]`).
                 if let Expect::Has(t) = expect
                     && self.is_raw_pointer(t)
                     && let Some(target) = self.deref_join(ta, tb, expect)
@@ -962,7 +961,7 @@ impl Body<'_, '_> {
     /// `CoerceMany` starts from the expectation: std's `alloc::rust_oom`
     /// joins `default_alloc_error_hook` and `mem::transmute(hook)` as
     /// `fn(Layout)`, so the transmute's result is the pointer, not the
-    /// item; PA35 probe `pointer-joins/a.rs`).
+    /// item; an upstream graph probe `pointer-joins/a.rs`).
     fn expected_pointer_join(&mut self, ta: T, tb: T, expect: Expect) -> Option<T> {
         let Expect::Has(target) = expect else {
             return None;
@@ -1027,7 +1026,7 @@ impl Body<'_, '_> {
         {
             let ((dx, open_x), (dy, open_y)) = (self.reference_layers(x), self.reference_layers(y));
             // Known referents that unsize to an expected reference's each
-            // coerce to it instead ([`Self::deref_join`]; PA22 mapped
+            // coerce to it instead ([`Self::deref_join`]; unsizing mapped
             // tails `branch`: `&S<u8>` and `&S<u16>` as `&S<u32>`).
             let expected = match expect {
                 Expect::Has(t) => match self.view(t) {
@@ -1169,7 +1168,7 @@ impl Body<'_, '_> {
     }
 
     /// Branches `&mut X` and `&X` join at the shared one, the mutable
-    /// branch reborrowed (rustc's coercion least upper bound: PA20
+    /// branch reborrowed (rustc's coercion least upper bound:
     /// `pending-joins/reference-join`).
     fn mixed_join(
         &mut self,
@@ -1218,7 +1217,7 @@ impl Body<'_, '_> {
             }
             // Raw pointers join as the const one, the mutable one
             // weakened, and a reference with a raw pointer as the pointer
-            // (rustc's coercion LUB; PA20 `pointer-join`).
+            // (rustc's coercion LUB; `pointer-join`).
             (TyKind::Pointer { mutable: m1, .. }, TyKind::Pointer { mutable: m2, .. })
                 if m1 != m2 =>
             {
@@ -1414,10 +1413,9 @@ impl Body<'_, '_> {
             Kind::Tuple(_) | Kind::Array(_) | Kind::Repeat { .. } | Kind::Struct { .. }
         );
         // A block-like operand (`?` and `.await` match on theirs) coerces
-        // its result to the expected type,
-        // an unannotated local's variable included, before the operator is
-        // selected; another operand takes only the hint (PA26
-        // `operators/unary-expected-operand`).
+        // its result to the expected type, an unannotated local's variable
+        // included, before the operator is selected; another operand takes
+        // only the hint (`operators/unary-expected-operand`).
         let result = matches!(
             self.ast.node(inner).kind,
             Kind::Block {
@@ -1441,9 +1439,8 @@ impl Body<'_, '_> {
             _ => self.expr(operand, expect)?,
         };
         // An operand a published `Neg` or `Not` overloads calls its
-        // method by value (PA26).
-        // So does a source core's own `neg` or `not` first (PA32).
-        // An operand of unknown type stays a builtin one's.
+        // method by value. So does a source core's own `neg` or `not`
+        // first. An operand of unknown type stays a builtin one's.
         let lang = match negate {
             true => super::opcall::LANG_NEG,
             false => super::opcall::LANG_NOT,
@@ -1483,11 +1480,11 @@ impl Body<'_, '_> {
     }
 
     /// `*operand`: the referent of a reference. Raw pointers wait for
-    /// unsafe access (PA27); the operand has no expectation.
+    /// unsafe access; the operand has no expectation.
     fn deref(&mut self, node: NodeId, operand: NodeId) -> TResult<T> {
         let t = self.expr(operand, Expect::None)?;
-        // Pending trait goals (or projections, PA20) may determine an
-        // unknown operand (PA19).
+        // Pending trait goals (or projections) may determine an unknown
+        // operand.
         if matches!(self.view(t), View::Var(_)) && self.has_pending_work() {
             self.progress_pending()?;
         }
@@ -1497,7 +1494,7 @@ impl Body<'_, '_> {
             View::Var(_) => Err(self.open_use(node, t, DEREF)),
             // A raw pointer's pointee, in an unsafe context (rustc's
             // `check_unsafety` reports after typing, as for calls); a raw
-            // address operator's own operand reads nothing (PA22).
+            // address operator's own operand reads nothing.
             View::Pointer(_, pointee) => {
                 if self.cx.unsafety.raw_deref != node.index() {
                     self.unsafe_op(node, super::foreign::RAW_DEREF);
@@ -1505,15 +1502,15 @@ impl Body<'_, '_> {
                 Ok(pointee)
             }
             // alloc's `Box` dereferences to its pointee as a builtin
-            // place (rustc's `builtin_deref`; PA33): its own `Deref`
-            // impl is `&**self`.
+            // place (rustc's `builtin_deref`): its own `Deref` impl is
+            // `&**self`.
             View::Adt(def, targs)
                 if def == self.cx.k.owned_box_def()
                     && self.inf.child_count(targs, &self.cx.out.types) > 0 =>
             {
                 Ok(self.inf.child(targs, &self.cx.out.types, 0))
             }
-            // A source core's `Deref` (PA32, [`super::derefsource`]).
+            // A source core's `Deref` ([`super::derefsource`]).
             _ if self.cx.sourced() => match self.source_deref(node, t, 0)? {
                 Some(referent) => Ok(referent),
                 None => Err(self.error(node, DEREF)),
@@ -1549,12 +1546,12 @@ impl Body<'_, '_> {
                 match self.view(t) {
                     // A struct whose tail is an object is no operand's
                     // type: the operand unsizes to it (rustc's
-                    // `ExpectRvalueLikeUnsized`, PA23 `storage/tails`).
+                    // `ExpectRvalueLikeUnsized`, `storage/tails`).
                     View::Reference(_, _, referent) if self.object_tailed(referent) => Expect::None,
                     // So is an unsized referent of a call's value (rustc's
                     // `ExpectRvalueLikeUnsized` has no type for a call's
-                    // expected output; PA32 core's `.field(&self.as_slice())`
-                    // for `&dyn Debug`).
+                    // expected output; core's `.field(&self.as_slice())` for
+                    // `&dyn Debug`).
                     View::Reference(_, _, referent)
                         if self.call_operand(operand) && self.unsized_tail(referent) =>
                     {
@@ -1590,7 +1587,7 @@ impl Body<'_, '_> {
         }
         let t = self.inf.shallow(t);
         // A field or element place may lie in packed storage: checked in
-        // every body, evaluated or not, once layouts are known (PA16).
+        // every body, evaluated or not, once layouts are known.
         let mut place = operand;
         while let Kind::Group(inner) = self.ast.node(place).kind {
             place = inner;
@@ -1660,7 +1657,7 @@ impl Body<'_, '_> {
     /// A left-recursive chain of binary operators, casts and calls.
     pub fn chain(&mut self, node: NodeId, expect: Expect) -> TResult<T> {
         let ast = self.ast;
-        // A destructuring assignment (PA32) types its assignee's leaves.
+        // A destructuring assignment types its assignee's leaves.
         if let Some((left, right)) = super::destructure::destructures(ast, node) {
             return self.destructure(node, left, right);
         }
@@ -1722,7 +1719,7 @@ impl Body<'_, '_> {
         self.sem.callee = outer;
         let mut t = typed?;
         let mut head = base;
-        // Union field accesses waiting for the steps above them (PA27).
+        // Union field accesses waiting for the steps above them.
         let mut unions: Vec<NodeId> = Vec::new();
         while let Some(step) = spine.pop() {
             let step_mark = self.inf.goal_serial;
@@ -1766,15 +1763,15 @@ impl Body<'_, '_> {
         Ok(t)
     }
 
-    /// Decides the union field accesses of a chain at typed `step`,
-    /// whose outer steps are `outer` (PA27, rustc's THIR
-    /// `check_unsafety`): a union field access reads unless it is part of
-    /// an assignment's place reached through fields only
-    /// (`assignment_info`: `u.s.x = 7`, not `u.a[0] = 7`, `u.r.x = 7`
-    /// through a reference, or `u.x += 7`), or of a raw address operand
-    /// reached through union fields only (`&raw const u.x`, not `&raw
-    /// const u.s.x`). Pending accesses below a step that reads its base
-    /// are reported; an assignment's place's are permitted.
+    /// Decides the union field accesses of a chain at typed `step`, whose
+    /// outer steps are `outer` (rustc's THIR `check_unsafety`): a union
+    /// field access reads unless it is part of an assignment's place
+    /// reached through fields only (`assignment_info`: `u.s.x = 7`, not
+    /// `u.a[0] = 7`, `u.r.x = 7` through a reference, or `u.x += 7`), or
+    /// of a raw address operand reached through union fields only (`&raw
+    /// const u.x`, not `&raw const u.s.x`). Pending accesses below a step
+    /// that reads its base are reported; an assignment's place's are
+    /// permitted.
     fn union_step(
         &mut self,
         top: NodeId,
@@ -1923,10 +1920,10 @@ impl Body<'_, '_> {
                 Ok(bool_t)
             }
             // An operand that is not a primitive calls its published
-            // operator trait's method (PA26, [`super::opcall`]).
-            // A source core's own operator trait first (PA32,
-            // [`Body::source_overload`]; a path naming `Div` publishes the
-            // library's in a `no_core` crate too).
+            // operator trait's method ([`super::opcall`]). A source core's
+            // own operator trait first ([`Body::source_overload`]; a path
+            // naming `Div` publishes the library's in a `no_core` crate
+            // too).
             _ if let Some(lang) = crate::names::library::op_index(op)
                 && let Some(member) = self.source_overload(lang, &[tl])? =>
             {
@@ -1938,8 +1935,8 @@ impl Body<'_, '_> {
                 self.overloaded_binary(node, t, tl, right)
             }
             // A comparison of a non-primitive operand calls its comparison
-            // trait's method (PA26); the builtin one's right operand is
-            // typed already.
+            // trait's method; the builtin one's right operand is typed
+            // already.
             _ if op.is_comparison() && !self.is_raw_pointer(tl) => {
                 match self.comparison(node, op, tl, right)? {
                     Some(t) => Ok(t),
@@ -2001,7 +1998,7 @@ impl Body<'_, '_> {
                 let tr = self.expr(right, Expect::None)?;
                 if let Some(lang) = crate::names::library::op_index(op) {
                     // A source core's right operand a primitive's impl
-                    // takes (`a + b` for `b: &u32`, PA32).
+                    // takes (`a + b` for `b: &u32`).
                     if let Some(member) = self.source_overload(lang, &[tl, tr])? {
                         return self.source_operator_over(node, op, member, (tl, tr));
                     }
@@ -2090,8 +2087,8 @@ impl Body<'_, '_> {
             self.index_mutably(place)?;
         }
         // A source core's place that is not a primitive selects its
-        // method before its value is typed (PA33,
-        // [`Body::source_operator_call`]).
+        // method before its value is typed
+        // ([`Body::source_operator_call`]).
         let lang = crate::names::library::op_index(assign_base(op));
         if let Some(lang) = lang
             && let Some(member) = self.source_overload(super::opcall::LANG_ASSIGN + lang, &[tp])?
@@ -2114,10 +2111,10 @@ impl Body<'_, '_> {
         if let Some(lang) = lang {
             self.source_operator(node, super::opcall::LANG_ASSIGN + lang)?;
             // A source core's operands either of which is not a primitive
-            // (PA32, [`Body::source_overload`]).
+            // ([`Body::source_overload`]).
             member = self.source_overload(super::opcall::LANG_ASSIGN + lang, &[tp, tv])?;
         }
-        // A place of a type an operator trait overloads (PA26) calls the
+        // A place of a type an operator trait overloads calls the
         // trait's method on its mutable autoref.
         if member.is_none() {
             member = self
@@ -2142,13 +2139,12 @@ impl Body<'_, '_> {
         // rustc's `check_binop_assign`: an operand still a type variable
         // (not an integer or float one) keeps the overloaded call of the
         // operator trait's method, which the reference lowers as the
-        // library method's instance (PA24 `erased-callables/
-        // borrowed-fn-mut`: `sum += value` for a closure input inferred
-        // later; probes `/tmp/l144/q`).
-        // A pending projection's variable normalizes first, as rustc's
-        // `resolve_vars_with_obligations` does (`premise-results/
-        // filter-map-struct`: `t += x` for `x: S::Item`, `S:
-        // Source<Item = i64>`, is builtin).
+        // library method's instance (`erased-callables/borrowed-fn-mut`:
+        // `sum += value` for a closure input inferred later). A pending
+        // projection's variable normalizes first, as rustc's
+        // `resolve_vars_with_obligations` does
+        // (`premise-results/filter-map-struct`: `t += x` for `x:
+        // S::Item`, `S: Source<Item = i64>`, is builtin).
         let projected = |b: &mut Self, t: T| b.is_type_var(t) && b.inf.pending_projection_var(t);
         if (projected(self, tp) || projected(self, tv)) && self.inf.has_projection_work() {
             self.normalize_projections()?;
@@ -2160,8 +2156,8 @@ impl Body<'_, '_> {
         if self.is_type_var(tp) || self.is_type_var(tv) || by_ref {
             // Its operands meet as typing ends (rustc's `u32:
             // SubAssign<?R>` stays ambiguous between two impls), so a
-            // later compound assignment of the same operand is
-            // overloaded too (probe `/tmp/l144/q/h.rs`: `s -= v; s *= v`).
+            // later compound assignment of the same operand is overloaded
+            // too (`s -= v; s *= v`).
             self.compounds.push((node, op, tp, tv));
             self.assign_method(node, op, tp, tv);
         } else {
@@ -2186,10 +2182,9 @@ impl Body<'_, '_> {
     /// Meets the deferred operands of overloaded compound assignments.
     /// Operands the builtin rule rejects (`u8 += u16`, `bool += bool`)
     /// have no `XAssign` implementation: the reference's trait obligation
-    /// at the operator (rustc E0277, E0368; probes
-    /// `student.tests/pa24/audit147/compound-messages`).
-    /// A shared reference right operand meets the rule as its referent
-    /// (the library's `impl AddAssign<&u8> for u8`).
+    /// at the operator (rustc E0277, E0368). A shared reference right
+    /// operand meets the rule as its referent (the library's `impl
+    /// AddAssign<&u8> for u8`).
     pub(super) fn settle_compounds(&mut self) -> TResult<()> {
         for (node, op, tp, tv) in std::mem::take(&mut self.compounds) {
             let tv = match self.view(tv) {
@@ -2273,9 +2268,8 @@ impl Body<'_, '_> {
     }
 
     fn cast(&mut self, node: NodeId, value: NodeId, tv: T, target: T) -> TResult<T> {
-        // A `!null` pattern type casts as its base, which stores it (PA31,
-        // the reference's; probes `student.tests/pa31/loop181` `c3`, `e3`);
-        // a range one is no scalar (PA32, `loop177/pattern_ranges` `r15`).
+        // A `!null` pattern type casts as its base, which stores it (the
+        // reference's; `c3`, `e3`); a range one is no scalar (`r15`).
         let tv = match self.view(tv) {
             View::Pattern(base, super::ty::NOT_NULL) => base,
             _ => tv,
@@ -2305,12 +2299,11 @@ impl Body<'_, '_> {
         target: T,
     ) -> TResult<()> {
         // A function item cast to another target than a function pointer
-        // is classified with the other pointer casts (PA22,
-        // [`super::ptrcast`]). A C-ABI item casts only to a pointer of
-        // its own convention, variadic or not (PA30), and an unsafe one
-        // only to an unsafe pointer; a safe item casts to an `unsafe`
-        // pointer as rustc's reification does (PA26; the reference
-        // rejects that cast).
+        // is classified with the other pointer casts
+        // ([`super::ptrcast`]). A C-ABI item casts only to a pointer of
+        // its own convention, variadic or not, and an unsafe one only to
+        // an unsafe pointer; a safe item casts to an `unsafe` pointer as
+        // rustc's reification does (the reference rejects that cast).
         if let View::FnItem(def, sig, _) = self.view(tv)
             && matches!(self.view(target), View::Function { .. })
         {
@@ -2362,14 +2355,14 @@ impl Body<'_, '_> {
                 ((m2, x), target),
             );
         }
-        // A closure cast to a function pointer is its coercion (PA24).
+        // A closure cast to a function pointer is its coercion.
         if let (View::Closure(id), View::Function { is_unsafe, .. }) =
             (self.view(tv), self.view(target))
         {
             self.closure_pointer(value, (id, tv), target, is_unsafe)?;
         }
-        // An array as its own type is the coercion of the operand (PA12
-        // `arrays/array-identity-cast`).
+        // An array as its own type is the coercion of the operand
+        // (`arrays/array-identity-cast`).
         let array = |view| matches!(view, View::Array(..) | View::ArrayN(..));
         if array(self.view(tv)) && array(self.view(target)) {
             if !self.referents_unify(tv, target) {
@@ -2378,7 +2371,7 @@ impl Body<'_, '_> {
             return self.coerce(super::refcast::cast_operand(self.ast, value), tv, target);
         }
         // A reference as a reference is a selected coercion of the
-        // operand (PA22 `casts/reference-unsizing`, `nominal-reference`).
+        // operand (`casts/reference-unsizing`, `nominal-reference`).
         if let (View::Reference(..), View::Reference(..)) = (self.view(tv), self.view(target)) {
             self.reference_cast(node, value, tv, target)?;
         } else if !self.struct_cast(value, tv, target)? {
@@ -2389,13 +2382,12 @@ impl Body<'_, '_> {
 
     /// Notes argument type `value` of a call of a `generic` item: in a
     /// body whose function binds late-bound regions the reference interns
-    /// a known one without references as it types it (probes
-    /// `student.tests/pa28/l168/eager`: `fn t(a: &u32)` lists `g((1u8,
-    /// 2u16))`'s tuple before the body's earlier array, `write(&raw mut
-    /// *b, read(&raw const *a))` both pointers before `write`'s item; `fn
-    /// t(a: u32)` and `&'static u32` in writeback order). An instance's
-    /// typing keeps writeback order, so the table does; the view lists
-    /// it earlier ([`Body::list_eager_args`]).
+    /// a known one without references as it types it (`fn t(a: &u32)`
+    /// lists `g((1u8, 2u16))`'s tuple before the body's earlier array,
+    /// `write(&raw mut *b, read(&raw const *a))` both pointers before
+    /// `write`'s item; `fn t(a: u32)` and `&'static u32` in writeback
+    /// order). An instance's typing keeps writeback order, so the table
+    /// does; the view lists it earlier ([`Body::list_eager_args`]).
     fn note_eager_arg(&mut self, generic: bool, value: T) {
         if generic
             && self.cx.semantics
@@ -2415,8 +2407,7 @@ impl Body<'_, '_> {
     /// before the later arguments and what its predicates' impls open. It
     /// does for a borrowed instance of a generic aggregate that decides
     /// every argument of an item with a trait predicate (`need(a)` for `fn
-    /// need<T: P>(x: T)` and `a: &G<u8>`, not `&u8` nor `T: Copy`;
-    /// `student.tests/pa21/field-values.txt`).
+    /// need<T: P>(x: T)` and `a: &G<u8>`, not `&u8` nor `T: Copy`).
     fn commits_callee(&mut self, callee: T, value: T) -> bool {
         let (View::FnItem(def, ..), View::Reference(_, _, referent)) =
             (self.view(callee), self.view(value))
@@ -2495,19 +2486,18 @@ impl Body<'_, '_> {
     /// progressed while it is unknown.
     fn settle_callee(&mut self, node: NodeId, callee: T) -> TResult<()> {
         // A callee of a pending projection type (a field `T::Out` that is
-        // a function pointer) normalizes first (PA20 `function-pointer`).
-        // So does one behind references (PA45: `let f = &t.g(); f(2)`).
+        // a function pointer) normalizes first (`function-pointer`). So
+        // does one behind references (`let f = &t.g(); f(2)`).
         let behind = self.behind_callee(callee).map_or(callee, |(t, _)| t);
         if matches!(self.view(behind), View::Var(_)) && self.inf.has_projection_work() {
             self.normalize_projections()?;
         }
         // A callee still unknown progresses the pending goals and
         // where-clause picks, as a structural base does (rustc resolves
-        // it structurally; PA21 audit probes `revA/p/t2`, `t9`: `let v =
-        // t.value(); v(&3)` for `T: Read<fn(&u8)->u8>`).
-        // So does an opaque result over pending arguments (PA24
-        // `callable-results/direct-opaque`: `wrap(f)()`'s `T` from `F`'s
-        // callable output).
+        // it structurally; `let v = t.value(); v(&3)` for `T:
+        // Read<fn(&u8)->u8>`). So does an opaque result over pending
+        // arguments (`callable-results/direct-opaque`: `wrap(f)()`'s `T`
+        // from `F`'s callable output).
         let open = match self.inf.local_opaque(callee) {
             Some((_, _, targs)) => targs.into_iter().any(|t| self.has_vars(t)),
             None => false,
@@ -2523,7 +2513,7 @@ impl Body<'_, '_> {
                 return Err(self.open_use(node, callee, NO_SIGNATURE));
             }
         }
-        // A comptime function's runtime call (PA31).
+        // A comptime function's runtime call.
         if let View::FnItem(def, ..) = self.view(callee) {
             self.check_comptime_call(node, def);
         }
@@ -2565,10 +2555,9 @@ impl Body<'_, '_> {
         // The projections a path's instantiation brought normalize at the
         // path, before the call's late-bound regions are created
         // (`specialization/semantics/late-before-early`: the quantified
-        // proof's regions, then the `call-argument` one).
-        // So are the callee's listed predicates then ([`Body::listed_proofs`];
-        // `review104/order_shorthand_first`: `<u8 as A<'1>>::Out`'s
-        // `inference` region before the `call-argument` one).
+        // proof's regions, then the `call-argument` one). So are the callee's
+        // listed predicates then ([`Body::listed_proofs`]: `<u8 as
+        // A<'1>>::Out`'s `inference` region before the `call-argument` one).
         if self.cx.semantics && self.inf.binders(signature, &self.cx.out.types) > 0 {
             if self.inf.has_projection_work() && self.sem.proof_sigs.contains_key(&path.index()) {
                 self.normalize_projections()?;
@@ -2627,9 +2616,8 @@ impl Body<'_, '_> {
         }
         // The pending where-clause picks' aliases; a path's callee
         // interns with its node, after what later statements intern
-        // (reference probes `/tmp/a21c/O-p/t/i5.rs`, `v/v3.rs`: `let v =
-        // T::value(t); v(&3)` interns `fn(&'4 u8) -> u8` before `<T as
-        // Read<_>>::value`).
+        // (`let v = T::value(t); v(&3)` interns `fn(&'4 u8) -> u8`
+        // before `<T as Read<_>>::value`).
         let expected = if let (Expect::Has(e), View::Function { result, .. }) =
             (expect, self.view(signature))
         {
@@ -2653,21 +2641,20 @@ impl Body<'_, '_> {
             unreachable!("a signature");
         };
         // `ffi_unwind_calls` sees the callee before the arguments; the
-        // call's unsafety follows them (PA40 reference order,
-        // `student.tests/pa40/order`).
+        // call's unsafety follows them (reference order).
         self.ffi_unwind_call(node, callee, c_abi);
         if let Some((_, _, derefs)) = closure
             && self.cx.types_view
         {
             self.closure_borrow(node, derefs, place);
         }
-        // A defining body's own opaque results (PA21).
+        // A defining body's own opaque results.
         let result = self.defining_result(result, node);
-        // A callable object's output is its binding's (PA24): the
-        // lifetimes it names from outside the signature move out of its
-        // binder (`erased-callables/captured-output`: `f()` for `f: &dyn
-        // Fn() -> &'a u8` is the `&'a u8` the tail returns unreborrowed),
-        // and its binder's own are the call's.
+        // A callable object's output is its binding's: the lifetimes it
+        // names from outside the signature move out of its binder
+        // (`erased-callables/captured-output`: `f()` for `f: &dyn Fn() ->
+        // &'a u8` is the `&'a u8` the tail returns unreborrowed), and its
+        // binder's own are the call's.
         let result = match (callable_bound, result.as_canon()) {
             (Some(c), Some(r)) if c.bound == u64::MAX => {
                 let types = &mut self.cx.out.types;
@@ -2697,9 +2684,8 @@ impl Body<'_, '_> {
         let mut expect = expect;
         match (expect, result.as_canon()) {
             // A trait member's only: a constructor, free function or
-            // inherent method relates nothing so (probes `/tmp/l131/C/p/
-            // o5.rs`, `o8.rs`, `o11.rs`; `o12.rs` a trait method; PA21
-            // `dropck/gat-values/owned-drop`).
+            // inherent method relates nothing so (`o12.rs` a trait
+            // method; `dropck/gat-values/owned-drop`).
             (Expect::Has(e), Some(r)) if self.trait_member_callee(callee) => {
                 let at = args.first().map_or(node, |&raw| NodeId::from_index(raw));
                 self.alias_expectation(at, r, e);
@@ -2753,14 +2739,14 @@ impl Body<'_, '_> {
         if !self.ambiguous_calls.is_empty() && self.ambiguous_calls.contains_key(&node.index()) {
             self.progress_goals_for(result)?;
         }
-        // Those the arguments decided (`loop123/c9`), then a source
-        // negative impl's refutation the reference reports now.
+        // Those the arguments decided, then a source negative impl's
+        // refutation the reference reports now.
         self.listed_proofs(path, true)
             .and_then(|()| self.call_negative_evidence(self.arg_mark))?;
-        // An item's declared result projections at the call (`q1`; a
-        // function pointer's are proved as it opens).
-        // Each projection once per body (`review121/res_*`).
-        // Open applications the arguments closed first ([`Body::closed_applications`]).
+        // An item's declared result projections at the call (`q1`; a function
+        // pointer's are proved as it opens). Each projection once per body.
+        // Open applications the arguments closed first
+        // ([`Body::closed_applications`]).
         let _ =
             (declared.1 && declared.2 && !self.sem.open_apps.is_empty() && !self.has_vars(result))
                 .then(|| self.closed_applications());
@@ -2784,7 +2770,7 @@ impl Body<'_, '_> {
         };
         self.note_open_projections(brought, &own_projections, expected);
         // A function pointer's signature was not checked well formed
-        // under its own binder (PA19).
+        // under its own binder.
         if pointer
             && let Some(sig) = callee.as_canon()
             && !self.cx.pointer_wf(self.def, sig, self.file, node)?
@@ -2811,10 +2797,10 @@ impl Body<'_, '_> {
         }
         // A where-clause pick's trait arguments are its assumption's as
         // the call ends, as at a method call's ([`Body::call_pins`];
-        // reference probe `/tmp/a21c/O-p/v/w3.rs`: `let v = T::value();`
-        // for `T: Read<&'static u8>` meets `v`'s `&'1 u8` there).
+        // `let v = T::value();` for `T: Read<&'static u8>` meets `v`'s
+        // `&'1 u8` there).
         self.call_pins()?;
-        // A projected result its arguments decided (PA20).
+        // A projected result its arguments decided.
         if self.inf.has_projection_work() {
             self.normalize_projections()?;
         }
@@ -2831,7 +2817,7 @@ impl Body<'_, '_> {
         // A pending opaque result over the arguments' types is now their
         // application, or a defining body's hidden variable, before the
         // call's consumer meets it (the reference: `f(n - 1, true)` in
-        // `f<T>` is `f::<bool>`'s opaque type at the `if`, PA21
+        // `f<T>` is `f::<bool>`'s opaque type at the `if`,
         // `recursive-results/changed`; `f(n - 1, x)` is the hidden type).
         if self.inf.has_opaques() {
             self.settle_opaques()?;
@@ -2851,7 +2837,7 @@ impl Body<'_, '_> {
         callee: T,
         args: ListId,
     ) -> TResult<(T, CalleeKind)> {
-        // An aggregate callee autoderefs through `Deref` (PA33).
+        // An aggregate callee autoderefs through `Deref`.
         let (stepped, steps, implements) = self.callee_steps(node, callee)?;
         let mut kind = CalleeKind {
             closure: self.closure_callee(stepped),
@@ -2902,8 +2888,8 @@ impl Body<'_, '_> {
             }
             View::Function { .. } => callee,
             // A value of a type parameter a callable bound of the body's
-            // function makes callable (PA24's `Fn` family).
-            // A reference to one is dereferenced first (rustc skips a
+            // function makes callable (closure typing's `Fn` family). A
+            // reference to one is dereferenced first (rustc skips a
             // reference callee's own step: `f: &mut F` calls `&mut *f`).
             View::Rigid | View::Reference(..) | View::Adt(..)
                 if implements || !self.unboxed_adt(stepped) =>
@@ -2920,7 +2906,8 @@ impl Body<'_, '_> {
 
     /// A callee `path` that does not name function item `def` (a local
     /// holding it, or a reference to it) has the signature of `item`
-    /// normalized at the call for PA15; the item's path recorded its own.
+    /// normalized at the call for the region check; the item's path
+    /// recorded its own.
     fn held_signature(&mut self, path: NodeId, (def, item): (u32, T)) {
         let ty = self.cx.out.def_ty[def as usize];
         let types = &self.cx.out.types;
@@ -2970,8 +2957,8 @@ impl Body<'_, '_> {
             _ => Arguments::default(),
         };
         // Closure arguments are checked after the others (rustc's
-        // `check_argument_types`; `audit/core/m1`: `app(|h| h("xy"), &g)`
-        // knows `T` from `&g` first).
+        // `check_argument_types`: `app(|h| h("xy"), &g)` knows `T` from
+        // `&g` first).
         let member = self.trait_method_callee(callee);
         let open = self.cx.semantics && self.has_vars(callee);
         for at in argument_order(ast, &args[..args.len().min(param_types.len())]) {
@@ -3016,11 +3003,10 @@ impl Body<'_, '_> {
                 let _ = self.complete(signature);
             }
             // The semantic view proves a formal input's declared
-            // projections as an argument value meets it (`loop119/o7`,
-            // `q2`: none for `loop {}`; `captured-result-generic`: none
-            // for a `Self` input).
+            // projections as an argument value meets it (none for `loop
+            // {}`; `captured-result-generic`: none for a `Self` input).
             // An item's input a rigid same-shape coercion proved is not
-            // proved again (`loop99/n5`); a function pointer's is
+            // proved again; a function pointer's is
             // (`callable-projections/free-function`).
             let proved = std::mem::take(&mut self.sem.formal_proved) && declared.2;
             if declared.0.get(at) == Some(&true)
@@ -3057,7 +3043,7 @@ impl Body<'_, '_> {
         arity: usize,
     ) -> Option<(super::callable::Callable, u8)> {
         let (ty, derefs) = self.callee_subject(callee)?;
-        // So is an opaque result's (PA24).
+        // So is an opaque result's.
         if let Some(c) = self
             .cx
             .callable_bound(self.def, ty, arity)
@@ -3065,7 +3051,7 @@ impl Body<'_, '_> {
         {
             return Some((self.decided_callable(c), derefs));
         }
-        // A callable object's strongest kind (PA24, [`super::callobj`]).
+        // A callable object's strongest kind ([`super::callobj`]).
         let (kind, sig) = self.cx.object_callable(ty)?;
         Some((
             super::callable::Callable {
@@ -3081,14 +3067,13 @@ impl Body<'_, '_> {
     /// Sites the own goals of argument `arg` of call `node` at the call
     /// when it is a path to a function item, not let-bound, whose
     /// declared output names a projection and whose arguments the call
-    /// infers (the reference: `x.map(IntoIterator::into_iter)` and
-    /// `ap(x, conv)` for `conv<T: IntoIterator>(t: T) -> T::IntoIter`
-    /// fail `A: IntoIterator` at the call, also through parentheses or a
-    /// block; `conv2 -> u8`, `Tr::m` and `let f = conv;` at the path;
-    /// `<A as IntoIterator>::into_iter` and `conv::<A>` at their own
-    /// projection; probes `/tmp/l144/mv`, `/tmp/l145/mv`). Returns `arg`.
-    /// Checks a call's argument count: a variadic signature takes more
-    /// arguments than its fixed parameters (PA30).
+    /// infers (the reference: `x.map(IntoIterator::into_iter)` and `ap(x,
+    /// conv)` for `conv<T: IntoIterator>(t: T) -> T::IntoIter` fail `A:
+    /// IntoIterator` at the call, also through parentheses or a block;
+    /// `conv2 -> u8`, `Tr::m` and `let f = conv;` at the path; `<A as
+    /// IntoIterator>::into_iter` and `conv::<A>` at their own
+    /// projection). Returns `arg`. Checks a call's argument count: a
+    /// variadic signature takes more arguments than its fixed parameters.
     fn call_arity(&self, node: NodeId, conv: ty::Conv, args: usize, fixed: usize) -> TResult<()> {
         match args == fixed || conv.is_variadic() && args > fixed {
             true => Ok(()),
@@ -3096,7 +3081,7 @@ impl Body<'_, '_> {
         }
     }
 
-    /// A variadic tail's argument (PA30), after the fixed ones: typed as
+    /// A variadic tail's argument, after the fixed ones: typed as
     /// written and checked as rustc's `check_argument_types` checks it.
     /// A type C would promote (`bool`, `i8`, `i16`, `u8`, `u16`, `f32`)
     /// or a function item needs an explicit cast; an integer or float
@@ -3158,7 +3143,7 @@ impl Body<'_, '_> {
 
     /// Argument `arg`'s coercion to its formal `param` with no expected
     /// input: a closure an expected object hints (`object`) deduces its
-    /// signature from it (PA33, [`Body::expected_inputs`]).
+    /// signature from it ([`Body::expected_inputs`]).
     fn hinted_arg(
         &mut self,
         (call, arg): (NodeId, NodeId),
@@ -3261,7 +3246,8 @@ impl Body<'_, '_> {
         // The variables an unsized type decides.
         let mut unsized_vars: Vec<u32> = Vec::new();
         let mut stack = vec![(result, expected)];
-        // Signatures nest at most PA4's nesting budget.
+        // Signatures nest at most the expression parser's nesting
+        // budget.
         let mut budget = 4096u32;
         while let Some((f, e)) = stack.pop() {
             budget = budget.saturating_sub(1);
@@ -3278,7 +3264,7 @@ impl Body<'_, '_> {
             };
             // So is a struct whose tail is unsized (rustc's `rvalue_hint`
             // reads the struct tail: alloc's `Rc::new(RefCell::new(f))`
-            // for `Rc<RefCell<dyn FnMut()>>`, PA33).
+            // for `Rc<RefCell<dyn FnMut()>>`).
             let tailed = matches!(pair, (View::Var(_), View::Adt(..))) && self.unsized_tail(e);
             let types = &self.cx.out.types;
             match pair {
@@ -3289,7 +3275,7 @@ impl Body<'_, '_> {
                     }
                     binds.push((var, e));
                     // A closure argument still deduces its signature from
-                    // the object (rustc's `deduce_closure_signature`: PA33
+                    // the object (rustc's `deduce_closure_signature`:
                     // `Box::new(|a, b| a + b)` under `Box<dyn Fn(i32, i32)
                     // -> i32>`).
                     if object {
@@ -3347,8 +3333,8 @@ impl Body<'_, '_> {
                     }
                 }
                 (View::Array(a, n), View::Array(b, m)) if n == m => stack.push((a, b)),
-                // A const-generic length meets the expected one (PA33:
-                // `vec![..]` under `Vec<Box<dyn Shape>>` is
+                // A const-generic length meets the expected one
+                // (`vec![..]` under `Vec<Box<dyn Shape>>` is
                 // `box_assume_init_into_vec_unsafe::<T, N>`'s `[T; N]`).
                 (View::ArrayN(a, n), View::Array(b, m)) => {
                     let len = T::canon(self.cx.out.types.const_value(ty::USIZE, u128::from(m)));
@@ -3366,8 +3352,8 @@ impl Body<'_, '_> {
         // `&'a [u8]` for `U` is `&*x`). The reference keeps a `'static`
         // one, so a `&'static` argument is copied (`captured-callback-
         // reference/payment`: `Outcome::Error("exhausted")` under
-        // `Outcome<(), &'static str>`; probes `/tmp/l142/pay/b*.rs`). The
-        // semantic view keeps its records' regions.
+        // `Outcome<(), &'static str>`). The semantic view keeps its
+        // records' regions.
         if !self.cx.semantics {
             for b in &mut binds {
                 if let Some(t) = b.1.as_canon()
@@ -3497,7 +3483,7 @@ impl Body<'_, '_> {
                 let element = self.bind_formal(element, binds, depth + 1)?;
                 Some(self.inf.shape(Shape::Slice(element)))
             }
-            // A const-generic array's element and length (PA33: `vec![..]`
+            // A const-generic array's element and length (`vec![..]`
             // elements under `Vec<Box<dyn Shape>>` coerce to the object).
             View::ArrayN(element, len) => {
                 let (e, n) = (

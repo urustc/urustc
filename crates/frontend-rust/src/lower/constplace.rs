@@ -1,5 +1,5 @@
-//! Raw places on the constant machine (PA27): the checks a place formed
-//! by dereferencing a raw pointer meets, as the reference makes them.
+//! Raw places on the constant machine: the checks a place formed by
+//! dereferencing a raw pointer meets, as the reference makes them.
 //!
 //! A raw pointer's dereference ([`Lower::raw_place`]) is a place in its
 //! relocation's object, or (a pointer without one: an integer cast) a

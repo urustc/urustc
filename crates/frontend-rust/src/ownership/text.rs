@@ -1,4 +1,4 @@
-//! The `--emit-ownership` view (PA14).
+//! The `--emit-ownership` view.
 //!
 //! Each checked body in program order renders its retained facts: paths,
 //! selected reads in value order, then every block's reachability. A

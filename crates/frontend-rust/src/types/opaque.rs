@@ -1,4 +1,4 @@
-//! Return-position `impl Trait` (PA21's opaque types).
+//! Return-position `impl Trait` (the opaque types).
 //!
 //! A function's result type `impl Bounds` is an opaque type: a
 //! declaration of its own ([`Opaque`], in signature lowering order)
@@ -50,7 +50,7 @@ pub(super) type OpenedResult = (T, Vec<(u32, T)>);
 /// function's opaque result).
 pub const REVEAL_DEPTH: u32 = 64;
 
-const UNSUPPORTED: &str = "construct is outside the PA9 type profile";
+const UNSUPPORTED: &str = "construct is outside the type profile";
 pub(super) const MULTIPLE_CAPTURES: &str = "opaque result has multiple capture bounds";
 pub(super) const APIT_CAPTURE: &str = "precise captures require return-position impl Trait";
 const ANONYMOUS_CAPTURE: &str = "precise capture cannot name an anonymous input parameter";
@@ -117,8 +117,8 @@ pub struct Opaque {
     pub bounds: Vec<(TyId, super::semantic::Bound)>,
     /// Per bound, when a `for<..>` binder scopes it, its own lifetime
     /// count (the bound is then canonical: its own lifetimes `bound(0,
-    /// i)` and the owner's one binder further out, the view's
-    /// `forall` rows; PA21 `polymorphic-outputs`).
+    /// i)` and the owner's one binder further out, the view's `forall`
+    /// rows; `polymorphic-outputs`).
     pub foralls: Vec<Option<u32>>,
     /// Each quantified bound's own lifetime count and range of `refs`
     /// (empty for a built-in bound), in written order: the defining
@@ -129,8 +129,8 @@ pub struct Opaque {
     /// ([`Cx::elaborate_opaque_bounds`]).
     pub elaborated: Vec<(u32, TyId, super::semantic::Bound)>,
     /// The traits of its `[const]` (or `const`) bounds, which it meets as
-    /// a const context's (PA32 core's `NeverShortCircuit::wrap_mut_1`
-    /// result, `impl [const] FnMut(A) -> Self + [const] Destruct`).
+    /// a const context's (core's `NeverShortCircuit::wrap_mut_1` result,
+    /// `impl [const] FnMut(A) -> Self + [const] Destruct`).
     pub const_traits: Vec<u32>,
 }
 
@@ -256,7 +256,7 @@ impl Typed {
     /// Whether opaque application `ty`'s bounds name trait `trait_def`,
     /// directly or as a source supertrait: its item bounds decide the
     /// trait's goals and projections, an impl another trait's (rustc's
-    /// alias-bound and impl candidates; PA26 loop 155, a `for` loop over
+    /// alias-bound and impl candidates; operator typing a `for` loop over
     /// an `impl Iterator` through `impl<I: Iterator> IntoIterator for I`).
     pub fn opaque_bounds_name(&mut self, ty: TyId, trait_def: u32) -> bool {
         let mut work: Vec<u32> = self
@@ -301,8 +301,8 @@ impl Typed {
             refs.retain(|r| !self.traits.is_equality(r.def));
         }
         let items: Vec<TyId> = self.types.list(targs).to_vec();
-        // The owner's captured lifetimes are the application's (PA21
-        // reference probes: `f.get()` for `f: opaque<'4>` of `-> impl
+        // The owner's captured lifetimes are the application's
+        // (reference probes: `f.get()` for `f: opaque<'4>` of `-> impl
         // Get<Item = &u8>` is `&'4 u8`); an uncaptured one is `'static`.
         let regions = opaque_regions(&self.types, app, args);
         let s = Subst {
@@ -494,8 +494,9 @@ impl Typed {
         self.types.intern_list(&items)
     }
 
-    /// States the signature each function with an opaque result publishes
-    /// (PA43), as [`Self::reveal`] states its body's without lifetimes.
+    /// States the signature each function with an opaque result
+    /// publishes, as [`Self::reveal`] states its body's without
+    /// lifetimes.
     pub fn publish_hidden(&mut self) {
         if self.opaques.regional.is_empty() {
             return;
@@ -547,8 +548,8 @@ impl Typed {
             if unknown.get() {
                 return None;
             }
-            // A projection of the opaque type is its hidden type's (PA44:
-            // `<impl AsyncFn(u8) as AsyncFnMut<(u8,)>>::CallRefFuture`).
+            // A projection of the opaque type is its hidden type's
+            // (`<impl AsyncFn(u8) as AsyncFnMut<(u8,)>>::CallRefFuture`).
             let revealed = match !regional && self.types.has_projections(revealed) {
                 true => self.normalize(revealed),
                 false => revealed,
@@ -701,12 +702,12 @@ impl Cx<'_> {
         if let Some(Ok(kept)) = &precise {
             regions.retain(|r| kept.contains(r));
         }
-        // Before edition 2024 a result outside a trait or trait impl
-        // captures only the lifetimes its bounds name (rustc's
+        // Before edition 2024 a result outside a trait or trait impl captures
+        // only the lifetimes its bounds name (rustc's
         // `opaque_captures_all_in_scope_lifetimes` by the opaque's span
-        // edition, PA34, PA41): a trial declaration over every lifetime finds
-        // them. It is the declaration when they are all named; otherwise
-        // it and its interned types are withdrawn.
+        // edition): a trial declaration over every lifetime finds them. It is
+        // the declaration when they are all named; otherwise it and its
+        // interned types are withdrawn.
         let member = self.out.traits.member_of.contains_key(&owner)
             || self.out.traits.impl_member.contains_key(&owner);
         let lo = self.k.files[file as usize].ast.node(node).span.lo;
@@ -1003,12 +1004,12 @@ impl Cx<'_> {
         if maybe {
             return Err(self.error(file, bound, RELAXED));
         }
-        // A callable bound's binder is its signature's (PA24).
+        // A callable bound's binder is its signature's.
         if let Some(kind) = self.callable_trait_of(file, bound) {
             return self.opaque_callable_bound(lower, id, bound, kind);
         }
-        // A `for<..>` binder scopes the bound (PA21, [`super::quantified`]);
-        // the semantic views lower it canonically.
+        // A `for<..>` binder scopes the bound ([`super::quantified`]); the
+        // semantic views lower it canonically.
         let own = self.bound_binder(file, bound)?;
         let named = own.as_ref().map(|o| o.len() as u32);
         let saved = (lower.quantifier.take(), lower.canonical);
@@ -1017,7 +1018,7 @@ impl Cx<'_> {
             self.quantify(lower);
         }
         // A source callable bound's elided input lifetimes join the
-        // binder (PA32, [`super::callsugar`]).
+        // binder ([`super::callsugar`]).
         let sugar = self
             .user_trait_of(file, bound)
             .and_then(|t| self.callable_sugar(file, value, t));
@@ -1218,10 +1219,10 @@ impl Cx<'_> {
 impl Body<'_, '_> {
     /// The semantic view of defining body `def` whose opaque results
     /// capture lifetimes: its universal aliases from its start, at its
-    /// root, and each such result's application under them (reference
-    /// probes: `fn f(x: &u8) -> impl V { x }` interns `opaque<'1>` with
-    /// `'1` its alias before the body's own regions; `impl V + use<>`
-    /// and `impl Sized` over no lifetimes create none).
+    /// root, and each such result's application under them (`fn f(x:
+    /// &u8) -> impl V { x }` interns `opaque<'1>` with `'1` its alias
+    /// before the body's own regions; `impl V + use<>` and `impl Sized`
+    /// over no lifetimes create none).
     pub(super) fn opaque_aliases(&mut self, def: u32) {
         if !self.cx.semantics {
             return;
@@ -1382,10 +1383,9 @@ impl Body<'_, '_> {
     /// earlier branch of known type `ta`: the call's application is the
     /// hidden type there, its lifetimes equal to the identity's universal
     /// aliases (recorded twice), and it takes `ta` before the branches
-    /// join (reference probes `/tmp/l131/D/probes/r0.rs`, PA21
-    /// `recursive-results/ref`: `if n == 0 { x } else { f(n - 1, x) }`
-    /// records `'2 = '1` twice, joins both `&'a u8` branches at a fresh
-    /// region at the `if` and makes the hidden type `&'a u8`).
+    /// join (`recursive-results/ref`: `if n == 0 { x } else { f(n - 1, x)
+    /// }` records `'2 = '1` twice, joins both `&'a u8` branches at a
+    /// fresh region at the `if` and makes the hidden type `&'a u8`).
     pub(super) fn defining_branch(&mut self, b: NodeId, ta: T, tb: T) -> TResult<()> {
         if self.sem.defining_apps.is_empty()
             || !matches!(self.view(tb), super::infer::View::Var(_))
@@ -1440,9 +1440,9 @@ impl Body<'_, '_> {
     }
 
     /// Records the equalities of [`Body::defining_branch`]'s recursive
-    /// uses, after the defining body's opaque bound proofs (PA21
-    /// integration `recursive-results/reference`: `'1 = '5` of `&'1 u8:
-    /// Value`, then the aliases' own, then `'2 = '1` twice).
+    /// uses, after the defining body's opaque bound proofs (integration
+    /// `recursive-results/reference`: `'1 = '5` of `&'1 u8: Value`,
+    /// then the aliases' own, then `'2 = '1` twice).
     pub(super) fn defining_rows(&mut self) {
         if self.sem.defining_rows.is_empty() {
             return;
@@ -1528,15 +1528,15 @@ impl Body<'_, '_> {
     }
 
     /// Meets the bounds of each opened opaque declaration whose hidden type
-    /// still holds an undecided variable, before the numeric defaults:
-    /// `gen { yield 5 }` and `once(5)` of `impl Iterator<Item = u16>` give
-    /// `u16` (PA43 `generator-item-context`), and a closure's literal the
-    /// type a bound's input gives its result (PA24 `callback-inputs/
-    /// opaque-nested`), as rustc selects any obligation it can. Returns
-    /// those declarations and which of their bounds were met. The course
-    /// defaults a literal behind a reference before a bound without inputs
-    /// decides it (`local-reference`: `let x = 7; &x` is `&i32`, not the
-    /// one impl's `&u8`).
+    /// still holds an undecided variable, before the numeric defaults: `gen
+    /// { yield 5 }` and `once(5)` of `impl Iterator<Item = u16>` give `u16`
+    /// (`generator-item-context`), and a closure's literal the type a
+    /// bound's input gives its result (`callback-inputs/opaque-nested`), as
+    /// rustc selects any obligation it can. Returns those declarations and
+    /// which of their bounds were met. The course defaults a literal behind
+    /// a reference before a bound without inputs decides it
+    /// (`local-reference`: `let x = 7; &x` is `&i32`, not the one impl's
+    /// `&u8`).
     pub(super) fn meet_opaque_bounds(&mut self, vars: &[(u32, T)]) -> TResult<Vec<(u32, Met)>> {
         let mut met = Vec::new();
         for &(id, hidden) in vars {
@@ -1624,8 +1624,8 @@ impl Body<'_, '_> {
                 }
             }
             // The semantic view's lifetime bounds: the hidden type
-            // outlives each, as written (reference probes: `-> impl V +
-            // 'a` records `type-outlives ... shorter=bound:0:0`).
+            // outlives each, as written (`-> impl V + 'a` records
+            // `type-outlives ... shorter=bound:0:0`).
             if self.cx.semantics {
                 for &r in &self.cx.out.opaques.decls[id as usize].outlives {
                     self.sem
@@ -1664,8 +1664,8 @@ impl Body<'_, '_> {
     /// opaque type as a use's where-clauses' are.
     pub(super) fn prove_opaque_goals(&mut self) -> TResult<()> {
         // Its quantified bounds' proofs come first, after writeback too
-        // (PA21 `captured-hidden`: the argument's `&'3 u8`, then the
-        // proof's `S<'7>`).
+        // (`captured-hidden`: the argument's `&'3 u8`, then the proof's
+        // `S<'7>`).
         if !self.inf.defining.is_empty() {
             let vars: Vec<(u32, T)> = self.inf.defining.iter().map(|d| (d.0, d.1)).collect();
             self.quantified_opaque_proofs(&vars);
@@ -1692,8 +1692,8 @@ impl Body<'_, '_> {
     /// goals `refs` (`Self` its application) under the body's universal
     /// aliases: when they name a region, or when the hidden type is not a
     /// parameter or projection, which an assumption proves (reference
-    /// probes, PA34: a pre-2024 or `use<T>` result capturing no lifetime
-    /// over `T: Marker` creates none; over `u8` or `W<T>` it does).
+    /// probes: a pre-2024 or `use<T>` result capturing no lifetime over
+    /// `T: Marker` creates none; over `u8` or `W<T>` it does).
     fn opaque_goals_alias(&mut self, refs: &[super::traits::TraitRef]) -> bool {
         let types = &self.cx.out.types;
         if refs.iter().any(|r| {
@@ -1730,8 +1730,8 @@ impl Body<'_, '_> {
 
     /// [`Body::settle_opaques`] over the pending applications from `from`
     /// on, only the trait results use `node` brought unless `NONE`: a
-    /// path proves its trait results before its call's arguments (PA21
-    /// `reference`: `<u8 as Make>::make` opens `'1` before the call's
+    /// path proves its trait results before its call's arguments
+    /// (`reference`: `<u8 as Make>::make` opens `'1` before the call's
     /// `'2`).
     pub(super) fn settle_opaques_of(&mut self, from: usize, node: u32) -> TResult<bool> {
         if self.inf.probing() {
@@ -1750,7 +1750,7 @@ impl Body<'_, '_> {
                 continue;
             }
             // A use's trait result is proved once its `Self` is known
-            // (PA21 `proof` rows).
+            // (`proof` rows).
             let (var, id) = (entry.0, entry.1);
             let at = match self.cx.semantics && self.cx.out.types.is_trait_result(id) {
                 true => self.sem.proofs.result_use(var),
@@ -1793,17 +1793,16 @@ impl Body<'_, '_> {
     }
 
     /// Unifies the type arguments of pending applications of one opaque
-    /// declaration whose variables met, regions ignored: whether one
-    /// failed (PA21 audit, reference and rustc probes `revA/p/n18`-`n24`:
-    /// `x = f((a, b)); x = f((b, a))` for `let a = 1u8; let b = 2;` makes
-    /// `b` a `u8`, where waiting on each application let integer
-    /// defaulting drive the two apart; a general variable is inferred
-    /// likewise, `n21`); others are local applications at once
-    /// ([`Body::local_application`]), so these are a defining body's own
-    /// (`f(n - 1, (a, b))` in `f`). Trait results are their impls' types, which
-    /// equal ones of different arguments may share, and are left.
-    /// Only a merge of two such classes since the last look starts a
-    /// scan (a defining body's N waiting applications stay linear).
+    /// declaration whose variables met, regions ignored: whether one failed
+    /// (`x = f((a, b)); x = f((b, a))` for `let a = 1u8; let b = 2;` makes
+    /// `b` a `u8`, where waiting on each application let integer defaulting
+    /// drive the two apart; a general variable is inferred likewise, `n21`);
+    /// others are local applications at once ([`Body::local_application`]),
+    /// so these are a defining body's own (`f(n - 1, (a, b))` in `f`). Trait
+    /// results are their impls' types, which equal ones of different
+    /// arguments may share, and are left. Only a merge of two such classes
+    /// since the last look starts a scan (a defining body's N waiting
+    /// applications stay linear).
     fn meet_pending_opaques(&mut self) -> bool {
         if !std::mem::take(&mut self.inf.opaque_met) || self.inf.opaques.len() < 2 {
             return false;
@@ -1840,9 +1839,9 @@ impl Body<'_, '_> {
     /// unbound variables and its own ([`super::infer::Infer::parked`]):
     /// only their binding or merging settles it (a defining body's own
     /// over open arguments, [`Body::settle_opaque`]), so a pass visits
-    /// no parked one (fourteenth audit: N such applications in one body
-    /// were N^2 visits, `gen4.py`). A trait result's settling rests on
-    /// its selection and stays, returned.
+    /// no parked one (fourteenth: N such applications in one body were
+    /// N^2 visits, `gen4.py`). A trait result's settling rests on its
+    /// selection and stays, returned.
     fn park_opaque(
         &mut self,
         entry: (T, u32, List, Vec<T>, bool),
@@ -1995,14 +1994,14 @@ impl Body<'_, '_> {
 
     /// The application of a function's opaque result over type arguments
     /// still open: a local application, interned as the writeback walk
-    /// reaches it (PA21 `guarantees/type-capture`: `x = f(&a)` for `let
-    /// a = 1;` generalizes `opaque<&'2 ?int>` to `opaque<&'3 ?int>` at
-    /// the assignment). Two such applications meet by their type
-    /// arguments as they unify (PA21 audit `revA/p/n18`-`n24`, both
-    /// views, general variables too: `x = f((b, a))` after `x = f((a,
-    /// b))` makes `b` a `u8` before integer defaulting; `x = g(..)` for
-    /// another opaque fails at the assignment, as the reference reports).
-    /// A defining body's own applications wait ([`Body::meet_pending_opaques`]).
+    /// reaches it (`guarantees/type-capture`: `x = f(&a)` for `let a = 1;`
+    /// generalizes `opaque<&'2 ?int>` to `opaque<&'3 ?int>` at the
+    /// assignment). Two such applications meet by their type arguments as
+    /// they unify (both views, general variables too: `x = f((b, a))` after
+    /// `x = f((a, b))` makes `b` a `u8` before integer defaulting; `x =
+    /// g(..)` for another opaque fails at the assignment, as the reference
+    /// reports). A defining body's own applications wait
+    /// ([`Body::meet_pending_opaques`]).
     fn local_application(&mut self, entry: &(T, u32, List, Vec<T>, bool)) -> Option<T> {
         let (_, id, args, ref targs, hidden) = *entry;
         if hidden && self.inf.defining.iter().any(|d| d.0 == id)
@@ -2071,8 +2070,9 @@ impl Body<'_, '_> {
                 true => (hidden, hidden),
                 false => (types.erase_regions(hidden), erase_free(types, hidden)),
             };
-            // The function's own lifetimes are no free ones there (PA21
-            // `recursive-results/ref`: `hidden=` the parameter's `&'a u8`).
+            // The function's own lifetimes are no free ones there
+            // (`recursive-results/ref`: `hidden=` the parameter's `&'a
+            // u8`).
             let view = match self.cx.out.types.names_free_region(hidden, 1) {
                 true => NONE,
                 false => hidden,

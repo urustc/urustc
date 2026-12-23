@@ -1,14 +1,13 @@
-//! A body's region-var rows among the crate's (PA20): the reference
-//! lists the rows of a body checked during another's trait constant
-//! path proof (a definition elaborated on demand, its const argument's
-//! body) in creation order, between the open body's region-vars made
-//! before and after it (`definition-readiness/paid-early-other-first`:
-//! the path's `quantified-proof` region `'1`, the definition's const
-//! argument's `'1`, then the member goal's `'2`; `loop114/q2`: with a
-//! borrow's `'1` first). A body checked otherwise while another is open
-//! (a constant's initializer an evaluation reads, `[0u8; K]`) lists its
-//! rows first, as every nested body did before loop 114
-//! (`audit/review117/rows_*`). The other kinds stay in body order.
+//! A body's region-var rows among the crate's: the reference lists the
+//! rows of a body checked during another's trait constant path proof (a
+//! definition elaborated on demand, its const argument's body) in
+//! creation order, between the open body's region-vars made before and
+//! after it (`definition-readiness/paid-early-other-first`: the path's
+//! `quantified-proof` region `'1`, the definition's const argument's
+//! `'1`, then the member goal's `'2`: with a borrow's `'1` first). A
+//! body checked otherwise while another is open (a constant's
+//! initializer an evaluation reads, `[0u8; K]`) lists its rows first,
+//! as every nested body did before. The other kinds stay in body order.
 
 use super::RegionRecord;
 use super::body::Body;

@@ -1,4 +1,4 @@
-//! Trait object closures, unsizing coercions and object candidates (PA23).
+//! Trait object closures, unsizing coercions and object candidates.
 //!
 //! An object `dyn P<..> + Autos + 'r` implements its principal, the
 //! principal's supertraits (the closure, instantiated at the object's
@@ -8,10 +8,10 @@
 //! principal over the trait's own parameters ([`Cx::object_closure`]) and
 //! instantiated per object.
 //!
-//! A reference or raw pointer to a sized type coerces to one to an
-//! object when the type implements the object's traits and meets its
-//! equalities (pending goals of the body, [`Body::object_coercion`]); its
-//! lifetime obligation (`T: 'r`) is PA15's. An object coerces to an
+//! A reference or raw pointer to a sized type coerces to one to an object
+//! when the type implements the object's traits and meets its equalities
+//! (pending goals of the body, [`Body::object_coercion`]); its lifetime
+//! obligation (`T: 'r`) is the region check's. An object coerces to an
 //! object of a supertrait in its closure with the same arguments, or with
 //! fewer auto traits (trait upcasting).
 
@@ -43,7 +43,7 @@ pub struct ObjectClosure {
     /// u8> + A<u16, O = u32>`).
     pub fixed: Vec<(u32, u32, TyId)>,
     /// Per application, its direct supertrait applications' indices in
-    /// bound order (a vtable's segment walk: PA23 `object_layout`).
+    /// bound order (a vtable's segment walk: `object_layout`).
     pub supers: Vec<Vec<u32>>,
 }
 
@@ -361,10 +361,10 @@ impl Cx<'_> {
         }
         // A source trait's header is declared on demand: a closure
         // computed before it (a later crate's signature naming `dyn
-        // Error` ahead of core's `trait Error: Debug + Display`, PA35)
-        // would otherwise miss its supertraits for good.
+        // Error` ahead of core's `trait Error: Debug + Display`) would
+        // otherwise miss its supertraits for good.
         self.declare_trait_header(def);
-        // An imported trait's lifetimes are its record's (PA31).
+        // An imported trait's lifetimes are its record's.
         let count = match self.out.traits.of_def.get(&def) {
             Some(&t) if self.k.imported.contains(def) => {
                 self.out.traits.decls[t as usize].lifetimes
@@ -391,7 +391,7 @@ impl Cx<'_> {
         // bound's equality.
         let mut equalities: Vec<(u32, NodeId, TyId, usize)> = Vec::new();
         // `(value, application)` of each source callable supertrait's
-        // parenthesized output (`trait Tr: Fn(i32) -> i32`, PA32).
+        // parenthesized output (`trait Tr: Fn(i32) -> i32`).
         let mut outputs: Vec<(TyId, usize)> = Vec::new();
         let mut at = 0;
         while at < out.apps.len() && out.apps.len() < 256 {
@@ -399,7 +399,7 @@ impl Cx<'_> {
             at += 1;
             out.supers.resize(at, Vec::new());
             // A callable application's supertrait is the next weaker
-            // kind's over its signature (PA24).
+            // kind's over its signature.
             if let Some(kind) = self.k.callable_kind(r.def) {
                 if kind < 2 {
                     let j = super::callobj::closure_app(
@@ -417,7 +417,7 @@ impl Cx<'_> {
                 continue;
             };
             // An imported trait's supertraits are its record's predicates
-            // (PA31; their equalities are not transported).
+            // (their equalities are not transported).
             if self.k.imported.contains(r.def) {
                 self.imported_supers(&mut out, r, at);
                 continue;
@@ -584,8 +584,8 @@ fn fix(c: &mut ObjectClosure, at: Option<(u32, u32)>, value: TyId) {
 pub(super) enum ObjectFailure {
     /// An equality relates two of the object's placeholders: the
     /// reference reports the last such use first, at its coerced value
-    /// (`inherited-root-wrong`; probes `/tmp/pa23ir/y5.rs`, `z1.rs`–
-    /// `z11.rs`: before region errors and other object failures).
+    /// (`inherited-root-wrong`: before region errors and
+    /// other object failures).
     Placeholders,
     /// Any other: at the coercion, in use order.
     Required,
@@ -637,16 +637,17 @@ impl Body<'_, '_> {
                 if open && !numeric && !self.is_lazy(from) && !self.uninterned_let(from) {
                     // An open referent is inferred by the object's goals
                     // now (rustc keeps `E<?X>: Tr<u16>` pending; its
-                    // member infers `?X`, PA20 `member-inference/
-                    // object-binding`), which the reborrow needs.
+                    // member infers `?X`,
+                    // `member-inference/object-binding`), which the
+                    // reborrow needs.
                     self.progress_goals()?;
                     from = self.resolve(from).map_or(from, T::canon);
                 }
                 // A referent still open (`&1` or `&Some(2.5)` as `&dyn
-                // Debug`, PA33; `&Id::new()` as `&dyn Evaluate<u32>`, PA23
+                // Debug`; `&Id::new()` as `&dyn Evaluate<u32>`,
                 // `object-arguments/ambiguous`) may be decided by a later
-                // use (`let x: u8 = dbg!(1)`, PA45): its coercion completes
-                // as the body ends, as rustc's unsizing does at fallback.
+                // use (`let x: u8 = dbg!(1)`): its coercion completes as
+                // the body ends, as rustc's unsizing does at fallback.
                 if numeric || open && self.has_vars(xt) {
                     for (a, b) in pairs {
                         self.unify(node, a, b)?;
@@ -714,9 +715,9 @@ impl Body<'_, '_> {
 
     /// A reference or raw pointer cast to a raw pointer whose pointee's
     /// tail is another object is that coercion of operand `value`
-    /// (rustc's coercion cast: an unsizing's goals, an upcast; reference
-    /// probes `/tmp/pa23t/c*.rs`); a cast between pointers to the same
-    /// object is a pointer cast ([`Body::classify_cast`]).
+    /// (rustc's coercion cast: an unsizing's goals, an upcast); a cast
+    /// between pointers to the same object is a pointer cast
+    /// ([`Body::classify_cast`]).
     pub(super) fn object_cast(&mut self, value: NodeId, from: T, to: T) -> TResult<()> {
         let (View::Reference(_, _, x) | View::Pointer(_, x), View::Pointer(_, y)) =
             (self.view(from), self.view(to))
@@ -743,7 +744,7 @@ impl Body<'_, '_> {
                 return Ok(());
             }
             // An unsized pointee is no unsizing source: its goal fails
-            // (the reference's cast diagnostic, probe `c9.rs`).
+            // (the reference's cast diagnostic).
             if !dynamic && !self.cx.out.types.is_sized(xc) && !self.sized_by_clause(xc) {
                 return Err(self.error(operand, super::solve::UNPROVED));
             }
@@ -754,8 +755,8 @@ impl Body<'_, '_> {
     /// Proves at `node` that resolved type `x` meets quantified object
     /// `y`'s principal and equalities with each of the object's own
     /// lifetimes a placeholder ([`Cx::prove_placeholders`]): `impl
-    /// T<'static> for u8` gives no `dyn for<'a> T<'a>` (PA23
-    /// `quantified-static-only`, `quantified-associated-wrong`,
+    /// T<'static> for u8` gives no `dyn for<'a> T<'a>`
+    /// (`quantified-static-only`, `quantified-associated-wrong`,
     /// `upcast-weakened-quantifier`), reported as the region phase does;
     /// how it fails, if it does.
     pub(super) fn object_use(
@@ -806,8 +807,7 @@ impl Body<'_, '_> {
             return Ok(None);
         }
         // An equality meeting two placeholders the principal does not
-        // (probes `/tmp/pa23ir/w1.rs`, `x*.rs`; `w2.rs`: a principal's
-        // own arguments are `Required`).
+        // (a principal's own arguments are `Required`).
         if super::quantified::placeholders_meet(&pairs) {
             let (proved, own) = self
                 .cx
@@ -897,11 +897,11 @@ impl Body<'_, '_> {
     }
 
     /// The object a referent `x` unsizes to in referent `y`: `y` itself
-    /// or the tail parameter (through each nested struct's, as PA22's
-    /// [`Body::tail_unsizing`] walks them) of the same struct as `x`,
-    /// with the other argument pairs and `x`'s tail. `None` when `y`
-    /// reaches no object, a local one ([`Body::tail_object`]) or `x`'s
-    /// tail is still an unknown type.
+    /// or the tail parameter (through each nested struct's, as
+    /// unsizing's [`Body::tail_unsizing`] walks them) of the same
+    /// struct as `x`, with the other argument pairs and `x`'s tail.
+    /// `None` when `y` reaches no object, a local one
+    /// ([`Body::tail_object`]) or `x`'s tail is still an unknown type.
     pub(super) fn object_tail(&mut self, x: T, y: T) -> Option<super::shape::Tails<TyId>> {
         let (pairs, x, y) = self.tail_object(x, y)?;
         let c = y.as_canon()?;
@@ -1165,7 +1165,7 @@ impl Body<'_, '_> {
     /// binder by the application's instance, a goal met by a quantified
     /// object instantiates the object's binder, and one met by a plain
     /// object takes its lifetime arguments (the opaque bound's rules,
-    /// [`Body::opaque_assumption_regions`]; PA23 `static-membership`,
+    /// [`Body::opaque_assumption_regions`]; `static-membership`,
     /// `quantified-static-only`).
     fn object_assumption_regions(&mut self, c: Commit, targs: &[T], env: TraitRef) {
         let count = super::quantified::local_count(&self.cx.out.types, &env);

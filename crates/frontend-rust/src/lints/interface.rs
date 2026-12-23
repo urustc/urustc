@@ -1,5 +1,5 @@
-//! The crate-interface lints (PA31), after rustc_lint's `UnreachablePub`
-//! and `MissingDoc`, both allow by default.
+//! The crate-interface lints, after rustc_lint's `UnreachablePub` and
+//! `MissingDoc`, both allow by default.
 //!
 //! An item is *exported* when a public path from the crate root names
 //! it: a public binding of the root or of an exported module (a `pub use`

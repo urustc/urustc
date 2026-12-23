@@ -1,4 +1,4 @@
-//! `#[target_feature]` requests (PA42).
+//! `#[target_feature]` requests.
 //!
 //! [`X86`] is rustc 1.98's x86 table (`rustc_target::target_features::
 //! X86_FEATURES`): each feature's stability (stable, unstable behind a
@@ -228,8 +228,7 @@ pub struct Request {
     pub value: String,
     pub at: u32,
     /// Tokens follow the value before the next comma: [`COMMA`] once its
-    /// names are valid (the reference's order, PA42 audit `tf/p/e03`,
-    /// `tf/q/f5`).
+    /// names are valid (the reference's order, `tf/p/e03`, `tf/q/f5`).
     pub trailing: bool,
 }
 

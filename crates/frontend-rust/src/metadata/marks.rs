@@ -12,9 +12,9 @@ use crate::sysroot::stability::Unstable;
 /// Rows in increasing ordinal order.
 type Rows = Vec<(u32, u32)>;
 
-/// The stability section (PA31): the library features the crate defines,
-/// its distinct policies, then the ordinal and policy of each unstable
-/// declaration and of each const-unstable function and trait (PA46).
+/// The stability section: the library features the crate defines, its
+/// distinct policies, then the ordinal and policy of each unstable
+/// declaration and of each const-unstable function and trait.
 #[derive(Debug, Default)]
 pub struct Stability {
     pub features: Vec<String>,
@@ -206,8 +206,8 @@ pub enum Within {
     Named(u32),
 }
 
-/// The places section (PA46): the ordinal and the path, one of a shared
-/// list, of each declaration that is not written directly in its head's
+/// The places section: the ordinal and the path, one of a shared list,
+/// of each declaration that is not written directly in its head's
 /// module but in one the crate does not publish or in a function's
 /// body. An impl's member is where its impl is.
 #[derive(Debug, Default)]

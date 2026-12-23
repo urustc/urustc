@@ -1,4 +1,4 @@
-//! Installing typed syntax into another unit (PA8).
+//! Installing typed syntax into another unit.
 //!
 //! A forwarded opaque macro fragment and an included source are already
 //! parsed. Installing one copies its contiguous postorder node range

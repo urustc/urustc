@@ -1,4 +1,4 @@
-//! Constant destruction (PA17): a constant or static initializer cannot
+//! Constant destruction: a constant or static initializer cannot
 //! destroy a value that needs destruction.
 //!
 //! One explicit-stack walk per initializer visits every branch (taken or
@@ -18,10 +18,10 @@
 //! where possible") when the walk may look inside it: a free constant's
 //! or an inherent impl's; a trait's associated constant has its type's.
 //! The walk records these qualifications ([`super::Typed::const_drops`])
-//! for the `const fn` check and PA15's promotion. A constant named before
-//! its own walk is evaluated first, as a frame of the naming walk whose
-//! errors are left to its own walk; one named again while it is being
-//! evaluated (a cycle) has its type's.
+//! for the `const fn` check and the region check's promotion. A constant
+//! named before its own walk is evaluated first, as a frame of the naming
+//! walk whose errors are left to its own walk; one named again while it
+//! is being evaluated (a cycle) has its type's.
 //!
 //! Destroying a qualified value is an error here when a value expression
 //! used as a place (a field or index base, a borrow operand, an update
@@ -30,14 +30,14 @@
 //! end of its statement unless it is lifetime-extended to static storage.
 //! An expression statement's value, an assignment's replaced value and a
 //! block's bindings are destroyed in the initializer body's flow, checked
-//! with a `const fn`'s ([`crate::drops::check_const_fn_drops`], PA28: the
+//! with a `const fn`'s ([`crate::drops::check_const_fn_drops`]: the
 //! reference's "constant evaluation cannot run destructors" at the root).
 //! So is a temporary a pattern matches (a match or `if let` scrutinee or
 //! one it projects, a `let` initializer bound in place). A call's result
 //! is qualified by its type alone, as rustc's.
 //!
 //! The walk also rejects a raw pointer comparison and a pointer cast to
-//! an integer (PA22, rustc's const checker: evaluation cannot know an
+//! an integer (rustc's const checker: evaluation cannot know an
 //! address).
 //!
 //! A zero-length repeat destroys its evaluated operand at once unless the
@@ -599,8 +599,8 @@ impl Cx<'_> {
             } => {
                 // A mutable borrow of a temporary extended to static
                 // storage would leave mutable memory in the constant's
-                // value (rustc E0764; PA22 pointer constants: `const P:
-                // *mut u8 = &mut 7`).
+                // value (rustc E0764; unsizing pointer constants:
+                // `const P: *mut u8 = &mut 7`).
                 if op == UnOp::BorrowMut
                     && extended != 0
                     && !w.mutable
@@ -609,8 +609,8 @@ impl Cx<'_> {
                     self.fail(w, node, super::discr::MUT_REFERENCE)?;
                 }
                 // So would a shared borrow of an extended temporary with
-                // interior mutability (rustc E0492, PA28: `&AtomicU32::new(0)`
-                // or a named constant's `&A`; a borrowed `u32` field of one is
+                // interior mutability (rustc E0492: `&AtomicU32::new(0)` or a
+                // named constant's `&A`; a borrowed `u32` field of one is
                 // frozen).
                 if op == UnOp::Borrow
                     && extended != 0
@@ -650,7 +650,7 @@ impl Cx<'_> {
             }
             Kind::Binary { op, left, right } => {
                 // Raw pointers compare only at run time (rustc's const
-                // checker, every branch; PA22).
+                // checker, every branch).
                 if op.is_comparison()
                     && matches!(
                         self.out.types.kind(self.node_type(file, left)),
@@ -829,8 +829,8 @@ impl Cx<'_> {
     }
 
     /// Schedules method call `node` (qualified `typed` by its type, as a
-    /// call): a receiver PA9 borrows as is is used as a place, so a
-    /// value receiver's temporary is destroyed (rustc E0493 for
+    /// call): a receiver type checking borrows as is is used as a place,
+    /// so a value receiver's temporary is destroyed (rustc E0493 for
     /// `[K(1)].len()`); a dereferenced or moved receiver and the
     /// arguments are operands.
     fn method_call(
@@ -1168,7 +1168,7 @@ impl Cx<'_> {
 /// Whether the value expression `root` is qualified `NeedsDrop` (see the
 /// module documentation) before it is placed or bound: rustc's
 /// `in_rvalue` over its operands, for a zero-length repeat's evaluated
-/// operand and a promotion candidate's temporary (PA15, rustc's
+/// operand and a promotion candidate's temporary (rustc's
 /// `validate_local`). A constructor or aggregate is qualified by a custom
 /// destructor of its type or by an operand, a named constant by
 /// `constant` (its recorded qualification, else its type's), and any

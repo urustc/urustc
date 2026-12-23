@@ -1,4 +1,4 @@
-//! Builtin auto traits (PA23): `Send`, `Sync` and `Unpin` of `marker`,
+//! Builtin auto traits: `Send`, `Sync` and `Unpin` of `marker`,
 //! `UnwindSafe` and `RefUnwindSafe` of `panic`.
 //!
 //! Each published one is a trait declaration without source
@@ -310,12 +310,11 @@ impl Cx<'_> {
         let items: Vec<TyId> = self.out.types.list(targs).to_vec();
         // The view's hidden type names the application's captured
         // lifetime: each of its regions is the use's argument there, as
-        // rustc's least member choice is (PA23 `local-marker-unpaid`:
-        // `W<'a>` meets `unsafe impl<'a: 'static> Send` only for a
-        // `'static` use; `disjoint-marker-unpaid`: two results capturing
-        // `use<'a>` and `use<'b>` each name their own; reference probes
-        // `/tmp/pa23t/cp*.rs`, `W(&N)` too). With several captures the
-        // view does not tell which (`cp1`-`cp3`): the erased type.
+        // rustc's least member choice is (`local-marker-unpaid`: `W<'a>`
+        // meets `unsafe impl<'a: 'static> Send` only for a `'static`
+        // use; `disjoint-marker-unpaid`: two results capturing `use<'a>`
+        // and `use<'b>` each name their own; too). With several captures
+        // the view does not tell which (`cp1`-`cp3`): the erased type.
         if view != NONE && self.out.types.list(args).len() == 1 {
             let regions: Vec<Region> = self
                 .out
@@ -402,7 +401,7 @@ impl Cx<'_> {
     /// closures it names are settled, so `<C as FnOnce<A>>::Output` is
     /// closure `C`'s result, as a concrete selection has it (`Fut: Send`
     /// of `impl<F: Fn() -> Fut, Fut: Send> Svc for G<F>` at `G(|| async
-    /// {})`: `Fut` is the body, whose components prove it, PA44).
+    /// {})`: `Fut` is the body, whose components prove it).
     pub(super) fn holds_settled(&mut self, leak: &Leak, env: &[TraitRef]) -> TResult<bool> {
         self.out.records.enter_body(leak.body);
         let outer = std::mem::replace(&mut self.out.concrete_outputs, true);
@@ -517,7 +516,7 @@ impl Cx<'_> {
         self.leaks.active.insert(def, ());
         self.out.library_types.body = self.out.types.len() as u32;
         // A member's bounds on its owner's parameters hold in its body
-        // only (PA19).
+        // only.
         self.out.records.enter_body(def);
         let checked = super::body::check_function(self, scratch, def);
         self.out.records.enter_body(NONE);
@@ -539,15 +538,15 @@ impl Cx<'_> {
     /// Requires each shared (not `mut`, not foreign) static's type to be
     /// `Sync`, in definition order, at the item (rustc's wfcheck; the
     /// reference checks it after the trait declarations and before dyn
-    /// compatibility and the impls: `student.tests/pa23/audit/me/static.txt`).
-    /// Without a published `Sync` no impl, bound or object names it: the
-    /// structural walk alone decides. A source client's `Sync` is its
-    /// source core's, whose impls the impl checks index: its statics are
-    /// checked after them (`late`, PA32 `static COUNTER: AtomicUsize`
-    /// through `unsafe impl<T: AtomicPrimitive> Sync for Atomic<T>`).
+    /// compatibility and the impls). Without a published `Sync` no impl,
+    /// bound or object names it: the structural walk alone decides. A source
+    /// client's `Sync` is its source core's, whose impls the impl checks
+    /// index: its statics are checked after them (`late`, `static COUNTER:
+    /// AtomicUsize` through `unsafe impl<T: AtomicPrimitive> Sync for
+    /// Atomic<T>`).
     pub(super) fn check_static_sync(&mut self, late: bool) -> TResult<()> {
-        // A source core's statics owe its own `sync` trait (PA32: its
-        // `unsafe impl Sync` declarations hold).
+        // A source core's statics owe its own `sync` trait (its `unsafe
+        // impl Sync` declarations hold).
         let sync = match self.k.library.autos[AUTO_SYNC] {
             NONE => self
                 .out
@@ -579,7 +578,7 @@ impl Cx<'_> {
                 continue;
             }
             // A `no_core` crate's static owes the `sync` language trait
-            // (PA31, rustc's `require_lang_item`), before any body.
+            // (rustc's `require_lang_item`), before any body.
             if self.lacks_source_lang(super::opcall::LANG_SYNC) {
                 return Err(self.error(file, node, super::opcall::SYNC_MISSING));
             }
@@ -603,7 +602,7 @@ impl Cx<'_> {
                     let signature = std::mem::replace(&mut self.ready.signature, true);
                     let mut held = self.proves(&[], sync, &[ty], &[], 0, file, node);
                     // A selected impl's bounds name traits whose impls are
-                    // not ready yet (PA32 core's `unsafe impl<T:
+                    // not ready yet (core's `unsafe impl<T:
                     // AtomicPrimitive> Sync for Atomic<T>`): they are made
                     // ready, as a use's selection does, and the goal tried
                     // again.
@@ -784,8 +783,8 @@ impl super::Typed {
     /// family, else each component (fields under the aggregate's
     /// arguments, normalized); an object by its listed traits, an opaque
     /// type by its bounds or hidden type. A parameter, projection or a
-    /// walk past rustc's component budget is assumed to hold (PA23
-    /// object slots: rustc's impossible predicates).
+    /// walk past rustc's component budget is assumed to hold (object
+    /// slots: rustc's impossible predicates).
     pub fn auto_holds(&mut self, autos: &[u32], def: u32, ty: TyId) -> bool {
         let mut seen: FxMap<(u32, TyId), ()> = FxMap::default();
         let mut stack = vec![(def, ty)];

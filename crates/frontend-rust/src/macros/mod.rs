@@ -1,4 +1,4 @@
-//! Macro matching (PA7): `macro_rules!` definitions, textual scope, rule
+//! Macro matching: `macro_rules!` definitions, textual scope, rule
 //! matching and one transcription step.
 //!
 //! The configured crate is walked once in grammar order on an explicit
@@ -53,10 +53,10 @@ pub enum Frag {
     Ty,
     Vis,
     /// `pat` before edition 2021: a `pat_param` (rustc's `PatParam {
-    /// inferred: true }`; PA34).
+    /// inferred: true }`).
     PatInferred,
     /// `expr` before edition 2024: an `expr_2021` (rustc's `Expr2021 {
-    /// inferred: true }`; PA34).
+    /// inferred: true }`).
     ExprInferred,
 }
 
@@ -303,7 +303,7 @@ pub struct Capture {
     /// Where the parsed syntax's spans start: the spelling of the parse
     /// that produced it.
     pub base: u32,
-    /// A forwarded opaque fragment (PA8): it shares an earlier capture's
+    /// A forwarded opaque fragment: it shares an earlier capture's
     /// syntax instead of parsing.
     pub forwarded: bool,
 }
@@ -339,7 +339,7 @@ pub enum Piece {
 /// A generated token's spelling, `image` of [`Macros::images`], and the
 /// span of the expression (or definition) that wrote it. An invocation
 /// token is written at `span` of the invocation's file, in that site's
-/// hygiene context (a `format_args!` capture, PA32).
+/// hygiene context (a `format_args!` capture).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GenToken {
     pub image: (u32, u32),
@@ -407,22 +407,22 @@ pub struct Macros {
     pub generated: Vec<GenToken>,
     /// The syntax of every parsed fragment.
     pub fragments: FragmentArena,
-    /// The opaque tokens of the text being matched (PA8), by offset.
+    /// The opaque tokens of the text being matched, by offset.
     pub opaques: Vec<syntax::generated::OpaqueRef>,
     /// The text of the unit that defines the macro being expanded, while
-    /// it differs from the invocation's unit (PA8): definition spans index
-    /// this text, invocation spans index [`Macros::text`].
+    /// it differs from the invocation's unit: definition spans index this
+    /// text, invocation spans index [`Macros::text`].
     pub def_text: Option<String>,
-    /// The tokens of substituted `meta` fragments (PA8), relative to each
+    /// The tokens of substituted `meta` fragments, relative to each
     /// fragment's spelling: what an attribute that holds one reads.
     pub meta_toks: Vec<(Span, TokenKind)>,
     /// The metavariable (`$e`) each [`Piece::Opaque`] substitutes for, by
     /// piece index: the delimiters of the fragment a procedural macro
-    /// sees (PA38).
+    /// sees.
     pub opaque_sites: Vec<(u32, Span)>,
     /// The `$t` each `tt` substitution transcribes, by the piece indexes
-    /// of its first and last token (PA38): rustc's metavariable span
-    /// records, except inside undelimited `$($t)*` sequences.
+    /// of its first and last token: rustc's metavariable span records,
+    /// except inside undelimited `$($t)*` sequences.
     pub tt_sites: Vec<(u32, Span, u32)>,
 }
 
@@ -676,10 +676,10 @@ pub struct Expansion {
     pub captures: (u32, u32),
 }
 
-/// The PA7 machinery as a service for crate expansion (PA8): compiling
-/// definitions, matching invocations and transcribing one step. The
-/// caller lends the text the spans index (a unit's expansion image) for
-/// each call, so one engine serves every unit.
+/// The macro matching machinery as a service for crate expansion:
+/// compiling definitions, matching invocations and transcribing one
+/// step. The caller lends the text the spans index (a unit's expansion
+/// image) for each call, so one engine serves every unit.
 pub struct Engine {
     pub macros: Macros,
     compiler: def::Compiler,
@@ -747,9 +747,9 @@ impl Engine {
     }
 
     /// The input tokens `start..end` of the invocation expanded last, when
-    /// both are token boundaries.
-    /// The desugared documentation comments of the last input: each
-    /// generated token's span and its comment's source span (PA38).
+    /// both are token boundaries. The desugared documentation comments of
+    /// the last input: each generated token's span and its comment's
+    /// source span.
     pub fn doc_tokens(&self) -> impl Iterator<Item = (Span, Span)> + '_ {
         self.input.docs.iter().flat_map(|doc| {
             self.input.toks[doc.tokens.0 as usize..doc.tokens.1 as usize]
@@ -798,7 +798,7 @@ impl Engine {
         result
     }
 
-    /// Compiles a `macro` item's rules (PA31 `decl_macro`).
+    /// Compiles a `macro` item's rules (`decl_macro`).
     pub fn compile_decl(
         &mut self,
         names: &mut Interner,
@@ -820,7 +820,7 @@ impl Engine {
 
     /// The `$NAME:pat` sites the last compiled definition's matchers may
     /// follow with `|` before edition 2021 (rustc's
-    /// `rust_2021_incompatible_or_patterns`, PA34), by `$` offset.
+    /// `rust_2021_incompatible_or_patterns`), by `$` offset.
     pub fn take_or_patterns(&mut self) -> Vec<u32> {
         std::mem::take(&mut self.compiler.or_patterns)
     }

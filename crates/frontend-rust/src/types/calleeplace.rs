@@ -1,6 +1,6 @@
-//! Callees that are overloaded places: a callee behind `Deref` steps (PA33
-//! `f(7)` for `f: Rc<dyn Fn(u32) -> u32>`), and a closure reached through
-//! overloaded places, whose kind decides whether they are mutable (PA45).
+//! Callees that are overloaded places: a callee behind `Deref` steps
+//! (`f(7)` for `f: Rc<dyn Fn(u32) -> u32>`), and a closure reached through
+//! overloaded places, whose kind decides whether they are mutable.
 //!
 //! rustc's callee autoderef (`try_overloaded_call_step` over its
 //! `Autoderef`) goes through references and alloc's `Box` as places and
@@ -67,7 +67,7 @@ impl Body<'_, '_> {
     }
 
     /// Whether callee type `callee` is an aggregate other than alloc's
-    /// `Box` (PA33), which no call dereferences.
+    /// `Box`, which no call dereferences.
     pub(super) fn unboxed_adt(&mut self, callee: T) -> bool {
         matches!(self.view(callee), View::Adt(def, _) if def != self.cx.k.owned_box_def())
     }
@@ -100,7 +100,7 @@ impl Body<'_, '_> {
 
     /// The function item a callee that is `place` calls, if one: through
     /// references (`(&f)()`, `let r = &mut f; r()`) or overloaded steps it
-    /// is the item's call after autoderef (PA42 audit `tf/p/r04`, `s01`).
+    /// is the item's call after autoderef (`tf/p/r04`, `s01`).
     pub(super) fn called_item(&mut self, mut place: T) -> u32 {
         loop {
             match self.view(place) {

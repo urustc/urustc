@@ -1,11 +1,11 @@
-//! Annotation normal forms (PA20): a `let` annotation whose projections
-//! PA9 normalized keeping regions ([`crate::types::AnnotationNorm`])
+//! Annotation normal forms: a `let` annotation whose projections type
+//! checking normalized keeping regions ([`crate::types::AnnotationNorm`])
 //! reads as that type, and what its selections require of its regions
-//! (equations both ways, the selected impls' where-clauses under the
-//! body's assumptions) is required at the projection, a bound region of an enclosing
+//! (equations both ways, the selected impls' where-clauses under the body's
+//! assumptions) is required at the projection, a bound region of an enclosing
 //! function pointer a placeholder of a fresh universe
-//! (`inferred-parents/direct-static`: `for<'a> fn(&'a u8) -> <W<_> as
-//! Q<'a, _>>::Out` with `impl Q<'static, u16>` asks `'a: 'static`).
+//! (`inferred-parents/direct-static`: `for<'a> fn(&'a u8) -> <W<_> as Q<'a,
+//! _>>::Out` with `impl Q<'static, u16>` asks `'a: 'static`).
 
 use super::{Walk, map_region};
 use crate::names::{FxMap, node_key};
@@ -15,8 +15,8 @@ use crate::syntax::NodeId;
 use crate::types::NeedRegion;
 
 impl Walk<'_, '_> {
-    /// The normal form PA9 recorded for annotation `node`, its equations
-    /// required; `None` without one.
+    /// The normal form type checking recorded for annotation `node`, its
+    /// equations required; `None` without one.
     pub(super) fn annotation_norm(&mut self, node: NodeId) -> Option<RTy> {
         let typed = self.rx.typed;
         let norm = typed

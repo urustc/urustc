@@ -1,4 +1,4 @@
-//! The trait goal a mismatch leaves unmet (PA19).
+//! The trait goal a mismatch leaves unmet.
 //!
 //! The course checks a call's bounds once its value met what is expected:
 //! `let _: u8 = f(D)` for `D: P<u16>` and `fn f<O, X: P<O>>(x: X) -> O`

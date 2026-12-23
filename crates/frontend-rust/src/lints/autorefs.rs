@@ -1,4 +1,4 @@
-//! `dangerous_implicit_autorefs` (PA41), after rustc_lint's
+//! `dangerous_implicit_autorefs`, after rustc_lint's
 //! `ImplicitAutorefs`, deny by default: an implicit borrow of a place
 //! that, through field and index projections, dereferences a raw
 //! pointer. The borrow is a field expression's last autoderef step when

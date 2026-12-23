@@ -1,4 +1,4 @@
-//! Source tokens (PA1).
+//! Source tokens.
 //!
 //! [`Lexer`] is a pull lexer over immutable, newline-normalized source text.
 //! Each [`Token`] records its kind and a byte [`Span`] into that text; the
@@ -87,7 +87,7 @@ pub enum TokenKind {
     RawByteStr,
     RawCStr,
     Punct(Punct),
-    /// An opaque macro fragment substituted into generated syntax (PA8),
+    /// An opaque macro fragment substituted into generated syntax,
     /// spelled by its span of the expansion image. The lexer never
     /// produces it.
     Opaque,
@@ -238,7 +238,7 @@ pub enum LexErrorKind {
     UnknownTokenStart,
     /// An identifier or lifetime directly before a quote or `#` that no
     /// literal prefix explains (edition 2021 on). The lexer keeps it as a
-    /// token (PA2); a parser's cursor reports it at the prefix's start.
+    /// token; a parser's cursor reports it at the prefix's start.
     ReservedPrefix,
 }
 
@@ -259,7 +259,7 @@ impl LexErrorKind {
 }
 
 /// Whether `text` is one identifier: an identifier start, then
-/// identifier continues (the bridge's identifier check, PA38).
+/// identifier continues (the bridge's identifier check).
 pub fn is_identifier(text: &str) -> bool {
     let mut chars = text.chars();
     chars.next().is_some_and(chars::is_id_start) && chars.all(chars::is_id_continue)
@@ -313,9 +313,9 @@ pub struct Lexer<'src> {
     src: &'src str,
     pos: usize,
     done: bool,
-    /// Lexes as editions before 2021 do (PA41): no reserved prefixes, C
-    /// strings or raw lifetimes (`c"x"` is `c` and `"x"`, `'r#a` is `'r`,
-    /// `#` and `a`).
+    /// Lexes as editions before 2021 do: no reserved prefixes, C strings
+    /// or raw lifetimes (`c"x"` is `c` and `"x"`, `'r#a` is `'r`, `#` and
+    /// `a`).
     legacy: bool,
 }
 
@@ -378,7 +378,7 @@ impl<'src> Lexer<'src> {
         }
     }
 
-    /// Lexes by the rules of editions before 2021 (PA41) when `legacy`.
+    /// Lexes by the rules of editions before 2021 when `legacy`.
     pub fn set_legacy(&mut self, legacy: bool) {
         self.legacy = legacy;
     }

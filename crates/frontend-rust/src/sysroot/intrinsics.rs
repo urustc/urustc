@@ -1,8 +1,7 @@
-//! Declared intrinsics (PA31): a source core's free `#[rustc_intrinsic]`
+//! Declared intrinsics: a source core's free `#[rustc_intrinsic]`
 //! functions, bodiless or with a fallback body, bound by name to the
 //! pinned rust-1.98.0 declarations ([`PINNED`], generated from
-//! `library/core/src/intrinsics` by
-//! `student.tests/pa31/loop171/gen_intrinsics.py`).
+//! `library/core/src/intrinsics` by).
 //!
 //! Binding follows name resolution and the feature checks and precedes
 //! the attribute contracts. Each declaration, in definition order, at its
@@ -101,7 +100,7 @@ pub fn check(linter: &Linter<'_>) -> LResult<()> {
     if declared.is_empty() {
         return Ok(());
     }
-    // Each crate's own requests (PA33: a whole-graph guest's).
+    // Each crate's own requests (a whole-graph guest's).
     let mut gated_of: FxMap<u32, bool> = FxMap::default();
     // The written types' resolutions, read once.
     let mut types: FxMap<u64, u32> = FxMap::default();

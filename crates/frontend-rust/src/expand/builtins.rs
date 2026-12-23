@@ -1,7 +1,8 @@
-//! The builtin macros (PA8): `cfg!`, the location macros, `stringify!`
-//! and the eager `concat!`, `compile_error!`, `env!`, `include_str!`,
-//! `include_bytes!` and `include!`; PA26's eager `option_env!`, a core
-//! library macro outside the builtin prelude's numbered definitions.
+//! The builtin macros: `cfg!`, the location macros, `stringify!` and
+//! the eager `concat!`, `compile_error!`, `env!`, `include_str!`,
+//! `include_bytes!` and `include!`; operator typing's eager
+//! `option_env!`, a core library macro outside the builtin prelude's
+//! numbered definitions.
 //!
 //! A builtin's value is one literal token spelled in its unit's image and
 //! parsed by the ordinary parser, so it gets typed literal storage like
@@ -277,7 +278,7 @@ impl Session<'_> {
                     ));
                 }
                 // A whole-graph guest's root module is named after its
-                // crate (PA33).
+                // crate.
                 let mut parts = Vec::new();
                 let mut module = p.ctx.module;
                 while module != NONE {
@@ -362,9 +363,8 @@ impl Session<'_> {
     }
 
     /// Parses committed eager invocation `p` (expansion `id`)'s arguments
-    /// and queues the invocations inside them — only the first
-    /// argument's for a `format_args!` template (PA32) — finishing once
-    /// they expand.
+    /// and queues the invocations inside them — only the first argument's
+    /// for a `format_args!` template — finishing once they expand.
     pub(super) fn wait_eager(
         &mut self,
         p: Pending,
@@ -657,9 +657,9 @@ impl Session<'_> {
         Ok(())
     }
 
-    /// Environment variable `name`: the expanding guest's own value
-    /// (PA34), else the source provider's, looked up once per name:
-    /// `None` when undefined, `Err` when not Unicode.
+    /// Environment variable `name`: the expanding guest's own value,
+    /// else the source provider's, looked up once per name: `None` when
+    /// undefined, `Err` when not Unicode.
     fn env_value(&mut self, name: &str) -> Option<Result<String, ()>> {
         if let Some((_, value)) = self.env_now.iter().find(|(key, _)| key == name) {
             self.provider.own_variable(name, value);

@@ -1,6 +1,6 @@
-//! Inherent impls (PA18's subset of PA19's methods): `impl<..> L<..>`
-//! blocks of a local aggregate whose member functions a type-relative
-//! value path `L::<..>::f` names.
+//! Inherent impls (the subset of trait selection's methods): `impl<..>
+//! L<..>` blocks of a local aggregate whose member functions a
+//! type-relative value path `L::<..>::f` names.
 //!
 //! [`Cx::find_inherent_impls`] marks each impl without a trait and its
 //! member functions before signatures are elaborated, so a member's
@@ -29,13 +29,13 @@ use crate::names::{DefKind, FxMap};
 use crate::syntax::{ItemKind, Kind, NodeId};
 
 pub(super) const LOCAL: &str = "inherent impl requires a local nominal type";
-/// An inherent impl of an extern type (PA32, the reference's wording).
+/// An inherent impl of an extern type (the reference's wording).
 pub(super) const EXTERN_TARGET: &str =
     "inherent impl requires a nominal or authorized primitive target";
 /// [`LOCAL`] for a library or imported nominal target.
 pub(super) const FOREIGN_NOMINAL: &str =
     "inherent impl requires a local nominal type; foreign permissions require their wider profile";
-/// An inherent impl of a marker-only object (PA23).
+/// An inherent impl of a marker-only object.
 pub(super) const OBJECT_PRINCIPAL: &str = "inherent object impl requires a principal trait";
 const QUALIFIED: &str = "inherent impls cannot be unsafe or negative";
 const UNCONSTRAINED: &str = "impl type and const parameters must constrain its target";
@@ -62,8 +62,8 @@ pub struct InherentImpls {
     /// The impls whose target leaves a parameter its bounds may
     /// constrain ([`Cx::check_inherent_constrained`]).
     pub unconstrained: Vec<u32>,
-    /// The member functions and associated constants (PA20), to their
-    /// impl's `Self` definition.
+    /// The member functions and associated constants, to their impl's
+    /// `Self` definition.
     pub members: FxMap<u32, u32>,
     /// Each impl's member functions, in definition order.
     pub of_impl: FxMap<u32, Vec<u32>>,
@@ -80,10 +80,10 @@ pub struct InherentImpls {
     /// parameter): only equal heads or a wildcard can overlap (rustc's
     /// fast reject).
     pub heads: FxMap<(u32, u32, u64), Vec<u32>>,
-    /// The inherent associated constants by name ID (PA20).
+    /// The inherent associated constants by name ID.
     pub const_names: FxMap<u32, Vec<u32>>,
-    /// The inherent associated type aliases (PA20) to their impl's
-    /// `Self` definition.
+    /// The inherent associated type aliases to their impl's `Self`
+    /// definition.
     pub types: FxMap<u32, u32>,
     /// Each impl's type aliases, in definition order.
     pub types_of: FxMap<u32, Vec<u32>>,
@@ -99,10 +99,10 @@ pub struct InherentImpls {
     /// The impls an early evaluation declared over a duplicate member,
     /// reported by their definition-order check.
     pub duplicates: FxMap<u32, ()>,
-    /// The imported members that declare a `self` receiver (PA31).
+    /// The imported members that declare a `self` receiver.
     pub receivers: FxMap<u32, ()>,
     /// The imported members of an aggregate by name ID that their
-    /// provider could not transport (opaque declarations, PA31).
+    /// provider could not transport (opaque declarations).
     pub refused: FxMap<(u32, u32), u32>,
     /// Whether a primitive target has members ([`primitive_owner`]).
     pub primitive: bool,
@@ -116,8 +116,8 @@ const WILDCARD: u64 = u64::MAX;
 pub const PRIMITIVE_OWNERS: u32 = u32::MAX - 64;
 
 /// The owner key of a primitive target's inherent members in a crate
-/// declaring `#![rustc_coherence_is_core]` (PA31): rustc's simplified
-/// type of target `t` (`[T]` whatever its element, an array whatever its
+/// declaring `#![rustc_coherence_is_core]`: rustc's simplified type of
+/// target `t` (`[T]` whatever its element, an array whatever its
 /// length), keying the tables an aggregate's definition keys.
 pub fn primitive_owner(types: &super::ty::Types, t: TyId) -> Option<u32> {
     let code = match types.kind(t) {
@@ -163,8 +163,8 @@ impl Cx<'_> {
         if by_scope.is_empty() {
             return;
         }
-        // Member functions and associated constants (PA20) share the
-        // value namespace of their impl.
+        // Member functions and associated constants share the value
+        // namespace of their impl.
         for (def, d) in k
             .own_defs()
             .map(|def| (def as usize, &k.defs[def as usize]))
@@ -191,7 +191,7 @@ impl Cx<'_> {
                         .push(def as u32);
                 }
             }
-            // Type aliases (PA20's inherent associated types).
+            // Type aliases (the inherent associated types).
             if d.kind == DefKind::Alias
                 && let Some(&(self_def, _)) = by_scope.get(&d.scope)
             {
@@ -227,9 +227,9 @@ impl Cx<'_> {
     }
 
     /// Checks inherent impl `self_def`'s target `template` under the
-    /// impl's predicates (PA45: `impl<T> W<T>` for `struct W<T: E>(T)`)
-    /// and records it for its implicitly sized arguments' check once
-    /// every aggregate's fields are complete (rustc E0277 for `impl
+    /// impl's predicates (`impl<T> W<T>` for `struct W<T: E>(T)`) and
+    /// records it for its implicitly sized arguments' check once every
+    /// aggregate's fields are complete (rustc E0277 for `impl
     /// P<S<[u8]>>`). Both are reported at the first member with a `self`
     /// receiver, as the reference checks them with that receiver's type,
     /// else at the impl.
@@ -341,8 +341,8 @@ impl Cx<'_> {
         Ok(())
     }
 
-    /// Checks an inherent impl's header (at its definition, PA19's
-    /// declaration order) and keeps its members' frame.
+    /// Checks an inherent impl's header (at its definition, trait
+    /// selection's declaration order) and keeps its members' frame.
     pub fn inherent_header(&mut self, self_def: u32) -> TResult<()> {
         self.declare_item_params(self_def)?;
         let (file, node, item) = self.item_of(self_def);
@@ -360,8 +360,8 @@ impl Cx<'_> {
         }
         // A non-local target is reported at the target (Drop's at its impl).
         let (frame, template) = self.impl_target(file, target, target, &item, LOCAL)?;
-        // An object's members are its principal trait's (PA23), a
-        // primitive's its simplified type's (PA31).
+        // An object's members are its principal trait's, a primitive's
+        // its simplified type's.
         let adt_def = match self.out.types.kind(template) {
             TyKind::Adt { def, .. } => def,
             TyKind::Dynamic { shape, .. } => self.out.types.dyn_shape(shape).principal,
@@ -404,8 +404,8 @@ impl Cx<'_> {
             },
         );
         let mut needs = self.impl_needs(file, &item, self_def)?;
-        // Built-in where-clauses on other subjects (`where I::Out:
-        // Copy`) bind the impl's uses too (PA20 `projected-method-inputs`).
+        // Built-in where-clauses on other subjects (`where I::Out: Copy`)
+        // bind the impl's uses too (`projected-method-inputs`).
         if !self.builtin_wheres(file, &item)?.is_empty() {
             let wheres = self.composite_wheres(self_def)?;
             needs.extend(
@@ -431,7 +431,7 @@ impl Cx<'_> {
             .cloned()
             .unwrap_or_default();
         // A type alias and a function of one name conflict (rustc's
-        // E0592 across namespaces, PA20), in one impl too.
+        // E0592 across namespaces), in one impl too.
         let name_of = |def: u32| self.k.defs[def as usize].name.0;
         if types
             .iter()
@@ -551,8 +551,8 @@ impl Cx<'_> {
         self.early_fn_bounds(method)?;
         let template = self.out.inherent.selfs[&self_def].template;
         // Its own built-in bounds on the impl's parameters hold in its
-        // signature (PA32: `impl<T> [T] { fn as_simd(&self) -> &[Simd<T,
-        // N>] where T: SimdElement }`), and only there.
+        // signature (`impl<T> [T] { fn as_simd(&self) -> &[Simd<T, N>]
+        // where T: SimdElement }`), and only there.
         let own = self.own_param_bounds(method);
         let saved = self.assume_param_bounds(&own);
         let signed = self.drop_signature(method, &frame);
@@ -699,7 +699,7 @@ impl Cx<'_> {
             return self.unproved_receiver(file, param, RECEIVER_SHAPE);
         }
         // Compared without interning the erased forms (the reference's
-        // `'static` aggregates are not types of the view, PA19
+        // `'static` aggregates are not types of the view,
         // `equivalent-receiver-lifetimes`).
         if targs != own_targs && !super::assoc::same_erased(&self.out.types, t, template) {
             let types = &self.out.types;
@@ -971,8 +971,8 @@ impl Cx<'_> {
                 }
                 (TyKind::Slice(_), TyKind::Slice(_))
                 | (TyKind::ArrayN { .. }, TyKind::ArrayN { .. }) => true,
-                // Objects of one shape by their arguments (PA23 `impl<T> K
-                // for dyn A<T, T>` meets `dyn A<T, u32>`).
+                // Objects of one shape by their arguments (`impl<T> K for
+                // dyn A<T, T>` meets `dyn A<T, u32>`).
                 (TyKind::Dynamic { shape: s, .. }, TyKind::Dynamic { shape: t, .. }) => s == t,
                 (
                     TyKind::Array {
@@ -1139,15 +1139,15 @@ impl Cx<'_> {
     }
 
     /// The member functions named `name` of aggregate `adt_def`'s
-    /// inherent impls, with their impls.
-    /// The type an inherent associated type path names (PA20's subset):
-    /// among aggregate `adt_def`'s impls' aliases `name`, those
-    /// accessible from `module`, the one whose closed target is the
-    /// prefix type `prefix_ty`; generic or lifetime-bearing owners and
-    /// members are beyond the subset. `None` without such an alias (the
-    /// path is not one). `node` is the path, `prefix` its prefix syntax
-    /// and `annotation` whether that is a qualified type (`<S>::A`); the
-    /// semantic view records the selection.
+    /// inherent impls, with their impls. The type an inherent associated
+    /// type path names (the subset): among aggregate `adt_def`'s impls'
+    /// aliases `name`, those accessible from `module`, the one whose
+    /// closed target is the prefix type `prefix_ty`; generic or
+    /// lifetime-bearing owners and members are beyond the subset. `None`
+    /// without such an alias (the path is not one). `node` is the path,
+    /// `prefix` its prefix syntax and `annotation` whether that is a
+    /// qualified type (`<S>::A`); the semantic view records the
+    /// selection.
     pub(super) fn inherent_type(
         &mut self,
         file: u32,

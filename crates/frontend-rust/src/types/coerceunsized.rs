@@ -1,4 +1,4 @@
-//! A struct value's unsizing coercion (PA32 core's `cell.rs`
+//! A struct value's unsizing coercion (core's `cell.rs`
 //! `assert_coerce_unsized`: `let _: UnsafeCell<&dyn Send> = a` for `a:
 //! UnsafeCell<&i32>`).
 //!
@@ -12,17 +12,16 @@
 //! object's traits are the coercion's pending goals, as rustc defers
 //! the nested obligations other than `CoerceUnsized` and `Unsize`.
 //!
-//! The reference's rules (`student.tests/pa32/loop177/coerceunsized/`):
-//! a coercion between two applications of one struct whose arguments do
-//! not unify selects the impl (a let, a result, an argument, a join's
-//! branches, nested structs); a failed selection, like other pairs and an
-//! object the source is known not to implement, is "incompatible types"
-//! ("invalid scalar cast" of a cast). The value is
-//! recorded as an [`AdjustKind::Unsize`] adjustment: the region walk
+//! The reference's rules: a coercion between two applications of one
+//! struct whose arguments do not unify selects the impl (a let, a result,
+//! an argument, a join's branches, nested structs); a failed selection,
+//! like other pairs and an object the source is known not to implement,
+//! is "incompatible types" ("invalid scalar cast" of a cast). The value
+//! is recorded as an [`AdjustKind::Unsize`] adjustment: the region walk
 //! relates the changed argument as the pointer's coercion
-//! ([`crate::regions`]' `relate_struct_coerced`), body IR casts the
-//! value (`CastKind::Unsize`) and lowering rebuilds it field by field
-//! (rustc's `coerce_unsized_into`).
+//! ([`crate::regions`]' `relate_struct_coerced`), body IR casts the value
+//! (`CastKind::Unsize`) and lowering rebuilds it field by field (rustc's
+//! `coerce_unsized_into`).
 
 use super::body::{Body, Expect};
 use super::infer::{T, VarKind, View};
@@ -212,11 +211,11 @@ impl Body<'_, '_> {
                 (View::Array(..) | View::ArrayN(..), View::Slice(_)) => {
                     return self.pointee_unsizing(node, x, y);
                 }
-                // A smart pointer's own pointee pair (PA33: `Box<T>`,
-                // `Rc<T>`) owes an object's goals once its source is
-                // known or numeric, whatever it is (PA44: a reference, a
-                // function item, a parameter, an opaque type); a pair of
-                // parameters holds by its assumption.
+                // A smart pointer's own pointee pair (`Box<T>`, `Rc<T>`)
+                // owes an object's goals once its source is known or
+                // numeric, whatever it is (a reference, a function item,
+                // a parameter, an opaque type); a pair of parameters
+                // holds by its assumption.
                 (source, View::Rigid) if !self.is_open(source) => {
                     return self.pointee_unsizing(node, x, y);
                 }
@@ -280,13 +279,13 @@ impl Body<'_, '_> {
         }
         // An object takes any source but a general variable (rustc's
         // `assemble_candidates_for_unsizing`), its traits the coercion's
-        // goals: a numeric one (PA33 `Box::new(1.5)` as `Box<dyn
-        // Display>`), an open one (`Box::new([1, 2])`), and one its
-        // pending arguments wait for (`T: Unsize<dyn Future<Output =
-        // ?U>>`). A struct whose tail reaches an object unsizes through
-        // it (syn's `Box::new(NoDrop::new(iter::empty()))` for
-        // `Box<NoDrop<dyn IterTrait<'a, T>>>`, where the goals infer the
-        // iterator's item).
+        // goals: a numeric one (`Box::new(1.5)` as `Box<dyn Display>`),
+        // an open one (`Box::new([1, 2])`), and one its pending
+        // arguments wait for (`T: Unsize<dyn Future<Output = ?U>>`). A
+        // struct whose tail reaches an object unsizes through it (syn's
+        // `Box::new(NoDrop::new(iter::empty()))` for `Box<NoDrop<dyn
+        // IterTrait<'a, T>>>`, where the goals infer the iterator's
+        // item).
         if let Some((pairs, x, y)) = self.tail_object(a, b) {
             let ready = y.as_canon().is_some() || self.pending_tail(a, b).is_some();
             if !ready || self.inf.object_targs(x, &self.cx.out.types).is_some() {
@@ -300,8 +299,8 @@ impl Body<'_, '_> {
             );
         }
         // An array unsizes to a slice, and a struct through a tail that
-        // is one (PA44: `Box::new(D(1, [2]))` for `Box<D<[u8]>>`), once
-        // their elements agree, which the coercion's goals unify.
+        // is one (`Box::new(D(1, [2]))` for `Box<D<[u8]>>`), once their
+        // elements agree, which the coercion's goals unify.
         Some(match self.tail_unsizing(a, b) {
             Some((mut pairs, e, f)) => {
                 pairs.push((e, f));

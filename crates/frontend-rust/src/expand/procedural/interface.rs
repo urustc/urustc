@@ -1,8 +1,8 @@
-//! A macro crate's interface (PA38): its entries in source order, each
-//! with its name, kind, derive helpers and definition location, and the
-//! identity of the host built for it. The interface session writes it with
-//! the harness that registers the entries as rustc's proc-macro harness
-//! does; a target compilation reads it to resolve invocations.
+//! A macro crate's interface: its entries in source order, each with its
+//! name, kind, derive helpers and definition location, and the identity of
+//! the host built for it. The interface session writes it with the harness
+//! that registers the entries as rustc's proc-macro harness does; a target
+//! compilation reads it to resolve invocations.
 
 use crate::attr::{AttrInput, AttrKind};
 use crate::lexer::{Punct, TokenKind};

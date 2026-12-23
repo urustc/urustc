@@ -1,8 +1,8 @@
-//! The semantic view's declaration well-formedness (PA19/PA20): the
-//! aggregates' declaration goals after every field type is known
+//! The semantic view's declaration well-formedness: the aggregates'
+//! declaration goals after every field type is known
 //! ([`Cx::declaration_wf`]), and a trait impl's requirement goals and
 //! where-clause subjects ([`Cx::impl_requirement_goals`]). Moved from
-//! [`super::semantic`] at the fourth PA20 audit (loop 92).
+//! [`super::semantic`] at the fourth projection audit.
 
 use super::Cx;
 use super::body::Body;
@@ -59,9 +59,8 @@ impl Cx<'_> {
         }
         let indexed = self.index_impls_early(impls);
         // An early readiness that recorded predicates here keeps the types
-        // they name (eighth audit: `R<T: Q<{<S as A<u8>>::C}>>` readied
-        // `impl<T: P<T>> A<T> for S`, whose predicates outlived the
-        // rollback).
+        // they name (`R<T: Q<{<S as A<u8>>::C}>>` readied `impl<T: P<T>>
+        // A<T> for S`, whose predicates outlived the rollback).
         let recorded = self
             .out
             .traits
@@ -163,7 +162,7 @@ impl Cx<'_> {
             // goal is its bound's (`direct-header-binding`,
             // `equations/header-formed`).
             if self.out.traits.is_equality(p.def) {
-                // A quantified one's are canonical (PA21 `result-inherited-
+                // A quantified one's are canonical (`result-inherited-
                 // result`: `<u8 as A<'^0>>::Out`, `<u8 as A<'1>>::Out`,
                 // `<u8 as A<'static>>::Out` for `impl Mid for u8`).
                 match self.semantics && super::quantified::ref_has_local(&self.out.types, &p) {
@@ -177,8 +176,8 @@ impl Cx<'_> {
             let goal = self.instantiate_pred(p, &args, Some(&regions));
             // A trait bound on the trait's own member over `Self` is its
             // conformance's ([`Cx::header_conformance`]): instantiated, not
-            // proved under the aliases (`loop122/nest_n1`: `<u8 as
-            // A<'^0>>::Out`, no `<u8 as A<'1>>::Out`).
+            // proved under the aliases (`<u8 as A<'^0>>::Out`, no `<u8 as
+            // A<'1>>::Out`).
             if subject.is_some_and(|s| !self.where_subject_proved(tref.def, self_term, s)) {
                 continue;
             }
@@ -194,9 +193,9 @@ impl Cx<'_> {
         self.impl_outlives_subjects(at);
         // The trait's built-in where-clauses on other subjects are
         // instantiated too (`header-projections/parameter-bound`), each
-        // subject once, all before any is proved (`loop122/h33`).
-        // A projected one is proved of its normal form
-        // (`inherited-mixed-arguments`: `<u8 as B<T, N>>::Out` is `[T; N]`).
+        // subject once, all before any is proved. A projected one is proved
+        // of its normal form (`inherited-mixed-arguments`: `<u8 as B<T,
+        // N>>::Out` is `[T; N]`).
         let mut subjects: Vec<(TyId, TyId)> = Vec::new();
         for (subject, _) in self.composite_wheres(tref.def).unwrap_or_default() {
             if Some(subject) != self_term {
@@ -224,9 +223,9 @@ impl Cx<'_> {
                     body.where_subject_proof(t);
                 }
                 // Under the impl's own regions, quietly: no impl value
-                // under fresh regions, no erased one (`loop103/i3`: `where
-                // Self::Out: Copy` with `type Out = &'a u8` interns
-                // neither `&'1 u8` nor `&'static u8`).
+                // under fresh regions, no erased one (`where Self::Out:
+                // Copy` with `type Out = &'a u8` interns neither `&'1 u8`
+                // nor `&'static u8`).
                 let quiet = std::mem::replace(&mut body.cx.out.fresh_quiet, true);
                 body.cx.normalize_keeping(t, &[]);
                 body.cx.out.fresh_quiet = quiet;
@@ -241,9 +240,8 @@ impl Cx<'_> {
     /// Whether trait `trait_def`'s built-in where-clause subject `subject`
     /// (over its `Self`, `self_term`) is proved at an impl's requirements
     /// ([`Body::where_subject_proof`]): any but a projection of the
-    /// trait's own member on `Self`, a result bound its conformance
-    /// proves (`loop122/h1`: a supertrait's `Self::Out: Copy`; `h4`: its
-    /// own, nothing).
+    /// trait's own member on `Self`, a result bound its conformance proves
+    /// (a supertrait's `Self::Out: Copy`; `h4`: its own, nothing).
     fn where_subject_proved(&self, trait_def: u32, self_term: Option<TyId>, subject: TyId) -> bool {
         let types = &self.out.types;
         match types.kind(subject) {
@@ -281,9 +279,8 @@ impl Body<'_, '_> {
     /// at first use), its projections normalized at the item as an
     /// annotation's (each through its impl's fresh `inference` regions,
     /// the value under them, then under the goal's), then the normal
-    /// form (`loop122/h1`: `<u8 as B<'1>>::Out`, `&'2 u8`, `&'1 u8`;
-    /// `h11` without impl lifetimes: `&'1 u8`, `&'static u8`; `h22`:
-    /// `(&'1 u8, u8)`).
+    /// form (`<u8 as B<'1>>::Out`, `&'2 u8`, `&'1 u8`; `h11` without
+    /// impl lifetimes: `&'1 u8`, `&'static u8`; `h22`: `(&'1 u8, u8)`).
     pub(super) fn where_subject_proof(&mut self, subject: TyId) {
         let node = self.root;
         let mut regions: Vec<super::Region> = Vec::new();

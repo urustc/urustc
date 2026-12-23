@@ -1,38 +1,37 @@
 //! The small external metadata of `core` and `std`.
 //!
-//! Nothing is allocated until a program needs it. The base gives the
-//! extern prelude `core` (and `std` unless the crate is `no_std`), both
-//! naming one root module, with `ops::Drop`. Trait modules are loaded on
-//! demand: `marker::{Copy, Sized}` and `clone::Clone`. The language items
-//! that desugarings name are headers loaded on first use: a `for` loop
-//! needs `iter`, `option`, `slice` and `ptr`; an equality operator needs
-//! `cmp::PartialEq`, an ordering operator the rest of `cmp`, and a
-//! compound assignment its `ops` trait (`AddAssign`). Definitions keep their identity through aliases, reexports and
-//! globs because they are created once. A library member a body names is
-//! published at its first use in the resolution walk: the slice `len`
-//! (an inherent owner of `[T]`, then `len`; PA26's slice length, which
-//! the reference numbers as the next two definitions where it first
-//! meets a member named `len`). The standard prelude's `Option`, `Some`
-//! and `None` load the `option` header (and the base) at their first
-//! demand, as an import of `core::option::Option` does; `Result`, `Ok`
-//! and `Err` load the `result` header so. The prelude's callable traits
-//! `Fn`, `FnMut` and `FnOnce` publish together in `ops` at the first
-//! demand of one of their names (PA24's `core::ops::function`, whose
-//! module has no definition): each trait, its `Self` and `Args`, then
-//! `FnOnce`'s `Output` (pa21 `callable-bound-item`: ten definitions after
-//! the base). A type-relative path whose member is named `MAX` asks for
-//! the primitive constants (PA26's `u8::MAX`, the inherent `impl u8 {
-//! const MAX }` of each integer and `char`): they are published
-//! after the resolution walk, so their definitions number after every
-//! sourced one (the reference's numbering does not move with them). The
-//! `primitive` module (`core::primitive::u32`) reexports the primitive
-//! types; the reference gives it no definition number before the crate's
-//! items, so it loads at its first member lookup, not with an import's
-//! collection.
+//! Nothing is allocated until a program needs it. The base gives the extern
+//! prelude `core` (and `std` unless the crate is `no_std`), both naming one
+//! root module, with `ops::Drop`. Trait modules are loaded on demand:
+//! `marker::{Copy, Sized}` and `clone::Clone`. The language items that
+//! desugarings name are headers loaded on first use: a `for` loop needs
+//! `iter`, `option`, `slice` and `ptr`; an equality operator needs
+//! `cmp::PartialEq`, an ordering operator the rest of `cmp`, and a compound
+//! assignment its `ops` trait (`AddAssign`). Definitions keep their identity
+//! through aliases, reexports and globs because they are created once. A
+//! library member a body names is published at its first use in the
+//! resolution walk: the slice `len` (an inherent owner of `[T]`, then `len`;
+//! operator typing's slice length, which the reference numbers as the next
+//! two definitions where it first meets a member named `len`). The standard
+//! prelude's `Option`, `Some` and `None` load the `option` header (and the
+//! base) at their first demand, as an import of `core::option::Option` does;
+//! `Result`, `Ok` and `Err` load the `result` header so. The prelude's
+//! callable traits `Fn`, `FnMut` and `FnOnce` publish together in `ops` at
+//! the first demand of one of their names (closure typing's
+//! `core::ops::function`, whose module has no definition): each trait, its
+//! `Self` and `Args`, then `FnOnce`'s `Output` (pa21 `callable-bound-item`:
+//! ten definitions after the base). A type-relative path whose member is
+//! named `MAX` asks for the primitive constants (operator typing's `u8::MAX`,
+//! the inherent `impl u8 { const MAX }` of each integer and `char`): they are
+//! published after the resolution walk, so their definitions number after
+//! every sourced one (the reference's numbering does not move with them). The
+//! `primitive` module (`core::primitive::u32`) reexports the primitive types;
+//! the reference gives it no definition number before the crate's items, so
+//! it loads at its first member lookup, not with an import's collection.
 //!
 //! The `cmp` items publish in their declarations' dependency order (the
-//! reference's; PA24 `ord-cmp`): `Eq` after `PartialEq`, `PartialOrd`
-//! after `PartialEq`, `Ordering` and `option`, `Ord` after `Eq` and
+//! reference's; `ord-cmp`): `Eq` after `PartialEq`, `PartialOrd` after
+//! `PartialEq`, `Ordering` and `option`, `Ord` after `Eq` and
 //! `PartialOrd`; `Ordering`'s derives follow it, and an item whose
 //! dependency is still being published waits to the end of the demand.
 //! A prelude name in the type namespace demands its trait even where a
@@ -61,16 +60,16 @@ pub struct Library {
     /// `ptr::read`, published with `IterMut` (its `next` reads through it).
     pub ptr_read: u32,
     /// The `ptr` module's functions by [`PTR_FNS`] index, each followed
-    /// by its `T` (PA28), published together at the module's first
-    /// demand ([`NONE`] before).
+    /// by its `T`, published together at the module's first demand
+    /// ([`NONE`] before).
     pub ptr_fns: [u32; 9],
-    /// `atomic::AtomicU32` (PA28): its constructor `new` follows it, and
-    /// its methods ([`ATOMIC_METHODS`] order) start at `atomic_methods`.
+    /// `atomic::AtomicU32`: its constructor `new` follows it, and its
+    /// methods ([`ATOMIC_METHODS`] order) start at `atomic_methods`.
     pub atomic_u32: u32,
     pub atomic_methods: u32,
     /// The `atomic` segment `(file, node)` of the first import that
-    /// published `AtomicU32` (PA41: the types view's methods' rows name
-    /// its use tree), or `(NONE, NONE)`.
+    /// published `AtomicU32` (the types view's methods' rows name its
+    /// use tree), or `(NONE, NONE)`.
     pub atomic_site: (u32, u32),
     pub cmp: u32,
     /// The published `cmp` items, one [`CMP_ITEMS`] bit each, and those
@@ -87,9 +86,9 @@ pub struct Library {
     /// ([`NONE`] before).
     pub cmp_defs: [u32; 5],
     /// The comparison traits a path or a method name names, one
-    /// [`CMP_ITEMS`] bit each (PA26): only these are typed traits from
-    /// the start; an overloaded comparison types its trait at its first
-    /// use (the reference's types view).
+    /// [`CMP_ITEMS`] bit each: only these are typed traits from the
+    /// start; an overloaded comparison types its trait at its first use
+    /// (the reference's types view).
     pub cmp_named: u8,
     /// The `Ord` trait: its `Self`, then `cmp`, `min`, `max` and `clamp`
     /// follow it.
@@ -103,8 +102,8 @@ pub struct Library {
     pub assign_traits: [u32; 10],
     /// The compound assignment traits an import or path names, one bit
     /// per [`ASSIGN_TRAITS`] index: only these are typed traits (one an
-    /// operator alone publishes after resolution has no typed records,
-    /// as the reference's types view shows none, PA9 `control/case-029`).
+    /// operator alone publishes after resolution has no typed records, as
+    /// the reference's types view shows none, `control/case-029`).
     pub assign_looked: u16,
     /// Each published operator trait of [`OP_TRAITS`] ([`NONE`] before):
     /// `Self`, then `Rhs` if it has one, then `Output` if it has one,
@@ -143,7 +142,7 @@ pub struct Library {
     pub primitive_max: [u32; 19],
     /// Each primitive's published `MIN` constant, as `primitive_max`.
     pub primitive_min: [u32; 19],
-    /// The `panic` module's scope (PA23).
+    /// The `panic` module's scope.
     pub panic: u32,
     /// The `sync` module's and its `atomic` module's scopes, and
     /// `atomic::Ordering` (its five variants' value and type definitions
@@ -153,7 +152,7 @@ pub struct Library {
     pub atomic_ordering: u32,
     /// Whether a path names `atomic::Ordering` or a variant.
     pub atomic_used: bool,
-    /// The `option_env` builtin macro at the core root (PA26).
+    /// The `option_env` builtin macro at the core root.
     pub option_env: u32,
     /// The `mem` module's scope, its `ManuallyDrop` struct (its `T` and
     /// constructor `new` follow it), and whether a path names them.
@@ -165,7 +164,7 @@ pub struct Library {
     /// twelve `Iterator` impls ([`RANGE_INTS`] order: `Self`, `Item`,
     /// `next` each), whether the typer declares it (a path or a range
     /// expression names it), and whether a half-open range expression
-    /// demands it after the walk (PA26).
+    /// demands it after the walk.
     pub range: u32,
     pub range_impls: u32,
     pub range_used: bool,
@@ -174,7 +173,7 @@ pub struct Library {
     /// the walk.
     pub for_demanded: bool,
     /// The slice iterators `slice::Iter` and `slice::IterMut` (`'a`, `T`
-    /// follow each) and the `Self` of each of their impls (PA26): the
+    /// follow each) and the `Self` of each of their impls: the
     /// `IntoIterator` impls for `&'a [T]` and `&'a [T; N]`, `Iterator`
     /// for the iterator, then the inherent `impl<T> [T]` (`iter`), first
     /// for `Iter` then `IterMut` ([`Crate::ensure_for_loop`]).
@@ -183,8 +182,8 @@ pub struct Library {
     pub slice_impls: [u32; 8],
     /// The `Clone` trait, its member scope's `Self` (its `clone` follows)
     /// and the `Self` of `impl<'a, T> Clone for slice::Iter<'a, T>`
-    /// (`'a`, `T`, `clone` follow), each published on demand (PA26), and
-    /// whether a member named `clone` demands them after the walk.
+    /// (`'a`, `T`, `clone` follow), each published on demand, and whether
+    /// a member named `clone` demands them after the walk.
     pub clone_trait: u32,
     pub clone_self: u32,
     pub clone_impl: u32,
@@ -209,8 +208,8 @@ pub const RANGE_INTS: [crate::literal::IntTy; 12] = {
     ]
 };
 
-/// The builtin auto traits (PA23): `Send`, `Sync` and `Unpin` in
-/// `marker`, `UnwindSafe` and `RefUnwindSafe` in `panic`.
+/// The builtin auto traits: `Send`, `Sync` and `Unpin` in `marker`,
+/// `UnwindSafe` and `RefUnwindSafe` in `panic`.
 pub const AUTO_TRAITS: [&str; 5] = ["Send", "Sync", "Unpin", "UnwindSafe", "RefUnwindSafe"];
 pub const AUTO_SEND: usize = 0;
 pub const AUTO_SYNC: usize = 1;
@@ -218,8 +217,8 @@ pub const AUTO_UNPIN: usize = 2;
 pub const AUTO_UNWIND_SAFE: usize = 3;
 pub const AUTO_REF_UNWIND_SAFE: usize = 4;
 
-/// The `ptr` module's functions in the reference's definition order
-/// (PA28): each `unsafe fn NAME<T>`.
+/// The `ptr` module's functions in the reference's definition order:
+/// each `unsafe fn NAME<T>`.
 pub const PTR_FNS: [&str; 9] = [
     "read_volatile",
     "write_volatile",
@@ -241,7 +240,7 @@ pub const PTR_COPY_NONOVERLAPPING: usize = 6;
 pub const PTR_COPY: usize = 7;
 pub const PTR_WRITE_BYTES: usize = 8;
 
-/// `AtomicU32`'s methods in the reference's definition order (PA28).
+/// `AtomicU32`'s methods in the reference's definition order.
 pub const ATOMIC_METHODS: [&str; 13] = [
     "load",
     "store",
@@ -289,13 +288,12 @@ pub const ASSIGN_TRAITS: [(&str, &str); 10] = [
     ("ShrAssign", "shr_assign"),
 ];
 
-/// The operator traits of `ops` other than the compound assignments
-/// (PA26), each published at its first lookup (an import or path naming
-/// it): its name, whether a `Rhs` parameter follows `Self`, whether an
+/// The operator traits of `ops` other than the compound assignments,
+/// each published at its first lookup (an import or path naming it):
+/// its name, whether a `Rhs` parameter follows `Self`, whether an
 /// `Output` alias precedes its method, and the method. The reference
 /// publishes `Index` before `IndexMut`, its supertrait, and calls
-/// `IndexMut`'s parameter `Rhs` too (probes `/tmp/l151/p/b2.rs`,
-/// `b3.rs`); a glob of `ops` publishes none.
+/// `IndexMut`'s parameter `Rhs` too; a glob of `ops` publishes none.
 pub const OP_TRAITS: [(&str, bool, bool, &str); 14] = [
     ("Add", true, true, "add"),
     ("Sub", true, true, "sub"),
@@ -335,8 +333,8 @@ pub fn op_index(op: crate::syntax::BinOp) -> Option<usize> {
     })
 }
 
-/// A published library trait's shape (PA26): its definitions, which PA6
-/// numbers consecutively from the trait.
+/// A published library trait's shape: its definitions, which name
+/// resolution numbers consecutively from the trait.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LibTrait {
     pub def: u32,
@@ -371,7 +369,7 @@ pub const ITER_ITERATOR: u8 = 0;
 /// `IntoIterator`'s [`LibTraitKind::Iter`] index.
 pub const ITER_INTO: u8 = 1;
 
-/// The methods of the comparison traits in definition order (PA26), by
+/// The methods of the comparison traits in definition order, by
 /// [`CMP_ITEMS`] bit; the first of `PartialEq`, `PartialOrd` and `Ord`
 /// is required, the others provided.
 pub fn cmp_methods(bit: u8) -> &'static [&'static str] {
@@ -507,7 +505,7 @@ impl Library {
     }
 
     /// Notes the library enums the named comparison traits' signatures
-    /// type (PA26): `PartialOrd::partial_cmp`'s `Option<Ordering>`,
+    /// type: `PartialOrd::partial_cmp`'s `Option<Ordering>`,
     /// `Ord::cmp`'s `Ordering`. (An overloaded ordering operator's trait
     /// declares them at its first use, `Cx::ensure_cmp_typed`.)
     pub fn note_cmp_named(&mut self) {
@@ -627,7 +625,7 @@ impl Library {
     /// [`ASSIGN_TRAITS`].
     pub fn assign_trait(&self, index: usize) -> Option<LibTrait> {
         let def = self.assign_traits[index];
-        // Lazily: an unpublished trait's `NONE + 1` overflows (PA37's
+        // Lazily: an unpublished trait's `NONE + 1` overflows (the
         // overflow-checked stage 1 aborts on it).
         (def != NONE).then(|| LibTrait {
             def,
@@ -822,7 +820,7 @@ impl Crate {
         self.lib_def(DefKind::Module, "ops", root, ops);
         // A `no_core` crate's extern prelude has no library crate: a
         // member publication there must not shadow its own `extern crate
-        // self as core` (PA31 `derived-sizing`'s `::core::clone::Clone`).
+        // self as core` (`derived-sizing`'s `::core::clone::Clone`).
         if self.no_core {
             return;
         }
@@ -1054,7 +1052,7 @@ impl Crate {
         self.lib_params(generics, &[T("T")]);
     }
 
-    /// The `ptr` module with its functions (PA28), all published at the
+    /// The `ptr` module with its functions, all published at the
     /// module's first demand, an import's or a path's (the reference's
     /// names view: the header, then each function and its `T` in
     /// [`PTR_FNS`] order). A `read` a `for` loop published earlier
@@ -1111,8 +1109,8 @@ impl Crate {
     }
 
     /// `slice::Iter<'a, T>` after the header: at a path or import naming
-    /// a slice iterator (the reference's names view, probes
-    /// `student.tests/pa26/l153/slice`), the rest after the walk.
+    /// a slice iterator (the reference's names view), the rest after the
+    /// walk.
     fn ensure_slice_iter(&mut self) {
         let slice = self.ensure_slice_header();
         if self.library.slice_iter == NONE {
@@ -1122,7 +1120,7 @@ impl Crate {
     }
 
     /// `slice::IterMut<'a, T>` after the header alone: a path naming it
-    /// publishes `Iter` later, with the impls (PA26 loop 160 fixture
+    /// publishes `Iter` later, with the impls (fixture
     /// `named-iter-mut`: the reference's `IterMut` at def 45, `Iter` at
     /// 84).
     fn ensure_slice_iter_mut(&mut self) {
@@ -1259,10 +1257,9 @@ impl Crate {
     /// (`PartialOrd` needs `PartialEq`, `Ordering` and `Option`; `Ord`
     /// needs `Eq` and `PartialOrd`), `Ordering` itself first and then
     /// the traits it derives. A trait whose requirement is still being
-    /// published waits for the demand to end. The reference's orders
-    /// (probes `student.tests/pa24/l146/cmp-names`): `use
-    /// std::cmp::Ordering` publishes `Ordering`, `PartialEq`, `Eq`,
-    /// `Option`, `PartialOrd`, `Ord`; `<` publishes `PartialEq`,
+    /// published waits for the demand to end. The reference's orders:
+    /// `use std::cmp::Ordering` publishes `Ordering`, `PartialEq`,
+    /// `Eq`, `Option`, `PartialOrd`, `Ord`; `<` publishes `PartialEq`,
     /// `Ordering`, `Eq`, `Option`, `PartialOrd`, `Ord`; `T: Ord`
     /// publishes `PartialEq`, `Eq`, `Ordering`, `Option`, `PartialOrd`,
     /// `Ord`; `T: Eq` publishes `PartialEq` and `Eq` alone.
@@ -1338,8 +1335,7 @@ impl Crate {
     }
 
     /// The language item of the equality operators: `PartialEq` alone
-    /// (`==` and `!=` publish nothing else; probes `/tmp/l144/p/eq.rs`,
-    /// `c3.rs`).
+    /// (`==` and `!=` publish nothing else).
     pub fn ensure_partial_eq(&mut self) {
         self.demand_cmp(CMP_PARTIAL_EQ);
     }
@@ -1352,8 +1348,7 @@ impl Crate {
 
     /// Publishes the compound assignment traits the crate names, in
     /// [`ASSIGN_TRAITS`] order, each in `ops` with `Self`, `Rhs` and its
-    /// method (the reference's numbering: after the `cmp` items, probes
-    /// `/tmp/l144/p/ord*.rs`).
+    /// method (the reference's numbering: after the `cmp` items).
     pub fn ensure_assign_traits(&mut self) {
         let named = self.library.assign_named;
         for i in 0..ASSIGN_TRAITS.len() {
@@ -1364,8 +1359,7 @@ impl Crate {
     }
 
     /// Publishes compound assignment trait `index` of [`ASSIGN_TRAITS`]
-    /// in `ops` (an import naming it publishes it there, probe
-    /// `/tmp/l151/p/b5.rs`).
+    /// in `ops` (an import naming it publishes it there).
     pub fn ensure_assign_trait(&mut self, index: usize) -> u32 {
         if self.library.assign_traits[index] == NONE {
             self.ensure_base();
@@ -1403,9 +1397,8 @@ impl Crate {
     /// it selects: the owner `impl<T> [T]` (its `Self` definition), `len`
     /// in the owner's scope, then the owner's `T` (bound nowhere: no
     /// member path reaches it). No header module or base is loaded; the
-    /// typer states them only when a method probe reaches a slice
-    /// (`/tmp/l131/A/probes/q1.rs`: a user struct's `len` still numbers
-    /// three definitions).
+    /// typer states them only when a method probe reaches a slice (a user
+    /// struct's `len` still numbers three definitions).
     pub fn ensure_slice_len(&mut self) {
         if self.library.slice_len != NONE {
             return;
@@ -1422,9 +1415,8 @@ impl Crate {
     /// Publishes the raw pointers' `add` at the first member so named,
     /// whatever it selects, as the slice `len` is: the owners `impl<T>
     /// *const T` and `impl<T> *mut T`, each in its own scope with its
-    /// `Self`, `add` and `T` (the reference's names view, probes
-    /// `/tmp/l151/p/c1.rs`, `c2.rs`: before the walk resolves the
-    /// member's qualified trait).
+    /// `Self`, `add` and `T` (the reference's names view,: before the
+    /// walk resolves the member's qualified trait).
     pub fn ensure_ptr_add(&mut self) {
         if self.library.ptr_add != NONE {
             return;
@@ -1445,9 +1437,8 @@ impl Crate {
     /// holds them; nothing binds them, the typer selects them by the
     /// prefix type). Every primitive but `bool` and `str` has a `MAX`;
     /// only `char` and the floats have a `MIN` (the reference's library:
-    /// `u8::MIN` is "missing value resolution", loop 215). Their
-    /// definitions are consecutive and their numbers unobservable (a use
-    /// is its value).
+    /// `u8::MIN` is "missing value resolution"). Their definitions are
+    /// consecutive and their numbers unobservable (a use is its value).
     pub fn ensure_primitive_consts(&mut self) {
         if self.library.primitive_max.iter().any(|&d| d != NONE) {
             return;
@@ -1470,7 +1461,7 @@ impl Crate {
     }
 
     /// The `primitive` module: a binding of each primitive type (none
-    /// before the primitives are defined, PA8's expansion).
+    /// before the primitives are defined, expansion's expansion).
     fn ensure_primitive_module(&mut self) -> Option<u32> {
         if self.library.primitive != NONE {
             return Some(self.library.primitive);
@@ -1533,7 +1524,7 @@ impl Crate {
         self.library.panic
     }
 
-    /// The `sync` module: its header alone (PA26 publishes only
+    /// The `sync` module: its header alone (publishes only
     /// `atomic::Ordering` under it).
     pub fn ensure_sync(&mut self) -> u32 {
         if self.library.sync == NONE {
@@ -1578,8 +1569,8 @@ impl Crate {
         self.library.atomic_ordering
     }
 
-    /// Publishes `atomic::AtomicU32` (PA28) at its first demand: the
-    /// struct, its constructor `new` in its member scope, then what its
+    /// Publishes `atomic::AtomicU32` at its first demand: the struct,
+    /// its constructor `new` in its member scope, then what its
     /// methods' signatures name (`Ordering`, the `result` module's
     /// `Result`), then the methods in [`ATOMIC_METHODS`] order (the
     /// reference's names view). An import naming the `atomic` module
@@ -1614,7 +1605,7 @@ impl Crate {
 
     /// Whether published library function `def` may be called in a
     /// constant context: the slice `len` and the `ptr` functions but the
-    /// volatile pair (PA28).
+    /// volatile pair.
     pub fn library_const_fn(&self, def: u32) -> bool {
         def != NONE
             && (def == self.library.slice_len
@@ -1623,7 +1614,7 @@ impl Crate {
                     .is_some_and(|k| k > PTR_WRITE_VOLATILE))
     }
 
-    /// Whether `def` is a runtime-only intrinsic (PA28): a volatile `ptr`
+    /// Whether `def` is a runtime-only intrinsic: a volatile `ptr`
     /// function or an atomic method, whose call no constant evaluation
     /// may reach, even in a branch it skips.
     pub fn runtime_only_intrinsic(&self, def: u32) -> bool {
@@ -1632,15 +1623,15 @@ impl Crate {
             || self.atomic_method_index(def).is_some()
     }
 
-    /// Whether `def` is a PA28 intrinsic function (a `ptr` function or an
-    /// atomic method).
+    /// Whether `def` is a raw memory lowering intrinsic function (a `ptr`
+    /// function or an atomic method).
     pub fn is_intrinsic_fn(&self, def: u32) -> bool {
         self.ptr_fn_index(def).is_some() || self.atomic_method_index(def).is_some()
     }
 
     /// Whether `def` is a library record's constructor function
-    /// (`ManuallyDrop::new`, PA26; `AtomicU32::new`, PA28): typed as a
-    /// tuple constructor, and a call where a region walk asks.
+    /// (`ManuallyDrop::new`; `AtomicU32::new`): typed as a tuple
+    /// constructor, and a call where a region walk asks.
     pub fn library_new(&self, def: u32) -> bool {
         def != NONE && (def == self.library.manually_drop_new || self.atomic_new(def))
     }
@@ -1657,8 +1648,8 @@ impl Crate {
     }
 
     /// Whether `def` is `AtomicU32::new`, whose calls name a constructor
-    /// instance as a generic item's do (PA28: the reference numbers it
-    /// after the non-generic bodies, `@rg.N.i1` in a lone `main`).
+    /// instance as a generic item's do (the reference numbers it after
+    /// the non-generic bodies, `@rg.N.i1` in a lone `main`).
     pub fn atomic_new(&self, def: u32) -> bool {
         self.library.atomic_u32 != NONE && def == self.library.atomic_u32 + 1
     }

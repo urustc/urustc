@@ -1,4 +1,4 @@
-//! A bounded cursor over PA1 tokens.
+//! A bounded cursor over the lexer tokens.
 //!
 //! The cursor pulls tokens from the lexer on demand, drops whitespace and
 //! ordinary comments, classifies keywords once, and buffers at most eight
@@ -8,11 +8,11 @@
 //! compound token in place (`&&` into two `&`, a float `0.` into `0` and
 //! `.`) by narrowing the current token's span; nothing is lexed twice.
 //!
-//! A macro fragment (PA7) reads pre-classified tokens from a list instead
-//! of the lexer: the invocation's flat tokens, including generated
-//! documentation tokens whose spelling lives in an appended image that is
-//! never lexed. The list mode only changes [`Cursor::fill`] at the lexer's
-//! end of input.
+//! A macro fragment reads pre-classified tokens from a list instead of the
+//! lexer: the invocation's flat tokens, including generated documentation
+//! tokens whose spelling lives in an appended image that is never lexed.
+//! The list mode only changes [`Cursor::fill`] at the lexer's end of
+//! input.
 
 use super::error::ParseError;
 use crate::lexer::{
@@ -113,12 +113,12 @@ pub struct Cursor<'src> {
     last_hi: u32,
     /// `gen` is an identifier (before edition 2024).
     gen_ident: bool,
-    /// `async`, `await`, `dyn` and `try` are identifiers (edition 2015,
-    /// PA41; a `dyn` type is the type parser's, [`Cursor::dyn_2015`]).
+    /// `async`, `await`, `dyn` and `try` are identifiers (edition 2015;
+    /// a `dyn` type is the type parser's, [`Cursor::dyn_2015`]).
     idents_2015: bool,
 }
 
-/// The keywords edition 2015 reads as identifiers (PA41).
+/// The keywords edition 2015 reads as identifiers.
 fn ident_in_2015(kw: Option<Keyword>) -> bool {
     matches!(
         kw,
@@ -131,7 +131,7 @@ impl<'src> Cursor<'src> {
         Cursor::at(src, content_start(src))
     }
 
-    /// A cursor lexing `src` from byte offset `start` (PA8 includes: an
+    /// A cursor lexing `src` from byte offset `start` (includes: an
     /// expression keeps a shebang).
     pub fn at(src: &'src str, start: usize) -> Cursor<'src> {
         Cursor {
@@ -206,9 +206,8 @@ impl<'src> Cursor<'src> {
         self.idents_2015
     }
 
-    /// Whether `kw` is a keyword in the cursor's edition (PA41: a
-    /// lifetime or label may be named `'gen` before 2024 and `'async`
-    /// in 2015).
+    /// Whether `kw` is a keyword in the cursor's edition (a lifetime or
+    /// label may be named `'gen` before 2024 and `'async` in 2015).
     pub fn reserves(&self, kw: Keyword) -> bool {
         !(self.gen_ident && kw == Keyword::Gen || self.idents_2015 && ident_in_2015(Some(kw)))
     }
@@ -274,9 +273,9 @@ impl<'src> Cursor<'src> {
     }
 
     /// Batch-refills the lookahead ring up to `LOOKAHEAD` tokens. Kept out of
-    /// line so [`Cursor::peek`]'s buffered path stays small enough to
-    /// inline (a build that inlined this into `peek` outlined `peek`,
-    /// +20% parse instructions, loop 85).
+    /// line so [`Cursor::peek`]'s buffered path stays small enough to inline
+    /// (a build that inlined this into `peek` outlined `peek`, +20% parse
+    /// instructions).
     #[inline(never)]
     fn fill(&mut self) -> Result<(), ParseError> {
         debug_assert!(self.len < LOOKAHEAD);
@@ -310,7 +309,7 @@ impl<'src> Cursor<'src> {
                 }
                 Some(Ok(token)) => match token.kind {
                     // A reserved prefix (edition 2021 on) is no token of the
-                    // language, not even for a `tt` (PA4, PA7).
+                    // language, not even for a `tt`.
                     TokenKind::UnknownPrefix | TokenKind::UnknownPrefixLifetime => {
                         let error = self.reserved_prefix(token.span.lo);
                         if len == start_len {

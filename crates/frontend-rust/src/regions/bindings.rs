@@ -1,4 +1,4 @@
-//! Object binding requirements (PA23 `lifetimes/supertrait-bindings`).
+//! Object binding requirements (`lifetimes/supertrait-bindings`).
 //!
 //! An object keeps the equalities its principal's supertraits bind for
 //! `Self` (`trait P<'a, T>: It<Item = &'a T>`; [`ObjectClosure::fixed`]).
@@ -11,18 +11,17 @@
 //! neither. Declarations read the same requirements in
 //! `types::declbindings`.
 //!
-//! A value's requirements are not its well-formedness (the reference's,
-//! probes `student.tests/pa23/probes/bindings/v*.rs`): each reference's
-//! referent outlives its region, through tuples, arrays, slices,
-//! aggregate arguments and referents ([`Rx::binding_pairs`]); a referent's
-//! parts are its regions and type parameters through references, raw
-//! pointers, tuples, arrays, slices and aggregate arguments, and an
-//! object's own lifetime ([`Rx::binding_parts`]). A function pointer
-//! requires nothing, nor does an aggregate's where-clause: `Item = fn(&'a
-//! T)`, `*mut &'a T`, `&'a fn(T)`, `W<'a, T>` for `struct W<'a, T: 'a>`
-//! and `&'a dyn It<Item = T>` imply no `T: 'a`. Nor does a projection of
-//! the principal's value: `Item = &'a T::X` implies no `T::X: 'a`
-//! (probes `student.tests/pa23/probes/review/d01`, `g07`, `g10`).
+//! A value's requirements are not its well-formedness (the reference's):
+//! each reference's referent outlives its region, through tuples, arrays,
+//! slices, aggregate arguments and referents ([`Rx::binding_pairs`]); a
+//! referent's parts are its regions and type parameters through
+//! references, raw pointers, tuples, arrays, slices and aggregate
+//! arguments, and an object's own lifetime ([`Rx::binding_parts`]). A
+//! function pointer requires nothing, nor does an aggregate's
+//! where-clause: `Item = fn(&'a T)`, `*mut &'a T`, `&'a fn(T)`, `W<'a, T>`
+//! for `struct W<'a, T: 'a>` and `&'a dyn It<Item = T>` imply no `T: 'a`.
+//! Nor does a projection of the principal's value: `Item = &'a T::X`
+//! implies no `T::X: 'a`.
 //!
 //! A value is walked under its object's frame (the principal's lifetimes
 //! and `Self` then its type arguments) without interning a substituted
@@ -236,8 +235,7 @@ impl Rx<'_> {
             TyKind::Function { .. } | TyKind::Prim(_) | TyKind::Never => {}
             // A projection of the principal's own value requires nothing
             // (the reference's: `Item = &'a T::X` or `&'a <Self as O>::X`
-            // implies and requires no `T::X: 'a`, nor `T: 'a`; probes
-            // `student.tests/pa23/probes/review/d01`, `g07`, `g10`).
+            // implies and requires no `T::X: 'a`, nor `T: 'a`).
             _ if frame.is_some() => {}
             // An object argument's type parameter or projection: the
             // general components (`dyn Tr<'a, U::X>` of `Item = &'a T`

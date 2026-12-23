@@ -1,9 +1,9 @@
-//! Concrete impl selection (PA20, PA26, PA32): the impl a complete
-//! trait application over erased types selects and its arguments, the
-//! value an associated constant use selects, the callable a trait member
-//! item resolves to, and whether a candidate impl's where-clauses may
-//! hold. Associated constants, size checks and monomorphization select
-//! here; bodies select through [`super::solve`].
+//! Concrete impl selection: the impl a complete trait application over
+//! erased types selects and its arguments, the value an associated
+//! constant use selects, the callable a trait member item resolves to,
+//! and whether a candidate impl's where-clauses may hold. Associated
+//! constants, size checks and monomorphization select here; bodies
+//! select through [`super::solve`].
 
 use super::conv::Conv;
 use super::overlap::{impl_binds, may_match_impl, names_unbound};
@@ -59,10 +59,9 @@ impl super::Typed {
 
 impl super::Typed {
     /// The value a concrete use of associated constant `def` over erased
-    /// arguments `args` selects (PA20): a trait declaration's impl
-    /// override under the impl's arguments, or its default under the
-    /// use's; an inherent constant is itself. `None` when no impl
-    /// matches.
+    /// arguments `args` selects: a trait declaration's impl override
+    /// under the impl's arguments, or its default under the use's; an
+    /// inherent constant is itself. `None` when no impl matches.
     pub fn select_const(&mut self, def: u32, args: List) -> Option<(u32, List)> {
         let Some(&t) = self.traits.member_of.get(&def) else {
             return Some((def, args));
@@ -138,13 +137,13 @@ impl super::Typed {
     /// The impl among header matches `found` (with their arguments) that
     /// selection takes: the only one, else the first whose where-clauses
     /// may hold (headers unify for impls their where-clauses keep
-    /// disjoint: PA20 `rigid-candidate-headers`).
+    /// disjoint: `rigid-candidate-headers`).
     fn pick_candidate(&mut self, found: Vec<(u32, Vec<TyId>)>) -> Option<(u32, Vec<TyId>)> {
         if found.len() <= 1 {
             return found.into_iter().next();
         }
         // An impl whose sized parameter would take an unsized tail does
-        // not apply (PA22 `tail-overlap`).
+        // not apply (`tail-overlap`).
         let found: Vec<(u32, Vec<TyId>)> = found
             .into_iter()
             .filter(|(imp, out)| {
@@ -169,8 +168,8 @@ impl super::Typed {
 
     /// Narrows several candidates whose where-clauses may hold to those
     /// whose nested obligations may hold too, once every impl is indexed,
-    /// as rustc's evaluation of each candidate does (PA32 core: `<[u8; 8]
-    /// as TryFrom<&[u8]>>` is the array impl, not the blanket `impl<T, U:
+    /// as rustc's evaluation of each candidate does (core: `<[u8; 8] as
+    /// TryFrom<&[u8]>>` is the array impl, not the blanket `impl<T, U:
     /// Into<T>> TryFrom<U> for T`, whose `[u8; 8]: From<&[u8]>` no impl
     /// gives). Keeps them all when none passes.
     fn narrow_nested(&mut self, found: &mut Vec<(u32, Vec<TyId>)>) {
@@ -194,7 +193,7 @@ impl super::Typed {
     /// hold without assumptions: none names a type parameter, and the
     /// user-trait ones may hold ([`Self::where_may_hold`]). A type
     /// alias's `<W<T> as A>::Out` stays rigid for `impl<T: Copy> A for
-    /// W<T>` (PA20 `structured-identity-result`, loop 126 `r1`, `r5`).
+    /// W<T>` (`structured-identity-result`, `r1`, `r5`).
     pub(super) fn where_closed(&mut self, imp: u32, args: &[TyId]) -> bool {
         let self_def = self.traits.impls[imp as usize].self_def;
         // A built-in bound (`T: Copy`, `T: Clone`) on an impl parameter
@@ -234,13 +233,12 @@ impl super::Typed {
 
     /// [`Self::where_may_hold`] under the known assumptions `env`: once
     /// every impl is indexed, a source impl's own where-clauses are
-    /// consulted too, as rustc's
-    /// evaluation of a candidate's nested obligations does (PA32 core:
-    /// `&'a mut [T; N]: Iterator` fails through `impl<I: Iterator +
-    /// ?Sized> Iterator for &mut I`, so the blanket `impl<I: Iterator>
-    /// IntoIterator for I` gives no `<&'a mut [T; N] as
-    /// IntoIterator>::Item`), unless an assumption of the nested goal's
-    /// trait may give it.
+    /// consulted too, as rustc's evaluation of a candidate's nested
+    /// obligations does (core: `&'a mut [T; N]: Iterator` fails through
+    /// `impl<I: Iterator + ?Sized> Iterator for &mut I`, so the blanket
+    /// `impl<I: Iterator> IntoIterator for I` gives no `<&'a mut [T; N]
+    /// as IntoIterator>::Item`), unless an assumption of the nested
+    /// goal's trait may give it.
     pub(super) fn where_may_hold_under(
         &mut self,
         imp: u32,
@@ -252,12 +250,12 @@ impl super::Typed {
 
     /// Whether a `no_core` crate's builtin language trait `trait_def`
     /// holds for `self_ty` (no impl declares them): `sized` for the sized
-    /// types (PA25), `meta_sized`, `pointee_sized`, `destruct`,
-    /// `pointee_trait` and `discriminant_kind` for any, `tuple_trait` for
-    /// the tuples and `fn_ptr_trait` for the function pointers (PA32).
-    /// `None` for another trait.
+    /// types, `meta_sized`, `pointee_sized`, `destruct`, `pointee_trait`
+    /// and `discriminant_kind` for any, `tuple_trait` for the tuples and
+    /// `fn_ptr_trait` for the function pointers. `None` for another
+    /// trait.
     pub(super) fn builtin_lang_holds(&self, trait_def: u32, self_ty: TyId) -> Option<bool> {
-        // A generated body's traits (PA43).
+        // A generated body's traits.
         if let Some(holds) = self.generated_holds(trait_def, self_ty) {
             return Some(holds);
         }
@@ -332,8 +330,8 @@ impl super::Typed {
     /// Whether impl `self_def`'s callable bounds under its arguments
     /// `args` may hold: only a safe Rust function, a closure, a callable
     /// object and a reference to a callable (`&F` by `F: Fn`, `&mut F` by
-    /// `F: FnMut`) are callable, of the bound's input count (PA24
-    /// `callback-results/binding`: `(P, Q): Parser` is the pair's impl,
+    /// `F: FnMut`) are callable, of the bound's input count
+    /// (`callback-results/binding`: `(P, Q): Parser` is the pair's impl,
     /// not `impl<F: FnMut(&mut I) -> O> Parser for F`).
     pub(super) fn callables_may_hold(&mut self, self_def: u32, args: &[TyId]) -> bool {
         let Some(count) = self.impl_callables.get(&self_def).map(Vec::len) else {
@@ -444,9 +442,8 @@ impl super::Typed {
         {
             w.push(def);
         }
-        // The library's primitive operator implementations (PA26:
-        // `impl<T: Add<Output = T>> Add for W<T>` for `<W<u8> as
-        // Add>::Output`).
+        // The library's primitive operator implementations (`impl<T:
+        // Add<Output = T>> Add for W<T>` for `<W<u8> as Add>::Output`).
         if let Some(t) = self.library_traits.get(&def).copied()
             && matches!(self.types.kind(first), TyKind::Prim(_))
             && super::libtraits::primitive_op_output(
@@ -513,8 +510,8 @@ impl super::Typed {
             return true;
         }
         // rustc's own `Copy`, `Clone` and `TrivialClone` of a tuple or
-        // function (`copy_clone_conditions`; PA33 alloc's `impl<T:
-        // Clone + IsZero> SpecFromElem for T` at `(usize, u32)`).
+        // function (`copy_clone_conditions`; alloc's `impl<T: Clone +
+        // IsZero> SpecFromElem for T` at `(usize, u32)`).
         if let Some(holds) = self.builtin_clone_may_hold(def, first, depth, env) {
             return holds;
         }
@@ -596,14 +593,14 @@ impl super::Typed {
     }
 
     /// Whether impl `c`'s header may match `goal`, and, for a library
-    /// impl, its own where-clauses may hold under the match (PA26: `&mut
-    /// [u8]: Iterator` meets `impl<'a, I: Iterator + ?Sized> Iterator for
-    /// &'a mut I` only if `[u8]: Iterator`, so `IntoIterator for &'a mut
-    /// [T]` is the one candidate of a `for` over `&mut [u8]`, beside the
+    /// impl, its own where-clauses may hold under the match (`&mut [u8]:
+    /// Iterator` meets `impl<'a, I: Iterator + ?Sized> Iterator for &'a
+    /// mut I` only if `[u8]: Iterator`, so `IntoIterator for &'a mut [T]`
+    /// is the one candidate of a `for` over `&mut [u8]`, beside the
     /// blanket `impl<I: Iterator>`). A source impl's are consulted only
     /// under known assumptions `env` ([`Self::where_may_hold_under`];
-    /// PA20 `rigid-candidate-headers`), or for a goal without parameters,
-    /// which no assumption gives (a source core client's instance: `&str:
+    /// `rigid-candidate-headers`), or for a goal without parameters, which
+    /// no assumption gives (a source core client's instance: `&str:
     /// FnMut(char) -> bool` fails through core's `impl<F: ?Sized + Fn<A>>
     /// FnMut<A> for &F`, so `<&str as Pattern>::Searcher<'_>` selects
     /// `impl Pattern for &str`, not `impl<F: FnMut(char) -> bool> Pattern
@@ -686,7 +683,7 @@ impl super::Typed {
                 continue;
             }
             // An implicitly sized type parameter takes no unsized argument
-            // (PA23: `impl<T: I> A for T` is no `dyn A: A`).
+            // (`impl<T: I> A for T` is no `dyn A: A`).
             let unsized_arg = self.params_of(self_def).iter().zip(&out).any(|(p, &t)| {
                 !p.is_const() && !self.types.is_unsized_param(p.def) && !self.types.is_sized(t)
             });
@@ -714,7 +711,7 @@ impl super::Typed {
         }
         // The library's operator implementation for a primitive is the
         // trait method's own instance, lowered as the builtin operator
-        // (PA26; the reference's instance of the trait method).
+        // (the reference's instance of the trait method).
         if let Some(t) = self.library_traits.get(&trait_def).copied()
             && matches!(self.types.kind(args[0]), TyKind::Prim(_))
             && super::libtraits::primitive_op_output(
@@ -728,7 +725,7 @@ impl super::Typed {
             return Some(item);
         }
         // So is a provided member of a trait a generated body implements
-        // by rule (PA43), which no impl defines.
+        // by rule, which no impl defines.
         if self.generated_holds(trait_def, args[0]) == Some(true) {
             return Some(item);
         }
@@ -772,7 +769,7 @@ impl super::Typed {
             return Some(self.types.erase_regions(resolved));
         }
         // The library's comparison implementations, and its `Clone` of a
-        // `Copy` type, are its methods' own instances (PA26).
+        // `Copy` type, are its methods' own instances.
         if self
             .library_traits
             .get(&trait_def)

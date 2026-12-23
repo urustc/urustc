@@ -132,7 +132,7 @@ impl Transcriber {
                         // A lifetime fragment is delimited by its
                         // metavariable, as an expression's is, and an
                         // identifier fragment prints as one token
-                        // (rustc's `NtIdent`, PA38).
+                        // (rustc's `NtIdent`).
                         if matches!(
                             found.frag,
                             crate::macros::Frag::Lifetime | crate::macros::Frag::Ident

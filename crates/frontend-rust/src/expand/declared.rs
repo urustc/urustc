@@ -1,4 +1,4 @@
-//! Source-declared builtin macros (PA31): `#[rustc_builtin_macro]` and
+//! Source-declared builtin macros: `#[rustc_builtin_macro]` and
 //! `#[rustc_builtin_macro(NAME)]` (with an optional derive helper list,
 //! `#[rustc_builtin_macro(Default, attributes(default))]`) bind a source
 //! core's macro definition to the compiler's builtin of that name, the
@@ -7,7 +7,7 @@
 //! reaches its definition (the reference's order: before a later
 //! invocation's resolution and before any typing).
 //!
-//! A bound bang macro expands as the builtin: PA8's builtins, and
+//! A bound bang macro expands as the builtin: expansion's builtins, and
 //! `pattern_type!`, whose input parses in place as `TYPE is !null`
 //! ([`crate::syntax::generated::Grammar::PatternTy`]) and only in type
 //! position. Its definition stays a `macro_rules!` record, so its
@@ -103,12 +103,12 @@ const SELECT_NONE: &str = "none of the predicates in this cfg_select evaluated t
 /// What a bound definition expands as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Declared {
-    /// One of PA8's builtins.
+    /// One of expansion's builtins.
     Bang(Builtin),
     PatternType,
     /// The `derive` attribute macro ([`super::derive`]).
     Derive,
-    /// `derive_const`: a `derive` whose impls are `const` (PA32).
+    /// `derive_const`: a `derive` whose impls are `const`.
     DeriveConst,
     /// A derive macro `derive` expands.
     Derivable(super::derive::Derivable),
@@ -127,13 +127,14 @@ pub enum Declared {
     /// `format_args_nl!` ([`super::format`]).
     Format(bool),
     /// `global_allocator`: the attribute macro defining the allocator
-    /// shims over a static (PA33, [`super::allocator`]).
+    /// shims over a static ([`super::allocator`]).
     GlobalAllocator,
     /// `alloc_error_handler`: the attribute macro defining `__rg_oom`
     /// over a function ([`super::allocator`]).
     AllocErrorHandler,
     /// `test`: the attribute macro that removes a free function outside
-    /// test builds, PA10's `#[test]` reached through a source prelude.
+    /// test builds, attribute checking's `#[test]` reached through a
+    /// source prelude.
     Test,
     /// A builtin this profile does not expand.
     Other,
@@ -497,7 +498,7 @@ impl Session<'_> {
             unreachable!("a declared builtin is a source definition");
         };
         // An imported declaration (a source client's `format_args!` from
-        // its core, PA32) has no node: its unit's start stands for it.
+        // its core) has no node: its unit's start stands for it.
         let def_span = match def_node {
             NONE => crate::lexer::Span { lo: 0, hi: 0 },
             node => {

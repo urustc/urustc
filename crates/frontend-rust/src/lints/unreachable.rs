@@ -1,6 +1,6 @@
-//! `unreachable_code` (PA41), reported on request: allow by default here,
-//! warn by default in rustc. Typing finds the first active statement or
-//! tail expression a block still holds once control has left it
+//! `unreachable_code`, reported on request: allow by default here, warn
+//! by default in rustc. Typing finds the first active statement or tail
+//! expression a block still holds once control has left it
 //! ([`crate::types::SiteLint::Unreachable`]); a block nested in the
 //! unreachable part is not reported again. It is reported where it
 //! starts, at its own levels: its attributes, those a macro wrote among

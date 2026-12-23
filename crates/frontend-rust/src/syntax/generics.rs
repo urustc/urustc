@@ -286,8 +286,8 @@ impl Parser<'_> {
         Ok(self.finish_list(mark))
     }
 
-    /// The bounds of a bare trait object (PA41) after its first, `first`:
-    /// with `allow_plus`, each `+ BOUND` that follows.
+    /// The bounds of a bare trait object after its first, `first`: with
+    /// `allow_plus`, each `+ BOUND` that follows.
     pub(super) fn remaining_bounds(&mut self, first: NodeId, allow_plus: bool) -> PResult<ListId> {
         let mark = self.mark();
         self.push_item(first);

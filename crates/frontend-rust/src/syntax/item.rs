@@ -1,4 +1,4 @@
-//! Items (PA5): the crate root, item dispatch, visibility, functions and
+//! Items: the crate root, item dispatch, visibility, functions and
 //! parameters, structs, enums, unions, traits, implementations, constants,
 //! statics, type aliases, modules, use trees, extern crates and blocks,
 //! and macro definitions and invocations.
@@ -184,8 +184,9 @@ impl<'src> Parser<'src> {
         if matches!(item.kind, MacroInvocation(_) | MacroRules(_)) && item.vis != Vis::PRIVATE {
             return Err(ParseError::new(lo, ErrorKind::MacroVisibility));
         }
-        // An `unsafe` or negative inherent impl is PA19's header rule
-        // (the course reference rejects it at the impl, not here).
+        // An `unsafe` or negative inherent impl is trait selection's
+        // header rule (the course reference rejects it at the impl, not
+        // here).
         if let Impl {
             trait_path: None,
             ty,
@@ -244,7 +245,7 @@ impl<'src> Parser<'src> {
     /// which is an error only where configuration keeps the item. A
     /// module's function whose outer attributes name `rustc_intrinsic`
     /// (directly or in a `cfg_attr`) may omit its body: an intrinsic
-    /// declaration (PA31, [`crate::sysroot::intrinsics`] binds it).
+    /// declaration ([`crate::sysroot::intrinsics`] binds it).
     fn check_owner(
         &mut self,
         owner: ItemOwner,
@@ -419,7 +420,7 @@ impl<'src> Parser<'src> {
             return self.extern_block(item, false, inner);
         }
         // Only an external block accepts a static's qualifier, which
-        // typing checks (PA30).
+        // typing checks.
         let safety_word = tok.is_kw(Keyword::Unsafe) || self.is_word(tok, b"safe");
         if tok.is_kw(Keyword::Static) || (safety_word && next.is_kw(Keyword::Static)) {
             let safety = if tok.is_kw(Keyword::Unsafe) {
@@ -759,7 +760,7 @@ impl<'src> Parser<'src> {
         Ok(is_self(&name) && !self.peek(at + 1)?.is(Punct::PathSep))
     }
 
-    /// An anonymous parameter (PA41): its type, under a `_` pattern that
+    /// An anonymous parameter: its type, under a `_` pattern that
     /// [`super::Ast::anonymous_params`] records.
     fn anonymous_param(&mut self, lo: u32) -> PResult<(NodeId, bool)> {
         if self.at(Punct::DotDotDot)? {
@@ -1489,8 +1490,8 @@ impl<'src> Parser<'src> {
         Ok(item)
     }
 
-    /// `macro NAME(MATCHER) { BODY }` or `macro NAME { RULES }` (PA31
-    /// `decl_macro`): each delimited part stays a captured forest.
+    /// `macro NAME(MATCHER) { BODY }` or `macro NAME { RULES }`
+    /// (`decl_macro`): each delimited part stays a captured forest.
     fn macro_def(&mut self, mut item: Item) -> PResult<Item> {
         self.bump()?;
         item.name = OptSpan::some(self.ident()?);

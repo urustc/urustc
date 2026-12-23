@@ -108,7 +108,7 @@ impl Runtime {
 }
 
 impl State {
-    /// Adds the macro crate of `artifact`, whose file is its host (PA46).
+    /// Adds the macro crate of `artifact`, whose file is its host.
     pub(in crate::expand) fn import_host(
         &mut self,
         runtime: &mut Runtime,
@@ -397,8 +397,8 @@ impl Session<'_> {
 
     /// Spells `output` into an image appended to the invocation's unit, as
     /// the tokens of expansion `id`; with `append`, after the tokens and
-    /// fragment references already prepared for installation (PA39: the
-    /// outputs of a derive list follow its item).
+    /// fragment references already prepared for installation (the outputs
+    /// of a derive list follow its item).
     pub(super) fn spell_output(
         &mut self,
         p: &Pending,
@@ -731,7 +731,7 @@ impl Input<'_> {
 
 impl Input<'_> {
     /// Gives span `span` of image token (or group, `group`) `lo..hi` the
-    /// `$x` or `$t` its history gives it in rustc (PA38).
+    /// `$x` or `$t` its history gives it in rustc.
     fn move_to(&mut self, span: u32, (lo, hi): (u32, u32), group: bool, view: View) {
         let at = fragments::span_of(self.units, self.infos, (self.file, lo, hi), group, view);
         if at.site {

@@ -1,4 +1,4 @@
-//! The name IDs of the `--emit-expanded-crate` view (PA8).
+//! The name IDs of the `--emit-expanded-crate` view.
 //!
 //! The view numbers a name when a walk of the finished crate first needs
 //! it: the root's parse names and the builtin prelude, the module files'

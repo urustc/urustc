@@ -1,11 +1,11 @@
-//! `async fn`s (PA43): a crate (or its source core) must declare the
+//! `async fn`s: a crate (or its source core) must declare the
 //! `future_trait` language trait.
 //!
-//! One returns a future: an opaque type bound by `Future<Output = T>`
-//! for its written result `T` ([`Cx::declare_future`]), whose hidden type
-//! is the generated body ([`super::generated`]) that moves every
-//! parameter into its environment. A trait's is a trait result its
-//! impls' futures replace ([`super::rpitit`], PA44).
+//! One returns a future: an opaque type bound by `Future<Output = T>` for
+//! its written result `T` ([`Cx::declare_future`]), whose hidden type is
+//! the generated body ([`super::generated`]) that moves every parameter
+//! into its environment. A trait's is a trait result its impls' futures
+//! replace ([`super::rpitit`]).
 //!
 //! Core's `async_drop_in_place` is one whose written body is empty: each
 //! concrete type's destruction replaces it ([`crate::mono::destroy`]).
@@ -49,7 +49,7 @@ pub struct AsyncFn {
     pub closure: u32,
 }
 
-/// Core's asynchronous destruction (PA44).
+/// Core's asynchronous destruction.
 #[derive(Clone, Copy, Debug)]
 pub struct AsyncDrop {
     /// The function `async_drop_in_place`, whose body the compiler makes

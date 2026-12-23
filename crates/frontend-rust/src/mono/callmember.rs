@@ -1,4 +1,4 @@
-//! The callable traits' members for built-in callables (PA44).
+//! The callable traits' members for built-in callables.
 //!
 //! No impl gives a closure, a function item or a function pointer
 //! `Fn::call` or `AsyncFn::async_call`: a call of one through a bound
@@ -14,8 +14,8 @@
 //!
 //! An async closure's table slots for the ordinary callable traits are
 //! made here too ([`Walk::owning_slot`]), and so is a function pointer's
-//! `FnPtr::addr` (PA45), through which core compares, hashes and prints
-//! one: the pointer as its declared result.
+//! `FnPtr::addr`, through which core compares, hashes and prints one:
+//! the pointer as its declared result.
 
 use super::{Frame, Walk};
 use crate::bodies::{

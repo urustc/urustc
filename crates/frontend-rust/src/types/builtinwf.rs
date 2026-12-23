@@ -1,5 +1,5 @@
-//! A body's late well-formedness of built-in aggregate bounds (PA18
-//! release `cbae870609fd`, `constructors/uncalled-unpaid`).
+//! A body's late well-formedness of built-in aggregate bounds (release
+//! `cbae870609fd`, `constructors/uncalled-unpaid`).
 //!
 //! The reference proves a function item's (and method's) Copy and Clone
 //! bounds where typing meets them, in the body's order. The aggregate
@@ -7,7 +7,7 @@
 //! written type argument needs, and each `let`'s own type, are proved
 //! after typing: the first failure by source position is reported as
 //! "generic argument must implement Copy" (or Clone) in every mode.
-//! Probes against the reference (`student.tests/tools/pa18letwf.py`):
+//! Probes against the reference:
 //!
 //! - `let _f = S::<E>;` for `struct S<T: Copy>(T)` fails at `_f`, as
 //!   `let _f = S::<E>(E);`, `let _f = (S::<E>(E), 1);` and `let _f =
@@ -23,7 +23,7 @@
 //!   Option<_>` at `Option<_>`).
 //! - The walk follows tuples, references, pointers, arrays, slices,
 //!   aggregates' and function items' type arguments and function
-//!   pointers' inputs and result ([`Body::wf_aggregates`]'s, PA21); a
+//!   pointers' inputs and result ([`Body::wf_aggregates`]'s); a
 //!   constructor item's own aggregate counts only as the whole type
 //!   (`let _f = (S::<E>, 1);` fails at the path).
 //! - `S::<E>; h::<E>;` for `fn h<T: Copy>(_: T)` fails at `h`; `let _f:
@@ -41,7 +41,7 @@
 //!   `let c = |x| { let _y = S(x); }; c(E);` fails at `_y`.
 //!
 //! Known differences: a temporary's type (`(None::<S<E>>, 1).1` fails at
-//! the tuple), comparison-trait bounds, which are goals (PA19), and the
+//! the tuple), comparison-trait bounds, which are goals, and the
 //! reference's checks of unannotated closure parameters (`let c = |x|
 //! (); c(None::<S<E>>);` fails at `x`).
 
@@ -398,13 +398,12 @@ impl Body<'_, '_> {
         }
     }
 
-    /// Keeps annotation `node`, or path `node`'s written types when
-    /// `args`, for the body's end when lowering it added a projection
-    /// since `first`, and the aggregates `uses` it wrote over a `_`: an
+    /// Keeps annotation `node`, or path `node`'s written types when `args`,
+    /// for the body's end when lowering it added a projection since
+    /// `first`, and the aggregates `uses` it wrote over a `_`: an
     /// aggregate's use is recorded only once its arguments are known (`let
-    /// w: W<X::O>;` with `struct W<T: P>`, PA45; `let w: W<_> = n(); let x:
-    /// u16 = w.0;`). The semantic view proves such a type as it does any
-    /// other.
+    /// w: W<X::O>;` with `struct W<T: P>`; `let w: W<_> = n(); let x: u16 =
+    /// w.0;`). The semantic view proves such a type as it does any other.
     pub(super) fn defer_open(
         &mut self,
         node: NodeId,

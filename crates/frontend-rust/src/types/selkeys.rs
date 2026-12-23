@@ -1,6 +1,6 @@
-//! The semantic view's selection keys (PA20 `selection/tuple-receiver`):
-//! the types the reference interns with their regions erased as it
-//! selects an implementation for a goal of a body.
+//! The semantic view's selection keys (`selection/tuple-receiver`): the
+//! types the reference interns with their regions erased as it selects
+//! an implementation for a goal of a body.
 //!
 //! A selection alone lists none. Its goal's `Self` is a key when the
 //! implementation is a function pointer's or the language `Deref`'s for a

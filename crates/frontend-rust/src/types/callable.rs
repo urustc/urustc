@@ -1,6 +1,6 @@
-//! Callable bounds (PA24's `Fn` family, as far as PA19's generic bodies
-//! need it): `F: Fn(A) -> R`, `FnMut(..)` and `FnOnce(..)` on a
-//! function's own type parameters.
+//! Callable bounds (closure typing's `Fn` family, as far as trait
+//! selection's generic bodies need it): `F: Fn(A) -> R`, `FnMut(..)`
+//! and `FnOnce(..)` on a function's own type parameters.
 //!
 //! A bound's parenthesized arguments lower to a function pointer
 //! signature whose binder holds the inputs' elided lifetimes (rustc's
@@ -11,9 +11,10 @@
 //! signature as a function pointer call's do ([`super::Fact::Callable`]).
 //! The borrow is not two-phase (rustc's overloaded call autoref).
 //!
-//! Proving a callable bound is PA24's: closures, function items and
-//! pointers as callable arguments and the call-trait adapters they need.
-//! An aggregate's and a trait parameter's are [`super::aggcallable`]'s.
+//! Proving a callable bound is closure typing's: closures, function
+//! items and pointers as callable arguments and the call-trait adapters
+//! they need. An aggregate's and a trait parameter's are
+//! [`super::aggcallable`]'s.
 
 use super::body::Body;
 use super::elab::{Lower, Mode};
@@ -205,7 +206,7 @@ impl Cx<'_> {
 
     /// The type a callable bound of `def` is on: a type parameter, the
     /// associated type `def` itself, or the type a where-clause names
-    /// (PA45: `where T::F: Fn(u8) -> u8`).
+    /// (`where T::F: Fn(u8) -> u8`).
     fn callable_subject(&mut self, def: u32, subject: NodeId) -> TResult<TyId> {
         let file = self.k.defs[def as usize].file;
         let param = match self.k.files[file as usize].ast.node(subject).kind {
@@ -301,7 +302,7 @@ impl Cx<'_> {
             unreachable!("a bound node");
         };
         // A `for<..>` binder's lifetimes are the signature's own late
-        // ones, as an elided one is (PA21: `for<'a> FnMut(&'a u8)` is
+        // ones, as an elided one is (`for<'a> FnMut(&'a u8)` is
         // `FnMut(&u8)`).
         if has_binder && !self.quantifiers {
             return Err(self.error(file, bound, super::traits::HIGHER_RANKED));
@@ -344,7 +345,7 @@ impl Cx<'_> {
     }
 
     /// Callable bound `bound`'s inputs are sized, as the tuple they make
-    /// must be (PA45: `F: Fn([u8])`, rustc's E0277).
+    /// must be (`F: Fn([u8])`, rustc's E0277).
     fn sized_inputs(&mut self, def: u32, file: u32, (sig, bound): (TyId, NodeId)) -> TResult<()> {
         let TyKind::Function { params, .. } = self.out.types.kind(sig) else {
             return Ok(());
@@ -454,9 +455,9 @@ impl Cx<'_> {
 
     /// The callable bounds `own` a body of `def` assumes, the projections
     /// its equalities decide normalized (`F: Fn(T::I) -> u8` is `F: Fn(u8)
-    /// -> u8` under `T: S<I = u8>`, PA45), as rustc normalizes the
-    /// environment. Computed once per body, as its supertraits' are; `own`
-    /// itself while its environment normalizes.
+    /// -> u8` under `T: S<I = u8>`), as rustc normalizes the environment.
+    /// Computed once per body, as its supertraits' are; `own` itself while
+    /// its environment normalizes.
     fn decided_callables(&mut self, def: u32, mut own: Vec<Callable>) -> Vec<Callable> {
         let generation = self.out.types.rollbacks();
         if let Some((at, found)) = self.callable_supers.decided.get(&def)
@@ -755,21 +756,21 @@ impl Cx<'_> {
 
 impl Body<'_, '_> {
     /// Selects the callable goal `subject: Kind(sig)` (`kind` 0 `Fn`, 1
-    /// `FnMut`, 2 `FnOnce`). An assumption of the body (its function's
-    /// or its impl's bound on the same subject, of a kind at least as
-    /// strong: rustc's `Fn: FnMut: FnOnce`) meets it by its signature.
-    /// Otherwise a safe function item or pointer implements every kind
-    /// with its own signature, and `&F` (`&mut F`) the kinds `F: Fn`
-    /// (`F: FnMut`) gives (the library's reference impls). Signatures
-    /// meet as PA9 unifies function pointers: their regions and binders
-    /// are PA15's. A met goal binds the bound's output (`F: FnMut(A) ->
-    /// B` with an unbound `B`), as rustc's projection of `FnOnce::Output`.
+    /// `FnMut`, 2 `FnOnce`). An assumption of the body (its function's or
+    /// its impl's bound on the same subject, of a kind at least as strong:
+    /// rustc's `Fn: FnMut: FnOnce`) meets it by its signature. Otherwise a
+    /// safe function item or pointer implements every kind with its own
+    /// signature, and `&F` (`&mut F`) the kinds `F: Fn` (`F: FnMut`) gives
+    /// (the library's reference impls). Signatures meet as type checking
+    /// unifies function pointers: their regions and binders are the region
+    /// check's. A met goal binds the bound's output (`F: FnMut(A) -> B`
+    /// with an unbound `B`), as rustc's projection of `FnOnce::Output`.
     pub(super) fn select_callable(&mut self, kind: u8, subject: T, sig: T) -> Outcome {
         self.select_callable_at(kind, subject, sig, None)
     }
 
     /// [`Body::select_callable`] for a goal at `node`, whose closure
-    /// subject's kind is checked there (PA24).
+    /// subject's kind is checked there.
     pub(super) fn select_callable_at(
         &mut self,
         kind: u8,
@@ -801,8 +802,8 @@ impl Body<'_, '_> {
         // Bounds of other signatures are candidates whose inputs the
         // goal's may meet; its output is the selection's projection
         // (`call-argument-context/multiple-call-inputs`: `f(7u8)` for `F:
-        // Fn(u8) -> u8 + Fn(u16) -> u16`; probes `/tmp/l145/mc`: an
-        // unsuffixed literal selects neither, `let x: u8 = f(7)` neither).
+        // Fn(u8) -> u8 + Fn(u16) -> u16`; an unsuffixed literal selects
+        // neither, `let x: u8 = f(7)` neither).
         if many {
             if matches!(self.view(subject), View::Var(_)) {
                 return Outcome::Ambiguous;
@@ -1012,7 +1013,7 @@ impl Body<'_, '_> {
     /// variables `vars` fails with its signature's own regions
     /// placeholders ([`callable_leaks`], rustc's leak check while
     /// probing): `impl<F: FnMut(&u8) -> &'static u8> S<F>` does not apply
-    /// to `S<fn(&u8) -> &u8>` (PA21 `scoped-lookup/static-result-
+    /// to `S<fn(&u8) -> &u8>` (`scoped-lookup/static-result-
     /// unsatisfied`). An unresolved subject or signature decides nothing;
     /// the check's types are scratch.
     pub(super) fn callables_fail(&mut self, self_def: u32, vars: &[T]) -> bool {
@@ -1176,7 +1177,7 @@ pub fn callable_leaks(types: &Types, sig: TyId, actual: TyId) -> bool {
     );
     // `depth` function binders below the signature's own. The actual's
     // own regions are existentials apart from the body's inference
-    // regions, which stay free (PA21 `static-result-receiver`: `for<'a>
+    // regions, which stay free (`static-result-receiver`: `for<'a>
     // fn(&'a u8) -> &'1 u8` meets `FnMut(&u8) -> &'static u8`).
     let open = |r: Region, depth: u32, placeholder: bool| match r.as_bound() {
         Some((d, i)) if d == depth && placeholder => Region::bound(super::quantified::QDEPTH, i),
@@ -1221,7 +1222,7 @@ impl Cx<'_> {
                 types,
             };
             let (mut subject, mut kind) = (self.out.types.subst(c.subject, s), c.kind);
-            // A where-clause's projection (PA45: `T::F: Fn(&u8)`).
+            // A where-clause's projection (`T::F: Fn(&u8)`).
             subject = self.normalize_keeping(subject, env);
             while let TyKind::Reference {
                 mutable: false,

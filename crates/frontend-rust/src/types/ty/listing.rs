@@ -1,6 +1,6 @@
-//! The types view's listing of the table (PA21, PA28, PA41): the types
-//! it hides where they were interned and lists where a later interning
-//! meets them, and the types it lists earlier than they were interned.
+//! The types view's listing of the table: the types it hides where they
+//! were interned and lists where a later interning meets them, and the
+//! types it lists earlier than they were interned.
 
 use super::{Done, Memo, Subst, TyId, TyKind, Types};
 
@@ -34,7 +34,7 @@ impl Given {
 impl Types {
     /// Hides type `ty` from the semantic view's listing until an
     /// interning meets it again (a callable bound's signature, which the
-    /// reference never interns: PA21 `scoped-lookup`).
+    /// reference never interns: `scoped-lookup`).
     pub fn hide(&mut self, ty: TyId) {
         self.hidden.insert(ty, ());
     }
@@ -192,7 +192,7 @@ impl Types {
     }
 
     /// Hides type `ty` ([`Types::hide`]) where a substitution leaves it
-    /// unchanged too (PA41: a callable object's signature, which the
+    /// unchanged too (a callable object's signature, which the
     /// reference never interns, and which a function's early view
     /// re-interns with the object).
     pub fn seal(&mut self, ty: TyId) {
@@ -200,10 +200,10 @@ impl Types {
         self.sealed.insert(ty, ());
     }
 
-    /// Lists type `ty` and its parts interned at or after extent `at`
-    /// (none listed earlier yet) where the table held `at` types, parts
-    /// first: the view's order of a type its typing interned later than
-    /// the reference does (PA28 [`crate::types::body::Body`]'s eager arguments).
+    /// Lists type `ty` and its parts interned at or after extent `at` (none
+    /// listed earlier yet) where the table held `at` types, parts first: the
+    /// view's order of a type its typing interned later than the reference
+    /// does ([`crate::types::body::Body`]'s eager arguments).
     pub fn list_earlier(&mut self, at: u32, ty: TyId) {
         if ty < at {
             return;

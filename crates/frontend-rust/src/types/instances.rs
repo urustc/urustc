@@ -1,4 +1,4 @@
-//! Generic aggregate instances (PA18): one aggregate record per concrete
+//! Generic aggregate instances: one aggregate record per concrete
 //! instantiation of a generic struct or enum.
 //!
 //! A concrete type `S<u8>` (any region arguments) names the record of
@@ -25,7 +25,7 @@ pub const RECURSIVE: &str = "recursive generic aggregate storage";
 /// to `work`, to be popped in the order walked: `roots` from the last, a
 /// tuple's elements from the first, or from the last if `backward`. A
 /// tuple or array met before is not walked again: `(T, T)` nested `n` deep
-/// names `2^n` elements (PA45).
+/// names `2^n` elements.
 fn stored(types: &Types, mut roots: Vec<TyId>, backward: bool, work: &mut Vec<TyId>) {
     let from = work.len();
     let mut seen = FxSet::default();
@@ -73,10 +73,9 @@ impl Adts {
     }
 
     /// Creates the instance records of the aggregates `tys` hold by value
-    /// (a normalized projection field's storage, PA20): the types it
-    /// names behind references wait for a later pass, as a substituted
-    /// field's do, so a reference to a growing instantiation is not
-    /// followed.
+    /// (a normalized projection field's storage): the types it names
+    /// behind references wait for a later pass, as a substituted field's
+    /// do, so a reference to a growing instantiation is not followed.
     pub fn instantiate_storage(&mut self, types: &mut Types, tys: &[TyId]) -> TResult<()> {
         let mut work = Vec::new();
         stored(types, tys.to_vec(), true, &mut work);

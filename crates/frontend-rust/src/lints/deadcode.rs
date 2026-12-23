@@ -1,5 +1,5 @@
-//! `dead_code` (PA41), reported on request: allow by default here, warn
-//! by default in rustc. The lint covers free functions, constants,
+//! `dead_code`, reported on request: allow by default here, warn by
+//! default in rustc. The lint covers free functions, constants,
 //! statics, enums and variants.
 //!
 //! The entry point, the items a public path of the crate names and the

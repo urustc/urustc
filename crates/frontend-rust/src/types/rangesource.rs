@@ -1,23 +1,23 @@
-//! A `no_core` crate's range expressions (PA32): rustc lowers each form
-//! to its language struct's literal, the crate's own `#[lang]` struct or
-//! its source core's (`..` `RangeFull`, `a..` `RangeFrom { start }`,
-//! `..b` `RangeTo { end }`, `a..b` `Range { start, end }`, `..=b`
+//! A `no_core` crate's range expressions: rustc lowers each form to its
+//! language struct's literal, the crate's own `#[lang]` struct or its
+//! source core's (`..` `RangeFull`, `a..` `RangeFrom { start }`, `..b`
+//! `RangeTo { end }`, `a..b` `Range { start, end }`, `..=b`
 //! `RangeToInclusive { end }`), and `a..=b` to the call
 //! `RangeInclusive::new(a, b)` of `range_inclusive_new`.
 //!
-//! The reference's rules (probes `student.tests/pa32/loop177/range/`):
-//! a missing struct is "range syntax requires its actual source language
-//! struct", a missing `start`/`end` field "range construction has no
-//! matching named field" and another field "range construction must
-//! initialize all actual fields", each at the range; the fields' privacy
-//! is not checked (a language item's construction); a missing
-//! constructor is "inclusive syntax requires its actual source
+//! The reference's rules: a missing struct is "range syntax requires its
+//! actual source language struct", a missing `start`/`end` field "range
+//! construction has no matching named field" and another field "range
+//! construction must initialize all actual fields", each at the range;
+//! the fields' privacy is not checked (a language item's construction);
+//! a missing constructor is "inclusive syntax requires its actual source
 //! constructor". The endpoints coerce to their fields' types in order,
 //! as a struct literal's do. A `Range` declaring `end` before `start` is
 //! outside the profile (the later phases build the record from `start`,
 //! then `end`; the reference accepts it).
 //!
-//! The course library's `a..b` keeps PA26's `Range` ([`Body::range_expr`]).
+//! The course library's `a..b` keeps operator typing's `Range`
+//! ([`Body::range_expr`]).
 
 use super::aggr::Head;
 use super::body::{Body, Expect, PFact};

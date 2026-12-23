@@ -1,4 +1,4 @@
-//! Constant patterns (PA13): named constants used as patterns and range
+//! Constant patterns: named constants used as patterns and range
 //! endpoints.
 //!
 //! Selection types a constant use against its declared type and leaves

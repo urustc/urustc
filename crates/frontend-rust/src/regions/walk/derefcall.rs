@@ -1,5 +1,5 @@
-//! A source core's overloaded dereferences (PA32,
-//! [`crate::types::derefsource`]): `*w`, or a field's base without the
+//! A source core's overloaded dereferences
+//! ([`crate::types::derefsource`]): `*w`, or a field's base without the
 //! field, is the place `*deref(&w)` (`deref_mut(&mut w)`), the node's
 //! method call of its operand (its `Method` fact's dereferences and
 //! autoref), as an overloaded index's. The node's call value is the
@@ -85,7 +85,7 @@ impl Walk<'_, '_> {
     }
 
     /// The value of a field or index base after its automatic derefs (an
-    /// index base's overloaded `Deref` steps first, PA32: in an extending
+    /// index base's overloaded `Deref` steps first: in an extending
     /// borrow's place `chain` the first one's borrow extends the base's
     /// temporary, `&Rc::new([1, 2])[1]`).
     pub(super) fn auto_deref(&mut self, node: NodeId, value: NodeId, chain: bool) -> Val {
@@ -125,8 +125,8 @@ impl Walk<'_, '_> {
 
 impl Walk<'_, '_> {
     /// Dot call `node`'s overloaded receiver steps from the receiver's
-    /// value `v`, if it has any: the last step's referent PA9 type and
-    /// place.
+    /// value `v`, if it has any: the last step's referent type checking
+    /// type and place.
     pub(super) fn receiver_steps(&mut self, node: NodeId, mut v: Val) -> Option<(TyId, Val)> {
         let steps: Vec<(TyId, TyId, u8)> = self
             .facts(node)
@@ -267,7 +267,8 @@ impl Walk<'_, '_> {
     }
 
     /// Step item `c`'s signature: its declared one opened with fresh late
-    /// regions under its type arguments, or PA9's normalized at the use.
+    /// regions under its type arguments, or type checking's normalized at
+    /// the use.
     fn step_signature(&mut self, node: NodeId, c: RTy) -> Option<RTy> {
         let TyKind::FnItem {
             def, args, targs, ..

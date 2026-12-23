@@ -1,4 +1,4 @@
-//! Target features in typing (PA42).
+//! Target features in typing.
 //!
 //! Each function's `#[target_feature]` requests become its enabled set
 //! ([`FnFeatures`]) once, before any signature is elaborated. A function
@@ -71,7 +71,7 @@ impl Cx<'_> {
             };
             // A foreign function is safe only when declared `safe` (then
             // a safe function with target features, as the reference
-            // treats it; PA42 audit `tf/p/g09`-`g12`).
+            // treats it; `tf/p/g09`-`g12`).
             let foreign = k.foreign.contains_key(&def);
             let safe = matches!(ast.node(NodeId::from_index(d.node)).kind,
             Kind::Item(id) if matches!(ast.item(id).kind,
@@ -123,9 +123,9 @@ impl Body<'_, '_> {
     /// Checks call `node` of a callee whose signature is `is_unsafe`:
     /// function item `def` (else [`NONE`]). An `unsafe` callee outside an
     /// unsafe context is the first unsafe operation's error (reported as
-    /// typing ends), unless it is a safe function with target features
-    /// the body has (PA42). A C-ABI signature's types are classified where
-    /// the call is lowered (PA30).
+    /// typing ends), unless it is a safe function with target features the
+    /// body has. A C-ABI signature's types are classified where the call
+    /// is lowered.
     pub(super) fn call_permitted(&mut self, node: NodeId, is_unsafe: bool, def: u32) {
         if !is_unsafe {
             return;

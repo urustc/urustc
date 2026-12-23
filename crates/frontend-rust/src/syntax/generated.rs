@@ -1,5 +1,5 @@
-//! Generated syntax (PA8): macro transcriptions, eager builtin argument
-//! lists and installed opaque fragments.
+//! Generated syntax: macro transcriptions, eager builtin argument lists
+//! and installed opaque fragments.
 //!
 //! A transcription is a list of classified tokens whose spellings are in
 //! the receiving unit's expansion image. The ordinary grammar parses it in
@@ -31,7 +31,7 @@ pub enum Grammar {
     Pat,
     /// The comma-separated expressions of an eager builtin.
     Args,
-    /// A builtin `pattern_type!`'s `TYPE is PATTERN` (PA31).
+    /// A builtin `pattern_type!`'s `TYPE is PATTERN`.
     PatternTy,
 }
 
@@ -162,7 +162,7 @@ pub fn parse_generated<'a>(
     result
 }
 
-/// What an included source supplies (PA8): the grammar context of its
+/// What an included source supplies: the grammar context of its
 /// `include!` and the key of its cached syntax.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum IncludeGrammar {

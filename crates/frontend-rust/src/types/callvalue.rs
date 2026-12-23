@@ -1,21 +1,22 @@
 //! Calls of callable values through a source core's callable traits
-//! (PA32, group 5): rustc's `try_overloaded_call_traits` tries `Fn`,
-//! then `FnMut`, then `FnOnce` on the callee below its references, the
-//! first whose goal `S: K<A>` may hold for fresh inputs `A` (a type
+//! (group 5): rustc's `try_overloaded_call_traits` tries `Fn`, then
+//! `FnMut`, then `FnOnce` on the callee below its references, the first
+//! whose goal `S: K<A>` may hold for fresh inputs `A` (a type
 //! parameter's or opaque type's bound, an object's trait); the call is
 //! its method's (`call`, `call_mut`, `call_once`) with the rust-call
 //! tuple spread over the arguments, so `A` (the assumption decides it)
 //! gives the inputs and `<S as FnOnce<A>>::Output` the result.
 //!
-//! The call is then PA24's callable call ([`super::body::PFact::Callable`]):
-//! the callee borrowed shared for `Fn`, mutably for `FnMut`, moved for
-//! `FnOnce`, the arguments meeting the inputs as a function pointer's
-//! do. A callee none of them may hold for tries the async callable traits
-//! in the same order (PA44): that call is of their member itself, whose
-//! result names the callee's borrow ([`super::body::PFact::AsyncCall`]).
-//! Function items, pointers and closures keep their own calls
-//! ([`Body::call`](super::body::Body)); the course library's callable
-//! traits keep PA24's signature model ([`super::callable`]).
+//! The call is then closure typing's callable call
+//! ([`super::body::PFact::Callable`]): the callee borrowed shared for `Fn`,
+//! mutably for `FnMut`, moved for `FnOnce`, the arguments meeting the inputs
+//! as a function pointer's do. A callee none of them may hold for tries the
+//! async callable traits in the same order: that call is of their member
+//! itself, whose result names the callee's borrow
+//! ([`super::body::PFact::AsyncCall`]). Function items, pointers and
+//! closures keep their own calls ([`Body::call`](super::body::Body)); the
+//! course library's callable traits keep closure typing's signature model
+//! ([`super::callable`]).
 
 use super::body::{Body, PFact};
 use super::infer::{T, VarKind, View};
@@ -101,7 +102,7 @@ impl Body<'_, '_> {
             // A quantified bound's own regions bind the signature (`F:
             // Fn(&L) -> &L` called on a local's borrow), as an object's
             // binder lifetimes do, which its selection opened `'static`
-            // (PA33 audit: `f(&x)` for `f: &dyn Fn(&u8) -> u8`).
+            // (`f(&x)` for `f: &dyn Fn(&u8) -> u8`).
             if let Some(sig) = self.object_binder_sig(node, subject, kind as u8, (args, result))? {
                 return Ok(Some((T::canon(sig), (kind as u8, derefs, subject))));
             }

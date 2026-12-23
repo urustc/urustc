@@ -1,20 +1,19 @@
-//! The built-in `Pointee` trait of a source core (PA31): every type
-//! meets it (the solver's language rule), and its one associated type,
-//! the `metadata_type` a pointer to the type carries, is rustc's
-//! built-in projection candidate (`assemble_candidates_for_pointee`):
-//! `()` for a sized or an extern type, `usize` for a slice or `str`, the
-//! source core's `DynMetadata` for an object, a struct's unsized tail's
+//! The built-in `Pointee` trait of a source core: every type meets it
+//! (the solver's language rule), and its one associated type, the
+//! `metadata_type` a pointer to the type carries, is rustc's built-in
+//! projection candidate (`assemble_candidates_for_pointee`): `()` for a
+//! sized or an extern type, `usize` for a slice or `str`, the source
+//! core's `DynMetadata` for an object, a struct's unsized tail's
 //! metadata; a parameter or projection not known to be sized keeps the
 //! application rigid (`metadata<T: PointeeSized>`'s `<T as
 //! Pointee>::Metadata`), a struct over such a tail the tail's, and an
 //! object without that struct its own.
 //!
-//! The built-in `DiscriminantKind` (PA32) is met by every type too; its
+//! The built-in `DiscriminantKind` is met by every type too; its
 //! `discriminant_type` is rustc's `Ty::discriminant_ty` ([`discriminant`]).
 //! Its declaration keeps core's `#[rustc_deny_explicit_impl]` and
-//! `#[rustc_dyn_incompatible_trait]` markers, or the input is refused
-//! after the loan checks, as the reference does (probes
-//! `student.tests/pa32/loop177/typing2/probes/dk_*`).
+//! `#[rustc_dyn_incompatible_trait]` markers, or the input is refused after
+//! the loan checks, as the reference does.
 
 use super::adt::Adts;
 use super::ty::{self, Region, Subst, TyId, TyKind, Types};

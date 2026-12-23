@@ -1,6 +1,6 @@
-//! Constant data (PA12, PA16): constants, statics, promoted values and
-//! text as read-only data globals `@rg.data.N`, numbered in the order
-//! they are materialized.
+//! Constant data: constants, statics, promoted values and text as
+//! read-only data globals `@rg.data.N`, numbered in the order they are
+//! materialized.
 //!
 //! A value ([`super::consteval`]) is the list of its nonzero scalars and
 //! pointer relocations at byte offsets; padding, inactive payload bytes
@@ -37,8 +37,7 @@ use super::machine::{Halt, Run};
 use super::{LResult, Lower, LowerError, UNSUPPORTED};
 
 /// A constant's read of an imported static whose value the artifact does
-/// not carry (PA29: only plain scalar, array, tuple and struct values
-/// travel).
+/// not carry (only plain scalar, array, tuple and struct values travel).
 pub(super) const IMPORTED_VALUE: &str =
     "constant reads of imported statics without exported values are not implemented";
 use crate::bodies::{Block, Rvalue, StmtKind};
@@ -64,9 +63,9 @@ const WORDS: u64 = 32;
 /// and bits; or (width 0) an eight-byte pointer relocation whose bits
 /// hold the target in the low 32 bits and the addend in the high 64; or
 /// (width [`UNINIT`]) a run of uninitialized bytes whose bits hold its
-/// length (an inactive union tail, PA27: [`super::image`]); or (width
-/// [`FRAGMENT`], PA28) some bytes of a relocation, which hold its target
-/// and addend, and the first byte and the count.
+/// length (an inactive union tail: [`super::image`]); or (width
+/// [`FRAGMENT`]) some bytes of a relocation, which hold its target and
+/// addend, and the first byte and the count.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Write {
     pub offset: u64,
@@ -89,7 +88,7 @@ impl Write {
     }
 
     /// The relocation, marked as derived from a shared reference to
-    /// storage without interior mutability (PA28: rustc's immutable
+    /// storage without interior mutability (rustc's immutable
     /// provenance; a write through it is refused).
     pub(super) fn immutable(self) -> Write {
         Write {
@@ -192,7 +191,7 @@ pub(super) enum Target {
     Object(Value, TyId),
     Function(u32),
     /// A vtable: the object table selecting its callables and the
-    /// object, which has a number once materialized (PA23).
+    /// object, which has a number once materialized.
     Table(u32, TyId),
 }
 
@@ -202,15 +201,15 @@ pub struct Data {
     /// Per constant or static definition, its data global.
     of_def: FxMap<u32, u32>,
     /// A library's published statics' linker names, until their globals
-    /// are made (PA29); exported statics' and foreign statics' (PA30).
+    /// are made; exported statics' and foreign statics'.
     pub(super) static_names: FxMap<u32, String>,
     /// Per linker name, its global: foreign statics naming one symbol,
-    /// or an exported static's, share it (PA30).
+    /// or an exported static's, share it.
     by_name: FxMap<String, u32>,
-    /// The `extern_weak` foreign statics (PA36). Each links its symbol's
-    /// name ([`Lower::link_foreign_static`]); per static whose name
-    /// another declaration or definition took first, that owner, and per
-    /// owner the address item the holders store (each `weak!` expansion
+    /// The `extern_weak` foreign statics. Each links its symbol's name
+    /// ([`Lower::link_foreign_static`]); per static whose name another
+    /// declaration or definition took first, that owner, and per owner
+    /// the address item the holders store (each `weak!` expansion
     /// declares the symbol again).
     pub(super) weak: FxMap<u32, ()>,
     pub(super) weak_owner: FxMap<u32, u32>,
@@ -238,8 +237,8 @@ pub struct Data {
     /// freezes ([`Lower::freeze`]).
     pub(super) made_writable: Vec<u32>,
     /// The writable targets of completed runs: a constant's or static's
-    /// memory, which rustc interns, so a later run's store faults
-    /// (PA28: a static's run reads a `static mut`'s `&mut` value).
+    /// memory, which rustc interns, so a later run's store faults (a
+    /// static's run reads a `static mut`'s `&mut` value).
     pub(super) frozen: FxMap<u32, ()>,
     /// The objects a mutable static's value reaches through mutable
     /// pointers ([`Lower::keep_mutable`]).
@@ -273,11 +272,10 @@ pub struct Data {
     /// stores before the Rust main: global, offset, target, addend.
     pub(super) runtime: Vec<(u32, u64, u32, u64)>,
     /// The machine's local storage objects (snapshots and homes) whose
-    /// storage has ended: an access through one faults (PA28).
+    /// storage has ended: an access through one faults.
     pub(super) dead: FxMap<u32, ()>,
     /// The caller location globals of call sites `(file, node)`, and
-    /// the constant machine's location objects (PA31,
-    /// [`super::caller`]).
+    /// the constant machine's location objects ([`super::caller`]).
     pub(super) site_globals: FxMap<(u32, u32), u32>,
     pub(super) site_objects: FxMap<(u32, u32), u32>,
     /// Per storage object of a local after its first, the first: the
@@ -339,7 +337,7 @@ impl Lower<'_> {
         let (size, align) = match self.repr_at(frame, t, node)? {
             Repr::Zero => return Ok((None, NONE)),
             // A wide float's value is its bits stored in a fresh slot, as
-            // the reference stores a literal (PA26 `float-wide-bounds`).
+            // the reference stores a literal (`float-wide-bounds`).
             Repr::Obj { .. } if super::wide_float_ty(t).is_some() => {
                 self.evaluate(def)?;
                 let bits = super::consteval::bits_of(&self.data.values[&def]);
@@ -354,8 +352,8 @@ impl Lower<'_> {
                     && let Some((target, 0)) = w.target()
                     && let Target::Function(callee) = self.data.targets[target as usize]
                 {
-                    // A foreign callee takes its linker name at the use
-                    // (PA30, `audit168/lk2/f1`).
+                    // A foreign callee takes its linker name at the
+                    // use.
                     if self.k.foreign.contains_key(&callee) {
                         self.link_foreign_fn(callee)?
                             .map_err(|message| self.error(frame, node, message))?;
@@ -403,7 +401,7 @@ impl Lower<'_> {
         if let Some(&id) = self.data.of_def.get(&def) {
             return Ok(id);
         }
-        // Another crate's static is its declared symbol (PA29).
+        // Another crate's static is its declared symbol.
         if let Some((
             _,
             crate::metadata::Decl::Static {
@@ -439,13 +437,13 @@ impl Lower<'_> {
             self.keep_mutable(&writes);
         }
         let id = self.data_global(writes, t);
-        // A mutable static's global is written (PA24 `generic-captures/
-        // cleanup`).
+        // A mutable static's global is written
+        // (`generic-captures/cleanup`).
         if self.static_mutable(def) {
             self.p.globals[id as usize].writable = true;
         }
-        // A library's published static has its linker name (PA29), as
-        // does an exported one (PA30).
+        // A library's published static has its linker name, as does an
+        // exported one.
         if let Some(name) = self.data.static_names.remove(&def) {
             self.p.globals[id as usize].name = self.p.symbols.globals.len() as u32;
             self.data.by_name.insert(name.clone(), id);
@@ -456,9 +454,9 @@ impl Lower<'_> {
     }
 
     /// Foreign static `def`'s global: the global its linker name already
-    /// has, or a declaration of external storage of its type (PA30). A
-    /// place took its name at its node; a relocation takes it here, a
-    /// conflict at the first function body's root (`audit168/lk2`).
+    /// has, or a declaration of external storage of its type. A place
+    /// took its name at its node; a relocation takes it here, a conflict
+    /// at the first function body's root.
     fn foreign_global(&mut self, def: u32) -> LResult<u32> {
         let name = match self.data.static_names.get(&def) {
             Some(name) => name.clone(),
@@ -497,7 +495,7 @@ impl Lower<'_> {
         Ok(id)
     }
 
-    /// `extern_weak` foreign static `def`'s storage (PA36), as rustc's
+    /// `extern_weak` foreign static `def`'s storage, as rustc's
     /// `check_and_apply_linkage` and the reference make it: a read-only
     /// holder of symbol `name`'s address, null when no definition links.
     /// The name is linked like any foreign declaration's (a place linked
@@ -538,9 +536,9 @@ impl Lower<'_> {
     }
 
     /// The address item of `owner`, which took a weak static's symbol
-    /// `name` (PA36). A strong foreign declaration or a definition (an
-    /// export) is that procedure or global: the reference's and the
-    /// linker's binding. An `extern_weak` static owner's symbol is a weak
+    /// `name`. A strong foreign declaration or a definition (an export)
+    /// is that procedure or global: the reference's and the linker's
+    /// binding. An `extern_weak` static owner's symbol is a weak
     /// declaration: a function of the pointer's signature, queued like a
     /// foreign one ([`super::unit`]), or a global of the static's layout.
     fn weak_target(&mut self, owner: u32, name: String) -> LResult<DataItem> {
@@ -587,8 +585,8 @@ impl Lower<'_> {
     }
 
     /// Makes each weak declaration whose name a strong declaration also
-    /// took strong (PA36): one symbol, bound as the strong reference
-    /// requires (the reference's single declaration).
+    /// took strong: one symbol, bound as the strong reference requires
+    /// (the reference's single declaration).
     pub(super) fn bind_weak(&mut self) {
         for &(owner, function, at) in &self.data.weak_decls {
             if self.data.strong.contains_key(&owner) {
@@ -625,8 +623,8 @@ impl Lower<'_> {
 
     /// Evaluates a source library's closed inherent constants of plain
     /// types, used or not, for the values its metadata carries to its
-    /// clients' typers (PA29 `nested-constant-owners`: `[0;
-    /// Renamed::ASSOCIATED[0] as usize]`; PA46 alloc's `[0;
+    /// clients' typers (`nested-constant-owners`: `[0;
+    /// Renamed::ASSOCIATED[0] as usize]`; alloc's `[0;
     /// char::MAX_LEN_UTF8]`). A failure is left to a use, as an
     /// associated constant's is.
     pub(super) fn inherent_constants(&mut self, unit: &super::Unit<'_>) {
@@ -651,13 +649,13 @@ impl Lower<'_> {
 
     /// Records each evaluated local constant's and static's value image,
     /// when it is plain bytes (no pointer) within the exported cap, for
-    /// the library's metadata (PA29).
+    /// the library's metadata.
     pub(super) fn constant_images(&mut self) {
         let defs = self.k.defs.len();
         for (&key, value) in &self.data.values {
             // A closed associated constant's instance is the constant's
-            // own value (PA29 `nested-constant-owners`: `impl Carrier {
-            // pub const ASSOCIATED: [u8; 2] = .. }`).
+            // own value (`nested-constant-owners`: `impl Carrier { pub
+            // const ASSOCIATED: [u8; 2] = .. }`).
             let def = match (key as usize).checked_sub(defs) {
                 None => key,
                 Some(i) if self.mono.const_args[i] == crate::types::ty::List::EMPTY => {
@@ -723,8 +721,8 @@ impl Lower<'_> {
     pub(super) fn static_ty(&self, def: u32) -> TyId {
         match self.init_of.get(def as usize) {
             Some(&at) if at != NONE => self.b.bodies[at as usize].result,
-            // An imported static's type is its declaration's (PA29), as
-            // is a foreign one's (PA30).
+            // An imported static's type is its declaration's, as is a
+            // foreign one's.
             Some(_) if self.k.imported.contains(def) || self.k.foreign.contains_key(&def) => {
                 self.typed.def_type(def).unwrap_or(NONE)
             }
@@ -744,7 +742,7 @@ impl Lower<'_> {
         };
         let size = layout.size.max(u64::from(layout.align));
         let id = self.global(writes, size, layout.align, bytes && size >= WORDS);
-        // Interior-mutable storage is writable (PA28: an `AtomicU32`,
+        // Interior-mutable storage is writable (an `AtomicU32`,
         // `atomic-storage-native/projected-constant`).
         if layout.interior_mutable() {
             self.p.globals[id as usize].writable = true;
@@ -860,7 +858,7 @@ impl Lower<'_> {
     /// names are demanded and lowered (with the tables its targets
     /// requested) before the next run's targets (`static R: fn() = r;
     /// static P: &u32 = &5;` used in that order: `r`'s data precedes
-    /// `5`; audit probes `audit168/order`). Returns whether runs remain.
+    /// `5`). Returns whether runs remain.
     pub(super) fn resolve_pending(&mut self) -> LResult<bool> {
         while self.data.next_run < self.data.runs.len() {
             let end = self.data.runs[self.data.next_run] as usize;
@@ -875,9 +873,8 @@ impl Lower<'_> {
                 }
                 let global = match self.materialize(target) {
                     Ok(global) => global,
-                    // A provided function's data outside the profile
-                    // (PA32): the item's global is left out with its
-                    // users.
+                    // A provided function's data outside the profile:
+                    // the item's global is left out with its users.
                     Err(_) if self.tolerant => {
                         if item != NONE {
                             self.broken.push(item);
@@ -906,8 +903,8 @@ impl Lower<'_> {
 
     /// Demands the procedures the resolved relocations named, in order:
     /// after the tables they requested, whose callables come first
-    /// (PA24 `callable-dispatch/static`: `const P: &dyn Fn(u8) -> u8 =
-    /// &F` lowers its table's target before `F`'s function).
+    /// (`callable-dispatch/static`: `const P: &dyn Fn(u8) -> u8 = &F`
+    /// lowers its table's target before `F`'s function).
     pub(super) fn demand_named(&mut self) {
         for def in std::mem::take(&mut self.data.named) {
             self.demand_proc(def);
@@ -923,8 +920,8 @@ impl Lower<'_> {
         if let Target::Function(def) = self.data.targets[target as usize] {
             // A procedure a data value names (an instance, a trait impl
             // method, a free function) is demanded with the pending
-            // relocations, after the procedures (PA18; PA19
-            // `dispatch-run-static-pointer`).
+            // relocations, after the procedures
+            // (`dispatch-run-static-pointer`).
             self.data.pending.push((NONE, target));
             return DataItem::Function(def);
         }
@@ -944,7 +941,7 @@ impl Lower<'_> {
     /// byte by byte; `words` raises the alignment to eight and writes
     /// each whole eight-byte unit of bytes as one word. A relocation at
     /// an unaligned offset is zero here, stored by the entry: the global
-    /// is writable (PA16 `thin-native/packed-reference`).
+    /// is writable (`thin-native/packed-reference`).
     fn global(&mut self, mut writes: Vec<Write>, size: u64, align: u32, words: bool) -> u32 {
         // Uninitialized bytes are zero data.
         writes.retain(|w| !w.is_uninit());
@@ -1032,8 +1029,8 @@ impl Lower<'_> {
     }
 
     /// Demands the target of a relocation the entry stores with the
-    /// pending ones, after the last procedure (PA16
-    /// `persistent-native/packed-functions`: the function is lowered
+    /// pending ones, after the last procedure
+    /// (`persistent-native/packed-functions`: the function is lowered
     /// last).
     fn runtime_reloc(&mut self, target: u32) {
         let function = matches!(self.data.targets[target as usize], Target::Function(_));
@@ -1109,8 +1106,8 @@ impl Lower<'_> {
 
     /// Evaluates `root` and the constants it names, dependencies first. A
     /// constant that needs an imported static's value the artifact does
-    /// not carry (a reference's target, PA29) stops with
-    /// [`IMPORTED_VALUE`] at that constant.
+    /// not carry (a reference's target) stops with [`IMPORTED_VALUE`] at
+    /// that constant.
     pub(super) fn evaluate(&mut self, root: u32) -> LResult<()> {
         if self.data.values.contains_key(&root) {
             return Ok(());
@@ -1217,7 +1214,7 @@ impl Lower<'_> {
     }
 
     /// The cycle through constant `def`: an inline constant's is
-    /// reported at the body holding it (the typer's messages, PA25
+    /// reported at the body holding it (the typer's messages,
     /// `inline-specialized/cycle`), any other's at its definition.
     fn cycle_error(&self, def: u32) -> LowerError {
         let first = self.k.defs.len();
@@ -1246,7 +1243,7 @@ impl Lower<'_> {
     }
 
     fn unsupported(&self, file: u32, node: u32) -> LowerError {
-        // An imported template's site is its body (PA31).
+        // An imported template's site is its body.
         let Some(source) = self.k.files.get(file as usize) else {
             return LowerError::new(file, 0, UNSUPPORTED);
         };
@@ -1348,7 +1345,7 @@ impl Lower<'_> {
             }) => Err(self.unsupported(file, node)),
             // A foreign static's read in the initializer is reported at
             // the read; in an executed `const fn` body at the body, with
-            // the machine's message (PA30).
+            // the machine's message.
             Err(Halt {
                 stop: Stop::Fault(crate::types::foreign::FOREIGN_VALUE),
                 file,
@@ -1494,8 +1491,8 @@ impl Lower<'_> {
 }
 
 impl Lower<'_> {
-    /// Each instance takes the reference's number (PA25,
-    /// [`crate::mono::trace`]): the walk's trace replayed with each
+    /// Each instance takes the reference's number
+    /// ([`crate::mono::trace`]): the walk's trace replayed with each
     /// evaluated constant's value in place of its initializer's walk.
     pub(super) fn renumber(&mut self) {
         let numbers = self.mono.renumber(|key| self.value_demands(key));

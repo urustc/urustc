@@ -1,15 +1,15 @@
-//! Callable object tables (PA24): the slots of a concrete callable's
-//! table for a `dyn Fn`/`FnMut`/`FnOnce` object.
+//! Callable object tables: the slots of a concrete callable's table for
+//! a `dyn Fn`/`FnMut`/`FnOnce` object.
 //!
-//! A closure with an environment (a capture, even a zero-sized one)
-//! fills its own kind's slot with its body (the body's receiver is the
-//! slot's), a weaker kind's `FnMut` slot with an adapter, and leaves
-//! `FnOnce`'s vacant (a `FnOnce` closure's own too) but for a source
-//! core's, an indirect owned adapter (PA33); a reference to a closure
-//! fills its `Fn` and `FnMut` slots with adapters. Any other callable (a function item or
-//! pointer, a closure capturing nothing, a reference to an object) fills
-//! every slot with the callable target the lowering builds for it
-//! ([`CALLABLE_SLOT`]); its body is walked here.
+//! A closure with an environment (a capture, even a zero-sized one) fills its
+//! own kind's slot with its body (the body's receiver is the slot's), a
+//! weaker kind's `FnMut` slot with an adapter, and leaves `FnOnce`'s vacant
+//! (a `FnOnce` closure's own too) but for a source core's, an indirect owned
+//! adapter; a reference to a closure fills its `Fn` and `FnMut` slots with
+//! adapters. Any other callable (a function item or pointer, a closure
+//! capturing nothing, a reference to an object) fills every slot with the
+//! callable target the lowering builds for it ([`CALLABLE_SLOT`]); its body
+//! is walked here.
 
 use super::{Frame, Walk};
 use crate::lower::{LResult, LowerError};
@@ -73,11 +73,11 @@ impl Walk<'_> {
     }
 
     /// The callable of a source core's `FnOnce` slot of `concrete`'s
-    /// table (PA33): a capturing closure's is an owned `FnOnce` adapter
-    /// taking the environment by the object's data address, which the
-    /// call moves out of (rustc's vtable `call_once` shim: alloc's
-    /// `<Box<F> as FnOnce>::call_once` of `Box<dyn FnOnce()>`); an
-    /// environment the closure borrows is destroyed after the call.
+    /// table: a capturing closure's is an owned `FnOnce` adapter taking
+    /// the environment by the object's data address, which the call
+    /// moves out of (rustc's vtable `call_once` shim: alloc's `<Box<F>
+    /// as FnOnce>::call_once` of `Box<dyn FnOnce()>`); an environment
+    /// the closure borrows is destroyed after the call.
     pub(super) fn call_once_slot(&mut self, concrete: TyId) -> LResult<(u32, Option<Frame>)> {
         let TyKind::Closure { id, targs, .. } = self.typed.types.kind(concrete) else {
             return self.callable_slot(concrete, 2);
@@ -145,7 +145,7 @@ impl Walk<'_> {
     /// `&dyn Fn(&u8) -> u8` fills the `Fn` slot with `closure.0.i4`, the
     /// key a direct call `f(&8)` shares, and its adapter `i5` calls
     /// `closure.0.i6`; `run::<&u8>` too; `run::<u8>` capturing a `T = u8`
-    /// does not; probes `/tmp/l145/pl`).
+    /// does not).
     fn table_split(&mut self, ty: TyId) -> bool {
         let TyKind::Closure { id, targs, .. } = self.typed.types.kind(ty) else {
             return false;
@@ -275,7 +275,7 @@ impl Walk<'_> {
     }
 
     /// Lays out the types made since the last layout pass when `ty` is
-    /// among them, after their aggregate instance records (PA33: a drop
+    /// among them, after their aggregate instance records (a drop
     /// glue's `RcInner<u32>` laid out from its template's record was
     /// unsized for good).
     pub(super) fn lay_out(&mut self, ty: TyId) -> LResult<()> {

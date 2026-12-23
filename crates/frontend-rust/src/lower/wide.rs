@@ -1,17 +1,17 @@
-//! Wide references (PA16): slice and `str` references are the course's
+//! Wide references: slice and `str` references are the course's
 //! 16-byte, eight-aligned pointer/length object (the length counts
 //! elements or UTF-8 bytes), handled like any other object value:
 //! copied with `copyobj` and passed and returned by address.
 //!
-//! A slice or `str` place is only ever reached through a dereference or
-//! a pattern's subslice, so each such projection records its length
+//! A slice or `str` place is only ever reached through a dereference or a
+//! pattern's subslice, so each such projection records its length
 //! ([`Meta`]): the dereference loads the pointer, then byte 8 of the wide
-//! reference, once (PA16 `pattern-native/lengths`: an exact-length
-//! pattern's captures still load it); a subslice computes its own. An
-//! index bound check, a pattern's length test or from-end element and a
-//! reborrow use that operand. A borrow whose type is wide builds a fresh
-//! pair: the place's address, then its length (an array's constant
-//! length when the borrow unsizes).
+//! reference, once (`pattern-native/lengths`: an exact-length pattern's
+//! captures still load it); a subslice computes its own. An index bound
+//! check, a pattern's length test or from-end element and a reborrow use
+//! that operand. A borrow whose type is wide builds a fresh pair: the
+//! place's address, then its length (an array's constant length when the
+//! borrow unsizes).
 //!
 //! Text literals address read-only data: one global per distinct byte
 //! content, created at the first use. A `str` literal's value is a fresh
@@ -41,10 +41,9 @@ pub(super) const LEN: u64 = 8;
 
 impl Lower<'_> {
     /// Whether `t` is a reference to an unsized referent: a slice or
-    /// `str`, or a struct whose tail parameter is such (PA18
-    /// `factory-slice-context`).
-    /// The pointee of alloc's `Box` type `t` (PA33), whose dereference
-    /// is a builtin place.
+    /// `str`, or a struct whose tail parameter is such
+    /// (`factory-slice-context`). The pointee of alloc's `Box` type
+    /// `t`, whose dereference is a builtin place.
     pub(super) fn box_pointee(&self, t: TyId) -> Option<TyId> {
         match self.typed.types.kind(t) {
             TyKind::Adt { def, targs, .. } if def == self.k.owned_box_def() => {
@@ -56,7 +55,7 @@ impl Lower<'_> {
 
     pub(super) fn is_wide(&self, t: TyId) -> bool {
         match self.typed.types.kind(t) {
-            // A raw pointer to one carries the same metadata (PA22).
+            // A raw pointer to one carries the same metadata.
             TyKind::Reference { referent, .. }
             | TyKind::Pointer {
                 pointee: referent, ..
@@ -80,7 +79,7 @@ impl Lower<'_> {
 
     /// Loads the metadata of the wide reference at `wide` for the
     /// unsized place projection `id` (of type `referent`) dereferences:
-    /// a slice's length, an object's vtable address (PA23).
+    /// a slice's length, an object's vtable address.
     pub(super) fn deref_len(&mut self, frame: Frame, id: u32, wide: At, referent: TyId) {
         let at = self.offset_at(frame, wide, LEN);
         let len = self.load_at(frame, self.meta_ty(referent), at);
@@ -120,7 +119,7 @@ impl Lower<'_> {
     }
 
     /// A slice pattern's selection `kind` from the slice place `place`
-    /// at `base` (PA16): a constant element's byte offset; the element
+    /// at `base`: a constant element's byte offset; the element
     /// `offset` from the end at `(len - offset) * size`; a subslice at
     /// the prefix's byte offset, its length `len - prefix - suffix`
     /// computed first.
@@ -270,9 +269,8 @@ impl Lower<'_> {
     }
 
     /// The wide pointer `value` that a pointer conversion of `inner`
-    /// builds (PA22): a wide source's own pair, or a thin source's
-    /// address with the length of the array its pointee's struct tails
-    /// hold.
+    /// builds: a wide source's own pair, or a thin source's address
+    /// with the length of the array its pointee's struct tails hold.
     pub(super) fn wide_cast(
         &mut self,
         frame: Frame,
@@ -294,7 +292,7 @@ impl Lower<'_> {
             } => referent,
             _ => return Err(self.error(frame, node, UNSUPPORTED)),
         };
-        // An object's vtable (PA23).
+        // An object's vtable.
         if let (Some(data), Some(meta)) = (operand, self.object_meta(frame, value)) {
             self.f.val_slots[value as usize] = self.wide_with(frame, data, meta, Ty::Ptr);
             return Ok(None);
@@ -308,8 +306,7 @@ impl Lower<'_> {
 
     /// The wide reference a reference cast's unsizing `value` of its
     /// operand `inner`'s address builds: the referent's constant tail
-    /// length (PA22), or an object's vtable (PA23
-    /// `nominal-reference-casts`).
+    /// length, or an object's vtable (`nominal-reference-casts`).
     pub(super) fn wide_retype(
         &mut self,
         frame: Frame,
@@ -333,9 +330,9 @@ impl Lower<'_> {
         Ok(None)
     }
 
-    /// Comparison `op` of wide raw pointers `left` and `right` (PA22):
-    /// each one's address, then its length, are loaded; equality is
-    /// both parts', an ordering compares the address before the length.
+    /// Comparison `op` of wide raw pointers `left` and `right`: each
+    /// one's address, then its length, are loaded; equality is both
+    /// parts', an ordering compares the address before the length.
     pub(super) fn wide_compare(
         &mut self,
         frame: Frame,
@@ -396,10 +393,9 @@ impl Lower<'_> {
         }
     }
 
-    /// The wide reference a borrow of `place` with address `data` builds:
-    /// an array's constant length when the borrow unsizes (the array a
-    /// struct's actual final field holds, PA18/PA22), else the slice or `str`
-    /// place's own length.
+    /// The wide reference a borrow of `place` with address `data` builds: an
+    /// array's constant length when the borrow unsizes (the array a struct's
+    /// actual final field holds), else the slice or `str` place's own length.
     pub(super) fn wide_borrow(
         &mut self,
         frame: Frame,
@@ -419,11 +415,11 @@ impl Lower<'_> {
         Ok(self.wide_with(frame, data, len, ty))
     }
 
-    /// Whether the `str` place `place` holds exactly PA13's text value
-    /// `text` (PA16 `pattern-native/text-bytes`): an empty text compares
-    /// the length; another compares it, then each byte against the
-    /// text's data global in a loop of fresh blocks over an index and a
-    /// result slot, continuing in the block that loads the result.
+    /// Whether the `str` place `place` holds exactly pattern checking's
+    /// text value `text` (`pattern-native/text-bytes`): an empty text
+    /// compares the length; another compares it, then each byte against
+    /// the text's data global in a loop of fresh blocks over an index
+    /// and a result slot, continuing in the block that loads the result.
     pub(super) fn text_eq(
         &mut self,
         frame: Frame,
@@ -547,7 +543,7 @@ impl Lower<'_> {
                 let source = &self.k.files[frame.file as usize];
                 let (text, nul) = match *source.ast.literal(LitId(lit)) {
                     LitValue::Str(text) | LitValue::ByteStr(text) => (text, false),
-                    // A C string's data and length include its terminator (PA31).
+                    // A C string's data and length include its terminator.
                     LitValue::CStr(text) => (text, true),
                     _ => return Err(self.error(frame, node, UNSUPPORTED)),
                 };

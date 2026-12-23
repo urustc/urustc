@@ -34,7 +34,7 @@ use crate::syntax::{BlockFlavor, GenericKind, ItemKind, Kind, ListId, NodeId, Sh
 /// validation).
 const VIS_HERE: &str = "visibility qualifiers are not permitted here";
 /// The reference's gates of a `default` item (`min_specialization` and
-/// `specialization`, PA31; probes `/tmp/l177/sp`).
+/// `specialization`).
 const DEFAULT_GATE: &str =
     "default declaration requires its specialization feature or exact token allowance";
 const EXTERN_TYPE_GATE: &str = "foreign type requires extern_types or exact token allowance";
@@ -63,8 +63,8 @@ pub(crate) struct Ctx {
     pub(crate) module: u32,
     pub(crate) scope: u32,
     pub(crate) assoc: Assoc,
-    /// The innermost link of the expansion state's lint chain (PA31,
-    /// [`crate::expand::State::lint_link`]), or [`NONE`].
+    /// The innermost link of the expansion state's lint chain
+    /// ([`crate::expand::State::lint_link`]), or [`NONE`].
     pub(crate) lint: u32,
 }
 
@@ -83,10 +83,10 @@ enum Task {
     /// A `for` loop's pattern scope, opened after its iterator, and body.
     ForBody(Ctx, NodeId, NodeId),
     ModuleBody(Ctx, Body),
-    /// The end of a block or module during expansion (PA8): restore the
+    /// The end of a block or module during expansion: restore the
     /// textual macro scope.
     Leave(u32),
-    /// A macro invocation in item or statement position (PA8).
+    /// A macro invocation in item or statement position.
     Invocation(Ctx, NodeId, InvPos),
 }
 
@@ -99,15 +99,15 @@ pub struct Collector {
     segs: Vec<u32>,
     /// The root's `extern crate core as c;` (or `std`) aliases and their
     /// crates, so a `use c::ptr::..` loads the library as a `core` path
-    /// does (PA28 `unaligned-memory/identity`).
+    /// does (`unaligned-memory/identity`).
     library_aliases: Vec<String>,
     tasks: Vec<Task>,
     scratch: Vec<NodeId>,
-    /// The expansion session's state when collecting for PA8.
+    /// The expansion session's state when collecting for expansion.
     pub(crate) pa8: Option<Box<State>>,
-    /// The current textual macro scope (PA8).
+    /// The current textual macro scope.
     pub(crate) textual: u32,
-    /// The loader state generated modules resume from (PA8).
+    /// The loader state generated modules resume from.
     pub(crate) resume: load::LoadResume,
     /// The type and const parameters declared so far, by scope and name.
     parameters: FxMap<u64, Ns>,
@@ -236,8 +236,8 @@ pub fn collect(loaded: Loaded) -> Result<Crate, NameError> {
     Ok(c.krate)
 }
 
-/// A collector for crate expansion (PA8): the crate module is definition
-/// 0, the builtin macros follow, and primitives come after expansion.
+/// A collector for crate expansion: the crate module is definition 0,
+/// the builtin macros follow, and primitives come after expansion.
 pub(crate) fn expansion_collector(
     loaded: Loaded,
     state: Box<State>,
@@ -365,7 +365,7 @@ pub(crate) fn expansion_collector(
 }
 
 impl Collector {
-    /// Collects the crate root's items (PA8).
+    /// Collects the crate root's items.
     pub(crate) fn collect_root(&mut self) -> Result<(), NameError> {
         let ctx = Ctx {
             file: 0,
@@ -379,7 +379,7 @@ impl Collector {
         self.run(Task::ModuleBody(ctx, Body::FileRoot))
     }
 
-    /// Plans and loads a whole-graph guest's root and module tree (PA33);
+    /// Plans and loads a whole-graph guest's root and module tree;
     /// returns its root plan.
     pub(crate) fn load_guest(
         &mut self,
@@ -398,8 +398,8 @@ impl Collector {
         load::load_guest(parts, provider, config, root)
     }
 
-    /// Collects the root module of whole-graph guest `krate` (`1 + i`,
-    /// PA33) planned as `plan`, starting textual scope `textual`.
+    /// Collects the root module of whole-graph guest `krate` (`1 + i`)
+    /// planned as `plan`, starting textual scope `textual`.
     pub(crate) fn collect_guest_root(
         &mut self,
         plan: u32,
@@ -462,8 +462,8 @@ impl Collector {
         Ok(self.textual)
     }
 
-    /// Plans and loads the modules generated syntax under `root` declares
-    /// (PA8).
+    /// Plans and loads the modules generated syntax under `root`
+    /// declares.
     pub(crate) fn load_generated(
         &mut self,
         provider: &mut dyn super::SourceProvider,
@@ -483,7 +483,7 @@ impl Collector {
         load::load_generated(parts, provider, config, at, root, ext)
     }
 
-    /// Where module `module`'s `mod name;` children are found (PA8).
+    /// Where module `module`'s `mod name;` children are found.
     pub(crate) fn module_dir(&self, module: u32) -> load::ModDir {
         self.resume
             .dirs
@@ -492,8 +492,8 @@ impl Collector {
             .unwrap_or_default()
     }
 
-    /// Creates the primitive types after expansion (PA8), then binds an
-    /// imported crate's re-exports of them (PA32).
+    /// Creates the primitive types after expansion, then binds an
+    /// imported crate's re-exports of them.
     pub(crate) fn finish_primitives(&mut self) {
         for (i, name) in PRIMITIVES.iter().enumerate() {
             let name = self.krate.names.intern(name);
@@ -532,8 +532,8 @@ impl Collector {
         &self.krate.files[file as usize].text[span.lo as usize..span.hi as usize]
     }
 
-    /// Whether position `offset` of unit `file` has edition 2015 (PA41,
-    /// [`crate::expand::editions`]).
+    /// Whether position `offset` of unit `file` has edition 2015
+    /// ([`crate::expand::editions`]).
     pub(crate) fn legacy_at(&self, file: u32, offset: u32) -> bool {
         let edition = match &self.pa8 {
             Some(state) => state.edition_at(&self.krate, file, offset),
@@ -569,8 +569,8 @@ impl Collector {
         scope
     }
 
-    /// Defines the stable identity of a generated body (PA43): an
-    /// anonymous value of its module that no path names.
+    /// Defines the stable identity of a generated body: an anonymous
+    /// value of its module that no path names.
     fn generated_body(&mut self, ctx: Ctx, scope: u32, node: NodeId, kind: DefKind) {
         let name = self.krate.names.intern("_");
         let source = Some((ctx.file, node.index()));
@@ -582,7 +582,7 @@ impl Collector {
     }
 
     /// Whether attributed closure `outer` is marked `#[coroutine]`
-    /// directly or through a `cfg_attr` (PA43).
+    /// directly or through a `cfg_attr`.
     fn marks_coroutine(&self, ctx: Ctx, outer: NodeId) -> Result<bool, NameError> {
         let Some(state) = self.pa8.as_deref() else {
             return Ok(false);
@@ -684,7 +684,7 @@ impl Collector {
     }
 
     /// Whether `use` item `outer` of a `no_core` crate root is its
-    /// `#[prelude_import]` (expansion only, PA32).
+    /// `#[prelude_import]` (expansion only).
     fn prelude_import(&self, ctx: Ctx, outer: NodeId) -> Result<bool, NameError> {
         let Some(state) = self.pa8.as_deref() else {
             return Ok(false);
@@ -734,10 +734,10 @@ impl Collector {
     }
 
     /// Records struct, enum or variant `def` under attributed node `outer`
-    /// if it is a `no_core` crate's language item (expansion only, PA32):
-    /// the language-item path heads `format_args!` spells name a struct,
-    /// the `?` operator's protocol the `Continue` and `Break` variants, a
-    /// coroutine's `CoroutineState` (PA43).
+    /// if it is a `no_core` crate's language item (expansion only): the
+    /// language-item path heads `format_args!` spells name a struct, the
+    /// `?` operator's protocol the `Continue` and `Break` variants, a
+    /// coroutine's `CoroutineState`.
     fn record_lang_struct(
         &mut self,
         ctx: Ctx,
@@ -764,9 +764,9 @@ impl Collector {
     }
 
     /// `ctx` under attributed node `outer` once its `#[deprecated]` and
-    /// lint attributes are checked (expansion only, PA31, PA41): the
-    /// reference parses a node's attributes as collection reaches it, and
-    /// the first error by attribute is reported.
+    /// lint attributes are checked (expansion only): the reference parses
+    /// a node's attributes as collection reaches it, and the first error
+    /// by attribute is reported.
     fn attributed(&mut self, ctx: Ctx, outer: NodeId) -> Result<Ctx, NameError> {
         if let Some(state) = self.pa8.as_deref() {
             use crate::lints::lintattrs;
@@ -810,7 +810,7 @@ impl Collector {
     }
 
     /// `ctx` under attributed node `outer`, whose lint attributes apply to
-    /// the syntax it owns (expansion only, PA31).
+    /// the syntax it owns (expansion only).
     fn lint_link(&mut self, ctx: Ctx, outer: NodeId) -> Ctx {
         match self.pa8.as_deref_mut() {
             Some(state) => Ctx {
@@ -874,7 +874,7 @@ impl Collector {
             _ => (false, vec![path]),
         };
         // An edition-2015 `::a` names the crate root's `a`, and so does an
-        // `a` that is no path word (PA41).
+        // `a` that is no path word.
         let word = |text: &str| matches!(text, "crate" | "$crate" | "self" | "super");
         let rooted = (absolute || !word(self.text(file, self.ast(file).node(segments[0]).span)))
             && self.legacy_at(file, start);
@@ -986,10 +986,9 @@ impl Collector {
     }
 
     /// The expansion context of the def-site span a procedural macro
-    /// spelled the name of item or variant `node` of unit `file` with
-    /// (PA38). rustc's
-    /// def-site hygiene keeps such an item out of reach of every path the
-    /// invocation's own code writes: the module binds it apart
+    /// spelled the name of item or variant `node` of unit `file` with.
+    /// rustc's def-site hygiene keeps such an item out of reach of every
+    /// path the invocation's own code writes: the module binds it apart
     /// (`Crate::def_site_items`), for that expansion's def-site paths.
     fn def_site_name(&self, file: u32, node: u32) -> Option<u32> {
         let state = self.pa8.as_deref()?;
@@ -1008,10 +1007,10 @@ impl Collector {
     }
 
     /// Applies the first attribute-macro candidate of attributed list
-    /// entry `outer` (PA10, see `expand::attrs`); returns whether the
-    /// entry is removed. A directly written `#[test]` acts at once; any
-    /// other candidate waits for resolution, and its free function takes
-    /// its definition ID here but is never bound or walked.
+    /// entry `outer` (see `expand::attrs`); returns whether the entry is
+    /// removed. A directly written `#[test]` acts at once; any other
+    /// candidate waits for resolution, and its free function takes its
+    /// definition ID here but is never bound or walked.
     #[inline(never)]
     fn macro_attr(&mut self, ctx: Ctx, outer: NodeId, node: NodeId) -> Result<bool, NameError> {
         let ast = self.ast(ctx.file);
@@ -1047,7 +1046,7 @@ impl Collector {
         // The loader plans no module under an attribute macro, so removing
         // a planned one would misnumber the modules after it. A course
         // crate's procedural derive is the candidate it cannot see, and a
-        // derive needs a struct, enum or union (PA39).
+        // derive needs a struct, enum or union.
         if planned {
             return Err(attrs::derive_target(ctx.file, &attr));
         }
@@ -1146,8 +1145,8 @@ impl Collector {
                 ItemKind::Impl { .. } | ItemKind::ExternBlock { .. }
             );
         // A trait or trait-impl function's, associated type's or
-        // constant's visibility is a header rule (PA19, PA20); it keeps
-        // the inherited access.
+        // constant's visibility is a header rule; it keeps the
+        // inherited access.
         let member_fn = matches!(ctx.assoc, Assoc::TraitImpl | Assoc::Trait(_))
             && matches!(
                 item.kind,
@@ -1361,7 +1360,7 @@ impl Collector {
                 self.done(mark);
             }
             ItemKind::ForeignType { keyword } => {
-                // The reference's gate (PA32), at `type`.
+                // The reference's gate, at `type`.
                 if !self.root_feature(ctx.module, "extern_types") {
                     return Err(NameError::new(ctx.file, keyword.lo, EXTERN_TYPE_GATE));
                 }
@@ -1715,8 +1714,8 @@ impl Collector {
         Ok(())
     }
 
-    /// A `macro` item (PA31 `decl_macro`): a module-scoped macro bound
-    /// by its visibility, compiled by expansion
+    /// A `macro` item (`decl_macro`): a module-scoped macro bound by
+    /// its visibility, compiled by expansion
     /// ([`crate::expand::State::decl_rules`]).
     fn macro_def_item(
         &mut self,
@@ -1743,7 +1742,7 @@ impl Collector {
         self.bind_item(ctx, def, false, lo)
     }
 
-    /// Plans an inline module that expansion generated (PA8).
+    /// Plans an inline module that expansion generated.
     fn plan_generated(
         &mut self,
         ctx: Ctx,
@@ -1841,14 +1840,14 @@ impl Collector {
     }
 
     /// `#[macro_use]` on a root `extern crate`: the macros it takes from
-    /// the crate join the macro-use prelude (PA31).
+    /// the crate join the macro-use prelude.
     fn macro_use_extern(&mut self, ctx: Ctx, outer: NodeId, item: crate::syntax::Item) {
         let span = item.name.get().expect("named");
         let id = self.intern_span(ctx.file, span);
         let name = self.text(ctx.file, span).to_owned();
         let k = &self.krate;
         let root = (k.imported.extern_root(&name)).or_else(|| k.procedural_root(ctx.module, id));
-        // An earlier crate of a whole-graph build (PA33).
+        // An earlier crate of a whole-graph build.
         let graph = k.graph_crate(id, ctx.module);
         if root.is_none() && graph.is_none() {
             return;
@@ -1900,9 +1899,9 @@ impl Collector {
             ),
             None => (crate_id, false),
         };
-        // A source client's `--extern core=` is its source core (PA32).
+        // A source client's `--extern core=` is its source core.
         let graph_root = self.krate.imported.extern_root(&crate_name);
-        // A whole-graph build's earlier crate (PA33).
+        // A whole-graph build's earlier crate.
         let in_graph = self.krate.graph_crate(crate_id, ctx.module);
         let members = match crate_name.as_str() {
             "self" => self.krate.modules[self.krate.crate_root(ctx.module) as usize].scope,
@@ -1917,8 +1916,8 @@ impl Collector {
                 }
                 self.krate.library.core_root
             }
-            // A crate of the metadata graph (PA29) or a procedural macro
-            // crate (PA38): its root's members.
+            // A crate of the metadata graph or a procedural macro crate:
+            // its root's members.
             _ => match graph_root.or_else(|| self.krate.procedural_root(ctx.module, crate_id)) {
                 Some(root) => self.krate.defs[root as usize].members,
                 None => {
@@ -2054,7 +2053,7 @@ impl Collector {
 
     /// Records which segments of an import starting at `start` of
     /// [`Crate::import_segs`] a procedural macro spelled with def-site
-    /// spans, and returns the context of its name at `name_at` (PA38).
+    /// spans, and returns the context of its name at `name_at`.
     fn import_sites(&mut self, file: u32, start: u32, segs: &[u32], name_at: u32) -> u32 {
         let Some(state) = self.pa8.as_deref() else {
             return NONE;
@@ -2098,8 +2097,7 @@ impl Collector {
         let site = self.import_sites(ctx.file, start, &segs, name_at);
         // Edition 2015's import paths start at the crate root unless a
         // path keyword heads them, and so does an empty glob path (rustc's
-        // `{{root}}`, by the first segment's or the tree's span edition,
-        // PA41).
+        // `{{root}}`, by the first segment's or the tree's span edition).
         let crate_relative = match segs.first() {
             Some(&first) => {
                 let span = self.ast(ctx.file).node(node_id(first)).span;
@@ -2133,7 +2131,7 @@ impl Collector {
             let (k, state) = self.state();
             state.import(k, id, textual);
             // A whole-graph crate's macro's `$crate` names its crate's
-            // root (PA33).
+            // root.
             if let Some(&first) = segs.first()
                 && !k.guests.is_empty()
             {
@@ -2143,7 +2141,7 @@ impl Collector {
                     k.graph_dollar.insert(id, module);
                 }
             }
-            // An imported macro's `$crate` names its crate's root (PA31).
+            // An imported macro's `$crate` names its crate's root.
             if let Some(&first) = segs.first()
                 && !k.imported.is_empty()
             {
@@ -2184,9 +2182,9 @@ impl Collector {
                 continue;
             }
             // A whole graph's guest names the graph's own `core` and
-            // `std` (PA35: libc's `use core::marker::Sync` must not
-            // publish the builtin library's auto traits, which a source
-            // core's statics would then owe).
+            // `std` (libc's `use core::marker::Sync` must not publish
+            // the builtin library's auto traits, which a source core's
+            // statics would then owe).
             if self.krate.no_core && self.krate.crate_of_file(file) != 0 {
                 continue;
             }
@@ -2213,7 +2211,7 @@ impl Collector {
                 // `sync::atomic` loads under `sync`; an import naming
                 // `atomic` itself (alone, renamed, a glob of it or a
                 // group directly under it) publishes its members,
-                // `AtomicU32` first (PA28; the reference's names view).
+                // `AtomicU32` first (the reference's names view).
                 let sync = self.krate.ensure_sync();
                 if names.get(2).is_some_and(|m| m == "atomic") {
                     let atomic = self.krate.ensure_atomic();
@@ -2227,7 +2225,7 @@ impl Collector {
                     }
                     // The import that publishes `AtomicU32` (`atomic`
                     // itself or `atomic::AtomicU32`) is its methods' site
-                    // (the reference's `source=`, PA41 audit).
+                    // (the reference's `source=`).
                     if !published && self.krate.library.atomic_u32 != NONE {
                         let segment = self.krate.import_segs[first as usize + 2];
                         self.krate.library.atomic_site = (file, segment);
@@ -2544,8 +2542,8 @@ impl Collector {
         let kind = self.ast(ctx.file).node(node).kind;
         // An attribute macro on a statement other than an item, or on a
         // block (a body's inner attributes), fails, as does one on a
-        // field, parameter or expression (PA39), where a candidate is a
-        // derive helper in scope or no attribute at all.
+        // field, parameter or expression, where a candidate is a derive
+        // helper in scope or no attribute at all.
         let attributed =
             |at: NodeId| matches!(self.ast(ctx.file).node(at).kind, Kind::Attributed { .. });
         let stmt_attrs = match kind {

@@ -151,7 +151,7 @@ impl Lower<'_> {
         let quiet = self.p.lit(
             // A literal, not `f32::NAN.to_bits()`: the pinned backend's
             // `-O1` folds an `f32` constant's bits to the low word of its
-            // `f64` form (PA37's stage 1 returned `f32 0.0`).
+            // `f64` form (the stage 1 returned `f32 0.0`).
             if float == Ty::F32 {
                 u128::from(crate::types::F32_QUIET_NAN)
             } else {

@@ -1,5 +1,5 @@
-//! Generated bodies' procedures (PA43): the state machines of async
-//! blocks and functions, `gen` blocks and `#[coroutine]` closures.
+//! Generated bodies' procedures: the state machines of async blocks and
+//! functions, `gen` blocks and `#[coroutine]` closures.
 //!
 //! A generated body is lowered as two procedures over its frame
 //! ([`crate::frames`]), which its resumer and its destroyer pass by
@@ -13,7 +13,7 @@
 //! | 3 + `k`: suspended at its `k`th suspension | what follows it | its cancellation |
 //!
 //! (`async_drop_in_place`'s body completes again instead of panicking,
-//! PA44.)
+//! the language profile.)
 //!
 //! The resumed procedure is its protocol's member: it takes the member's
 //! receiver and the activation's input, and gives its result the variant
@@ -390,7 +390,7 @@ impl<'a> Lower<'a> {
     }
 
     /// The block that completes a body again once it returned: only
-    /// `async_drop_in_place`'s has one, its last (PA44).
+    /// `async_drop_in_place`'s has one, its last.
     fn completed_again(&self, frame: Frame, ty: TyId, count: u32) -> Option<u32> {
         let TyKind::Closure { id, .. } = self.typed.types.kind(ty) else {
             return None;

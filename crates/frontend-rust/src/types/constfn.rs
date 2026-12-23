@@ -1,7 +1,7 @@
-//! Const function eligibility (PA25): every `const fn` body, used or
-//! not, calls only `const fn`s and constructors, never compares raw
-//! pointers and never casts a pointer to an integer (rustc's const
-//! checker; an evaluation cannot know an address).
+//! Const function eligibility: every `const fn` body, used or not,
+//! calls only `const fn`s and constructors, never compares raw pointers
+//! and never casts a pointer to an integer (rustc's const checker; an
+//! evaluation cannot know an address).
 //!
 //! The walk covers every branch, as rustc's checker sees every reachable
 //! block of the body's MIR, taken or not (`if false { g() }` is
@@ -21,24 +21,23 @@ use crate::names::{Crate, DefKind, FxMap, NONE, node_key, walk};
 use crate::syntax::{ItemKind, Kind, NodeId};
 
 const CALL: &str = "non-const calls are not allowed in const functions";
-/// A call of a closure that is not `const` (PA32).
+/// A call of a closure that is not `const`.
 const NONCONST_CLOSURE: &str = "non-const closures cannot be called in a const context";
-/// A call through a callable bound that is not `const` (PA32).
+/// A call through a callable bound that is not `const`.
 const UNKNOWN_CALLEE: &str = "call requires a known function type";
-/// A call of a runtime-only intrinsic (PA28: a volatile access or an
-/// atomic method) in a constant context.
+/// A call of a runtime-only intrinsic (a volatile access or an atomic
+/// method) in a constant context.
 pub(super) const RUNTIME_ONLY: &str =
     "runtime-only intrinsic is not allowed during constant evaluation";
 
-/// A comptime function called where code runs (PA31).
+/// A comptime function called where code runs.
 pub(super) const COMPTIME_CALL: &str = "comptime functions can only be called at compile time";
 
 impl super::body::Body<'_, '_> {
     /// Notes a call of comptime function `def` at `node` in a runtime
     /// body: a function's (a `const fn`'s too) that is not comptime
-    /// itself, outside an inline `const` block and a constant argument
-    /// (PA31). The body reports its first once typed, after its type
-    /// errors.
+    /// itself, outside an inline `const` block and a constant argument.
+    /// The body reports its first once typed, after its type errors.
     pub(super) fn check_comptime_call(&mut self, node: NodeId, def: u32) {
         if self.comptime_call.is_some()
             || self.cx.k.defs[def as usize].kind != DefKind::Function
@@ -58,7 +57,7 @@ impl super::body::Body<'_, '_> {
 
 /// Checks every `const fn` body of the crate, in definition order, with
 /// a const impl's members and a const trait's provided members but its
-/// non-const ones (PA31 `const_trait_impl`); another body's calls, its
+/// non-const ones (`const_trait_impl`); another body's calls, its
 /// callees' `const` bounds ([`super::constcall::bound_error`]).
 pub fn check_const_fns(
     k: &Crate,
@@ -127,9 +126,9 @@ fn const_member(typed: &Typed, def: u32) -> bool {
     in_const_impl || in_const_trait
 }
 
-/// Whether body owner `def` is a `const fn` (declared, or a const
-/// member) or an associated constant: rustc's contexts of
-/// `ptr_to_integer_transmute_in_consts` (PA32, [`crate::lints::provenance`]).
+/// Whether body owner `def` is a `const fn` (declared, or a const member) or
+/// an associated constant: rustc's contexts of
+/// `ptr_to_integer_transmute_in_consts` ([`crate::lints::provenance`]).
 pub fn const_fn_or_assoc_const(k: &Crate, typed: &Typed, def: u32) -> bool {
     let Some(d) = k.defs.get(def as usize) else {
         return false;
@@ -165,8 +164,8 @@ pub fn is_const_fn(k: &Crate, typed: &Typed, def: u32) -> bool {
 /// Const-checks typed `const fn` `def`'s body (`body` in `file`) as the
 /// constant machine first runs it: the reference checks a body an
 /// evaluation runs before running it, in every view and ahead of later
-/// bodies' errors (probes `student.tests/pa32/loop177/callable/`: `if b
-/// { rt() } else { 5 }` evaluated at `false` is the non-const call).
+/// bodies' errors (`if b { rt() } else { 5 }` evaluated at `false` is
+/// the non-const call).
 pub(super) fn check_on_entry(
     (k, typed, expansion): (&Crate, &Typed, &crate::expand::State),
     index: Option<&FxMap<u64, (u32, u32)>>,
@@ -192,7 +191,7 @@ struct Check<'a> {
     /// The macro allowances of the checked bodies' syntax.
     expansion: &'a crate::expand::State,
     file: u32,
-    /// The checked item (PA31: its const bounds prove const trait calls).
+    /// The checked item (its const bounds prove const trait calls).
     owner: u32,
     /// The facts' index while typing continues (an evaluation's, before
     /// the final sort: [`super::anon::EarlyFacts`]).
@@ -373,8 +372,8 @@ impl Check<'_> {
                         None => {}
                     }
                 }
-                // An overloaded operator (PA26) is its method's call, as is
-                // a source core's overloaded dereference (PA32).
+                // An overloaded operator is its method's call, as is a
+                // source core's overloaded dereference.
                 Kind::MethodCall(_) | Kind::GenericMethodCall { .. } => {
                     walk::children(ast, node, children);
                     let reached = !children.iter().any(|&operand| self.diverges(operand));
@@ -416,7 +415,7 @@ impl Check<'_> {
                 {
                     walk::children(ast, node, children);
                     let reached = !children.iter().any(|&operand| self.diverges(operand));
-                    // A source core's operator trait (PA32) is a source
+                    // A source core's operator trait is a source
                     // method's: a `const` impl or `[const]` bound allows
                     // it, another fails at the operator.
                     match self
@@ -431,7 +430,7 @@ impl Check<'_> {
                         }
                         None => {}
                     }
-                    // `?` (PA32) also calls `FromResidual::from_residual`.
+                    // `?` also calls `FromResidual::from_residual`.
                     if reached
                         && let Some(Err(violation)) = self
                             .residual_callee(node)
@@ -449,9 +448,9 @@ impl Check<'_> {
                 {
                     return Some((CALL, None));
                 }
-                // A `for` loop calls `IntoIterator::into_iter` (PA26); a
-                // source core's (PA32) as a source method: a `const` impl
-                // or `[const]` bound allows it, another fails at the loop.
+                // A `for` loop calls `IntoIterator::into_iter`; a source
+                // core's as a source method: a `const` impl or `[const]`
+                // bound allows it, another fails at the loop.
                 Kind::For { iter, pat, .. } if !self.diverges(iter) => {
                     let source = self.method_callee(node).filter(|&c| self.source_callee(c));
                     if let Some(into) = source {
@@ -500,7 +499,7 @@ impl Check<'_> {
         None
     }
 
-    /// A call at `node` of trait member `callee` (PA31): allowed, or its
+    /// A call at `node` of trait member `callee`: allowed, or its
     /// violation; `None` for any other callee.
     fn trait_call(&self, node: NodeId, callee: TyId) -> Option<Result<(), Violation>> {
         match self.denial(node, callee) {
@@ -548,9 +547,9 @@ impl Check<'_> {
         };
         match d.kind {
             DefKind::Constructor | DefKind::Variant => true,
-            // An imported function is const as its provider declared it.
-            // A comptime function is const to the checker (rustc lowers it
-            // as always const; typing rejects its calls at run time, PA32
+            // An imported function is const as its provider declared it. A
+            // comptime function is const to the checker (rustc lowers it
+            // as always const; typing rejects its calls at run time,
             // core's `Type::of` calls `type_id` in an inline `const`).
             DefKind::Function
                 if let Some((
@@ -597,12 +596,12 @@ impl Check<'_> {
     }
 
     /// The violation of call `node` of a callee value of type `callee`
-    /// that is no `const fn` item (PA32, the reference's rules, probes
-    /// `loop177/constclosure/`): a `const` closure may be called, another
-    /// fails ([`NONCONST_CLOSURE`], at the root); a value a callable
-    /// bound makes callable may be called when the bound's trait is
-    /// `const` in the context (`F: [const] FnMut(A)`), else fails at the
-    /// call ([`UNKNOWN_CALLEE`]); anything else is a non-const call.
+    /// that is no `const fn` item (the reference's rules): a `const`
+    /// closure may be called, another fails ([`NONCONST_CLOSURE`], at the
+    /// root); a value a callable bound makes callable may be called when
+    /// the bound's trait is `const` in the context (`F: [const]
+    /// FnMut(A)`), else fails at the call ([`UNKNOWN_CALLEE`]); anything
+    /// else is a non-const call.
     fn value_call(&self, node: NodeId, callee: TyId) -> Option<Violation> {
         use super::traits::Lang;
         if let Some(TyKind::Closure { id, .. }) = self.kind(callee) {
@@ -660,9 +659,9 @@ impl Check<'_> {
     }
 
     /// The violation of a source core's overloaded dereference step at
-    /// `node` (PA32: a method receiver's, a coercion's or an index
-    /// base's `Deref::deref`/`DerefMut::deref_mut` call) whose impl is
-    /// not `const` in the context, like the operator's own call.
+    /// `node` (a method receiver's, a coercion's or an index base's
+    /// `Deref::deref`/`DerefMut::deref_mut` call) whose impl is not
+    /// `const` in the context, like the operator's own call.
     fn step_violation(&self, node: NodeId) -> Option<Violation> {
         let key = node_key(self.file, node.index());
         let facts = &self.typed.facts;

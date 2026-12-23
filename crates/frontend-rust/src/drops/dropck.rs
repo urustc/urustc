@@ -1,21 +1,20 @@
-//! Destruction region requirements (PA17, rustc's `dropck_outlives`).
+//! Destruction region requirements (rustc's `dropck_outlives`).
 //!
 //! Destroying a value requires only some of its type's regions to be
-//! live. A nominal type's requirement is its declaration's
-//! ([`Need`]), by its own generic parameters: a custom destructor
-//! requires every region argument and everything a type argument holds,
-//! except at the impl's `#[may_dangle]` parameters (PA36, rustc's
-//! `destructor_constraints`: `Vec<&'a T>`'s destruction leaves `'a`
-//! free); every field then requires what destroying it does, as rustc's
-//! `PhantomData<T>` stands for a `T` it owns. References, pointers,
-//! functions and scalars require nothing, nor does a type that needs no
-//! drop. The declarations are computed once, to a fixpoint for recursive
-//! ones.
+//! live. A nominal type's requirement is its declaration's ([`Need`]),
+//! by its own generic parameters: a custom destructor requires every
+//! region argument and everything a type argument holds, except at the
+//! impl's `#[may_dangle]` parameters (rustc's `destructor_constraints`:
+//! `Vec<&'a T>`'s destruction leaves `'a` free); every field then
+//! requires what destroying it does, as rustc's `PhantomData<T>` stands
+//! for a `T` it owns. References, pointers, functions and scalars
+//! require nothing, nor does a type that needs no drop. The declarations
+//! are computed once, to a fixpoint for recursive ones.
 //!
 //! What a value's own type decides stays with the value: a closure's
-//! captures (PA24), and the regions of a trait object, a projection or
-//! an opaque result, whose destructor the type hides (rustc's
-//! `constraints.outlives`). A generated body (PA43) holds across its
+//! captures, and the regions of a trait object, a projection or an
+//! opaque result, whose destructor the type hides (rustc's
+//! `constraints.outlives`). A generated body holds across its
 //! suspensions values only its body types, so when any is destroyed with
 //! it every capture is required, as rustc's witness rule does.
 
@@ -183,8 +182,8 @@ impl Dropck {
         need
     }
 
-    /// Calls `f` on each requirement of destroying a value of PA9 type
-    /// `pty`, whose region type is `ty`.
+    /// Calls `f` on each requirement of destroying a value of type
+    /// checking type `pty`, whose region type is `ty`.
     pub fn required(
         &self,
         rt: &mut RTypes,
@@ -264,8 +263,8 @@ impl Dropck {
                 // name, whatever type it hides (rustc's borrow check never
                 // reveals it).
                 TyKind::Opaque { .. } => live(rt, ty, f),
-                // The concrete type, where PA9 knows it, may still hold
-                // nothing its destruction reads.
+                // The concrete type, where type checking knows it, may
+                // still hold nothing its destruction reads.
                 TyKind::Dynamic { .. } | TyKind::Projection { .. }
                     if pty == NONE || self.may_require(typed, pty) =>
                 {
@@ -276,8 +275,9 @@ impl Dropck {
         }
     }
 
-    /// Whether destroying a value of PA9 type `ty` may require a region
-    /// (PA9 types of inferred bindings omit region arguments).
+    /// Whether destroying a value of type checking type `ty` may
+    /// require a region (types of inferred bindings omit region
+    /// arguments).
     pub fn may_require(&self, typed: &Typed, ty: TyId) -> bool {
         let types = &typed.types;
         if !may_drop(typed, ty) {
@@ -410,9 +410,9 @@ fn declaration_order(typed: &Typed, from: usize) -> Vec<u32> {
     order
 }
 
-/// The types PA9 type `ty` holds by value or names as an argument: an
-/// aggregate's type arguments, a tuple's elements, an array's, a
-/// closure's captures.
+/// The types type checking type `ty` holds by value or names as an
+/// argument: an aggregate's type arguments, a tuple's elements, an
+/// array's, a closure's captures.
 fn parts(types: &Types, ty: TyId) -> Vec<TyId> {
     if ty == NONE {
         return Vec::new();
@@ -428,16 +428,17 @@ fn parts(types: &Types, ty: TyId) -> Vec<TyId> {
     }
 }
 
-/// Whether a value of PA9 type `ty` may need drop ([`NONE`]: unknown).
+/// Whether a value of type checking type `ty` may need drop ([`NONE`]:
+/// unknown).
 fn may_drop(typed: &Typed, ty: TyId) -> bool {
     ty == NONE || typed.layouts.may_drop(ty)
 }
 
-/// Whether a value of PA9 type `pty`, whose region type is `ty`, holds an
-/// opaque result or a projection. Destroying a value that needs drop
-/// requires such a part's regions even when the part itself needs none
-/// (rustc: `(impl Copy + 'a, Guard<'b>)` requires `'a`, though `impl Copy
-/// + 'a` alone is never destroyed).
+/// Whether a value of type checking type `pty`, whose region type is
+/// `ty`, holds an opaque result or a projection. Destroying a value that
+/// needs drop requires such a part's regions even when the part itself
+/// needs none (rustc: `(impl Copy + 'a, Guard<'b>)` requires `'a`, though
+/// `impl Copy + 'a` alone is never destroyed).
 fn hides(types: &Types, rt: &RTypes, (pty, ty): (TyId, RTy)) -> bool {
     rt.t.has_opaques(ty) || pty != NONE && types.has_projections(pty)
 }
@@ -484,8 +485,9 @@ fn live(rt: &RTypes, ty: RTy, f: &mut dyn FnMut(Required)) {
         .for_each(|id| f(Required::Signature(id)));
 }
 
-/// Whether PA9 type `ty` names a region anywhere, or an aggregate with
-/// lifetime parameters, whose arguments PA9 may omit.
+/// Whether type checking type `ty` names a region anywhere, or an
+/// aggregate with lifetime parameters, whose arguments type checking
+/// may omit.
 fn holds(typed: &Typed, ty: TyId) -> bool {
     let types = &typed.types;
     let mut stack = vec![ty];
@@ -518,8 +520,8 @@ fn holds(typed: &Typed, ty: TyId) -> bool {
     false
 }
 
-/// Pushes the fields of a value of nominal type `ty` (PA9's `pty`, whose
-/// instance states its concrete field types) onto `out`.
+/// Pushes the fields of a value of nominal type `ty` (type checking's
+/// `pty`, whose instance states its concrete field types) onto `out`.
 fn field_types(rt: &mut RTypes, typed: &Typed, (pty, ty): (TyId, RTy), out: &mut Vec<(TyId, RTy)>) {
     let TyKind::Adt { def, args, targs } = rt.kind(ty) else {
         return;

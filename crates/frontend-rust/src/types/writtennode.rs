@@ -1,4 +1,4 @@
-//! The types a body writes around its projections (PA20).
+//! The types a body writes around its projections.
 //!
 //! The semantic view retains each source type naming a projection with
 //! its normal form: the projection's own path ([`Cx::projection_type`],

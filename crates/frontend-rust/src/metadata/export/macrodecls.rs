@@ -22,10 +22,9 @@ impl Published {
             .map(|&def| Ok((def, lowered.expansion.exported_macro(k, def)?)))
             .collect::<Result<Vec<_>, Refused>>()?;
         // A client's macro units follow this order, which is the
-        // reference's (audit 183, `student.tests/pa31/audit183/decl`
-        // `m10c*`, `/tmp/a183/ord2`): exported `macro_rules!` by name,
-        // then `macro` items by their module's path and name; macros bound
-        // to a builtin expansion, which the reference gives no unit, last.
+        // reference's: exported `macro_rules!` by name, then `macro` items
+        // by their module's path and name; macros bound to a builtin
+        // expansion, which the reference gives no unit, last.
         let module_path = |def: u32| {
             let mut path = Vec::new();
             let mut m = k.scopes[k.defs[def as usize].scope as usize].module;

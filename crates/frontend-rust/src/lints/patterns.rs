@@ -1,7 +1,7 @@
-//! `unreachable_patterns` (PA13): a warning for each wholly unreachable
-//! match arm, as coverage decided it (`useful=false`), at the arm's
-//! pattern. Its level is the arm's: the body owner's levels with the
-//! lint attributes of every attributed node from the body down to the arm
+//! `unreachable_patterns`: a warning for each wholly unreachable match
+//! arm, as coverage decided it (`useful=false`), at the arm's pattern.
+//! Its level is the arm's: the body owner's levels with the lint
+//! attributes of every attributed node from the body down to the arm
 //! applied, outermost first. Individual redundant alternatives of a
 //! useful arm are not reported.
 

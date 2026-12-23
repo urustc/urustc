@@ -1,4 +1,4 @@
-//! Landing pads and cleanup (PA40): a body's unwind edges
+//! Landing pads and cleanup: a body's unwind edges
 //! ([`crate::bodies::Term::Unwind`] and [`crate::bodies::Term::Cleanup`])
 //! as the reference lowers them.
 //!
@@ -166,7 +166,7 @@ impl Lower<'_> {
     }
 
     /// Forgets the cleanup chains no ordered block's edge goes to: a
-    /// generated body's procedures each lower some of its blocks (PA43).
+    /// generated body's procedures each lower some of its blocks.
     pub(super) fn eh_prune(&mut self, frame: Frame) {
         let mut used: Vec<u32> = (self.f.order.iter())
             .filter_map(
@@ -581,8 +581,8 @@ impl Lower<'_> {
             let stmt = self.b.stmts[at as usize];
             match stmt.kind {
                 StmtKind::Drop { .. } => self.drop_stmt(frame, at)?,
-                // (Async destruction's, PA44: what is left of the value
-                // is reached from the frame.)
+                // (Async destruction's: what is left of the value is
+                // reached from the frame.)
                 StmtKind::Project(p) => self.project(frame, p, stmt.source)?,
                 _ => {}
             }

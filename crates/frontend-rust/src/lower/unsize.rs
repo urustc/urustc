@@ -1,11 +1,11 @@
-//! A struct value's unsizing coercion (PA32, body IR's
-//! `CastKind::Unsize`; rustc's `coerce_unsized_into`): a fresh object of
-//! the target type, each field copied from the source's except the one
-//! whose type changes, rebuilt in turn; a pointer field takes the
-//! source's address and the unsizing's metadata (the object's vtable the
-//! monomorphizer selected for the value, or the array's constant
-//! length); an object pointer keeps its pair, its vtable the upcast
-//! table when the target object differs.
+//! A struct value's unsizing coercion (body IR's `CastKind::Unsize`;
+//! rustc's `coerce_unsized_into`): a fresh object of the target type,
+//! each field copied from the source's except the one whose type
+//! changes, rebuilt in turn; a pointer field takes the source's address
+//! and the unsizing's metadata (the object's vtable the monomorphizer
+//! selected for the value, or the array's constant length); an object
+//! pointer keeps its pair, its vtable the upcast table when the target
+//! object differs.
 
 use super::aggr::{Addr, At, Repr};
 use super::func::Frame;

@@ -1,7 +1,7 @@
-//! Niches of the reference's source layout model (PA32): the invalid
-//! values of a scalar a two-variant enum may encode its field-less
-//! variant in. The typer's constant layouts ([`super::constlayout`]) and
-//! a source crate's runtime layouts ([`super::layout`]) share them.
+//! Niches of the reference's source layout model: the invalid values of
+//! a scalar a two-variant enum may encode its field-less variant in. The
+//! typer's constant layouts ([`super::constlayout`]) and a source
+//! crate's runtime layouts ([`super::layout`]) share them.
 //!
 //! A `bool` offers 2, then 255 down; a thin reference, a function pointer,
 //! a `!null` pattern or a range pattern excluding just zero offers 0

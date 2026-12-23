@@ -1,14 +1,14 @@
-//! Declared intrinsics at runtime (PA31): a call of a source core's
-//! bodiless `#[rustc_intrinsic]` function is expanded in place by kernel
-//! name over the call's selected type arguments, as the reference does
-//! (`declared-intrinsic-transport`; probes `/tmp/l177/ik`). The call names
-//! no procedure and numbers no instance ([`declared_intrinsic`] in mono).
+//! Declared intrinsics at runtime: a call of a source core's bodiless
+//! `#[rustc_intrinsic]` function is expanded in place by kernel name over
+//! the call's selected type arguments, as the reference does
+//! (`declared-intrinsic-transport`). The call names no procedure and
+//! numbers no instance ([`declared_intrinsic`] in mono).
 //!
 //! - `ctpop::<T>`: the SWAR population count over `T`'s unsigned width
 //!   (a signed operand is first copied to its unsigned type), rounds of
 //!   shift, mask and add, then extended or truncated to `u32`;
-//! - `transmute_unchecked::<Src, Dst>` and `transmute` (PA32): an object
-//!   slot of the common size at the larger alignment, written with the
+//! - `transmute_unchecked::<Src, Dst>` and `transmute`: an object slot
+//!   of the common size at the larger alignment, written with the
 //!   operand and read as the result;
 //! - `black_box::<T>`: the operand in a fresh slot whose address the
 //!   module's black-box assembly reads and writes (nothing for a
@@ -23,27 +23,27 @@
 //!   pointer's `()`;
 //! - `vtable_size` and `vtable_align`: the object table's words;
 //! - `float_to_int_unchecked::<Float, Int>`: the bare conversion;
-//! - `offset::<Ptr, Delta>` (PA32): the pointer `delta` times its
-//!   pointee's size bytes on;
-//! - `read_via_copy::<T>` (PA32): the pointee loaded or copied;
-//! - `aggregate_raw_ptr::<P, D, M>` (PA32): a thin pointer's data, or a
-//!   wide pointer's object of its data pointer and metadata word;
-//! - `type_id::<T>` (PA32): `TypeId`'s words of `T`'s identity hash
+//! - `offset::<Ptr, Delta>`: the pointer `delta` times its pointee's
+//!   size bytes on;
+//! - `read_via_copy::<T>`: the pointee loaded or copied;
+//! - `aggregate_raw_ptr::<P, D, M>`: a thin pointer's data, or a wide
+//!   pointer's object of its data pointer and metadata word;
+//! - `type_id::<T>`: `TypeId`'s words of `T`'s identity hash
 //!   ([`super::typename`]);
-//! - `discriminant_value::<T>` (PA32, derived comparisons of enums): the
-//!   tag behind the pointer as the discriminant type
+//! - `discriminant_value::<T>` (derived comparisons of enums): the tag
+//!   behind the pointer as the discriminant type
 //!   ([`super::intintrinsic`]);
-//! - `const_eval_select` (PA32): its runtime function's call
+//! - `const_eval_select`: its runtime function's call
 //!   ([`super::evalselect`]);
-//! - `offset_of::<T>(variant, field)` (PA32, `builtin # offset_of`'s
-//!   steps): the field's offset in `T`'s layout, its arguments constants;
-//! - the atomic and volatile intrinsics (PA32):
-//!   [`super::atomicintrinsic`]'s expansions;
+//! - `offset_of::<T>(variant, field)` (`builtin # offset_of`'s steps):
+//!   the field's offset in `T`'s layout, its arguments constants;
+//! - the atomic and volatile intrinsics: [`super::atomicintrinsic`]'s
+//!   expansions;
 //! - `abort` and `unreachable`: unreachable;
 //! - the integer division, shift, rotation, count and three-way
-//!   comparison intrinsics, the
-//!   pointer distances and `assert_inhabited` (PA32): their in-place
-//!   expansions ([`super::intintrinsic`]).
+//!   comparison intrinsics, the pointer distances and
+//!   `assert_inhabited`: their in-place expansions
+//!   ([`super::intintrinsic`]).
 //!
 //! Any other declared intrinsic, or an operand outside these shapes, is
 //! outside the profile.
@@ -138,7 +138,7 @@ impl Lower<'_> {
         let count = self.b.args[args as usize] as usize;
         let arg = |at: usize| self.b.args[args as usize + 1 + at];
         let unsupported = |this: &Self| this.error(frame, node, UNSUPPORTED);
-        // The integer intrinsics (PA32, [`super::intintrinsic`]).
+        // The integer intrinsics ([`super::intintrinsic`]).
         let values: Vec<u32> = (0..count).map(arg).collect();
         if let Some(value) = self.int_intrinsic_call(frame, name, &targs, &values, node)? {
             // A one-byte object result (`three_way_compare`'s `Ordering`)
@@ -154,12 +154,12 @@ impl Lower<'_> {
             }
             return Ok(Some((value, NONE)));
         }
-        // The float math intrinsics (PA36, [`super::floatintrinsic`]).
+        // The float math intrinsics ([`super::floatintrinsic`]).
         if let Some(lowered) = self.float_intrinsic_call(frame, name, &values, node)? {
             return Ok(Some(lowered));
         }
-        // The memory, bit and float intrinsics (PA32,
-        // [`super::memintrinsic`]).
+        // The memory, bit and float intrinsics
+        // ([`super::memintrinsic`]).
         if let Some(lowered) =
             self.mem_intrinsic_call(frame, name, (&targs, result), &values, node)?
         {
@@ -170,8 +170,8 @@ impl Lower<'_> {
         {
             return Ok(Some(lowered));
         }
-        // The atomic and volatile intrinsics (PA32,
-        // [`super::atomicintrinsic`]).
+        // The atomic and volatile intrinsics
+        // ([`super::atomicintrinsic`]).
         if let Some(lowered) =
             self.atomic_intrinsic_call(frame, name, (&targs, result), &values, node)?
         {
@@ -261,7 +261,7 @@ impl Lower<'_> {
                 }
                 _ => return Err(unsupported(self)),
             },
-            // A wrapping offset's address is the same sum (PA32, core's
+            // A wrapping offset's address is the same sum (core's
             // `wrapping_offset` in slice iteration).
             ("arith_offset", &[t], 2) => self.offset(frame, t, (arg(0), arg(1)), node)?,
             ("read_via_copy", &[t], 1) => self.read_via_copy(frame, t, arg(0), node)?,
@@ -271,11 +271,11 @@ impl Lower<'_> {
             ("type_id", &[t], 0) => self
                 .type_id(frame.values as u32 + value, t, result)
                 .ok_or_else(|| unsupported(self))?,
-            // The runtime function's call (PA32, [`super::evalselect`]).
+            // The runtime function's call ([`super::evalselect`]).
             ("const_eval_select", &[tuple, _, runtime, _], 3) => {
                 self.const_eval_select(frame, (arg(0), tuple), (arg(2), runtime), result, node)?
             }
-            // Its arguments are the expansion's constants (PA32).
+            // Its arguments are the expansion's constants.
             ("offset_of", &[t], 2) => {
                 let constant =
                     |at: usize| match self.b.values[frame.values + arg(at) as usize].rvalue {
@@ -295,7 +295,7 @@ impl Lower<'_> {
             }
             ("forget", &[_], 1) => (None, NONE),
             ("type_name", &[t], 0) => self.type_name_value(frame, t, result)?,
-            // The caller's location (PA31): the body's own, or its site's.
+            // The caller's location: the body's own, or its site's.
             ("caller_location", &[], 0) => (Some(self.location_operand(frame, node)?), NONE),
             ("overflow_checks", &[], 0) => (Some(Operand::Int(u32::from(!self.unchecked))), NONE),
             // The diverging call's block ends unreachable.
@@ -540,8 +540,8 @@ impl Lower<'_> {
     }
 
     /// `catch_unwind(try_fn, data, catch_fn)` under the abort strategy
-    /// (PA35, std's `panicking::catch_unwind`): `try_fn(data)` through
-    /// its `fn(*mut u8)` pointer, and a panic is never caught, so the
+    /// (std's `panicking::catch_unwind`): `try_fn(data)` through its
+    /// `fn(*mut u8)` pointer, and a panic is never caught, so the
     /// result is `false`. Every operand is evaluated first (the catch
     /// function is reified too), as the reference's.
     fn catch_unwind(
@@ -572,7 +572,7 @@ impl Lower<'_> {
         }
     }
 
-    /// `catch_unwind` under `--panic=unwind` (PA38 macro hosts, rustc's
+    /// `catch_unwind` under `--panic=unwind` (macro hosts, rustc's
     /// `codegen_gnu_try`): `try_fn(data)` inside a catch-all handler; on
     /// a panic the handler passes the exception to `catch_fn(data, ex)`
     /// and the result is 1, else 0. The operands live in slots, as a
@@ -664,8 +664,8 @@ impl Lower<'_> {
         Ok((None, slot))
     }
 
-    /// `read_via_copy::<T>(p)` (PA32): the `T` behind thin pointer `p`,
-    /// loaded or copied into a fresh slot.
+    /// `read_via_copy::<T>(p)`: the `T` behind thin pointer `p`, loaded
+    /// or copied into a fresh slot.
     fn read_via_copy(
         &mut self,
         frame: Frame,
@@ -695,8 +695,8 @@ impl Lower<'_> {
         )
     }
 
-    /// `aggregate_raw_ptr::<P, D, M>(data, meta)` (PA32): a thin pointer
-    /// is its data pointer; a wide one the object of the pointer and the
+    /// `aggregate_raw_ptr::<P, D, M>(data, meta)`: a thin pointer is its
+    /// data pointer; a wide one the object of the pointer and the
     /// metadata's word.
     fn aggregate_raw_ptr(
         &mut self,
@@ -735,9 +735,9 @@ impl Lower<'_> {
         Ok((None, slot))
     }
 
-    /// `type_id::<t>()` (PA32, core's `TypeId::of` in a client's
-    /// instance) of callee value `callee`: `TypeId`'s two words of its
-    /// identity hash ([`super::typename`]) stored to a slot.
+    /// `type_id::<t>()` (core's `TypeId::of` in a client's instance) of
+    /// callee value `callee`: `TypeId`'s two words of its identity hash
+    /// ([`super::typename`]) stored to a slot.
     fn type_id(&mut self, callee: u32, t: TyId, result: TyId) -> Option<(Option<Operand>, u32)> {
         let Some(Repr::Obj {
             size: 16, align, ..
@@ -769,10 +769,10 @@ impl Lower<'_> {
         Some((None, slot))
     }
 
-    /// `offset::<Ptr, Delta>(p, n)` and `arith_offset::<T>(p, n)` (PA32):
-    /// thin pointer `p` moved `n` pointees (`pointee`) on, as the
-    /// reference computes it (`mul` by the pointee's size, then `index`);
-    /// a zero-sized pointee's is `p`.
+    /// `offset::<Ptr, Delta>(p, n)` and `arith_offset::<T>(p, n)`: thin
+    /// pointer `p` moved `n` pointees (`pointee`) on, as the reference
+    /// computes it (`mul` by the pointee's size, then `index`); a
+    /// zero-sized pointee's is `p`.
     fn offset(
         &mut self,
         frame: Frame,

@@ -1,5 +1,5 @@
-//! The `cfg` argument of `#[link(..)]` (PA34, rustc's `link_cfg`): the
-//! native library links only when its predicate holds in its crate's
+//! The `cfg` argument of `#[link(..)]` (rustc's `link_cfg`): the native
+//! library links only when its predicate holds in its crate's
 //! configuration.
 //!
 //! The syntax owner checks the argument once it knows that the

@@ -1,10 +1,9 @@
-//! The error a crate's borrow checks report. Lifetimes (PA15), moves
-//! (PA14) and loans are each checked over every body before the next
-//! begins, so the first failure met is not the first in the order they
-//! are reported in, which goes body by body: functions in source order,
-//! then closures, one before those it holds, then constants; in a body
-//! its lifetimes, then its moves, then its loans. Only a crate that fails
-//! is ordered (`student.tests/pa16/check-order.txt`).
+//! The error a crate's borrow checks report. Lifetimes, moves and loans
+//! are each checked over every body before the next begins, so the first
+//! failure met is not the first in the order they are reported in, which
+//! goes body by body: functions in source order, then closures, one
+//! before those it holds, then constants; in a body its lifetimes, then
+//! its moves, then its loans. Only a crate that fails is ordered.
 
 use super::{Context, live};
 use crate::bodies::{Bodies, BodyKind};

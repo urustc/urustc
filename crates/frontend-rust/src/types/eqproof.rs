@@ -1,6 +1,6 @@
 //! The generic-semantics view's proof of a use's quantified associated
-//! equality (PA21 `contracts/equalities`: `where for<'a> T: A<'a, Out =
-//! &'a u8>` at `f::<u8>(&n)`).
+//! equality (`contracts/equalities`: `where for<'a> T: A<'a, Out = &'a
+//! u8>` at `f::<u8>(&n)`).
 //!
 //! The reference proves such a goal in the use's goal order (after its
 //! trait part's quantified proof): a proof whose scope is the equality's
@@ -116,7 +116,7 @@ fn known_regions(types: &super::ty::Types, p: &TraitRef, item: bool) -> bool {
 }
 
 /// The region pairs of impl value `a` against opened value `b`, a
-/// tuple's items last first (PA21 `equality-correlated`: `(&'16, &'14)`
+/// tuple's items last first (`equality-correlated`: `(&'16, &'14)`
 /// before `(&'15, &'13)` for `(&'a u8, &'b u8)`).
 fn value_pairs(types: &super::ty::Types, a: TyId, b: TyId, out: &mut Vec<(Region, Region)>) {
     match (types.kind(a), types.kind(b)) {
@@ -259,7 +259,7 @@ impl Body<'_, '_> {
         });
         types.static_regions(projection);
         types.static_regions(v);
-        // A projected `Self` selects by its normal form (PA21 `result-
+        // A projected `Self` selects by its normal form (`result-
         // header-result`: `<u16 as Family>::Item` is `u8`).
         let goal_items: Vec<TyId> = goal_items
             .into_iter()
@@ -273,8 +273,7 @@ impl Body<'_, '_> {
         );
         self.close_goal_proof();
         // The quantified application itself, as the path's type resolves
-        // (probes `/tmp/l130/C/probes/ec{3,4}.rs`: after an earlier let's
-        // type, before the function item).
+        // (after an earlier let's type, before the function item).
         let types = &mut self.cx.out.types;
         let bound = |r: Region, depth: u32| match super::quantified::local_slot(r, depth) {
             Some(i) => Region::bound(depth, i),
@@ -378,9 +377,8 @@ impl Body<'_, '_> {
             .collect();
         let vars = self.match_impl(imp, &goal_t)?;
         // A family definition's own lifetimes are the projection's family
-        // arguments, after the impl's (PA21 `gat-values/
-        // quantified-equality`: `type Out<'a> = &'a u8` under `'5` relates
-        // nothing).
+        // arguments, after the impl's (`gat-values/quantified-equality`:
+        // `type Out<'a> = &'a u8` under `'5` relates nothing).
         {
             let types = &self.cx.out.types;
             let (ra, _) = types.family_split(def, args, super::ty::List::EMPTY);

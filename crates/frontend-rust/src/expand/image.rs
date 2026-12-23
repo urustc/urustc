@@ -213,8 +213,8 @@ fn comment(text: &str, inner: bool, body: Span) -> (Span, TokenKind) {
 }
 
 /// The [`Forward`]s of the transcription `recorder` noted, by the `$x`s
-/// of unit `def_file` with `context` from invocation unit `file`
-/// (PA38); a `$t` of another crate moves no span.
+/// of unit `def_file` with `context` from invocation unit `file`; a
+/// `$t` of another crate moves no span.
 fn forwards(
     (k, state): (&Crate, &State),
     recorder: procedural::fragments::Recorder<'_>,
@@ -259,7 +259,7 @@ impl Session<'_> {
         let meta_base = macros.meta_toks.len() as u32;
         let first_piece = expansion.pieces.0;
         let pieces = &macros.pieces[expansion.pieces.0 as usize..expansion.pieces.1 as usize];
-        // The metavariable spans a procedural macro may see (PA38).
+        // The metavariable spans a procedural macro may see.
         let on = state.procedural;
         let mut recorder = procedural::fragments::Recorder::new(on, &macros.tt_sites, first_piece);
         let sites = &macros.opaque_sites;

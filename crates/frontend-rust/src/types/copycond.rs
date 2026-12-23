@@ -1,7 +1,7 @@
-//! `Copy` through conditions the built-in bits do not state (PA26 with a
-//! source core): `impl<R: Source + Marker> Copy for Pool<R>` copies
-//! `Pool<R>` only where `R: Marker` holds. An aggregate's bits answer for
-//! its arguments' `Copy` and `Clone` alone ([`Cx::source_copy_impls`]), so
+//! `Copy` through conditions the built-in bits do not state (with a source
+//! core): `impl<R: Source + Marker> Copy for Pool<R>` copies `Pool<R>`
+//! only where `R: Marker` holds. An aggregate's bits answer for its
+//! arguments' `Copy` and `Clone` alone ([`Cx::source_copy_impls`]), so
 //! each body proves the applications of such an aggregate among its values
 //! before its captures are classified; those that fail move
 //! ([`super::adt::Adts::denies_copy`]). A type found free of such
@@ -10,8 +10,9 @@
 //! A condition on lifetimes (`impl Copy for S<'static>`, `impl<'a: 'b,
 //! 'b: 'a> Copy for S<'a, 'b>`) does not decide whether a value copies:
 //! rustc's `type_is_copy_modulo_regions` copies it, and the borrow check
-//! proves `Copy` at each copy. So does PA15, by what the proof needs of
-//! the regions of the value read ([`super::Typed::copy_needs`]).
+//! proves `Copy` at each copy. So does the region check, by what the
+//! proof needs of the regions of the value read
+//! ([`super::Typed::copy_needs`]).
 
 use super::Cx;
 use super::body::Body;

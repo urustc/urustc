@@ -1,6 +1,6 @@
 //! `TokenStream::to_string`: rustc's token printer (`print_tts` of
-//! `rustc_ast_pretty`) over its Oppen-style pretty printer (`pp.rs`), whose
-//! line breaking at 78 columns is part of the text macros see.
+//! `rustc_ast_pretty`) over its Oppen-style pretty printer, whose line
+//! breaking at 78 columns is part of the text macros see.
 use std::collections::VecDeque;
 
 use super::tokens::{Spacing, TT, Tok, spelling};

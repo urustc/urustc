@@ -1,7 +1,6 @@
-//! Body templates (PA31): a source core's function bodies in the
-//! compiler's own typed body IR ([`crate::bodies`]), so a client
-//! instantiates the provider functions it calls without the provider's
-//! source.
+//! Body templates: a source core's function bodies in the compiler's
+//! own typed body IR ([`crate::bodies`]), so a client instantiates the
+//! provider functions it calls without the provider's source.
 //!
 //! A template is one body's arenas, each index relative to the body:
 //!
@@ -22,11 +21,11 @@
 //! the client's values name its own text values.
 //!
 //! A call site is a call statement's node whose callee may take a
-//! caller location (PA31): its path's index in the files section, its
-//! line and its column, as the client cannot locate provider nodes.
+//! caller location: its path's index in the files section, its line and
+//! its column, as the client cannot locate provider nodes.
 //!
-//! An inline assembly block's callee (version 29, PA32) carries its
-//! typed record inline, which the client adds to its own blocks:
+//! An inline assembly block's callee (version 29) carries its typed
+//! record inline, which the client adds to its own blocks:
 //!
 //! ```text
 //! asm         OPTIONS:u16 N (DIR:u8 REG:u8 FAMILY:u8 BITS:u8)*N N PIECE*N
@@ -36,10 +35,10 @@
 //! `REG` is a class's index in [`ASM_CLASSES`], or 7 for an explicit
 //! general register (its family and width).
 //!
-//! A generated body's template (version 35, PA43) has the suspension
-//! terms 8 (its value or [`NONE`], the block the next activation enters
-//! and the block a cancelled body destroys itself from, or [`NONE`]) and
-//! 9 (a cancelled body's end), and value 22, a resumption's input.
+//! A generated body's template (version 35) has the suspension terms 8
+//! (its value or [`NONE`], the block the next activation enters and the
+//! block a cancelled body destroys itself from, or [`NONE`]) and 9 (a
+//! cancelled body's end), and value 22, a resumption's input.
 //!
 //! Types are the artifact's type records and definitions `(crate,
 //! ordinal)` identities ([`NO_DEF`] for none); a variant is its nominal
@@ -131,7 +130,8 @@ const CASTS: [CastKind; 16] = {
 const FLOATS: [FloatTy; 4] = [FloatTy::F16, FloatTy::F32, FloatTy::F64, FloatTy::F128];
 
 /// An assembly operand's directions (version 29; `const` and `sym`
-/// since PA42, a `sym` operand followed by its static or [`NO_DEF`]).
+/// since target features, a `sym` operand followed by its static or
+/// [`NO_DEF`]).
 const ASM_DIRS: [AsmDir; 7] = [
     AsmDir::In,
     AsmDir::Out,
@@ -256,7 +256,7 @@ fn asm_class_code(class: RegClass) -> u8 {
 }
 
 /// An explicit vector, mask or clobber-only register's class byte, its
-/// class in [`ASM_FIXED_CLASSES`] and number following (PA42).
+/// class in [`ASM_FIXED_CLASSES`] and number following.
 const ASM_FIXED: u8 = 8;
 const ASM_FIXED_CLASSES: [RegClass; 7] = [
     RegClass::Xmm,
@@ -268,7 +268,7 @@ const ASM_FIXED_CLASSES: [RegClass; 7] = [
     RegClass::Tmm,
 ];
 
-/// An operand direction byte's discarded-output bit (PA42).
+/// An operand direction byte's discarded-output bit.
 const ASM_DISCARDED: u8 = 0x10;
 
 /// The provider's identities for a template's types, definitions and
@@ -728,8 +728,8 @@ fn write_rvalue(
         Rvalue::Constant(def) if let Some((selected, args)) = e.instance(def) => {
             write_assoc(w, e, selected, args)?
         }
-        // A published primitive constant (`u32::MAX`, PA29) is its
-        // value: the client's library has its own.
+        // A published primitive constant (`u32::MAX`) is its value: the
+        // client's library has its own.
         Rvalue::Constant(def) if let Some(scalar) = e.primitive(def) => write_scalar(w, scalar),
         // A const parameter's read (version 15), or (version 24) a
         // constant's.

@@ -1,9 +1,9 @@
-//! The generic-semantics view's callable bounds (PA21 `scoped-lookup`,
+//! The generic-semantics view's callable bounds (`scoped-lookup`,
 //! `callable-bound-item`): the reference lists `F: FnMut(&u8) -> R` as
 //! the library traits' quantified predicates, where the typer keeps a
 //! callable bound's signature ([`super::callable`]).
 //!
-//! Reference probes (`/tmp/l132/C/p/a*.rs`, `b*.rs`, `c*.rs`):
+//! Reference probes:
 //!
 //! - once the source names a callable trait, its records come first:
 //!   `FnOnce`'s `Self`, `Args` and `<Self as FnOnce<Args>>::Output`,
@@ -326,8 +326,7 @@ impl super::body::Body<'_, '_> {
     /// The generic view's proofs of callee `def`'s callable bounds (its
     /// own, then its inherent impl's) at use `node` under `targs`: one
     /// per predicate row the bound lists, each subject a function pointer
-    /// or item (reference probes `/tmp/l132/C/p/q*.rs`, PA21
-    /// `scoped-lookup/static-result-qualified`):
+    /// or item (`scoped-lookup/static-result-qualified`):
     ///
     /// - the goal's binder opens as `quantified-proof` regions, its
     ///   arguments tuple (and an equality's or `Sized`'s projection)
@@ -359,7 +358,7 @@ impl super::body::Body<'_, '_> {
             bounds.extend(self.cx.callables.get(&s).into_iter().flatten().copied());
         }
         // A subject the use leaves unknown is proved at its goal's commit
-        // (PA21 `split-pointer`: `split(predicate as fn(&u8) -> bool)`).
+        // (`split-pointer`: `split(predicate as fn(&u8) -> bool)`).
         let known = bounds.iter().all(|c| {
             let t = self
                 .inf
@@ -432,9 +431,8 @@ impl super::body::Body<'_, '_> {
 
     /// A deferred use's bound projections, after its instantiated
     /// signature and before its item as the writeback reaches it
-    /// (reference probes `/tmp/l134/F4/p/m1`, `m2`, `k2`: `fn(fn(&u8) ->
-    /// bool) -> Split<..>`, `<fn(&u8) -> bool as FnOnce<(&u8,)>>::Output`,
-    /// then `split::<fn(&u8) -> bool>`).
+    /// (`fn(fn(&u8) -> bool) -> Split<..>`, `<fn(&u8) -> bool as
+    /// FnOnce<(&u8,)>>::Output`, then `split::<fn(&u8) -> bool>`).
     pub(super) fn callable_tail(&mut self, node: u32, t: T) {
         let Some(records) = self.cx.out.semantic.fn_records else {
             return;
@@ -467,9 +465,9 @@ impl super::body::Body<'_, '_> {
     }
 
     /// Proves the committed pending uses' callable bounds, in use order, as
-    /// the body's typing ends (reference probes `/tmp/l134/F4/p/m*`: after
-    /// a `let`'s value; PA21 `callable-bound-item`: `pick(&p.v, yes)`'s
-    /// after `.get()`'s proof on its result).
+    /// the body's typing ends (after a `let`'s value;
+    /// `callable-bound-item`: `pick(&p.v, yes)`'s after `.get()`'s proof on
+    /// its result).
     pub(super) fn callable_deferred_proofs(&mut self) {
         let pending = std::mem::take(&mut self.sem.proofs.callables);
         self.sem.proofs.callable_at.clear();
@@ -514,7 +512,7 @@ impl super::body::Body<'_, '_> {
     }
 
     /// One callable goal of parameter `subject` proved by the body's own
-    /// callable bound `e` of it (PA21 `scoped-lookup/static-result-self-path`:
+    /// callable bound `e` of it (`scoped-lookup/static-result-self-path`:
     /// `Self::last()` under `impl<F: FnMut(&u8) -> &'static u8>`;
     /// `split-pointer`): the goal's types as at a signature's, then the
     /// assumption's instances ([`Body::env_candidate_proof`]).
@@ -586,7 +584,7 @@ impl super::body::Body<'_, '_> {
             projection(types, subject, tuple);
         }
         // A fn item is its own erased form: its signature's regions are
-        // its binder's (`/tmp/l134/F3/p/v5`).
+        // its binder's.
         let erased = match types.kind(subject) {
             TyKind::FnItem { .. } => subject,
             _ => types.erase_regions(subject),
@@ -644,9 +642,8 @@ impl super::body::Body<'_, '_> {
     /// past every region a body has made so far (the open body's
     /// included), and keeps the types the proofs interned, up to a
     /// failing bound's equality (`fails`), after the impl's `Self`
-    /// (PA21 `scoped-lookup/static-result-receiver`, `-fallback`;
-    /// probes `/tmp/l134/F3/p/r2`–`r4`, `f2`, `f3`: a failed probe's
-    /// regions do not count, a later body's do).
+    /// (`scoped-lookup/static-result-receiver`, `-fallback`; a failed
+    /// probe's regions do not count, a later body's do).
     pub(super) fn callable_probe_types(&mut self, self_def: u32, vars: &[T], fails: bool) {
         let Some(records) = self.cx.out.semantic.fn_records else {
             return;
@@ -728,17 +725,16 @@ impl super::body::Body<'_, '_> {
     }
 
     /// The candidate part of a callable goal's proof by the body's own
-    /// callable bound `e` (PA21 `split-pointer`: `Split::new(f)` in `fn
-    /// split<F: FnMut(&u8) -> bool>` for `impl<F: for<'a> FnMut(&'a u8)
-    /// -> bool> Split<F>`; reference probes `/tmp/l134/F4/p/g*.rs`, the
-    /// same rows for a user trait `for<'a> Tr<(&'a u8,), Output = bool>`):
-    /// the assumption's trait instance opens the bound's binder as fresh
-    /// `quantified-proof` regions (a block of its own), its arguments
-    /// tuple interned over them; an equality or `Output: Sized` goal then
-    /// normalizes by the assumption's equality, a second instance (its
-    /// own block) with its tuple and projection. The goal's tuple relates
-    /// to the equality instance's, then to the trait instance's (goal
-    /// first).
+    /// callable bound `e` (`split-pointer`: `Split::new(f)` in `fn
+    /// split<F: FnMut(&u8) -> bool>` for `impl<F: for<'a> FnMut(&'a u8) ->
+    /// bool> Split<F>`;, the same rows for a user trait `for<'a> Tr<(&'a
+    /// u8,), Output = bool>`): the assumption's trait instance opens the
+    /// bound's binder as fresh `quantified-proof` regions (a block of its
+    /// own), its arguments tuple interned over them; an equality or
+    /// `Output: Sized` goal then normalizes by the assumption's equality,
+    /// a second instance (its own block) with its tuple and projection.
+    /// The goal's tuple relates to the equality instance's, then to the
+    /// trait instance's (goal first).
     fn env_candidate_proof(
         &mut self,
         node: NodeId,
@@ -854,9 +850,9 @@ impl super::body::Body<'_, '_> {
     /// reference interned after the call's signature as the writeback
     /// reaches the callee); then the bound's trait instance and its
     /// equality instance (tuple and projection), each opening equal to
-    /// itself, then to theirs (reference probes `/tmp/l134/F4/c/c1`-`c12`,
-    /// PA21 `callable-bound-item`: `f(&v[0])` for `F: Fn(&u8) -> bool`).
-    /// The signature and the borrow's type, or `None` outside the view.
+    /// itself, then to theirs (`callable-bound-item`: `f(&v[0])` for `F:
+    /// Fn(&u8) -> bool`). The signature and the borrow's type, or `None`
+    /// outside the view.
     pub(super) fn callable_open(
         &mut self,
         node: NodeId,

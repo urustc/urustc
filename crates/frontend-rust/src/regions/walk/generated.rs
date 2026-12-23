@@ -1,4 +1,4 @@
-//! Generated bodies (PA43, [`crate::types::generated`]) in the region walk.
+//! Generated bodies ([`crate::types::generated`]) in the region walk.
 //!
 //! An async or `gen` block is a closure value whose body is walked in the
 //! enclosing body's graph as a closure's is; an `async fn`'s body is the

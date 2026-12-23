@@ -1,4 +1,4 @@
-//! Trait object types (PA23): `dyn` type formation.
+//! Trait object types: `dyn` type formation.
 //!
 //! `dyn for<..> P<..> + Auto.. + 'r` lowers to one canonical
 //! [`TyKind::Dynamic`]: its principal user trait (at most one; none for a
@@ -47,9 +47,9 @@ const AMBIGUOUS_CONTAINER: &str = "ambiguous container object lifetime requires 
 /// An object of a trait whose supertrait bounds name that object (the
 /// reference's message; rustc E0391, a cycle computing the supertraits).
 const CYCLIC_PRINCIPAL: &str = "missing object lifetime principal template";
-/// An object over a published library trait (PA26: the reference has no
-/// object model for them; rustc accepts): one binding an associated type
-/// of a library trait, then one whose principal or a supertrait is one.
+/// An object over a published library trait (the reference has no object
+/// model for them; rustc accepts): one binding an associated type of a
+/// library trait, then one whose principal or a supertrait is one.
 const MEMBER_OWNER: &str = "missing object member owner";
 const TRAIT_OWNER: &str = "missing dyn trait owner";
 /// The depth of the placeholder region a container gives its type
@@ -60,7 +60,7 @@ pub(super) const CONTAINER_DEPTH: u32 = (1 << 14) - 1;
 const AMBIGUOUS_INDEX: u32 = 0xffff;
 
 /// A dyn compatibility violation of one trait item; its code (its
-/// discriminant) travels in crate metadata (PA31).
+/// discriminant) travels in crate metadata.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 enum Violation {
@@ -210,7 +210,7 @@ impl Cx<'_> {
     }
 
     /// Whether type path `node` names a trait: a trait object written
-    /// without `dyn` (PA41).
+    /// without `dyn`.
     pub(super) fn names_trait(&self, file: u32, node: NodeId) -> bool {
         self.reference(file, node, Ns::Type).is_some_and(|def| {
             matches!(
@@ -221,7 +221,7 @@ impl Cx<'_> {
     }
 
     /// Trait path `node` written as a type: edition 2015 and 2018's bare
-    /// trait object, `dyn PATH` (PA41; the declaration checks lint it, or
+    /// trait object, `dyn PATH` (the declaration checks lint it, or
     /// reject it from edition 2021).
     pub(super) fn lower_bare_object(
         &mut self,
@@ -282,7 +282,7 @@ impl Cx<'_> {
             {
                 return Err(self.error(file, value, BOUND_TRAIT));
             }
-            // A callable principal (PA24, [`super::callobj`]).
+            // A callable principal ([`super::callobj`]).
             if self.k.callable_kind(def).is_some() {
                 principal = Some((def, bound, value));
                 continue;
@@ -332,10 +332,10 @@ impl Cx<'_> {
         };
         let written_binders = own.len() as u32;
         // A parenthesized source callable principal's elided lifetimes
-        // are the object's own late ones (PA33 audit: `dyn Fn(&str) ->
-        // usize` is `dyn for<'a> Fn(&'a str) -> usize`, which meets
-        // `F: Fn(&str) -> usize`); another principal's follow the
-        // enclosing context's elision.
+        // are the object's own late ones (`dyn Fn(&str) -> usize` is
+        // `dyn for<'a> Fn(&'a str) -> usize`, which meets `F: Fn(&str)
+        // -> usize`); another principal's follow the enclosing
+        // context's elision.
         let sugar = self.object_sugar(lower, value, def, written_binders);
         let parenthesized = sugar.is_some();
         let saved = lower.open_object(own, sugar);
@@ -371,9 +371,8 @@ impl Cx<'_> {
             .intern_dyn_shape(def, binders, &assoc, &autos);
         // A binding naming a library trait's member, a library principal
         // or an alias's object over a library supertrait fails as it
-        // lowers, unused aliases included (reference probes
-        // `audit154/dyn/f1`, `f7`, `g1`); another source principal over a
-        // library supertrait is checked as objects are, its own
+        // lowers, unused aliases included; another source principal over
+        // a library supertrait is checked as objects are, its own
         // violations first (`f5`).
         let library = self.library_object(&assoc, &apps);
         if library == 1 {
@@ -617,7 +616,7 @@ impl Cx<'_> {
             }
             bindings.push((decl, t));
         }
-        // A source callable principal's parenthesized output (PA32).
+        // A source callable principal's parenthesized output.
         if let Some(output) = self.sugar_binding(lower, value, def, &apps)? {
             bindings.push(output);
         }
@@ -707,9 +706,8 @@ impl Cx<'_> {
     /// late-bound ones (rustc's `required_region_bounds` skips escaping
     /// bound regions); `'static` among them wins, one is the default,
     /// several are ambiguous; none gives none. It precedes the containing
-    /// type's default (rustc's `compute_object_lifetime_bound` first:
-    /// `fn f<'a>(x: &'a dyn A)` for `trait A: 'static` is `dyn A +
-    /// 'static`, reference probes `/tmp/pa23p/p9.rs`, `p10.rs`).
+    /// type's default (rustc's `compute_object_lifetime_bound` first: `fn
+    /// f<'a>(x: &'a dyn A)` for `trait A: 'static` is `dyn A + 'static`).
     fn trait_object_default(
         &mut self,
         lower: &mut Lower<'_>,
@@ -812,9 +810,8 @@ impl Cx<'_> {
 
     /// An object's library verdict: 1 when a binding names an associated
     /// type of a published library trait, 2 when its principal closure
-    /// `apps` holds one, else 0 (reference probes `audit154/dyn`: `dyn
-    /// Iterator<Item = u8>`, `dyn PartialEq<u8>`, `dyn W` for `trait W:
-    /// Iterator<Item = u8>`).
+    /// `apps` holds one, else 0 (`dyn Iterator<Item = u8>`, `dyn
+    /// PartialEq<u8>`, `dyn W` for `trait W: Iterator<Item = u8>`).
     fn library_object(&self, assoc: &[u32], apps: &[TraitRef]) -> u8 {
         let traits = &self.out.traits;
         let owner = |a: &u32| {
@@ -913,10 +910,10 @@ impl Cx<'_> {
     }
 
     /// Records every trait's dyn compatibility verdict, and the members
-    /// its objects lack, for a source core's metadata (PA31): a source
-    /// core without a graph publishes each trait, and its clients name no
-    /// syntax. So does a library over one (PA46: `Read::read_array`'s
-    /// `Self: Sized` keeps it out of `dyn Read`'s table).
+    /// its objects lack, for a source core's metadata: a source core
+    /// without a graph publishes each trait, and its clients name no
+    /// syntax. So does a library over one (`Read::read_array`'s `Self:
+    /// Sized` keeps it out of `dyn Read`'s table).
     pub(super) fn publish_verdicts(&mut self) {
         let core = self.k.no_core && self.k.imported.is_empty();
         if !core && !self.k.source_library {
@@ -935,8 +932,8 @@ impl Cx<'_> {
         }
     }
 
-    /// States imported trait `def`'s verdict (PA31): its violating item
-    /// `item` and the violation's code, or `None`.
+    /// States imported trait `def`'s verdict: its violating item `item`
+    /// and the violation's code, or `None`.
     pub(super) fn import_verdict(&mut self, def: u32, verdict: Option<(u32, u8)>) {
         let v =
             verdict.and_then(|(item, code)| Some((item, *Violation::ALL.get(usize::from(code))?)));
@@ -1065,10 +1062,10 @@ impl Cx<'_> {
         if self.out.types.has_opaques(result) {
             return Some(Violation::Opaque);
         }
-        // A where-clause naming `Self` other than `Self: Auto` (reference
-        // probes `/tmp/pa23t/se*.rs`: `where Self: E`, `where u8: E<Self>`,
-        // `where &'static Self: Send`, `where X: E<Out = Self>`; `where
-        // Self: Send` and `where Self::I: Copy` are dispatchable).
+        // A where-clause naming `Self` other than `Self: Auto` (`where
+        // Self: E`, `where u8: E<Self>`, `where &'static Self: Send`,
+        // `where X: E<Out = Self>`; `where Self: Send` and `where Self::I:
+        // Copy` are dispatchable).
         let traits = &self.out.traits;
         let requires = traits.preds_of(method).iter().any(|p| {
             let targs = self.out.types.list(p.tref.targs);
@@ -1095,7 +1092,7 @@ impl Cx<'_> {
             }
             match types.kind(t) {
                 // A method's own opaque result is `Self`'s projection in
-                // rustc (`/tmp/pa23t/se24.rs`: the opaque violation wins).
+                // rustc (the opaque violation wins).
                 TyKind::Projection { .. }
                 | TyKind::Opaque { .. }
                 | TyKind::Param { .. }

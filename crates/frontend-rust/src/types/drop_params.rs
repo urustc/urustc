@@ -1,4 +1,4 @@
-//! Generic Drop impl headers (PA18): the type and const parameters of an
+//! Generic Drop impl headers: the type and const parameters of an
 //! implementation of the language `Drop` trait.
 //!
 //! The target's type and const arguments must be distinct parameters of
@@ -210,8 +210,8 @@ impl Cx<'_> {
     /// Whether aggregate `adt_def` declares or implies that its type
     /// parameter `at` outlives its lifetime parameter `target` (or
     /// 'static for [`STATIC_SLOT`]): its fields' inferred requirements
-    /// count, those inside a field aggregate's arguments too
-    /// (`slot: Marker<&'a mut T>`, PA19 `destructor-field-traits`).
+    /// count, those inside a field aggregate's arguments too (`slot:
+    /// Marker<&'a mut T>`, `destructor-field-traits`).
     fn adt_outlives(&mut self, adt_def: u32, at: u32, target: u32) -> bool {
         let wanted = match target {
             STATIC_SLOT => Region::STATIC,

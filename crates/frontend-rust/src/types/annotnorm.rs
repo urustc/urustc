@@ -1,4 +1,4 @@
-//! Region-keeping normal forms of body annotations (PA20, lowir).
+//! Region-keeping normal forms of body annotations (lowir).
 //!
 //! A `let` annotation's projections are inference variables the body
 //! normalizes with regions erased (selection matches up to regions), so
@@ -9,14 +9,15 @@
 //! the written type is rebuilt (its projections over their resolved
 //! arguments, an inferred `_` with fresh regions, as rustc's user type
 //! takes them) and normalized keeping regions
-//! ([`super::Typed::region_definition`]), collecting the region
-//! equations its selections meet ([`super::Typed::region_eqs`]) under the
-//! annotation's function pointer binders. PA15 relates the annotation
-//! through that type and requires the equations at the projection: a
-//! bound region of an enclosing pointer is a placeholder, so `'a ==
-//! 'static` fails (`inferred-parents/direct-static`). An inferred `_` a
-//! selection fills with such a bound region cannot name it (`incompatible
-//! types`, `partial-projection-selection/cannot-capture-local-slot`).
+//! ([`super::Typed::region_definition`]), collecting the region equations
+//! its selections meet ([`super::Typed::region_eqs`]) under the
+//! annotation's function pointer binders. The region check relates the
+//! annotation through that type and requires the equations at the
+//! projection: a bound region of an enclosing pointer is a placeholder,
+//! so `'a == 'static` fails (`inferred-parents/direct-static`). An
+//! inferred `_` a selection fills with such a bound region cannot name it
+//! (`incompatible types`,
+//! `partial-projection-selection/cannot-capture-local-slot`).
 
 use super::body::Body;
 use super::infer::{Shape, T};
@@ -405,11 +406,11 @@ impl Cx<'_> {
                     false => ty,
                 };
                 // A projection's equations are the written projection's, an
-                // alias's the annotation's (`inferred-parents/
-                // direct-static`). A closed one written under a fn pointer
-                // is its own lifetime requirement, checked first
-                // (`audit/review108/blame_*`: `fn(<X as A<'p>>::Out)` with
-                // `impl A<'static> for X`).
+                // alias's the annotation's
+                // (`inferred-parents/direct-static`). A closed one written
+                // under a fn pointer is its own lifetime requirement,
+                // checked first (`fn(<X as A<'p>>::Out)` with `impl
+                // A<'static> for X`).
                 let open = b.open.contains_key(&ty);
                 let written = b.blames.get(&ty).copied();
                 let blame = written.unwrap_or(k.node);

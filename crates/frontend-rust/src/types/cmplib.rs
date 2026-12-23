@@ -1,6 +1,6 @@
-//! The library comparison traits as stated traits (PA26): `PartialEq`,
-//! `Eq`, `PartialOrd` and `Ord` of `cmp`, which PA6 publishes on demand
-//! ([`crate::names::library::CMP_ITEMS`]).
+//! The library comparison traits as stated traits: `PartialEq`, `Eq`,
+//! `PartialOrd` and `Ord` of `cmp`, which name resolution publishes on
+//! demand ([`crate::names::library::CMP_ITEMS`]).
 //!
 //! Each is a trait declaration as the operator traits are
 //! ([`super::libtraits`]), stated without syntax:
@@ -18,10 +18,9 @@
 //! A trait is typed from the start when a path or a method name names it
 //! (or a trait that has it as a supertrait); otherwise an overloaded
 //! comparison types it at its first use ([`Cx::ensure_cmp_typed`]), as
-//! the reference's types view interns its records there (probes
-//! `/tmp/l152/p/t1.rs`, `o2.rs`). `partial_cmp`'s and `cmp`'s results
-//! name the library's `Option` and `Ordering`, typed after the traits
-//! ([`Cx::declare_cmp_results`]).
+//! the reference's types view interns its records there. `partial_cmp`'s
+//! and `cmp`'s results name the library's `Option` and `Ordering`, typed
+//! after the traits ([`Cx::declare_cmp_results`]).
 //!
 //! The library's own implementations are rules
 //! ([`super::body::Body::cmp_rule`]): the primitives, `!`, raw and
@@ -321,17 +320,16 @@ impl Cx<'_> {
         Some(t)
     }
 
-    /// The prelude's typed comparison traits (PA26), in scope in every
-    /// module with the implicit prelude (not under `no_implicit_prelude`,
+    /// The prelude's typed comparison traits, in scope in every module
+    /// with the implicit prelude (not under `no_implicit_prelude`,
     /// fixture `no-prelude-dot`) whatever its own names shadow (rustc's
     /// prelude traits: fixture `comparison/shadow-dot`).
     pub(super) fn prelude_traits(&self, module: u32) -> super::solve::ScopeSet {
         let mut set = super::solve::ScopeSet::default();
-        // A `no_core` crate's source prelude (PA32, `#[prelude_import]`):
-        // the traits its module binds, in binding order (core's `x.clone()`
-        // without an import).
-        // A whole-graph guest's is its own crate's (PA35: std's
-        // `prelude::rust_2024` names `ToOwned`, core's does not).
+        // A `no_core` crate's source prelude (`#[prelude_import]`): the
+        // traits its module binds, in binding order (core's `x.clone()`
+        // without an import). A whole-graph guest's is its own crate's
+        // (std's `prelude::rust_2024` names `ToOwned`, core's does not).
         let k = self.k;
         let source_prelude = if module == NONE {
             NONE
@@ -906,8 +904,8 @@ impl Cx<'_> {
 const REFERENCE_OVERLAP: &str =
     "source implementation overlaps the canonical reference comparison implementation";
 
-/// What a library comparison method instance's body is (PA26,
-/// [`super::Typed::cmp_body`]).
+/// What a library comparison method instance's body is
+/// ([`super::Typed::cmp_body`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CmpBody {
     /// A provided method of a type with an implementation (or the

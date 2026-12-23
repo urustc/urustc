@@ -1,4 +1,4 @@
-//! Method calls and trait member paths (PA19).
+//! Method calls and trait member paths.
 //!
 //! A dot call `recv.name(args)` considers each built-in dereference of the
 //! receiver's type, and at each the value, shared-borrow and
@@ -47,14 +47,14 @@ const NO_NAMED_METHOD: &str = "no inherent method with this name";
 /// The method is missing from another receiver.
 const NO_NOMINAL_METHOD: &str = "receiver has no inherent nominal method";
 /// A method receiver's autoref or reborrow record: the reference lists a
-/// body's receiver coercions before its other coercions (PA20 loop 119,
-/// `loop119/t1`: `k(&0u8); 0u8.f();` records `f`'s autoref first), the
-/// prefix stripped as the body ends ([`super::RegionRecord::rank`]).
+/// body's receiver coercions before its other coercions (projection:
+/// `k(&0u8); 0u8.f();` records `f`'s autoref first), the prefix stripped
+/// as the body ends ([`super::RegionRecord::rank`]).
 pub(super) const RECEIVER_SAME: &str = "receiver:same-shape";
 pub(super) const RECEIVER_UNSIZE: &str = "receiver:array-to-slice";
 pub const AMBIGUOUS_METHOD: &str = "multiple applicable methods for this receiver";
 pub const NO_TRAIT_METHOD: &str = "no applicable trait method for this prefix";
-/// A type-relative member no trait of the crate declares (PA26's
+/// A type-relative member no trait of the crate declares (the
 /// unresolved value path: `bool::MAX`, `<[u8; 3]>::len`).
 pub(super) const MISSING_VALUE: &str = "missing value resolution";
 pub const AMBIGUOUS_TRAIT: &str = "multiple applicable trait methods";
@@ -80,8 +80,8 @@ pub(super) struct Cand {
 }
 
 impl Cx<'_> {
-    /// The edition of position `offset` of unit `file` (PA41,
-    /// [`crate::expand::editions`]).
+    /// The edition of position `offset` of unit `file`
+    /// ([`crate::expand::editions`]).
     pub(super) fn edition_at(&self, file: u32, offset: u32) -> crate::edition::Edition {
         self.expansion.edition_at(self.k, file, offset)
     }
@@ -95,7 +95,7 @@ impl Cx<'_> {
             return 0;
         };
         // [`Cx::wrappers`] holds every attributed item's owner, so an
-        // unattributed trait costs one lookup (PA41).
+        // unattributed trait costs one lookup.
         let wrapper = self
             .wrappers
             .get(&crate::names::node_key(d.file, d.node))
@@ -135,9 +135,9 @@ impl Cx<'_> {
         if self.is_library_member(def) || self.is_library_trait_member(def) {
             return true;
         }
-        // A library impl's method stated without syntax (PA26: `next`,
+        // A library impl's method stated without syntax (`next`,
         // `into_iter`) takes its receiver, as does an imported member
-        // whose provider declared one (PA31).
+        // whose provider declared one.
         if self.k.defs[def as usize].file == NONE {
             return self.out.traits.impl_member.contains_key(&def)
                 || self.out.inherent.receivers.contains_key(&def);
@@ -206,7 +206,7 @@ impl Cx<'_> {
         }
         // A procedural macro's def-site traits and trait imports are in
         // scope for every method call, as rustc's `traits_in_module`
-        // takes a module's traits without hygiene (PA38).
+        // takes a module's traits without hygiene.
         for (b, _) in k.def_site_bindings_of(s) {
             if b.ns == Ns::Type && self.is_user_trait(b.def) {
                 out.add(b.def);
@@ -288,7 +288,7 @@ impl Body<'_, '_> {
     }
 
     /// [`Body::lexical_methods`], with the traits' associated constants
-    /// of that name when `values` (a value path, PA20).
+    /// of that name when `values` (a value path).
     pub(super) fn lexical_members(&mut self, name: &str, values: bool) -> Vec<(u32, u32)> {
         let k = self.cx.k;
         let Some(id) = k.names.find(name) else {
@@ -397,7 +397,7 @@ impl Body<'_, '_> {
             self.progress_goals_for(recv)?;
         }
         // A receiver holding a pending projection normalizes it first, as
-        // rustc's instantiated signatures are (PA32 core's
+        // rustc's instantiated signatures are (core's
         // `self.it.next().cloned()`: `Option<I::Item>` under `I:
         // Iterator<Item = &'a T>` picks `Option<&T>`'s, not `Option<&mut
         // T>`'s).
@@ -411,17 +411,17 @@ impl Body<'_, '_> {
         self.receiver_derefs.clear();
         let mut steps: Vec<T> = Vec::new();
         let mut t = recv;
-        // The first step after the last overloaded `Deref` step (PA32,
-        // [`Body::receiver_deref`]): the dereferences a pick makes count
-        // from it.
+        // The first step after the last overloaded `Deref` step
+        // ([`Body::receiver_deref`]): the dereferences a pick makes
+        // count from it.
         let mut from = 0;
         let mut named;
         let mut unready = Unready::default();
         loop {
             self.builtin_steps(t, &mut steps)?;
             // A local object's arguments the pending goals decide first
-            // (PA23 `let q: &dyn A<_> = &4u8; q.a()`: its candidates are
-            // the object's).
+            // (`let q: &dyn A<_> = &4u8; q.a()`: its candidates are the
+            // object's).
             if !self.goals.is_empty()
                 && steps.last().is_some_and(|&s| {
                     s.as_canon().is_none() && self.inf.object_targs(s, &self.cx.out.types).is_some()
@@ -440,7 +440,7 @@ impl Body<'_, '_> {
             let mut cands = Named::default();
             (named, cands.inherent) = self.inherent_candidates(owners, &name)?;
             // An early evaluation readies its inherent candidates'
-            // signatures (PA32 `u8::BITS.ilog2()` read by a signature).
+            // signatures (`u8::BITS.ilog2()` read by a signature).
             if self.cx.anon.depth > 0 {
                 for &(method, _) in &cands.inherent {
                     self.cx.ready_function(method)?;
@@ -450,7 +450,7 @@ impl Body<'_, '_> {
             cands.lexical = self.lexical_methods(&name);
             cands.objects = self.object_methods(owners, &name);
             // A method a procedural macro named at its def site answers
-            // only that expansion's def-site calls (PA38).
+            // only that expansion's def-site calls.
             if !self.cx.k.def_site_members.is_empty() {
                 cands.retain(|m| !self.cx.hides_member(m, self.file, name_at));
             }
@@ -520,10 +520,9 @@ impl Body<'_, '_> {
     pub(super) fn missing_method(&mut self, name: &str, steps: &[T]) -> &'static str {
         // No declared or published trait has a method of this name:
         // another crate's or the library's nominal receiver names its own
-        // (`Some(1).foo()`, PA29 `missing-method`), and any other the
-        // crate's lookup, by traits too once it states one (PA20
-        // `overlap-projections/missing`; probes `student.tests/pa29/
-        // methods`).
+        // (`Some(1).foo()`, `missing-method`), and any other the crate's
+        // lookup, by traits too once it states one
+        // (`overlap-projections/missing`).
         let k = self.cx.k;
         // A compound assignment trait an operator publishes is not yet
         // one before a typed assignment demands it (the reference's
@@ -581,10 +580,10 @@ impl Body<'_, '_> {
         let (mut normalized, mut resolved) = (false, false);
         loop {
             let v = self.view(t);
-            // A step that is a pending projection's value normalizes
-            // first (rustc resolves each autoderef step structurally;
-            // PA32 core's `self.get_unchecked_mut(alive).assume_init_drop()`
-            // on `&mut <IndexRange as SliceIndex<[MaybeUninit<T>]>>::Output`).
+            // A step that is a pending projection's value normalizes first
+            // (rustc resolves each autoderef step structurally; core's
+            // `self.get_unchecked_mut(alive).assume_init_drop()` on `&mut
+            // <IndexRange as SliceIndex<[MaybeUninit<T>]>>::Output`).
             if let View::Var(var) = v
                 && !normalized
                 && self.inf.pending_projection_of(var).is_some()
@@ -597,7 +596,7 @@ impl Body<'_, '_> {
             }
             // A referent the pending goals decide resolves first, as the
             // receiver itself does (rustc's structurally resolved step;
-            // PA32 core's `self.as_ref().as_ptr()` on `&mut Iter<'a, T>`:
+            // core's `self.as_ref().as_ptr()` on `&mut Iter<'a, T>`:
             // `&mut I: AsRef<?U>` leaves `Iter<'a, T>: AsRef<?U>`).
             if let View::Var(var) = v
                 && !resolved
@@ -622,8 +621,8 @@ impl Body<'_, '_> {
             steps.push(t);
             match v {
                 View::Reference(_, _, inner) if steps.len() < MAX_DEREFS => t = inner,
-                // alloc's `Box` steps builtin (PA33, rustc's
-                // `builtin_deref` in autoderef).
+                // alloc's `Box` steps builtin (rustc's `builtin_deref`
+                // in autoderef).
                 View::Adt(def, targs)
                     if def == self.cx.k.owned_box_def()
                         && steps.len() < MAX_DEREFS
@@ -647,7 +646,7 @@ impl Body<'_, '_> {
         // A slice step, or an array's unsized one after the last, meets
         // the published slice members.
         let sliced = |v: View| matches!(v, View::Slice(_) | View::Array(..) | View::ArrayN(..));
-        // A source slice member of that name hides them (PA31).
+        // A source slice member of that name hides them.
         let own = self.cx.out.inherent.primitive
             && !self
                 .cx
@@ -660,7 +659,7 @@ impl Body<'_, '_> {
             named = true;
             out.push(member);
         }
-        // A primitive step's (PA31), an array's unsized one after the last.
+        // A primitive step's, an array's unsized one after the last.
         let mut owners: Vec<u32> = Vec::new();
         if self.cx.out.inherent.primitive {
             for &step in steps {
@@ -674,7 +673,7 @@ impl Body<'_, '_> {
             }
         }
         for &step in steps {
-            // An object's inherent members are its principal's (PA23).
+            // An object's inherent members are its principal's.
             let adt_def = match self.view(step) {
                 View::Adt(adt_def, _) => adt_def,
                 View::Rigid => match self.known_canon(step).map(|s| self.cx.out.types.kind(s)) {
@@ -689,7 +688,7 @@ impl Body<'_, '_> {
         }
         for adt_def in owners {
             self.cx.ready_inherent(adt_def)?;
-            // An imported member its provider could not transport (PA31).
+            // An imported member its provider could not transport.
             if let Some(&member) = k
                 .names
                 .find(name)
@@ -730,7 +729,7 @@ impl Body<'_, '_> {
                 continue;
             }
             // `Clone::clone` of a parameter whose builtin bounds give it
-            // `Clone` (PA26).
+            // `Clone`.
             if let Some(method) = self.clone_bound_candidate(step, name)
                 && !out.iter().any(|c| c.method == method)
             {
@@ -763,21 +762,20 @@ impl Body<'_, '_> {
         out
     }
 
-    /// Whether `step` is a shared reference to a slice, `str` or object
-    /// (a wide one).
-    /// The pick's receiver adjustment at `step` (below `derefs`
+    /// Whether `step` is a shared reference to a slice, `str` or object (a
+    /// wide one). The pick's receiver adjustment at `step` (below `derefs`
     /// references, autoref `borrow`) after the receiver's overloaded
-    /// `Deref` steps at `steps`: its dereferences, autoref and whether
-    /// the receiver is reborrowed. A by-value pick at a `&mut` step behind
-    /// a dereference is rustc's `pick_by_value_method` reborrow `&mut
-    /// *step` (one more dereference, a mutable autoref), not a move out of
-    /// the reference; at the receiver itself it is an ordinary argument
+    /// `Deref` steps at `steps`: its dereferences, autoref and whether the
+    /// receiver is reborrowed. A by-value pick at a `&mut` step behind a
+    /// dereference is rustc's `pick_by_value_method` reborrow `&mut *step`
+    /// (one more dereference, a mutable autoref), not a move out of the
+    /// reference; at the receiver itself it is an ordinary argument
     /// reborrow, and a shared step is copied, but for a wide one, which
     /// the reference reborrows as `&*step` too, its parts read and rebuilt
-    /// (PA31 probe `loop178/slices.py ref2`: `s.len()` of `s: &&[u8]`, a
-    /// trait method's alike). A step after an overloaded `Deref` is behind
-    /// its call's reference, never the receiver itself; a mutable autoref
-    /// makes the steps `deref_mut` calls.
+    /// (`s.len()` of `s: &&[u8]`, a trait method's alike). A step after an
+    /// overloaded `Deref` is behind its call's reference, never the
+    /// receiver itself; a mutable autoref makes the steps `deref_mut`
+    /// calls.
     fn pick_adjustment(
         &mut self,
         node: NodeId,
@@ -815,8 +813,9 @@ impl Body<'_, '_> {
             0 => step,
             b => {
                 let mutable = b == 2;
-                // The views' autoref'd steps are `&'static` (PA41: the
-                // types view's too); elsewhere a placeholder PA15 reads.
+                // The views' autoref'd steps are `&'static` (the types
+                // view's too); elsewhere a placeholder the region check
+                // reads.
                 let region = if self.cx.semantics || self.cx.types_view {
                     Region::STATIC
                 } else {
@@ -895,7 +894,7 @@ impl Body<'_, '_> {
             _ => return Err(self.error(node, AMBIGUOUS_METHOD)),
         }
         // An object step's own traits' methods, at inherent priority
-        // (rustc's object candidates; PA23).
+        // (rustc's object candidates).
         if !objects.is_empty()
             && let Some(c) = self.probe_trait_methods(node, objects, local)?
         {
@@ -940,8 +939,8 @@ impl Body<'_, '_> {
             }
         }
         // A bound pick interns its autoref'd step after its early item
-        // ([`Body::apply_method`]; reference probe `/tmp/l130/D/probes/
-        // w1`: `fn read<'a>` of `T: for<'b> Read<'b>`, then `&'static T`).
+        // ([`Body::apply_method`]; `fn read<'a>` of `T: for<'b> Read<'b>`,
+        // then `&'static T`).
         if self.cx.semantics && !deferred && hits.len() != 1 {
             let _ = self.complete(adjusted);
         }
@@ -970,11 +969,12 @@ impl Body<'_, '_> {
     }
 
     /// The `#[rustc_skip_during_method_dispatch]` flag a by-value probe
-    /// step of the method call at `node` is subject to (PA41, rustc's
+    /// step of the method call at `node` is subject to (rustc's
     /// `consider_probe` of a trait candidate): [`SKIP_ARRAY`] for an
     /// array before edition 2021 of the method name's origin (a 2018
-    /// macro's `$values.into_iter()`, PA41's hosted `legacy_iter`),
-    /// [`SKIP_BOXED_SLICE`] for a boxed slice before 2024, else 0.
+    /// macro's `$values.into_iter()`, the edition rules's hosted
+    /// `legacy_iter`), [`SKIP_BOXED_SLICE`] for a boxed slice before
+    /// 2024, else 0.
     fn skipped_dispatch(&mut self, node: NodeId, step: T) -> u8 {
         let Kind::MethodCall(id) = self.ast.node(node).kind else {
             return 0;
@@ -1061,8 +1061,8 @@ impl Body<'_, '_> {
     }
 
     /// The methods named `name` of the traits object steps among
-    /// `steps` implement by their closure, as `(trait, method)` (PA23).
-    /// An object whose arguments are still inferred has them too
+    /// `steps` implement by their closure, as `(trait, method)`. An
+    /// object whose arguments are still inferred has them too
     /// (`plan().process(&mut v)` of a `Box<dyn Process<?T>>`).
     fn object_methods(&mut self, steps: &[T], name: &str) -> Vec<(u32, u32)> {
         let mut out: Vec<(u32, u32)> = Vec::new();
@@ -1137,9 +1137,9 @@ impl Body<'_, '_> {
                 _ => return false,
             }
         }
-        // The library implements its operator traits for primitives
-        // (PA26), and its comparison traits for its rules' heads.
-        // And `Clone` by its builtin rules.
+        // The library implements its operator traits for primitives,
+        // and its comparison traits for its rules' heads. And `Clone`
+        // by its builtin rules.
         if self.cx.out.library_traits.contains_key(&trait_def)
             && matches!(self.view(actual), View::Prim)
             || self.cx.cmp_bit(trait_def).is_some()
@@ -1148,9 +1148,9 @@ impl Body<'_, '_> {
             return false;
         }
         // A source core's `Clone` and `Copy` hold for closures, tuples,
-        // function items and pointers by rustc's builtin rules, which no
-        // impl header states (PA35 probes `closure-clones/m1.rs`: `s.clone()`
-        // of a `move` closure; `tuple-clones/t1.rs`: a tuple's).
+        // function items and pointers by rustc's builtin rules, which no impl
+        // header states (probes `closure-clones/m1.rs`: `s.clone()` of a
+        // `move` closure; `tuple-clones/t1.rs`: a tuple's).
         if matches!(
             self.cx.out.traits.lang_of(trait_def),
             Some(super::traits::Lang::Clone | super::traits::Lang::Copy)
@@ -1160,7 +1160,7 @@ impl Body<'_, '_> {
         ) {
             return false;
         }
-        // A generated body implements its own traits with no impl (PA43).
+        // A generated body implements its own traits with no impl.
         if let View::Closure(id) = self.view(actual)
             && let Some(kind) = self.cx.out.types.closures[id as usize].generated
             && kind.implements_trait(&self.cx.out.traits, trait_def)
@@ -1169,7 +1169,7 @@ impl Body<'_, '_> {
         }
         // The semantic view's uninterned autoref step has a reference head.
         let key = match self.inf.shallow(actual).as_canon() {
-            // An opaque `Self` may publish the trait (PA21), and a rigid
+            // An opaque `Self` may publish the trait, and a rigid
             // projection's item bounds may name it (a generic associated
             // type's, which no assumption elaborates: core's
             // `self.matcher.haystack()` for `matcher: P::Searcher<'a>`
@@ -1237,9 +1237,9 @@ impl Body<'_, '_> {
     }
 
     /// Owes a method use's predicates (at the item's early regions) and
-    /// its callable bounds' goals (PA24); returns the predicates.
-    /// The semantic view proves the callable goals after the pick's call
-    /// regions and instantiated signature (`late_callables`).
+    /// its callable bounds' goals; returns the predicates. The semantic
+    /// view proves the callable goals after the pick's call regions and
+    /// instantiated signature (`late_callables`).
     fn push_method_goals(
         &mut self,
         node: NodeId,
@@ -1357,7 +1357,7 @@ impl Body<'_, '_> {
         args: ListId,
     ) -> TResult<T> {
         let unsize = unsized_from.is_some();
-        // The receiver's overloaded `Deref` steps (PA32): the pick's
+        // The receiver's overloaded `Deref` steps: the pick's
         // dereferences count from the last one's referent.
         let steps = std::mem::take(&mut self.receiver_derefs);
         let first_projection = self.inf.projections.len();
@@ -1456,7 +1456,7 @@ impl Body<'_, '_> {
             self.alias_expectation(node, result, e);
         }
         // The reference proves a pick's callable goals once its call
-        // regions and signature are made (PA21 `scoped-lookup/static-
+        // regions and signature are made (`scoped-lookup/static-
         // result-receiver`: `'2` call-argument, `'3` its autoref, then the
         // proofs' `'4`–`'11`).
         let late_callables = self.cx.semantics && reborrow.is_none();
@@ -1607,7 +1607,7 @@ impl Body<'_, '_> {
             });
         } else if self.cx.types_view && c.origin == Origin::Inherent {
             // (A trait or object pick's view differs further: an object's
-            // universal aliases, `/tmp/pa41/bare/c09.rs`.)
+            // universal aliases.)
             signature = self.types_view_call(node, signature, (step, borrow), probes);
         }
         let (derefs, borrow, reborrow) =
@@ -1626,13 +1626,13 @@ impl Body<'_, '_> {
     /// Progresses the pending goals before an argument whose `formal` is
     /// an open parameter of `method`'s trait in `callee`: the receiver's
     /// application decides it before the argument is checked, as rustc
-    /// selects what it can for an argument's expectation (PA45: `x.g(|y|
-    /// y + 1)` for `x: &dyn C<fn(u8) -> u8>` and `fn g(&self, f: F)` of
-    /// `trait C<F>`; PA24 `borrowed-dispatch/slice`: `word.read(&data)`
-    /// for a function item of a `&mut &[u8]` coerces the array borrow).
-    /// An application an assumption of the method's trait may decide is
-    /// met after the arguments, but for a closure (PA20
-    /// `pending-joins/wrong-rhs`: the reference's error is the call's).
+    /// selects what it can for an argument's expectation (`x.g(|y| y +
+    /// 1)` for `x: &dyn C<fn(u8) -> u8>` and `fn g(&self, f: F)` of
+    /// `trait C<F>`; `borrowed-dispatch/slice`: `word.read(&data)` for a
+    /// function item of a `&mut &[u8]` coerces the array borrow). An
+    /// application an assumption of the method's trait may decide is met
+    /// after the arguments, but for a closure
+    /// (`pending-joins/wrong-rhs`: the reference's error is the call's).
     fn trait_argument(
         &mut self,
         arg: NodeId,
@@ -1733,13 +1733,11 @@ impl Body<'_, '_> {
         let own_projections = self.projections_in(brought.clone(), signature);
         // The semantic view normalizes the projections the receiver
         // closed before the arguments coerce, as a path's are
-        // ([`Body::call`]; reference probes `/tmp/l134/F2/p/a7.rs`:
-        // `7u8.get(&a)` proves `<u8 as Get>::Item` before `&a`'s
-        // regions).
-        // A late family application of its signature likewise (reference
-        // probe `/tmp/l134/F2/p/e1.rs`: `x.get()` for `fn get<'a>(&'a
-        // self) -> Self::V<'a>` proves `<opaque as Get>::V<'3>` before
-        // the goal `opaque: Get`'s instance).
+        // ([`Body::call`]; `7u8.get(&a)` proves `<u8 as Get>::Item`
+        // before `&a`'s regions). A late family application of its
+        // signature likewise (`x.get()` for `fn get<'a>(&'a self) ->
+        // Self::V<'a>` proves `<opaque as Get>::V<'3>` before the goal
+        // `opaque: Get`'s instance).
         let late = || self.sem.late_families.iter().any(|l| l.1 == node);
         if self.cx.semantics
             && (!own_projections.is_empty() || late())
@@ -1756,7 +1754,7 @@ impl Body<'_, '_> {
         let stated = expect.filter(|_| result.as_canon().is_none());
         let outer = std::mem::replace(&mut self.expected_result, stated.map(|e| (result, e)));
         // Closure arguments are checked after the others, as a path call's
-        // are (PA45: `s.map(|x| x.count_ones(), 5u32)`).
+        // are (`s.map(|x| x.count_ones(), 5u32)`).
         let arguments = Arguments {
             receiver: false,
             // Its receiver's borrow waits for the walk.
@@ -1816,7 +1814,7 @@ impl Body<'_, '_> {
         // A pending opaque result over the arguments' types is now their
         // application, or a defining body's hidden variable, before the
         // call's consumer meets it (the reference: `f(n - 1, true)` in
-        // `f<T>` is `f::<bool>`'s opaque type at the `if`, PA21
+        // `f<T>` is `f::<bool>`'s opaque type at the `if`,
         // `recursive-results/changed`; `f(n - 1, x)` is the hidden type).
         if self.inf.has_opaques() {
             self.settle_opaques()?;
@@ -1831,8 +1829,8 @@ impl Body<'_, '_> {
 
     /// The trait goal of pick `c` at `node` over its variables `vars`: a
     /// where-clause pick's trait arguments are the assumption's, checked
-    /// once the arguments are (PA19); a trait member's pick proves its
-    /// trait over them (`turbofish` gives the member's own arguments).
+    /// once the arguments are; a trait member's pick proves its trait
+    /// over them (`turbofish` gives the member's own arguments).
     fn push_pick_goal(
         &mut self,
         node: NodeId,
@@ -2166,9 +2164,9 @@ impl Body<'_, '_> {
 
     /// Whether where-clause pick `c`'s autoref of `step` interns its types
     /// at its selection ([`Body::known_pick`]): not by a quantified
-    /// assumption, whose instances come first, nor in the PA21 view of an
-    /// argument-position `impl` type in a body with lifetimes, whose
-    /// borrow does (`anonymous-inputs/captured-lifetime`).
+    /// assumption, whose instances come first, nor in the bound checking
+    /// view of an argument-position `impl` type in a body with lifetimes,
+    /// whose borrow does (`anonymous-inputs/captured-lifetime`).
     fn known_autoref(&mut self, c: Cand, step: T) -> bool {
         if c.origin != Origin::Bound || self.by_value_self(c.method) || c.assume == NONE {
             return false;
@@ -2208,8 +2206,9 @@ impl Body<'_, '_> {
     }
 
     /// Whether `method`'s result is itself a projection, whose signature
-    /// the PA20 view lists at the write-back: the PA21 view, and either of
-    /// one inside another type (`V<Self::I>`), as the call is typed.
+    /// the projection view lists at the write-back: the bound checking
+    /// view, and either of one inside another type (`V<Self::I>`), as the
+    /// call is typed.
     pub(super) fn waits_result(&self, method: u32) -> bool {
         let types = &self.cx.out.types;
         let declared = super::elab::signature_of(types, self.cx.out.def_ty[method as usize]);
@@ -2254,11 +2253,10 @@ impl Body<'_, '_> {
     /// A reborrowed where-clause pick's callee, formal receiver and
     /// instantiated signature at call `node`, interned as the body's walk
     /// leaves its receiver, after the types the statements after it
-    /// intern; its receiver coercion's record is patched then (reference
-    /// probes `/tmp/a21c/O-p/r/r1.rs`, `revA/p/t9.rs`: `let v =
+    /// intern; its receiver coercion's record is patched then (`let v =
     /// t.value(); let w = &3u16;` for `t: &T`, `T: R` interns `&'5 u16`
-    /// before `<T as R>::value`, `&'1 T` and `fn(&'1 T) -> u8`).
-    /// Returns the instantiated signature, its receiver and the reborrow.
+    /// before `<T as R>::value`, `&'1 T` and `fn(&'1 T) -> u8`). Returns
+    /// the instantiated signature, its receiver and the reborrow.
     fn late_bound_callee(
         &mut self,
         node: NodeId,
@@ -2309,8 +2307,8 @@ impl Body<'_, '_> {
     }
 
     /// A where-clause pick's lifetime arguments at `node` (its goal's),
-    /// recording a quantified assumption's instances (PA21
-    /// `inherited-universal`).
+    /// recording a quantified assumption's instances
+    /// (`inherited-universal`).
     fn pin_regions(
         &mut self,
         node: NodeId,
@@ -2354,12 +2352,12 @@ impl Body<'_, '_> {
     /// `step` at call `node` in a body with lifetime parameters, before
     /// the pick's step: the call's late-bound regions (under its early
     /// `item`), the body's universal aliases, then the borrow's
-    /// `expression-borrow` region and type (reference probes: `x.value()`
-    /// for `x: T`, `T: Value` in `fn f<'a, T: Value>(x: T, y: &'a u8)`
-    /// interns `&'3 T` before `&'static T` and `<T as Value>::value`; PA21
-    /// `anonymous-inputs/captured-lifetime`). Without lifetimes the
-    /// borrow waits for the body's end (`fn f<T: Value>(x: T)`). Returns
-    /// the late regions and the borrow.
+    /// `expression-borrow` region and type (`x.value()` for `x: T`, `T:
+    /// Value` in `fn f<'a, T: Value>(x: T, y: &'a u8)` interns `&'3 T`
+    /// before `&'static T` and `<T as Value>::value`;
+    /// `anonymous-inputs/captured-lifetime`). Without lifetimes the borrow
+    /// waits for the body's end (`fn f<T: Value>(x: T)`). Returns the late
+    /// regions and the borrow.
     fn aliased_autoref(
         &mut self,
         node: NodeId,
@@ -2468,8 +2466,7 @@ impl Body<'_, '_> {
             if let Some(expected) = self.complete(formal) {
                 self.lazy_coercion(node, borrowed, expected, RECEIVER_SAME);
                 // Interned as the writeback leaves the receiver, before
-                // the arguments' borrows (reference probe
-                // `/tmp/l130/D/probes/w4`: `x.read(&a)` for `x: T`
+                // the arguments' borrows (`x.read(&a)` for `x: T`
                 // interns `&'3 T`, then `&'4 u8`).
                 if self.cx.semantics
                     && let Kind::MethodCall(m) = self.ast.node(node).kind
@@ -2584,12 +2581,12 @@ impl Body<'_, '_> {
     }
 
     /// Whether pick `c` resolves its obligations under the body's
-    /// environment at the call, creating the universal aliases after
-    /// its late-bound regions and before its receiver's borrow: a trait
+    /// environment at the call, creating the universal aliases after its
+    /// late-bound regions and before its receiver's borrow: a trait
     /// member's pick, or an inherent method of a `Self` that is not an
-    /// aggregate (the slice `len` and `iter_mut`; PA26 loop 160 reference
-    /// probes `l160/v`: `x.m()` for `impl Tr for S`, `s.iter_mut()`; none
-    /// for an aggregate's inherent `x.m()`, `w0`–`w2`).
+    /// aggregate (the slice `len` and `iter_mut`; operator typing:
+    /// `x.m()` for `impl Tr for S`, `s.iter_mut()`; none for an
+    /// aggregate's inherent `x.m()`, `w0`–`w2`).
     fn environment_pick(&self, c: Cand) -> bool {
         match c.origin {
             Origin::Lexical => true,
@@ -2651,7 +2648,7 @@ impl Body<'_, '_> {
     }
 
     /// Records an autoref of a field or element receiver for the packed
-    /// borrow check (PA16's rule for `&place`, at the call).
+    /// borrow check (the rule for `&place`, at the call).
     fn autoref_place(&mut self, node: NodeId) {
         let mut place = match self.ast.node(node).kind {
             Kind::MethodCall(id) => self.ast.method(id).receiver,
@@ -2705,7 +2702,7 @@ impl Body<'_, '_> {
         }
         let mut params: Vec<super::generics::ParamDecl> =
             self.cx.params_of(method)[owner..].to_vec();
-        // Synthetic parameters are inferred (`review128/r07*`).
+        // Synthetic parameters are inferred.
         params.truncate(self.cx.explicit_count(&params));
         // rustc reports a wrong count at a path's member segment (a
         // method call's at the call).
@@ -2850,8 +2847,8 @@ impl Body<'_, '_> {
     /// Records a trait member path's selection for the semantic view. In
     /// a body typed early for a type's constant only its own trait's
     /// `Self` assumption names a member, its item's bounds coming later
-    /// (PA20 `const-arguments/transitive-value`, `definition-readiness/
-    /// generic-callable-early`).
+    /// (`const-arguments/transitive-value`,
+    /// `definition-readiness/generic-callable-early`).
     fn trait_path(
         &mut self,
         node: NodeId,
@@ -3013,7 +3010,7 @@ impl Body<'_, '_> {
             }
             // Without an assumption naming it, the traits in scope whose
             // impls may hold for the parameter follow (rustc's extension
-            // candidates: a blanket impl, PA20 `blanket-trait`).
+            // candidates: a blanket impl, `blanket-trait`).
             if let Some((method, a, assume)) = hit {
                 // A trait constant an early evaluation reads before its
                 // trait's members are declared (`T::J` in a blanket
@@ -3066,9 +3063,8 @@ impl Body<'_, '_> {
             {
                 // A const argument's body numbers it after the highest
                 // region recorded so far, as the annotation pass does
-                // (`loop111/anon3`: `f1`'s argument interns `S<'5>` after
-                // `f0`'s `'1`–`'4`; an early initializer's continues its
-                // own, `loop111/chain3`).
+                // (`f1`'s argument interns `S<'5>` after `f0`'s
+                // `'1`–`'4`; an early initializer's continues its own).
                 let base = match self.def == self.cx.k.root_def {
                     true => self.cx.region_high() + 1,
                     false => self.cx.next_region,
@@ -3113,8 +3109,8 @@ impl Body<'_, '_> {
         let regions = self.member_regions(node, method, &[], &own_args);
         // A prefix naming the function's lifetimes selects under the
         // universal aliases, created at the path after the member's
-        // regions (PA20 loop 111, `trait-caller-lifetime`: `S::<'a>::C`
-        // in `fn read<'a>` uses `S<'2>` after the trait's `'1`).
+        // regions (`trait-caller-lifetime`: `S::<'a>::C` in `fn
+        // read<'a>` uses `S<'2>` after the trait's `'1`).
         vars[0] = self.aliased_written(node, vars[0]);
         self.push_member_goal(node, trait_def, vars[..n].to_vec(), regions);
         // A rigid projection's member is its bound's (`T::Out::make()`).
@@ -3128,9 +3124,9 @@ impl Body<'_, '_> {
     }
 
     /// The error of type `self_ty`'s member `name` no candidate provides:
-    /// PA19's `no applicable trait method` when some trait of the crate
-    /// declares a value member of that name; else a parameter's or
-    /// written nominal's path (`T::f`, `S::f`) is unresolved, as is an
+    /// trait selection's `no applicable trait method` when some trait of
+    /// the crate declares a value member of that name; else a parameter's
+    /// or written nominal's path (`T::f`, `S::f`) is unresolved, as is an
     /// array's of a slice method's name, and any other type's (`<_>::f`,
     /// an alias's, a projection's) names no constructor
     /// (`inferred-self-paths/inherent-only`). Only this error path scans.
@@ -3150,7 +3146,7 @@ impl Body<'_, '_> {
                 .get(&key)
                 .is_some_and(|&base| self.cx.k.defs[base as usize].kind == DefKind::Alias);
         // A header constant's omitted alias argument stays unresolved
-        // (PA20 `alias-value-without-type`).
+        // (`alias-value-without-type`).
         let open = self.def == self.cx.k.root_def && self.known_canon(self_ty).is_none();
         let type_path = aliased && !open
             || self.cx.multi_associated(self.file, node)
@@ -3264,7 +3260,7 @@ impl Body<'_, '_> {
                     _ => return Ok(None),
                 }
             }
-            // `<T as Trait>::Item::ZERO`: a projection prefix (PA20);
+            // `<T as Trait>::Item::ZERO`: a projection prefix;
             // otherwise no associated type prefixes a member.
             Kind::Path { segments, .. } if trait_path.is_some() => {
                 return self.qualified_projected(node, self.ast.list(segments));
@@ -3324,7 +3320,7 @@ impl Body<'_, '_> {
             self.own_args(node, g, method, &vars)?;
         }
         // An assumption's constant is the bound's own; a function's path
-        // stays the trait's (PA21 `projected-storage/nested-size`).
+        // stays the trait's (`projected-storage/nested-size`).
         let bound = self.cx.semantics
             && self.cx.k.defs[method as usize].kind == DefKind::Const
             && self.assumption_names(trait_def, &vars[..n]);
@@ -3366,9 +3362,9 @@ impl Body<'_, '_> {
     }
 
     /// The member of value path `node` relative to the type `t` of its
-    /// prefix `prefix` (`<T>::f`, `T::Int::ZERO`): an enum's variant
-    /// (PA18), an inherent or published member, else a trait member.
-    /// `member` is the member segment, its name and its applied form.
+    /// prefix `prefix` (`<T>::f`, `T::Int::ZERO`): an enum's variant,
+    /// an inherent or published member, else a trait member. `member`
+    /// is the member segment, its name and its applied form.
     fn member_of_prefix(
         &mut self,
         node: NodeId,
@@ -3381,7 +3377,8 @@ impl Body<'_, '_> {
         if let Some(def) = self.primitive_member(node, t, name_node, generic)? {
             return Ok((def, Vec::new()));
         }
-        // `<E>::V` keeps PA18's variant lookup, then inherent members.
+        // `<E>::V` keeps instantiation's variant lookup, then inherent
+        // members.
         if let View::Adt(def, _) = self.view(t) {
             if self.cx.k.defs[def as usize].kind == DefKind::Enum
                 && self.names_variant_strict(t, name_node)
@@ -3396,8 +3393,8 @@ impl Body<'_, '_> {
                 return self.inherent_path_found(node, t, generic, prefix, found);
             }
         }
-        // An object prefix's inherent members are its principal's (PA23
-        // `<dyn Value>::forward`).
+        // An object prefix's inherent members are its principal's
+        // (`<dyn Value>::forward`).
         if let Some(object) = self
             .known_canon(t)
             .filter(|&s| matches!(self.cx.out.types.kind(s), TyKind::Dynamic { .. }))
@@ -3425,7 +3422,7 @@ impl Body<'_, '_> {
             }
             return Ok(found);
         }
-        // A primitive prefix's own members, as its path's (PA32: core's
+        // A primitive prefix's own members, as its path's (core's
         // `NonZero<u32>::BITS` is `<u32>::BITS`).
         if self.cx.out.inherent.primitive
             && self.primitive_step_owner(t).is_some()
@@ -3444,7 +3441,7 @@ impl Body<'_, '_> {
     }
 
     /// A qualified value path whose first suffix segment names an
-    /// associated type of its trait (`<T as Tr>::Item::ZERO`, PA20): the
+    /// associated type of its trait (`<T as Tr>::Item::ZERO`): the
     /// member of that projection, as on `<<T as Tr>::Item>::ZERO`.
     fn qualified_projected(
         &mut self,
@@ -3486,7 +3483,7 @@ impl Body<'_, '_> {
     }
 
     /// A value path whose type prefix is a shorthand projection of a
-    /// parameter or `Self` (`T::Int::ZERO`, `Self::Item::V`, PA20): the
+    /// parameter or `Self` (`T::Int::ZERO`, `Self::Item::V`): the
     /// prefix lowers as the type `T::Int` would and settles, then the
     /// member is looked up as on `<T::Int>::ZERO`. A longer chain
     /// (`T::Int::Repr::ZERO`) names an associated type of a projection,
@@ -3559,8 +3556,9 @@ impl Body<'_, '_> {
                 regions: Some(&regions),
                 types: &[],
             };
-            // Under the impl's own type parameters, as [`Body::impl_commit`]'s
-            // (PA26 loop 157 `item-outlives-iterator`: no `IterMut<'4, V>`).
+            // Under the impl's own type parameters, as
+            // [`Body::impl_commit`]'s (`item-outlives-iterator`: no
+            // `IterMut<'4, V>`).
             let t = self.cx.out.types.subst(t, s);
             let inst = (!self.cx.out.types.has_params(t))
                 .then(|| self.inf.instantiate(&mut self.cx.out.types, t, &vars));

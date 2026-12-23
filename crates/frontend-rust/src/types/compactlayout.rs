@@ -1,8 +1,8 @@
 //! The compact layout of default-representation types in a whole graph.
 //!
-//! A build of a source core and its guests as one unit (PA33) lays out
-//! its own types, so it may place fields and variants as it likes; this
-//! model places them as rustc's does, to its sizes. The runtime layouts
+//! A build of a source core and its guests as one unit lays out its own
+//! types, so it may place fields and variants as it likes; this model
+//! places them as rustc's does, to its sizes. The runtime layouts
 //! ([`super::layout`]) and the typer's constant layouts
 //! ([`super::constlayout`]) both ask it, so that `size_of` in a constant
 //! is the size a value has.

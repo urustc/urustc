@@ -6,7 +6,7 @@
 //! dereferences `x`; one implementation of a concrete receiver's trait
 //! decides its parameter alike. The course fixtures keep an argument of
 //! the bound's own type a unification, and a mismatch the failure of the
-//! call's obligation (PA19 `bound-argument-dot-priority`,
+//! call's obligation (`bound-argument-dot-priority`,
 //! `trait-bounds/trait-call-wrong-type`), so only an argument that can
 //! coerce, of another type than the one decided, takes this route; any
 //! other must not pass by an implementation where an assumption decides.
@@ -76,7 +76,7 @@ impl Body<'_, '_> {
     /// use an assumption decided it for, where a failed coercion is
     /// reported. An implementation's is the argument's mismatch, as is
     /// that of a reference to a reference, which any decided type might
-    /// dereference (PA21 `borrowed-input-mismatch`).
+    /// dereference (`borrowed-input-mismatch`).
     pub(super) fn bare_target(&mut self, t: Option<T>, target: T) -> TResult<Option<NodeId>> {
         if !self.open(target) || self.pinned.is_empty() && self.goals.is_empty() {
             return Ok(None);
@@ -114,10 +114,10 @@ impl Body<'_, '_> {
 
     /// The mismatch at a call whose one assumption fixes open argument
     /// target `target` as another type than the argument's `t` while an
-    /// implementation would take `t` (PA20 `premise-precedence/
-    /// operand-mismatch`: a caller's bound goes before a blanket
-    /// implementation, whose outputs differ). Without such an
-    /// implementation the call's own obligation fails.
+    /// implementation would take `t`
+    /// (`premise-precedence/operand-mismatch`: a caller's bound goes
+    /// before a blanket implementation, whose outputs differ). Without
+    /// such an implementation the call's own obligation fails.
     fn premise_mismatch(&mut self, t: T, target: T) -> TResult<Option<NodeId>> {
         let var = self.inf.shallow(target);
         let env = self.env();

@@ -1,5 +1,5 @@
-//! Aggregate expressions in bodies (PA12): tuples, arrays and repeats,
-//! struct expressions, field access and indexing.
+//! Aggregate expressions in bodies: tuples, arrays and repeats, struct
+//! expressions, field access and indexing.
 //!
 //! Struct expressions and field expressions select their variant and
 //! fields here, once, and record them as facts ([`super::Fact::Aggregate`]
@@ -37,8 +37,7 @@ pub(super) const PRIVATE_FIELD: &str = "aggregate field is private";
 pub(super) const NOT_ARRAY: &str = "indexing requires a known array type";
 const TUPLE_INDEX: &str = "tuple field index is out of range";
 pub(super) const NO_CONSTRUCTOR: &str = "aggregate path requires a resolved constructor";
-/// A range form other than `a..b` (PA26: the library declares `Range`
-/// alone).
+/// A range form other than `a..b` (the library declares `Range` alone).
 const RANGE_FORM: &str = "this range form requires actual source range declarations";
 pub(super) const REPEAT_COPY: &str = "repeated array element must implement Copy";
 
@@ -291,13 +290,13 @@ impl Body<'_, '_> {
                 // fresh one: a known type holding regions generalizes at
                 // the element (the reference: `let y = (x, 0u8)` for `x:
                 // &u8` makes `&'1 u8` at `x`, and the `let` keeps the
-                // tuple, `loop115/t*`; its BodyIR constrains the element).
-                // Outside the semantic view the element freshens as a
-                // `let`'s initializer does, its references only: an
-                // aggregate's region arguments stay its declaration's for
-                // PA15 (`student.tests/pa23/probes/types/cp7`: `(W(x),
-                // t).0` as an opaque's hidden type keeps `W<'a>`), and a
-                // built tuple or struct keeps its elements'.
+                // tuple; its BodyIR constrains the element). Outside the
+                // semantic view the element freshens as a `let`'s
+                // initializer does, its references only: an aggregate's
+                // region arguments stay its declaration's for the region
+                // check (`(W(x), t).0` as an opaque's hidden type keeps
+                // `W<'a>`), and a built tuple or struct keeps its
+                // elements'.
                 None => {
                     let t = self.expr(item, Expect::None)?;
                     if self.cx.semantics && t.as_canon().is_none() {
@@ -360,7 +359,7 @@ impl Body<'_, '_> {
         }
         let mut elem = self.expected_elem(expect)?;
         // An expected element type is each element's coercion target: a
-        // mismatch is the element's (`f([1u8, 2])` for `[u16; 2]`, PA29
+        // mismatch is the element's (`f([1u8, 2])` for `[u16; 2]`,
         // `reject-element`); an inferred one's is the array's.
         let expected = !self.fresh_elem(elem);
         // An inferred one is no target: the elements' least upper bound
@@ -442,7 +441,7 @@ impl Body<'_, '_> {
     /// Whether the semantic view's expected element type `e` is still open
     /// below its top: not a bare variable, but holding an inference hole,
     /// a pending projection's only through its inputs (`fn(<_ as A>::Out)`
-    /// is open, a written `fn(<&'a u8 as A>::Out)` is not, `loop99/c1`).
+    /// is open, a written `fn(<&'a u8 as A>::Out)` is not).
     fn open_below(&mut self, e: T) -> bool {
         if !self.cx.semantics {
             return false;
@@ -588,7 +587,7 @@ impl Body<'_, '_> {
     /// when element `item` of type `t` is a function item other than the
     /// one earlier elements `before` gave `elem` (rustc's `CoerceMany`
     /// least upper bound of two function items: every element so far and
-    /// this one reify to the first's signature, PA22
+    /// this one reify to the first's signature,
     /// `borrowed-callable-literal`).
     fn fn_item_lub(
         &mut self,
@@ -717,7 +716,7 @@ impl Body<'_, '_> {
     }
 
     /// A repeat count: a literal length, or `None` for a `usize` const
-    /// parameter, bare or alone in a block (PA18).
+    /// parameter, bare or alone in a block.
     fn repeat_count(&mut self, length: NodeId) -> TResult<Option<u64>> {
         let inner = self.lone_block_tail(length);
         if let Kind::Name | Kind::Path { .. } = self.ast.node(inner).kind
@@ -773,7 +772,7 @@ impl Body<'_, '_> {
     }
 
     /// Whether an expression is a path to a constant item or an inline
-    /// `const` block (PA32: core's `[const { MaybeUninit::uninit() }; N]`),
+    /// `const` block (core's `[const { MaybeUninit::uninit() }; N]`),
     /// parentheses aside: rustc inserts such a repeat operand for every
     /// element rather than copying it (`check_repeat_exprs`).
     fn is_constant_path(&self, node: NodeId) -> bool {
@@ -804,8 +803,9 @@ impl Body<'_, '_> {
     }
 
     /// Keeps the value of a constant item named as a division operand or
-    /// an index (under block tails and casts, which PA15's index test
-    /// passes) for PA15's promotion test ([`super::Typed::operand_ints`]).
+    /// an index (under block tails and casts, which the region check's
+    /// index test passes) for the region check's promotion test
+    /// ([`super::Typed::operand_ints`]).
     pub fn note_operand_constant(&mut self, mut node: NodeId) {
         loop {
             match self.ast.node(node).kind {
@@ -858,7 +858,7 @@ impl Body<'_, '_> {
 
     /// [`Body::variant_field`] for the field name at `at` of the body's
     /// unit, without a field a procedural macro named at another
-    /// expansion's def site (PA38, [`super::Cx::hides_field`]).
+    /// expansion's def site ([`super::Cx::hides_field`]).
     pub(super) fn variant_field_at(&mut self, variant: u32, text: &str, at: u32) -> Option<u32> {
         (self.variant_field(variant, text)).filter(|&f| !self.cx.hides_field(f, self.file, at))
     }
@@ -869,12 +869,11 @@ impl Body<'_, '_> {
     }
 
     /// A struct literal's field initializer `node` coerced to field type
-    /// `target`. LowIR's reference generalizes a known reference met by
-    /// a still unresolved field type, as a `let` does
+    /// `target`. LowIR's reference generalizes a known reference met by a
+    /// still unresolved field type, as a `let` does
     /// ([`Body::fresh_shape`]): `Tail { tag: 7, tail: &v }` constrains the
-    /// borrow's `&'1 u8` into `&'2 u8`, which its lowering reads without
-    /// a spill (reference body IR, PA23 `nominal-reference-casts/
-    /// borrowed`; probes `/tmp/pa23bw/c4.rs`, `d1.rs`, `d6.rs`).
+    /// borrow's `&'1 u8` into `&'2 u8`, which its lowering reads without a
+    /// spill (reference body IR, `nominal-reference-casts/borrowed`).
     pub(super) fn field_coerce(&mut self, node: NodeId, target: T) -> TResult<()> {
         let open = |b: &mut Self| matches!(b.view(target), View::Var(var) if b.inf.var_kind(var) == super::infer::VarKind::General);
         if self.cx.semantics || !open(self) {
@@ -902,8 +901,8 @@ impl Body<'_, '_> {
 
     /// The type arguments of an unsized-tail expectation of the literal's
     /// own aggregate (`&W { v: [1u16, 2] }` for `&W<[u8]>`): its fields'
-    /// values are checked against them, as the reference does (PA25
-    /// `dst-tail-metadata/wrong-element` fails at `1u16`), while the
+    /// values are checked against them, as the reference does
+    /// (`dst-tail-metadata/wrong-element` fails at `1u16`), while the
     /// literal's instance takes no hint from them.
     fn tail_hints(&mut self, expect: Expect, adt_ty: T) -> Option<Vec<T>> {
         let Expect::Has(t) = expect else {
@@ -980,12 +979,12 @@ impl Body<'_, '_> {
                 // The semantic view interns the instance before its field
                 // types (`-> S<'a, T> { S { v: x } }`: `S<'1, T>` before
                 // `&'1 T`), after the instances of projection fields
-                // (`id(W::<u8> { v: 7 })` for `W<T: A> { v: T::Out }`:
-                // `<u8 as A>::Out` before `W<u8>`), held ones too: as the
-                // body writes it back (`X::<u8> { w: W { .. } }` in `main`,
+                // (`id(W::<u8> { v: 7 })` for `W<T: A> { v: T::Out }`: `<u8
+                // as A>::Out` before `W<u8>`), held ones too: as the body
+                // writes it back (`X::<u8> { w: W { .. } }` in `main`,
                 // `nested-drop-zero`), or, in a function naming lifetimes,
                 // right after its fields (`W<'1, T>`, then `Outer<'1, T>`,
-                // `generic-lifetime-nested-context`; `loop116/s`).
+                // `generic-lifetime-nested-context`).
                 if self.cx.semantics
                     && let View::Adt(def, _) = self.view(adt_ty)
                 {
@@ -1075,11 +1074,11 @@ impl Body<'_, '_> {
             // A projection field's type is normalized before its
             // initializer meets it, as a call argument's is (rustc's
             // `check_expr_struct_fields` normalizes the field type): `v:
-            // &x` for `T::Out = &'a u8` is a reborrow coercion (PA20).
+            // &x` for `T::Out = &'a u8` is a reborrow coercion.
             if self.inf.has_projection_work() && self.cx.out.types.has_projections(template) {
                 self.sem.proof_site = Some(init);
-                // Each initializer proves its own (`loop118/i1`–`i3`: a
-                // second `W::<'a, 'b> { v: 7 }` proves `v` again).
+                // Each initializer proves its own (a second `W::<'a,
+                // 'b> { v: 7 }` proves `v` again).
                 let each = std::mem::replace(&mut self.sem.site_each, self.cx.semantics);
                 let normalized = self.normalize_projections();
                 self.sem.site_each = each;
@@ -1181,7 +1180,7 @@ impl Body<'_, '_> {
             self.literal_wf(node, path, adt_ty);
         }
         if !targs.is_empty() {
-            // The aggregate's bounds under its arguments (PA18).
+            // The aggregate's bounds under its arguments.
             self.fact(node, PFact::Bounds(adt_ty));
         }
         // Its trait predicates' selections require lifetimes of the use
@@ -1212,18 +1211,18 @@ impl Body<'_, '_> {
         self.push_goals(node, &preds, targs);
     }
 
-    /// A range expression (PA26): `a..b` is `core::ops::Range { start: a,
-    /// end: b }` (rustc's lowering), each endpoint coerced to the one
-    /// parameter in order, so a mismatched end is reported at it. The
-    /// other forms (`a..`, `..b`, `..`, `a..=b`) name declarations the
-    /// library lacks (the reference's message, at the range).
+    /// A range expression: `a..b` is `core::ops::Range { start: a, end: b
+    /// }` (rustc's lowering), each endpoint coerced to the one parameter
+    /// in order, so a mismatched end is reported at it. The other forms
+    /// (`a..`, `..b`, `..`, `a..=b`) name declarations the library lacks
+    /// (the reference's message, at the range).
     pub fn range_expr(
         &mut self,
         node: NodeId,
         (start, end, inclusive): (Option<NodeId>, Option<NodeId>, bool),
         expect: Expect,
     ) -> TResult<T> {
-        // A source core's or its graph's language structs (PA32).
+        // A source core's or its graph's language structs.
         if self.cx.k.no_core || self.cx.k.imported.has_source_core() {
             return self.source_range(node, (start, end, inclusive), expect);
         }
@@ -1265,7 +1264,7 @@ impl Body<'_, '_> {
         Ok(adt_ty)
     }
 
-    /// A source client's `start..=end` (PA31): the call
+    /// A source client's `start..=end`: the call
     /// `RangeInclusive::new(start, end)` of its graph's
     /// `range_inclusive_new` (rustc's lowering), recorded as an operator's
     /// call is (its callee and signature facts at the range).
@@ -1304,7 +1303,7 @@ impl Body<'_, '_> {
 
     /// The variant a struct expression's path names, its aggregate type
     /// and that type's arguments: written, defaulted through an alias,
-    /// or inferred (PA18); in the semantic view, the regions of a named
+    /// or inferred; in the semantic view, the regions of a named
     /// aggregate's lifetimes ([`Body::struct_regions`]).
     #[allow(clippy::type_complexity)]
     fn struct_target(
@@ -1315,7 +1314,7 @@ impl Body<'_, '_> {
     ) -> TResult<Option<(u32, T, Vec<T>, Vec<Region>)>> {
         if let Some((def, template)) = self.self_constructor(path, Ns::Type)? {
             // `Self { .. }` or `Self::V { .. }` in an impl: its `Self`
-            // type (PA19).
+            // type.
             let Some(&variant) = self.cx.out.records.variant_of.get(&def) else {
                 return Ok(None);
             };
@@ -1424,7 +1423,7 @@ impl Body<'_, '_> {
             .iter()
             .any(|&(n, ref fact)| n == node.index() && matches!(fact, PFact::AutoDeref(_)));
         // A base without the field takes a source core's overloaded
-        // step (PA32, [`super::derefsource`]).
+        // step ([`super::derefsource`]).
         if self.field_steps(t, &text)? {
             t = self.field_deref(node, t, facts, &text)?;
             derefed = true;
@@ -1513,11 +1512,10 @@ impl Body<'_, '_> {
     /// naming no type parameter (`v: <&'b u8 as A<'a>>::Out`) read from a
     /// value of aggregate type `adt` at `node`: the field under the
     /// instance's regions, normalized at the field expression (a proof of
-    /// its own per access, `field-normalization/lifetime-only`'s `w.v`;
-    /// `loop118/e1`), when a where-clause of aggregate `def` keeps the
-    /// projection rigid ([`kept_by_where`]). `None` for any other field
-    /// (a `T::Out` field is met through its aggregate's storage,
-    /// [`Projection::mapped`]).
+    /// its own per access, `field-normalization/lifetime-only`'s `w.v`),
+    /// when a where-clause of aggregate `def` keeps the projection rigid
+    /// ([`kept_by_where`]). `None` for any other field (a `T::Out` field
+    /// is met through its aggregate's storage, [`Projection::mapped`]).
     fn closed_field(
         &mut self,
         node: NodeId,
@@ -1586,19 +1584,19 @@ impl Body<'_, '_> {
     /// An index expression on a value of type `t`.
     pub fn index(&mut self, node: NodeId, t: T, index: NodeId) -> TResult<T> {
         // A `no_core` crate without the `index` language trait types the
-        // index, then reports the operator (PA31, [`super::opcall`]).
+        // index, then reports the operator ([`super::opcall`]).
         if self.cx.lacks_source_lang(super::opcall::LANG_INDEX) {
             self.expr(index, Expect::None)?;
             return self
                 .source_operator(node, super::opcall::LANG_INDEX)
                 .map(|()| t);
         }
-        // A source core's `Index` types it ([`Body::source_index`], PA32).
+        // A source core's `Index` types it ([`Body::source_index`]).
         if let Some(output) = self.source_index(node, t, index)? {
             return Ok(output);
         }
         // A base the published `Index` overloads below its references
-        // (PA26) is the call of its method.
+        // is the call of its method.
         if self
             .cx
             .k
@@ -1656,7 +1654,7 @@ impl Body<'_, '_> {
 
 impl Body<'_, '_> {
     /// The value a field or index expression at `node` selects from: `t`
-    /// below its references, whose count the node records (PA13).
+    /// below its references, whose count the node records.
     pub(super) fn autoderef(&mut self, node: NodeId, mut t: T) -> TResult<T> {
         let base = t;
         let mut count = 0;
@@ -1667,9 +1665,8 @@ impl Body<'_, '_> {
                     t = referent;
                     count += 1;
                 }
-                // Pending trait goals (or projections, PA20) may
-                // determine an unknown base (rustc resolves it
-                // structurally, PA19).
+                // Pending trait goals (or projections) may determine an
+                // unknown base (rustc resolves it structurally).
                 View::Var(_) if !progressed && self.has_pending_work() => {
                     self.progress_pending()?;
                     progressed = true;
@@ -1682,9 +1679,8 @@ impl Body<'_, '_> {
             // (fixture `references/accept-borrow-index`), but a
             // generalized reference local's at its pattern, in writeback
             // (`unaligned-memory-native/wide-reference`: `r[index()]` for
-            // `let r = read_unaligned(..)`; `student.tests/pa28/l169/w1`),
-            // as is a borrowed local's (`let r = &a; r.0` after another
-            // borrow, `student.tests/pa28/audit170/o/o11`).
+            // `let r = read_unaligned(..)`), as is a borrowed local's
+            // (`let r = &a; r.0` after another borrow).
             let shallow = self.inf.shallow(base);
             if !self.sem.let_shapes.contains_key(&shallow)
                 && !self.sem.let_borrows.contains_key(&shallow)
@@ -1712,7 +1708,7 @@ pub(super) fn tuple_index(text: &str) -> Option<u32> {
 /// 'b> where &'b u8: A<'a> { v: <&'b u8 as A<'a>>::Out }` keeps the field
 /// rigid, each access proving it ([`Body::closed_field`]); without one the
 /// reference normalizes the field at its declaration and a body proves
-/// nothing there (PA20 eleventh audit, `review121/closed_*`).
+/// nothing there.
 fn kept_by_where(
     types: &ty::Types,
     preds: &[super::traits::TraitPred],

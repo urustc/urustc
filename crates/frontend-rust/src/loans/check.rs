@@ -30,8 +30,8 @@ impl Body<'_> {
         let Rvalue::Borrow(place) = value.rvalue else {
             return;
         };
-        // A `&raw mut` address too (PA22; of a `*const` pointer's own
-        // referent PA9 rejects it).
+        // A `&raw mut` address too (of a `*const` pointer's own
+        // referent type checking rejects it).
         if !matches!(
             self.typed.types.kind(value.ty),
             TyKind::Reference { mutable: true, .. } | TyKind::Pointer { mutable: true, .. }
@@ -66,7 +66,7 @@ impl Body<'_> {
                             return true;
                         }
                         // A raw pointer's referent is not the pointer's
-                        // storage (PA26 `index-mut/raw-method-shared`).
+                        // storage (`index-mut/raw-method-shared`).
                         if self.raw_pointer_place(proj.base) {
                             return false;
                         }
@@ -74,8 +74,8 @@ impl Body<'_> {
                     place = proj.base;
                 }
                 // A `static mut` is mutable storage (rustc's E0596 names
-                // an immutable static only; PA26 audit: `&raw mut S`,
-                // `&mut S` under `allow(static_mut_refs)`).
+                // an immutable static only; `&raw mut S`, `&mut S` under
+                // `allow(static_mut_refs)`).
                 Place::Static(def) => return !self.typed.is_static_mut(def),
                 Place::Local(_) | Place::Temporary(_) => return false,
             }
@@ -96,7 +96,7 @@ impl Body<'_> {
                     Rvalue::Borrow(place) => {
                         let l = self.loan_of[v as usize];
                         // A raw address accesses its place as the borrow
-                        // of its mutability would, keeping no loan (PA22).
+                        // of its mutability would, keeping no loan.
                         let mutable = matches!(
                             self.typed.types.kind(value.ty),
                             TyKind::Reference { mutable: true, .. }
@@ -147,16 +147,16 @@ impl Body<'_> {
                 accesses.push((Target::Place(place), Access::Write, Depth::Shallow))
             }
             // A guard view borrows its place shared (rustc's `ref_for_guard`
-            // binding: PA16 `loans/guard-field-reject`, `(a, 2) if ..` while
-            // `m = &mut x.0` is live); the view keeps no loan, PA14 protects
-            // its place until the guard's success.
+            // binding: `loans/guard-field-reject`, `(a, 2) if ..` while `m =
+            // &mut x.0` is live); the view keeps no loan, the ownership
+            // check protects its place until the guard's success.
             StmtKind::BindView(i) => {
                 let place = self.b.view_binds[i as usize].place;
                 accesses.push((Target::Place(place), Access::Read, Depth::Deep))
             }
             // A storage start conflicts with no loan (its local's earlier
             // loans ended with its storage), but the reference interns the
-            // local while any loan is live (PA16: `let r = &y; let z; ..`
+            // local while any loan is live (`let r = &y; let z; ..`
             // numbers `z` before the places formed until its store), but
             // for a join's own local.
             StmtKind::Live(l) => {

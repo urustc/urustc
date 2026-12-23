@@ -1,5 +1,5 @@
-//! Declared predicates (PA19): the trait predicates an item writes must
-//! be well-formed where it declares them.
+//! Declared predicates: the trait predicates an item writes must be
+//! well-formed where it declares them.
 //!
 //! Per item, in definition order:
 //! - two predicates of one trait whose arguments agree up to regions
@@ -96,8 +96,8 @@ impl Cx<'_> {
                     Ok(Some(Builtin::Sized)) => SIZED_BOUND,
                     _ => match self.user_trait_of(file, bound) {
                         // A source core's `sized` language item sizes
-                        // `Self` (PA32: `trait CheckedCastFromInt<T>:
-                        // Sized` returns `Option<Self>`).
+                        // `Self` (`trait CheckedCastFromInt<T>: Sized`
+                        // returns `Option<Self>`).
                         Some(u)
                             if self.k.no_core
                                 && matches!(
@@ -120,9 +120,8 @@ impl Cx<'_> {
     /// The built-in bits a bound of user trait `def` gives its subject:
     /// its built-in supertraits ([`Self::builtin_supers`]) and, in a
     /// source core, the `copy`/`clone` language traits it is or reaches
-    /// through its supertraits (PA31: `T: Copy`, `trait Tr: Copy`, `type
-    /// I: Copy` copy, `student.tests/pa31/loop176/consttrait.py` `cp*`,
-    /// `assoc.py` `e14`-`e22`).
+    /// through its supertraits (`T: Copy`, `trait Tr: Copy`, `type I:
+    /// Copy` copy `cp*`, `assoc.py` `e14`-`e22`).
     pub(super) fn builtin_implied(&self, def: u32) -> u8 {
         let supers = self.builtin_supers(def);
         // An imported core's are its roles: a client's parameters ask
@@ -245,8 +244,8 @@ impl Cx<'_> {
             return found.clone();
         }
         // An imported trait's are its recorded supertrait predicates'
-        // (PA29 `written-associated-result`: `T::Item` of `T: base::Fused`
-        // for `trait Fused: Read`).
+        // (`written-associated-result`: `T::Item` of `T: base::Fused` for
+        // `trait Fused: Read`).
         let traits = &self.out.traits;
         let recorded = traits.supers.get(&def).copied();
         let found: std::rc::Rc<[u32]> = match (recorded, self.k.imported.contains(def)) {
@@ -317,7 +316,7 @@ impl Cx<'_> {
         // `(bound path, subject: a parameter term or a where subject)`.
         let mut defaulted: Vec<(NodeId, NodeId, Option<TyId>)> = Vec::new();
         // The `written` ranges of quantified clauses, with their binders
-        // (PA21: `for<'q> <T as A<'q>>::O: 'q` needs `for<'q> T: A<'q>`).
+        // (`for<'q> <T as A<'q>>::O: 'q` needs `for<'q> T: A<'q>`).
         let mut quantified: Vec<(usize, usize, crate::syntax::ListId)> = Vec::new();
         let mut at_subject: Vec<(NodeId, NodeId)> = Vec::new();
         for &raw in ast.list(item.where_clause) {
@@ -371,8 +370,8 @@ impl Cx<'_> {
             }
         }
         defaulted.retain(|&(b, ..)| self.defaults_project(file, b));
-        // A constraint's family application is a written projection
-        // (PA21), checked first.
+        // A constraint's family application is a written projection,
+        // checked first.
         if decl_of.is_none() {
             self.family_constraints_hold(owner, file, &item)?;
         }
@@ -405,7 +404,7 @@ impl Cx<'_> {
         // Lifetime requirements are not this check's, but for the
         // families a bound's arguments, a constraint's value or an
         // associated type's bound applies: their outlives clauses, at the
-        // projection (rustc's well-formedness of the clause; PA21
+        // projection (rustc's well-formedness of the clause;
         // `required/forward-declared` with `type X<'a> where Self:
         // 'static`).
         let needs = self.proofs.needs.take();
@@ -652,8 +651,8 @@ impl Cx<'_> {
     /// `env`, their lifetimes `lifetimes`; those in a `quantified` range
     /// are lowered under its clause's binder. The types a projection
     /// applies its trait to are well formed too: `<&'b L as R>::Item`
-    /// needs `L: 'b`, but for a lifetime its clause's binder binds (PA21
-    /// `projection-formation`).
+    /// needs `L: 'b`, but for a lifetime its clause's binder binds
+    /// (`projection-formation`).
     fn where_projections_hold(
         &mut self,
         (owner, file): (u32, u32),
@@ -736,7 +735,7 @@ impl Cx<'_> {
 
     /// [`Self::bound_roots`] of `bound`, a range of `quantified` when it
     /// declares a binder of its own (`F: for<'a> Consume<Mut<'a, T>>`,
-    /// PA21 `projected-views/extra-bound`).
+    /// `projected-views/extra-bound`).
     fn quantified_roots(
         &self,
         file: u32,
@@ -793,8 +792,8 @@ impl Cx<'_> {
     }
 
     /// The paths in the type syntax at `node` whose alias target or
-    /// omitted arguments' defaults write projections (PA21
-    /// `projected-views`: `Consume<Mut<'b, T>>` for `type Mut<'a, T> =
+    /// omitted arguments' defaults write projections
+    /// (`projected-views`: `Consume<Mut<'b, T>>` for `type Mut<'a, T> =
     /// Row<View<&'a mut T>>`), each reported at `site`.
     fn applied_roots(&self, file: u32, node: NodeId, site: NodeId, out: &mut Vec<(NodeId, Site)>) {
         let ast = &self.k.files[file as usize].ast;
@@ -987,7 +986,7 @@ impl Cx<'_> {
     /// Checks owner `owner`'s declared predicates and, for a trait impl,
     /// its trait's requirements.
     pub(super) fn check_owner_preds(&mut self, owner: u32) -> TResult<()> {
-        // A stated library trait's (PA26 `IndexMut: Index`) hold.
+        // A stated library trait's (`IndexMut: Index`) hold.
         if self.k.defs[owner as usize].file == crate::names::NONE {
             return Ok(());
         }
@@ -1251,8 +1250,8 @@ impl Cx<'_> {
     /// `owner` bounds by a sizing bound are (`where Self: Sized` or `where
     /// Self: Copy` on a trait method makes `(Self,)` sized).
     pub(super) fn sized_in(&mut self, owner: u32, ty: TyId) -> bool {
-        // A sized bit counts when the completed storage tail agrees (PA22:
-        // `S<u8>` whose projected tail is `[u8]`).
+        // A sized bit counts when the completed storage tail agrees
+        // (`S<u8>` whose projected tail is `[u8]`).
         if self.out.types.is_sized(ty) {
             return self.tail_sized_here(ty);
         }
@@ -1645,8 +1644,8 @@ impl Cx<'_> {
             // is a requirement (rustc's syntactic super predicates).
             outlives.retain(|p| !matches!(p.subject, Subject::Type(t) if Some(t) == self_term));
             // It implies a quantified clause on its own projection too
-            // (`where for<'a> Self::Out: 'a`, PA21), which only that
-            // clause could prove.
+            // (`where for<'a> Self::Out: 'a`), which only that clause
+            // could prove.
             let types = &self.out.types;
             outlives.retain(|p| {
                 !(super::quantified::is_local(p.bound)
@@ -1666,7 +1665,7 @@ impl Cx<'_> {
             }
             // rustc's well-formedness skips what a quantified bound's own
             // binder binds (`for<'a> C: Tr<&'a T>`, `C: Fn(&T)`: no `T:
-            // 'a`, PA32).
+            // 'a`).
             let local = super::declregions::local_node;
             pairs.extend(
                 wf.into_iter()
@@ -1708,7 +1707,7 @@ impl Cx<'_> {
     /// Whether `ty` has the built-in bounds `flags` ([`COPY`], [`CLONE`],
     /// [`SIZED_BOUND`], the comparison traits), regions aside.
     fn meets_builtin(&mut self, ty: TyId, flags: u8) -> bool {
-        // A requirement on a projection is its definition's (PA20).
+        // A requirement on a projection is its definition's.
         let ty = self.normalize_in(ty, None);
         if flags & SIZED_BOUND != 0 && !(self.out.types.is_sized(ty) && self.tail_sized_here(ty)) {
             return false;

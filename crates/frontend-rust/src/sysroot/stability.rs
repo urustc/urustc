@@ -1,4 +1,4 @@
-//! Library API stability across source providers (PA31).
+//! Library API stability across source providers.
 //!
 //! A `staged_api` crate's `#[stable(feature = ..)]`,
 //! `#[unstable(feature = .., implied_by = .., old_name = ..)]` and
@@ -114,7 +114,7 @@ pub fn check(linter: &mut Linter<'_>) -> LResult<()> {
     if requests.iter().any(|name| name == "staged_api") {
         linter.stability = collect(linter)?;
     }
-    // An ordinary crate's requests and wide types are checked too (PA41).
+    // An ordinary crate's requests and wide types are checked too.
     check_requests(linter, &requests)?;
     check_wide_types(linter)?;
     let mut imported = linter.k.imported.graph.crates.iter();
@@ -129,19 +129,19 @@ const WIDE_FLOAT: &str =
 
 /// A crate's `f16` and `f128` types need their feature or the expanding
 /// macro's allowance: the reference reports the first such type path
-/// after the feature requests, before the attribute contracts (PA31
-/// `loop171/wide`; an ordinary crate's since PA41, whose literals remain
-/// the typer's).
+/// after the feature requests, before the attribute contracts (an
+/// ordinary crate's since the edition rules, whose literals remain the
+/// typer's).
 fn check_wide_types(linter: &Linter<'_>) -> LResult<()> {
     use crate::expand::Allowance;
     let k = linter.k;
-    // Each crate of a whole graph requests its own (PA45 audit).
+    // Each crate of a whole graph requests its own.
     let gated = |file: u32, feature: &str| !linter.requests(file, feature);
     if !(0..k.files.len() as u32).any(|f| gated(f, "f16") || gated(f, "f128")) {
         return Ok(());
     }
-    // A suffixed literal first, anywhere in the crate (PA41: `fn f(x: f16)
-    // {} const C: f128 = 1.0_f128;` reports the literal).
+    // A suffixed literal first, anywhere in the crate (`fn f(x: f16) {}
+    // const C: f128 = 1.0_f128;` reports the literal).
     if let Some((file, at)) = first_wide_literal(linter) {
         return Err(LintError::new(file, at, WIDE_FLOAT));
     }
@@ -225,7 +225,7 @@ fn first_wide_literal(linter: &Linter<'_>) -> Option<(u32, u32)> {
 }
 
 /// What each crate's features allow the destructions of its const-checked
-/// bodies (rustc's gates are per crate, PA45 audit).
+/// bodies (rustc's gates are per crate).
 #[derive(Debug, Default)]
 pub struct ConstDrops {
     /// Each crate of the graph, the root first.
@@ -247,7 +247,7 @@ struct CrateDrops {
 impl ConstDrops {
     /// Whether const-checked body `def` of crate `krate` (a `const fn`
     /// when `const_fn`, otherwise an initializer) is checked after drop
-    /// elaboration (`const_precise_live_drops`, PA32; `rustc_const_eval`'s
+    /// elaboration (`const_precise_live_drops`; `rustc_const_eval`'s
     /// `post_drop_elaboration::checking_enabled`): with the crate's
     /// feature, every const-checked body, except that a `staged_api`
     /// crate's `const fn` that is safe to expose on stable (recursively
@@ -398,8 +398,8 @@ pub(super) fn requested(linter: &Linter<'_>) -> LResult<Vec<String>> {
     requested_in(linter, 0)
 }
 
-/// The feature requests of the crate whose root module is `root` (PA33:
-/// a whole-graph guest's own).
+/// The feature requests of the crate whose root module is `root` (a
+/// whole-graph guest's own).
 pub(crate) fn requested_in(linter: &Linter<'_>, root: u32) -> LResult<Vec<String>> {
     let k = linter.k;
     let module = &k.modules[root as usize];
@@ -640,7 +640,7 @@ fn check_requests(linter: &Linter<'_>, requests: &[String]) -> LResult<()> {
 /// Whether the `use` item of `import` is itself unstable, by its own
 /// attribute or, without one, by the nearest enclosing module's: such a
 /// re-export may name an unstable declaration (rustc's
-/// `is_unstable_reexport`; PA46: alloc's `__export`).
+/// `is_unstable_reexport`: alloc's `__export`).
 fn unstable_reexport(linter: &Linter<'_>, import: &crate::names::imports::Import) -> LResult<bool> {
     let k = linter.k;
     if linter.stability.unstable.is_empty() && linter.stability.defined.is_empty() {
@@ -693,7 +693,7 @@ fn check_uses(linter: &Linter<'_>, requests: &[String]) -> LResult<()> {
     let requested: FxMap<&str, ()> = requests.iter().map(|name| (name.as_str(), ())).collect();
     let granted = |policy: &Unstable| policy.granted(&requested);
     // A macro's `#[allow_internal_unstable]` grants its feature to the
-    // syntax its expansion produced (PA32: core's derives).
+    // syntax its expansion produced (core's derives).
     let state = &linter.expanded.state;
     let mut first: Option<(u32, u32, &Unstable)> = None;
     let mut note = |file, offset, policy| {

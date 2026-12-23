@@ -1,5 +1,5 @@
-//! The semantic view's trait impl header predicates (PA20
-//! `proved-results`, `header-demand`).
+//! The semantic view's trait impl header predicates (`proved-results`,
+//! `header-demand`).
 //!
 //! The reference lowers a trait impl's predicates with its header, in
 //! written order (parameter bounds, then where-clauses): each subject,
@@ -167,8 +167,8 @@ impl Cx<'_> {
     }
 
     /// The semantic view interns a header's quantified predicates' types
-    /// canonically with its other predicates', in written order (PA21
-    /// `bound-result`: `where for<'a> T: Lend<'a, Out = U>` interns `<T
+    /// canonically with its other predicates', in written order
+    /// (`bound-result`: `where for<'a> T: Lend<'a, Out = U>` interns `<T
     /// as Lend<'0:0>>::Out` after the impl's self type): binder `own`'s
     /// subject (written, or lowered outside it) and `bounds`. They are
     /// no header assumptions, their nodes not the header's.
@@ -462,9 +462,9 @@ impl Cx<'_> {
     /// `normalized-node` rows, over any other recording of them),
     /// remembering each normal form for its predicate rows. A function
     /// pointer normalizing to itself is retained only at the top of a
-    /// predicate `tops` lists (PA21 `callable-where-function-unused`:
-    /// `(fn(u8) -> <T as C>::Out): Accept` keeps the pointer's row, `(fn(u8)
-    /// -> <T as C>::Out,): Accept` only the tuple's).
+    /// predicate `tops` lists (`callable-where-function-unused`: `(fn(u8) ->
+    /// <T as C>::Out): Accept` keeps the pointer's row, `(fn(u8) -> <T as
+    /// C>::Out,): Accept` only the tuple's).
     fn normalize_header_nodes(
         &mut self,
         owner: u32,

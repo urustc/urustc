@@ -1,4 +1,4 @@
-//! A use's type arguments with fresh regions (PA15): PA9's arguments
+//! A use's type arguments with fresh regions: type checking's arguments
 //! carry the regions of whichever values they were unified with, so a
 //! use reads its own, a bound region beyond the item's depth or any
 //! free one a fresh variable, `'static` kept except among a method
@@ -12,7 +12,7 @@ use crate::types::traits::Lang;
 use crate::types::ty::{self, Region, TyKind};
 
 impl Walk<'_, '_> {
-    /// PA9's type arguments `targs` with fresh regions.
+    /// Type checking's type arguments `targs` with fresh regions.
     pub(super) fn fresh_list(&mut self, targs: ty::List) -> ty::List {
         self.fresh_list_with(NONE, targs, (0, 0), &mut Vec::new())
     }

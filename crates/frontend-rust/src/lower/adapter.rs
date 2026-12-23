@@ -1,4 +1,4 @@
-//! Closure call adapters (PA24): `rg.closure.adapter.K.iB`.
+//! Closure call adapters: `rg.closure.adapter.K.iB`.
 //!
 //! A call through call trait `K` of a closure of another kind, or of
 //! references to a closure, calls an adapter instead of the closure's
@@ -8,12 +8,11 @@
 //! body's do. The closure's receiver is the subject's slot address for an
 //! owned closure (whose environment is destroyed after the call), else the
 //! loaded receiver dereferenced through the subject's references. The
-//! inputs are reloaded from their slots (an object input moved to a
-//! fresh slot), and an object result is written to a fresh slot and
-//! copied out (`receiver-adapters/*`, `generic-receivers/*`,
-//! `callable-results/*`). An indirect `FnOnce` adapter (a source core's
-//! object slot, PA33) takes the object's data address instead and moves
-//! the environment out of it.
+//! inputs are reloaded from their slots (an object input moved to a fresh
+//! slot), and an object result is written to a fresh slot and copied out
+//! (`receiver-adapters/*`, `generic-receivers/*`, `callable-results/*`).
+//! An indirect `FnOnce` adapter (a source core's object slot) takes the
+//! object's data address instead and moves the environment out of it.
 //!
 //! In a whole graph the objects an adapter is passed are its own
 //! ([`super::direct`]), so it passes them on as they are, and the body
@@ -49,8 +48,7 @@ impl super::Lower<'_> {
         };
         let result_ty = result;
         let result = self.repr(result_ty).ok_or_else(unsupported)?;
-        // An indirect adapter's subject is the object's data address
-        // (PA33).
+        // An indirect adapter's subject is the object's data address.
         let receiver_ty = match adapter.trait_kind {
             2 if !adapter.indirect => adapter.subject,
             _ => crate::names::NONE,
@@ -199,7 +197,7 @@ impl super::Lower<'_> {
         let call = self.call_site(Operand::Sym(adapter.closure), passed, u32::MAX, false);
         let ret = if out { None } else { result.abi() };
         // Under `--panic=unwind` an environment the adapter destroys after
-        // the call is destroyed when the body unwinds too (PA40: rustc's
+        // the call is destroyed when the body unwinds too (rustc's
         // `FnOnce` shim of an `Fn` closure drops `self` in cleanup).
         let destroys = (owned && slots[0] != NONE || adapter.indirect) && adapter.drop != NONE;
         let pad = (self.unwind && destroys).then(|| self.adapter_region());
@@ -260,7 +258,7 @@ impl super::Lower<'_> {
     }
 
     /// The closure's receiver from an indirect adapter's data address in
-    /// `slot` (PA33): the address for a borrowed environment, else the
+    /// `slot`: the address for a borrowed environment, else the
     /// environment the body takes by value moved out of it (an object's
     /// by its address, which the body copies), none when zero-sized.
     fn indirect_env(&mut self, receiver: TyId, slot: u32) -> LResult<Option<Operand>> {

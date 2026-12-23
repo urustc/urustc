@@ -1,9 +1,10 @@
-//! Types and inference (PA9).
+//! Types and inference.
 //!
-//! The phase consumes PA8's expanded, resolved crate and publishes
+//! The phase consumes expansion's expanded, resolved crate and publishes
 //! canonical types and body facts. It parses nothing: declarations are
 //! found through their resolved definitions and syntax nodes, literals are
-//! PA2's decoded values, and names are PA6 references.
+//! literal decoding's decoded values, and names are name resolution
+//! references.
 //!
 //! 1. Signatures, in definition order: function signatures and items,
 //!    alias targets (on first use, with cycle detection), constant and
@@ -323,12 +324,12 @@ impl TypeError {
 pub type TResult<V> = Result<V, TypeError>;
 
 /// The quiet `f32` NaN's bits, spelled as a literal (the pinned
-/// backend's `-O1` miscompiles `f32::NAN.to_bits()`; PA37).
+/// backend's `-O1` miscompiles `f32::NAN.to_bits()`).
 pub const F32_QUIET_NAN: u32 = 0x7fc0_0000;
 pub const INCOMPATIBLE: &str = "incompatible types";
 pub const SHARED_TO_MUTABLE: &str = "cannot coerce a shared reference to a mutable reference";
 pub const ANNOTATIONS_NEEDED: &str = "type annotations needed";
-pub const UNSUPPORTED: &str = "construct is outside the PA9 type profile";
+pub const UNSUPPORTED: &str = "construct is outside the type profile";
 
 /// A materialized scalar literal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -370,26 +371,26 @@ pub enum CastKind {
     /// An eligible field-less enum's discriminant.
     EnumToInteger,
     /// A reference, raw pointer or function as a raw pointer with the
-    /// same metadata: the same address, or the same wide pointer
-    /// (PA22's pointer casts).
+    /// same metadata: the same address, or the same wide pointer (the
+    /// pointer casts).
     PointerToPointer,
-    /// A reference as a reference: the operand's coercion, which PA9
-    /// selected and recorded as the operand's adjustments (PA22's
+    /// A reference as a reference: the operand's coercion, which type
+    /// checking selected and recorded as the operand's adjustments (the
     /// reference unsizing casts).
     Coercion,
-    /// A wide raw pointer as a thin one: its address (PA22).
+    /// A wide raw pointer as a thin one: its address.
     PointerToThin,
-    /// A thin raw pointer or function as an integer (PA22).
+    /// A thin raw pointer or function as an integer.
     PointerToInteger,
-    /// An integer as a thin raw pointer (PA22).
+    /// An integer as a thin raw pointer.
     IntegerToPointer,
     /// A struct value as another application of the struct whose changed
-    /// argument unsizes ([`AdjustKind::Unsize`], PA32): rebuilt field by
+    /// argument unsizes ([`AdjustKind::Unsize`]): rebuilt field by
     /// field, the changed pointer's metadata added.
     Unsize,
     /// A `bool` as `bool` or a `char` as `char`: rustc's trivial coercion
-    /// cast, the operand's own value (PA11 `casts/bool-char-identity`;
-    /// the reference prints `Identity`, and an integer or float keeps its
+    /// cast, the operand's own value (`casts/bool-char-identity`; the
+    /// reference prints `Identity`, and an integer or float keeps its
     /// numeric kind); or an array as its own type, its operand's coercion.
     Identity,
 }
@@ -426,12 +427,12 @@ pub enum AdjustKind {
     /// pending region obligations.
     Equality,
     /// A reference as a raw pointer to its referent, or a mutable raw
-    /// pointer as a const one: the same address (PA22's safe pointer
+    /// pointer as a const one: the same address (the safe pointer
     /// coercions).
     RawPointer,
     /// A struct value as another application of the struct whose one
-    /// changed argument unsizes: rebuilt field by field (PA32,
-    /// [`coerceunsized`]).
+    /// changed argument unsizes: rebuilt field by field
+    /// ([`coerceunsized`]).
     Unsize,
 }
 
@@ -501,14 +502,14 @@ pub enum Fact {
     /// The variant a struct expression constructs.
     Aggregate(u32),
     /// The references a field or index expression dereferences
-    /// automatically before selecting (PA13).
+    /// automatically before selecting.
     AutoDeref(u32),
     /// A tuple expression whose expectation was an unresolved variable
     /// before the pending goals progressed, or an array expression whose
     /// expectation they left open: the aggregate meets its target as a
-    /// whole (PA15, `impl-lifetimes/tuple-rhs`), each element taking only
-    /// the reborrow PA9 recorded for it (rustc's `check_expr_tuple` and
-    /// `check_expr_array` without element expectations coerce none).
+    /// whole (`impl-lifetimes/tuple-rhs`), each element taking only the
+    /// reborrow type checking recorded for it (rustc's `check_expr_tuple`
+    /// and `check_expr_array` without element expectations coerce none).
     Uncoerced,
     /// An argument whose expected input was a shared reference to a type
     /// still open when it coerced (`W(V(&n))` for `W<A>(V<&A>)`): it
@@ -517,35 +518,36 @@ pub enum Fact {
     /// A zero-length repeat whose element type was still open (an
     /// unresolved numeric variable: `[&x; 0]` for `let x = 0`) when it was
     /// typed: the reference interns the repeat's type again once known,
-    /// with one more fresh copy of the element's regions (PA15
-    /// [`crate::regions`]' `repeat`; PA16 `loans/storage-ends-...-010`).
+    /// with one more fresh copy of the element's regions
+    /// ([`crate::regions`]' `repeat`; `loans/storage-ends-...-010`).
     OpenElement,
     /// A tuple element typed without an expected type: it generalizes
-    /// where it meets the tuple, its references by PA9's `equality`
-    /// adjustment, an aggregate's region arguments by PA15's.
+    /// where it meets the tuple, its references by type checking's
+    /// `equality` adjustment, an aggregate's region arguments by the
+    /// region check's.
     FreeElement,
     /// A value path whose type arguments named regions when it was formed,
     /// before inference: written (`W::<&'static str>::new`), an alias's
-    /// (`P::S` for `type P = O<&'static str>`) or `Self`'s. PA15 keeps their
-    /// `'static` ones ([`infers_path_args`]).
+    /// (`P::S` for `type P = O<&'static str>`) or `Self`'s. The region check
+    /// keeps their `'static` ones ([`infers_path_args`]).
     WrittenArgs(u32),
     /// A method call's selected callee (a function item) and receiver
     /// adjustment: dereferences, then no borrow (0), a shared (1) or
-    /// mutable (2) borrow, and an array-to-slice unsizing (PA19).
+    /// mutable (2) borrow, and an array-to-slice unsizing.
     Method {
         callee: TyId,
         derefs: u8,
         borrow: u8,
         unsize: bool,
     },
-    /// The `from_residual` call of a `?` operator's `Break` path (PA32,
-    /// [`tryop`]): its callee (a function item) and signature; the `?`
+    /// The `from_residual` call of a `?` operator's `Break` path
+    /// ([`tryop`]): its callee (a function item) and signature; the `?`
     /// node's `Method` and `Call` facts are its `branch` call.
     Residual {
         callee: TyId,
         signature: TyId,
     },
-    /// The `Future::poll` call of an `.await` (PA43, [`generated`]): its
+    /// The `Future::poll` call of an `.await` ([`generated`]): its
     /// callee (a function item) and signature; the node's `Method` and
     /// `Call` facts are its `into_future` call.
     Poll {
@@ -553,25 +555,25 @@ pub enum Fact {
         signature: TyId,
     },
     /// A call of a value whose type parameter a callable bound of the
-    /// body's function makes callable (PA24's `Fn` family): the callee
-    /// expression, dereferenced `derefs` times (a reference callee is
-    /// dereferenced once, rustc's skipped first autoderef step), is
-    /// borrowed shared (`Fn`, 1) or mutably (`FnMut`, 2), or moved
-    /// (`FnOnce`, 0) as the call's callee value of type `receiver`, and
-    /// the call's signature is the bound's.
+    /// body's function makes callable (closure typing's `Fn` family):
+    /// the callee expression, dereferenced `derefs` times (a reference
+    /// callee is dereferenced once, rustc's skipped first autoderef
+    /// step), is borrowed shared (`Fn`, 1) or mutably (`FnMut`, 2), or
+    /// moved (`FnOnce`, 0) as the call's callee value of type
+    /// `receiver`, and the call's signature is the bound's.
     Callable {
         borrow: u8,
         derefs: u8,
         receiver: TyId,
     },
-    /// The async callable member (PA44, [`asyncclosure`]) a
-    /// [`Fact::Callable`] call is of: its item and signature, whose second
-    /// input is the tuple of the call's arguments.
+    /// The async callable member ([`asyncclosure`]) a [`Fact::Callable`]
+    /// call is of: its item and signature, whose second input is the tuple
+    /// of the call's arguments.
     AsyncCall {
         callee: TyId,
         signature: TyId,
     },
-    /// A step of a `builtin # offset_of` path (PA32, [`offsetof`]): the
+    /// A step of a `builtin # offset_of` path ([`offsetof`]): the
     /// `offset_of` language intrinsic's instance over the step's
     /// container (a function item) and the field's variant and ordinal
     /// there; a node's steps, in path order, are summed.
@@ -580,30 +582,31 @@ pub enum Fact {
         variant: u32,
         field: u32,
     },
-    /// An overloaded autoderef step of a method call's receiver (PA32,
-    /// [`derefsource`]): `Deref::deref(&place)` (`DerefMut::deref_mut(&mut
-    /// place)`) of the place `derefs` more references below the receiver
-    /// or the previous step's referent, its callee (a function item) and
-    /// signature. A call's steps are in order; its `Method` fact's
-    /// dereferences start at the last step's referent.
+    /// An overloaded autoderef step of a method call's receiver
+    /// ([`derefsource`]): `Deref::deref(&place)`
+    /// (`DerefMut::deref_mut(&mut place)`) of the place `derefs` more
+    /// references below the receiver or the previous step's referent, its
+    /// callee (a function item) and signature. A call's steps are in
+    /// order; its `Method` fact's dereferences start at the last step's
+    /// referent.
     DerefStep {
         callee: TyId,
         signature: TyId,
         derefs: u8,
     },
-    /// An overloaded autoderef step of a reference coercion (PA32,
-    /// [`derefsource`]; rustc's `coerce_borrowed_pointer`): the `deref`
-    /// (`deref_mut`) call of the place `derefs` dereferences of the
-    /// source reference or the previous step's result reach. A node's
-    /// steps are in order; its `Reborrow` fact's dereferences start at the
-    /// last step's result.
+    /// An overloaded autoderef step of a reference coercion
+    /// ([`derefsource`]; rustc's `coerce_borrowed_pointer`): the `deref`
+    /// (`deref_mut`) call of the place `derefs` dereferences of the source
+    /// reference or the previous step's result reach. A node's steps are
+    /// in order; its `Reborrow` fact's dereferences start at the last
+    /// step's result.
     CoerceStep {
         callee: TyId,
         signature: TyId,
         derefs: u8,
     },
-    /// An inline assembly block (PA32, [`asm`]): its [`Typed::asms`]
-    /// record and the signature its inputs and outputs form (`unsafe
+    /// An inline assembly block ([`asm`]): its [`Typed::asms`] record
+    /// and the signature its inputs and outputs form (`unsafe
     /// fn(inputs) -> (outputs)`), which body IR calls.
     Asm {
         signature: TyId,
@@ -645,8 +648,8 @@ impl Fact {
     }
 }
 
-/// The lifetime parameters and outlives predicates of a generic item
-/// (PA15): ranges of [`Typed::lifetimes`] and [`Typed::predicates`].
+/// The lifetime parameters and outlives predicates of a generic item:
+/// ranges of [`Typed::lifetimes`] and [`Typed::predicates`].
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Generics {
     pub lifetimes: (u32, u32),
@@ -654,8 +657,7 @@ pub struct Generics {
     /// An aggregate's parameter variances: a range of
     /// [`Typed::variances`].
     pub variances: (u32, u32),
-    /// The type and const parameters: a range of [`Typed::params`]
-    /// (PA18).
+    /// The type and const parameters: a range of [`Typed::params`].
     pub params: (u32, u32),
 }
 
@@ -693,7 +695,7 @@ pub struct FnRecord {
     pub def: u32,
     pub source: (u32, u32),
     pub signature: TyId,
-    /// The signature the body sees: `signature` normalized (PA20), what
+    /// The signature the body sees: `signature` normalized, what
     /// lowering and region checking type its parameters with.
     pub body_signature: TyId,
     pub body: (u32, u32),
@@ -722,8 +724,7 @@ pub struct InitRecord {
     pub kind: InitKind,
     pub def: u32,
     pub ty: TyId,
-    /// `ty` normalized (PA20): the type the item's storage and value
-    /// have.
+    /// `ty` normalized: the type the item's storage and value have.
     pub storage: TyId,
     pub source: (u32, u32),
     pub value: (u32, u32),
@@ -752,7 +753,7 @@ pub enum RegionRecord {
         right: u32,
     },
     /// A type that must outlive a region (an item use's outlives
-    /// predicate, PA19).
+    /// predicate).
     TypeOutlives {
         body: (u32, u32),
         source: (u32, u32),
@@ -760,7 +761,7 @@ pub enum RegionRecord {
         shorter: u32,
     },
     /// A region that must outlive another (a selected impl's lifetime
-    /// outlives predicate, PA19).
+    /// outlives predicate).
     RegionOutlives {
         body: (u32, u32),
         source: (u32, u32),
@@ -810,50 +811,50 @@ impl Typed {
 /// The typed facts of a crate.
 pub struct Typed {
     pub types: Types,
-    /// The crate's inline assembly blocks (PA32, [`Fact::Asm`]), and
-    /// each block's record by node key.
+    /// The crate's inline assembly blocks ([`Fact::Asm`]), and each
+    /// block's record by node key.
     pub asms: Vec<asm::AsmRecord>,
     pub asm_of: FxMap<u64, u32>,
-    /// The crate's closures (PA24).
+    /// The crate's closures.
     pub closures: closure::Closures,
-    /// The published library operator traits (PA26), by trait
-    /// definition: the primitives' implementations are rules
+    /// The published library operator traits, by trait definition: the
+    /// primitives' implementations are rules
     /// ([`libtraits::primitive_op_output`]).
     pub library_traits: FxMap<u32, crate::names::library::LibTrait>,
-    /// The library iteration impls' methods (PA26): the blanket
+    /// The library iteration impls' methods: the blanket
     /// `IntoIterator::into_iter` and `&mut I`'s `Iterator::next`, or
     /// [`NONE`].
     pub iter_methods: [u32; 2],
     /// The `Self` definition of the first stated `impl Iterator for
-    /// Range<int>` (PA26; `Self`, `Item`, `next` each, in
+    /// Range<int>` (`Self`, `Item`, `next` each, in
     /// [`crate::names::library::RANGE_INTS`] order), or [`NONE`].
     pub range_impls: u32,
-    /// The slice iterator impls' methods (PA26, in
+    /// The slice iterator impls' methods (in
     /// [`crate::names::library::Library::slice_impls`] order:
     /// `into_iter` for `&[T]` and `&[T; N]`, `Iter::next`, `iter`, then
     /// `IterMut`'s four), or [`NONE`].
     pub slice_methods: [u32; 8],
     /// `impl<'a, T> Clone for slice::Iter<'a, T>`'s `clone`, then
     /// `Clone::clone` itself, whose instance for a `Copy` type is a
-    /// library procedure (PA26), each [`NONE`] until typed.
+    /// library procedure, each [`NONE`] until typed.
     pub clone_methods: [u32; 2],
     /// The type ids layout's erased aggregate instances took, which the
-    /// semantic view does not print (PA19).
+    /// semantic view does not print.
     pub layout_only: std::ops::Range<u32>,
     /// The types the semantic view's typing first interned for itself: a
     /// method pick's probe steps and adjusted receiver (`&'static S`) and
     /// a call's expectation under the universal aliases. A generic
-    /// instance's typing does not repeat them (PA26,
-    /// [`crate::lower::canonical`]).
+    /// instance's typing does not repeat them
+    /// ([`crate::lower::canonical`]).
     pub view_only: Vec<std::ops::Range<u32>>,
     /// Where the semantic view prints the lazily stated slice `len`.
     pub library_types: library::LibraryTypes,
     /// The semantic view's environment-form types of quantified
     /// predicates that name their own lifetimes, each with the canonical
-    /// type it prints as ([`quantified`], PA21).
+    /// type it prints as ([`quantified`]).
     pub quantified_alias: FxMap<TyId, TyId>,
-    /// Per object principal trait, its supertrait closure (PA23,
-    /// [`Cx::object_closure`]).
+    /// Per object principal trait, its supertrait closure
+    /// ([`Cx::object_closure`]).
     pub object_closures: FxMap<u32, std::rc::Rc<objcoerce::ObjectClosure>>,
     /// Per object type (and environment form), its published bounds
     /// ([`Typed::object_refs_in`]), valid for the type table's rollback
@@ -861,9 +862,9 @@ pub struct Typed {
     /// principal's closure again.
     pub object_refs: (ObjectRefs, u32),
     /// The trait methods an object's vtable omits: those `where Self:
-    /// Sized` opts out of dispatch (PA23 lowering).
+    /// Sized` opts out of dispatch (lowering).
     pub object_optouts: FxMap<u32, ()>,
-    /// A source core's traits' dyn compatibility verdicts (PA31, for its
+    /// A source core's traits' dyn compatibility verdicts (for its
     /// metadata): the violating item and the violation's code, or `None`.
     pub dyn_verdicts: FxMap<u32, Option<(u32, u8)>>,
     /// The semantic view's canonical quantified predicates by source: the
@@ -877,17 +878,17 @@ pub struct Typed {
     pub super_instances: Vec<(u32, TyId, semantic::Bound)>,
     /// The semantic view's hidden quantified predicates `(owner, listed
     /// before, predicate)`: unlisted, each still numbers its quantifier
-    /// in elaboration order (PA21 `result-header-result`).
+    /// in elaboration order (`result-header-result`).
     pub hidden_quantified: Vec<(u32, u32, semantic::Pred)>,
     /// The semantic views' table extent before their impl method
-    /// contracts ([`Typed::release_contracts`]; PA21).
+    /// contracts ([`Typed::release_contracts`]).
     contract_mark: Option<ty::Mark>,
     /// `(definition, type)` for every typed definition.
     pub def_types: Vec<(u32, TyId)>,
     /// Each definition's type: [`NONE`] until elaborated, [`ALIAS_OPEN`]
     /// while an alias target is being elaborated.
     pub def_ty: Vec<TyId>,
-    /// The imported declarations' decoding state (PA29).
+    /// The imported declarations' decoding state.
     pub(crate) decoding: Box<imported::Decoding>,
     /// The crate being typed and its views, for the importing contexts
     /// ([`Typed::with_host`]); none for a placeholder.
@@ -898,81 +899,81 @@ pub struct Typed {
     /// [`Typed::adts`]: lent ([`Cx::with_records`]) or released
     /// ([`witness::release`]).
     lent: bool,
-    /// Trait objects awaiting their dyn compatibility check (PA23).
+    /// Trait objects awaiting their dyn compatibility check.
     pub(crate) objects: object::Objects,
-    /// The inherent impls whose members value paths name (PA18).
+    /// The inherent impls whose members value paths name.
     pub inherent: inherent::InherentImpls,
-    /// Each type or const parameter definition's term (PA18).
+    /// Each type or const parameter definition's term.
     pub param_terms: FxMap<u32, TyId>,
     /// Each imported function's decoded body template, by definition:
-    /// its index in [`Typed::imported_templates`] (PA29, the constant
+    /// its index in [`Typed::imported_templates`] (the constant
     /// machine's imported `const fn` calls, [`consttemplate`]).
     pub template_of: FxMap<u32, u32>,
     /// The normal forms of closed signatures that write projections
     /// ([`Typed::settle_signatures`]).
     settled_signatures: FxMap<TyId, TyId>,
-    /// The `--emit-types` view's `Self` rows (PA41, [`itemview`]).
+    /// The `--emit-types` view's `Self` rows ([`itemview`]).
     pub self_rows: Vec<(u32, TyId)>,
     /// The `--emit-types` view's destructor rows ([`itemview`]).
     pub destructor_rows: Vec<itemview::DestructorRow>,
     pub functions: Vec<FnRecord>,
     pub initializers: Vec<InitRecord>,
-    /// The anonymous constants typed as bodies of their own (PA18 const
+    /// The anonymous constants typed as bodies of their own (const
     /// arguments, array lengths and repeat counts), `(file, node, type)`
-    /// in typing order; PA16 checks them ([`Typed::anon_bodies`]).
+    /// in typing order; the loan check checks them
+    /// ([`Typed::anon_bodies`]).
     pub anon_typed: Vec<(u32, u32, TyId)>,
     /// The type table's length as each such body's typing ended, by
     /// `(file, node)`: its constant uses' argument lists precede the
-    /// types interned later (PA25 [`crate::constants::argids`]).
+    /// types interned later ([`crate::constants::argids`]).
     pub anon_marks: FxMap<(u32, u32), u32>,
-    /// The imported `static mut` declarations the crate names (PA29) and
-    /// the foreign ones (PA30), sorted: mutable statics without a local
+    /// The imported `static mut` declarations the crate names and the
+    /// foreign ones, sorted: mutable statics without a local
     /// initializer.
     pub imported_mut_statics: Vec<u32>,
-    /// The body templates of the source-core functions the crate calls
-    /// (PA31), which instance discovery instantiates.
+    /// The body templates of the source-core functions the crate calls,
+    /// which instance discovery instantiates.
     pub imported_templates: Vec<crate::bodies::Template>,
-    /// The crate's `#[rustc_promotable]` `const fn`s (PA31); an imported
-    /// one's flag is its metadata's ([`Typed::is_promotable`]).
+    /// The crate's `#[rustc_promotable]` `const fn`s; an imported one's
+    /// flag is its metadata's ([`Typed::is_promotable`]).
     pub promotable: FxMap<u32, ()>,
     /// Per free or inherent constant, whether its value is qualified
-    /// `NeedsDrop` (PA17, rustc's `mir_const_qualif`: [`constdrop`]); a
-    /// use of another constant has its type's need.
+    /// `NeedsDrop` (rustc's `mir_const_qualif`: [`constdrop`]); a use
+    /// of another constant has its type's need.
     pub const_drops: FxMap<u32, bool>,
-    /// The crate's caller tracking (PA31).
+    /// The crate's caller tracking.
     pub callers: Callers,
-    /// Each sourced function's target features (PA42,
-    /// [`targetfeatures`]), which metadata publishes.
+    /// Each sourced function's target features ([`targetfeatures`]),
+    /// which metadata publishes.
     pub fn_features: FxMap<u32, crate::isa::features::FnFeatures>,
     /// Each crate's feature requests, the root's first ([`unstable`]).
     pub requests: features::Requests,
-    /// The naked functions (`#[unsafe(naked)]`, PA42): a body of one
+    /// The naked functions (`#[unsafe(naked)]`): a body of one
     /// `naked_asm!` block, lowered as an assembly function.
     pub naked: FxMap<u32, ()>,
-    /// The bodies' unsafety diagnostics, which the body lints report
-    /// (PA27).
+    /// The bodies' unsafety diagnostics, which the body lints report.
     pub unsafety: foreign::UnsafeReport,
-    /// A source core's input error after the loan checks (PA32, an
-    /// inexact `BikeshedGuaranteedNoDrop` or the async drop helper's
-    /// sized parameter).
+    /// A source core's input error after the loan checks (an inexact
+    /// `BikeshedGuaranteedNoDrop` or the async drop helper's sized
+    /// parameter).
     pub late_input: Option<&'static str>,
-    /// Core's `#[lang = "drop_glue"]` function, the crate's or its
-    /// source core's (PA32: `ptr::drop_in_place` calls it), else
-    /// [`NONE`]: a call destroys its referent ([`crate::mono::Mono::drop_glue`]).
+    /// Core's `#[lang = "drop_glue"]` function, the crate's or its source
+    /// core's (`ptr::drop_in_place` calls it), else [`NONE`]: a call destroys
+    /// its referent ([`crate::mono::Mono::drop_glue`]).
     pub drop_glue: u32,
-    /// The source runtime's panic functions an unwinding session's
-    /// failed checks and cleanup handlers call (PA40), the crate's or its
-    /// source core's, in [`crate::lower::RUNTIME_PANICS`] order; [`NONE`]
-    /// where absent.
+    /// The source runtime's panic functions an unwinding session's failed
+    /// checks and cleanup handlers call, the crate's or its source
+    /// core's, in [`crate::lower::RUNTIME_PANICS`] order; [`NONE`] where
+    /// absent.
     pub runtime_panics: Vec<u32>,
-    /// A source core's identity word in type identities (PA32,
-    /// [`typeid::Scope`]); zero in any other crate.
+    /// A source core's identity word in type identities
+    /// ([`typeid::Scope`]); zero in any other crate.
     pub identity_word: u32,
-    /// The `?` protocol of a crate whose bodies use the operator (PA32,
-    /// [`tryop`]).
+    /// The `?` protocol of a crate whose bodies use the operator
+    /// ([`tryop`]).
     pub try_protocol: Option<tryop::TryProtocol>,
-    /// The declarations the crate's generated bodies use (PA43,
-    /// [`generated`]).
+    /// The declarations the crate's generated bodies use
+    /// ([`generated`]).
     pub suspension: generated::Suspension,
     /// The regions generated bodies give their resumers that uses'
     /// lifetime requirements name ([`generated::VALUE_REGION`]), and
@@ -982,28 +983,28 @@ pub struct Typed {
     /// The callable bounds assumed by the body whose uses' selections are
     /// replayed ([`useneeds`]), which give a parameter's signature.
     pub(crate) use_callables: Vec<callable::Callable>,
-    /// The `async fn`s with a body (PA43, [`asyncfn`]).
+    /// The `async fn`s with a body ([`asyncfn`]).
     pub async_fns: FxMap<u32, asyncfn::AsyncFn>,
-    /// Core's asynchronous destruction (PA44), if declared.
+    /// Core's asynchronous destruction, if declared.
     pub async_drop: Option<asyncfn::AsyncDrop>,
     /// Per typed use of a generic associated constant (its path node's
-    /// key), the constant and its complete arguments (PA20).
+    /// key), the constant and its complete arguments.
     pub const_uses: FxMap<u64, (u32, ty::List)>,
     /// The semantic view's lifetime arguments (raw regions) of an
-    /// associated constant use with lifetimes, by the same key (PA20).
+    /// associated constant use with lifetimes, by the same key.
     pub const_regions: FxMap<u64, ty::List>,
     /// The const arguments whose lifetimes the reference proves in a
-    /// body of their own (PA20): mono numbers them as ordinary bodies.
+    /// body of their own: mono numbers them as ordinary bodies.
     pub lifetime_anons: u32,
     pub regions: Vec<RegionRecord>,
-    /// The semantic view's retained proofs in insertion order (PA21).
+    /// The semantic view's retained proofs in insertion order.
     pub proofs: Vec<proofrows::Proof>,
     /// Per file, the type of each syntax node or [`NONE`].
     pub node_types: Vec<Vec<TyId>>,
     /// Sparse node facts keyed by `node_key(file, node)`.
     pub facts: Vec<(u64, Fact)>,
-    /// PA8's resolved references: `(file, node, namespace)` to the
-    /// definition, for the body phases that follow.
+    /// Expansion's resolved references: `(file, node, namespace)` to
+    /// the definition, for the body phases that follow.
     pub refs: FxMap<u64, u32>,
     /// The struct and enum declarations.
     pub adts: adt::Adts,
@@ -1023,73 +1024,72 @@ pub struct Typed {
     pub variances: Vec<variance::Variance>,
     /// Per aggregate with type or const parameters, their variances in
     /// argument order (a const parameter's bivariant): a range of
-    /// [`Typed::variances`] (PA22: PA15 relates type arguments by them).
+    /// [`Typed::variances`] (relates type arguments by them).
     pub type_variances: FxMap<u32, (u32, u32)>,
     /// The type and const parameters of every item, by item in
-    /// definition order (PA18).
+    /// definition order.
     pub params: Vec<generics::ParamDecl>,
     /// Per parameter, its elaborated default template or [`NONE`].
     pub param_defaults: Vec<TyId>,
     /// The parameter owners and generic aggregate identities the type
     /// records print.
     pub param_names: ty::ParamNames,
-    /// The source traits and trait impls (PA19).
+    /// The source traits and trait impls.
     pub traits: traits::Traits,
-    /// Each impl's callable bounds by its `Self` definition (PA24): its
+    /// Each impl's callable bounds by its `Self` definition: its
     /// selection binds the output parameters they fix.
     pub impl_callables: FxMap<u32, Vec<callable::Callable>>,
-    /// Each function's own callable bounds (PA24): the region phase
-    /// relates a use's callable subject to their signatures.
+    /// Each function's own callable bounds: the region phase relates a
+    /// use's callable subject to their signatures.
     pub fn_callables: FxMap<u32, Vec<callable::Callable>>,
     /// Each inherent impl member whose impl has callable bounds, to that
-    /// impl's `Self` definition (a use of the member proves them, PA21).
+    /// impl's `Self` definition (a use of the member proves them).
     pub callable_members: FxMap<u32, u32>,
-    /// The opaque result declarations (PA21).
+    /// The opaque result declarations.
     pub opaques: opaque::Opaques,
     /// An opaque-holding type to its reveal ([`Typed::reveal`]).
     pub revealed: FxMap<TyId, TyId>,
     /// The item bounds of the projections no scope assumes any of.
     item_bounds: itembounds::ItemBounds,
-    /// The semantic view's inventories and selections (PA19).
+    /// The semantic view's inventories and selections.
     pub semantic: semantic::Semantic,
-    /// The trait view's result contracts and retained normalizations
-    /// (PA20).
+    /// The trait view's result contracts and retained normalizations.
     pub assoc: assoc_view::AssocView,
     /// The values of the integer constant items named as a division's
-    /// operand or as an index, by definition (PA15's promotion test,
+    /// operand or as an index, by definition (the promotion test,
     /// rustc's `try_eval_scalar_int` of a constant operand).
     pub operand_ints: FxMap<u32, i128>,
     /// The typed inline constants by file and node, with their parents
-    /// and statuses (PA25, [`inlineconst`]).
+    /// and statuses ([`inlineconst`]).
     pub inline_sites: Vec<inlineconst::InlineSite>,
     /// Each inline constant's resolved expected type, by node key: its
-    /// type in the constants view (PA25 `inline/direct-reference`).
+    /// type in the constants view (`inline/direct-reference`).
     pub inline_types: FxMap<u64, TyId>,
     /// Per function, the lifetime requirements between its own lifetime
     /// parameters (and `'static`) its body's annotation types carry
-    /// through trait selection (PA19), `(long, short, written)`, a long
-    /// side a region or a type without other regions (an impl's `T: 'a`,
-    /// PA20), at the aggregate or projection written that requires it
-    /// itself, else [`NONE`]; PA15 requires them of the body.
+    /// through trait selection, `(long, short, written)`, a long side a
+    /// region or a type without other regions (an impl's `T: 'a`), at
+    /// the aggregate or projection written that requires it itself, else
+    /// [`NONE`]; the region check requires them of the body.
     pub body_needs: FxMap<u32, Vec<(RNode, ty::Region, u32)>>,
-    /// Per function body, the outlives bounds its trait assumptions
-    /// imply of their subjects (`T: A` with `trait A: 'static` gives
-    /// `T: 'static`, closed under supertraits; [`Cx::implied_outlives`]).
-    /// PA15 assumes them; absent when none (and in the semantic views,
-    /// which check no regions).
+    /// Per function body, the outlives bounds its trait assumptions imply
+    /// of their subjects (`T: A` with `trait A: 'static` gives `T:
+    /// 'static`, closed under supertraits; [`Cx::implied_outlives`]). The
+    /// region check assumes them; absent when none (and in the semantic
+    /// views, which check no regions).
     pub implied_outlives: FxMap<u32, Vec<Predicate>>,
     /// The outlives predicates of the crate's trait and impl headers, for
-    /// its metadata (PA46, [`Cx::record_header_outlives`]).
+    /// its metadata ([`Cx::record_header_outlives`]).
     pub header_outlives: FxMap<u32, Vec<Predicate>>,
     /// Each trait's `on_unimplemented` attributes, for its metadata: the
-    /// internal form or the stable one, and its options' text (PA29).
+    /// internal form or the stable one, and its options' text.
     pub directives: FxMap<u32, Vec<(bool, String)>>,
     /// Per body use (a path or method call, by `node_key`), what the
-    /// proofs of its trait predicates require of its regions (PA19,
-    /// [`useneeds`]), `(long, short, kind)`; PA15 requires them at the
-    /// body. `kind` marks an impl header's lifetime alias equation
-    /// ([`declregions::ALIAS_EQUATIONS`]) or a closed dispatch condition
-    /// ([`declregions::CLOSED_DISPATCH`]).
+    /// proofs of its trait predicates require of its regions
+    /// ([`useneeds`]), `(long, short, kind)`; the region check requires
+    /// them at the body. `kind` marks an impl header's lifetime alias
+    /// equation ([`declregions::ALIAS_EQUATIONS`]) or a closed dispatch
+    /// condition ([`declregions::CLOSED_DISPATCH`]).
     pub use_needs: FxMap<u64, Vec<(RNode, RNode, u8)>>,
     /// Per unsizing to an object (by its coercion's `node_key`, lowir
     /// only), what the object's traits require of the source's and the
@@ -1097,72 +1097,75 @@ pub struct Typed {
     pub object_needs: FxMap<u64, ObjectNeeds>,
     /// Per place a body copies the value of (its `node_key`, lowir only),
     /// what the value's `Copy` requires of its regions, where an impl has
-    /// conditions on them ([`copycond`]); PA15 requires them at the read.
+    /// conditions on them ([`copycond`]); the region check requires them
+    /// at the read.
     pub copy_needs: FxMap<u64, std::rc::Rc<ObjectNeeds>>,
     /// Per `let` (its pattern's `node_key`) or generic function path,
     /// the pairs the quantified predicates of the aggregates its local
     /// type (its type arguments) names require of their own
-    /// (placeholder) regions, each with its site ([`useneeds`], PA21);
-    /// PA15 requires them at the site before the initializer (the call's
-    /// arguments).
+    /// (placeholder) regions, each with its site ([`useneeds`]); the
+    /// region check requires them at the site before the initializer
+    /// (the call's arguments).
     pub local_needs: FxMap<u64, Vec<(u32, RNode, RNode)>>,
     /// Per opaque declaration, what its unquantified trait bounds'
     /// proofs on its hidden type require of that type's regions
-    /// ([`hiddenneeds`], PA21): the slot count, then the pairs; PA15
-    /// requires them in the defining body.
+    /// ([`hiddenneeds`]): the slot count, then the pairs; the region
+    /// check requires them in the defining body.
     pub hidden_needs: FxMap<u32, (u32, Vec<(RNode, RNode)>)>,
     /// Per call use whose callee's signature names projections (by
     /// `node_key` of its path or method call), that signature instantiated
-    /// and normalized keeping regions ([`useneeds`], PA20): its inputs,
-    /// result and unsafety, its regions the use's slots (`1 + i` item
-    /// region `i`, then `count` slots of its type arguments' regions in
-    /// PA15's fold order) or the caller's lifetimes (`bound(0, j)`).
+    /// and normalized keeping regions ([`useneeds`]): its inputs, result
+    /// and unsafety, its regions the use's slots (`1 + i` item region `i`,
+    /// then `count` slots of its type arguments' regions in the region
+    /// check's fold order) or the caller's lifetimes (`bound(0, j)`).
     pub use_sigs: FxMap<u64, UseSig>,
     /// Per use of an item with callable bounds whose signatures name
     /// projections, those signatures so normalized, each with the bound's
     /// position (the item's own, then its impl's) and all of one use's
-    /// slots ([`UseCallables`], PA24).
+    /// slots ([`UseCallables`]).
     pub use_callable_sigs: FxMap<u64, UseCallables>,
     /// Per aggregate use whose fields' declared types hold projections
     /// (by `node_key` of a struct expression, field expression or
     /// destructuring pattern, lowir only), its instance's index in
-    /// [`Typed::field_norm_sets`] ([`fieldnorm`], PA21): PA15 reads its
-    /// fields there through their normal forms.
+    /// [`Typed::field_norm_sets`] ([`fieldnorm`]): the region check
+    /// reads its fields there through their normal forms.
     pub field_norms: FxMap<u64, u32>,
     /// The normalized projection fields of aggregate instances, slots as
     /// [`Typed::use_sigs`]'.
     pub field_norm_sets: Vec<FieldNorm>,
     /// Per item use, the offsets among its function's predicates of the
-    /// outlives predicates PA9 normalized at the use, their needs among
-    /// [`Typed::use_needs`] ([`useneeds`], PA21): PA15 leaves them.
+    /// outlives predicates type checking normalized at the use, their
+    /// needs among [`Typed::use_needs`] ([`useneeds`]): the region
+    /// check leaves them.
     pub use_outlives: FxMap<u64, Vec<u32>>,
     /// The call arguments (by `node_key`) that decided an open type
-    /// parameter, and what they gave it ([`argtarget`], PA24): only a
-    /// failed region check reads them.
+    /// parameter, and what they gave it ([`argtarget`]): only a failed
+    /// region check reads them.
     pub openings: Vec<(u64, argtarget::Opening)>,
     /// Per `let` annotation whose lowering met projections (by
     /// `node_key` of its type node, lowir only), its written type
     /// normalized keeping regions and what its selections require of
-    /// them ([`annotnorm`], PA20): PA15 reads it for the annotation.
+    /// them ([`annotnorm`]): the region check reads it for the
+    /// annotation.
     pub annotation_norms: FxMap<u64, AnnotationNorm>,
     /// Per inherent impl member, its impl's `Self` template over the
     /// member's parameters (the impl's come first): implied well formed
-    /// in the member's body (PA19).
+    /// in the member's body.
     pub inherent_headers: FxMap<u32, TyId>,
-    /// Per inherent impl member, its impl's definition (PA31 metadata).
+    /// Per inherent impl member, its impl's definition (metadata).
     pub inherent_impls: FxMap<u32, u32>,
     /// Per trait member path `Trait::<A>::f` (node key), its trait
-    /// segment, whose written arguments PA15 keeps (PA19).
+    /// segment, whose written arguments the region check keeps.
     pub trait_segments: FxMap<u64, u32>,
     /// Each aggregate's `#[diagnostic::on_move]` directive, when the
-    /// crate requests `diagnostic_on_move` (PA41; the ownership checks
-    /// render a moved local's read with it).
+    /// crate requests `diagnostic_on_move` (the ownership checks render
+    /// a moved local's read with it).
     pub on_move: FxMap<u32, crate::lints::unimplemented::Directive>,
-    /// The plain types view's library callable trait rows (PA41,
-    /// [`Cx::declare_callable_view`]) and, by the signature of a callable
-    /// object, its arguments tuple and output, which it prints as the
-    /// reference's `Output` binding (an early view's copy of the object
-    /// under other regions too).
+    /// The plain types view's library callable trait rows
+    /// ([`Cx::declare_callable_view`]) and, by the signature of a
+    /// callable object, its arguments tuple and output, which it prints
+    /// as the reference's `Output` binding (an early view's copy of the
+    /// object under other regions too).
     pub callable_rows: Vec<(u32, TyId)>,
     pub callable_objects: FxMap<TyId, (TyId, TyId)>,
     /// Visible inhabitedness of physically uninhabited types, keyed by the
@@ -1177,19 +1180,19 @@ pub struct Typed {
     /// equality's projection: nested selections skip the probe.
     equality_probe: bool,
     /// While `Some`, the trait impls canonical normalization selects
-    /// (PA20 early header readiness).
+    /// (early header readiness).
     pub(crate) selections: Option<Vec<u32>>,
     /// The semantic view is printed: region-keeping definitions intern
     /// their impl values under fresh regions first
     /// ([`Typed::region_definition`]).
     pub(crate) semantic_values: bool,
-    /// The constants view's values (PA25), collected when that view is
+    /// The constants view's values, collected when that view is
     /// printed.
     pub constants: Option<Box<constview::ConstData>>,
     /// While `Some`, the region equations the region-keeping definitions
     /// select ([`Typed::region_definition`]): a header region the goal
     /// fills with another (`impl A<'static>` for `A<'a>`), or one impl
-    /// lifetime two goal regions bind (PA20 annotation normal forms,
+    /// lifetime two goal regions bind (annotation normal forms,
     /// [`annotnorm`]).
     pub(crate) region_eqs: Option<Vec<(ty::Region, ty::Region)>>,
     /// While [`Typed::region_eqs`] collects, the impls those definitions
@@ -1197,11 +1200,11 @@ pub struct Typed {
     /// and types bound by the goal.
     pub(crate) region_impls: Vec<(u32, Vec<Option<ty::Region>>, Vec<ty::TyId>)>,
     /// While `Some`, a signature's fresh regions used so far: a selected
-    /// impl's value takes the next ones ([`sigprobe`], PA20).
+    /// impl's value takes the next ones ([`sigprobe`]).
     pub(crate) fresh_base: Option<u32>,
     /// While a signature probe normalizes, its node's regions and their
     /// placeholders: a family definition's own lifetimes open with the
-    /// node's ([`Typed::fresh_value`], PA21).
+    /// node's ([`Typed::fresh_value`]).
     pub(crate) fresh_family: Vec<(ty::Region, ty::Region)>,
     /// The function whose bounds lower ([`Cx::alias_family_equality`];
     /// [`crate::names::NONE`] otherwise).
@@ -1211,11 +1214,11 @@ pub struct Typed {
     pub(crate) fresh_quiet: bool,
     /// While set (a declaration probe's query, [`sigprobe`]), a goal
     /// naming type parameters opens every candidate header of its head
-    /// before matching ([`Typed::open_header`], PA20 loop 126).
+    /// before matching ([`Typed::open_header`], projection).
     pub(crate) open_candidates: bool,
     /// While set (a type alias's declaration probe), the goal's type
     /// parameters have no assumptions: an impl whose where-clause names
-    /// them is not selected ([`Typed::where_closed`], PA20 loop 126).
+    /// them is not selected ([`Typed::where_closed`], projection).
     pub(crate) unassumed: bool,
     /// While set (a normalization of a proof recording lifetime needs,
     /// [`Cx::normalize_keeping`]), a kept equality a closure's output
@@ -1223,7 +1226,7 @@ pub struct Typed {
     /// ([`Typed::closure_regions`]).
     pub(crate) closure_outputs: bool,
     /// While set (monomorphization, and a body's goal proved again once
-    /// its closures are settled, [`Cx::holds_settled`], PA44), a closure's
+    /// its closures are settled, [`Cx::holds_settled`]), a closure's
     /// output is its signature's, regions erased
     /// ([`callsource::closure_output`]): a callable member's own signature
     /// names it.
@@ -1236,13 +1239,13 @@ pub struct Typed {
     /// While `Some` (a type alias's declaration probe, its impls ready
     /// with their definitions deferred), the `(impl, definition)` pairs a
     /// selection found unelaborated; the probe elaborates them and
-    /// normalizes again ([`sigprobe`], PA20 loop 126).
+    /// normalizes again ([`sigprobe`], projection).
     pub(crate) wanted: Option<Vec<(u32, u32)>>,
     /// While `Some` (with [`Typed::wanted`]), the traits of the
     /// where-clauses [`Typed::where_may_hold`] consulted: the probe
-    /// readies those not ready and normalizes again (thirteenth audit
-    /// `review128/b_f2`: `impl<X: B> A for X` selects for `<u8 as
-    /// A>::Out` once `impl B for u8`, even a later one, is ready).
+    /// readies those not ready and normalizes again (`impl<X: B> A for
+    /// X` selects for `<u8 as A>::Out` once `impl B for u8`, even a
+    /// later one, is ready).
     pub(crate) wanted_traits: Option<Vec<u32>>,
     /// The impls of a trait for a `Self` head (and its blanket impls)
     /// whose header names a lifetime, the ones
@@ -1255,8 +1258,8 @@ pub struct Typed {
     pub(crate) opened_headers: FxMap<(u32, u32), u32>,
 }
 
-/// The functions that track their callers and the type of the
-/// locations they take (PA31).
+/// The functions that track their callers and the type of the locations
+/// they take.
 pub struct Callers {
     /// The `#[track_caller]` functions, the impl members of a tracked
     /// trait member (rustc's inherited `TRACK_CALLER`) and the imported
@@ -1278,7 +1281,7 @@ impl Default for Callers {
 }
 
 impl Typed {
-    /// Settles the functions tracking their callers (PA31): the crate's
+    /// Settles the functions tracking their callers: the crate's
     /// `#[track_caller]` functions `attributed` join the imported ones,
     /// then each local impl member of a tracked trait member; `location`
     /// is the `panic_location` language struct, whose type locations
@@ -1331,8 +1334,8 @@ impl Typed {
         });
     }
 
-    /// Whether function `def` is a `#[rustc_promotable]` `const fn`
-    /// (PA31): the crate's own or an imported one's metadata flag.
+    /// Whether function `def` is a `#[rustc_promotable]` `const fn`:
+    /// the crate's own or an imported one's metadata flag.
     pub fn is_promotable(&self, k: &Crate, def: u32) -> bool {
         self.promotable.contains_key(&def)
             || matches!(
@@ -1348,7 +1351,7 @@ impl Typed {
     }
 
     /// Whether `def` is an associated constant: a trait's, a trait
-    /// impl's or an inherent impl's (PA20).
+    /// impl's or an inherent impl's.
     pub fn is_assoc_const(&self, k: &Crate, def: u32) -> bool {
         k.defs
             .get(def as usize)
@@ -1383,8 +1386,8 @@ impl Typed {
             .copied()
     }
 
-    /// The function a dot call at `node` selected (PA19): a trait's
-    /// member for a trait method, not its impl's override.
+    /// The function a dot call at `node` selected: a trait's member for
+    /// a trait method, not its impl's override.
     pub fn method_callee(&self, file: u32, node: NodeId) -> Option<u32> {
         let key = node_key(file, node.index());
         let lo = self.facts.partition_point(|&(k, _)| k < key);
@@ -1508,7 +1511,8 @@ type DeferredUse = (u32, u32, NodeId, u32, Vec<TyId>);
 /// The crate-wide checking context.
 pub(crate) struct Cx<'a> {
     pub k: &'a Crate,
-    /// PA8's expansion facts: the macro allowances of generated syntax.
+    /// Expansion's expansion facts: the macro allowances of generated
+    /// syntax.
     expansion: &'a crate::expand::State,
     pub out: Typed,
     /// `(file, node, namespace)` to the referenced definition.
@@ -1521,23 +1525,23 @@ pub(crate) struct Cx<'a> {
     policies: FxMap<u32, Rc<crate::sysroot::stability::Policies>>,
     /// Whether each asked local function is `#[rustc_comptime]`.
     comptime: FxMap<u32, bool>,
-    /// The crate's own `range_inclusive_new`, once looked up (PA32,
-    /// [`rangesource`]).
+    /// The crate's own `range_inclusive_new`, once looked up
+    /// ([`rangesource`]).
     range_new: Option<Option<u32>>,
-    /// The crate's `?` protocol, once looked up (PA32, [`tryop`]).
+    /// The crate's `?` protocol, once looked up ([`tryop`]).
     try_known: Option<Option<tryop::TryProtocol>>,
     suspension_known: Option<generated::Suspension>,
-    /// The crate's `for` protocol, once looked up (PA32, [`forsource`]).
+    /// The crate's `for` protocol, once looked up ([`forsource`]).
     iter_known: Option<Option<forsource::IterProtocol>>,
     /// The `offset_of` language intrinsic, once looked up ([`offsetof`]).
     offset_known: Option<Option<u32>>,
     /// The specialization order's pending work ([`specialize::Pending`]).
     spec: specialize::Pending,
-    /// The const parameter type checks awaiting every trait use (PA25):
-    /// each parameter's definition, file, node and type.
+    /// The const parameter type checks awaiting every trait use: each
+    /// parameter's definition, file, node and type.
     const_param_checks: Vec<(u32, u32, NodeId, TyId)>,
     /// The member functions a `no_core` crate's language items declared
-    /// before the signature loop (PA25 [`Cx::declare_lang_members`],
+    /// before the signature loop ([`Cx::declare_lang_members`],
     /// [`Cx::complete_copied_clone`]).
     lang_declared: FxMap<u32, ()>,
     /// The frontier of each `(auto trait, type)` structural proof: the
@@ -1546,21 +1550,21 @@ pub(crate) struct Cx<'a> {
     /// non-global components reach. With no projection normalized, the
     /// type meets the trait wherever its frontier does.
     pub auto_frontiers: AutoFrontiers,
-    /// Auto trait leakage through opaque types (PA23).
+    /// Auto trait leakage through opaque types.
     pub(super) leaks: autotraits::Leaks,
     /// The sweeps for the storage of the applications named, in a view
     /// that lists it ([`storagefields`]).
     application_sweep: Option<storagefields::Sweep>,
     /// The applications whose fields' values it listed.
     valued_storage: crate::names::FxSet<ty::TyId>,
-    /// Obligations waiting on closure environments (PA24).
+    /// Obligations waiting on closure environments.
     pub(super) closure_owed: capture::Owed,
     /// Closed projected where-clause subjects `(file, bound, subject,
-    /// bits)` judged once impls are indexed (PA20 `concrete-header`).
+    /// bits)` judged once impls are indexed (`concrete-header`).
     deferred_wheres: Vec<(u32, NodeId, TyId, u8)>,
     /// A `no_core` crate's impl headers' aggregate uses failing built-in
     /// Copy or Clone `(file, node, aggregate, arguments)`, judged once
-    /// every source `Copy` and `Clone` impl gave its bits (PA33: alloc's
+    /// every source `Copy` and `Clone` impl gave its bits (alloc's
     /// `ExtractIf<'_, K, V, R, F>` defaults `A: Clone` to `Global`,
     /// whose derived impl follows); `None` after.
     pub(super) deferred_nominals: Option<Vec<DeferredNominal>>,
@@ -1575,7 +1579,7 @@ pub(crate) struct Cx<'a> {
     /// use's type node, or `NONE`, and the message), which the body
     /// reports late ([`builtinwf`]); `None` elsewhere.
     pub(super) body_builtins: Option<Vec<(u32, &'static str)>>,
-    /// Struct instances' completed last fields (PA22 [`tails`]).
+    /// Struct instances' completed last fields ([`tails`]).
     tail_memo: tails::TailMemo,
     /// With that feature, the module of each type-namespace use of an
     /// aggregate by node key (a qualified `<S>::A`'s privacy).
@@ -1622,32 +1626,32 @@ pub(crate) struct Cx<'a> {
     pub pending_fields: FxMap<u32, (u32, Vec<ListId>)>,
     /// The C-ABI functions, which do not coerce to function pointers.
     pub c_abi: FxMap<u32, ()>,
-    /// The unsafe operations found while typing (PA27).
+    /// The unsafe operations found while typing.
     pub unsafety: foreign::Unsafety,
     /// Reports a use of a possibly deprecated declaration as typing
-    /// reaches it, each node once (PA31, [`Cx::deprecated_use`]).
+    /// reaches it, each node once ([`Cx::deprecated_use`]).
     pub(crate) deprecated: Option<(&'a mut DeprecatedUses<'a>, FxMap<u64, ()>)>,
-    /// The language `Drop` impls (PA17).
+    /// The language `Drop` impls.
     pub drops: drops::DropImpls,
-    /// The evaluated const argument expressions (PA18).
+    /// The evaluated const argument expressions.
     pub anon: anon::AnonState,
-    /// The associated constants' resolved uses and instances (PA20).
+    /// The associated constants' resolved uses and instances.
     pub(super) consts: assocconst::ConstEnv,
-    /// Trait impls made ready for early evaluations (PA20).
+    /// Trait impls made ready for early evaluations.
     pub(super) ready: readiness::Readiness,
-    /// Each trait's member-use goals ([`Cx::member_trait_preds`], PA20).
+    /// Each trait's member-use goals ([`Cx::member_trait_preds`]).
     pub(super) member_preds: FxMap<u32, Option<std::rc::Rc<[traits::TraitRef]>>>,
     /// Per-owner cached assumptions and supertrait-closure scratch ([`paramenv::EnvCache`]).
     env_cache: paramenv::EnvCache,
     /// Each trait's where-clauses on its associated types, for the
-    /// semantic view's elaboration (PA20).
+    /// semantic view's elaboration.
     pub(super) assoc_wheres: implied::AssocWheres,
     /// Aggregate uses `(file, node, aggregate, arguments)` in field
     /// types, checked against the aggregates' bounds once derives are
-    /// known (PA18).
+    /// known.
     pub field_uses: Vec<(u32, u32, u32, elab::NominalUse)>,
     /// Field types whose sizes are checked with the field uses, once
-    /// every aggregate's fields are elaborated (PA22).
+    /// every aggregate's fields are elaborated.
     field_sizes: Vec<sizecheck::FieldSize>,
     /// Function signatures whose types' sizes are checked after the
     /// fields' ([`Cx::check_signature_sizes`]).
@@ -1655,10 +1659,10 @@ pub(crate) struct Cx<'a> {
     /// Field uses waiting for their aggregate's late where-clauses (the
     /// semantic view, [`Cx::check_field_uses`]).
     pub late_field_uses: FxMap<u32, Vec<(u32, u32, u32, elab::NominalUse)>>,
-    /// Nominal uses waiting for user-trait predicates (PA19).
+    /// Nominal uses waiting for user-trait predicates.
     pub proofs: declproof::DeclProofs,
     /// Whether the semantic view is emitted (its type table interns
-    /// PA19's signature views).
+    /// trait selection's signature views).
     pub semantics: bool,
     /// Whether an impl's `Self::Member` lowers to its projection in every
     /// view ([`Cx::keeps_own_projections`]).
@@ -1667,20 +1671,20 @@ pub(crate) struct Cx<'a> {
     /// written: the parameter, the method, the receiver's referent and
     /// the impl's `Self` ([`Cx::check_late_receivers`]).
     pub(super) late_receivers: Vec<(NodeId, u32, TyId, TyId)>,
-    /// Whether that view is the constants view (PA25), which runs every
-    /// check LowIR runs: its constant uses record their region needs.
+    /// Whether that view is the constants view, which runs every check
+    /// LowIR runs: its constant uses record their region needs.
     pub constants_view: bool,
     /// Whether the plain types view is emitted: a closure's signature
     /// interns before it, a closure call borrows its callee with an
     /// `expression-borrow` region, and the closures' call signatures
-    /// follow every listed type (PA40, [`ty::Types::listed`]).
+    /// follow every listed type ([`ty::Types::listed`]).
     pub types_view: bool,
     /// Whether the patterns view is emitted, which lists the types a
-    /// literal's inference completes after the known ones (PA13).
+    /// literal's inference completes after the known ones.
     pub patterns_view: bool,
     /// The compound assignment traits a typed builtin assignment by
-    /// reference has demanded so far (`x += &y`, PA26): their methods
-    /// then exist for a failed method lookup's message.
+    /// reference has demanded so far (`x += &y`): their methods then
+    /// exist for a failed method lookup's message.
     pub(super) assign_typed: u16,
     /// The aggregates whose struct expressions have projected fields
     /// ([`Cx::keeps_projected_fields`], the semantic view), known once the
@@ -1701,22 +1705,22 @@ pub(crate) struct Cx<'a> {
     /// The constant and static value types laid out
     /// ([`Body::value_layouts`]).
     pub laid_out: FxMap<TyId, ()>,
-    /// The source traits visible from each scope, once asked (PA19).
+    /// The source traits visible from each scope, once asked.
     pub scope_traits: solve::ScopeTraits,
     /// Each impl's whole-graph crate, once asked ([`NONE`] before):
-    /// which bodies see it ([`body::Body::goal_candidates`], PA35).
+    /// which bodies see it ([`body::Body::goal_candidates`]).
     pub impl_crates: Vec<u32>,
-    /// The `_` imports of each scope, once asked (PA19).
+    /// The `_` imports of each scope, once asked.
     pub underscore_traits: Option<FxMap<u32, Vec<u32>>>,
     /// Each trait's and impl's member frame, by `Self` definition.
     pub impl_frames: FxMap<u32, drops::ImplFrame>,
     /// The semantic view's next region of each typed body, by its root's
-    /// key (a constant use's evaluation continues its numbering, PA20).
+    /// key (a constant use's evaluation continues its numbering).
     pub body_regions: FxMap<u64, u32>,
-    /// The semantic view's evaluation proofs made so far (PA20).
+    /// The semantic view's evaluation proofs made so far.
     pub eval_proofs: evalproof::EvalProofs,
     /// The semantic view's universal aliases of the body of each
-    /// associated constant use that has them, by its key (PA20).
+    /// associated constant use that has them, by its key.
     pub use_aliases: FxMap<u64, Vec<ty::Region>>,
     /// The names of the value members the crate's traits declare, once
     /// asked.
@@ -1751,7 +1755,7 @@ pub(crate) struct Cx<'a> {
     pub taits: tait::Taits,
     /// The member segment of the associated type path being lowered
     /// (`Out<'a, u8>` of `T::Out<'a, u8>`): the first projection it
-    /// builds takes its family arguments from it ([`family`], PA21).
+    /// builds takes its family arguments from it ([`family`]).
     pub member_args: Option<NodeId>,
     /// The families whose parameters are declared ([`family`]: a trait's
     /// after every trait's parameters, an impl's after every header).
@@ -1760,19 +1764,20 @@ pub(crate) struct Cx<'a> {
     pub family_parents: FxMap<u32, u32>,
     /// While the semantic view lowers the item signatures: the impl
     /// family definitions whose contracts lower after them (`Some`), as
-    /// the reference interns their types ([`family`], PA21).
+    /// the reference interns their types ([`family`]).
     pub deferred_contracts: Option<Vec<u32>>,
     /// The lifetimes of the `for<..>` binder whose predicates are being
-    /// lowered ([`quantified`], PA21).
+    /// lowered ([`quantified`]).
     pub quantifier: Option<Vec<u32>>,
     /// The output elision an opaque result's bound constraints lower
-    /// under ([`elab::Lower::carried_elision`], PA21).
+    /// under ([`elab::Lower::carried_elision`]).
     pub carried_elision: Option<elab::CarriedElision>,
-    /// Whether quantified predicates are represented: PA19's semantic
-    /// crate view has no quantified clauses and rejects their binders.
+    /// Whether quantified predicates are represented: trait selection's
+    /// semantic crate view has no quantified clauses and rejects their
+    /// binders.
     pub quantifiers: bool,
-    /// Whether the semantic view is PA21's generic one, whose `let`s also
-    /// generalize tuples ([`body::Body::let_keeps_regions`]).
+    /// Whether the semantic view is bound checking's generic one, whose
+    /// `let`s also generalize tuples ([`body::Body::let_keeps_regions`]).
     pub generic_semantics: bool,
     /// Whether the active quantifier lowers canonically (the semantic
     /// views, [`quantified`]): its predicates convert to their
@@ -1784,13 +1789,13 @@ pub(crate) struct Cx<'a> {
     pub early_decl: FxMap<u32, Vec<u32>>,
     /// The semantic view's functions whose signature names late-bound
     /// lifetimes only inside projections: their binder indices as a
-    /// mask (the views read them as `'static`; PA21).
+    /// mask (the views read them as `'static`).
     pub unconstrained_late: FxMap<u32, u64>,
     /// The semantic view's functions whose family equality constraints
-    /// interned their projection and value under the body's aliases:
-    /// the aliases used (a signature probe's regions follow them; PA21).
+    /// interned their projection and value under the body's aliases: the
+    /// aliases used (a signature probe's regions follow them).
     pub family_aliases: FxMap<u32, u32>,
-    /// The crate's first unmet family lifetime contract at a use (PA21),
+    /// The crate's first unmet family lifetime contract at a use,
     /// reported after every owner's other needs.
     family_lifetime: Option<TypeError>,
     /// The semantic view's header elaborations of functions whose bounds
@@ -1814,44 +1819,44 @@ pub(crate) struct Cx<'a> {
     /// once every body is typed (the reference's late callable check).
     pub deferred_callable: Option<TypeError>,
     /// Aggregates whose built-in where-clauses on path subjects the
-    /// semantic view lowers with their bounds (PA20
-    /// `independent-assumptions`, [`Cx::collect_fn_bounds`]).
+    /// semantic view lowers with their bounds
+    /// (`independent-assumptions`, [`Cx::collect_fn_bounds`]).
     pub late_wheres: FxMap<u32, ()>,
     /// Trait associated type declarations whose bounds a header's
-    /// normalization lowered on demand (PA20, [`Cx::demand_assoc_decls`]).
+    /// normalization lowered on demand ([`Cx::demand_assoc_decls`]).
     pub assoc_bounds_done: FxMap<u32, ()>,
-    /// Each function's callable bounds (PA24's `Fn` family).
+    /// Each function's callable bounds (closure typing's `Fn` family).
     pub callables: callable::Callables,
     /// The traits with a supertrait of the library's callable kinds, and
     /// the callable bounds they give a function's assumptions
     /// ([`Cx::callable_env`]).
     callable_supers: callable::CallableSupers,
     /// Value paths `Self` by node key: the impl's or trait's `Self`
-    /// definition PA6 resolved (PA19).
+    /// definition name resolution resolved.
     pub self_ctors: FxMap<u64, u32>,
     /// Type-namespace paths `Self::V` (struct expressions and patterns)
-    /// by node key: the `Self` definition they are relative to (PA19).
+    /// by node key: the `Self` definition they are relative to.
     pub self_paths: FxMap<u64, u32>,
     /// Type-namespace paths `Alias::V` by node key: the type alias they
     /// are relative to.
     pub alias_paths: FxMap<u64, u32>,
     /// Type-namespace paths `T::Item` by node key: the type parameter
-    /// they are relative to (PA20).
+    /// they are relative to.
     pub param_paths: FxMap<u64, u32>,
     /// Type-namespace paths `S::A` relative to an aggregate by node key:
-    /// the aggregate and the module of the use (PA20 inherent
-    /// associated types).
+    /// the aggregate and the module of the use (inherent associated
+    /// types).
     pub type_paths: FxMap<u64, (u32, u32)>,
     /// Each type parameter's written user-trait bounds `(trait, file,
-    /// bound node)`, indexed at the first shorthand projection (PA20).
+    /// bound node)`, indexed at the first shorthand projection.
     pub param_bounds: Option<FxMap<u32, Vec<ParamBound>>>,
     /// The bounds of where-clauses with a `for<..>` binder among
-    /// [`Cx::param_bounds`] (PA21: a shorthand through one needs explicit
+    /// [`Cx::param_bounds`] (a shorthand through one needs explicit
     /// qualification in a signature), each to its where-clause node.
     pub binder_bounds: FxMap<u64, u32>,
     /// Each `Self` definition's method where-clause bounds `Self: Tr`
     /// as `(method span lo, hi, trait, file, bound node)` ordered by
-    /// method, indexed with [`Cx::param_bounds`] (PA20).
+    /// method, indexed with [`Cx::param_bounds`].
     pub method_self_bounds: FxMap<u32, Vec<MethodBound>>,
     /// Functions' where-clause bounds of user traits on other types than
     /// `Self` and parameters: `(file, lo, hi, trait, subject)`, the
@@ -1904,9 +1909,9 @@ struct RefIndex {
     type_modules: FxMap<u64, u32>,
 }
 
-/// Indexes PA6's resolved paths: definitions by reference key, the
-/// relative associated paths by node key (`inherent_types`: also a
-/// qualified aggregate prefix's use module).
+/// Indexes name resolution's resolved paths: definitions by reference
+/// key, the relative associated paths by node key (`inherent_types`:
+/// also a qualified aggregate prefix's use module).
 fn index_refs(k: &Crate, inherent_types: bool) -> RefIndex {
     let mut x = RefIndex::default();
     x.refs.reserve(k.refs.len());
@@ -1915,7 +1920,7 @@ fn index_refs(k: &Crate, inherent_types: bool) -> RefIndex {
             Target::Def(def) => {
                 x.refs.entry(ref_key(r.file, r.node, r.ns)).or_insert(def);
                 // A qualified `<S>::A`'s prefix use module (privacy of
-                // inherent associated types, PA20).
+                // inherent associated types).
                 if inherent_types
                     && r.ns == Ns::Type
                     && matches!(k.defs[def as usize].kind, DefKind::Struct | DefKind::Enum)
@@ -2277,9 +2282,8 @@ impl<'a> Cx<'a> {
     }
 
     /// The expansion context of the def-site span a procedural macro
-    /// spelled the token at `offset` of unit `file` with, or [`NONE`]
-    /// (PA38); [`NONE`] at once while no member or field has a def-site
-    /// name.
+    /// spelled the token at `offset` of unit `file` with, or [`NONE`];
+    /// [`NONE`] at once while no member or field has a def-site name.
     pub(super) fn use_context(&self, file: u32, offset: u32) -> u32 {
         if self.k.def_site_members.is_empty() && self.out.records.def_site_fields.is_empty() {
             return NONE;
@@ -2289,8 +2293,7 @@ impl<'a> Cx<'a> {
 
     /// Whether member `def` (a method, an associated item or a variant),
     /// named at a procedural macro's def site, is hidden from the use at
-    /// `offset` of unit `file`: rustc matches member names hygienically
-    /// (PA38).
+    /// `offset` of unit `file`: rustc matches member names hygienically.
     pub(super) fn hides_member(&self, def: u32, file: u32, offset: u32) -> bool {
         self.k.def_site_members.contains_key(&def)
             && self.k.hides_member(def, self.use_context(file, offset))
@@ -2344,7 +2347,7 @@ impl<'a> Cx<'a> {
 
     /// Whether a `super let` statement may be written at `node`: with
     /// the `super_let` crate feature or an `#[allow_internal_unstable]`
-    /// of the expansion that produced its keyword (PA16).
+    /// of the expansion that produced its keyword.
     pub(super) fn allows_super_let(&self, file: u32, node: NodeId) -> bool {
         self.expansion.allows(
             file,
@@ -2395,8 +2398,8 @@ impl<'a> Cx<'a> {
         self.k.files[file as usize].ast.node(node).span
     }
 
-    /// Whether `--cap-lints=allow` caps every lint (PA31 providers,
-    /// PA35's whole graph).
+    /// Whether `--cap-lints=allow` caps every lint (providers, an
+    /// upstream graph's whole graph).
     pub fn caps_lints(&self) -> bool {
         self.expansion.config.cap_lints
     }
@@ -2473,8 +2476,8 @@ impl<'a> Cx<'a> {
     }
 
     /// Whether trait declaration `at` has a source header: not a builtin
-    /// auto trait (PA23) and not a library trait stated without syntax
-    /// (PA26), whose headers the semantic paths do not read.
+    /// auto trait and not a library trait stated without syntax, whose
+    /// headers the semantic paths do not read.
     pub(super) fn source_trait(&self, at: u32) -> bool {
         let t = &self.out.traits.decls[at as usize];
         t.self_def != NONE && self.k.defs[t.def as usize].file != NONE
@@ -2491,7 +2494,7 @@ impl<'a> Cx<'a> {
 }
 
 /// The type ids the semantic views print (const terms are not types of
-/// the views): the constants view prints the same (PA25).
+/// the views): the constants view prints the same.
 pub fn printed_type_ids(t: &Typed) -> Vec<u32> {
     semantic_text::printed_ids(t)
 }
@@ -2499,21 +2502,21 @@ pub fn printed_type_ids(t: &Typed) -> Vec<u32> {
 /// A lint typing reports as it reaches its site.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SiteLint {
-    /// A value path naming a possibly deprecated declaration (PA31).
+    /// A value path naming a possibly deprecated declaration.
     Deprecated(u32),
     /// An inclusive range pattern written with `...` before edition 2021
-    /// (PA41: `ellipsis_inclusive_range_patterns`).
+    /// (`ellipsis_inclusive_range_patterns`).
     EllipsisRange,
     /// A literal beyond its type's range in the crate a rustc command
-    /// line compiles (PA46: `overflowing_literals`), by its message.
+    /// line compiles (`overflowing_literals`), by its message.
     OverflowingLiteral(&'static str),
     /// The statement (`true`) or tail expression after control has left
-    /// its block (PA41: `unreachable_code`).
+    /// its block (`unreachable_code`).
     Unreachable(bool),
 }
 
-/// The reporter of the lints typing finds at their sites (PA31, PA41): a
-/// site ([`foreign::UnsafeLint`]'s body, node and offset) and its lint.
+/// The reporter of the lints typing finds at their sites: a site
+/// ([`foreign::UnsafeLint`]'s body, node and offset) and its lint.
 pub type DeprecatedUses<'a> = dyn FnMut(&foreign::UnsafeLint, SiteLint) -> TResult<()> + 'a;
 
 impl Cx<'_> {
@@ -2550,12 +2553,12 @@ struct Origin {
 impl Typed {
     /// Runs `f` in an importing context holding this typed crate: typing's
     /// tables are the typed crate's own, so a declaration of the crate
-    /// graph can be stated by whoever holds it, whenever it is demanded
-    /// (PA29: a body's goal, an instance, a constant's evaluation) and by
-    /// the code that states the eagerly named ones
-    /// ([`Cx::declare_imported`]). The context is typing's, without a
-    /// body: its own memos serve its imports alone, and it is kept for the
-    /// next demand. A demand met inside one takes another.
+    /// graph can be stated by whoever holds it, whenever it is demanded (a
+    /// body's goal, an instance, a constant's evaluation) and by the code
+    /// that states the eagerly named ones ([`Cx::declare_imported`]). The
+    /// context is typing's, without a body: its own memos serve its
+    /// imports alone, and it is kept for the next demand. A demand met
+    /// inside one takes another.
     pub(crate) fn with_host<R>(&mut self, f: impl FnOnce(&mut Cx<'static>) -> R) -> R {
         let origin = self.origin.expect("a typed crate with its origin");
         let mut host = match self.hosts.pop() {
@@ -2614,12 +2617,12 @@ impl Cx<'static> {
 /// before any body is checked (rustc's `check_for_entry_fn` in
 /// `check_type_wf`, ahead of `typeck`). It sees the type table, each
 /// definition's type (a function's item type) or [`NONE`], a resolver and
-/// whether a function enables `#[target_feature]`s. Without
-/// `quantifiers` (PA19's semantic crate view) a `for<..>` binder is
-/// rejected. The flags select the constants view, the plain types view
-/// ([`Cx::types_view`]), the patterns view and PA21's generic one among
-/// the semantic views. The second result proves the auto trait
-/// goals that wait for BodyIR ([`witness`]).
+/// whether a function enables `#[target_feature]`s. Without `quantifiers`
+/// (the semantic crate view) a `for<..>` binder is rejected. The flags
+/// select the constants view, the plain types view ([`Cx::types_view`]),
+/// the patterns view and bound checking's generic one among the semantic
+/// views. The second result proves the auto trait goals that wait for
+/// BodyIR ([`witness`]).
 pub fn check_crate(
     expanded: &'static Expanded,
     semantics: bool,
@@ -2635,7 +2638,7 @@ pub fn check_crate(
     deprecated: Option<&mut DeprecatedUses<'_>>,
 ) -> TResult<(Typed, Option<witness::Held<'static>>)> {
     let k = &expanded.krate;
-    // Inline assembly's static checks precede typing (PA32).
+    // Inline assembly's static checks precede typing.
     if !k.asms.is_empty() {
         asm::check_static(k)?;
     }
@@ -2663,14 +2666,14 @@ pub fn check_crate(
             cx.out.def_ty[def as usize] = ty::prim(index as u32);
         }
     }
-    // Library definitions (PA6's built-in prelude) have no source and no
+    // Library definitions (the built-in prelude) have no source and no
     // type in this profile.
     let sourced = |def: u32| k.defs[def as usize].file != NONE;
     cx.declare_fn_records();
     cx.note_foreign_statics();
     // The types view's library callable traits precede the crate's
-    // aggregate identities (PA41 audit: `struct K; type F = dyn Fn(u8)
-    // -> u8` lists `K` after them).
+    // aggregate identities (`struct K; type F = dyn Fn(u8) -> u8` lists
+    // `K` after them).
     cx.declare_callable_view();
     let crate_start = cx.out.types.len() as u32;
     let nominals = cx.nominal_order();
@@ -2685,7 +2688,7 @@ pub fn check_crate(
     cx.declare_params()?;
     let library_start = cx.out.types.len() as u32;
     cx.declare_library_adts()?;
-    // The imported declarations the crate names (PA29).
+    // The imported declarations the crate names.
     cx.state_imported()?;
     cx.declare_intrinsics();
     cx.declare_cmp_results();
@@ -2694,7 +2697,7 @@ pub fn check_crate(
     // The reference declares the library before the crate's own items.
     cx.out.library_types.declared = Some((crate_start, library_start, cx.out.types.len() as u32));
     // A course crate's procedural derive an attribute macro then
-    // replaced with its item (PA39; a kept one is its aggregate's).
+    // replaced with its item (a kept one is its aggregate's).
     if let Some(&(file, at)) = cx.expansion.course_consumed.first() {
         return Err(TypeError::new(file, at, adt::COURSE_DERIVE));
     }
@@ -2708,7 +2711,7 @@ pub fn check_crate(
         cx.trait_members_first()?;
     }
     // Impl headers, then signatures, follow definition order, each item's
-    // parameters first (PA19's declaration order).
+    // parameters first (the declaration order).
     for def in k.own_defs().filter(|&def| sourced(def)) {
         match k.defs[def as usize].kind {
             DefKind::Trait | DefKind::TraitAlias if cx.out.traits.of_def.contains_key(&def) => {
@@ -2717,7 +2720,7 @@ pub fn check_crate(
                     false => cx.check_alias_supertraits(def)?,
                 }
                 let at = cx.out.traits.of_def[&def] as usize;
-                // An early evaluation may have declared it (PA20).
+                // An early evaluation may have declared it.
                 let self_def = cx.out.traits.decls[at].self_def;
                 if !cx.impl_frames.contains_key(&self_def) {
                     cx.trait_header(at);
@@ -2747,18 +2750,18 @@ pub fn check_crate(
     for def in cx.out.inherent.impls.clone() {
         cx.declare_inherent_header(def)?;
         // The semantic view interns an inherent impl's predicates' types
-        // with its header, as a trait impl's (PA21 loop 131 probes
-        // `/tmp/l131/F/p/q12.rs`, `m1.rs`: `impl<F: FO<Output = u8>> S<F>`
-        // interns `<F as FO>::Output` after `S<F>`).
+        // with its header, as a trait impl's (bound checking: `impl<F:
+        // FO<Output = u8>> S<F>` interns `<F as FO>::Output` after
+        // `S<F>`).
         if cx.semantics && cx.impl_frames.contains_key(&def) {
             let lifetimes = cx.impl_frames[&def].lifetimes.clone();
             let _ = cx.lower_header_predicates(def, &lifetimes);
         }
     }
-    // Impl family definitions' parameters follow every header (PA21).
+    // Impl family definitions' parameters follow every header.
     cx.declare_impl_family_params()?;
     // A trait's associated type declarations' formal projections follow
-    // every header (PA20's type order), unless a header named one first.
+    // every header (the type order), unless a header named one first.
     for def in k.own_defs().filter(|&def| sourced(def)) {
         if k.defs[def as usize].kind == DefKind::Alias
             && cx.out.traits.assoc_of.contains_key(&def)
@@ -2808,12 +2811,12 @@ pub fn check_crate(
         cx.end_annotation_pass();
     }
     // The printed views intern the by-value storage's field types
-    // ([`storagefields`], PA42): the aggregates' before the bodies, each
+    // ([`storagefields`]): the aggregates' before the bodies, each
     // function's after its body.
     let mut storage = (types_view || (semantics && !constants)).then(|| cx.begin_storage_walk());
     // A source core's plain types view lists its bodies' proofs and
-    // generalized regions as the semantic view does (PA44
-    // `actual-constructor-bound`); the region checks still read their
+    // generalized regions as the semantic view does
+    // (`actual-constructor-bound`); the region checks still read their
     // uses ([`Cx::records_uses`]).
     let proved = cx.types_view && cx.source_core();
     cx.semantics |= proved;
@@ -2823,7 +2826,7 @@ pub fn check_crate(
     // initializer's.
     let initializers = |cx: &mut Cx<'_>, scratch: &mut body::Scratch, end: u32| -> TResult<()> {
         for def in (k.own_defs().take_while(|&def| def < end)).filter(|&def| sourced(def)) {
-            // A required trait constant has no initializer (PA20).
+            // A required trait constant has no initializer.
             if matches!(k.defs[def as usize].kind, DefKind::Const | DefKind::Static)
                 && !cx.anon.checked.contains_key(&def)
                 && !(cx.out.traits.member_of.contains_key(&def) && !cx.const_has_value(def))
@@ -2842,18 +2845,18 @@ pub fn check_crate(
         let checked = match k.defs[def as usize].kind {
             // A foreign function has no body.
             DefKind::Function if k.foreign.contains_key(&def) => Ok(()),
-            // A required trait method has no body (PA19).
+            // A required trait method has no body.
             DefKind::Function
                 if cx.out.traits.member_of.contains_key(&def) && !cx.has_body(def) =>
             {
                 Ok(())
             }
-            // Nor does a declared intrinsic (PA31).
+            // Nor does a declared intrinsic.
             DefKind::Function if cx.bodiless_intrinsic(def) => Ok(()),
-            // An auto trait proof may have checked one (PA23).
+            // An auto trait proof may have checked one.
             DefKind::Function if cx.leaks.early.contains_key(&def) => Ok(()),
             DefKind::Function => cx.check_leaking(&mut scratch, def),
-            // A const argument's evaluation may have checked one (PA18).
+            // A const argument's evaluation may have checked one.
             DefKind::Const | DefKind::Static | DefKind::Enum
                 if cx.anon.checked.contains_key(&def) =>
             {
@@ -2902,7 +2905,7 @@ pub fn check_crate(
         .facts
         .sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.rank().cmp(&b.1.rank())));
     cx.anon.facts_sorted = true;
-    // Closures' captures and kinds follow every body's typing (PA24).
+    // Closures' captures and kinds follow every body's typing.
     cx.analyze_captures()?;
     cx.resolve_const_uses()?;
     let mut solved = cx.discriminants()?;
@@ -2944,7 +2947,7 @@ pub fn check_crate(
         }
     }
     // The body lints report the bodies' unsafety, which precedes the
-    // errors of the checks that remain (PA27, [`foreign::UnsafeReport`]).
+    // errors of the checks that remain ([`foreign::UnsafeReport`]).
     let unsafety = std::mem::take(&mut cx.unsafety.report);
     let mut queue = unsafety.queue(&cx.out.functions, &cx.out.initializers);
     match finish_crate(&mut cx, semantics) {
@@ -3046,7 +3049,7 @@ fn check_declarations(cx: &mut Cx<'_>) -> TResult<()> {
         }
         cx.declaration_wf(&declared);
     } else if cx.types_view {
-        // The types view interns them in the same order (PA42).
+        // The types view interns them in the same order.
         for def in k.own_defs().filter(|&def| sourced(def)) {
             if matches!(k.defs[def as usize].kind, DefKind::Struct | DefKind::Enum)
                 && !cx.ready.early_fields.contains_key(&def)
@@ -3096,7 +3099,7 @@ fn check_declarations(cx: &mut Cx<'_>) -> TResult<()> {
     cx.check_headers()?;
     cx.trait_probes();
     // An impl's callable bounds constrain its parameters and condition
-    // its selection (PA24), so they precede the impl checks.
+    // its selection, so they precede the impl checks.
     cx.collect_callable_bounds()?;
     cx.check_inherent_constrained()?;
     let declared = cx.out.types.len() as u32;
@@ -3141,8 +3144,8 @@ fn finish_crate(cx: &mut Cx<'_>, semantics: bool) -> TResult<Typed> {
         cx.place_let_rows();
         cx.out.erase_hidden();
     }
-    // A defining body's signature names its opaque results' hidden types
-    // (PA21), outside the semantic view's types.
+    // A defining body's signature names its opaque results' hidden
+    // types, outside the semantic view's types.
     for at in 0..cx.out.functions.len() {
         let f = cx.out.functions[at];
         // The types view lists no signature naming a future's body
@@ -3158,7 +3161,7 @@ fn finish_crate(cx: &mut Cx<'_>, semantics: bool) -> TResult<Typed> {
         }
     }
     // Declared projection fields read as their definitions from here on
-    // (layouts, cleanup, lowering; PA20), like their instances'.
+    // (layouts, cleanup, lowering), like their instances'.
     cx.with_records(|out| out.normalize_fields(0));
     cx.with_records(|out| out.instantiate_own_records())?;
     cx.out.layout_only = mark.0 as u32..cx.out.types.len() as u32;
@@ -3168,15 +3171,15 @@ fn finish_crate(cx: &mut Cx<'_>, semantics: bool) -> TResult<Typed> {
     let layouts = layout::compute(&cx.out.types, &cx.out.records, k)?;
     cx.check_packed_borrows(&layouts)?;
     let const_drops = cx.check_constant_drops(&layouts)?;
-    // The semantic view's records (PA19) serve only that view.
+    // The semantic view's records serve only that view.
     if semantics {
         cx.collect_semantics()?;
         // The view's impl method contracts follow its records, which do
-        // not print their types (PA21: the reference checks them).
+        // not print their types (the reference checks them).
         cx.out.contract_mark = Some(cx.out.types.mark());
         cx.record_view_contracts();
     }
-    // The async drop helper's checks follow coverage (PA32).
+    // The async drop helper's checks follow coverage.
     let helper = cx.check_async_helper();
     if cx.types_view {
         let rows = itemview::self_rows(k, &cx.out, [&cx.out.inherent.selfs, &cx.drops.selfs]);

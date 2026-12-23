@@ -1,7 +1,7 @@
 //! The attribute values the crate's meaning needs expanded: the string an
-//! item's `link_name` or `export_name` spells (PA30), or the role its
-//! `lang` or `rustc_diagnostic_item` names (PA31), which may be a macro
-//! call or a substituted fragment.
+//! item's `link_name` or `export_name` spells, or the role its `lang` or
+//! `rustc_diagnostic_item` names, which may be a macro call or a
+//! substituted fragment.
 //!
 //! Collection lists such a value where it reaches the item. Once the
 //! collection is done its tokens parse as an expression of their own,
@@ -22,7 +22,7 @@ use crate::syntax::{Ast, Kind, NodeId};
 use crate::tree::{Forest, NodeKind};
 
 const NOT_STRING: &str = "attribute value requires a string literal";
-/// A diagnostic item in a crate that may not name one (PA31).
+/// A diagnostic item in a crate that may not name one.
 pub const DIAGNOSTIC_GATE: &str = "rustc_diagnostic_item requires rustc_attrs";
 pub const DIAGNOSTIC: &str = "rustc_diagnostic_item";
 

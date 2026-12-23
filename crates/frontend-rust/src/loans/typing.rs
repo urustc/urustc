@@ -1,14 +1,15 @@
 //! Region types of one body's BodyIR values, locals and projections.
 //!
-//! PA15's walk recorded the region type of each expression node; BodyIR
-//! values take them by their source node and role: a borrow the borrow's
-//! region over its place's type (an expression borrow first, then a
-//! coercion's reborrow), a constrained or reified value the coerced type,
-//! a call, path, aggregate, cast or repeat the evaluated type, and a read
-//! its place's type. Bindings take their walk types; a merge local the
-//! type of its construct. Places project their base types: a field under
-//! its aggregate's region arguments, an element or a subarray of its
-//! array. A value or local without a recorded region type has no regions.
+//! The region check's walk recorded the region type of each expression
+//! node; BodyIR values take them by their source node and role: a borrow
+//! the borrow's region over its place's type (an expression borrow first,
+//! then a coercion's reborrow), a constrained or reified value the
+//! coerced type, a call, path, aggregate, cast or repeat the evaluated
+//! type, and a read its place's type. Bindings take their walk types; a
+//! merge local the type of its construct. Places project their base
+//! types: a field under its aggregate's region arguments, an element or a
+//! subarray of its array. A value or local without a recorded region type
+//! has no regions.
 
 use std::ops::Range;
 
@@ -102,9 +103,9 @@ impl Typer<'_> {
         // The borrows each node has made so far.
         let mut borrows_at: FxMap<u32, u32> = FxMap::default();
         // The calls each node with overloaded steps has made so far, and
-        // the borrows and calls of each node with coercion steps (PA32:
-        // a receiver's steps' `deref` calls come first, a coercion's
-        // last, before its reborrow).
+        // the borrows and calls of each node with coercion steps (a
+        // receiver's steps' `deref` calls come first, a coercion's last,
+        // before its reborrow).
         let mut calls_at: FxMap<u32, u32> = FxMap::default();
         let totals = self.step_totals();
         for at in self.r.stmts.clone() {
@@ -165,7 +166,7 @@ impl Typer<'_> {
         }
     }
 
-    /// The PA9 type of a place.
+    /// The type checking type of a place.
     fn pa9_place_ty(&self, place: Place) -> crate::types::ty::TyId {
         match place {
             Place::Local(l) => self.b.locals[self.r.locals.start + l as usize].ty,
@@ -299,9 +300,9 @@ impl Typer<'_> {
     }
 
     /// The region type of value `v` at `source` when it is one of its
-    /// overloaded steps' borrows or calls (PA32): a dot call's receiver
-    /// steps' are its first ([`BodyFacts::deref_steps`]), a coercion's
-    /// its last before the reborrow ([`BodyFacts::coerce_steps`]; the
+    /// overloaded steps' borrows or calls: a dot call's receiver steps'
+    /// are its first ([`BodyFacts::deref_steps`]), a coercion's its
+    /// last before the reborrow ([`BodyFacts::coerce_steps`]; the
     /// node's borrow and call totals `totals`).
     fn step_value(
         &mut self,
@@ -401,7 +402,7 @@ impl Typer<'_> {
         let n = self.node(source);
         // In the view a nominal value its node constrains is made with the
         // constrained type (a program's until the constraint alone: a
-        // replaced value is destroyed in between, PA17
+        // replaced value is destroyed in between,
         // `replacement-loans/direct`).
         if constrained
             && self.view
@@ -418,11 +419,12 @@ impl Typer<'_> {
                 let first = *seen == steps;
                 *seen += 1;
                 // A node's own borrow comes first, then a coercion's
-                // reborrow. Without a PA15 reborrow region, a later borrow
-                // is a guard commit's capture again (the binding's borrow)
-                // or a reborrow PA15 related by value rules (an untargeted
-                // reference join): the reference it reborrows, so its
-                // loan lives as long as that reference.
+                // reborrow. Without a region check reborrow region, a
+                // later borrow is a guard commit's capture again (the
+                // binding's borrow) or a reborrow the region check related
+                // by value rules (an untargeted reference join): the
+                // reference it reborrows, so its loan lives as long as
+                // that reference.
                 let capture = self.facts.capture_loan(source, *seen);
                 let (rg, reborrow) = match () {
                     () if let Some(rg) = capture => (rg, false),
@@ -440,7 +442,7 @@ impl Typer<'_> {
                     return NONE;
                 }
                 t.borrow_region[v] = self.facts.number(rg);
-                // A raw borrow (PA11's reborrow of a mutable reference as a
+                // A raw borrow (the reborrow of a mutable reference as a
                 // `*const`) is the pointer, which does not keep the loan's
                 // region (`P { a: &mut x, b: { x = 2; x } }`).
                 if matches!(self.typed.types.kind(value.ty), TyKind::Pointer { .. }) {
@@ -503,17 +505,17 @@ impl Typer<'_> {
                     n.value
                 }
             }
-            // A tuple or array is built in its destination, with the type
-            // a coercion gives it; a nominal argument has its own
-            // (`inc(S { r: &mut x })`: PA16 `thin-native/lifetime-struct`).
+            // A tuple or array is built in its destination, with the type a
+            // coercion gives it; a nominal argument has its own (`inc(S {
+            // r: &mut x })`: `thin-native/lifetime-struct`).
             Rvalue::Aggregate { .. }
                 if n.coerced != NONE && !matches!(self.rt.kind(n.coerced), TyKind::Adt { .. }) =>
             {
                 n.coerced
             }
             // A coercion's cast to a raw pointer has the pointer's type, not
-            // the reference's: `(&x, {x = 2; x})` as `(*const u8, u8)`
-            // keeps no loan of `x` (PA22).
+            // the reference's: `(&x, {x = 2; x})` as `(*const u8, u8)` keeps
+            // no loan of `x`.
             Rvalue::Cast { .. }
                 if n.coerced != NONE
                     && matches!(self.rt.kind(n.coerced), TyKind::Pointer { .. }) =>

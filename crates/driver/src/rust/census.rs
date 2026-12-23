@@ -1,7 +1,7 @@
-//! The option census (PA46): every name rustc 1.98's stable command line
-//! knows, with what this compiler does for it. A name with an entry in
-//! `pa46/tests/README.md` that is not implemented yet is rejected by
-//! name; a name rustc does not know is rustc's own error.
+//! The option census: every name rustc 1.98's stable command line knows,
+//! with what this compiler does for it. A name with an entry in that is
+//! not implemented yet is rejected by name; a name rustc does not know
+//! is rustc's own error.
 
 /// What becomes of a known name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

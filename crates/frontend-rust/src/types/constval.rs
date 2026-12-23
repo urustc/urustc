@@ -1,4 +1,4 @@
-//! Product constant values (PA13): tuple, array and repeat construction,
+//! Product constant values: tuple, array and repeat construction,
 //! constructor calls and struct expressions (with an update base), field
 //! and index reads, borrows, dereferences and text literals, on the shared
 //! constant evaluator ([`super::discr`]).
@@ -89,8 +89,8 @@ impl Eval<'_, '_> {
         let items = self.active(file, items);
         if items.is_empty() && !array {
             // A unit tuple is a product of its own, which the constants
-            // that read it share (the constants view, PA25): its arena
-            // slot is its identity.
+            // that read it share (the constants view): its arena slot
+            // is its identity.
             return Ok(Value::Tuple(self.push(Value::Unit), 0));
         }
         let mut values = Vec::with_capacity(items.len());
@@ -111,7 +111,7 @@ impl Eval<'_, '_> {
         let v = self.expr(file, value, depth)?;
         let len = match self.cx.out.types.kind(self.node_ty(file, node)) {
             TyKind::Array { len_lo, len_hi, .. } => u64::from(len_lo) | u64::from(len_hi) << 32,
-            // A length of the instance's const parameter (PA20).
+            // A length of the instance's const parameter.
             TyKind::ArrayN { len, .. } => match self.env_len(len) {
                 Some(len) => len,
                 None => return Err(self.error(file, node, NOT_CONSTANT)),
@@ -133,7 +133,7 @@ impl Eval<'_, '_> {
     ) -> EResult<Value> {
         let variant = self.callee(file, callee, depth)?;
         let args = self.active(file, args);
-        // A `const fn` call runs on the constant machine (PA25).
+        // A `const fn` call runs on the constant machine.
         let Some(variant) = variant else {
             return self.call(file, node, callee, &args, depth);
         };
@@ -263,7 +263,7 @@ impl Eval<'_, '_> {
         Ok(Value::Union(variant, field - first, self.push(value)))
     }
 
-    /// `start..end`: its `Range` record (PA26).
+    /// `start..end`: its `Range` record.
     pub fn range(
         &self,
         file: u32,
@@ -375,7 +375,7 @@ impl Eval<'_, '_> {
     /// A borrowed place's value, and the storage it selects from when
     /// that storage has identity: a (non-`mut`) static, or the referent
     /// of a reference, with the positions of the fields and elements
-    /// selected from it (the constants view's allocations, PA25).
+    /// selected from it (the constants view's allocations).
     pub fn place_origin(
         &self,
         file: u32,
@@ -615,7 +615,7 @@ impl Eval<'_, '_> {
                     }
                     // A direct read moves the static's own value; an
                     // imported static's storage is its provider's, the
-                    // move reported at the read (PA29).
+                    // move reported at the read.
                     if at == node && !self.cx.k.imported.contains(def) {
                         let dep = super::discr::Dep::Def(def);
                         return Err(super::discr::Stop::Fail(
@@ -642,7 +642,7 @@ impl Eval<'_, '_> {
 /// Whether a constant of type `t` reaches, through its tuples, arrays and
 /// references, a reference to an unsized value other than a slice or
 /// `str` (rustc's `UnsizedPattern`: a `&S<[u8]>` constant cannot be a
-/// pattern; PA22 unsized struct tails).
+/// pattern; unsizing unsized struct tails).
 pub fn unsized_referent(cx: &super::Cx<'_>, t: ty::TyId) -> bool {
     let types = &cx.out.types;
     match types.kind(t) {

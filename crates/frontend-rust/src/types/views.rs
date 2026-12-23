@@ -1,6 +1,6 @@
-//! Signature forms the semantic view's type table holds (PA19), interned
-//! where the reference elaborates them (only for that view, so earlier
-//! type tables keep their numbering, except where noted):
+//! Signature forms the semantic view's type table holds, interned where
+//! the reference elaborates them (only for that view, so earlier type
+//! tables keep their numbering, except where noted):
 //!
 //! - a function's or tuple constructor's early view, right after its
 //!   signature: each early-bound lifetime as `bound(1, k)` (`k` its
@@ -13,7 +13,7 @@
 //!   lifetimes as fresh inference regions `region:1..` (rustc's
 //!   `compare_method_predicate_entailment`);
 //! - a trait impl's target with its regions erased, at its header (in
-//!   every mode: trait impls are PA19's).
+//!   every mode: trait impls are trait selection's).
 
 use super::foreign::Callable;
 use super::traits::TraitRef;
@@ -60,7 +60,8 @@ impl Cx<'_> {
         result: TyId,
         callable: Callable,
     ) {
-        // A Drop impl's method keeps PA17's dedicated path (no view).
+        // A Drop impl's method keeps drop planning's dedicated path (no
+        // view).
         if !(self.semantics || self.types_view) || self.drops.members.contains_key(&def) {
             return;
         }
@@ -83,8 +84,8 @@ impl Cx<'_> {
             }
         }
         let mut late = 0;
-        // A late lifetime only projections name is `'static` (PA21
-        // `required/different-methods-intersect`: `fn g<'b>(x:
+        // A late lifetime only projections name is `'static`
+        // (`required/different-methods-intersect`: `fn g<'b>(x:
         // Self::Out<'b>)` views as `fn(Self::Out<'static>)`).
         let unconstrained = self.unconstrained_late.get(&def).copied().unwrap_or(0);
         let map: Vec<Region> = map
@@ -125,8 +126,8 @@ impl Cx<'_> {
             return;
         }
         // Associated functions only: a free function's view keeps such a
-        // lifetime bound (PA21 `gat-values/quantified-equality`; probes
-        // `/tmp/l131/C/p/b.rs` free, `e.rs`, `f.rs`, `h.rs` methods).
+        // lifetime bound (`gat-values/quantified-equality`; free, `h.rs`
+        // methods).
         let traits = &self.out.traits;
         if !(traits.member_of.contains_key(&def)
             || traits.impl_member.contains_key(&def)
@@ -146,10 +147,10 @@ impl Cx<'_> {
     /// in binder order when the two orders differ: its binder numbers
     /// lifetimes as its signature names them, and a path's lifetime
     /// arguments (written or fresh `item-argument` regions) follow the
-    /// declaration (PA20 loop 124 `erased-input-lifetime`: `f<'a, 'b:
-    /// 'a, ..>(x: <&'b T as P<'a>>::Value)` takes `'1` for `'a`, `'2`
-    /// for `'b`; `b1`..`b4`). `declared` lists the lifetimes in
-    /// declaration order with their binder indices.
+    /// declaration (`erased-input-lifetime`: `f<'a, 'b: 'a, ..>(x: <&'b
+    /// T as P<'a>>::Value)` takes `'1` for `'a`, `'2` for `'b`;
+    /// `b1`..`b4`). `declared` lists the lifetimes in declaration order
+    /// with their binder indices.
     pub(super) fn record_early_order(&mut self, def: u32, declared: &[(u32, u32)]) {
         let traits = &self.out.traits;
         if traits.member_of.contains_key(&def)
@@ -386,7 +387,7 @@ impl Cx<'_> {
     pub(super) fn own_early_indices(&self, def: u32) -> Vec<u32> {
         // An imported trait's method has its provider's flags, after its
         // trait's lifetimes (core's `Pattern::is_suffix_of<'a>`, whose
-        // where-clause names `'a`); a stated library's has none (PA26).
+        // where-clause names `'a`); a stated library's has none.
         if self.k.defs[def as usize].file == crate::names::NONE {
             let traits = &self.out.traits;
             let Some(&t) = traits.member_of.get(&def) else {
@@ -437,7 +438,7 @@ impl Cx<'_> {
     /// Interns the types among `parts`, of the predicates trait member
     /// `declared` promises impl member `own`, that name a projection:
     /// under the impl's application `tref`, then with its definitions,
-    /// then in normal form (PA20 `member-requirements/written-selected`:
+    /// then in normal form (`member-requirements/written-selected`:
     /// `<Array<T, N> as Sequence<T>>::Len`, `N`). One the member's
     /// signature names takes its definition as the signature does.
     pub(super) fn promised_projections(
@@ -523,11 +524,11 @@ impl Cx<'_> {
         }
         // A trait signature takes the impl's definitions as it is
         // applied, so their projections are not listed (`fn c(self) ->
-        // Self::K` for `P` is `fn(P) -> E`). PA21's view lists one
-        // naming a late lifetime whose result is a projection as written
-        // first (`fn d(&self) -> Self::K`, but not `-> G<Self::K>`), the
-        // trait view a family's alone, and a source core's view each
-        // (PA41 `source-field-autorefs`).
+        // Self::K` for `P` is `fn(P) -> E`). Bound checking's view lists
+        // one naming a late lifetime whose result is a projection as
+        // written first (`fn d(&self) -> Self::K`, but not `->
+        // G<Self::K>`), the trait view a family's alone, and a source
+        // core's view each (`source-field-autorefs`).
         let parts = [their_result].into_iter().chain(theirs.iter().copied());
         let bare = matches!(self.out.types.kind(their_result), TyKind::Projection { .. });
         let written = match self.semantics {
@@ -554,13 +555,12 @@ impl Cx<'_> {
             None => self.intern_view(0, &theirs, their_result, their_unsafe, &map, args),
         };
         // Without lifetimes the impl's signature is its own. Its written
-        // signature is liberated first (early lifetimes as the view's
-        // bound ones), its normal form after the view's (PA21
-        // `method-noninjective`: `fn(&'1 X) -> <X as Lending>::Ref<'static>`,
-        // then `fn(&'1 X) -> u32`; `erased-late-proven`, probes
-        // `/tmp/l130/E/probes/e1*.rs`: `fn(<u8 as Q>::Out<'b0>)` for an
-        // early `'a`). Only a family projection is listed as written
-        // (`fn m(&self, i: Self::I)` is `fn(&'1 R<'a>, &'a u16)`;
+        // signature is liberated first (early lifetimes as the view's bound
+        // ones), its normal form after the view's (`method-noninjective`:
+        // `fn(&'1 X) -> <X as Lending>::Ref<'static>`, then `fn(&'1 X) ->
+        // u32`; `erased-late-proven`,: `fn(<u8 as Q>::Out<'b0>)` for an early
+        // `'a`). Only a family projection is listed as written (`fn m(&self,
+        // i: Self::I)` is `fn(&'1 R<'a>, &'a u16)`;
         // `listing-rows/method.txt`).
         let my_flags: Vec<bool> = self
             .out
@@ -596,12 +596,12 @@ impl Cx<'_> {
             ),
             _ => (false, None),
         };
-        // Then the view normalized (PA21 probes `/tmp/l129/w/c*.rs`:
-        // `fn(T) -> <u8 as Q>::Out` then `fn(T) -> u8`; `associated-value`:
-        // `fn(&'b0 u8) -> u8` for `fn(&'b0 u8) -> <u8 as Get>::Item`): under
-        // an impl without lifetimes its own projections as their
-        // definitions, a family definition's own lifetimes first at fresh
-        // regions after the liberated ones; else its normal form.
+        // Then the view normalized (`fn(T) -> <u8 as Q>::Out` then `fn(T) ->
+        // u8`; `associated-value`: `fn(&'b0 u8) -> u8` for `fn(&'b0 u8) ->
+        // <u8 as Get>::Item`): under an impl without lifetimes its own
+        // projections as their definitions, a family definition's own
+        // lifetimes first at fresh regions after the liberated ones; else
+        // its normal form.
         let mut fresh = my_flags.iter().filter(|&&e| !e).count() as u32;
         if self.out.types.has_projections(view) {
             match imp {
@@ -610,11 +610,11 @@ impl Cx<'_> {
                     self.intern_family_definitions_at(view, fresh);
                     self.own_definitions(view, imp);
                 }
-                // An impl with lifetimes defines its own projections over
-                // its header under them (reference probes: `impl<'a> Get
-                // for First<'a> { type Item = &'a u8; .. }` views `fn(&'b1
-                // First<'a>) -> &'a u8`).
-                // A family's selection first ([`Cx::intern_header_definitions`]).
+                // An impl with lifetimes defines its own projections over its
+                // header under them (`impl<'a> Get for First<'a> { type Item
+                // = &'a u8; .. }` views `fn(&'b1 First<'a>) -> &'a u8`). A
+                // family's selection first
+                // ([`Cx::intern_header_definitions`]).
                 Some(imp) if self.only_own_projections(view, imp) => {
                     self.intern_header_definitions(view, imp, &mut fresh);
                     self.own_definitions(view, imp);
@@ -628,13 +628,13 @@ impl Cx<'_> {
             && self.out.types.has_projections(w)
         {
             // A view without projections leaves the liberated signature's
-            // family definitions at fresh regions (probe `e13`: `&'2 u8`
-            // for `fn(<u8 as Q>::Out<'b0>, &'1 u8)`).
+            // family definitions at fresh regions (`&'2 u8` for `fn(<u8
+            // as Q>::Out<'b0>, &'1 u8)`).
             self.intern_family_definitions_at(w, my_flags.iter().filter(|&&e| !e).count() as u32);
         }
         // So is the liberated written signature's under an impl with
-        // lifetimes (probes `c5`, `c7`: `W<'5>`, `W<'6>`, `&'6 u8`, then
-        // `&'1 &'6 u8` for `<W<'b0> as Q>::Out<'1>`).
+        // lifetimes (`W<'5>`, `W<'6>`, `&'6 u8`, then `&'1 &'6 u8` for
+        // `<W<'b0> as Q>::Out<'1>`).
         if let (true, Some(w), Some(imp)) = (normal_after, liberated, imp)
             && self.out.traits.impls[imp as usize].lifetimes > 0
             && self.only_own_projections(w, imp)
@@ -651,7 +651,7 @@ impl Cx<'_> {
     /// bounded projection, the equality's over it, then the value, over
     /// the impl's header; an impl with lifetimes repeats them at fresh
     /// regions after `next`, each own projection selecting its header at
-    /// the next ones (PA43 probes `h1n`..`h4n`, `h7`).
+    /// the next ones (coroutine typing).
     pub(super) fn bound_equality_forms(&mut self, at: u32, mut next: u32) {
         let i = &self.out.traits.impls[at as usize];
         let (tref, count) = (i.tref, i.lifetimes);
@@ -763,8 +763,8 @@ impl Cx<'_> {
                     && header;
                 let template = defined.and_then(|d| self.out.traits.assoc_ty.get(&d).copied());
                 // A supertrait's projection under the same header, defined
-                // by that trait's impl (`<Wrap as Deref>::Target` in
-                // `impl DerefMut for Wrap`'s view is `Inner`; PA41
+                // by that trait's impl (`<Wrap as Deref>::Target` in `impl
+                // DerefMut for Wrap`'s view is `Inner`;
                 // `source-field-autorefs`), both impls without lifetimes.
                 if !mine && i.lifetimes == 0 && ra == 0 {
                     let header = &types.list(targs)[..ta];
@@ -843,8 +843,8 @@ impl Cx<'_> {
                 region,
                 referent: self.own_definitions(referent, imp),
             },
-            // An aggregate's type arguments (PA26 loop 157 `v/n`: `fn(&'b1
-            // mut It<'b0, T>) -> Option<&'b0 T>` for `Option<Self::Item>`).
+            // An aggregate's type arguments (`v/n`: `fn(&'b1 mut It<'b0,
+            // T>) -> Option<&'b0 T>` for `Option<Self::Item>`).
             TyKind::Adt { def, args, targs } => {
                 let items: Vec<TyId> = types.list(targs).to_vec();
                 let items: Vec<TyId> = items
@@ -905,12 +905,11 @@ impl Cx<'_> {
     }
 
     /// Interns impl `imp`'s selection (it has lifetimes) for each family
-    /// projection `ty` names as the reference normalizes it, at fresh
-    /// regions numbered after `fresh`: the impl's header at fresh
-    /// lifetimes, the goal's trait arguments erased, then the definition,
-    /// its own lifetimes the goal's (a bound one fresh) and the impl's
-    /// fresh after them, its `Self` first (probes `/tmp/l130/E/probes/c*.rs`:
-    /// `W<'2>`, `W<'4>`, `&'4 u8`, `&'3 &'4 u8` for `<W<'b0> as
+    /// projection `ty` names as the reference normalizes it, at fresh regions
+    /// numbered after `fresh`: the impl's header at fresh lifetimes, the
+    /// goal's trait arguments erased, then the definition, its own lifetimes
+    /// the goal's (a bound one fresh) and the impl's fresh after them, its
+    /// `Self` first (`W<'2>`, `W<'4>`, `&'4 u8`, `&'3 &'4 u8` for `<W<'b0> as
     /// Q>::Out<'b1>` and `type Out<'a> = &'a &'p u8`).
     fn intern_header_definitions(&mut self, ty: TyId, imp: u32, fresh: &mut u32) {
         let (count, tref) = (
@@ -1008,9 +1007,9 @@ impl Cx<'_> {
                         },
                     );
                     // A family the value names is normalized in turn, a
-                    // fresh region per own lifetime (probe `f1`: `'5` for
-                    // `F::Ref<'3>`; `forwarding/method-distinct-preserved`),
-                    // its type arguments under them where they were opened
+                    // fresh region per own lifetime (`'5` for `F::Ref<'3>`;
+                    // `forwarding/method-distinct-preserved`), its type
+                    // arguments under them where they were opened
                     // (`method-nested`: `fn(&'b u8, &'5 u8)`).
                     self.nested_family_inputs(value, &opened, fresh);
                 }
@@ -1259,9 +1258,9 @@ impl Cx<'_> {
 
     /// Interns a trait impl target without type parameters with its
     /// regions (the impl's and its function binders') as `'static`, then
-    /// its trait arguments likewise (PA21 `nested-callable`: `impl<'a>
+    /// its trait arguments likewise (`nested-callable`: `impl<'a>
     /// Read<fn(&'a u8)> for u8` interns `&'static u8`, `fn(&'static
-    /// u8)`; reference probes `/tmp/l130/D/probes/z{3,5}`).
+    /// u8)`).
     pub(super) fn intern_erased_target(&mut self, targs: List) {
         let items: Vec<TyId> = self.out.types.list(targs).to_vec();
         for t in items {

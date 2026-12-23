@@ -1,12 +1,13 @@
-//! Conflicting inherited associated equalities (PA20 release repair of
-//! exports `d904b1fed303`/`cbae870609fd`, `contracts/equations/lowir/
-//! unused-*`): an owner's own trait predicate `X: B` demands the
-//! equalities `B` states of its `Self` (`trait B: A<Out = u8>` demands
-//! `<X as A>::Out == u8`), and another assumed value for that projection
-//! makes the demand ambiguous even when no use names the projection
-//! (rustc E0284 from the predicate's well-formedness: `wfcheck` proves
-//! the nominal obligations `predicates_of(B)`, which hold its supertrait
-//! projection bounds, under the owner's elaborated environment).
+//! Conflicting inherited associated equalities (release repair of
+//! exports `d904b1fed303`/`cbae870609fd`,
+//! `contracts/equations/lowir/unused-*`): an owner's own trait predicate
+//! `X: B` demands the equalities `B` states of its `Self` (`trait B:
+//! A<Out = u8>` demands `<X as A>::Out == u8`), and another assumed
+//! value for that projection makes the demand ambiguous even when no use
+//! names the projection (rustc E0284 from the predicate's
+//! well-formedness: `wfcheck` proves the nominal obligations
+//! `predicates_of(B)`, which hold its supertrait projection bounds,
+//! under the owner's elaborated environment).
 
 use super::traits::TraitRef;
 use super::ty::{Region, Subst, TyId};
@@ -70,19 +71,18 @@ impl Cx<'_> {
     /// As the reference, only values naming no parameter, region or
     /// projection compare (`u8` against `u16` or `[u8; 3]`); `&'static u8`
     /// against `&'static u16`, `V`, `(Self,)` or `<u8 as Id>::Out` pass,
-    /// where rustc reports E0284 (probes `student.tests/pa20/
-    /// repair-probes/eqconflict.txt`). Equalities written directly on the
-    /// owner demand nothing (`T: A<Out = u8> + A<Out = u16>` alone is
-    /// accepted, ambiguous only where a use demands the projection).
-    /// Projection inputs compare exactly, lifetimes included.
+    /// where rustc reports E0284. Equalities written directly on the owner
+    /// demand nothing (`T: A<Out = u8> + A<Out = u16>` alone is accepted,
+    /// ambiguous only where a use demands the projection). Projection
+    /// inputs compare exactly, lifetimes included.
     ///
     /// A function's or aggregate's conflict waits for the projection uses
     /// that precede it ([`Cx::conflict_rank`]) when there are any: the
     /// reference proves a function's written projections (`fn g(x: <u8 as
     /// A>::Out)`, `T::Out` under two assumed values) as it lowers its
     /// signature, before a later function's or any aggregate's conflict,
-    /// and a function's own closed ones before its conflict (repair review
-    /// probes `repair-probes/eqorder.txt`).
+    /// and a function's own closed ones before its conflict (repair
+    /// review).
     pub(super) fn check_equality_conflicts(&mut self, owner: u32) -> TResult<()> {
         if self.k.defs[owner as usize].file == NONE {
             return Ok(());

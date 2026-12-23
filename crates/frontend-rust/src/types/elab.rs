@@ -1,4 +1,4 @@
-//! Declaration elaboration (PA9): type syntax to canonical types.
+//! Declaration elaboration: type syntax to canonical types.
 //!
 //! Lowering follows resolved definitions: a type name is a primitive or an
 //! alias, whose target is elaborated once on first use. An alias open on
@@ -49,9 +49,9 @@ const OBJECT_SELF_DEFAULT: &str = "object arguments cannot depend on an erased S
 const DEFERRED: &str = "alias elaboration deferred";
 
 /// The lowering depth beyond which an alias first used inside another
-/// alias's target is deferred. Type syntax nests at most PA4's nesting
-/// budget, so the native stack
-/// holds a bounded number of lowering frames however long a chain is.
+/// alias's target is deferred. Type syntax nests at most the expression
+/// parser's nesting budget, so the native stack holds a bounded number
+/// of lowering frames however long a chain is.
 const ALIAS_DEPTH: u32 = 512;
 
 /// Alias elaboration progress.
@@ -105,7 +105,7 @@ enum Elision {
 
 /// A signature's output elision carried into a declaration frame: an
 /// opaque result's bound constraints (`impl Get<Item = &u8>`) lower their
-/// values apart, the elided lifetime the signature's (PA21; rustc's
+/// values apart, the elided lifetime the signature's (rustc's
 /// return-position elision covers the whole `impl` type).
 #[derive(Clone, Copy, Debug)]
 pub struct CarriedElision(RegionAt);
@@ -150,9 +150,9 @@ pub struct OpenUse {
 
 /// An aggregate use a lowering records: the aggregate, its type and const
 /// arguments, its lifetime arguments, and the function pointer and object
-/// binders enclosing it. A projection `<X as Tr>::Out` in a declaration records
-/// its trait application `X: Tr` (`def` the trait) at its own node
-/// (`projection`, PA20): it must hold for the type to be well formed.
+/// binders enclosing it. A projection `<X as Tr>::Out` in a declaration
+/// records its trait application `X: Tr` (`def` the trait) at its own node
+/// (`projection`): it must hold for the type to be well formed.
 pub struct NominalUse {
     pub def: u32,
     pub targs: Vec<TyId>,
@@ -178,10 +178,10 @@ pub struct AliasSite {
     pub ty: T,
     /// An alias without type parameters: its target is proved once, its
     /// lifetime arguments (`lifetimes`, raw regions) opened by fresh
-    /// regions equal to them ([`Body::site_proof_at`]; PA20 `let x:
-    /// X<'_>` for `type X<'a> = <S as A<'a>>::Out` proves `2 = 1, 2 =
-    /// 3`). Else the substituted target is proved, then proved again as
-    /// the written use (`loop94/k4`).
+    /// regions equal to them ([`Body::site_proof_at`]; `let x: X<'_>`
+    /// for `type X<'a> = <S as A<'a>>::Out` proves `2 = 1, 2 = 3`).
+    /// Else the substituted target is proved, then proved again as the
+    /// written use.
     pub single: bool,
     /// Whether the alias itself writes the target out, naming none of its
     /// parameters.
@@ -210,27 +210,27 @@ pub struct Lower<'l> {
     pub fresh: Vec<(u32, u32)>,
     /// A function signature's aggregate uses `(aggregate, arguments)`
     /// with concrete arguments, checked against the aggregates' bounds
-    /// after the function's assumptions (PA18).
+    /// after the function's assumptions.
     pub nominal: Option<Vec<NominalUse>>,
     /// A generic parameter default is being lowered: a parameter's
-    /// shorthand projection cannot see its bounds there (PA20).
+    /// shorthand projection cannot see its bounds there.
     pub default: bool,
     /// An impl header's `Self` and its target, lowered in the header's
-    /// frame, while its trait reference lowers (PA32).
+    /// frame, while its trait reference lowers.
     pub impl_self: Option<(u32, TyId)>,
     /// The semantic view's closed body annotation projections over body
     /// regions, `(projection node, projection, pending index)`: the body
-    /// normalizes each in a proof at its node (PA20).
+    /// normalizes each in a proof at its node.
     pub sites: Vec<(u32, TyId, u32)>,
     /// The semantic view's signature normalization as the signature
-    /// lowers ([`super::sigprobe`], PA20).
+    /// lowers ([`super::sigprobe`]).
     pub probe: Option<Box<super::sigprobe::SigProbe>>,
     /// [`Self::probe`] while a qualified type lowers: its chain's
     /// innermost projection may probe at once ([`Cx::probe_innermost`]).
     pub held: Option<Box<super::sigprobe::SigProbe>>,
     /// The semantic view's closed alias annotations whose targets hold
     /// projections over body regions: the body proves them at the alias
-    /// path (PA20 loop 94).
+    /// path (projection).
     pub alias_sites: Vec<AliasSite>,
     /// The aggregates with trait predicates written over inferred arguments
     /// in a context that checks aggregate uses, with the function pointer
@@ -242,16 +242,16 @@ pub struct Lower<'l> {
     /// them consecutively at the path).
     reused: crate::names::FxMap<u32, u32>,
     /// The semantic view's declaration lowering whose composite nodes
-    /// intern their normal form first ([`Cx::normal_first`], PA20).
+    /// intern their normal form first ([`Cx::normal_first`]).
     pub firsts: Option<Firsts>,
-    /// A body's written type, whose closed projections the annotation
-    /// pass proves at their sites ([`Self::sites`], [`Self::alias_sites`])
-    /// even without regions; an expression path's normalize at their
-    /// node (`loop97/max_nested`: `<() as A>::Out::MAX`).
+    /// A body's written type, whose closed projections the annotation pass
+    /// proves at their sites ([`Self::sites`], [`Self::alias_sites`]) even
+    /// without regions; an expression path's normalize at their node (`<()
+    /// as A>::Out::MAX`).
     pub annotation: bool,
     /// The semantic view's rigid projections over a function's
     /// parameters this body lowering met outside fn pointers, by node,
-    /// in order ([`Body::annotation_queries`], PA20 loop 120).
+    /// in order ([`Body::annotation_queries`], projection).
     pub queried: Vec<(u32, TyId)>,
     /// The regions of the body's trait assumptions while the annotation
     /// pass lowers an annotation: each rigid projection, and each
@@ -263,17 +263,17 @@ pub struct Lower<'l> {
     /// quantified equality's binder region, [`Cx::quantified_query`]) the
     /// original equal to it.
     pub queries: Vec<(u32, u32, Region, bool)>,
-    /// The open `for<..>` binder of a quantified predicate (PA21): its
-    /// lifetimes in declaration order and the frame count when it opened.
-    /// Its lifetime `i`, `k` function binders down, lowers to
-    /// `bound(QDEPTH + k, i)` ([`super::quantified`]).
+    /// The open `for<..>` binder of a quantified predicate: its lifetimes
+    /// in declaration order and the frame count when it opened. Its
+    /// lifetime `i`, `k` function binders down, lowers to `bound(QDEPTH +
+    /// k, i)` ([`super::quantified`]).
     pub quantifier: Option<Quantifier>,
     /// The quantifiers (and whether canonical) around the objects whose
     /// principals are being lowered, outermost first: each object's binder
     /// is one level more to them ([`Lower::open_object`]).
     pub outer: Vec<(Option<Quantifier>, bool)>,
     /// A source callable bound's or object principal's parenthesized
-    /// arguments (PA32): their elided lifetimes are its binder's
+    /// arguments: their elided lifetimes are its binder's
     /// ([`super::callsugar`]).
     pub sugar: Option<super::callsugar::Sugar>,
     /// Whether that binder lowers in its canonical form (the semantic
@@ -281,8 +281,8 @@ pub struct Lower<'l> {
     /// enclosing frames' one binder further out.
     pub canonical: bool,
     /// The object lifetime default the enclosing type gives the type
-    /// being lowered (PA23: a reference's region for its referent); any
-    /// other type constructor clears it.
+    /// being lowered (a reference's region for its referent); any other
+    /// type constructor clears it.
     pub object_default: Option<Region>,
     /// The object lifetime defaults of the container whose type arguments
     /// lower next ([`Cx::container_defaults`]), taken by them.
@@ -365,7 +365,7 @@ impl<'l> Lower<'l> {
             .unwrap_or_default()
     }
 
-    /// The regions an opaque result captures (PA21, edition 2024): the
+    /// The regions an opaque result captures (edition 2024): the
     /// innermost frame's named lifetimes in declaration order (one not
     /// yet used takes the next index), then its elided input lifetimes.
     pub fn capture_regions(&mut self) -> Vec<Region> {
@@ -737,9 +737,9 @@ impl Cx<'_> {
     /// (its parts' normal forms) first when it differs (the reference's
     /// declaration order: `(fn(<u8 as A>::Out), u8)` interns `fn(u8)`
     /// before `fn(<u8 as A>::Out)` and `(fn(u8), u8)` before the written
-    /// tuple, loop 105 `d2`, `w1`–`w3`). So does a signature whose probe
-    /// normalized every part (`fn f(i: W<<u8 as A>::I>)` interns
-    /// `W<u32>` first; `listing-rows/wrapper.txt`).
+    /// tuple, `d2`, `w1`–`w3`). So does a signature whose probe normalized
+    /// every part (`fn f(i: W<<u8 as A>::I>)` interns `W<u32>` first;
+    /// `listing-rows/wrapper.txt`).
     fn normal_first(&mut self, lower: &mut Lower<'_>, kind: TyKind) -> TyId {
         let probed = lower.firsts.is_none() && lower.probe.as_ref().is_some_and(|p| !p.per_node);
         let parts = match (lower.firsts.is_some() || probed, kind) {
@@ -842,8 +842,8 @@ impl Cx<'_> {
         });
         let ty = self.out.types.intern(kind);
         // A part left to the declaration's nodes leaves the whole to them
-        // (thirteenth audit `review128/b_l*`: `type F<T> = <W<<W<T> as
-        // A>::Out> as A>::Out`'s `W<..>` node is `W<T>`).
+        // (`type F<T> = <W<<W<T> as A>::Out> as A>::Out`'s `W<..>` node
+        // is `W<T>`).
         if let Some(f) = lower.firsts.as_mut()
             && parts
                 .iter()
@@ -871,7 +871,7 @@ impl Cx<'_> {
             return n;
         }
         // An alias's projection node its declaration probe normalized
-        // ([`super::sigprobe`], PA20 loop 126).
+        // ([`super::sigprobe`], projection).
         if let Some(n) = lower.probe.as_ref().and_then(|p| p.normal_of(t)) {
             if let Some(f) = lower.firsts.as_mut() {
                 f.normals.insert(t, n);
@@ -1050,8 +1050,8 @@ impl Cx<'_> {
             {
                 return Err(self.error(file, second, super::opaque::MULTIPLE_CAPTURES));
             }
-            // An `impl` type names a trait (PA21
-            // `anonymous-inputs/lifetime-only`: `impl 'a`).
+            // An `impl` type names a trait
+            // (`anonymous-inputs/lifetime-only`: `impl 'a`).
             Kind::TraitType {
                 is_impl: true,
                 bounds,
@@ -1083,7 +1083,7 @@ impl Cx<'_> {
 
     /// Rejects a `dyn` type whose trait bound omits a parameter with a
     /// default that names the trait's `Self` (the rest of trait objects
-    /// is PA23).
+    /// is object typing).
     fn object_defaults(&mut self, file: u32, node: NodeId, bounds: ListId) -> TResult<()> {
         let bounds: Vec<u32> = self.k.files[file as usize].ast.list(bounds).to_vec();
         for raw in bounds {
@@ -1134,7 +1134,7 @@ impl Cx<'_> {
             return Err(self.error(file, segment, PAREN_ARGS));
         }
         let Some(def) = self.reference(file, node, Ns::Type) else {
-            // A type-relative `Self::Item` (PA20).
+            // A type-relative `Self::Item`.
             let key = crate::names::node_key(file, node.index());
             if let Some(&base) = self
                 .self_paths
@@ -1143,7 +1143,7 @@ impl Cx<'_> {
             {
                 return self.lower_shorthand(lower, node, base);
             }
-            // An aggregate's `S::A` (PA20's inherent associated types).
+            // An aggregate's `S::A` (the inherent associated types).
             if let Some(&(base, module)) = self.type_paths.get(&key)
                 && let Some(t) = self.inherent_type_path(lower, node, base, module)?
             {
@@ -1166,7 +1166,7 @@ impl Cx<'_> {
                 Some(&term) => Ok(T::canon(term)),
                 None => Err(self.error(file, node, UNSUPPORTED)),
             },
-            // `Trait::Item` names no implementation (PA20).
+            // `Trait::Item` names no implementation.
             DefKind::Alias if self.out.traits.assoc_of.contains_key(&def) => {
                 Err(self.error(file, node, super::assoc::SHORTHAND))
             }
@@ -1181,9 +1181,9 @@ impl Cx<'_> {
                         false => self.out.types.substitute(template, &args),
                     };
                     // Its target's projections are written here, as a
-                    // generic alias's are (eighth audit: `type P = <NC as
-                    // A>::Out` under `impl<T: Copy> A for T` was accepted
-                    // at `let x: P`, `fn g(x: P)` and `struct H { f: P }`).
+                    // generic alias's are (`type P = <NC as A>::Out` under
+                    // `impl<T: Copy> A for T` was accepted at `let x: P`,
+                    // `fn g(x: P)` and `struct H { f: P }`).
                     if lower.nominal.is_some() && self.out.types.has_projections(template) {
                         self.projection_uses_at(lower, node, template);
                     }
@@ -1219,7 +1219,7 @@ impl Cx<'_> {
                     .as_ref()
                     .map_or(0, |infer| infer.projections.len());
                 // Closed arguments substitute at once (`P<'_, u8>` interns
-                // no `(T, &'1 u8)`, PA20), else the lifetimes first.
+                // no `(T, &'1 u8)`), else the lifetimes first.
                 let t = match args.is_empty() {
                     true => {
                         let first = lower
@@ -1229,7 +1229,7 @@ impl Cx<'_> {
                         let t = self.substitute_local(lower, template, &targs);
                         // An open target whose projections name a fn
                         // pointer's own regions is proved at the path too,
-                        // in quantified proofs (PA20 loop 110 `ambient-
+                        // in quantified proofs (`ambient-
                         // reference-binder`: `F<_>` for `type F<T> =
                         // for<'a> fn(<W<T> as A<'a>>::Out)`).
                         let end = lower
@@ -1282,8 +1282,8 @@ impl Cx<'_> {
                         // The semantic view proves an open target's
                         // projections over body regions or the function's
                         // lifetimes at the path, as the body types it
-                        // (`P<'_, _>`, PA20 `unique-reference-reborrow`;
-                        // `P<'a, _>`'s first proof opens `'a`, `loop94/v1`).
+                        // (`P<'_, _>`, `unique-reference-reborrow`; `P<'a,
+                        // _>`'s first proof opens `'a`).
                         let end = lower
                             .infer
                             .as_ref()
@@ -1306,14 +1306,14 @@ impl Cx<'_> {
                     }
                 };
                 // A body annotation's projections through the alias report
-                // here when no impl can normalize them (PA20
-                // `output-cannot-select-header`).
+                // here when no impl can normalize them
+                // (`output-cannot-select-header`).
                 if let Some(infer) = lower.infer.as_mut() {
                     for p in infer.projections.iter_mut().skip(mark) {
                         p.site = node.index();
                     }
                 }
-                // Its target's projections are written here (PA20).
+                // Its target's projections are written here.
                 if lower.nominal.is_some()
                     && self.out.types.has_projections(template)
                     && let Some(c) = t.as_canon()
@@ -1378,7 +1378,7 @@ impl Cx<'_> {
                     return Ok(T::canon(self.out.def_ty[def as usize]));
                 }
                 // A signature's aggregate arguments meet the aggregate's
-                // bounds once the function's assumptions are known (PA18).
+                // bounds once the function's assumptions are known.
                 let binders = lower.use_binders();
                 let known = targs.iter().all(|t| t.as_canon().is_some());
                 let open = !known
@@ -1412,7 +1412,7 @@ impl Cx<'_> {
                 adt
             }
             // An impl header's `Self` in its trait reference is its
-            // lowered target (PA32 `impl PartialEq<&Self> for CStr`).
+            // lowered target (`impl PartialEq<&Self> for CStr`).
             DefKind::SelfType
                 if lower.frames.len() == 1
                     && lower.impl_self.is_some_and(|(own, _)| own == def) =>
@@ -1420,7 +1420,7 @@ impl Cx<'_> {
                 Ok(T::canon(lower.impl_self.expect("checked").1))
             }
             // A Drop impl's `Self`: its target over the method binder's
-            // first indices (PA17).
+            // first indices.
             DefKind::SelfType if !lower.frames.is_empty() => {
                 // Under a canonical quantifier the header frame sits one
                 // binder further out (as [`Cx::region_at`]'s frames).
@@ -1429,7 +1429,7 @@ impl Cx<'_> {
                     None => Err(self.error(file, node, UNSUPPORTED)),
                 }
             }
-            // An extern type (PA32): its own nominal type.
+            // An extern type: its own nominal type.
             DefKind::ForeignType => Ok(T::canon(self.out.types.intern(TyKind::Foreign { def }))),
             _ => Err(self.error(file, node, UNSUPPORTED)),
         }
@@ -1460,8 +1460,8 @@ impl Cx<'_> {
 
     /// The type an alias or aggregate prefix of a value path `A::<..>::V`
     /// denotes, or an alias that is a struct's own path `A::<..>`: the
-    /// arguments of its segment, `back` from the last, omitted ones inferred
-    /// (PA18).
+    /// arguments of its segment, `back` from the last, omitted ones
+    /// inferred.
     pub(super) fn alias_prefix(
         &mut self,
         lower: &mut Lower<'_>,
@@ -1503,17 +1503,16 @@ impl Cx<'_> {
         };
         let segment = own.map(|at| segments[at]);
         let typed = !self.params_of(alias).is_empty();
-        // An alias takes exactly its own parameters (PA19
-        // `alias-unexpected-argument`).
+        // An alias takes exactly its own parameters
+        // (`alias-unexpected-argument`).
         if !typed
             && self.k.defs[alias as usize].kind == DefKind::Alias
             && !self.positional_args(file, &written).is_empty()
         {
             return Err(self.error(file, node, super::generics::VALUE_COUNT));
         }
-        // The semantic view lowers a typed prefix's written types before
-        // its elided lifetimes (`loop110/prefix_n1`: `S::<&u8>::f`'s `&'1 u8`,
-        // then `S<'2, &'1 u8>`).
+        // The semantic view lowers a typed prefix's written types before its
+        // elided lifetimes (`S::<&u8>::f`'s `&'1 u8`, then `S<'2, &'1 u8>`).
         let early = match self.semantics && typed {
             true => Some(self.type_args(lower, node, &written, alias, Omitted::Infer)?),
             false => None,
@@ -1544,7 +1543,7 @@ impl Cx<'_> {
         };
         self.ready_prefix_owner(alias)?;
         // Known arguments substitute with the lifetimes at once (the
-        // semantic view interns `S<'1, u8>` alone, `loop110/prefix_m3`).
+        // semantic view interns `S<'1, u8>` alone).
         if self.semantics && !args.is_empty() && targs.iter().all(|t| t.as_canon().is_some()) {
             let types: Vec<TyId> = targs.iter().map(|t| t.0).collect();
             return Ok(T::canon(self.out.types.subst(
@@ -1611,8 +1610,8 @@ impl Cx<'_> {
     }
 
     /// The lifetime arguments of a type path naming generic `def`: its
-    /// last segment's, each a region of the use, or elided ones (an
-    /// empty list elides too).
+    /// last segment's, each region of the use, or elided ones (an empty
+    /// list elides too).
     pub(super) fn lifetime_args(
         &mut self,
         lower: &mut Lower<'_>,
@@ -1624,7 +1623,7 @@ impl Cx<'_> {
     }
 
     /// [`Self::lifetime_args`] of the arguments `written` on the segment
-    /// naming `def` (a value path's prefix segment, PA18).
+    /// naming `def` (a value path's prefix segment).
     fn lifetime_args_of(
         &mut self,
         lower: &mut Lower<'_>,
@@ -1635,7 +1634,7 @@ impl Cx<'_> {
         let count = self.out.generics_of(def).0.len();
         let typed = !self.params_of(def).is_empty();
         // A published library type without parameters takes no type
-        // arguments (PA28 `AtomicU32<u8>`: the reference's arity error).
+        // arguments (`AtomicU32<u8>`: the reference's arity error).
         let file = lower.file;
         if !typed
             && count == 0
@@ -1650,7 +1649,7 @@ impl Cx<'_> {
             return Err(self.error(file, node, super::generics::EXTRA));
         }
         // An alias projecting only under fn pointers proves it under their
-        // binder, its `'_` elided at itself (PA20 `alias-callable`).
+        // binder, its `'_` elided at itself (`alias-callable`).
         let target = match self.k.defs.get(def as usize).map(|d| d.kind) {
             Some(DefKind::Alias) if self.semantics => self.out.def_ty[def as usize],
             _ => NONE,
@@ -1663,7 +1662,7 @@ impl Cx<'_> {
     }
 
     /// The `count` lifetime arguments family member segment `segment`
-    /// writes in `written` (PA21; an empty list elides them).
+    /// writes in `written` (an empty list elides them).
     pub(super) fn family_lifetimes(
         &mut self,
         lower: &mut Lower<'_>,
@@ -1674,7 +1673,7 @@ impl Cx<'_> {
         self.lifetime_written(lower, segment, count, true, written, false)
     }
 
-    /// The `count` lifetime arguments of a trait path (PA19).
+    /// The `count` lifetime arguments of a trait path.
     pub(super) fn lifetime_list(
         &mut self,
         lower: &mut Lower<'_>,
@@ -1835,10 +1834,10 @@ impl Cx<'_> {
                 };
                 let region = self.region(lower, node, lifetime)?;
                 // A body's elided reference leaves its object's lifetime
-                // to inference on its own (PA23: `let x: &dyn V = &n;`
-                // calls `impl dyn V`'s methods); one a function pointer
-                // type's elision binds is its default (`fn(&dyn D) ->
-                // &dyn B`, fork probe `/tmp/pa23p/d7.rs`).
+                // to inference on its own (`let x: &dyn V = &n;` calls
+                // `impl dyn V`'s methods); one a function pointer type's
+                // elision binds is its default (`fn(&dyn D) -> &dyn B`,
+                // fork).
                 lower.object_default = match (lifetime, lower.mode) {
                     (None, Mode::Body) if region.as_bound().is_none() => None,
                     _ => Some(region),
@@ -1903,8 +1902,8 @@ impl Cx<'_> {
         }
         let Kind::Literal(lit) = ast.node(node).kind else {
             // A parameter-free constant expression (a named or an
-            // associated constant, PA20; a call or block the constant
-            // machine runs, PA25) is an anonymous constant.
+            // associated constant; a call or block the constant machine
+            // runs) is an anonymous constant.
             if self.first_param_use_at(file, node).is_none() {
                 let term = self.anon_value(file, node, ty::USIZE)?;
                 return Ok(self
@@ -1957,7 +1956,7 @@ impl Cx<'_> {
                     "'_" => None,
                     _ => {
                         let def = self.reference(file, name, Ns::Lifetime);
-                        // A quantified predicate's own lifetime (PA21).
+                        // A quantified predicate's own lifetime.
                         if let Some(region) = def.and_then(|def| lower.quantified(def)) {
                             return Ok(region);
                         }
@@ -1989,7 +1988,7 @@ impl Cx<'_> {
             }
             None => None,
         };
-        // A callable bound's elided input lifetime is its binder's (PA32).
+        // A callable bound's elided input lifetime is its binder's.
         if named.is_none()
             && let Some(sugar) = lower
                 .sugar
@@ -2136,11 +2135,10 @@ impl Cx<'_> {
     ) -> TResult<T> {
         let file = lower.file;
         // The Rust ABI, written or not, C's, `extern` alone or `extern
-        // "C"` (PA30's convention, checked at coercions as the reference
+        // "C"` (the convention, checked at coercions as the reference
         // does; `clone-foreign-pointer-reject`), or another the target
-        // has ([`ty::Conv`]).
-        // Another is the reference's "unsupported callable ABI" at its
-        // string.
+        // has ([`ty::Conv`]). Another is the reference's "unsupported
+        // callable ABI" at its string.
         let conv = match fn_ty.abi {
             Some(abi) if self.is_rust_abi(file, abi) => ty::Conv::Rust,
             Some(abi) if self.rust_call_pointer(file, abi) => ty::Conv::RustCall,
@@ -2163,7 +2161,7 @@ impl Cx<'_> {
             }
         }
         let params: Vec<u32> = ast.list(fn_ty.params).to_vec();
-        // A variadic tail needs C's convention (PA30), at the type.
+        // A variadic tail needs C's convention, at the type.
         let variadic = params
             .last()
             .is_some_and(|&raw| matches!(ast.node(NodeId::from_index(raw)).kind, Kind::Variadic));
@@ -2220,8 +2218,8 @@ impl Cx<'_> {
     }
 
     /// The signature of a callable bound's parenthesized arguments
-    /// `Fn(A, B) -> C` (PA24's sugar): the function pointer `fn(A, B) ->
-    /// C` would be, its binder holding the inputs' elided lifetimes
+    /// `Fn(A, B) -> C` (the sugar): the function pointer `fn(A, B) -> C`
+    /// would be, its binder holding the inputs' elided lifetimes
     /// (rustc's late-bound regions of the sugar), the output `()` when
     /// none is written.
     pub(super) fn lower_callable_sig(
@@ -2400,7 +2398,7 @@ impl Cx<'_> {
     pub fn alias_target(&mut self, def: u32) -> TResult<TyId> {
         let ty = self.alias_definition(def)?;
         // A use checks the dyn compatibility of the objects its target
-        // names (rustc checks no unused alias: PA23 `audit/Cf`).
+        // names (rustc checks no unused alias).
         self.use_alias_objects(def)?;
         Ok(ty)
     }
@@ -2490,8 +2488,7 @@ impl Cx<'_> {
             if self.semantics {
                 lower.firsts = Some(Firsts::new(None, false));
                 // Its projection nodes are probed as a signature's, each
-                // node's regions its own (PA20 loop 126
-                // `captured-outer-input`).
+                // node's regions its own (`captured-outer-input`).
                 let mut probe = SigProbe::new(def, None);
                 probe.per_node = true;
                 lower.probe = Some(probe);
@@ -2516,9 +2513,8 @@ impl Cx<'_> {
         let firsts = firsts.unwrap_or_default();
         // Nodes the probe did not normalize (an inner one of a nested
         // projection) select as its nodes do: the alias's parameters have
-        // no assumptions (thirteenth audit `review128/b_f1`: `type F<T> =
-        // <W<<W<T> as A>::Out> as A>::Out` keeps the inner node rigid for
-        // `impl<X: Copy> A for W<X>`).
+        // no assumptions (`type F<T> = <W<<W<T> as A>::Out> as A>::Out`
+        // keeps the inner node rigid for `impl<X: Copy> A for W<X>`).
         let unassumed = std::mem::replace(&mut self.out.unassumed, self.semantics);
         self.record_nodes_in(file, &nodes, Norms::Firsts(&firsts));
         self.out.def_ty[def as usize] = ty;
@@ -2551,7 +2547,7 @@ impl Cx<'_> {
             }
             self.set_node_type(file, NodeId::from_index(node), ty);
             // The semantic view retains each source type naming a
-            // projection with its normal form (PA20).
+            // projection with its normal form.
             if self.semantics && self.out.types.has_projections(ty) {
                 let result = match norms {
                     Norms::Keeping(env) => {
@@ -2574,7 +2570,7 @@ impl Cx<'_> {
     }
 
     /// Retains declaration `def`'s type `ty` when it names a projection,
-    /// with its normal form (the semantic view's, PA20).
+    /// with its normal form (the semantic view's).
     pub(super) fn retain_definition(&mut self, def: u32, ty: TyId) {
         if self.semantics && self.out.types.has_projections(ty) {
             let result = self.normalize_in(ty, None);
@@ -2632,9 +2628,8 @@ impl Cx<'_> {
 
     /// Records, in a context checking aggregate uses, the applications in
     /// an alias's expanded target `ty`: rustc checks the expanded type at
-    /// the use (`type A = P<[u8]>; fn f(x: &A)`, E0277; PA45 `type A =
-    /// S<f32>` of `struct S<T: B>`), and the alias itself is never
-    /// checked.
+    /// the use (`type A = P<[u8]>; fn f(x: &A)`, E0277; `type A = S<f32>`
+    /// of `struct S<T: B>`), and the alias itself is never checked.
     fn alias_uses(&mut self, lower: &mut Lower<'_>, ty: TyId) {
         if lower.nominal.is_none() {
             return;
@@ -2661,7 +2656,7 @@ impl Cx<'_> {
 
     /// The type of a constant or static item.
     pub fn item_type(&mut self, def: u32) -> TResult<()> {
-        // An associated constant's type is its owner's member's (PA20).
+        // An associated constant's type is its owner's member's.
         if let Some(owner) = self.const_owner(def) {
             return self.assoc_const_decl(def, owner);
         }
@@ -2673,7 +2668,7 @@ impl Cx<'_> {
         if item.generics != crate::syntax::ListId::EMPTY {
             return Err(self.error(file, node, UNSUPPORTED));
         }
-        // Only an external static has no value (PA5) and takes a safety.
+        // Only an external static has no value and takes a safety.
         if let ItemKind::Static {
             safety,
             value: Some(_),
@@ -2718,8 +2713,8 @@ impl Cx<'_> {
             });
         }
         // The semantic view's item type is its normal form, impls made
-        // ready on demand as for a signature (PA20: `const C: <u8 as
-        // P>::Out` is `V`).
+        // ready on demand as for a signature (`const C: <u8 as P>::Out`
+        // is `V`).
         let firsts = firsts.unwrap_or_default();
         self.record_nodes_in(file, &nodes, Norms::Firsts(&firsts));
         let ty = match self.semantics {
@@ -2815,16 +2810,16 @@ impl Cx<'_> {
         }
     }
 
-    /// A Drop impl's method signature (PA17): the impl's parameters are
-    /// its first binder indices, early bound, and its predicates follow
-    /// the method's.
+    /// A Drop impl's method signature: the impl's parameters are its
+    /// first binder indices, early bound, and its predicates follow the
+    /// method's.
     pub fn drop_signature(&mut self, def: u32, frame: &super::drops::ImplFrame) -> TResult<()> {
         self.signature_with(def, Some(frame))
     }
 
     /// Lowers function `def`'s written result type. A free or inherent
-    /// function's `impl` result is its opaque type (PA21); a trait
-    /// member's is not supported.
+    /// function's `impl` result is its opaque type; a trait member's is
+    /// not supported.
     fn lower_result(
         &mut self,
         lower: &mut Lower,
@@ -2833,7 +2828,7 @@ impl Cx<'_> {
         result: NodeId,
     ) -> TResult<TyId> {
         // A trait member's is too: a trait method's declares the trait
-        // result every impl method refines (PA21).
+        // result every impl method refines.
         let trait_member = self.out.traits.member_of.contains_key(&def)
             || self.out.traits.impl_member.contains_key(&def);
         if drop.is_none_or(|f| self.out.inherent.selfs.contains_key(&f.self_def) || trait_member) {
@@ -2909,14 +2904,14 @@ impl Cx<'_> {
                 lower.nominal.take().unwrap_or_default(),
             )
         };
-        // A foreign declaration's SIMD types need `simd_ffi` (PA42).
+        // A foreign declaration's SIMD types need `simd_ffi`.
         self.check_simd_ffi(def, file, sig, &param_types, result)?;
         // Its types' sizes are checked once every aggregate's fields are
         // ([`Cx::check_signature_sizes`]).
         let mut sized_types = param_types.clone();
         sized_types.push(result);
         // The C ABI's aggregate profile is checked where a call or
-        // definition is lowered (PA30, [`crate::lower`]).
+        // definition is lowered ([`crate::lower`]).
         if callable.c_abi.is_c() {
             self.c_abi.insert(def, ());
         }
@@ -2948,7 +2943,7 @@ impl Cx<'_> {
                 self.nominal_obligation(def, file, node, u)?;
             }
             let nominal = self.pending_nominal(&uses);
-            // A required trait method has no body to size (PA19).
+            // A required trait method has no body to size.
             let required = self.out.traits.member_of.contains_key(&def) && sig.body.is_none();
             self.signature_sizes.push(super::sizecheck::SignatureSizes {
                 def,
@@ -3095,7 +3090,7 @@ impl Cx<'_> {
             self.out.inherent.selfs.contains_key(&f.self_def)
                 || self.out.traits.selfs.contains_key(&f.self_def)
         });
-        // A variadic tail is the convention's (PA30).
+        // A variadic tail is the convention's.
         if super::foreign::is_variadic_param(ast, param) {
             return Ok(());
         }
@@ -3119,8 +3114,8 @@ impl Cx<'_> {
                 }
                 param_types.push(t.0);
             }
-            // A Drop receiver's lifetime is no elision candidate;
-            // an inherent one's is the output's (PA18).
+            // A Drop receiver's lifetime is no elision candidate; an
+            // inherent one's is the output's.
             (_, Some(frame), Some((mutable, named))) => {
                 if inherent {
                     self.begin_param(lower);
@@ -3138,7 +3133,7 @@ impl Cx<'_> {
                     referent,
                 }));
             }
-            // An inherent method's value receiver (PA18).
+            // An inherent method's value receiver.
             (Kind::Parameter { pat, ty: None }, Some(frame), None)
                 if self.is_self_binding(file, pat) =>
             {
@@ -3153,8 +3148,8 @@ impl Cx<'_> {
     }
 
     /// The semantic view normalizes a signature's types as it declares
-    /// them, selecting impls on demand (PA20): the normal parameter and
-    /// result types when they differ from the written ones.
+    /// them, selecting impls on demand: the normal parameter and result
+    /// types when they differ from the written ones.
     fn normalize_signature(
         &mut self,
         def: u32,
@@ -3272,8 +3267,7 @@ impl Cx<'_> {
                 (Kind::Generic(id), Some(def)) if ast.generic(id).kind == GenericKind::Lifetime => {
                     lifetimes.push((def, NONE));
                 }
-                // Type and const parameters are declared separately
-                // (PA18).
+                // Type and const parameters are declared separately.
                 (Kind::Generic(_), Some(def)) if self.out.param_terms.contains_key(&def) => {}
                 _ => return Err(self.error(file, generic, UNSUPPORTED)),
             }
@@ -3298,7 +3292,7 @@ impl Cx<'_> {
             let generic = *ast.generic(id);
             let def = self.def_at.get(&crate::names::node_key(file, raw)).copied();
             // A type parameter's inline lifetime bounds are type
-            // predicates (PA18).
+            // predicates.
             if let Some(&term) = def.and_then(|def| self.out.param_terms.get(&def))
                 && matches!(self.out.types.kind(term), TyKind::Param { .. })
             {
@@ -3351,7 +3345,7 @@ impl Cx<'_> {
                 return Err(self.error(file, node, UNSUPPORTED));
             };
             // A where-clause binder's lifetimes are the predicate's own
-            // (PA21, [`super::quantified`]).
+            // ([`super::quantified`]).
             if has_binder && !self.quantifiers {
                 return Err(self.error(file, node, UNSUPPORTED));
             }
@@ -3380,8 +3374,8 @@ impl Cx<'_> {
         {
             let ast = &self.k.files[file as usize].ast;
             let bounds: Vec<u32> = ast.list(bounds).to_vec();
-            // Trait bounds are the parameters' built-in capabilities
-            // (PA18), recorded when the parameters are declared.
+            // Trait bounds are the parameters' built-in capabilities,
+            // recorded when the parameters are declared.
             let bounds: Vec<u32> = bounds
                 .into_iter()
                 .filter(|&b| !self.is_trait_bound(file, NodeId::from_index(b)))
@@ -3393,7 +3387,7 @@ impl Cx<'_> {
                 Subject::Region(self.region(lower, subject, Some(subject))?)
             } else {
                 // A quantified clause's subject is lowered canonically
-                // in the semantic view (PA21).
+                // in the semantic view.
                 let canonical = self.semantics && lower.quantifier.is_some();
                 let outer = std::mem::replace(&mut lower.canonical, canonical);
                 let t = self.lower(lower, subject);
@@ -3534,7 +3528,7 @@ impl Cx<'_> {
                 }
                 TyKind::ArrayN { elem, .. } => stack.push((elem, depth)),
                 // The output and a where-clause name a projection's
-                // lifetimes (rustc's `AllCollector`; PA21
+                // lifetimes (rustc's `AllCollector`;
                 // `method-lifetime-omitted`: `-> Self::Out<'a, 'b>` makes
                 // both early, `method-where-not-use`: `where
                 // Self::Out<'a>: Copy` makes `'a` early).
@@ -3555,7 +3549,7 @@ impl Cx<'_> {
                     }
                 }
                 // A trait object names its lifetime bound and, under its
-                // binder, its principal's lifetimes (PA23).
+                // binder, its principal's lifetimes.
                 TyKind::Dynamic {
                     shape,
                     args,

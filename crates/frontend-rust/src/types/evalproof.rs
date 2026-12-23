@@ -1,11 +1,10 @@
-//! The semantic view's evaluation proofs (PA20 loop 111).
+//! The semantic view's evaluation proofs (projection).
 //!
 //! The reference keeps the requesting body's lifetime proof when a
 //! constant's value is computed: evaluating a body proves again each
 //! associated constant selection it demands, in the body, under fresh
 //! regions (`selection/lookup-readiness/interleaved-trait-lookup`,
-//! `trait-caller-lifetime`). Derived from reduced probes
-//! (`student.tests/pa20/loop111/`):
+//! `trait-caller-lifetime`). Derived from reduced probes:
 //!
 //! - A const argument (or repeat count), once typed, proves its own
 //!   uses at its root, in use order, then evaluates.
@@ -148,7 +147,7 @@ impl Cx<'_> {
     /// reads `reads`: its own uses at their paths, then each free
     /// constant it reads, depth first. The descent is an explicit stack
     /// (a chain of N constants is N levels: recursion overflowed the
-    /// stack at 60000, ninth audit).
+    /// stack at 60000).
     fn eval_body(&mut self, dep: Dep, body: (u32, u32), reads: Rc<[Read]>, early: bool) {
         if !self.enter_eval(dep, body, &reads, early) {
             return;
@@ -205,11 +204,11 @@ impl Cx<'_> {
 
     /// Marks `dep` evaluated and proves its own uses at their paths;
     /// `false` when it was already. An `early` evaluation compares the
-    /// impl constant a use proved again selects with its declaration
-    /// first (PA20 `definition-readiness/partial-unique-reference-header`:
-    /// `<G<&'a u8> as A>::Out` after the root's proof `'3`, before the
-    /// path's `'4`; a use not proved again keeps the comparison for its
-    /// read, `paid-early-other-first`).
+    /// impl constant a use proved again selects with its declaration first
+    /// (`definition-readiness/partial-unique-reference-header`: `<G<&'a
+    /// u8> as A>::Out` after the root's proof `'3`, before the path's
+    /// `'4`; a use not proved again keeps the comparison for its read,
+    /// `paid-early-other-first`).
     fn enter_eval(&mut self, dep: Dep, body: (u32, u32), reads: &[Read], early: bool) -> bool {
         if self.eval_proofs.walked.insert(dep, ()).is_some() {
             return false;
@@ -387,8 +386,8 @@ impl Cx<'_> {
     fn trait_headers(&self) -> Vec<(u32, u32, u32, u32, u32)> {
         let mut spans: Vec<(u32, u32, u32, u32, u32)> = Vec::new();
         for imp in &self.out.traits.impls {
-            // A library impl stated without syntax has no header (PA26
-            // audit: a const argument in a program publishing the slice
+            // A library impl stated without syntax has no header (a
+            // const argument in a program publishing the slice
             // iterators panicked in the canonical typing).
             if self.k.defs[imp.self_def as usize].file == crate::names::NONE {
                 continue;

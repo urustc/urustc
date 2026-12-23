@@ -1,16 +1,16 @@
-//! Aggregates' inferred outlives predicates in their PA15 contracts
-//! (rustc's `inferred_outlives_of`; PA26 audit 164).
+//! Aggregates' inferred outlives predicates in their the region check
+//! contracts (rustc's `inferred_outlives_of`).
 //!
-//! PA9 infers only the predicates between an aggregate's lifetime
-//! parameters that its field references and field aggregates' region
-//! arguments give directly ([`crate::types::variance`]). rustc's also
-//! make each type parameter and projection among a field reference's
-//! referent outlive its region (`struct W<'a, T>(&'a T)` has `T: 'a`),
-//! reach the regions inside type arguments (`&'a Option<&'b u8>` has
-//! `'b: 'a`), and bring a field aggregate's predicates, explicit and
-//! inferred, under its arguments. A body assumes them of its inputs'
-//! aggregates (implied bounds) and requires them of each aggregate it
-//! names, as the explicit ones.
+//! Type checking infers only the predicates between an aggregate's
+//! lifetime parameters that its field references and field aggregates'
+//! region arguments give directly ([`crate::types::variance`]). rustc's
+//! also make each type parameter and projection among a field
+//! reference's referent outlive its region (`struct W<'a, T>(&'a T)`
+//! has `T: 'a`), reach the regions inside type arguments (`&'a
+//! Option<&'b u8>` has `'b: 'a`), and bring a field aggregate's
+//! predicates, explicit and inferred, under its arguments. A body
+//! assumes them of its inputs' aggregates (implied bounds) and requires
+//! them of each aggregate it names, as the explicit ones.
 //!
 //! As in rustc only a parameter bound counts (`&'static T` infers
 //! nothing: `infer_static_outlives_requirements` is a nightly feature),
@@ -60,7 +60,7 @@ fn param(r: Region, depth: u32) -> Option<u32> {
 
 impl Rx<'_> {
     /// Each aggregate's inferred predicates (module docs) beyond those
-    /// PA9 recorded, by definition.
+    /// type checking recorded, by definition.
     pub(super) fn inferred_outlives(&mut self) -> FxMap<u32, Vec<Fact>> {
         let typed = self.typed;
         let adts = &typed.adts;
@@ -68,8 +68,7 @@ impl Rx<'_> {
         let mut nodes: Vec<Node> = Vec::with_capacity(adts.adts.len());
         for (at, a) in adts.adts.iter().enumerate() {
             // One without lifetime parameters has no bound to infer; an
-            // instance's record (PA33: laid out for mono) is no
-            // declaration.
+            // instance's record (laid out for mono) is no declaration.
             let TyKind::Adt { def, .. } = typed.types.kind(a.ty) else {
                 continue;
             };

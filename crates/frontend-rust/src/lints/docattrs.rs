@@ -1,5 +1,5 @@
-//! Documentation attribute contracts (PA41): `#[rustc_doc_primitive]` and
-//! the unstable `doc(..)` options, which the reference checks on every
+//! Documentation attribute contracts: `#[rustc_doc_primitive]` and the
+//! unstable `doc(..)` options, which the reference checks on every
 //! enabled attribute owner with the `#[must_use]` pass
 //! ([`super::attrs::check_must_use`] reports whichever comes first).
 //!
@@ -16,10 +16,10 @@
 //! `masked` needs `doc_masked` (or the allowance). Without it the error
 //! names that feature when the crate requests `doc_cfg`,
 //! `doc_notable_trait` or `allow_internal_unstable`, else the missing
-//! macro provider (PA41 audit probes, macro-spelled or not). With it, an
-//! owner other than an `extern crate` item is the `invalid_doc_attributes`
-//! lint at the attribute (located, with its expansion notes), in scan
-//! order with the errors.
+//! macro provider (probes, macro-spelled or not). With it, an owner other
+//! than an `extern crate` item is the `invalid_doc_attributes` lint at the
+//! attribute (located, with its expansion notes), in scan order with the
+//! errors.
 
 use std::ops::Range;
 

@@ -1,6 +1,6 @@
-//! Completed storage tails (PA22): what a pointer to a type carries,
-//! read from the instantiated last field of its structs once their
-//! fields are complete.
+//! Completed storage tails: what a pointer to a type carries, read from
+//! the instantiated last field of its structs once their fields are
+//! complete.
 //!
 //! A struct's sizedness is its storage tail's: `struct S<T: Value> {
 //! tail: T::Out }` is unsized at `S<u16>` when `<u16 as Value>::Out`
@@ -30,7 +30,7 @@ use crate::names::FxMap;
 /// How many aggregate and tuple layers a tail query follows (a recursive
 /// instantiation is rejected by its owner): rustc's `struct_tail` follows
 /// up to its default recursion limit, 128 layers, before the type's own
-/// step (PA30 audit: `0 as *const S` for `S` nested 64 deep is thin).
+/// step (`0 as *const S` for `S` nested 64 deep is thin).
 const TAIL_DEPTH: u32 = 129;
 
 /// The storage tail of a type.
@@ -45,7 +45,7 @@ pub enum Tail {
     /// Decided by the caller's assumptions: a `?Sized` parameter or a
     /// relaxed projection whose inputs stay open.
     Open(TyId),
-    /// This object type (PA23): a pointer carries its vtable.
+    /// This object type: a pointer carries its vtable.
     Object(TyId),
 }
 
@@ -488,7 +488,7 @@ impl Cx<'_> {
             if !relaxed_assoc(&self.out.records, def) {
                 continue;
             }
-            // A stated library trait's (PA26 `Index::Output`) has none.
+            // A stated library trait's (`Index::Output`) has none.
             let trait_def = traits.decls[at as usize].def;
             if self.k.defs[trait_def as usize].file == crate::names::NONE {
                 self.tail_memo.relaxed.insert(def, ());
@@ -544,7 +544,7 @@ impl Cx<'_> {
     /// (implicitly, or by a `Sized`, Copy or Clone bound) is bound by
     /// their headers' unification `subst` to a type whose completed
     /// storage tail is unsized: rustc's intercrate negative reasoning on
-    /// the built-in `Sized` (PA22 `tail-overlap`). An argument whose tail
+    /// the built-in `Sized` (`tail-overlap`). An argument whose tail
     /// stays open (a parameter, a projection over one) decides nothing.
     /// Gives the position in `impls` of the parameter's impl and the
     /// argument (the other impl's header type, whose premises

@@ -40,7 +40,7 @@ struct PatName {
     def: u32,
     by_ref: bool,
     mutable: bool,
-    /// The hygiene context of the binding's name (PA8).
+    /// The hygiene context of the binding's name.
     ctx: u32,
     /// The indexed entry of the same name and context below this one in
     /// [`Resolver::pats`], [`NONE`], or [`UNINDEXED`].
@@ -63,9 +63,9 @@ enum SigTask {
 }
 
 /// A hygienic local, parameter or label binding, or a macro definition
-/// point (PA8). Each scope chains its entries in insertion order, one
-/// chain per namespace and name (the chain's key) and one of macro
-/// definition points.
+/// point. Each scope chains its entries in insertion order, one chain
+/// per namespace and name (the chain's key) and one of macro definition
+/// points.
 #[derive(Clone, Copy)]
 struct Local {
     ctx: u32,
@@ -116,7 +116,7 @@ struct Resolver<'k> {
     /// in a scope at or below this ID lies outside the constant, whose
     /// locals and labels it cannot use.
     const_floor: u32,
-    /// The expansion facts when resolving an expanded crate (PA8).
+    /// The expansion facts when resolving an expanded crate.
     pa8: Option<&'k State>,
     contexts: Contexts,
     locals: Vec<Local>,
@@ -140,10 +140,10 @@ struct Resolver<'k> {
     /// The text of the first segment of the path being resolved.
     first_text: String,
     /// Inside a precise capture list (`use<..>`), where a name the type
-    /// namespace lacks may be a const parameter (PA21).
+    /// namespace lacks may be a const parameter.
     capturing: bool,
     /// The next type path names a trait (a bound's, an impl's or a
-    /// qualified path's), not a trait object (PA41).
+    /// qualified path's), not a trait object.
     trait_position: bool,
 }
 
@@ -187,7 +187,7 @@ fn resolve_bodies_with(k: &mut Crate, pa8: Option<&State>) -> Result<(), NameErr
         trait_position: false,
     };
     // An expanded crate defines its item signatures' generic parameters
-    // and binder lifetimes first, in source order, then resolves (PA19's
+    // and binder lifetimes first, in source order, then resolves (the
     // definition numbering).
     if r.pa8.is_some() {
         super::apit::desugar(r.k);
@@ -204,7 +204,7 @@ fn resolve_bodies_with(k: &mut Crate, pa8: Option<&State>) -> Result<(), NameErr
         _ => r.k.ensure_cmp(),
     }
     r.k.library.note_cmp_named();
-    // The compound assignment traits follow the `cmp` items (PA24's
+    // The compound assignment traits follow the `cmp` items (the
     // overloaded `+=` on an inference variable calls their methods). A
     // crate that is only listed does without them and the constants.
     let typed = r.pa8.is_some_and(|state| !state.config.lists_definitions);
@@ -212,9 +212,9 @@ fn resolve_bodies_with(k: &mut Crate, pa8: Option<&State>) -> Result<(), NameErr
         r.k.ensure_assign_traits();
     }
     // Then a `for` loop's language items, a range expression's `Range`
-    // and `Range`'s `Iterator` impls (PA26; the primitive constants'
+    // and `Range`'s `Iterator` impls (the primitive constants'
     // definitions, which the reference does not number, stay last). A
-    // `no_core` crate's loops are its own items' (PA32).
+    // `no_core` crate's loops are its own items'.
     if r.k.library.for_demanded && !r.k.no_core {
         r.k.ensure_for_loop();
     }
@@ -249,7 +249,8 @@ enum Failure {
 }
 
 impl Resolver<'_> {
-    /// The hygiene context of the syntax at `offset` (0 outside PA8).
+    /// The hygiene context of the syntax at `offset` (0 outside
+    /// expansion).
     fn context_at(&mut self, file: u32, offset: u32) -> u32 {
         match self.pa8 {
             Some(state) => self.contexts.at(state, file, offset),
@@ -258,8 +259,8 @@ impl Resolver<'_> {
     }
 
     /// The lexical binding of a path head `name` at `offset`. A token an
-    /// opaque `macro` body wrote (rustc's def-site hygiene of macros 2.0,
-    /// PA32) sees the block items around it, which the same body defines
+    /// opaque `macro` body wrote (rustc's def-site hygiene of macros 2.0)
+    /// sees the block items around it, which the same body defines
     /// (`const_eval_select!`'s `compiletime`), then the defining module's
     /// scope and preludes rather than the invocation's module.
     fn head_lookup(&mut self, ctx: Ctx, offset: u32, ns: Ns, name: NameId) -> Option<Binding> {
@@ -281,9 +282,9 @@ impl Resolver<'_> {
 
     /// The lexical binding of a path head `name` a procedural macro of
     /// crate `krate` spelled with a def-site span in the expansion with
-    /// `context` (rustc's def-site hygiene, PA38): an item the same
-    /// expansion named at its definition site in the scopes around the
-    /// path, up to its module; else what the macro crate's root and the
+    /// `context` (rustc's def-site hygiene): an item the same expansion
+    /// named at its definition site in the scopes around the path, up
+    /// to its module; else what the macro crate's root and the
     /// invocation crate's preludes give.
     fn def_site_lookup(
         &mut self,
@@ -307,7 +308,7 @@ impl Resolver<'_> {
     }
 
     /// The procedural crate and expansion context of a token a procedural
-    /// macro spelled with a def-site span (PA38).
+    /// macro spelled with a def-site span.
     fn def_site_at(&self, file: u32, offset: u32) -> Option<(u32, u32)> {
         self.pa8?.procedural_def_site(file, offset)
     }
@@ -432,8 +433,8 @@ impl Resolver<'_> {
         &self.k.files[file as usize].text[span.lo as usize..span.hi as usize]
     }
 
-    /// Whether position `offset` of unit `file` has edition 2015 (PA41,
-    /// [`crate::expand::editions`]).
+    /// Whether position `offset` of unit `file` has edition 2015
+    /// ([`crate::expand::editions`]).
     fn legacy_at(&self, file: u32, offset: u32) -> bool {
         let edition = match self.pa8 {
             Some(state) => state.edition_at(self.k, file, offset),
@@ -444,7 +445,7 @@ impl Resolver<'_> {
 
     /// The binding of `name` in `ns` that an edition-2015 `::name` path's
     /// first segment names: a member of its crate root, else
-    /// [`Crate::root_fallback`]'s type (PA41).
+    /// [`Crate::root_fallback`]'s type.
     fn root_member(&mut self, ctx: Ctx, ns: Ns, name: NameId) -> Option<Binding> {
         let root = self.k.crate_root(ctx.module);
         let scope = self.k.modules[root as usize].scope;
@@ -950,8 +951,8 @@ impl Resolver<'_> {
     }
 
     /// Defines the lifetimes a parameter list or `for<>` binder declares.
-    /// An expanded crate (PA8) defines them as resolution enters their
-    /// scope, after the primitives; a plain crate (PA6) at collection.
+    /// An expanded crate defines them as resolution enters their scope,
+    /// after the primitives; a plain crate at collection.
     fn define_params(&mut self, ctx: Ctx, params: ListId) -> Result<(), NameError> {
         if self.pa8.is_none() {
             return Ok(());
@@ -983,7 +984,7 @@ impl Resolver<'_> {
 
     /// Defines the lifetimes of quantifier `node`'s `for<..>` binder (a
     /// bound's or a where-clause's): one shadowing an enclosing lifetime
-    /// is the quantifier's error (PA21 `shadow-outer`).
+    /// is the quantifier's error (`shadow-outer`).
     fn quantified_lifetimes(
         &mut self,
         ctx: Ctx,
@@ -1382,8 +1383,8 @@ impl Resolver<'_> {
     }
 
     /// Binds `name`, whose identifier starts at `at` (its hygiene: a
-    /// macro's `ref $name` binds in the name's context, PA32), reporting
-    /// at `offset`.
+    /// macro's `ref $name` binds in the name's context), reporting at
+    /// `offset`.
     #[allow(clippy::too_many_arguments)]
     fn add_binding(
         &mut self,
@@ -1769,8 +1770,8 @@ impl Resolver<'_> {
             | Kind::TraitType { .. } => self.ty(ctx, node),
             _ if chain_head(self.ast(ctx.file), node).is_some() => self.chain(ctx, node),
             _ => {
-                // A half-open range expression is a `core::ops::Range`
-                // (PA26), published after the walk.
+                // A half-open range expression is a `core::ops::Range`,
+                // published after the walk.
                 if let Kind::Range {
                     start: Some(_),
                     end: Some(_),
@@ -1828,9 +1829,8 @@ impl Resolver<'_> {
                     self.expr(ctx, right)?;
                     // Comparisons desugar to the `cmp` language items,
                     // loaded after resolution (the reference's names view
-                    // numbers them after the walk's demands: probe
-                    // `/tmp/l144/p/c3.rs`); an equality operator needs
-                    // only `PartialEq`.
+                    // numbers them after the walk's demands); an equality
+                    // operator needs only `PartialEq`.
                     let level = match op {
                         BinOp::Eq | BinOp::Ne => 1,
                         BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => 2,
@@ -1917,7 +1917,7 @@ impl Resolver<'_> {
     }
 
     /// A type path, recording one that names a trait: a trait object
-    /// written without `dyn` (PA41).
+    /// written without `dyn`.
     fn type_path(&mut self, ctx: Ctx, node: NodeId) -> Result<(), NameError> {
         let trait_position = std::mem::take(&mut self.trait_position);
         let at = self.k.refs.len();
@@ -1957,8 +1957,8 @@ impl Resolver<'_> {
                     if flavor == TyFlavor::Array && i == 1 {
                         self.anon_body(ctx, (child, false), |this| this.expr(ctx, child))?;
                     } else if flavor == TyFlavor::PatRange && i == 1 {
-                        // Each range end is an anonymous constant (PA32,
-                        // rustc's `TyPatKind::Range` ends).
+                        // Each range end is an anonymous constant
+                        // (rustc's `TyPatKind::Range` ends).
                         self.anon_body(ctx, (child, false), |this| this.pattern(ctx, child))?;
                     } else {
                         self.ty(ctx, child)?;
@@ -2079,7 +2079,7 @@ impl Resolver<'_> {
             }
             Kind::Constraint { target, eq, bounds } => {
                 // A generic associated type's arguments (`Out<'a, U> =
-                // X`, PA21).
+                // X`).
                 let segment = match self.kind(ctx.file, target) {
                     Kind::Path { segments, .. } => self.list(ctx.file, segments).last().copied(),
                     _ => Some(target),
@@ -2128,9 +2128,9 @@ impl Resolver<'_> {
         };
         let (_, named) = self.segments(ctx.file, rest);
         // A trait member's name is noted before its qualified type and
-        // trait resolve (the reference's numbering, probe
-        // `/tmp/l151/p/c1.rs`: `<u8 as core::ops::Add>::add` publishes
-        // the pointers' `add` before `ops`).
+        // trait resolve (the reference's numbering,: `<u8 as
+        // core::ops::Add>::add` publishes the pointers' `add` before
+        // `ops`).
         if trait_path.is_some() {
             self.library_member(ctx, named[0].0);
         }
@@ -2196,8 +2196,8 @@ impl Resolver<'_> {
         }
         let (absolute, segments) = self.segments(ctx.file, node);
         // A value path of a member named `clone` publishes `Clone` before
-        // it resolves (the reference's names view, probes `l153/clone`:
-        // `m::S::clone`, `core::slice::Iter::clone`).
+        // it resolves (the reference's names view,: `m::S::clone`,
+        // `core::slice::Iter::clone`).
         if ns == Ns::Value
             && self.pa8.is_some()
             && let [_, .., (last, _)] = segments.as_slice()
@@ -2244,11 +2244,11 @@ impl Resolver<'_> {
     }
 
     /// Publishes the library member a type-relative path or method call
-    /// of an expanded crate may name (PA26's on-demand publication: the
+    /// of an expanded crate may name (the on-demand publication: the
     /// slice `len` at the first member so named, whatever it selects; a
     /// member `MAX` asks for the primitive constants after the walk).
     fn library_member(&mut self, ctx: Ctx, name: Span) {
-        // A source client's provider primitive members of the name (PA31).
+        // A source client's provider primitive members of the name.
         if !self.k.imported.is_empty() {
             let text = &self.k.files[ctx.file as usize].text[name.lo as usize..name.hi as usize];
             if let Some(id) = self.k.names.find(text.strip_prefix("r#").unwrap_or(text)) {
@@ -2263,12 +2263,12 @@ impl Resolver<'_> {
             "add" => self.k.ensure_ptr_add(),
             "MAX" | "MIN" => self.k.library.max_named = true,
             // A slice iterator method's name publishes the `for` loop's
-            // items after the walk (PA26, probe `l153/slice/s1.rs`).
+            // items after the walk.
             "iter" | "iter_mut" => self.k.library.for_demanded = true,
             // `clone` publishes `Clone`'s member (and the slice iterator's
-            // impl) after the walk (probes `l153/clone`).
+            // impl) after the walk.
             "clone" => self.k.library.clone_demanded = true,
-            // A comparison method's name types its trait (PA26).
+            // A comparison method's name types its trait.
             name => {
                 use super::library::{CMP_ORD, CMP_PARTIAL_EQ, CMP_PARTIAL_ORD, cmp_methods};
                 let mut bits = 0;
@@ -2279,9 +2279,8 @@ impl Resolver<'_> {
                 }
                 self.k.library.cmp_named |= bits;
                 // Its trait is published at the name, not after the walk
-                // as an operator's (probes `/tmp/l152/p/s1.rs`, `s5.rs`:
-                // a later local numbers after `eq` named by a method or
-                // path, before it under `==`).
+                // as an operator's (a later local numbers after `eq`
+                // named by a method or path, before it under `==`).
                 match bits {
                     0 => {}
                     CMP_PARTIAL_EQ => self.k.ensure_partial_eq(),
@@ -2399,14 +2398,14 @@ impl Resolver<'_> {
         // A relative primitive with associated segments is the first.
         self.associated_at = 0;
         // A transcribed `$crate` of this crate's macro is `crate`; an
-        // imported macro's is its crate's root (PA31).
+        // imported macro's is its crate's root.
         let mut dollar = None;
         let mut graph_dollar = None;
         if first_text == "$crate" {
             dollar = self
                 .pa8
                 .and_then(|state| state.dollar_crate(ctx.file, first_span.lo));
-            // A whole-graph crate's macro names its own crate (PA33).
+            // A whole-graph crate's macro names its own crate.
             if !self.k.guests.is_empty() {
                 graph_dollar = self
                     .pa8
@@ -2429,9 +2428,10 @@ impl Resolver<'_> {
         }
         if segments.len() == 1 && !absolute {
             if ns == Ns::Value && first == self.self_name {
-                // The innermost impl's or trait's `Self`; PA19's typer
-                // rejects a trait's (rustc E0423) and an outer generic
-                // impl's from a nested item (rustc E0401).
+                // The innermost impl's or trait's `Self`; trait
+                // selection's typer rejects a trait's (rustc E0423) and
+                // an outer generic impl's from a nested item (rustc
+                // E0401).
                 return match self.k.self_ctor_lookup(ctx.scope, first) {
                     Some((_, true)) => Err(Failure::SelfCapture),
                     Some((def, false)) => Ok(Target::SelfCtor(def)),
@@ -2480,13 +2480,13 @@ impl Resolver<'_> {
                 Ns::Type,
             ))),
             // A language-item path head only `format_args!` spells
-            // (`$format_argument`, PA32): no module or privacy applies.
+            // (`$format_argument`): no module or privacy applies.
             None if first_text.starts_with('$') => match self.k.lang_struct(&first_text[1..]) {
                 Some(def) => PathStart::External(Some(synthetic(def, first, Ns::Type))),
                 None => return Err(Failure::Unresolved),
             },
             None if let Some(module) = graph_dollar => PathStart::Module(module),
-            // An edition-2015 `::name` starts at the crate root (PA41).
+            // An edition-2015 `::name` starts at the crate root.
             None if absolute && self.legacy_at(ctx.file, first_span.lo) => {
                 let seg_ns = if segments.len() == 1 { ns } else { Ns::Type };
                 match self.root_member(ctx, seg_ns, first) {
@@ -2497,7 +2497,7 @@ impl Resolver<'_> {
                 }
             }
             // A def-site `crate`, `self` or `super` starts at the macro's
-            // definition site (PA38).
+            // definition site.
             None if !absolute
                 && matches!(first_text, "crate" | "self" | "super")
                 && let Some(site) = self.def_site_at(ctx.file, first_span.lo) =>
@@ -2549,9 +2549,9 @@ impl Resolver<'_> {
                 // user trait's (the reference's `Ord::cmp`).
                 DefKind::BuiltinTrait if self.k.has_trait_members(current.def) => {}
                 // `ManuallyDrop::new` is its constructor (the reference's
-                // names view refers to it, PA26).
+                // names view refers to it).
                 DefKind::Struct if last && current.def == self.k.library.manually_drop => {}
-                // So are `AtomicU32::new` and its methods (PA28).
+                // So are `AtomicU32::new` and its methods.
                 DefKind::Struct if last && current.def == self.k.library.atomic_u32 => {}
                 DefKind::Struct
                 | DefKind::Alias
@@ -2589,7 +2589,7 @@ impl Resolver<'_> {
             };
             let seg_ns = if last { ns } else { Ns::Type };
             // A def-site name sees what its own expansion named at its
-            // definition site first (PA38).
+            // definition site first.
             let context = self.def_site_at(ctx.file, span.lo).map_or(NONE, |s| s.1);
             let own = self.k.def_site_binding(scope, seg_ns, name, context);
             let found = (own.or_else(|| self.k.member(scope, seg_ns, name)))

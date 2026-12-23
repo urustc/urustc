@@ -1,4 +1,4 @@
-//! Values with a `const` destructor in the typer's evaluator (PA31).
+//! Values with a `const` destructor in the typer's evaluator.
 //!
 //! The evaluator runs no destructor: syntax holds no destruction
 //! statements, and a template's are not elaborated before lowering. So
@@ -34,8 +34,8 @@ pub struct Destruct<'a> {
     pub adts: &'a Adts,
     pub traits: &'a Traits,
     /// The types the body's `[const] Destruct` bounds name
-    /// ([`super::const_destruct_params`], PA31): a parameter, or a
-    /// composite (`Self: [const] Destruct`).
+    /// ([`super::const_destruct_params`]): a parameter, or a composite
+    /// (`Self: [const] Destruct`).
     pub bounded: Vec<TyId>,
     /// Whether only a type whose destruction runs nothing holds, as
     /// rustc's `needs_drop` judges it: the body's crate may run no `const`
@@ -106,7 +106,7 @@ impl Destruct<'_> {
                 };
                 let a = adts.adts[adt as usize];
                 // A source core's `const impl Drop` destructs in a const
-                // context when its fields do (PA32 core's `array::Drain`).
+                // context when its fields do (core's `array::Drain`).
                 if a.drop != NONE && (self.strict || !const_drop(self.traits, a.drop)) {
                     return false;
                 }

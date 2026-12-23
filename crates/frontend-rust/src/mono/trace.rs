@@ -1,24 +1,22 @@
-//! The collection trace (PA25): the order the walk demanded instances
-//! in, by frame, and where each body's constants were evaluated.
+//! The collection trace: the order the walk demanded instances in, by
+//! frame, and where each body's constants were evaluated.
 //!
 //! The reference evaluates a body's constants after its values are
 //! walked, the last demanded first, and demands only the procedures the
 //! evaluated values point to: a `const fn` an initializer only calls
 //! takes no number, and a function pointer in the value is numbered and
-//! walked where the constant is (probes `l211/fnptr`). The walk cannot
-//! evaluate, so it walks each initializer as a body and records a trace;
-//! once the lowering has evaluated the constants,
-//! [`Mono::renumber`] replays the trace with each constant's value in
-//! place of its initializer's walk. A constant without a value replays
-//! its walk, so a trace without values numbers each instance by its
-//! position.
+//! walked where the constant is. The walk cannot evaluate, so it walks
+//! each initializer as a body and records a trace; once the lowering has
+//! evaluated the constants, [`Mono::renumber`] replays the trace with
+//! each constant's value in place of its initializer's walk. A constant
+//! without a value replays its walk, so a trace without values numbers
+//! each instance by its position.
 //!
 //! An object table a value names is an object use of the body that
 //! evaluates the constant, selected with the object uses the constant
-//! defers to it: after the body's own, in evaluation order (probes
-//! `l214/vt*`: a `const fn` building the object, `t10` mixing both
-//! kinds). Each table's selection is a segment of its own, so the replay
-//! can select it there.
+//! defers to it: after the body's own, in evaluation order (a `const fn`
+//! building the object, `t10` mixing both kinds). Each table's selection
+//! is a segment of its own, so the replay can select it there.
 
 use super::Mono;
 use crate::names::NONE;

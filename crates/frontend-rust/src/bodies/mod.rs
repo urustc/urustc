@@ -1,14 +1,14 @@
-//! Typed bodies (PA10): executable control-flow bodies built from PA9's
-//! resolved and typed syntax.
+//! Typed bodies: executable control-flow bodies built from type
+//! checking's resolved and typed syntax.
 //!
-//! Construction consumes PA9's facts and repeats no lookup, inference or
-//! literal conversion: node types, binding and control-target facts,
-//! literal bits, operator and cast selections, call signatures and
-//! adjustments. PA8's resolved value references name the definitions of
-//! paths. The result is a flat body model per function and initializer:
-//! locals, evaluated values, argument lists, statements and blocks, each
-//! numbered from zero within its body and stored in crate-wide arenas
-//! ([`Bodies`]).
+//! Construction consumes type checking's facts and repeats no lookup,
+//! inference or literal conversion: node types, binding and
+//! control-target facts, literal bits, operator and cast selections,
+//! call signatures and adjustments. Expansion's resolved value
+//! references name the definitions of paths. The result is a flat body
+//! model per function and initializer: locals, evaluated values,
+//! argument lists, statements and blocks, each numbered from zero within
+//! its body and stored in crate-wide arenas ([`Bodies`]).
 //!
 //! [`build`] walks a body with an explicit task stack, so neither nesting
 //! nor long operator chains cost host stack. Per-body scratch (the local of
@@ -41,8 +41,8 @@ pub use unwind::Edges;
 /// Which inline constants a build reads as constants of their own
 /// ([`InlineBody`]): none (a checked view), assembly `const` operands
 /// and vector shuffles' indices only (a LowIR source core's without
-/// guests, whose other inline constants stay in place; PA42), or all (a
-/// LowIR program's, PA25).
+/// guests, whose other inline constants stay in place), or all (a LowIR
+/// program's).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Outline {
     #[default]
@@ -63,8 +63,8 @@ pub enum Role {
     Parameter(u32),
     Binding,
     Merge,
-    /// A guard's read-only view of a binding (PA13): it holds the address
-    /// of the binding's matched place; its type is the binding's.
+    /// A guard's read-only view of a binding: it holds the address of the
+    /// binding's matched place; its type is the binding's.
     View,
 }
 
@@ -116,15 +116,15 @@ pub enum ProjKind {
     /// in-bounds index (a selected pattern's place).
     Element(u32),
     /// The slice element `offset` (one-based) from the end, selected
-    /// after a length test of at least `minimum` (PA16).
+    /// after a length test of at least `minimum`.
     FromEnd { offset: u32, minimum: u32 },
     /// The subslice without `prefix` leading and `suffix` trailing
-    /// elements, selected after a length test (PA16).
+    /// elements, selected after a length test.
     Subslice { prefix: u32, suffix: u32 },
     /// The subslice of an array or slice between the values `start` and
-    /// `end`, checked against the length where it is projected (PA26).
-    /// Without an `end` ([`NONE`]), `start` is the `Range<usize>` value
-    /// that holds both bounds.
+    /// `end`, checked against the length where it is projected. Without
+    /// an `end` ([`NONE`]), `start` is the `Range<usize>` value that
+    /// holds both bounds.
     Range { start: u32, end: u32 },
 }
 
@@ -152,9 +152,9 @@ pub enum Rvalue {
     Borrow(Place),
     Function(u32),
     Constant(u32),
-    /// A generic associated constant `def` over its complete arguments
-    /// (PA20); concrete instances select their value
-    /// ([`crate::mono`]), which then reads as a [`Rvalue::Constant`].
+    /// A generic associated constant `def` over its complete arguments;
+    /// concrete instances select their value ([`crate::mono`]), which
+    /// then reads as a [`Rvalue::Constant`].
     Assoc {
         def: u32,
         args: crate::types::ty::List,
@@ -162,7 +162,7 @@ pub enum Rvalue {
     /// A function item converted to its function pointer.
     Reify(u32),
     /// Inline assembly block [`crate::types::Typed::asms`]`[N]`, as the
-    /// callee of the call that runs it (PA32).
+    /// callee of the call that runs it.
     Asm(u32),
     /// A retained type or region conversion obligation.
     Constrain(u32),
@@ -191,31 +191,31 @@ pub enum Rvalue {
     /// An array of the type's length, every element the operand.
     Repeat(u32),
     /// Whether the enum value at `place` is `variant`: a read of its tag
-    /// alone (PA13's `is-variant VARIANT PLACE`).
+    /// alone (pattern checking's `is-variant VARIANT PLACE`).
     IsVariant {
         variant: u32,
         place: Place,
     },
-    /// Whether the `str` place holds exactly the bytes of PA13's text
-    /// value `text` (a string literal pattern, PA16): a length check,
-    /// then a byte comparison.
+    /// Whether the `str` place holds exactly the bytes of pattern
+    /// checking's text value `text` (a string literal pattern): a
+    /// length check, then a byte comparison.
     TextEq {
         place: Place,
         text: u32,
     },
     /// The `usize` length of the slice or `str` place: a read of its
-    /// reference's metadata alone (PA16 slice and text patterns).
+    /// reference's metadata alone (slice and text patterns).
     Len(Place),
-    /// The validity check an empty match makes of its input (PA13's
-    /// `validate PLACE`): it executes nothing.
+    /// The validity check an empty match makes of its input (pattern
+    /// checking's `validate PLACE`): it executes nothing.
     Validate(Place),
-    /// A string or byte string literal (PA16): the [`crate::syntax::LitId`]
-    /// of the literal in the body's file. Its value is a reference to
-    /// static text data.
+    /// A string or byte string literal: the [`crate::syntax::LitId`] of the
+    /// literal in the body's file. Its value is a reference to static text
+    /// data.
     Text(u32),
     /// The input of the activation that resumed a generated body at the
-    /// suspension before this block (PA43): a poll's context or a
-    /// coroutine's resume value.
+    /// suspension before this block: a poll's context or a coroutine's
+    /// resume value.
     Resumed,
     /// `args` indexes [`Bodies::args`]: the count, then the arguments.
     Call {
@@ -237,10 +237,10 @@ pub enum StmtKind {
     /// `let _ = place` (rustc's `PlaceMention`): a use of the place's
     /// regions at this point that neither reads nor checks it.
     Mention(Place),
-    /// A closure's fake read of a place it only inspects (a wildcard's,
-    /// PA24; rustc's `FakeRead` of the closure's captures): where the
-    /// closure is formed, the place must be initialized and its regions
-    /// are used. It lowers to nothing.
+    /// A closure's fake read of a place it only inspects (a wildcard's;
+    /// rustc's `FakeRead` of the closure's captures): where the closure
+    /// is formed, the place must be initialized and its regions are
+    /// used. It lowers to nothing.
     FakeRead(Place),
     Live(u32),
     Dead(u32),
@@ -259,15 +259,17 @@ pub enum StmtKind {
     /// The evaluation of a projection's base reference.
     Project(u32),
     /// A static retry path's selection of projection `proj` from its
-    /// anchor (PA13's `select pN anchor=PLACE`): the `steps` projections
-    /// ending at `proj` ([`Bodies::select_chain`]) form their addresses
-    /// afresh in this block, with no `project` statement per step.
+    /// anchor (pattern checking's `select pN anchor=PLACE`): the `steps`
+    /// projections ending at `proj` ([`Bodies::select_chain`]) form
+    /// their addresses afresh in this block, with no `project` statement
+    /// per step.
     Select {
         proj: u32,
         steps: u32,
     },
-    /// A guard's read-only view of a binding (PA13's `bind-view`): the
-    /// [`Bodies::view_binds`] entry at this index. It evaluates no value.
+    /// A guard's read-only view of a binding (pattern checking's
+    /// `bind-view`): the [`Bodies::view_binds`] entry at this index. It
+    /// evaluates no value.
     BindView(u32),
     /// The start of a guard whose match tests places (rustc's fake
     /// shallow borrows): the protection of the tested places begins. The
@@ -282,7 +284,7 @@ pub enum StmtKind {
         end: u32,
     },
     /// The implicit destruction of the value at a place, if any of it is
-    /// initialized (PA17): a scope's local before its storage ends, a
+    /// initialized: a scope's local before its storage ends, a
     /// statement's temporary, or an assignment's old value. Only a body
     /// built for LowIR has these; the drop plan ([`crate::drops`])
     /// elaborates each one. `replace` marks an assignment's destruction
@@ -319,27 +321,27 @@ pub enum Term {
         real: u32,
         imaginary: u32,
     },
-    /// The end of a call that may unwind (PA40, a LowIR body's): it
-    /// returns to `next`; an unwind runs `cleanup` (the edge's cleanup
-    /// chain, or `resume` itself without one) and then the body's
-    /// `resume` block.
+    /// The end of a call that may unwind (a LowIR body's): it returns
+    /// to `next`; an unwind runs `cleanup` (the edge's cleanup chain,
+    /// or `resume` itself without one) and then the body's `resume`
+    /// block.
     Unwind {
         next: u32,
         cleanup: u32,
         resume: u32,
     },
-    /// An unwinding body's point after destruction that may unwind
-    /// (PA40): the destruction before it unwinds through `cleanup` to
-    /// `resume`; execution continues at `next`.
+    /// An unwinding body's point after destruction that may unwind: the
+    /// destruction before it unwinds through `cleanup` to `resume`;
+    /// execution continues at `next`.
     Cleanup {
         next: u32,
         cleanup: u32,
         resume: u32,
     },
-    /// The body's resume block (PA40): an unwind leaves the body, or
-    /// aborts in a body that cannot unwind.
+    /// The body's resume block: an unwind leaves the body, or aborts in
+    /// a body that cannot unwind.
     Resume,
-    /// A generated body's suspension (PA43): its resumer gets `value`
+    /// A generated body's suspension: its resumer gets `value`
     /// ([`crate::names::NONE`] for an await's) and the next resumption
     /// continues at `next`. Destroying the suspended body instead runs
     /// `cancel`, which a body built without destruction has none of
@@ -393,7 +395,7 @@ pub struct BodyRecord {
 }
 
 /// An inline constant a LowIR program reads as a constant of its own
-/// (PA25, the reference's anonymous constant): its holder's value reads
+/// (the reference's anonymous constant): its holder's value reads
 /// constant `defs + index` ([`Rvalue::Constant`], or [`Rvalue::Assoc`]
 /// over the holder's identity arguments in a generic holder), whose
 /// initializer is its block's own body.
@@ -411,7 +413,7 @@ pub struct InlineBody {
     pub suppressed: bool,
 }
 
-/// A guard's protected region (PA13): the guard block, the blocks of its
+/// A guard's protected region: the guard block, the blocks of its
 /// success and failure, and its protected places: shallow ones (places
 /// any arm of the match tests) and deep ones (the places its bindings'
 /// views address).
@@ -462,9 +464,9 @@ pub struct TempEnd {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EndKind {
     /// Temporary `value` that node `borrow` borrowed in a statement,
-    /// block tail, branch or let chain scope; PA16 ignores an extended or
-    /// promoted borrow's end here, and that of a guarded match's input,
-    /// whose node is [`crate::names::NONE`].
+    /// block tail, branch or let chain scope; the loan check ignores an
+    /// extended or promoted borrow's end here, and that of a guarded
+    /// match's input, whose node is [`crate::names::NONE`].
     Scoped { value: u32, borrow: u32 },
     /// A `super let` local whose storage ends with its scope's
     /// temporaries (it has no `dead` statement).
@@ -476,8 +478,8 @@ pub enum EndKind {
     Linked { top: u32, floor: u32 },
 }
 
-/// A storage stack's extended storage entry (PA16 extended temporaries
-/// and `super let` bindings): `entry` is a temporary, or a local with
+/// A storage stack's extended storage entry (extended temporaries and
+/// `super let` bindings): `entry` is a temporary, or a local with
 /// [`EXT_LOCAL`], and `below` the link of the extended storage beneath
 /// it on the stack, or [`crate::names::NONE`].
 #[derive(Clone, Copy, Debug)]
@@ -552,7 +554,7 @@ pub struct Bodies {
     pub view_binds: Vec<ViewBind>,
     /// The scalar temporaries that pattern inputs read through their
     /// place because a by-reference capture borrows them, by value index,
-    /// ascending: lowering stores each at its definition (PA13).
+    /// ascending: lowering stores each at its definition.
     pub placed: Vec<u32>,
     pub bodies: Vec<BodyRecord>,
     /// The inline constants read as constants, in key order.
@@ -564,10 +566,10 @@ pub struct Bodies {
     pub stmts: Vec<Stmt>,
     pub blocks: Vec<Block>,
     pub projections: Vec<Projection>,
-    /// The arenas' lengths before the bodies that are only checked
-    /// (PA16): anonymous constants (explicit enum discriminants, array
-    /// lengths, const arguments) and their closures, which no phase
-    /// after the loan check reads ([`Bodies::drop_checked_only`]).
+    /// The arenas' lengths before the bodies that are only checked:
+    /// anonymous constants (explicit enum discriminants, array lengths,
+    /// const arguments) and their closures, which no phase after the
+    /// loan check reads ([`Bodies::drop_checked_only`]).
     pub checked_only: Option<Marks>,
     /// The checked-only bodies the checking views do not list, by source
     /// ([`crate::types::AnonBody::listed`]).
@@ -637,15 +639,15 @@ impl Marks {
     }
 }
 
-/// An imported body template (PA31): one function body a source core
-/// published, decoded into the client's types and definitions. Its arena
-/// indices are relative to the body: a value's scalar to `scalars`, an
-/// argument list to `args`, a block's statements to `stmts`.
+/// An imported body template: one function body a source core published,
+/// decoded into the client's types and definitions. Its arena indices
+/// are relative to the body: a value's scalar to `scalars`, an argument
+/// list to `args`, a block's statements to `stmts`.
 #[derive(Clone, Debug, Default)]
 pub struct Template {
     pub def: u32,
-    /// Its provider's graph crate and body number (PA31): a fault in
-    /// it is reported as `crate NAME[DIS] body N site 0`.
+    /// Its provider's graph crate and body number: a fault in it is
+    /// reported as `crate NAME[DIS] body N site 0`.
     pub origin: (u32, u32),
     pub signature: TyId,
     pub result: TyId,
@@ -656,10 +658,10 @@ pub struct Template {
     pub stmts: Vec<Stmt>,
     pub blocks: Vec<Block>,
     pub projections: Vec<Projection>,
-    /// The statement nodes of its promoted borrows (PA15), keyed in the
-    /// client by the body's source file.
+    /// The statement nodes of its promoted borrows, keyed in the client
+    /// by the body's source file.
     pub promoted: Vec<u32>,
-    /// Its call sites that may pass a caller location, by node (PA31).
+    /// Its call sites that may pass a caller location, by node.
     pub sites: Vec<Site>,
     /// A closure body's closure in the client (metadata version 26), or
     /// [`crate::names::NONE`].
@@ -669,8 +671,8 @@ pub struct Template {
     pub view_binds: Vec<ViewBind>,
 }
 
-/// An imported template's call site that may pass a caller location
-/// (PA31): its statement node, its path's index in its provider's files
+/// An imported template's call site that may pass a caller location:
+/// its statement node, its path's index in its provider's files
 /// section, its 1-based line and column.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Site {
@@ -723,7 +725,7 @@ impl Bodies {
     /// Whether projection `p` of the body whose locals and projections
     /// start at `locals` and `projections` is a guard view's dereference:
     /// the viewed place, formed with no `project` statement of its own
-    /// (the reference reads a view as its local, PA16
+    /// (the reference reads a view as its local,
     /// `loans/guard-field-pass`), so its consumers form it at each use.
     pub fn is_view_deref(&self, locals: usize, projections: usize, p: u32) -> bool {
         let proj = self.projections[projections + p as usize];
@@ -855,8 +857,8 @@ impl Bodies {
 
 /// The blocks reachable from a procedure's entry blocks `roots` (a body's
 /// first block; a generated body's destruction begins at any of its
-/// cancellations, PA43), in reverse postorder of an iterative depth-first
-/// walk that visits a branch's `then` successor first (so an `else` arm
+/// cancellations), in reverse postorder of an iterative depth-first walk
+/// that visits a branch's `then` successor first (so an `else` arm
 /// precedes its `then` arm, as in rustc's MIR traversal) and a false
 /// edge's real successor only. `visited` is left marking the reachable
 /// blocks; `stack` is scratch.

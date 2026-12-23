@@ -1,12 +1,11 @@
-//! The `type_name` intrinsic (PA32): a concrete type's name as a static
-//! string, as rustc's `type_name` printer spells it. Primitives print by
-//! name; references, pointers, slices, arrays, tuples, function pointers
-//! and trait objects by their syntax; a type with an identity (a nominal
+//! The `type_name` intrinsic: a concrete type's name as a static string,
+//! as rustc's `type_name` printer spells it. Primitives print by name;
+//! references, pointers, slices, arrays, tuples, function pointers and
+//! trait objects by their syntax; a type with an identity (a nominal
 //! type, a function item, a closure) by its definition's path and
 //! arguments ([`Names::path`]). Lifetimes are omitted but where an
 //! argument list or a quantified reference has one, which prints `'_`.
-//! `type_id` (PA32) is a type's identity hash
-//! ([`crate::types::typeid`]).
+//! `type_id` is a type's identity hash ([`crate::types::typeid`]).
 
 use super::func::Frame;
 use super::{LResult, Lower};

@@ -425,10 +425,10 @@ impl super::flow::Body<'_> {
     /// decision protects (rustc's fake borrows, read by
     /// `FakeRead(ForMatchGuard)` there). A tested place behind a
     /// dereference keeps the references it goes through live, and with
-    /// them their loans (PA16 `loans/guard-alias-write`: `*src = 3` in a
-    /// guard of `match *alias` for `alias = &mut *src`); a direct one
-    /// keeps its local's regions live, as the reference compiler does
-    /// (`match x{(1,_) if ..}` for `x: (u32, &u32)`).
+    /// them their loans (`loans/guard-alias-write`: `*src = 3` in a guard
+    /// of `match *alias` for `alias = &mut *src`); a direct one keeps its
+    /// local's regions live, as the reference compiler does (`match
+    /// x{(1,_) if ..}` for `x: (u32, &u32)`).
     fn tested_uses(&self, then: u32, out: &mut Vec<u32>) {
         let at = self.guards.partition_point(|g| g.then < then);
         let guard = match self.guards.get(at) {
@@ -463,8 +463,8 @@ impl super::flow::Body<'_> {
             // formed at its use (rustc's operands keep their own types
             // until the assignment): its value is live in its operands'
             // regions, so a store's coerced value does not extend the
-            // destination's old loans over the store. The PA16 model
-            // (and view) keeps the value's own type.
+            // destination's old loans over the store. The loan check
+            // model (and view) keeps the value's own type.
             if e < nv && coercions_at_use {
                 stack.push(e as u32);
                 while let Some(v) = stack.pop() {
@@ -533,8 +533,8 @@ impl super::flow::Body<'_> {
 
     /// The error of a statement's temporary borrowed past the statement,
     /// unless the flow found another: when a value that needs drop holds
-    /// the loan, a conflict with its destruction, at the body (PA21
-    /// `dropck/temporary-receivers/retained`); else the expired
+    /// the loan, a conflict with its destruction, at the body
+    /// (`dropck/temporary-receivers/retained`); else the expired
     /// temporary's, where a reference (or closure) that holds the loan is
     /// first used (`let p = id(&value()); let y = *p;`), or at the
     /// temporary when only an aggregate holds it (`let p =

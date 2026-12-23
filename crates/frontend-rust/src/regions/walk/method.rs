@@ -1,5 +1,5 @@
-//! Method calls (PA19) and overloaded operators (PA26): the selected
-//! callee, the receiver dereferenced and borrowed as PA9 selected, then
+//! Method calls and overloaded operators: the selected callee, the
+//! receiver dereferenced and borrowed as type checking selected, then
 //! the arguments. An overloaded operator is a method call of its left
 //! (or only) operand, by value, its right operand the argument; an
 //! overloaded compound assignment's receiver is its place's mutable
@@ -20,8 +20,8 @@ pub(super) struct Held {
 }
 
 impl Walk<'_, '_> {
-    /// A method call (PA19): its selected callee, the receiver
-    /// dereferenced and borrowed as PA9 selected, then the arguments.
+    /// A method call: its selected callee, the receiver dereferenced
+    /// and borrowed as type checking selected, then the arguments.
     pub(super) fn method_call(&mut self, node: NodeId, receiver: NodeId, args: &[NodeId]) -> Val {
         let (c, v, direct) = self.adjusted_receiver(node, receiver, true);
         let first = v.place == Place::Const;
@@ -36,8 +36,8 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// An overloaded comparison (PA26): `PartialEq::eq(&left, &right)`,
-    /// its left operand the receiver's autoref, then its right operand's
+    /// An overloaded comparison: `PartialEq::eq(&left, &right)`, its
+    /// left operand the receiver's autoref, then its right operand's
     /// autoref, whose borrow is recorded at the operand.
     pub(super) fn comparison_call(&mut self, node: NodeId, left: NodeId, right: NodeId) -> Val {
         let (c, v, direct) = self.method_receiver(node, left);
@@ -57,8 +57,8 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// A `for` loop (PA26): `IntoIterator::into_iter(iter)` (the loop
-    /// node's call, its source by value), then in the loop
+    /// A `for` loop: `IntoIterator::into_iter(iter)` (the loop node's
+    /// call, its source by value), then in the loop
     /// `Iterator::next(&mut iterator)` (the pattern node's call, the
     /// hidden iterator's mutable autoref recorded there), whose `Some`
     /// payload the pattern binds, then the body.
@@ -68,8 +68,7 @@ impl Walk<'_, '_> {
         // variable at the coercion, so a mutable reference moves into it
         // unreborrowed (the reference's; `iteration/mutable-reference`),
         // and `Self` is the source's own type: an explicit `into_iter`
-        // call's result iterated shares its instance (probe
-        // `student.tests/pa26/l152/iter/probes/f11.rs`).
+        // call's result iterated shares its instance.
         let (c, v, _) = self.method_receiver(node, iter);
         self.sig_node = node.index();
         self.for_source = true;
@@ -93,7 +92,7 @@ impl Walk<'_, '_> {
                 Fact::Method { callee, .. } => Some(callee),
                 _ => None,
             })
-            .expect("PA9 selected `next`");
+            .expect("type checking selected `next`");
         let TyKind::FnItem { def, targs, .. } = self.rx.typed.types.kind(callee) else {
             unreachable!("a method item");
         };
@@ -172,7 +171,7 @@ impl Walk<'_, '_> {
     }
 
     /// A method call's selected callee and its receiver dereferenced and
-    /// borrowed as PA9 selected; whether it is passed as is.
+    /// borrowed as type checking selected; whether it is passed as is.
     pub(super) fn method_receiver(
         &mut self,
         node: NodeId,
@@ -201,7 +200,7 @@ impl Walk<'_, '_> {
                 } => Some((callee, derefs, borrow)),
                 _ => None,
             })
-            .expect("PA9 selected the method");
+            .expect("type checking selected the method");
         // The builtin range index calls no item.
         let item = match self.rx.typed.types.kind(callee) {
             TyKind::FnItem { def, targs, .. } => {
@@ -217,8 +216,8 @@ impl Walk<'_, '_> {
         if v.ty == NEVER {
             self.reachable = false;
         }
-        // Overloaded `Deref` steps (PA32) start the dereferences at the
-        // last one's referent.
+        // Overloaded `Deref` steps start the dereferences at the last
+        // one's referent.
         let stepped = self.receiver_steps(node, v);
         let mut pa9 = self.rx.typed.node_types[self.file as usize][receiver.index() as usize];
         if let Some((referent, stepped)) = stepped {
@@ -331,16 +330,15 @@ impl Walk<'_, '_> {
         pair_regions(rt, peel(formal), peel(recv), &mut pair);
     }
 
-    /// Pairs the regions of overloaded operator `node`'s type arguments
-    /// that replaced PA9's `'static` ([`Walk::method_item`]) in its
-    /// formal `formal` with those of its operand's value type `actual`
-    /// at the same positions ([`crate::regions::facts::BodyFacts::operands`]).
-    /// Only the region identity reads them: such a region is `'static`
-    /// there when its operand's is, so `"a" < "b"` twice is one instance
-    /// (rustc's are region-erased; the reference's identity is its
-    /// operands'), while the operand still relates to its formal as a
-    /// subtype (`(x,) != (d,)` for `d: Option<&'static str>` needs no
-    /// `'static` of `x`; PA37).
+    /// Pairs the regions of overloaded operator `node`'s type arguments that
+    /// replaced type checking's `'static` ([`Walk::method_item`]) in its
+    /// formal `formal` with those of its operand's value type `actual` at the
+    /// same positions ([`crate::regions::facts::BodyFacts::operands`]). Only
+    /// the region identity reads them: such a region is `'static` there when
+    /// its operand's is, so `"a" < "b"` twice is one instance (rustc's are
+    /// region-erased; the reference's identity is its operands'), while the
+    /// operand still relates to its formal as a subtype (`(x,) != (d,)` for
+    /// `d: Option<&'static str>` needs no `'static` of `x`).
     pub(super) fn pair_operand(&mut self, node: NodeId, formal: rty::RTy, actual: rty::RTy) {
         let Some(statics) = self.operator_statics.get(&node.index()) else {
             return;
@@ -360,13 +358,13 @@ impl Walk<'_, '_> {
         });
     }
 
-    /// The autoref recorded at `node` of value `v` of PA9 type `pa9`, the
-    /// value of `operand` when it is an expression's: a borrow of its
-    /// place (constant storage promoted, as `&operand` is, unless its
-    /// projection base's value needs destruction, PA17, or that base may
-    /// hold interior-mutable storage, PA28: `C.fetch_add(1, SeqCst)` of
-    /// `const C: AtomicU32` borrows a fresh temporary each time). A note
-    /// another borrow at `node` keeps is not overwritten (an overloaded
+    /// The autoref recorded at `node` of value `v` of type checking type
+    /// `pa9`, the value of `operand` when it is an expression's: a borrow
+    /// of its place (constant storage promoted, as `&operand` is, unless
+    /// its projection base's value needs destruction, or that base may
+    /// hold interior-mutable storage: `C.fetch_add(1, SeqCst)` of `const
+    /// C: AtomicU32` borrows a fresh temporary each time). A note another
+    /// borrow at `node` keeps is not overwritten (an overloaded
     /// comparison's right operand `&x`).
     pub(super) fn autoref(
         &mut self,
@@ -387,7 +385,7 @@ impl Walk<'_, '_> {
     pub(super) fn make_autoref(&mut self, node: NodeId, held: Held, ty: rty::RTy) -> rty::RTy {
         let ty = self.borrow_place(node, held, ty, false);
         // The autoref is a borrow: the bindings of the objects it holds
-        // are required there (PA23), as `&receiver`'s well formedness is;
+        // are required there, as `&receiver`'s well formedness is;
         // unreachable too, as the formals' are.
         self.rx.require_bindings(ty, node.index());
         ty

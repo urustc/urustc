@@ -1,5 +1,5 @@
-//! Direct calls through relays (PA46): an imported generic function
-//! marked `#[inline]` that only passes its arguments unchanged to another
+//! Direct calls through relays: an imported generic function marked
+//! `#[inline]` that only passes its arguments unchanged to another
 //! function and returns its result. A client compiled apart calls the
 //! relay's target itself, at every optimization level and whatever its
 //! provider was built with: the relay is recognized by its instance's

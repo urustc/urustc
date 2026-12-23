@@ -1,4 +1,4 @@
-//! Declaration lifetime requirements (PA19): the outlives requirements a
+//! Declaration lifetime requirements: the outlives requirements a
 //! declaration's trait obligations carry, proved from the declaring
 //! item's outlives assumptions.
 //!
@@ -35,14 +35,14 @@ pub enum RNode {
     Region(Region),
     Param(TyId),
     /// A closure's or an opaque type, at a use: only the region walk of
-    /// its body knows what such a type's values hold (PA44).
+    /// its body knows what such a type's values hold.
     Held(TyId),
 }
 
 /// A use's requirement only an impl header's normal forms give (its
 /// written application named closed projections): the use's caller must
-/// prove the header's lifetime alias equations (PA20
-/// `projected-caller-lifetime-debt`).
+/// prove the header's lifetime alias equations
+/// (`projected-caller-lifetime-debt`).
 pub const ALIAS_EQUATIONS: &str = "source caller inputs do not prove its lifetime alias equations";
 /// A use's trait selection whose impl's callable condition fails for a
 /// function item subject (the reference: blamed at the body block).
@@ -54,8 +54,8 @@ pub const NEED_PLAIN: u8 = 0;
 pub const NEED_ALIAS: u8 = 1;
 pub const NEED_CLOSED: u8 = 2;
 /// A need required at the use itself, not the body block: a library
-/// comparison over one type relates its operands' regions there (PA26,
-/// [`SAME_TYPE`]).
+/// comparison over one type relates its operands' regions there
+/// ([`SAME_TYPE`]).
 pub const NEED_USE: u8 = 3;
 /// A need of an auto trait's selection, blamed at the argument that gives
 /// the type even when an aggregate's region is needed ([`AUTO_TRAIT`]).
@@ -97,9 +97,9 @@ pub struct Need {
     pub file: u32,
     pub node: u32,
     pub message: &'static str,
-    /// A family application's lifetime contract at a use (PA21), which
-    /// the reference checks after every declaration's other needs and
-    /// every owner's other needs ([`Cx::check_trait_uses`]).
+    /// A family application's lifetime contract at a use, which the
+    /// reference checks after every declaration's other needs and every
+    /// owner's other needs ([`Cx::check_trait_uses`]).
     pub deferred: bool,
 }
 
@@ -318,7 +318,7 @@ pub(super) fn components_at(
             }
             TyKind::Param { .. } => out.push((RNode::Param(ty), bound)),
             // A projection is a node of its own ([`Cx::alias_outlives`]
-            // decides what its environment does not state, PA20), inside
+            // decides what its environment does not state), inside
             // function binders where it names no lifetime.
             TyKind::Projection { .. } if depth == 0 || !types.has_regions(ty) => {
                 out.push((RNode::Param(ty), bound));
@@ -483,9 +483,9 @@ impl Cx<'_> {
                     pairs.extend(ts.map(|(p, q)| (p, q, depth)).collect::<Vec<_>>());
                 }
                 // An opaque application's captures are equal as an
-                // aggregate's arguments are (PA44: `s.iter().map(id)` of
-                // an `async fn id(x: &String)`), and so is the environment
-                // of a closure that names it.
+                // aggregate's arguments are (`s.iter().map(id)` of an
+                // `async fn id(x: &String)`), and so is the environment of
+                // a closure that names it.
                 (
                     TyKind::Opaque {
                         id: i,
@@ -525,9 +525,9 @@ impl Cx<'_> {
                     pairs.extend(ts);
                 }
                 // An object's bound relates as an aggregate's lifetime
-                // (PA23: `impl B for dyn A` is `dyn A + 'static`'s, so a
-                // `dyn A + 'a` use needs `'a: 'static`), its arguments
-                // under its binder.
+                // (`impl B for dyn A` is `dyn A + 'static`'s, so a `dyn
+                // A + 'a` use needs `'a: 'static`), its arguments under
+                // its binder.
                 (
                     TyKind::Dynamic {
                         shape,
@@ -568,8 +568,8 @@ impl Cx<'_> {
                         .zip(self.out.types.list(y).iter().copied());
                     pairs.extend(ts.map(|(p, q)| (p, q, inner)).collect::<Vec<_>>());
                 }
-                // One family's applications relate by their own arguments
-                // (PA21); the trait part is matched as the trait's.
+                // One family's applications relate by their own
+                // arguments; the trait part is matched as the trait's.
                 (
                     TyKind::Projection {
                         def,
@@ -720,7 +720,7 @@ impl Cx<'_> {
                     stack.push((result, depth + 1));
                 }
                 // A family application implies its outlives contract
-                // (PA21: rustc's implied bounds include an alias's
+                // (rustc's implied bounds include an alias's
                 // well-formedness predicates).
                 TyKind::Projection {
                     def, args, targs, ..
@@ -754,8 +754,8 @@ impl Cx<'_> {
                     }
                     stack.extend(self.out.types.list(targs).iter().map(|&t| (t, depth)));
                 }
-                // An object's principal's supertrait bindings (PA23), and
-                // its arguments'.
+                // An object's principal's supertrait bindings, and its
+                // arguments'.
                 TyKind::Dynamic { shape, targs, .. } => {
                     self.object_binding_pairs(ty, depth, out);
                     let types = &self.out.types;
@@ -996,11 +996,10 @@ impl Cx<'_> {
         preds
     }
 
-    /// The outlives predicates a use of `def` lists in the semantic view.
-    /// A use of a trait's function lists the lifetime bounds of the trait's
+    /// The outlives predicates a use of `def` lists in the semantic view. A
+    /// use of a trait's function lists the lifetime bounds of the trait's
     /// header (`trait A: 'a`) between its own predicates and the trait's
-    /// where-clauses; a use of its constant lists none on `Self`
-    /// (`student.tests/pa21/trait-lifetimes.txt`).
+    /// where-clauses; a use of its constant lists none on `Self`.
     pub(super) fn use_outlives_of(&mut self, def: u32) -> Vec<Predicate> {
         let mut preds = self.out.generics_of(def).1.to_vec();
         let Some(decl) = self.out.traits.trait_of_member(def) else {
@@ -1176,7 +1175,7 @@ impl Cx<'_> {
 
     /// Whether every pair of `needs` holds under `owner`'s outlives
     /// environment extended by the pairs `extra` (a family definition's
-    /// own contract, PA21), through declared alias bounds where the
+    /// own contract), through declared alias bounds where the
     /// environment does not state it.
     pub(super) fn pairs_hold(
         &mut self,
@@ -1218,8 +1217,8 @@ impl Cx<'_> {
     }
 
     /// What an aggregate's clauses assume its fields' types say (rustc's
-    /// inferred outlives, PA45: `struct S<'a, T, F: E<&'a T>>(&'a T, F)`);
-    /// a `'static` bound is never inferred.
+    /// inferred outlives: `struct S<'a, T, F: E<&'a T>>(&'a T, F)`); a
+    /// `'static` bound is never inferred.
     fn inferred_pairs(&mut self, owner: u32) -> Vec<(RNode, RNode)> {
         let mut pairs = Vec::new();
         if matches!(

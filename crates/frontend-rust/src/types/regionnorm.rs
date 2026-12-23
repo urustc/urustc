@@ -1,16 +1,17 @@
-//! Region-preserving projection definitions (PA20): a selected impl's
+//! Region-preserving projection definitions: a selected impl's
 //! definition of an associated type under the goal's own regions.
 //!
 //! Canonical normalization erases a definition's regions (selection
 //! matches up to regions; layouts, instances and the semantic view read
 //! erased types). A function body's signature keeps them instead (rustc
 //! normalizes the `fn_sig` with its regions): `<u8 as A<'b>>::Out` with
-//! `impl<'a> A<'a> for u8 { type Out = &'a u8; }` is `&'b u8`, so PA15
-//! sees the signature's lifetimes (`concrete-independent-lifetimes`).
-//! The impl's lifetimes bind to the goal's regions where its header
-//! names them (its trait's region arguments, then its trait arguments'
-//! regions in order, the first binding of a lifetime kept); its type
-//! parameters bind to the goal's types with their regions.
+//! `impl<'a> A<'a> for u8 { type Out = &'a u8; }` is `&'b u8`, so the
+//! region check sees the signature's lifetimes
+//! (`concrete-independent-lifetimes`). The impl's lifetimes bind to the
+//! goal's regions where its header names them (its trait's region
+//! arguments, then its trait arguments' regions in order, the first
+//! binding of a lifetime kept); its type parameters bind to the goal's
+//! types with their regions.
 
 use super::Typed;
 use super::quantified::is_local;
@@ -188,11 +189,11 @@ impl Bind<'_> {
 impl Typed {
     /// `ty`, a closure's erased output, as kept regions read it: its
     /// regions are the closure signature's own, no `'static`
-    /// ([`Region::AUTOREF`], fresh where PA15 reads it): `x.iter().map(|y|
-    /// y)` for `impl Iterator<Item = &'a u32>` needs no `'a: 'static`.
-    /// Erased regions are `'static` and flag nothing, so the walk is by
-    /// shape: a reference's region and an aggregate's lifetime arguments,
-    /// through the aggregates holding them.
+    /// ([`Region::AUTOREF`], fresh where the region check reads it):
+    /// `x.iter().map(|y| y)` for `impl Iterator<Item = &'a u32>` needs no
+    /// `'a: 'static`. Erased regions are `'static` and flag nothing, so
+    /// the walk is by shape: a reference's region and an aggregate's
+    /// lifetime arguments, through the aggregates holding them.
     pub(super) fn closure_regions(&mut self, ty: TyId) -> TyId {
         let kind = match self.types.kind(ty) {
             TyKind::Reference {
@@ -259,8 +260,8 @@ impl Typed {
 
     /// Impl `imp`'s `count` lifetimes as its header binds them to a goal
     /// `<goal[0] as Trait<args.., goal[1..]>>` it matches up to regions
-    /// (the semantic view's selected constant arguments, PA20); a
-    /// lifetime the header does not name is `'static`.
+    /// (the semantic view's selected constant arguments); a lifetime the
+    /// header does not name is `'static`.
     pub(super) fn header_regions(
         &self,
         imp: u32,
@@ -274,7 +275,7 @@ impl Typed {
     /// [`Typed::header_regions`], the goal's types bound before its
     /// lifetimes when `types_first` (an evaluated dispatch's selected
     /// arguments: `S::<'static>::C`'s `<S<'static> as A<'1>>` selects
-    /// `impl<'a> A<'a> for S<'a>` at `'static`, PA20 loop 111).
+    /// `impl<'a> A<'a> for S<'a>` at `'static`, projection).
     pub(super) fn header_regions_as(
         &self,
         imp: u32,
@@ -327,7 +328,7 @@ impl Typed {
     /// Impl `imp`'s lifetimes and type parameters as its header binds
     /// them to a goal `<goal[0] as Trait<goal[1..]>>` it matches up to
     /// regions (its erased bindings `matched`), with the goal's regions
-    /// (PA21 trait results at a use, [`super::Cx::select_trait_results_
+    /// (trait results at a use, [`super::Cx::select_trait_results_
     /// keeping`]): a lifetime the header's types do not name is `None`.
     /// `None` when a parameter the walk does not reach would take an
     /// erased binding of a goal naming regions.
@@ -366,10 +367,10 @@ impl Typed {
     /// Impl `imp`'s header under the fresh regions after the signature's
     /// used ones, without using them: a declaration probe's goal naming
     /// type parameters opens each candidate of its head this way before
-    /// matching, the selected one again after (PA20 loop 126
-    /// `captured-outer-input`: `&'2 u8`, `W<&'2 u8>` for `<W<T> as
-    /// A<'b>>::Out`; `a6`: two failing candidates both at `'2`; `f1`: a
-    /// failing one after the selected one).
+    /// matching, the selected one again after (`captured-outer-input`:
+    /// `&'2 u8`, `W<&'2 u8>` for `<W<T> as A<'b>>::Out`; `a6`: two
+    /// failing candidates both at `'2`; `f1`: a failing one after the
+    /// selected one).
     pub(super) fn open_header(&mut self, imp: u32) {
         if !self.semantic_values || self.fresh_quiet {
             return;
@@ -401,19 +402,18 @@ impl Typed {
         }
     }
 
-    /// A signature probe's normalization through quantified equality
-    /// `a` (environment form, its binder `count` regions): the binder is
+    /// A signature probe's normalization through quantified equality `a`
+    /// (environment form, its binder `count` regions): the binder is
     /// instantiated twice at the fresh regions after the signature's used
     /// ones (a candidate probe, then the match), and under the second the
-    /// equality's projection, then its value, are interned (reference
-    /// probes `/tmp/l130/C/probes/q*.rs`, `r*.rs`: `<T as A<'x>>::Out`
-    /// under `for<'a> T: A<'a, Out = &'a u8>` interns `<T as A<'3>>::Out`
-    /// and `&'3 u8` after the node's placeholder `'1`;
+    /// equality's projection, then its value, are interned (`<T as
+    /// A<'x>>::Out` under `for<'a> T: A<'a, Out = &'a u8>` interns `<T as
+    /// A<'3>>::Out` and `&'3 u8` after the node's placeholder `'1`;
     /// `equality-identity`). The binder counts as declared (`for<'a,
     /// 'unused>` takes two), and each later assumption of `env` meeting
     /// the goal `targs` is interned too, its own regions the same fresh
-    /// ones by position (probes `/tmp/l130/C/probes/ua*.rs`: `for<'a>`,
-    /// then `for<'b, 'a>` intern `'3`, then `'4`).
+    /// ones by position (`for<'a>`, then `for<'b, 'a>` intern `'3`, then
+    /// `'4`).
     pub(super) fn fresh_assumption(
         &mut self,
         a: &super::traits::TraitRef,
@@ -519,7 +519,7 @@ impl Typed {
     /// [`Typed::fresh_assumption`] for an empty binder (`for<> T: A<'x,
     /// Out = &'x u8>`): the goal's projection `(args, targs)`, then the
     /// value at the goal's lifetime arguments, are interned under the
-    /// node's placeholders (PA21 `equality-empty-binder`: `<T as
+    /// node's placeholders (`equality-empty-binder`: `<T as
     /// A<'1>>::Out`, `&'1 u8` before the normalized signature).
     pub(super) fn fresh_empty_assumption(
         &mut self,
@@ -603,10 +603,10 @@ impl Typed {
 
     /// Appends [`Typed::region_headers`]'s candidates of `owner` for head
     /// `key`: a blanket impl over a bounded parameter contributes its
-    /// bounds' candidates of the head in its place (PA26 loop 157
-    /// `blanket.rs`: `impl<I: It> IntoIt for I` opens `&'3 mut I` of
-    /// `impl<'a, I: It> It for &'a mut I` for `<&'1 mut [T] as
-    /// IntoIt>::IntoIter`, before `&'3 mut [T]`).
+    /// bounds' candidates of the head in its place (`blanket.rs`:
+    /// `impl<I: It> IntoIt for I` opens `&'3 mut I` of `impl<'a, I: It>
+    /// It for &'a mut I` for `<&'1 mut [T] as IntoIt>::IntoIter`, before
+    /// `&'3 mut [T]`).
     pub(super) fn region_headers_into(&self, owner: u32, key: u64, out: &mut Vec<u32>, depth: u32) {
         for imp in self.traits.candidates_by(owner, key, None) {
             if self.header_lifetimes(imp) > 0 {
@@ -645,9 +645,8 @@ impl Typed {
     /// (`inspection/pending`: `&'1 u8`, then `&'static u8` for `<u8 as
     /// A<'static>>::Out`; `lifetime-erased-subject-proof`: `&'1 u16` for
     /// `impl<'a> A<'a> for &'a u16`). A family definition's own
-    /// lifetimes are the goal's `family` arguments, not fresh (PA21
-    /// `lending`: `Out<'a> = &'a u8` at `Out<'1>` interns `&'1 u8`;
-    /// probes `/tmp/l130/E/probes/v*.rs`).
+    /// lifetimes are the goal's `family` arguments, not fresh
+    /// (`lending`: `Out<'a> = &'a u8` at `Out<'1>` interns `&'1 u8`).
     pub(super) fn fresh_value(
         &mut self,
         imp: u32,
@@ -698,7 +697,7 @@ impl Typed {
             fresh.extend(family.iter().map(|&r| opened(r)));
         }
         // The header opens over the impl's own type parameters (`&'4 T`
-        // of `impl<'a, 'b, T> P<'a> for &'b T`, PA20 loop 124
+        // of `impl<'a, 'b, T> P<'a> for &'b T`,
         // `erased-input-lifetime`); the definition takes the goal's.
         let open = Subst {
             regions: Some(&fresh),
@@ -731,7 +730,7 @@ impl Typed {
         normal: &mut dyn FnMut(&mut Self, TyId) -> Option<TyId>,
     ) -> Option<TyId> {
         // A specializing impl's omitted type is its nearest defining
-        // ancestor's, as [`Typed::assoc_definition`]'s (PA32 core's
+        // ancestor's, as [`Typed::assoc_definition`]'s (core's
         // `Self::Item` in the `OneShot` impl of `Iterator for
         // FlattenCompat`, whose signatures a body normalizes here).
         if self.traits.spec_parent.contains_key(&imp)
@@ -798,7 +797,7 @@ impl Typed {
             .map(|r| r.unwrap_or(Region::STATIC))
             .collect();
         // A family definition's own lifetimes and parameters follow the
-        // impl's (PA21).
+        // impl's.
         if !family.0.is_empty() || !family.1.is_empty() {
             let impl_regions = self.traits.impls[imp as usize].lifetimes as usize;
             regions.resize(impl_regions, Region::STATIC);
@@ -806,9 +805,9 @@ impl Typed {
             bind.types.extend_from_slice(family.1);
         }
         // A family's own type arguments take the probe's placeholders as
-        // its own lifetimes do (PA21 `forwarding/method-nested`: `F::Ref<
-        // 'a, for<'b> fn(&'b u8, &'a u8)>` opens as `<F as Lending>::Ref<
-        // '2, for<'b> fn(&'b u8, &'2 u8)>`).
+        // its own lifetimes do (`forwarding/method-nested`: `F::Ref< 'a,
+        // for<'b> fn(&'b u8, &'a u8)>` opens as `<F as Lending>::Ref< '2,
+        // for<'b> fn(&'b u8, &'2 u8)>`).
         let mut opened = bind.types.clone();
         if !family.1.is_empty()
             && !self.fresh_family.is_empty()
@@ -903,10 +902,10 @@ impl Typed {
                 let Some(mut found) = normal(self, projection) else {
                     continue;
                 };
-                // A closure's output keeps its projection, which PA15
-                // relates through the closure's signature; an opaque's
-                // hidden needs take that signature's output, its regions
-                // no `'static` ([`Typed::closure_regions`]).
+                // A closure's output keeps its projection, which the
+                // region check relates through the closure's signature;
+                // an opaque's hidden needs take that signature's output,
+                // its regions no `'static` ([`Typed::closure_regions`]).
                 let called = match self.closure_outputs {
                     true => self.closure_output(found, &mut |this: &mut Self, t| {
                         normal(this, t).unwrap_or(t)
@@ -1121,9 +1120,10 @@ pub(super) fn bind_kept(
 impl super::Cx<'_> {
     /// [`Self::normalize_in`] keeping the goals' regions in the
     /// definitions they select: a non-generic item's use, whose late
-    /// regions PA15 relates (core's `CharSliceSearcher` constructor over
-    /// `<MultiCharEqPattern<&'b [char]> as Pattern>::Searcher<'a>` takes
-    /// `MultiCharEqSearcher<'a, &'b [char]>`, as its field reads do).
+    /// regions the region check relates (core's `CharSliceSearcher`
+    /// constructor over `<MultiCharEqPattern<&'b [char]> as
+    /// Pattern>::Searcher<'a>` takes `MultiCharEqSearcher<'a, &'b
+    /// [char]>`, as its field reads do).
     pub(super) fn normalize_in_kept(&mut self, ty: TyId) -> TyId {
         self.ready_projections(ty);
         self.map_selected(ty);

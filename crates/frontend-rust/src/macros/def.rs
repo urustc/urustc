@@ -192,7 +192,7 @@ pub(super) struct Compiler {
     /// Per rule-local variable: the repetition stamp that listed it.
     listed: Vec<u32>,
     list_stamp: u32,
-    /// The edition of the definitions being compiled (PA34).
+    /// The edition of the definitions being compiled.
     pub edition: crate::edition::Edition,
     /// The `$` of each pre-2021 `pat` variable a `|` may follow, in
     /// check order (rustc's `rust_2021_incompatible_or_patterns`).
@@ -246,10 +246,10 @@ impl Compiler {
         Ok(push_definition(macros, span, name, rules_start))
     }
 
-    /// Compiles a `macro` item (PA31 `decl_macro`): the single rule
-    /// `params` and `body`, or `body`'s comma-separated rules (the
-    /// reference's messages; an empty rule list reports at offset 0, as
-    /// the reference's separate definition unit does).
+    /// Compiles a `macro` item (`decl_macro`): the single rule `params`
+    /// and `body`, or `body`'s comma-separated rules (the reference's
+    /// messages; an empty rule list reports at offset 0, as the
+    /// reference's separate definition unit does).
     pub fn compile_decl(
         &mut self,
         macros: &mut Macros,

@@ -1,7 +1,6 @@
 //! The generic-semantics view's proof of a use's where-clause goal whose
-//! subject holds projections under fn pointers (PA21 `contracts/
-//! callables`: `(for<'a> fn(&'a u8) -> <T as A<'a>>::Out): Accept` at
-//! `f::<u8>()`).
+//! subject holds projections under fn pointers (`contracts/callables`:
+//! `(for<'a> fn(&'a u8) -> <T as A<'a>>::Out): Accept` at `f::<u8>()`).
 //!
 //! The reference normalizes such a subject as its goal is reached: it
 //! interns the subject with every region `'static` (its key), then opens

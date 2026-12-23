@@ -11,22 +11,22 @@ use crate::tree::TreeBuilder;
 
 pub type PResult<T> = Result<T, ParseError>;
 
-/// The number of nested grammar calls an expression fragment (PA4) may
-/// have active. Reaching it is a diagnosed error, so input cannot exhaust
-/// the stack.
+/// The number of nested grammar calls an expression fragment may have
+/// active. Reaching it is a diagnosed error, so input cannot exhaust the
+/// stack.
 pub const NESTING_BUDGET: u32 = 256;
 
-/// The nesting budget of a crate (PA5).
+/// The nesting budget of a crate.
 pub const CRATE_NESTING_BUDGET: u32 = 128;
 
 /// What the parser is reading.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
-    /// A standalone expression fragment (PA4): literals are decoded as they
-    /// are parsed, and there are no attributes or items.
+    /// A standalone expression fragment: literals are decoded as they are
+    /// parsed, and there are no attributes or items.
     Fragment,
-    /// A crate (PA5): attributes attach to their owners, blocks hold
-    /// items, and literals stay deferred until configuration.
+    /// A crate: attributes attach to their owners, blocks hold items,
+    /// and literals stay deferred until configuration.
     Crate,
 }
 
@@ -36,7 +36,8 @@ pub struct Parser<'src> {
     pub(super) ast: Ast,
     /// Child IDs of the lists under construction, innermost last.
     scratch: Vec<u32>,
-    /// PA2 decode scratch for literal text that escapes change.
+    /// Literal decoding decode scratch for literal text that escapes
+    /// change.
     lit_scratch: Vec<u8>,
     /// Pending `if` heads of an `else if` chain: start, condition, block.
     pub(super) if_chain: Vec<(u32, NodeId, NodeId)>,
@@ -49,13 +50,13 @@ pub struct Parser<'src> {
     pub(super) attr_builder: TreeBuilder,
     depth: u32,
     budget: u32,
-    /// The opaque fragments a generated parse may install (PA8).
+    /// The opaque fragments a generated parse may install.
     pub(super) opaques: Option<&'src super::generated::Opaques<'src>>,
-    /// Whether the item being parsed is a trait's (PA41: edition 2015's
+    /// Whether the item being parsed is a trait's (edition 2015's
     /// anonymous trait parameters).
     pub(super) trait_item: bool,
     /// What an external type's grammar rule refuses about the one just
-    /// parsed (PA5).
+    /// parsed.
     pub(super) foreign_type: Option<ErrorKind>,
     /// Skip capturing doc-comment attributes into the attribute forest
     /// (preserving bare-CR validation and attribute-placement syntax errors).
@@ -88,7 +89,7 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// A crate-mode parser lexing `src` from `start` (PA8 includes).
+    /// A crate-mode parser lexing `src` from `start` (includes).
     pub(super) fn new_crate_at(src: &'src str, start: usize) -> Parser<'src> {
         Parser {
             cursor: super::cursor::Cursor::at(src, start),
@@ -104,9 +105,9 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// A crate-mode parser over a macro fragment's tokens (PA7). Its nodes
-    /// and attribute captures go into the shared `arena`; hand them back
-    /// with [`Parser::into_arena`].
+    /// A crate-mode parser over a macro fragment's tokens. Its nodes and
+    /// attribute captures go into the shared `arena`; hand them back with
+    /// [`Parser::into_arena`].
     pub(super) fn fragment(
         src: &'src str,
         cursor: Cursor<'src>,
@@ -133,8 +134,8 @@ impl<'src> Parser<'src> {
         }
     }
 
-    /// A crate-mode parser that appends generated syntax (PA8) to `ast`,
-    /// whose attribute forest continues in `attr_builder`.
+    /// A crate-mode parser that appends generated syntax to `ast`, whose
+    /// attribute forest continues in `attr_builder`.
     pub(super) fn generated(
         src: &'src str,
         cursor: Cursor<'src>,
@@ -428,10 +429,11 @@ impl<'src> Parser<'src> {
         Ok(self.node_span(tok.span, Kind::Literal(id)))
     }
 
-    /// Captures the delimited group at the current token as a PA3 forest.
-    /// The capture ends where the opening delimiter's group closes;
-    /// nesting inside it costs no recursion. The forest is the capture's
-    /// only allocation: grouping runs in the reused `capture_builder`.
+    /// Captures the delimited group at the current token as a token trees
+    /// forest. The capture ends where the opening delimiter's group
+    /// closes; nesting inside it costs no recursion. The forest is the
+    /// capture's only allocation: grouping runs in the reused
+    /// `capture_builder`.
     pub(super) fn capture(&mut self) -> PResult<CaptureId> {
         let open = self.tok()?;
         let builder = &mut self.capture_builder;

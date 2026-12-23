@@ -1,4 +1,4 @@
-//! Declaration proofs (PA19): user-trait obligations a declaration must
+//! Declaration proofs: user-trait obligations a declaration must
 //! satisfy without inference.
 //!
 //! A nominal type use `W<A>` in a signature, a field, a constant's type
@@ -127,8 +127,7 @@ pub struct DeclProofs {
     /// The region-free parent applications (trait, type arguments) the
     /// alias-bound step proved recording nothing, under the assumptions
     /// [`DeclProofs::alias_env`] spells: N nested projection uses
-    /// re-proved each one's parent chain, N^2 steps (thirteenth audit
-    /// `review128/scale128.py aliaschain`).
+    /// re-proved each one's parent chain, N^2 steps.
     alias_proved: FxMap<(u32, Box<[TyId]>), ()>,
     /// The assumptions behind [`DeclProofs::alias_proved`]: each one's
     /// trait, then its region and type arguments, counted.
@@ -149,18 +148,18 @@ pub struct DeclProofs {
     /// ([`Cx::check_body_uses`]).
     pub annotation: bool,
     /// How many leading type arguments of a use have their `'static`
-    /// regions slots too: a method call's receiver ones, which PA15 makes
-    /// fresh ([`super::useneeds::fresh_statics`]).
+    /// regions slots too: a method call's receiver ones, which the region
+    /// check makes fresh ([`super::useneeds::fresh_statics`]).
     pub slot_statics: usize,
     /// The type arguments among them that keep theirs, as written
     /// ([`super::Fact::WrittenArgs`]).
     pub slot_written: u32,
     /// Whether the next proof is a written projection's own trait
     /// application in its owner's raw environment: an assumption meets it
-    /// only with the same family arguments (PA21, the reference:
-    /// `for<'x> P::Searcher<'x>: Tr` does not make `<P::Searcher<'a> as
-    /// Tr>` well formed, `raw-environment-premise`), consumed by the
-    /// proof's first step.
+    /// only with the same family arguments (the reference: `for<'x>
+    /// P::Searcher<'x>: Tr` does not make `<P::Searcher<'a> as Tr>` well
+    /// formed, `raw-environment-premise`), consumed by the proof's first
+    /// step.
     pub exact_families: bool,
     /// The assumptions of the owner being checked, interned in its
     /// check's scratch extent.
@@ -201,19 +200,18 @@ pub struct DeclProofs {
     pub method_predicates: bool,
     /// Whether the proofs are a lookup candidate's leak check
     /// ([`super::body::Body::quantified_fails`]): an opaque `Self`'s
-    /// bound holds there up to regions (PA21 audit: the reference blames
+    /// bound holds there up to regions (the reference blames
     /// `W(f()).get()` of `impl<T: for<'a> Read<'a>> W<T>` for `f() ->
     /// impl Read<'static>` in the region phase, not the lookup).
     pub probing: bool,
     /// Whether the semantic view checks a use's quantified conditions
     /// ([`Cx::quantified_use_holds`]): an assumption on a type parameter
-    /// meets a goal there relating none of the goal's own regions (PA21
-    /// audit, reference probes `revA/p/v23`, `v24`, `O-p/d4/w2`, `w3`:
-    /// `take(x)` of `take<T: for<'a> Read<'a>>` under `T: Read<'static>`
-    /// or `T: Read<'b>` passes, the region phase rejecting it; `impl
-    /// Read<'static> for u8` fails `take(31u8)`, and so does an impl
-    /// condition `u16: Aux<'r>` under `u16: Aux<'x>`, `O-p/d4/x2`,
-    /// `universal-inherent/capture-outlives-invalid`).
+    /// meets a goal there relating none of the goal's own regions
+    /// (`take(x)` of `take<T: for<'a> Read<'a>>` under `T:
+    /// Read<'static>` or `T: Read<'b>` passes, the region phase
+    /// rejecting it; `impl Read<'static> for u8` fails `take(31u8)`, and
+    /// so does an impl condition `u16: Aux<'r>` under `u16: Aux<'x>`,
+    /// `O-p/d4/x2`, `universal-inherent/capture-outlives-invalid`).
     pub assumed_free: bool,
     /// Whether the last failing nominal use failed on a quantified
     /// predicate ([`NOMINAL_QUANTIFIED`]).
@@ -253,9 +251,8 @@ pub(super) fn shift_out(types: &mut Types, ty: TyId, amount: u32) -> TyId {
         Some((d, k)) if d >= depth + amount => Region::bound(d - amount, k),
         _ => r,
     };
-    // A projection's arguments are shifted too (thirteenth audit:
-    // `fn(<<T as A<'a>>::Out as A<'a>>::Out)` kept `'a` under the
-    // pointer in its `Self`, `review125/known_chain_fnptr`).
+    // A projection's arguments are shifted too (`fn(<<T as A<'a>>::Out
+    // as A<'a>>::Out)` kept `'a` under the pointer in its `Self`).
     map_outer::<false, true>(types, ty, 0, &shift, &mut FxMap::default())
 }
 
@@ -413,8 +410,8 @@ pub(super) fn map_outer<const KEEP: bool, const DEEP: bool>(
                 targs: types.intern_list(&items),
             }
         }
-        // An opaque application's captured regions (PA21: the subject of
-        // a quantified opaque bound sits under its binder).
+        // An opaque application's captured regions (the subject of a
+        // quantified opaque bound sits under its binder).
         TyKind::Opaque { id, args, targs } if DEEP => {
             let items: Vec<TyId> = types.list(targs).to_vec();
             let items: Vec<TyId> = items
@@ -428,7 +425,7 @@ pub(super) fn map_outer<const KEEP: bool, const DEEP: bool>(
             }
         }
         // A closure names its environment's regions where a use's slots or
-        // marks do (PA44: `Vec<F>: FromIterator<F>` of an async closure's
+        // marks do (`Vec<F>: FromIterator<F>` of an async closure's
         // futures `F`, [`super::useneeds`]), as an aggregate its
         // lifetimes.
         TyKind::Closure { id, args, targs } => {
@@ -444,8 +441,8 @@ pub(super) fn map_outer<const KEEP: bool, const DEEP: bool>(
             }
         }
         // An object's bound as an aggregate's lifetime, its arguments
-        // under its binder (PA23: `impl B for dyn A`'s `'static` matches
-        // a use's `dyn A + 'a` up to regions, which then relate).
+        // under its binder (`impl B for dyn A`'s `'static` matches a
+        // use's `dyn A + 'a` up to regions, which then relate).
         TyKind::Dynamic {
             shape,
             args,
@@ -471,7 +468,7 @@ pub(super) fn map_outer<const KEEP: bool, const DEEP: bool>(
             }
         }
         // A family application's own arguments are mapped as an
-        // aggregate's are (PA21: `P::Searcher<'b>: ReverseSearcher<'b>`
+        // aggregate's are (`P::Searcher<'b>: ReverseSearcher<'b>`
         // matches `P::Searcher<'a>` up to regions); the trait part is
         // mapped only when `DEEP`.
         TyKind::Projection {
@@ -683,11 +680,11 @@ pub(super) fn match_erased(
 }
 
 /// [`match_erased`] that sets aside, with `aside`, each projection part of
-/// `template` over the parameters meeting another type than an
-/// application of its item, for the caller to normalize once the rest
-/// binds them (PA20 release repair, repair review: `impl<'de, A:
-/// Seq<'de>> Convert<'de, W2<A::Error>> for D<A>` proves `D<S>:
-/// Convert<'static, W2<u16>>`, `repair-probes/review.txt` `rv_h04`).
+/// `template` over the parameters meeting another type than an application
+/// of its item, for the caller to normalize once the rest binds them
+/// (release repair, repair review: `impl<'de, A: Seq<'de>> Convert<'de,
+/// W2<A::Error>> for D<A>` proves `D<S>: Convert<'static, W2<u16>>`
+/// `rv_h04`).
 fn match_erased_in(
     types: &mut Types,
     template: TyId,
@@ -1332,7 +1329,7 @@ impl Cx<'_> {
                 return Ok(false);
             }
         }
-        // A family application's contract (PA21).
+        // A family application's contract.
         if u.projection != NONE
             && u.member != NONE
             && !self.family_use_holds(owner, env, file, node, u)?
@@ -1465,9 +1462,8 @@ impl Cx<'_> {
             return Ok(());
         };
         // Every use is the impl's own: its assumptions are closed once,
-        // rolled back with the proofs (thirteenth audit: once per use made
-        // an impl with N projected members quadratic, `review125/
-        // scale125.py closedimpl`).
+        // rolled back with the proofs (once per use made an impl with N
+        // projected members quadratic).
         let outer = self.out.types.mark();
         let env = self.assumptions(self_def);
         for u in uses {
@@ -1589,9 +1585,9 @@ impl Cx<'_> {
         self.callable_need_owners(&mut owners);
         owners.sort_unstable();
         owners.dedup();
-        // The library's stated declarations need no proof (PA26). An
-        // item type's constant has its uses under the root, which is no
-        // source file's in a whole graph (PA45).
+        // The library's stated declarations need no proof. An item
+        // type's constant has its uses under the root, which is no
+        // source file's in a whole graph.
         queue.retain(|u| (u.file as usize) < self.k.files.len());
         owners.retain(|&o| {
             self.k.defs[o as usize].file != NONE
@@ -1639,7 +1635,7 @@ impl Cx<'_> {
                 .map(|()| self.callable_bound_needs(owner))
                 .and_then(
                     |()| match (copy_cover.as_ref(), self.out.traits.impl_of.get(&owner)) {
-                        // A `no_core` crate's `impl Copy` (PA31).
+                        // A `no_core` crate's `impl Copy`.
                         (Some(cover), Some(&at)) => self.check_source_copy(at, cover),
                         _ => Ok(()),
                     },
@@ -1703,8 +1699,7 @@ impl Cx<'_> {
     /// field's, `const`/`static` type's or where clause's, in owner
     /// order) that no implementation proves, before any owner's other
     /// uses, predicates, impl requirements or lifetime needs: the
-    /// reference proves them as it lowers the item types (probes
-    /// `student.tests/pa26/l155/supertrait/`: `fn b(_: <W as
+    /// reference proves them as it lowers the item types (`fn b(_: <W as
     /// A<u8>>::O)` after `fn a() where u8: C`, after `struct S<T: C>`'s
     /// use `S<u8>`, or an impl method's `Self::Output` with the impl's
     /// supertrait missing, `index-mut/missing-supertrait`). Only that
@@ -1817,10 +1812,10 @@ impl Cx<'_> {
         if self.out.traits.is_equality(trait_def) {
             return Ok(self.equality_holds(env, trait_def, goal, regions));
         }
-        // A projection in the goal is its definition where one applies
-        // (PA20); a rigid one stays. While lifetime requirements are
-        // recorded, the definition keeps the goal's regions (an erased
-        // `'static` would hold any bound: `where Self::Out: Need<'a>`).
+        // A projection in the goal is its definition where one applies;
+        // a rigid one stays. While lifetime requirements are recorded,
+        // the definition keeps the goal's regions (an erased `'static`
+        // would hold any bound: `where Self::Out: Need<'a>`).
         let normalized: Vec<TyId>;
         let raw = if goal.iter().any(|&t| self.out.types.has_projections(t)) {
             let keep = self.proofs.needs.is_some();
@@ -1839,10 +1834,10 @@ impl Cx<'_> {
         self.proves_normal(env, trait_def, raw, regions, depth, (file, node))
     }
 
-    /// [`Cx::proves`] of goal `raw` in normal form.
-    /// A proof's key: the tuple of `items`, which the plain types view
-    /// never lists unless something else interns it (PA41: the
-    /// reference's table has none, `source-field-autorefs`).
+    /// [`Cx::proves`] of goal `raw` in normal form. A proof's key: the
+    /// tuple of `items`, which the plain types view never lists unless
+    /// something else interns it (the reference's table has none,
+    /// `source-field-autorefs`).
     fn key_tuple(&mut self, items: &[TyId]) -> TyId {
         match self.types_view {
             true => self.out.types.key_tuple(items),
@@ -1889,7 +1884,7 @@ impl Cx<'_> {
             // A region-free atomic `Self` erases to itself, so it matches
             // only an equal one: others are skipped before any erasure (an
             // impl's N member bounds `<T as Ai>::Out: B` under its N closed
-            // results were N^2 erasures, `review125/scale125.py closedimpl`).
+            // results were N^2 erasures).
             let types = &self.out.types;
             let x = types.list(a.targs);
             if let (Some(&c), Some(&g)) = (x.first(), goal.first())
@@ -1939,8 +1934,8 @@ impl Cx<'_> {
             }
         }
         // An object `Self` meets its principal's closure as a quantified
-        // assumption (PA23 `static-membership`): `dyn for<'a> T<'a>`
-        // proves `T<'x>` for any `'x`, `dyn T<'static>` only `T<'static>`.
+        // assumption (`static-membership`): `dyn for<'a> T<'a>` proves
+        // `T<'x>` for any `'x`, `dyn T<'static>` only `T<'static>`.
         if let Some(&s) = raw.first()
             && matches!(self.out.types.kind(s), TyKind::Dynamic { .. })
         {
@@ -1966,8 +1961,8 @@ impl Cx<'_> {
                 }
             }
         }
-        // An opaque `Self` meets its bounds' closure (PA45: `-> W<impl E>`
-        // for `struct W<T: E>`).
+        // An opaque `Self` meets its bounds' closure (`-> W<impl E>` for
+        // `struct W<T: E>`).
         let record = self.proofs.needs.is_some();
         if self.opaque_proves(env, (trait_def, raw), &goal, regions, record, deep) {
             return Ok(true);
@@ -1983,7 +1978,7 @@ impl Cx<'_> {
             }
             return Ok(holds);
         }
-        // A source core's function items, pointers and closures (PA32).
+        // A source core's function items, pointers and closures.
         if let Some(holds) = self.source_callable_proves(trait_def, raw) {
             return Ok(holds);
         }
@@ -2052,13 +2047,13 @@ impl Cx<'_> {
             }
             return Ok(ordinary.is_none());
         }
-        // The library's comparison implementations (PA26).
+        // The library's comparison implementations.
         if let Some(held) =
             self.cmp_library_proves(env, trait_def, raw, regions, depth, (file, node))?
         {
             return Ok(held);
         }
-        // Its primitive operator implementations (PA26: `struct S<T:
+        // Its primitive operator implementations (`struct S<T:
         // Add<Output = T>>` at `S<u8>`, `where u8: Shl<u8>`).
         if self.library_primitive_holds(trait_def, raw) {
             return Ok(true);
@@ -2203,16 +2198,16 @@ impl Cx<'_> {
         }
     }
 
-    /// Whether rigid projection `raw[0]` meets goal `trait_def` over
-    /// `raw` (`goal` erased) by an item bound of its associated type or a
+    /// Whether rigid projection `raw[0]` meets goal `trait_def` over `raw`
+    /// (`goal` erased) by an item bound of its associated type or a
     /// where-clause of its trait on that type, instantiated over the
     /// projection's arguments, its trait application holding in turn
     /// (rustc's alias-bound candidate). The assumptions hold such bounds
     /// two levels deep ([`Cx::close_results`]); a longer chain is proved
     /// here, after every other candidate failed, so no proof that holds
-    /// otherwise interns more (twelfth audit `review125/known_chain_
-    /// depth5`: `<<<<<&'b T as P<'a>>::Value as A<'a>>::Out as A<'a>>::Out
-    /// as A<'a>>::Out as A<'a>>::Out` for `type Out: A<'a>`).
+    /// otherwise interns more (`<<<<<&'b T as P<'a>>::Value as A<'a>>::Out
+    /// as A<'a>>::Out as A<'a>>::Out as A<'a>>::Out` for `type Out:
+    /// A<'a>`).
     fn alias_bound_proves(
         &mut self,
         env: &[TraitRef],
@@ -2488,7 +2483,7 @@ impl Cx<'_> {
                     }
                 }
                 TyKind::Param { .. } | TyKind::Projection { .. } => return Ok(false),
-                // An opaque type meets it as its hidden type does (PA23).
+                // An opaque type meets it as its hidden type does.
                 TyKind::Opaque { id, args, targs } => {
                     match self.leaked_hidden(trait_def, id, (args, targs)) {
                         super::autotraits::Leaked::Hidden(hidden) => kids.push(hidden),
@@ -2591,10 +2586,10 @@ impl Cx<'_> {
     /// (`alias`), an assumption on a projection is its alias bound
     /// (rustc's `item_bounds` instantiated with the goal's own alias
     /// arguments): the regions its projection names are the goal
-    /// projection's, the use's slots, which PA15 ties to the use's values
-    /// (`projected-receivers/static-escape`: the receiver).
+    /// projection's, the use's slots, which the region check ties to the
+    /// use's values (`projected-receivers/static-escape`: the receiver).
     fn assumption_needs(&mut self, a: TraitRef, goal: &[TyId], regions: &[Region], alias: bool) {
-        // A quantified assumption's own regions are the goal's (PA21).
+        // A quantified assumption's own regions are the goal's.
         let a = self.instantiate_quantified(a, goal, regions);
         let items: Vec<TyId> = self.out.types.list(a.targs).to_vec();
         let mut own: Vec<(Region, Region)> = Vec::new();
@@ -2668,9 +2663,8 @@ impl Cx<'_> {
     /// Whether opaque `Self` `raw[0]` publishes a bound of `trait_def`
     /// matching `goal` (erased, `deep` at a LowIR use), recording that the
     /// bound's regions under the application's lifetime arguments equal
-    /// the goal's as an assumption's do (PA21 audit, reference and rustc
-    /// probes `revA/p/v2[1257]`: `f()` of `-> impl Read<'static>` meets
-    /// no `T: for<'a> Read<'a>`, and makes `'a` of `take<'a, T:
+    /// the goal's as an assumption's do (`f()` of `-> impl Read<'static>`
+    /// meets no `T: for<'a> Read<'a>`, and makes `'a` of `take<'a, T:
     /// Read<'a>>(f(), &local)` `'static`; the body solver proved the goal
     /// by the bound, relating no region).
     fn opaque_proves(
@@ -2700,7 +2694,7 @@ impl Cx<'_> {
         for mut r in refs.into_iter().filter(|r| r.def == trait_def) {
             let mut items: Vec<TyId> = self.out.types.list(r.targs).to_vec();
             // One that projects the application's arguments is its normal
-            // form (`impl Parser<I, I::Slice>` for a borrowed `I`, PA21
+            // form (`impl Parser<I, I::Slice>` for a borrowed `I`,
             // `projected-inputs`).
             let projects = |&t: &TyId| self.out.types.has_projections(t);
             if items[1..].iter().any(projects) {
@@ -2729,7 +2723,7 @@ impl Cx<'_> {
 
     /// Whether the associated equality `<goal[..n] as Tr>::D == goal[n]`
     /// of declaration `decl` holds under `env`: both sides normalize to
-    /// the same type up to regions (PA20).
+    /// the same type up to regions.
     fn equality_holds(
         &mut self,
         env: &[TraitRef],
@@ -2742,8 +2736,8 @@ impl Cx<'_> {
         };
         let owner = self.out.traits.decls[self.out.traits.assoc_of[&decl] as usize].def;
         // A library operator's `Output` over primitives is its primitive
-        // implementation's (PA26: `T: Add<Output = T>` at `u8`); a
-        // written `<u8 as Add>::Output` keeps the reference's rule
+        // implementation's (`T: Add<Output = T>` at `u8`); a written
+        // `<u8 as Add>::Output` keeps the reference's rule
         // ([`Cx::nominal_traits`]).
         if self.library_trait(owner).is_some() {
             let normal: Vec<TyId> = inputs
@@ -2891,15 +2885,15 @@ impl Cx<'_> {
                 return Ok(true);
             }
             // A header projection set aside is its normal form under the
-            // bound arguments (PA20 release repair: `impl<'de, A: Seq<'de>>
+            // bound arguments (release repair: `impl<'de, A: Seq<'de>>
             // Convert<'de, A::Error> for D<A>` proves `D<S>: Convert<'static,
-            // u16>`, `repair-probes/headers.txt` `a8`).
+            // u16>` `a8`).
             if !self.aside_holds(&aside, &out, env) {
                 continue;
             }
             // Headers can match impls their where-clauses keep disjoint
-            // (PA20 `rigid-candidate-headers`): a failed one leaves the
-            // next to try.
+            // (`rigid-candidate-headers`): a failed one leaves the next
+            // to try.
             if self.proofs.needs.is_none() {
                 if self.impl_holds(env, self_def, &params, (&out, &[]), depth, file, node)? {
                     return Ok(true);
@@ -2944,9 +2938,9 @@ impl Cx<'_> {
                 }
             }
             // An unconstrained impl lifetime is the proof's own existential,
-            // apart from a use's slots (PA21; loop 133: `impl<'a: 'static>
-            // Tr for u8 where u16: Aux<'a>` at a use under `u16: Aux<'x>`
-            // needs `'x: 'static`, as a declaration does
+            // apart from a use's slots (`impl<'a: 'static> Tr for u8 where
+            // u16: Aux<'a>` at a use under `u16: Aux<'x>` needs `'x:
+            // 'static`, as a declaration does
             // ([`super::declregions::chained`])).
             let existential = self.proofs.needs.is_some();
             let mut bound: Vec<Region> = Vec::with_capacity(slots.len());
@@ -2983,7 +2977,7 @@ impl Cx<'_> {
     /// Relates each argument of an impl's header `items` that names a
     /// projection over the impl's parameters to the goal's, region by
     /// region: its normal form under the impl's arguments `(types,
-    /// regions)` (PA24 `callback-inputs/mapped-other-reject`: `impl<I:
+    /// regions)` (`callback-inputs/mapped-other-reject`: `impl<I:
     /// Source> Parser<I, (u8, I::Tail)> for Split` at `Split: Parser<&'a
     /// u8, (u8, &'b u8)>` makes `'b` `'a`).
     fn relate_projected(
@@ -3074,8 +3068,7 @@ impl Cx<'_> {
                     })
                 };
                 // A bare parameter is the normal form; a composite value
-                // binds what it matches there (seventh audit
-                // `review104/eqbind_decl_tuple`).
+                // binds what it matches there.
                 let index = match self.out.types.kind(value) {
                     TyKind::Param { index, .. } => Some(index),
                     _ => None,

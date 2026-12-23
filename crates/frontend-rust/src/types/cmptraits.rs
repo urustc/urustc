@@ -1,6 +1,6 @@
-//! The library comparison traits as built-in bounds (PA24's `Ord::cmp`,
-//! PA26's comparisons): `PartialEq`, `Eq`, `PartialOrd` and `Ord` of
-//! `cmp`.
+//! The library comparison traits as built-in bounds (closure typing's
+//! `Ord::cmp`, operator typing's comparisons): `PartialEq`, `Eq`,
+//! `PartialOrd` and `Ord` of `cmp`.
 //!
 //! A bound naming one is a built-in bound like `Copy`: a type
 //! parameter's ([`super::adt::Adts::param_bounds`]) or a composite
@@ -45,8 +45,8 @@ impl Cx<'_> {
         if d.kind != DefKind::BuiltinTrait || d.file != NONE || !self.k.is_cmp_trait(def) {
             return Ok(None);
         }
-        // A typed comparison trait's bound is a trait predicate (PA26,
-        // [`super::cmplib`]).
+        // A typed comparison trait's bound is a trait predicate
+        // ([`super::cmplib`]).
         if self.out.library_traits.contains_key(&def) {
             return Ok(None);
         }
@@ -113,7 +113,7 @@ impl Adts {
                 TyKind::Array { elem, .. } | TyKind::ArrayN { elem, .. } | TyKind::Slice(elem) => {
                     stack.push((elem, flag))
                 }
-                // A pattern type implements no comparison (PA31).
+                // A pattern type implements no comparison.
                 TyKind::Pattern { .. } | TyKind::Foreign { .. } => return false,
                 // The library implements them for tuples of at most
                 // twelve elements (rustc rejects `T: PartialEq` of a

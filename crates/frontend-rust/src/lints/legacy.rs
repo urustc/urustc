@@ -1,5 +1,5 @@
-//! `#[rustc_legacy_const_generics(I, ...)]` (PA29): a free function whose
-//! const generic parameters another crate's direct calls write as call
+//! `#[rustc_legacy_const_generics(I, ...)]`: a free function whose const
+//! generic parameters another crate's direct calls write as call
 //! operands, the parameters in order at the listed positions of the
 //! original argument list. The crate's own calls are unaffected (rustc
 //! rewrites only calls of other crates' functions); its metadata carries

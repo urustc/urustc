@@ -1,6 +1,6 @@
-//! Drop liveness (PA17, rustc's `compute_drop_live_points_for`): the
-//! points where a whole local or temporary may still be destroyed, so
-//! the regions its destruction requires ([`super::Dropck`]) are live.
+//! Drop liveness (rustc's `compute_drop_live_points_for`): the points
+//! where a whole local or temporary may still be destroyed, so the
+//! regions its destruction requires ([`super::Dropck`]) are live.
 //!
 //! The roots are the entities of the maybe-initialized whole `drop`
 //! statements (a replacement's included) whose values require regions.

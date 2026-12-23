@@ -1,5 +1,5 @@
-//! Places of a body (PA10, PA12): dereference, field and index
-//! projections, borrows and the reborrows PA9 recorded as adjustments.
+//! Places of a body: dereference, field and index projections, borrows
+//! and the reborrows type checking recorded as adjustments.
 //!
 //! A place expression is a local or static path, under groups without
 //! adjustments, or a projection: a dereference, a field or an index. A
@@ -27,7 +27,7 @@ enum Direct {
 }
 
 impl Builder<'_> {
-    /// Whether PA9 adjusted the value of `node`.
+    /// Whether type checking adjusted the value of `node`.
     fn adjusted(&self, node: NodeId) -> bool {
         self.facts(node).iter().any(|(_, fact)| match fact {
             Fact::Adjust {
@@ -62,10 +62,10 @@ impl Builder<'_> {
         self.direct_place(node).is_some()
     }
 
-    /// The raw pointer target of a mutable reference `node` that PA9
-    /// coerced to one: reborrowed first, as at a reference coercion site
-    /// (PA22 `pointer-coercions/reborrow`: `let p: *mut u8 = r` leaves
-    /// `r` usable).
+    /// The raw pointer target of a mutable reference `node` that type
+    /// checking coerced to one: reborrowed first, as at a reference
+    /// coercion site (`pointer-coercions/reborrow`: `let p: *mut u8 = r`
+    /// leaves `r` usable).
     pub fn raw_reborrow(&self, node: NodeId) -> Option<TyId> {
         if !matches!(
             self.typed.types.kind(self.ty(node)),
@@ -84,7 +84,7 @@ impl Builder<'_> {
 
     /// The operand of cast `node` when it is a mutable reference place
     /// cast to a raw pointer: reborrowed in place rather than read, so
-    /// `r as *mut u8` leaves `r` usable (PA22 `pointer-coercions`).
+    /// `r as *mut u8` leaves `r` usable (`pointer-coercions`).
     pub fn cast_reborrows_place(&self, node: NodeId) -> Option<NodeId> {
         let Kind::Cast { value, .. } = self.ast.node(node).kind else {
             return None;
@@ -104,9 +104,9 @@ impl Builder<'_> {
 
     /// The operand under the groups of reference cast `node` (operand
     /// `value`) when it is an rvalue its coercion reborrows: the cast
-    /// retypes its value rather than spilling it (PA22: the pinned
-    /// compiler's `(&a) as &[u8]` stores `&a` straight into the wide
-    /// reference, `let s: &[u8] = &a` reborrows a temporary).
+    /// retypes its value rather than spilling it (the pinned compiler's
+    /// `(&a) as &[u8]` stores `&a` straight into the wide reference,
+    /// `let s: &[u8] = &a` reborrows a temporary).
     pub fn direct_cast_operand(&self, node: NodeId, value: NodeId) -> Option<NodeId> {
         let coercion = self.facts(node).iter().any(|&(_, fact)| {
             matches!(
@@ -134,8 +134,8 @@ impl Builder<'_> {
             )
         });
         // A mutable one that unsizes is reborrowed through its temporary,
-        // as at a coercion site (probes `/tmp/l136/F1/k.txt`: `&mut a as
-        // &[u8]`; `&mut x as &mut u8` is retyped).
+        // as at a coercion site (`&mut a as &[u8]`; `&mut x as &mut u8`
+        // is retyped).
         let shared = matches!(
             self.typed.types.kind(self.ty(operand)),
             TyKind::Reference { mutable: false, .. }
@@ -205,12 +205,11 @@ impl Builder<'_> {
     fn projection_place(&mut self, node: NodeId) {
         self.push(Task::Project(node));
         match self.ast.node(node).kind {
-            // An overloaded index (PA26) is the place `*index(&base, i)`
+            // An overloaded index is the place `*index(&base, i)`
             // (`index_mut(&mut base, i)`): the callee, the receiver's
             // autoref, the index, then the call, whose reference is held
-            // in a temporary.
-            // The builtin range index is the subslice of `*&base`, the
-            // borrow before the index.
+            // in a temporary. The builtin range index is the subslice of
+            // `*&base`, the borrow before the index.
             Kind::Index { value, index } if self.ranged(node) => {
                 match self.bounds(index) {
                     Some((start, end)) => {
@@ -231,8 +230,8 @@ impl Builder<'_> {
                 self.operand_place(value);
                 self.push(Task::MethodCallee(node));
             }
-            // A source core's overloaded dereference (PA32), of a `*`
-            // operand or a field's base, is the place `*deref(&base)`
+            // A source core's overloaded dereference, of a `*` operand
+            // or a field's base, is the place `*deref(&base)`
             // (`deref_mut(&mut base)`), as an overloaded index's.
             Kind::Unary { operand, .. } | Kind::Field { value: operand, .. }
                 if self.overloaded(node) =>
@@ -346,11 +345,11 @@ impl Builder<'_> {
         self.operand_place(operand);
     }
 
-    /// `&raw const operand` or `&raw mut operand` (PA22): the operand's
-    /// place borrowed with the pointer's type. The address of a raw
-    /// pointer's own referent (`&raw const *p`, under groups) is the
-    /// pointer's value, retyped: nothing is projected, a wide pointer is
-    /// copied whole (the reference's lowering).
+    /// `&raw const operand` or `&raw mut operand`: the operand's place
+    /// borrowed with the pointer's type. The address of a raw pointer's
+    /// own referent (`&raw const *p`, under groups) is the pointer's
+    /// value, retyped: nothing is projected, a wide pointer is copied
+    /// whole (the reference's lowering).
     pub fn raw_address_start(&mut self, node: NodeId, operand: NodeId) {
         let mut place = operand;
         while let Kind::Group(inner) = self.ast.node(place).kind
@@ -444,7 +443,7 @@ impl Builder<'_> {
             Kind::Index { value, index: at } => {
                 let index = self.pop_result();
                 let base = self.pop_place();
-                // An index base's overloaded `Deref` steps (PA32) first.
+                // An index base's overloaded `Deref` steps first.
                 let (base, ty) = match self.stepped(node) {
                     true => self.receiver_steps(node, base, self.ty(value)),
                     false => (base, self.ty(value)),
@@ -489,8 +488,8 @@ impl Builder<'_> {
     }
 
     /// The place a field or index expression at `node` selects from:
-    /// `base`, of type `ty`, below the references PA13's typing
-    /// dereferenced automatically; and its type.
+    /// `base`, of type `ty`, below the references pattern checking's
+    /// typing dereferenced automatically; and its type.
     fn autoderef(&mut self, node: NodeId, mut base: Place, mut ty: TyId) -> (Place, TyId) {
         let count = self
             .facts(node)
@@ -501,13 +500,13 @@ impl Builder<'_> {
             })
             .unwrap_or(0);
         for _ in 0..count {
-            // alloc's `Box` steps builtin too (PA33).
+            // alloc's `Box` steps builtin too.
             let referent = match self.typed.types.kind(ty) {
                 TyKind::Reference { referent, .. } => referent,
                 TyKind::Adt { def, targs, .. } if def == self.k.owned_box_def() => {
                     self.typed.types.list(targs)[0]
                 }
-                _ => unreachable!("PA13 typed an automatic dereference of a reference"),
+                _ => unreachable!("pattern checking typed an automatic dereference of a reference"),
             };
             let p = self.project(ty, base, node);
             base = if p == NONE {
@@ -520,8 +519,8 @@ impl Builder<'_> {
         (base, ty)
     }
 
-    /// The ordinal among its owner's fields of the field PA9 selected at
-    /// `node`, on a value of type `owner`.
+    /// The ordinal among its owner's fields of the field type checking
+    /// selected at `node`, on a value of type `owner`.
     pub fn field_ordinal(&self, node: NodeId, owner: TyId) -> u32 {
         let field = self.fact(node, |fact| match fact {
             Fact::Field(field) => Some(field),
@@ -537,8 +536,8 @@ impl Builder<'_> {
         }
     }
 
-    /// Projection `kind` of an upvar's pending place `base` (PA24), if it
-    /// is one.
+    /// Projection `kind` of an upvar's pending place `base`, if it is
+    /// one.
     pub(super) fn pending_projection(&mut self, base: Place, kind: ProjKind) -> Option<Place> {
         let step = match kind {
             ProjKind::Field(f) => Step::Field(f),
@@ -565,7 +564,7 @@ impl Builder<'_> {
         let id = self.out.projections.len() as u32 - self.base_projection;
         self.out.projections.push(Projection { ty, base, kind });
         self.emit(StmtKind::Project(id), source);
-        // An index checks its bound (PA40).
+        // An index checks its bound.
         if kind.operands().next().is_some() {
             self.check_edge(source);
         }
@@ -642,7 +641,8 @@ impl Builder<'_> {
     /// pointer `target`: its referent borrowed again, mutably for a `*mut`
     /// and shared for a `*const` (rustc's `&raw mut *r` writes, `&raw
     /// const *r` reads: `let s = &*r; let p: *const u8 = r;` keeps `s`).
-    /// PA15 gives the borrow a fresh region the pointer does not keep.
+    /// The region check gives the borrow a fresh region the pointer does
+    /// not keep.
     pub fn raw_borrow(&mut self, node: NodeId, base: Place, target: TyId) -> u32 {
         if matches!(
             self.typed.types.kind(target),
@@ -657,16 +657,18 @@ impl Builder<'_> {
     }
 
     /// Reborrows the reference held in `base`, the value of `node`, to
-    /// PA9's target: a projection of its referent (through each of a
-    /// deref coercion's dereferences), borrowed with PA9's borrow type
-    /// and constrained to the target.
+    /// type checking's target: a projection of its referent (through
+    /// each of a deref coercion's dereferences), borrowed with type
+    /// checking's borrow type and constrained to the target.
     pub fn reborrow(&mut self, node: NodeId, base: Place) -> u32 {
-        // (A generated body's own block has its closure's type, PA43.)
+        // (A generated body's own block has its closure's type,
+        // coroutine typing.)
         let mut reference = match base {
             Place::Temporary(v) if v != NONE && self.is_own_block(node) => self.value_ty(v),
             _ => self.ty(node),
         };
-        // PA15's reborrows keep the node's (region-insensitive) type.
+        // The region check's reborrows keep the node's
+        // (region-insensitive) type.
         let facts = self.facts(node);
         let (borrow, derefs) = facts
             .iter()
@@ -689,7 +691,7 @@ impl Builder<'_> {
         // reference (LowIR's wide borrow pairs the array's address with
         // its constant length).
         let mut place = base;
-        // Overloaded `Deref` steps (PA32) first.
+        // Overloaded `Deref` steps first.
         if self
             .facts(node)
             .iter()
@@ -712,7 +714,7 @@ impl Builder<'_> {
     }
 
     /// The type a builtin receiver or reborrow step from `ty` reaches: a
-    /// reference's referent or alloc's `Box`'s pointee (PA33).
+    /// reference's referent or alloc's `Box`'s pointee.
     fn stepped_referent(&self, ty: TyId) -> TyId {
         match self.typed.types.kind(ty) {
             TyKind::Reference { referent, .. } => referent,
@@ -726,7 +728,7 @@ impl Builder<'_> {
     /// Projects the referent of `reference`, a reference type held in
     /// `base`, and evaluates the projection at `source`.
     pub(super) fn project(&mut self, reference: TyId, base: Place, source: NodeId) -> u32 {
-        // An upvar's pending place (PA24).
+        // An upvar's pending place.
         if let Some(Place::Projection(p)) = self.pending_step(base, Step::Deref) {
             return p;
         }
@@ -739,18 +741,22 @@ impl Builder<'_> {
                 region,
                 referent,
             } => (mutable, region, referent),
-            // A raw pointer's pointee has no region (PA22).
+            // A raw pointer's pointee has no region.
             TyKind::Pointer { mutable, pointee } => {
                 (mutable, crate::types::ty::Region::STATIC, pointee)
             }
-            // alloc's `Box` owns its pointee (PA33): the place is its
+            // alloc's `Box` owns its pointee: the place is its
             // pointer's referent.
             TyKind::Adt { def, targs, .. } if def == self.k.owned_box_def() => (
                 true,
                 crate::types::ty::Region::STATIC,
                 self.typed.types.list(targs)[0],
             ),
-            _ => unreachable!("PA9 typed a dereference of a reference, raw pointer or box"),
+            _ => {
+                unreachable!(
+                    "type checking reached a dereference of a reference, raw pointer or box"
+                )
+            }
         };
         let kind = ProjKind::Deref {
             region: region.raw(),
@@ -774,8 +780,8 @@ impl Builder<'_> {
         })
     }
 
-    /// A method call (PA19): the callee, the adjusted receiver, the
-    /// arguments, then the call.
+    /// A method call: the callee, the adjusted receiver, the arguments,
+    /// then the call.
     pub fn method_start(&mut self, node: NodeId, receiver: NodeId, args: crate::syntax::ListId) {
         let (_, mut derefs, borrow, _) = self.method_fact(node);
         derefs += u8::from(self.closure_receiver_reborrow(node, receiver).is_some());
@@ -783,13 +789,12 @@ impl Builder<'_> {
         for &raw in self.ast.list(args).iter().rev() {
             self.push(Task::Expr(NodeId::from_index(raw)));
         }
-        // A by-value aggregate rvalue receiver is evaluated into a
-        // temporary its read moves from (PA19 `dot-methods/known-before-call`).
-        // An opaque receiver is its hidden type's (PA21
-        // `associated-output-inference`). A parameter or projection may
-        // be an aggregate in an instance, which copies it as a concrete
-        // body does; a scalar instance reads the value itself (PA26
-        // `ordering-impls/generic-helpers`).
+        // A by-value aggregate rvalue receiver is evaluated into a temporary
+        // its read moves from (`dot-methods/known-before-call`). An opaque
+        // receiver is its hidden type's (`associated-output-inference`). A
+        // parameter or projection may be an aggregate in an instance, which
+        // copies it as a concrete body does; a scalar instance reads the
+        // value itself (`ordering-impls/generic-helpers`).
         let rvalue = self.direct_place(receiver).is_none()
             && matches!(
                 self.revealed_kind(self.ty(receiver)),
@@ -853,13 +858,13 @@ impl Builder<'_> {
     pub fn callable_receiver(&mut self, node: NodeId) {
         let (borrow, derefs, receiver) = self
             .callable_borrow(node)
-            .expect("PA9 recorded the callee's borrow");
+            .expect("type checking recorded the callee's borrow");
         let mut place = self.pop_place();
         let Kind::Call { callee, .. } = self.ast.node(node).kind else {
             unreachable!("a call");
         };
         let mut ty = self.ty(callee);
-        // An aggregate callee's overloaded `Deref` steps (PA33) first.
+        // An aggregate callee's overloaded `Deref` steps first.
         if self.stepped(node) {
             (place, ty) = self.receiver_steps(node, place, ty);
         }
@@ -884,7 +889,7 @@ impl Builder<'_> {
     pub fn method_callee(&mut self, node: NodeId) {
         let (callee, ..) = self.method_fact(node);
         let TyKind::FnItem { def, .. } = self.typed.types.kind(callee) else {
-            unreachable!("PA9 selected a function item");
+            unreachable!("type checking selected a function item");
         };
         let v = self.value(callee, Rvalue::Function(def), node);
         self.push_result(v);
@@ -903,7 +908,7 @@ impl Builder<'_> {
     }
 
     /// Whether operator expression `node` is a call of its selected
-    /// method (PA26).
+    /// method.
     pub(super) fn overloaded(&self, node: NodeId) -> bool {
         self.facts(node)
             .iter()
@@ -923,7 +928,7 @@ impl Builder<'_> {
     }
 
     /// An overloaded comparison's right operand borrowed as its method's
-    /// second formal (PA26: `PartialEq::eq(&left, &right)`), its borrow
+    /// second formal (`PartialEq::eq(&left, &right)`), its borrow
     /// recorded at the operand.
     pub fn operand_borrow(&mut self, node: NodeId) {
         let place = self.pop_place();
@@ -962,9 +967,9 @@ impl Builder<'_> {
         let receiver = match self.ast.node(node).kind {
             Kind::MethodCall(id) => self.ast.method(id).receiver,
             Kind::GenericMethodCall { receiver, .. } => receiver,
-            // An overloaded compound assignment's left operand (PA24),
-            // an overloaded index's base (PA26), an overloaded
-            // dereference's operand or field base (PA32).
+            // An overloaded compound assignment's left operand, an
+            // overloaded index's base, an overloaded dereference's
+            // operand or field base.
             Kind::Binary { left, .. } | Kind::Index { value: left, .. } => left,
             Kind::Unary { operand, .. } | Kind::Field { value: operand, .. } => operand,
             _ => unreachable!("a method call"),
@@ -973,7 +978,7 @@ impl Builder<'_> {
             (derefs, borrow) = (derefs + 1, reborrow);
         }
         let mut ty = self.ty(receiver);
-        // Overloaded `Deref` steps (PA32) first.
+        // Overloaded `Deref` steps first.
         if self.stepped(node) {
             (place, ty) = self.receiver_steps(node, place, ty);
         }

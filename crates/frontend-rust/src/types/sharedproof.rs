@@ -1,5 +1,5 @@
-//! The generic-semantics view's one proof of a commit's conditions (PA21
-//! `contracts/callables/nested-callable-input`): `need::<u8>()` with
+//! The generic-semantics view's one proof of a commit's conditions
+//! (`contracts/callables/nested-callable-input`): `need::<u8>()` with
 //! `impl<T> Need for T where T: for<'a> A<'a>, (for<'a> fn(&'a u8) -> <T
 //! as A<'a>>::Out): Accept` proves both conditions in one proof.
 //!
@@ -13,11 +13,10 @@
 //! the same scope's and empty.
 //!
 //! Quantified conditions whose binders have the same region count share
-//! one scope (reference probes `/tmp/l131/G/p/a5`–`a11`: `for<'a> T:
-//! A<'a>, for<'b> T: D<'b>` is one scope of one region, `for<'a, 'b>`
-//! and `for<'c>` two): the first opens it, a later one only adds its
-//! candidate block, and its relations precede the earlier ones' (the
-//! openings stay last).
+//! one scope (`for<'a> T: A<'a>, for<'b> T: D<'b>` is one scope of one
+//! region, `for<'a, 'b>` and `for<'c>` two): the first opens it, a
+//! later one only adds its candidate block, and its relations precede
+//! the earlier ones' (the openings stay last).
 
 use super::body::Body;
 use super::proofrows::{Block, GoalProof, Proof};

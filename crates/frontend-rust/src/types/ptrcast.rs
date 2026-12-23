@@ -1,5 +1,5 @@
-//! Pointer casts (PA22): the `as` conversions whose operand or target is
-//! a reference, raw pointer, function item or function pointer, and the
+//! Pointer casts: the `as` conversions whose operand or target is a
+//! reference, raw pointer, function item or function pointer, and the
 //! metadata rules for raw pointers to unsized storage.
 //!
 //! A pointee's metadata kind ([`Meta`]) is its completed storage tail's
@@ -44,7 +44,7 @@ pub enum Meta {
     Thin,
     /// A slice's element count or a `str`'s byte count.
     Length,
-    /// An object's vtable (PA23).
+    /// An object's vtable.
     Vtable,
     /// The caller's: a `?Sized` parameter's or an open projection's own
     /// metadata.
@@ -163,7 +163,7 @@ impl Body<'_, '_> {
                 TyKind::Array { .. } | TyKind::ArrayN { .. },
                 TyKind::Array { .. } | TyKind::ArrayN { .. },
             ) => return Ok(CastKind::Identity),
-            // So is a struct's unsizing (PA32, [`Body::struct_cast`]).
+            // So is a struct's unsizing ([`Body::struct_cast`]).
             (TyKind::Adt { def: a, .. }, TyKind::Adt { def: b, .. })
                 if a == b && !super::assoc::same_erased(types, source, target) =>
             {

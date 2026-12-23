@@ -1,7 +1,6 @@
-//! Crate expansion (PA8) through an in-memory provider: the rules the
-//! course fixtures leave uncovered. Accept/reject and expanded values were
-//! checked against rustc 1.98 (`-Zunpretty=hir` and `-Zunpretty=expanded`);
-//! see notes/pa8.md.
+//! Crate expansion through an in-memory provider: the rules the course
+//! fixtures leave uncovered. Accept/reject and expanded values were checked
+//! against rustc 1.98 (`-Zunpretty=hir` and `-Zunpretty=expanded`); see
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

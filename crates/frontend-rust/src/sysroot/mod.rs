@@ -1,4 +1,4 @@
-//! The selected source sysroot (PA31): a `no_core` crate built with
+//! The selected source sysroot: a `no_core` crate built with
 //! `--source-core NAME@DISAMBIGUATOR` declares the language items,
 //! diagnostic items and library declarations that stand for the
 //! library's, and a client built with `--source-client` uses that
@@ -20,10 +20,10 @@
 //! [`intrinsics`] binds a source core's `#[rustc_intrinsic]` functions to
 //! the pinned declarations ([`intrinsic_table`]).
 //!
-//! [`reservation`] validates `#[rustc_reservation_impl]` (PA32).
+//! [`reservation`] validates `#[rustc_reservation_impl]`.
 //!
 //! [`impl_stability`] lints a staged crate's ineffective `#[unstable]`
-//! trait impls (PA41).
+//! trait impls.
 
 pub mod deprecation;
 pub mod impl_stability;

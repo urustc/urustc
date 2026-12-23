@@ -1,8 +1,8 @@
-//! Value coercions in bodies (PA9): a coercion site coerces the type of
-//! the value it checks to the site's target and records the adjustment
-//! on the coerced node (never-to-any, function-item reification,
-//! reborrow, unsizing), deciding a reference join's branches, deref
-//! coercions and the reborrows PA15 relates.
+//! Value coercions in bodies: a coercion site coerces the type of the
+//! value it checks to the site's target and records the adjustment on
+//! the coerced node (never-to-any, function-item reification, reborrow,
+//! unsizing), deciding a reference join's branches, deref coercions and
+//! the reborrows the region check relates.
 
 use super::body::{Body, PFact};
 use super::infer::{T, VarKind, View};
@@ -130,12 +130,12 @@ impl<'c, 'a> Body<'c, 'a> {
         None
     }
 
-    /// A coercion's failure `e` at `node`: a rigid projection against
-    /// a type that is none needs an equality where the coercion compares
+    /// A coercion's failure `e` at `node`: a rigid projection against a
+    /// type that is none needs an equality where the coercion compares
     /// the two themselves (or what the references and pointers left after
     /// its dereferences point to, an array's elements where it unsizes),
-    /// and merely differs inside a type (PA20
-    /// `blanket-normalization/premise-wins`: `&Array<T::Size>` is no
+    /// and merely differs inside a type
+    /// (`blanket-normalization/premise-wins`: `&Array<T::Size>` is no
     /// `&Array<u8>`). A body's result ([`Body::coerce_result`]) is not
     /// one.
     fn coercion_error(
@@ -282,8 +282,8 @@ impl<'c, 'a> Body<'c, 'a> {
         // reborrows into the join's fresh type are withdrawn. A branch's
         // deref coercion is its own (`let r: &u8 = if c { &rb } else {
         // &rb }` with `rb: &u8` reads `*rb`: the join's `&&u8` reborrow
-        // stored `&rb`, eighth audit); an identical determined reference
-        // type uses value rules (PA16 `wide-native/slice-branch`,
+        // stored `&rb`); an identical determined reference type uses
+        // value rules (`wide-native/slice-branch`,
         // `pattern-native/rest-return`: a parameter returned as its own
         // type is copied). An open variable takes the join's type instead
         // (rustc's coercion into a variable unifies: `let r; r = match b
@@ -319,11 +319,10 @@ impl<'c, 'a> Body<'c, 'a> {
         // A reference to a pending projection's value coerced to an
         // object's settles it first: its rigid normal form unsizes
         // through the declaration's item bounds, where the open variable
-        // would take the object (PA32 core `Discriminant`'s `fmt`:
-        // `&self.0` for `&dyn Debug`; plain crates too, probes
-        // `student.tests/pa32/loop177/unsize`). So does one coerced to
+        // would take the object (core `Discriminant`'s `fmt`: `&self.0`
+        // for `&dyn Debug`; plain crates too). So does one coerced to
         // any unsized referent: rustc normalized it as the call's
-        // receiver was known (PA32 core `array::IntoIter::unsize`'s
+        // receiver was known (core `array::IntoIter::unsize`'s
         // `self.inner.deref()` for `&PolymorphicIter<[_]>`). So does one
         // holding it (core `FlatMap`'s `&self.inner` for `&dyn Debug`).
         if self.inf.has_projection_work()
@@ -353,7 +352,7 @@ impl<'c, 'a> Body<'c, 'a> {
             // A deref coercion unifies the referent its dereferences
             // reach (`&&&3` as `&&u8`: `&{integer}` with `&u8`); toward
             // an object the unsizing comes first (rustc's
-            // `coerce_unsized` before autoderef; PA32 core's
+            // `coerce_unsized` before autoderef; core's
             // `.field(&self.as_slice())`: `&&[T]` as `&dyn Debug`).
             let object = y
                 .as_canon()
@@ -362,11 +361,11 @@ impl<'c, 'a> Body<'c, 'a> {
             let x = self.dereferenced(x, derefs);
             // An inferred array referent unsizes to a slice of its
             // element, which unifies (rustc's `[T; N]: Unsize<[T]>`;
-            // PA16 `wide-native/slice-return`: `&a` of `[3,7,9]` as
-            // `&[u8]`).
-            // A struct whose tail parameter holds such an array unsizes
-            // the same way (PA18 `factory-slice-context`: `&make([7u8,
-            // 9u8])` as `&W<[u8]>`); its other arguments unify.
+            // `wide-native/slice-return`: `&a` of `[3,7,9]` as
+            // `&[u8]`). A struct whose tail parameter holds such an
+            // array unsizes the same way (`factory-slice-context`:
+            // `&make([7u8, 9u8])` as `&W<[u8]>`); its other arguments
+            // unify.
             let tail = match x.as_canon().is_none() && (m1 == m2 || m1) && derefs == 0 {
                 true => self.tail_unsizing(x, y),
                 false => None,
@@ -393,12 +392,12 @@ impl<'c, 'a> Body<'c, 'a> {
             {
                 // (A struct whose tail unsizes to an object coerces as
                 // [`Body::object_coercion`] decides; a known referent of
-                // another shape may deref toward the target through a
-                // source core's `Deref`, PA32, also below a reference:
-                // `&n` of a loop's `n: &String` as `&str`.) A mutable source toward a
-                // shared target unifies its referent the same way (rustc's
-                // autoderef step: `&mut y` of `let mut y = 13` passed as
-                // `&u8`, PA16 `shared-call-reborrow/native`).
+                // another shape may deref toward the target through a source
+                // core's `Deref`, also below a reference: `&n` of a loop's
+                // `n: &String` as `&str`.) A mutable source toward a shared
+                // target unifies its referent the same way (rustc's autoderef
+                // step: `&mut y` of `let mut y = 13` passed as `&u8`,
+                // `shared-call-reborrow/native`).
                 self.unify_parts(node, x, y)?;
             }
             if !unsizing {
@@ -433,7 +432,7 @@ impl<'c, 'a> Body<'c, 'a> {
         let known = from.as_canon().is_some() || lazy;
         // A known array referent (or a struct whose tail holds one)
         // unsizes to an inferred slice of its element the same way
-        // (PA18: `f(&[1u8, 2])` for `fn f<T>(_: &[T])`).
+        // (`f(&[1u8, 2])` for `fn f<T>(_: &[T])`).
         if known
             && let (View::Reference(m1, _, x), View::Reference(m2, r2, y)) = (source, target)
             && y.as_canon().is_none()
@@ -490,7 +489,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 }
                 match self.deref_coercion(x, y, false) {
                     Some((x, derefs)) => self.reborrow_at(node, from, to, false, (x, y, derefs)),
-                    // Through a source core's `Deref` (PA32).
+                    // Through a source core's `Deref`.
                     None if self.overloaded_coercion(node, (from, to), (x, y), false)? => Ok(()),
                     None if self.deref_unsizes(x, y) => {
                         Err(self.error(node, super::unsize::UNSIZE_DEREF))
@@ -530,8 +529,8 @@ impl<'c, 'a> Body<'c, 'a> {
             // The semantic view reborrows a mutable reference coerced to
             // its own type too (rustc's `coerce_borrowed_pointer` skips
             // only a shared `&*x`): an inference region and its
-            // same-shape coercion (PA21 `mutation`; probes `/tmp/l130/E/
-            // probes/x*.rs`: tails, `return`, annotated `let`).
+            // same-shape coercion (`mutation`; tails, `return`,
+            // annotated `let`).
             (View::Reference(true, r1, x), View::Reference(true, r2, y))
                 if r1 == r2 && x == y && from.as_canon().is_some() =>
             {
@@ -559,11 +558,11 @@ impl<'c, 'a> Body<'c, 'a> {
             (View::Reference(m1, _, x), View::Reference(m2, _, y)) if m1 == m2 && known => {
                 match self.deref_coercion(x, y, m2) {
                     Some((x, derefs)) => self.reborrow_at(node, from, to, m2, (x, y, derefs)),
-                    // A mutable reference coerced to a mutable reference
-                    // type built during inference (an earlier coercion's
+                    // A mutable reference coerced to a mutable reference type
+                    // built during inference (an earlier coercion's
                     // resolution, or a partly inferred expectation) reborrows
                     // once the referents unify (rustc's
-                    // `coerce_borrowed_pointer`; PA19
+                    // `coerce_borrowed_pointer`;
                     // `method-selection/mutable-local-hole`); only an
                     // unresolved variable takes the value itself.
                     None if m1
@@ -610,7 +609,7 @@ impl<'c, 'a> Body<'c, 'a> {
                     None => self.unify_parts(node, from, to),
                 }
             }
-            // A reference or raw pointer as a raw pointer (PA22's safe
+            // A reference or raw pointer as a raw pointer (the safe
             // pointer coercions, [`Body::raw_coercion`]).
             (View::Reference(m1, _, x), View::Pointer(m2, y)) if m1 || !m2 => {
                 self.raw_coercion(node, from, to, (m1, x, true), (m2, y))
@@ -641,9 +640,9 @@ impl<'c, 'a> Body<'c, 'a> {
                     None => self.unify_parts(node, from, to),
                 }
             }
-            // So are tuples and arrays (`loop126/c19`: `let s: (&u8, u8) =
-            // x` for `x: (&'b u8, u8)`; `n9`: a tuple typed under the
-            // universal aliases as its annotation).
+            // So are tuples and arrays (`let s: (&u8, u8) = x` for `x:
+            // (&'b u8, u8)`; `n9`: a tuple typed under the universal
+            // aliases as its annotation).
             (View::Adt(..), View::Adt(..))
             | (View::Tuple(_), View::Tuple(_))
             | (View::Array(..) | View::ArrayN(..), View::Array(..) | View::ArrayN(..))
@@ -684,11 +683,10 @@ impl<'c, 'a> Body<'c, 'a> {
                 expected,
                 kind: "same-shape",
             });
-            // A declared source (the function's own lifetimes)
-            // is proved under the aliases first, as is a value
-            // path's written argument (`loop120/tc_f4`: `-> T::Out {
-            // require::<T::Out>() }`; a function pointer's
-            // opened result is proved as it opens).
+            // A declared source (the function's own lifetimes) is
+            // proved under the aliases first, as is a value path's
+            // written argument (`-> T::Out { require::<T::Out>() }`; a
+            // function pointer's opened result is proved as it opens).
             let source = super::semantic::names_outer(&self.cx.out.types, actual)
                 || self.sem.written_aliased.contains_key(&actual);
             if source {
@@ -720,7 +718,7 @@ impl<'c, 'a> Body<'c, 'a> {
         for facts in &joined.facts {
             self.retract_reborrows(facts.clone());
         }
-        // Their borrows are the join's (`review108/join_k01`).
+        // Their borrows are the join's.
         let from = self.deferred_borrows.len();
         let start = self.facts.len();
         for &(branch, t) in &joined.branches {
@@ -755,11 +753,11 @@ impl<'c, 'a> Body<'c, 'a> {
         (def, sig, targs): (u32, T, super::infer::Children),
         is_unsafe: bool,
     ) -> TResult<()> {
-        // A safe item reifies to an `unsafe` pointer as well
-        // (rustc's `ReifyFnPointer` then `UnsafeFnPointer`;
-        // `primitive-add/unsafe-call`).
-        // A safe function with target features the body has reifies
-        // safe (PA42; [`Body::check_convention`] rejected another).
+        // A safe item reifies to an `unsafe` pointer as well (rustc's
+        // `ReifyFnPointer` then `UnsafeFnPointer`;
+        // `primitive-add/unsafe-call`). A safe function with target
+        // features the body has reifies safe
+        // ([`Body::check_convention`] rejected another).
         let sig = match is_unsafe {
             true => self.inf.as_unsafe(sig, &mut self.cx.out.types),
             false if self.reifies_safe(def) => {
@@ -1117,7 +1115,7 @@ impl<'c, 'a> Body<'c, 'a> {
     }
 
     /// A reference coercion that relates two regions: a reborrow through
-    /// a fresh region, whose obligations PA15 checks.
+    /// a fresh region, whose obligations the region check checks.
     fn reborrow(
         &mut self,
         node: NodeId,
@@ -1170,7 +1168,7 @@ impl<'c, 'a> Body<'c, 'a> {
         let mut under = target_region.filter(|_| relates);
         // Under the universal aliases the semantic view interns the
         // actual referent under the expected region at the reborrow
-        // (`loop112/ready_d1`, `alias_o1`).
+        // (`alias_o1`).
         if let (true, false, Some(region)) = (self.cx.semantics, self.aliases.is_empty(), under) {
             self.cx.out.types.intern(TyKind::Reference {
                 mutable,
@@ -1198,8 +1196,8 @@ impl<'c, 'a> Body<'c, 'a> {
         // A reborrow's types are interned as the body ends, after its node
         // types (`qualification-reference-self`): in the semantic view, and
         // in the others where its referents meet only up to regions
-        // (PA13 `constructors/qualified/borrowed`: `f(&&A) && f(&&B)`) or
-        // its source is listed late ([`Body::borrow`]).
+        // (`constructors/qualified/borrowed`: `f(&&A) && f(&&B)`) or its
+        // source is listed late ([`Body::borrow`]).
         let late = self.cx.patterns_view && self.cx.out.types.is_hidden(actual);
         // One of an open call between known types is at once.
         let formal = to.as_canon().is_some() || !open && self.in_open_call(true);

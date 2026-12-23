@@ -1,5 +1,5 @@
 //! Callable bounds of aggregates and of traits' parameters in the library
-//! model (PA45): `struct S<F: Fn(u8) -> u8>(F)`, `enum E<F> where F:
+//! model: `struct S<F: Fn(u8) -> u8>(F)`, `enum E<F> where F:
 //! FnMut(&u8)`, `trait T<F: FnOnce()>`.
 //!
 //! [`Cx::collect_callable_bounds`] records them with the functions' and

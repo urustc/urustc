@@ -1,5 +1,5 @@
 //! Builtin expression syntax: `builtin # offset_of(..)` and the
-//! `builtin # asm(..)` that `asm!` expands to (PA32).
+//! `builtin # asm(..)` that `asm!` expands to.
 
 use super::cursor::Tok;
 use super::error::ErrorKind;
@@ -148,7 +148,7 @@ impl Parser<'_> {
                 continue;
             }
             // A name may be a keyword (`in = in(reg) x`, rustc's
-            // `token.is_ident()`; PA42 audit `asm/tp/t31`).
+            // `token.is_ident()`; `asm/tp/t31`).
             let named = (tok.is_name() || tok.kw.is_some()) && self.peek(1)?.is(Punct::Eq);
             if named {
                 self.bump()?;
@@ -244,8 +244,7 @@ impl Parser<'_> {
                     ));
                 }
                 // A `const` operand is an inline constant from its word
-                // (rustc's `lower_const_block`; PA42 probes
-                // `student.tests/pa42/asm/o*.rs`: a non-const call in it
+                // (rustc's `lower_const_block`: a non-const call in it
                 // is reported at `const`).
                 let value = match dir {
                     AsmDir::Const => self.node(
@@ -355,8 +354,7 @@ impl Parser<'_> {
 
     /// `( "ABI", .. )` (rustc's `parse_clobber_abi`): at least one ABI
     /// string, its [`asm_option::CLOBBERS`] bits. An unknown ABI or one
-    /// the list named before is an error at its string (PA42 probes
-    /// `student.tests/pa42/asm/k*.rs`).
+    /// the list named before is an error at its string.
     fn asm_clobber_abi(&mut self) -> PResult<u16> {
         self.expect(Punct::OpenParen)?;
         if self.at(Punct::CloseParen)? {

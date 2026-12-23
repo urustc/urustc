@@ -1,16 +1,16 @@
-//! Ownership (PA14): moves, definite initialization and assignment
-//! permissions of every constructed body, on PA10's typed CFG.
+//! Ownership: moves, definite initialization and assignment permissions
+//! of every constructed body, on attribute checking's typed CFG.
 //!
 //! [`init`] is the proof: per block, the definitely initialized and the
 //! possibly written locals, and ([`moves`]) the possibly moved paths below
 //! them, propagated by a worklist that queues only changed successors and
-//! charges the words, statements and joins it visits. Its replay
-//! diagnoses reads of uninitialized or moved places, second writes to
-//! immutable locals, field writes into a missing parent, writes through an
-//! immutable local, writes through a shared or moved reference, moves
-//! through array indexing or out of static storage, and indexing a
-//! possibly moved array. [`protect`] checks PA13's
-//! guard views and protected places with it.
+//! charges the words, statements and joins it visits. Its replay diagnoses
+//! reads of uninitialized or moved places, second writes to immutable
+//! locals, field writes into a missing parent, writes through an immutable
+//! local, writes through a shared or moved reference, moves through array
+//! indexing or out of static storage, and indexing a possibly moved array.
+//! [`protect`] checks pattern checking's guard views and protected places
+//! with it.
 //!
 //! The same proof runs for `--emit-lowir` (before lowering) and
 //! `--emit-ownership`; only the latter retains per-body [`Inspection`]

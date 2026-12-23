@@ -1,4 +1,4 @@
-//! Type lengths (PA45): a type's nodes written out, as rustc's
+//! Type lengths: a type's nodes written out, as rustc's
 //! `type_length_limit` counts them.
 //!
 //! Types are interned, so `(T, T)` nested `n` deep is `n` types of `2^n`

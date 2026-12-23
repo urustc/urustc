@@ -1,9 +1,9 @@
-//! The inline constants (`const { .. }`) of a crate's templates (PA46): a
-//! client evaluates each at compile time for its own instances, so each
-//! travels as a constant declaration of its own, nameless, after the
-//! published ones ([`crate::metadata::HEAD_INLINE_CONST`]): over its
-//! holder's parameters, its value if the provider evaluated it, else its
-//! block's template.
+//! The inline constants (`const { .. }`) of a crate's templates: a client
+//! evaluates each at compile time for its own instances, so each travels
+//! as a constant declaration of its own, nameless, after the published
+//! ones ([`crate::metadata::HEAD_INLINE_CONST`]): over its holder's
+//! parameters, its value if the provider evaluated it, else its block's
+//! template.
 
 use super::discovery::{INLINE, Stale};
 use super::{DeclCtx, Encoder, Refused, scalar_const};

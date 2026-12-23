@@ -1,4 +1,4 @@
-//! The `--emit-body-ir` view (PA10).
+//! The `--emit-body-ir` view.
 
 use std::io::{self, Write};
 
@@ -8,8 +8,8 @@ use crate::names::NONE;
 use crate::records::Records;
 use crate::types::{Scalar, Typed};
 
-/// Writes the whole view: PA9's type table and region records, then each
-/// body, then the footer of arena totals.
+/// Writes the whole view: type checking's type table and region records,
+/// then each body, then the footer of arena totals.
 pub fn write_view(typed: &Typed, bodies: &Bodies, out: &mut impl Write) -> io::Result<()> {
     let mut records = Records::new(out);
     records.push(b"body-crate 1");

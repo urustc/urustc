@@ -1,6 +1,6 @@
-//! Derived equality (PA26): a deriving aggregate's or a tuple's
-//! `PartialEq::eq` ([`crate::types::CmpBody::Derived`]), rustc's derived
-//! `eq` (`rustc_builtin_macros::deriving::partial_eq`), as the reference
+//! Derived equality: a deriving aggregate's or a tuple's `PartialEq::eq`
+//! ([`crate::types::CmpBody::Derived`]), rustc's derived `eq`
+//! (`rustc_builtin_macros::deriving::partial_eq`), as the reference
 //! lowers a struct's (fixture `comparison/derived-record-native`).
 //!
 //! Both pointer parameters are spilled and read back. A struct's or a

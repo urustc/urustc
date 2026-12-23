@@ -1,17 +1,17 @@
-//! Inline assembly blocks (PA32, [`crate::types`]' `asm`): a call of the
+//! Inline assembly blocks ([`crate::types`]' `asm`): a call of the
 //! block's [`Rvalue::Asm`] callee, of signature `unsafe fn(inputs) ->
 //! (outputs)`, then one store per output place of the result's field,
-//! left to right. Each operand's input value, then its output's place
-//! (a projection's, formed after the value), evaluate in source order
+//! left to right. Each operand's input value, then its output's place (a
+//! projection's, formed after the value), evaluate in source order
 //! before the call (rustc's MIR `InlineAsm` operands): a place is formed
 //! by its own task ([`Task::AsmPlace`]), so the places stack in operand
 //! order whether direct (`s.a`, `*p`) or evaluated (`a[i]`). An unsplit
 //! `inout` forms its place once and reads it for the input (rustc's
 //! `InOut { in_value: copy place, out_place: place }`: `*next()` calls
-//! `next` once). The stores are the block's:
-//! an immutable local's second write or a loan conflict is reported at
-//! it. A `const` operand is an inline constant, a `sym` function its
-//! item's value; a `sym` static is no input (PA42).
+//! `next` once). The stores are the block's: an immutable local's second
+//! write or a loan conflict is reported at it. A `const` operand is an
+//! inline constant, a `sym` function its item's value; a `sym` static is
+//! no input.
 
 use super::Rvalue;
 use super::build::{Builder, Task};

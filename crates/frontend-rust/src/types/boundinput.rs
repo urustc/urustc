@@ -5,18 +5,17 @@
 //! one assumption it meets before any argument is checked
 //! (`check_argument_types`). So `runner.apply(|x| x + 1)` for `A:
 //! Apply<fn(u8) -> u8>` coerces the closure to the bound's type, and a
-//! closure that captures differs from it itself (PA24
-//! `bound-inputs/capture`).
+//! closure that captures differs from it itself (`bound-inputs/capture`).
 //!
-//! The course's rule for what a mismatch blames ([`Body::bound_input`]):
-//! an input to which a value may be coerced, a reference or pointer, is as
-//! a written one, and so is any that an associated type's bound gives; an
+//! The course's rule for what a mismatch blames ([`Body::bound_input`]): an
+//! input to which a value may be coerced, a reference or pointer, is as a
+//! written one, and so is any that an associated type's bound gives; an
 //! argument of another type than a parameter's bound names leaves the call's
-//! obligation unmet (PA19 `trait-bounds/trait-call-wrong-type`), as does
-//! one of a quantified bound whose input is still an associated type (PA21
-//! `projected-supertrait-inputs/missing`), or an associated type's bound
+//! obligation unmet (`trait-bounds/trait-call-wrong-type`), as does one of a
+//! quantified bound whose input is still an associated type
+//! (`projected-supertrait-inputs/missing`), or an associated type's bound
 //! where the method's result is an associated type of the trait, which the
-//! course then finds unproved (PA20 `pending-joins/wrong-rhs`).
+//! course then finds unproved (`pending-joins/wrong-rhs`).
 
 use super::body::Body;
 use super::infer::{T, View};
@@ -136,8 +135,8 @@ impl Body<'_, '_> {
     }
 
     /// Whether an implementation's header has what `assumed` gives `goal`
-    /// too: which of them the goal meets waits for the argument (PA20
-    /// `premise-precedence/operand-mismatch`).
+    /// too: which of them the goal meets waits for the argument
+    /// (`premise-precedence/operand-mismatch`).
     fn implemented_input(&mut self, goal: &Goal, assumed: &TraitRef) -> bool {
         let candidates = self.goal_candidates(goal.def, Some(goal.targs[0]));
         self.inf.probe();

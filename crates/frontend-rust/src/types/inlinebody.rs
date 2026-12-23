@@ -1,10 +1,9 @@
-//! Inline constants and closures as semantic bodies of their own (PA25,
-//! the semantic view's type table, which the constants view prints).
+//! Inline constants and closures as semantic bodies of their own (the
+//! semantic view's type table, which the constants view prints).
 //!
 //! The reference types an inline constant `const { .. }` as a body of its
 //! own, with its own regions, and its holder meets it through a
-//! generalized signature (probes `student.tests/pa25/l211/inline/`,
-//! `l211/tyids/`):
+//! generalized signature:
 //!
 //! - An inline constant whose expected type is known as it is typed (an
 //!   annotation, a call's parameter, a return type) takes that type
@@ -27,9 +26,8 @@
 //!
 //! A type without free regions has no such forms. Known differences: the
 //! reference interns an inline body's types while typing its holder,
-//! before the holder's own writeback types (`l211/inline/a2`), and its
-//! closure body's instance and signature forms after the body
-//! (`l211/tyids/v10`).
+//! before the holder's own writeback types, and its closure body's
+//! instance and signature forms after the body.
 
 use super::body::Body;
 use super::infer::T;
@@ -118,7 +116,7 @@ impl Body<'_, '_> {
     /// constant whose result is its own (a borrow's fresh result, or a
     /// tuple of its elements' coercion targets): the local takes it
     /// without a copy of its own. An aggregate's result is the local's
-    /// copy (probes `a1`, `a3`, `b4`).
+    /// copy.
     pub(super) fn inline_initializer(&mut self, init: NodeId, value: T) -> bool {
         self.cx.semantics
             && matches!(
@@ -168,8 +166,7 @@ impl Body<'_, '_> {
     /// body of its own as its holder's writeback begins (`let f: fn(u8)
     /// -> u8 = |x| { let t = (x, 1u64); t.0 };` lists the closure before
     /// `(u8, u64)`), after the inline constants it holds, typed as their
-    /// checks end (`l211/open/io2`); the walk lists the others as it
-    /// leaves them.
+    /// checks end; the walk lists the others as it leaves them.
     pub(super) fn closure_listed_on_entry(&mut self, id: u32) -> bool {
         self.closure_listing(id) == Some(true)
     }
@@ -195,9 +192,8 @@ impl Body<'_, '_> {
     /// resolution interns a borrowed value holding them: the reference
     /// lists them as the holder's writeback begins, before the borrowed
     /// array of closures coerced to function pointers that this body
-    /// interns as it checks the borrow's coercion (`audit143/joins/a19`:
-    /// `ap(&[|x| x, |x| x + 1])`).
-    /// A closure decided to list on exit moves to
+    /// interns as it checks the borrow's coercion (`ap(&[|x| x, |x| x +
+    /// 1])`). A closure decided to list on exit moves to
     /// [`closure_late`](super::semantic::Pending::closure_late), so each
     /// is decided once.
     pub(super) fn list_pending_closures(&mut self) {

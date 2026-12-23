@@ -1,9 +1,9 @@
-//! The `ineffective_unstable_trait_impl` lint (PA41, deny by default): in
-//! a staged crate, an `#[unstable]` trait impl whose trait and header are
+//! The `ineffective_unstable_trait_impl` lint (deny by default): in a
+//! staged crate, an `#[unstable]` trait impl whose trait and header are
 //! fully stable cannot be hidden, as rustc's `CheckTraitImplStable`
-//! decides. It is reported at the impl's own `#[unstable]` attribute
-//! with the impl's levels, after the deprecated imports and before the
-//! other attribute contracts (the reference's order).
+//! decides. It is reported at the impl's own `#[unstable]` attribute with
+//! the impl's levels, after the deprecated imports and before the other
+//! attribute contracts (the reference's order).
 //!
 //! A header is fully stable unless a path in it (the trait's included)
 //! resolves to an unstable declaration, it holds `!` other than a

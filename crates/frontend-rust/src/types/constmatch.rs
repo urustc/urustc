@@ -1,4 +1,4 @@
-//! Pattern matching on the typer's constant machine (PA32): `if let` and
+//! Pattern matching on the typer's constant machine: `if let` and
 //! `match` over machine values (core's `uN::ilog2`'s `if let Some(log) =
 //! self.checked_ilog2()`), on the typer's selected patterns
 //! ([`super::select`]) rather than the syntax.
@@ -311,7 +311,7 @@ impl Eval<'_, '_> {
                 }
                 _ => fail(),
             },
-            // An address (PA22): only run time compares pointers.
+            // An address: only run time compares pointers.
             PatKind::Range(_)
                 if matches!(self.cx.out.types.kind(p.input), TyKind::Pointer { .. }) =>
             {

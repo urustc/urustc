@@ -1,28 +1,27 @@
-//! `builtin # offset_of(T, path)` (PA32), the expansion of `offset_of!`:
-//! rustc 1.98 desugars it to calls of the `offset_of` language intrinsic
+//! `builtin # offset_of(T, path)`, the expansion of `offset_of!`: rustc
+//! 1.98 desugars it to calls of the `offset_of` language intrinsic
 //! (`offset_of::<C>(variant, field)`, one per step of the path, the field
 //! of variant `variant` of container `C`, summed). The expression is a
 //! `usize`; each step is recorded as an [`Fact::OffsetStep`] at the node,
 //! whose calls body IR builds (`bodies/offsetof.rs`). The typer's
 //! constant machine evaluates the node from the facts by its constant
-//! layouts (`constintrinsic.rs`), the lowering's machine and the runtime
-//! the calls by kernel (`lower/srcintrinsic.rs`, `declintrinsic.rs`).
+//! layouts, the lowering's machine and the runtime the calls by kernel
+//! (`lower/srcintrinsic.rs`).
 //!
-//! A step's container is a struct or union (its named or indexed field),
-//! a tuple (its element) or, with the crate's `offset_of_enum` feature, an
+//! A step's container is a struct or union (its named or indexed field), a
+//! tuple (its element) or, with the crate's `offset_of_enum` feature, an
 //! enum (`Variant.field`, one step); the next step's container is the
-//! field's type. The reference's rules (probes
-//! `student.tests/pa32/loop177/offsetof/`): any other container (a
-//! primitive, a reference: no autoderef) is "offset container must be
-//! nominal without autoderef", a field the container lacks "unknown
-//! offset field", an enum without the feature "enum offset requires the
-//! crate's offset_of_enum feature", a private field the field access's
-//! error. A step's field has a statically known alignment: it is sized,
-//! or a slice (or ends in one) with the crate's `offset_of_slice` feature
-//! ([`Body::offset_field`], checked once the body's types are known).
-//! The reference also refuses a tuple container, a nested path
-//! and a use in a constant item's initializer, which rustc accepts and
-//! the student keeps (known differences, `notes/pa32.md`).
+//! field's type. The reference's rules: any other container (a primitive,
+//! a reference: no autoderef) is "offset container must be nominal without
+//! autoderef", a field the container lacks "unknown offset field", an enum
+//! without the feature "enum offset requires the crate's offset_of_enum
+//! feature", a private field the field access's error. A step's field has
+//! a statically known alignment: it is sized, or a slice (or ends in one)
+//! with the crate's `offset_of_slice` feature ([`Body::offset_field`],
+//! checked once the body's types are known). The reference also refuses a
+//! tuple container, a nested path and a use in a constant item's
+//! initializer, which rustc accepts and the student keeps (known
+//! differences).
 //!
 //! [`Fact::OffsetStep`]: super::Fact::OffsetStep
 

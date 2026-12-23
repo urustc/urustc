@@ -1,5 +1,5 @@
-//! Associated constants (PA20): trait declarations (required or with a
-//! default value), trait impl overrides and inherent constants.
+//! Associated constants: trait declarations (required or with a default
+//! value), trait impl overrides and inherent constants.
 //!
 //! An associated constant is a member of its owner like a member
 //! function ([`super::traits::Traits::member_of`],
@@ -65,11 +65,11 @@ pub struct ConstEnv {
     /// instances whose template initializer is not yet checked.
     early_uses: usize,
     early_insts: Vec<u32>,
-    /// The pattern uses (PA20): pseudo constant `defs.len() + i` is use
+    /// The pattern uses: pseudo constant `defs.len() + i` is use
     /// `pattern_keys[i]`, selected even in a generic body.
     pub(super) pattern_keys: Vec<u64>,
     /// The generic pattern use each instance serves (its selections are
-    /// that pattern's, PA25 `rigid-pattern-context`).
+    /// that pattern's, `rigid-pattern-context`).
     pattern_origin: FxMap<u32, u64>,
     /// Per use key, the region-erased goal its first selection searched
     /// (the reference's search shape key, an argument list the constants
@@ -173,10 +173,10 @@ impl Cx<'_> {
     /// projections (`Self::Out`) through its own definitions without
     /// making it ready (its impl keeps its place in the impl order,
     /// `generic-callable-late`), then the rest with impls made ready on
-    /// demand. Selected definitions keep the goal's regions (`type
-    /// P<'b> = <u8 as A<'b>>::Out` is `&'b u8`), and a selection's fresh
+    /// demand. Selected definitions keep the goal's regions (`type P<'b>
+    /// = <u8 as A<'b>>::Out` is `&'b u8`), and a selection's fresh
     /// regions follow the goal's own (rustc's canonical query: `'2` for
-    /// `&'a u8` after the goal's `'b`; loop 105 `q3`, `r4`–`r9`).
+    /// `&'a u8` after the goal's `'b`; `q3`, `r4`–`r9`).
     pub(super) fn member_normal(&mut self, ty: TyId, imp: Option<u32>, ready: bool) -> TyId {
         if !self.out.types.has_projections(ty) {
             return ty;
@@ -342,7 +342,7 @@ impl Cx<'_> {
     /// header implies among them (rustc's well-formedness of the item
     /// type), once the aggregates' fields say what each application
     /// needs. What a projection outlives waits for the traits' bounds
-    /// (PA20 `projected-slices`, [`Cx::check_const_lifetimes`]).
+    /// (`projected-slices`, [`Cx::check_const_lifetimes`]).
     pub(super) fn check_const_wf(&mut self) -> TResult<()> {
         let mut pairs = Vec::new();
         for (def, ty) in std::mem::take(&mut self.proofs.const_types) {
@@ -555,11 +555,10 @@ impl Cx<'_> {
     /// as fresh regions `'1..'n` ([`Cx::canonical_inputs`]), its
     /// selections continuing them
     /// (`definition-readiness/paid-early-other-first`: `S<'1>`, then
-    /// `V<'2, 1>`; `loop114/q2`: a new `S<'1>`; `loop114/r3`: `&'4 u8`
-    /// for `impl<'b, 'a> A<'a> for S<'b, 'a>`; `member-lifetimes/
-    /// projected-debt`: the impl's `<&'1 u8 as P<'2>>::Out`, then
-    /// `&'3 u8`); the `late` impl check interns no selection
-    /// (`loop114/c1`). Returns the fresh-value state to restore.
+    /// `V<'2, 1>`: a new `S<'1>`: `&'4 u8` for `impl<'b, 'a> A<'a> for
+    /// S<'b, 'a>`; `member-lifetimes/projected-debt`: the impl's `<&'1
+    /// u8 as P<'2>>::Out`, then `&'3 u8`); the `late` impl check interns
+    /// no selection. Returns the fresh-value state to restore.
     fn compared_selection(
         &mut self,
         at: u32,
@@ -759,7 +758,7 @@ impl Cx<'_> {
     /// The closed associated constant uses of the crate's bodies and
     /// patterns, in first-use order, each once: its key, the selected
     /// constant with its arguments, and its instance ([`NONE`] for a
-    /// constant without arguments) (the constants view, PA25).
+    /// constant without arguments) (the constants view).
     pub(super) fn used_instances(&self) -> Vec<(u64, u32, List, u32)> {
         let mut seen: FxMap<u64, ()> = FxMap::default();
         let mut out = Vec::new();
@@ -831,10 +830,10 @@ impl Cx<'_> {
         Ok(())
     }
 
-    /// The completed value dispatches (PA20's trait view): the selections
-    /// a constant context demands (a const argument's, a free constant's
-    /// or static's initializer's, a discriminant's or a pattern's use)
-    /// and, transitively, the uses of each selected initializer in its
+    /// The completed value dispatches (the trait view): the selections a
+    /// constant context demands (a const argument's, a free constant's or
+    /// static's initializer's, a discriminant's or a pattern's use) and,
+    /// transitively, the uses of each selected initializer in its
     /// arguments. Executable uses wait for specialization; an inherent
     /// constant whose initializer reads no associated constant is
     /// evaluated from its template without one.
@@ -1200,10 +1199,10 @@ impl Cx<'_> {
         None
     }
 
-    /// Resolves, for an early evaluation (PA20 readiness: a const
-    /// argument reads a selected value before every body is typed), the
-    /// closed uses recorded since the last call and the uses of each
-    /// instance whose template initializer is checked by now. The final
+    /// Resolves, for an early evaluation (readiness: a const argument
+    /// reads a selected value before every body is typed), the closed
+    /// uses recorded since the last call and the uses of each instance
+    /// whose template initializer is checked by now. The final
     /// resolution repeats them to the same values.
     pub(super) fn resolve_early_uses(&mut self) -> TResult<()> {
         while self.consts.early_uses < self.consts.uses.len() {
@@ -1357,7 +1356,7 @@ impl Cx<'_> {
         self.consts.shapes.entry(key).or_insert(args);
         // An early evaluation readies the impls the use selects: a trait
         // default's use through its supertrait assumption selected none
-        // while typed (PA35: zmij's `FloatTraits` default reads
+        // while typed (zmij's `FloatTraits` default reads
         // `Self::MANTISSA_DIGITS` of `Float` at `Self = f64`).
         if let Some(&t) = self.out.traits.member_of.get(&def) {
             let trait_def = self.out.traits.decls[t as usize].def;
@@ -1367,7 +1366,7 @@ impl Cx<'_> {
             self.ready_trait_for(trait_def, head)?;
         }
         // Several matching impls are told apart by the completed storage
-        // tails of their sized parameters' arguments (PA22 `tail-overlap`).
+        // tails of their sized parameters' arguments (`tail-overlap`).
         let Some((selected, sargs)) = self.with_records(|out| out.select_const(def, args)) else {
             return Err(self.key_error(key, UNRESOLVED));
         };
@@ -1486,7 +1485,7 @@ impl Cx<'_> {
                 // A value outside the typer's evaluator (statements, a
                 // `const fn` call) or an imported constant without a
                 // published value is the constant machine's: lowering
-                // evaluates the instance it reads (PA25, PA32).
+                // evaluates the instance it reads.
                 if super::discr::is_machine_value(error.message) {
                     continue;
                 }

@@ -1,4 +1,4 @@
-//! Async closures and the async callable traits (PA44).
+//! Async closures and the async callable traits.
 //!
 //! `async |x| body` is a closure whose call runs nothing: it gives a
 //! future made of the call's inputs and of the closure itself, whose body

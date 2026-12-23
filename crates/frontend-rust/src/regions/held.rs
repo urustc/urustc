@@ -1,8 +1,8 @@
 //! What a closure's or an opaque type holds, in a use's requirements.
 //!
 //! An impl's `F: 'static` at `G(|| v.len())` is about what the closure
-//! captured. PA9 names a closure without its environment's regions and
-//! records such a requirement of the type itself
+//! captured. Type checking names a closure without its environment's
+//! regions and records such a requirement of the type itself
 //! ([`crate::types::RNode::Held`]); here the type takes the regions the
 //! walk gave the closure's value, or will ([`super::walk::Walk`]).
 

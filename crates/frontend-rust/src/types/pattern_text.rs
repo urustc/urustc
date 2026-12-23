@@ -1,4 +1,4 @@
-//! The selected-pattern view (PA13): the canonical type table, then the
+//! The selected-pattern view: the canonical type table, then the
 //! selected-pattern arenas, the match and arm records and the pending
 //! region obligations, all in arena order.
 

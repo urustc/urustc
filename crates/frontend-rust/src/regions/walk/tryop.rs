@@ -1,6 +1,6 @@
-//! The `?` operator (PA32, [`crate::types::tryop`]): `Try::branch(x)`,
-//! the node's method call with its operand by value; its `Continue`
-//! payload is the node's value, its `Break` payload flows into
+//! The `?` operator ([`crate::types::tryop`]): `Try::branch(x)`, the
+//! node's method call with its operand by value; its `Continue` payload
+//! is the node's value, its `Break` payload flows into
 //! `from_residual`'s input and that call's result (`Self`, the return
 //! type) into the body's return type. Inside a `try` block the `Break`
 //! payload flows into `residual_into_try_type`'s input instead and the
@@ -13,7 +13,7 @@ use crate::types::ty::TyKind;
 use crate::types::{Fact, STEP_RESIDUAL, step_key};
 
 impl Walk<'_, '_> {
-    /// `try { stmts; tail }` at `node` (PA32): the statements, then
+    /// `try { stmts; tail }` at `node`: the statements, then
     /// `Try::from_output(tail)`, the try node's call with the tail by
     /// value (the inner block's value, as BodyIR builds it), inside a
     /// frame of the try node that its `?`s exit; its value is the node's
@@ -26,7 +26,7 @@ impl Walk<'_, '_> {
         target: Option<super::RTy>,
     ) -> Val {
         let crate::syntax::Kind::Block { stmts, tail, .. } = self.ast.node(block).kind else {
-            unreachable!("PA9 typed the try block");
+            unreachable!("type checking reached the try block");
         };
         let ty = match crate::regions::node_type(self.rx.typed, self.file, node) {
             Some(t) => self.fresh_type(t),

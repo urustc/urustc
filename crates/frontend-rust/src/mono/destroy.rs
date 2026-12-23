@@ -1,4 +1,4 @@
-//! `async_drop_in_place::<T>`'s body (PA44).
+//! `async_drop_in_place::<T>`'s body.
 //!
 //! Core writes the function with an empty body: the compiler makes each
 //! concrete `T`'s, rustc's async drop elaboration. Here it is BodyIR of

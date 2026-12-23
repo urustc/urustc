@@ -1,12 +1,12 @@
-//! Copy classification (PA14), once per canonical type.
+//! Copy classification, once per canonical type.
 //!
 //! Scalars, `!`, function items and pointers, raw pointers and shared
 //! references are Copy by their builtin rules; mutable references, `str`
 //! and slices are not. A pointer or reference is classified without
 //! visiting its referent. Tuples and arrays (length zero included) are
 //! Copy when their elements are, and a nominal type when it derives Copy
-//! (PA9 checked the derive's field obligations). Layout and size never
-//! make a type Copy.
+//! (checked the derive's field obligations). Layout and size never make
+//! a type Copy.
 //!
 //! The table classifies every type interned when the ownership phase
 //! starts in one pass in ID order: a tuple's or array's elements are
@@ -23,8 +23,8 @@ use crate::types::ty::{self, TyId, TyKind};
 pub struct CopyTable {
     bits: Vec<u64>,
     len: usize,
-    /// Whether the crate declares a union (PA27), whose fields share its
-    /// move path ([`CopyTable::is_union`]).
+    /// Whether the crate declares a union, whose fields share its move
+    /// path ([`CopyTable::is_union`]).
     unions: bool,
 }
 
@@ -56,7 +56,7 @@ impl CopyTable {
                 TyKind::Reference { mutable, .. } => !mutable,
                 TyKind::Slice(_) | TyKind::Dynamic { .. } | TyKind::Foreign { .. } => false,
                 TyKind::Array { elem, .. } | TyKind::ArrayN { elem, .. } => element(&table, elem),
-                // A pattern type is Copy when its base is (PA31).
+                // A pattern type is Copy when its base is.
                 TyKind::Pattern { base, .. } => element(&table, base),
                 TyKind::Tuple(list) => types.list(list).iter().all(|&e| element(&table, e)),
                 // A derived Copy holds when its type arguments are Copy
@@ -100,15 +100,15 @@ impl CopyTable {
                 }
                 TyKind::Param { def, .. } => adts.param_bound(def) & COPY != 0,
                 // A rigid projection is Copy by its declaration's result
-                // bounds (PA20) or an assumption, as a parameter is.
+                // bounds or an assumption, as a parameter is.
                 TyKind::Projection { def, .. } => adts.projection_bits(def) & COPY != 0,
-                // An opaque type is Copy by its bounds (PA21).
+                // An opaque type is Copy by its bounds.
                 TyKind::Opaque { id, .. } => adts
                     .opaque_bits
                     .get(id as usize)
                     .is_some_and(|&b| b & COPY != 0),
                 TyKind::ConstParam { .. } | TyKind::ConstValue { .. } => true,
-                // A closure by its environment's fields (PA24).
+                // A closure by its environment's fields.
                 TyKind::Closure { id, targs, .. } => match types.closure_env(id, targs) {
                     Some(fields) if types.closures[id as usize].copies() => {
                         fields.iter().all(|&e| element(&table, e))
@@ -116,7 +116,7 @@ impl CopyTable {
                     _ => false,
                 },
             };
-            // A composite subject may be assumed Copy (PA18); its parts'
+            // A composite subject may be assumed Copy; its parts'
             // assumptions are in their bits already.
             let copy = copy || adts.assumes_copy(types, t);
             if copy {
@@ -144,7 +144,7 @@ impl CopyTable {
         self.unions
     }
 
-    /// Whether `t` is a union type (PA27).
+    /// Whether `t` is a union type.
     pub fn is_union(&self, typed: &Typed, t: TyId) -> bool {
         let adts = &typed.adts;
         self.unions
@@ -158,8 +158,8 @@ impl CopyTable {
         if (t as usize) < self.len && (self.bit(t) || !typed.adts.in_bounded_body()) {
             self.bit(t)
         } else {
-            // A member body's own bounds on its owner's parameters
-            // (PA19) are not in the table.
+            // A member body's own bounds on its owner's parameters are
+            // not in the table.
             typed.adts.is_copy(&typed.types, t)
         }
     }

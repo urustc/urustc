@@ -1,16 +1,15 @@
-//! Readiness of trait impls for early evaluation (PA20).
+//! Readiness of trait impls for early evaluation.
 //!
 //! A const argument, or a constant initializer it reads, is evaluated
-//! while headers and signatures are lowered (PA18), before
+//! while headers and signatures are lowered, before
 //! [`Cx::check_trait_impls`] indexes the impls. A trait goal such an
 //! evaluation selects makes its trait ready first: every impl of the
 //! trait its `Self` head may select has its header declared, its
 //! predicates lowered, its constants mapped and its index entries, in
 //! definition order (a header whose written `Self` names another
-//! aggregate waits for a goal of that head). The later impl
-//! check reuses them and checks the rest (members, overlap, constant
-//! types) in the usual order, so an unused invalid impl still reports
-//! there.
+//! aggregate waits for a goal of that head). The later impl check
+//! reuses them and checks the rest (members, overlap, constant types)
+//! in the usual order, so an unused invalid impl still reports there.
 //!
 //! An impl header whose lowering re-enters itself through such a demand
 //! is a cycle (`inherent-headers/cyclic-header`).
@@ -124,7 +123,7 @@ pub struct Readiness {
     /// order they became ready (`header-readiness/trait-after`,
     /// `dependent-outputs/conditional-definition-subject`); an
     /// evaluation elsewhere (a signature's, a field's) moves none
-    /// (`loop115/s*`, `v*`).
+    /// (`v*`).
     pub order_under: FxMap<u32, u32>,
     /// The trait impls (indices) whose headers are being declared,
     /// outermost first.
@@ -185,7 +184,7 @@ pub struct Readiness {
     /// The types whose declared structure [`Cx::elaborate_storage`]
     /// walked to the end: walking them again elaborates nothing (one walk
     /// per aggregate read was quadratic: an impl constant with N struct
-    /// literals sharing a field type, ninth audit).
+    /// literals sharing a field type).
     structure_done: FxMap<TyId, ()>,
     /// The same for the walks that also descend into type arguments
     /// ([`Cx::ready_const_type`]).
@@ -215,17 +214,16 @@ pub struct Readiness {
     /// Set while a type alias's declaration probe normalizes: every
     /// trait [`Cx::ready_projections`] readies maps its impls'
     /// definitions lazily ([`Readiness::lazy_definitions`]); the probe
-    /// elaborates the one a selection takes (PA20 loop 126
-    /// `unique-concrete-header`: no later `impl A for W<u8>`'s `fn(u8)`
-    /// at `type P<T> = (W<T>, <W<T> as A>::Out)`; `l2`).
+    /// elaborates the one a selection takes (`unique-concrete-header`:
+    /// no later `impl A for W<u8>`'s `fn(u8)` at `type P<T> = (W<T>,
+    /// <W<T> as A>::Out)`; `l2`).
     pub lazy_probe: bool,
     /// Per trait, the impls a type alias's declaration probe left mapped
     /// lazily ([`Readiness::lazy_probe`]), in readiness order: the next
     /// demand outside a probe elaborates them as readiness would have
-    /// ([`Cx::finish_probe_lazy`]; thirteenth audit `review128/b_f3*`: an
-    /// unrelated `type F = <u16 as B>::Out` left `impl B for u8`'s
-    /// definition unelaborated, so `fn f(x: <u8 as B>::Out)` kept its
-    /// projection rigid).
+    /// ([`Cx::finish_probe_lazy`]: an unrelated `type F = <u16 as
+    /// B>::Out` left `impl B for u8`'s definition unelaborated, so `fn
+    /// f(x: <u8 as B>::Out)` kept its projection rigid).
     pub probe_lazy: FxMap<u32, Vec<u32>>,
 }
 
@@ -665,8 +663,8 @@ impl Cx<'_> {
     /// Lists readied impl `at` among those an early evaluation made
     /// ready, validated first; one a declaration's normalization made
     /// ready (a signature's, a constant's type) keeps its definition
-    /// order (`loop105/n1`, `n2`, `n5`: `impl A for S`'s `fn c() ->
-    /// Self::Out` after `impl P for u8`).
+    /// order (`impl A for S`'s `fn c() -> Self::Out` after `impl P for
+    /// u8`).
     fn order_ready(&mut self, at: u32) {
         if self.anon.depth > 0 {
             self.ready.order.push(at);
@@ -723,9 +721,9 @@ impl Cx<'_> {
 impl Cx<'_> {
     /// The head of trait impl `at`'s `Self` type when it is written as a
     /// path to an aggregate or a primitive (known before its header is
-    /// declared: PA20 loop 111, `interleaved-trait-lookup`'s `X::<3>::C`
-    /// probes `Q` for `X<3>` without declaring `impl Q for u16`, whose
-    /// first demand is the later `<u16 as Q<'static>>::C`).
+    /// declared: `interleaved-trait-lookup`'s `X::<3>::C` probes `Q` for
+    /// `X<3>` without declaring `impl Q for u16`, whose first demand is
+    /// the later `<u16 as Q<'static>>::C`).
     fn written_head(&self, at: u32) -> Option<u64> {
         let self_def = self.out.traits.impls[at as usize].self_def;
         let (file, _, item) = self.item_of(self_def);
@@ -857,7 +855,7 @@ impl Cx<'_> {
     /// `args`, an aggregate's type arguments are walked too: a trait
     /// constant's `Outer { w: W<Inner> }` elaborates `Inner`'s fields at
     /// the use, whose errors the reference reports before the rest of the
-    /// early body's (`audit/review117/early_*`).
+    /// early body's.
     fn elaborate_storage(&mut self, root: TyId, args: bool) -> TResult<()> {
         let mut stack = vec![root];
         let mut seen: FxMap<TyId, ()> = FxMap::default();
@@ -986,9 +984,9 @@ impl Cx<'_> {
         }
         self.ready.functions_open.insert(def, ());
         let ready = match inherent {
-            // An inherent member (PA32 `S.f()`, `u8::BITS.ilog2()` read
-            // by a signature), its impl's header first; the main loop
-            // then skips it.
+            // An inherent member (`S.f()`, `u8::BITS.ilog2()` read by a
+            // signature), its impl's header first; the main loop then
+            // skips it.
             Some(self_def) => self
                 .declare_inherent_header(self_def)
                 .and_then(|()| self.inherent_member(def)),
@@ -1024,12 +1022,11 @@ impl Cx<'_> {
         self.walk_initializer(tasks)
     }
 
-    /// Readies what the initializer of impl constant `def` names the
-    /// same way, the free constants it names included, as an early
-    /// evaluation checks it: `formation-paid-early`'s `&V { n: &3, pad:
-    /// X([0; 3]) }` lists `X`'s constructor before `V<'1>`
-    /// (`loop112/storage_s3`); a function a named constant calls reports
-    /// its signature's error first (ninth audit, `review113/implinit_r1`).
+    /// Readies what the initializer of impl constant `def` names the same
+    /// way, the free constants it names included, as an early evaluation
+    /// checks it: `formation-paid-early`'s `&V { n: &3, pad: X([0; 3]) }`
+    /// lists `X`'s constructor before `V<'1>`; a function a named constant
+    /// calls reports its signature's error first.
     pub(super) fn ready_impl_initializer(&mut self, def: u32) -> TResult<()> {
         if self.const_owner(def).is_none() {
             return Ok(());
@@ -1214,10 +1211,10 @@ impl Cx<'_> {
         for owner in self.projection_owners_with(ty, Some(&mut heads)) {
             // An early comparison readies only the impls whose `Self` may
             // have the head every projection of the trait shares
-            // ([`Readiness::by_head`]; `loop114/paid2`: comparing `impl A
-            // for S0`'s constant readies no `impl A for S1`; a
-            // normalization readies them all, `dependent-outputs/
-            // nested-projected-subject`).
+            // ([`Readiness::by_head`]: comparing `impl A for S0`'s
+            // constant readies no `impl A for S1`; a normalization
+            // readies them all,
+            // `dependent-outputs/nested-projected-subject`).
             let mine: Vec<Option<u64>> =
                 heads.iter().filter(|h| h.0 == owner).map(|h| h.1).collect();
             let head = match mine.first() {

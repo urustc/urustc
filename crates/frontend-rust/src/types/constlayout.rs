@@ -1,14 +1,13 @@
-//! Constant layouts and byte images of the typer's constant machine
-//! (PA32): `size_of`, `align_of` and `transmute` over machine types
+//! Constant layouts and byte images of the typer's constant machine:
+//! `size_of`, `align_of` and `transmute` over machine types
 //! ([`super::consttype::MTy`]).
 //!
-//! The reference's constant layouts (probes
-//! `student.tests/pa32/loop177/layout/`) are the course's: fields in
-//! source order at their aligned offsets, a transparent aggregate's at
-//! zero, a default enum's `i64` tag (an integer representation's tag)
-//! first in every variant, one variant untagged; except the nullable
-//! shape: a default-representation enum of two variants, one without
-//! fields and one with exactly one, is
+//! The reference's constant layouts are the course's: fields in source
+//! order at their aligned offsets, a transparent aggregate's at zero, a
+//! default enum's `i64` tag (an integer representation's tag) first in
+//! every variant, one variant untagged; except the nullable shape: a
+//! default-representation enum of two variants, one without fields and
+//! one with exactly one, is
 //!
 //! - its payload with the field-less variant at the payload's next niche
 //!   value, when the payload is a scalar with one: `bool` (2, then 255
@@ -818,7 +817,7 @@ impl Eval<'_, '_> {
         let (v0, v1) = (adt.first, adt.first + 1);
         // The unit variant may hold one zero-sized field (`Ok(())` of
         // `Result<(), Repr>`, core's `io/error/repr_bitpacked.rs`), for
-        // the niche form only (probes `loop177/layout/z_zst_*`).
+        // the niche form only.
         let zero_sized = |v: u32| -> LResult<bool> {
             let field = MTy {
                 ty: adts.fields[adts.variants[v as usize].first as usize].ty,

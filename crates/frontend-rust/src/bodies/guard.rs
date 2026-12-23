@@ -1,5 +1,5 @@
-//! Guarded match arms (PA13): first-match and resume continuations,
-//! read-only binding views, and the commit of captures after success.
+//! Guarded match arms: first-match and resume continuations, read-only
+//! binding views, and the commit of captures after success.
 //!
 //! A guarded arm allocates its guard block (the decision's success), its
 //! failure block, its start block (which the current block enters after
@@ -157,11 +157,11 @@ impl Builder<'_> {
         let guard = NodeId::from_index(arm.guard);
         let depth = self.depth();
         let shallow = self.shallow_protections();
-        // The tested places' protection begins (PA16
-        // `loans/guards-...-010`: one statement before the guard); the
-        // reference marks every guard's start, tested places or not
-        // (`loans/guard-field-pass`).
-        // The loans view's follows its views' binding.
+        // The tested places' protection begins (`loans/guards-...-010`:
+        // one statement before the guard); the reference marks every
+        // guard's start, tested places or not
+        // (`loans/guard-field-pass`). The loans view's follows its
+        // views' binding.
         if !self.loans_view() {
             self.emit(StmtKind::GuardStart, guard);
         }
@@ -223,10 +223,10 @@ impl Builder<'_> {
             });
         } else {
             // A guard without let operands is one boolean value, as an
-            // `if` condition is (PA16 `pattern-native/mutable-guard`: a
-            // `&&` guard joins in a merge local), its temporaries in their
-            // own operand scope inside the chain's (the scrutinee's
-            // temporary stays pending in the enclosing statement's).
+            // `if` condition is (`pattern-native/mutable-guard`: a `&&`
+            // guard joins in a merge local), its temporaries in their own
+            // operand scope inside the chain's (the scrutinee's temporary
+            // stays pending in the enclosing statement's).
             let operand = self.depth();
             self.push(Task::ChainBool {
                 node: guard,
@@ -255,8 +255,8 @@ impl Builder<'_> {
         self.jump(g.resume, node);
         self.switch_to(g.then, node);
         // The success ends the guard's protections before the commit
-        // (PA16 `loans/guards-...-001`: the views' places are interned
-        // here, before the bindings').
+        // (`loans/guards-...-001`: the views' places are interned here,
+        // before the bindings').
         let (first, end) = g.views;
         self.emit(
             StmtKind::GuardSuccess { first, end },
@@ -319,14 +319,14 @@ impl Builder<'_> {
         false
     }
 
-    /// Forms, with no statements, the place of every subpattern of every
-    /// arm of a match with a guard, each arm's in preorder and wildcards
-    /// (but a slice's) included: the places its guards protect. The
-    /// reference forms them before any decision (`match x { (_, 1) if g => .. }` forms `x.0`
-    /// before the tested `x.1`), so PA14's paths and PA16's places
-    /// include them. A closure's pending upvar place forms none. Where an
-    /// arm binds by reference the loans view forms only the tested places
-    /// first, and an unguarded arm's others with the arm.
+    /// Forms, with no statements, the place of every subpattern of every arm
+    /// of a match with a guard, each arm's in preorder and wildcards (but a
+    /// slice's) included: the places its guards protect. The reference forms
+    /// them before any decision (`match x { (_, 1) if g => .. }` forms `x.0`
+    /// before the tested `x.1`), so the ownership check's paths and the loan
+    /// check's places include them. A closure's pending upvar place forms
+    /// none. Where an arm binds by reference the loans view forms only the
+    /// tested places first, and an unguarded arm's others with the arm.
     pub(super) fn guard_places(&mut self, place: Place, first: u32, end: u32) {
         let arms = &self.typed.patterns.arms[first as usize..end as usize];
         if !self.live() || arms.iter().all(|arm| arm.guard == NONE) {
@@ -419,10 +419,10 @@ impl Builder<'_> {
 
     /// Records a protection of `base` and then `steps`. A temporary
     /// input is protected too: the guarded arm's own `ref mut` captures
-    /// can modify it (`student.tests/pa13/guard-temporary-input.rs`).
+    /// can modify it.
     pub(super) fn protect(&mut self, mut base: Place, mut steps: &[(ProjKind, TyId)], source: u32) {
         // A closure's capture is a place of its own; what it does not
-        // capture has none (PA24).
+        // capture has none.
         while let [(kind, _), rest @ ..] = steps
             && let Some(at) = self.pending_projection(base, *kind)
         {
@@ -582,15 +582,15 @@ impl Builder<'_> {
     }
 
     /// The place `path` selects from `root`, formed in the current block
-    /// by one `select` statement at `node` (PA13: a static retry path's
-    /// cached recipe, not a `project` per step). A path selected before
-    /// in the arm reuses its projections.
+    /// by one `select` statement at `node` (a static retry path's cached
+    /// recipe, not a `project` per step). A path selected before in the
+    /// arm reuses its projections.
     fn select(&mut self, mut root: Place, mut path: &[Step], node: NodeId) -> Place {
         if path.is_empty() || !self.live() {
             return root;
         }
         let key: Vec<StepKey> = path.iter().map(|s| s.key()).collect();
-        // A closure's capture is a place formed at its entry (PA24).
+        // A closure's capture is a place formed at its entry.
         while let [step, rest @ ..] = path
             && let Some((_, kind)) = self.step_projection(*step)
             && let Some(at) = self.pending_projection(root, kind)
@@ -670,8 +670,8 @@ impl Builder<'_> {
                 self.switch_to(c.resume, node);
                 self.jump(c.fr, node);
             }
-            // A dereference's subpattern has blocks of its own too (PA16
-            // `thin-native/guard-zero-field`).
+            // A dereference's subpattern has blocks of its own too
+            // (`thin-native/guard-zero-field`).
             PatKind::Deref { pat: inner, .. } => {
                 let inner_c = Cont {
                     start: self.reached_block(),

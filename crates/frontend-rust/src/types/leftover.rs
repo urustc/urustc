@@ -1,4 +1,4 @@
-//! What inference leaves open in a body, and which of it is reported (PA19).
+//! What inference leaves open in a body, and which of it is reported.
 //!
 //! A closure's typing completes with its body, so what it leaves open is
 //! its own error, unless its type is still open there: a closure whose

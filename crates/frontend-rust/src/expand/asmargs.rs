@@ -1,14 +1,14 @@
-//! `asm!`, `global_asm!` and `naked_asm!` (PA32, PA42): each expands to
-//! the parser's `builtin # asm(..)`, `builtin # global_asm(..)` or
-//! `builtin # naked_asm(..)`, spelled at the invocation (where the
-//! reference locates the block's errors), after its arguments'
-//! `#[cfg]` and `#[cfg_attr]` attributes apply (rustc's
-//! `parse_asm_args`): a disabled argument is left out with its comma, and
-//! any other attribute is an error at its `#`, as is an invocation left
-//! without arguments. A module's `global_asm!` is an anonymous constant
-//! item, `const _: () = builtin # global_asm(..);`, whose initializer is
-//! the block (rustc's `ItemKind::GlobalAsm`, a body owner of its own:
-//! the typer and lowering recognize it); one elsewhere is an error.
+//! `asm!`, `global_asm!` and `naked_asm!`: each expands to the parser's
+//! `builtin # asm(..)`, `builtin # global_asm(..)` or `builtin #
+//! naked_asm(..)`, spelled at the invocation (where the reference locates
+//! the block's errors), after its arguments' `#[cfg]` and `#[cfg_attr]`
+//! attributes apply (rustc's `parse_asm_args`): a disabled argument is
+//! left out with its comma, and any other attribute is an error at its
+//! `#`, as is an invocation left without arguments. A module's
+//! `global_asm!` is an anonymous constant item, `const _: () = builtin #
+//! global_asm(..);`, whose initializer is the block (rustc's
+//! `ItemKind::GlobalAsm`, a body owner of its own: the typer and lowering
+//! recognize it); one elsewhere is an error.
 
 use super::declared::{Part, word};
 use super::{ExpandError, InvPos, Pending, Session};
@@ -22,8 +22,7 @@ use crate::tree::{Forest, NodeKind};
 const ATTRIBUTE: &str = "assembly arguments only support cfg and cfg_attr attributes";
 const TEMPLATE: &str = "assembly requires a template";
 /// A `global_asm!` outside a module's items: before typing, at the
-/// invocation and outside its expansion (the reference's order, probes
-/// `student.tests/pa42/module/`).
+/// invocation and outside its expansion (the reference's order).
 const GLOBAL_CONTEXT: &str = "global assembly requires a module item context";
 
 /// Which assembly macro an invocation expands.

@@ -106,7 +106,7 @@ impl Graph {
     }
 
     /// Checks that a source client's provider `name@disambiguator` is a
-    /// source core of the graph (PA31).
+    /// source core of the graph.
     pub fn source_provider(&self, name: &str, disambiguator: &str) -> Result<(), &'static str> {
         let provider = self
             .crates
@@ -321,8 +321,8 @@ impl Graph {
                 return Err(BAD_TYPE);
             }
         }
-        // Each trait predicate names a trait (PA31) or, as an equality,
-        // an associated type (version 12).
+        // Each trait predicate names a trait or, as an equality, an
+        // associated type (version 12).
         let names = |p: &PredRecord, kinds: &[DeclKind]| {
             let ok = p.krate as usize <= c.deps.len()
                 && self

@@ -1,4 +1,4 @@
-//! The required where-clauses of generic associated types (PA21; rustc's
+//! The required where-clauses of generic associated types (rustc's
 //! `check_gat_where_clauses`).
 //!
 //! Every other item of a trait that names a family of that trait

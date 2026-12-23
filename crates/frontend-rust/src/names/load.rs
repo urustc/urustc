@@ -4,10 +4,10 @@
 //! The traversal is depth-first in configured source order with an
 //! explicit stack, so module, file and unit IDs follow source order and
 //! deep nesting does not consume the call stack. A file module's path
-//! follows rustc's directory ownership rules (`name.rs`, `name/mod.rs`,
-//! `#[path]` acting like a `mod.rs` owner, no default paths in blocks);
-//! child directories follow the requested path, while the provider's
-//! canonical identity keys the parse cache and the inclusion cycle check.
+//! follows rustc's directory ownership rules (`name/mod.rs`, `#[path]`
+//! acting like a `mod.rs` owner, no default paths in blocks); child
+//! directories follow the requested path, while the provider's canonical
+//! identity keys the parse cache and the inclusion cycle check.
 
 use std::path::{Path, PathBuf};
 
@@ -48,19 +48,19 @@ pub struct Loaded {
     pub children: FxMap<(u32, NameId), u32>,
     pub no_std: bool,
     /// `#![compiler_builtins]`: rustc's `no_std` injection then names no
-    /// `compiler_builtins` crate (PA32).
+    /// `compiler_builtins` crate.
     pub compiler_builtins: bool,
     /// `#![no_core]`: the crate has no library, preludes or builtin
-    /// macros (PA25 source cores).
+    /// macros (source cores).
     pub no_core: bool,
-    /// Whether the crate root enables `cfg_target_has_atomic` (PA8).
+    /// Whether the crate root enables `cfg_target_has_atomic`.
     pub atomic_feature: bool,
-    /// Whether the crate root enables `cfg_target_has_reliable_f16_f128`
-    /// (PA42).
+    /// Whether the crate root enables
+    /// `cfg_target_has_reliable_f16_f128`.
     pub reliable_floats_feature: bool,
-    /// The crate's edition (PA34).
+    /// The crate's edition.
     pub edition: crate::edition::Edition,
-    /// What loading the modules of generated syntax resumes from (PA8).
+    /// What loading the modules of generated syntax resumes from.
     pub resume: LoadResume,
 }
 
@@ -72,7 +72,7 @@ pub struct ModDir {
     pub relative: Option<String>,
 }
 
-/// The loader state that loading generated modules resumes (PA8).
+/// The loader state that loading generated modules resumes.
 #[derive(Debug, Default)]
 pub struct LoadResume {
     identities: FxMap<PathBuf, u32>,
@@ -83,8 +83,8 @@ pub struct LoadResume {
     pub paths: Vec<PathBuf>,
 }
 
-/// Where generated syntax declares modules (PA8): the receiving module and
-/// unit, and the directory its `mod name;` items resolve against.
+/// Where generated syntax declares modules: the receiving module and unit,
+/// and the directory its `mod name;` items resolve against.
 pub struct GeneratedAt {
     pub module: u32,
     pub file: u32,
@@ -93,7 +93,7 @@ pub struct GeneratedAt {
     pub in_block: bool,
 }
 
-/// The collection state loading generated modules extends (PA8).
+/// The collection state loading generated modules extends.
 pub struct LoadParts<'a> {
     pub names: &'a mut Interner,
     pub files: &'a mut Vec<SourceFile>,
@@ -156,10 +156,9 @@ pub fn load_generated(
     result
 }
 
-/// Loads a whole-graph guest crate's root file and module tree (PA33)
-/// after the loaded crates, and returns its root module plan. Its module
-/// names and parse names are left for collection, as for generated
-/// modules.
+/// Loads a whole-graph guest crate's root file and module tree after the
+/// loaded crates, and returns its root module plan. Its module names and
+/// parse names are left for collection, as for generated modules.
 pub fn load_guest(
     parts: LoadParts<'_>,
     provider: &mut dyn SourceProvider,
@@ -234,18 +233,18 @@ struct Loader<'p> {
     dirs: Vec<ModDir>,
     /// Per file: the requested path.
     paths: Vec<PathBuf>,
-    /// Loading for generated syntax (PA8): collection interns names.
+    /// Loading for generated syntax: collection interns names.
     defer_names: bool,
     /// The generated unit and the opaque fragments its attributes'
-    /// predicates may read (PA8 substitutions such as a `meta` fragment
-    /// in `#[cfg(all($m, ..))] mod name;`).
+    /// predicates may read (substitutions such as a `meta` fragment in
+    /// `#[cfg(all($m, ..))] mod name;`).
     generated: Option<(u32, crate::cfg::Ext<'p>)>,
-    /// Loading for expansion (PA8), whose collection removes an item an
+    /// Loading for expansion, whose collection removes an item an
     /// attribute macro applies to.
     expanding: bool,
 }
 
-/// `expanding`: loading for expansion (PA8).
+/// `expanding`: loading for expansion.
 pub fn load(
     root: RootSource,
     provider: &mut dyn SourceProvider,
@@ -566,8 +565,8 @@ impl Loader<'_> {
             None => Vec::new(),
         };
         // Collection removes an attribute macro's item, and its output
-        // declares what replaces it (PA39): a module planned for it would
-        // never exist and misnumber every module after it.
+        // declares what replaces it: a module planned for it would never
+        // exist and misnumber every module after it.
         let forest = ast.attr_forest();
         let no_prelude = self.config.no_prelude;
         if self.expanding

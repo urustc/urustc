@@ -1,4 +1,4 @@
-//! Impl method lifetime contracts (PA19): each trait impl method's
+//! Impl method lifetime contracts: each trait impl method's
 //! [`MethodContract`] is checked in its own graph before the bodies
 //! (rustc compares impl methods while checking item well-formedness).
 //!
@@ -219,8 +219,8 @@ impl Rx<'_> {
     /// The outlives pairs of contract predicates `preds` over `space`
     /// (assumed, or required).
     ///
-    /// A quantified predicate (PA21) demands its components outlive
-    /// fresh placeholders of its own regions, as at a use
+    /// A quantified predicate demands its components outlive fresh
+    /// placeholders of its own regions, as at a use
     /// ([`Rx::predicate_pairs`]); assumed, one whose bound is its own
     /// gives only a parameter or projection subject's `'static` (the
     /// family contracts' `assumed_pairs`; rustc E0276 for `for<'q>

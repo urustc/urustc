@@ -3,8 +3,9 @@ use crate::expand::expand_crate;
 use crate::expand::tests::Memory;
 use crate::names::RootSource;
 
-/// Lowers `source` through PA8–PA10 and PA11 and returns the LowIR text,
-/// or `OFFSET: MESSAGE` of the first error.
+/// Lowers `source` through expansion, attribute checking and body
+/// construction and returns the LowIR text, or `OFFSET: MESSAGE` of the
+/// first error.
 fn lower(source: &str) -> Result<String, String> {
     lower_unit(source, None)
 }
@@ -83,7 +84,7 @@ fn lower_unit(source: &str, library: Option<(&str, &str)>) -> Result<String, Str
         object_view: false,
     };
     let promoted = crate::names::FxMap::default();
-    // The CLI's instance selection and drop plans (PA18).
+    // The CLI's instance selection and drop plans.
     let mut plan = crate::drops::Plan::default();
     let roots = super::roots(k, &unit);
     let mut mono = crate::mono::instantiate(
@@ -145,7 +146,7 @@ fn undemanded_bodies_are_checked_but_not_lowered() {
     let text = lower("fn unused(x:&i32)->i32{*x} fn main(){}").expect("undemanded");
     assert_eq!(text.matches("function @rg.").count(), 1, "{text}");
     // A slice reference is a 16-byte pointer/length object passed by
-    // address; the unsizing reborrow stores the array's length (PA16).
+    // address; the unsizing reborrow stores the array's length.
     let text = lower("fn t(_:&[i32]){} fn main(){let x=&[1i32];t(x);}").expect("lowers");
     assert!(text.contains("  slot $s2 : obj<16x8>\n"), "{text}");
     assert!(text.contains("    store i64 1, %t3\n"), "{text}");
@@ -187,7 +188,7 @@ fn entry_resolves_the_root_value_binding() {
     assert!(text.ends_with("    unreachable\n}\n"), "{text}");
     let bad = "main must be safe, parameterless and return () or !";
     // Entry errors are the unit's, at its start, wherever `main` is
-    // declared (PA30 reference); a lifetime parameter is rustc's E0131.
+    // declared (reference); a lifetime parameter is rustc's E0131.
     assert_eq!(lower("fn f(){}\nfn main<'a>(){}"), Err(format!("0: {bad}")));
     assert_eq!(lower("fn main(_: ()) {}"), Err(format!("0: {bad}")));
     let none = "0: an executable requires a root main function";

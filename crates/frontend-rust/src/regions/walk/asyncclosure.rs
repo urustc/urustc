@@ -1,4 +1,4 @@
-//! Async closures in the region walk (PA44, [`crate::types::asyncclosure`]).
+//! Async closures in the region walk ([`crate::types::asyncclosure`]).
 //!
 //! The closure's body is walked once, as a closure's of its written
 //! signature `fn(P..) -> R`. A call gives a future instead, whose region
@@ -179,7 +179,7 @@ impl Walk<'_, '_> {
 
     /// Gives each future of an async closure's call that type arguments
     /// `targs` of the use at `node` hold their regions there, for a use's
-    /// signature whose `types` PA9 names without them
+    /// signature whose `types` type checking names without them
     /// ([`rty::RTypes::closure_args`]): two calls' futures are two types
     /// of one closure, so nothing else does. Returns the futures, whose
     /// regions end with the use.

@@ -1,6 +1,5 @@
-//! `final` trait methods (`final_associated_functions`, PA31): a trait
-//! member no impl overrides, and the reference's checks of its
-//! modifiers (probes `/tmp/l174/fin`).
+//! `final` trait methods (`final_associated_functions`): a trait member
+//! no impl overrides, and the reference's checks of its modifiers.
 //!
 //! A source trait's member is final by its modifier; an imported one by
 //! its trait record's [`crate::metadata::MEMBER_FINAL`] flag. An impl

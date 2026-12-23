@@ -1,5 +1,5 @@
-//! The ownership proof (PA11, PA13, PA14): definite initialization,
-//! possible writes and possible moves of every body, on its CFG.
+//! The ownership proof: definite initialization, possible writes and
+//! possible moves of every body, on its CFG.
 //!
 //! Each block's entry state is two packed bitsets over the body's locals:
 //! the definitely initialized locals (intersected at a join) and the
@@ -14,8 +14,8 @@
 //! - a by-value read of a non-`Copy` value cannot move it out of a
 //!   reference's or pointer's referent, out of static storage, or
 //!   through array indexing (an array stays indivisible), or out of a
-//!   field of a type with a custom destructor (PA17; the projection
-//!   nearest the root decides);
+//!   field of a type with a custom destructor (the projection nearest
+//!   the root decides);
 //! - indexing an owned array needs all of it initialized;
 //! - a store to an immutable local needs no prior possible write;
 //! - a store into a field needs its parent structure (no write makes an
@@ -57,9 +57,9 @@ const DEREF_UNINITIALIZED: &str = "dereferenced pointer may be uninitialized or 
 const ASSIGNED_TWICE: &str = "cannot assign twice to an immutable local";
 const VIEW_UNINITIALIZED: &str = "guard binding may be uninitialized or moved";
 const MOVED: &str = "local may be uninitialized or moved at this read";
-/// A borrow (or raw address, PA22) of a place that may be uninitialized
-/// or moved, any borrow's (the reference's rule: `&x`, `ref`, an
-/// autoref receiver).
+/// A borrow (or raw address) of a place that may be uninitialized or
+/// moved, any borrow's (the reference's rule: `&x`, `ref`, an autoref
+/// receiver).
 const BORROWED: &str = "borrowed place may be uninitialized or moved";
 const PATTERN_INPUT: &str = "pattern input may be uninitialized or moved";
 const CLOSURE_WILDCARD: &str = "closure wildcard input may be uninitialized or moved";
@@ -143,8 +143,8 @@ pub fn check_one(
 }
 
 /// Checks body `at`'s ownership, then a `const fn` body's destructions
-/// (after its ownership, before the next body: the reference's order,
-/// PA25); its analysis on success.
+/// (after its ownership, before the next body: the reference's order);
+/// its analysis on success.
 fn check_body<'a>(
     k: &'a Crate,
     typed: &'a Typed,
@@ -261,7 +261,7 @@ impl<'a> Analysis<'a> {
                     raw = self.is_raw_pointer(proj.base);
                     let view = matches!(proj.base, Place::Local(local)
                         if self.b.locals[self.locals + local as usize].role == Role::View);
-                    // alloc's `Box` owns its pointee (PA33): `*b` moves.
+                    // alloc's `Box` owns its pointee: `*b` moves.
                     referent |= !view && !self.is_box(proj.base);
                     drop_field &= view;
                 }
@@ -639,7 +639,7 @@ impl<'a> Analysis<'a> {
         }
         // Through a dereference the pointer is what may be uninitialized
         // or moved (the reference's rule for `&*r`, `*r`, `&*p.0` and an
-        // autoref receiver `a.len()`; probes `/tmp/l136/u/d*.rs`).
+        // autoref receiver `a.len()`).
         let chain = self.chain(place);
         let raw = match message {
             BORROWED | MOVED | UNINITIALIZED if chain.referent => chain.raw,
@@ -654,18 +654,17 @@ impl<'a> Analysis<'a> {
             DEREF_UNINITIALIZED => self.deref_site(source),
             _ => source,
         };
-        // A raw pointer's is reported as the reference reports it (PA27
-        // `contexts/raw-uninitialized`, `raw-uninitialized-write`).
+        // A raw pointer's is reported as the reference reports it
+        // (`contexts/raw-uninitialized`, `raw-uninitialized-write`).
         let message = if raw && message == DEREF_UNINITIALIZED {
             INDEXED
         } else {
             message
         };
         // A moved local's read or borrow with its aggregate's `on_move`
-        // directive (probes `/tmp/pa41/dir/m*.rs`): a moved path, or an
-        // uninitialized local the body moves whole
-        // somewhere (flow-insensitive: rustc's move-outs reaching the
-        // read).
+        // directive: a moved path, or an uninitialized local the body
+        // moves whole somewhere (flow-insensitive: rustc's move-outs
+        // reaching the read).
         let message = match root {
             Some(local)
                 if matches!(message, MOVED | UNINITIALIZED | BORROWED)
@@ -688,11 +687,11 @@ impl<'a> Analysis<'a> {
     }
 
     /// The error of a read of moved local `local` whose type is an
-    /// aggregate with a `#[diagnostic::on_move]` directive (PA41
-    /// `diagnostic-directives/move-custom-failure`, `move-branch`; a local
-    /// that was never initialized keeps `base`, `move-uninitialized`):
-    /// its message with `{This}` the aggregate's name and its type
-    /// parameters by name, label and notes.
+    /// aggregate with a `#[diagnostic::on_move]` directive
+    /// (`diagnostic-directives/move-custom-failure`, `move-branch`; a
+    /// local that was never initialized keeps `base`,
+    /// `move-uninitialized`): its message with `{This}` the aggregate's
+    /// name and its type parameters by name, label and notes.
     fn on_move_message(&self, local: u32, base: &'static str) -> Option<&'static str> {
         let ty = self.b.locals[self.locals + local as usize].ty;
         let types = &self.typed.types;
@@ -721,7 +720,7 @@ impl<'a> Analysis<'a> {
     /// possibly moved pointer at: the innermost explicit `*` along the
     /// place path (`&(*r).0`, `&**q`), else the base an automatic
     /// dereference reached (`&r.0` at `r`, an argument `r`), as the
-    /// reference reports (probes `/tmp/l136/u/d*.rs`).
+    /// reference reports.
     fn deref_site(&self, node: u32) -> u32 {
         let ast = &self.k.files[self.file as usize].ast;
         let (mut at, mut deref) = (NodeId::from_index(node), None);
@@ -770,9 +769,9 @@ impl<'a> Analysis<'a> {
         let stmt = self.b.stmts[at];
         match stmt.kind {
             // A mention neither reads nor checks its place; a guard's
-            // protection markers are PA16's.
-            // A destruction reads nothing it requires: the drop plan
-            // elaborates it from the initialization state (PA17).
+            // protection markers are the loan check's. A destruction
+            // reads nothing it requires: the drop plan elaborates it
+            // from the initialization state.
             StmtKind::FakeRead(place) => self.read(place, stmt.source, check, CLOSURE_WILDCARD),
             StmtKind::Mention(_)
             | StmtKind::GuardStart
@@ -864,7 +863,7 @@ impl<'a> Analysis<'a> {
             return;
         }
         let chain = self.chain(place);
-        // A store into an immutable static's storage (rustc's E0594, PA27
+        // A store into an immutable static's storage (rustc's E0594,
         // `statics/immutable-store`).
         if let (Place::Static(def), false) = (chain.root, chain.deref) {
             if !self.typed.is_static_mut(def) {
@@ -912,7 +911,7 @@ impl<'a> Analysis<'a> {
     /// field's base: `Some` with whether the shortest possibly
     /// uninitialized prefix is a union (the reference's message), or
     /// `None` when every field's base from that prefix out is a union
-    /// the prefix's move left (PA27: a union field's store after a move
+    /// the prefix's move left (a union field's store after a move
     /// initializes the union again, `check_parent_of_field`).
     fn uninitialized_parent(&mut self, place: Place, uninit: bool) -> Option<bool> {
         let mut chain = Vec::new();
@@ -956,7 +955,7 @@ impl<'a> Analysis<'a> {
                 .is_some_and(|a| adts.adts[a as usize].drop == NONE)
     }
 
-    /// Whether `place` has a union type (PA27).
+    /// Whether `place` has a union type.
     fn union_place(&self, place: Place) -> bool {
         let ty = match place {
             Place::Local(l) => self.b.locals[self.locals + l as usize].ty,
@@ -966,9 +965,8 @@ impl<'a> Analysis<'a> {
         self.copy.is_union(self.typed, ty)
     }
 
-    /// For a write of `place` in a closure body's owned environment
-    /// (PA24), whether the by-value capture it selects is of a mutable
-    /// binding.
+    /// For a write of `place` in a closure body's owned environment,
+    /// whether the by-value capture it selects is of a mutable binding.
     fn captured_binding(&self, mut place: Place) -> Option<bool> {
         while let Place::Projection(p) = place {
             let proj = self.b.projections[self.projections + p as usize];
@@ -983,7 +981,7 @@ impl<'a> Analysis<'a> {
     }
 
     /// Where `held` is the closure whose body this is, or that a future of
-    /// an async closure's call holds in its last field (PA44), whether the
+    /// an async closure's call holds in its last field, whether the
     /// by-value capture in field `f` is of a mutable binding.
     fn capture_binding(&self, held: Place, f: u32) -> Option<bool> {
         let closures = &self.typed.closures;
@@ -1034,7 +1032,7 @@ impl<'a> Analysis<'a> {
     /// initialized one is an uninitialized read.
     fn check_mutable_borrow(&mut self, place: Place, ty: crate::types::ty::TyId, source: u32) {
         use crate::types::ty::TyKind;
-        // A `&raw mut` address too (PA22).
+        // A `&raw mut` address too.
         if !matches!(
             self.typed.types.kind(ty),
             TyKind::Reference { mutable: true, .. } | TyKind::Pointer { mutable: true, .. }
@@ -1071,8 +1069,8 @@ impl<'a> Analysis<'a> {
     }
 
     /// Whether closure expression `source` captures binding `def` by a
-    /// unique immutable borrow (PA24: a mutation through a `&mut` the
-    /// binding holds needs no mutable binding).
+    /// unique immutable borrow (a mutation through a `&mut` the binding
+    /// holds needs no mutable binding).
     fn unique_capture(&self, source: u32, def: u32) -> bool {
         let closures = &self.typed.closures;
         closures
@@ -1144,8 +1142,8 @@ impl<'a> Analysis<'a> {
             }
             // A raw pointer's referent is reached through the pointer's
             // value alone: the storage holding the pointer is not
-            // written (PA26 `index-mut/raw-deref-shared`: `*w[false] =
-            // 9` for a `*mut u32` read through `Index`).
+            // written (`index-mut/raw-deref-shared`: `*w[false] = 9`
+            // for a `*mut u32` read through `Index`).
             if self.is_raw_pointer(proj.base) {
                 break;
             }

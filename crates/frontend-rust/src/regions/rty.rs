@@ -1,18 +1,20 @@
-//! Region types: PA9's canonical structures over graph regions.
+//! Region types: type checking's canonical structures over graph
+//! regions.
 //!
-//! A region type ([`RTy`]) is a canonical type of PA15's own [`Types`]
-//! table whose free regions are graph regions ([`Rg`] as
+//! A region type ([`RTy`]) is a canonical type of the region check's own
+//! [`Types`] table whose free regions are graph regions ([`Rg`] as
 //! [`Region::var`], `'static` as itself) and whose function pointers keep
 //! their bound regions. Aggregates and function items carry their
-//! lifetime arguments; an annotation's `_` is the [`RTypes::hole`]
-//! marker until a coercion fills it. Hash-consing makes "identical" one
+//! lifetime arguments; an annotation's `_` is the [`RTypes::hole`] marker
+//! until a coercion fills it. Hash-consing makes "identical" one
 //! comparison.
 //!
 //! Every transformation is one structural fold ([`RTypes::fold`]) over a
 //! type and a region map that sees each region with its depth below the
-//! folded root's function binders: importing a PA9 type, substituting an
-//! item's parameters, opening a binder, renaming free positions. Type
-//! syntax nests at most PA4's nesting budget, so folds recurse.
+//! folded root's function binders: importing a type checking type,
+//! substituting an item's parameters, opening a binder, renaming free
+//! positions. Type syntax nests at most the expression parser's nesting
+//! budget, so folds recurse.
 
 use super::graph::{Rg, STATIC};
 use crate::names::FxMap;
@@ -48,9 +50,9 @@ pub enum Src<'a> {
 }
 
 /// [`RTypes::walk`] modes: only the regions a value can hold
-/// ([`RTypes::visit_live`]); only those PA9's types name, a closure's
-/// environment left out ([`RTypes::visit_named`]), and an object's bound
-/// after its arguments ([`RTypes::visit_labeled`]).
+/// ([`RTypes::visit_live`]); only those type checking's types name, a
+/// closure's environment left out ([`RTypes::visit_named`]), and an
+/// object's bound after its arguments ([`RTypes::visit_labeled`]).
 const LIVE: u8 = 1;
 const NAMED: u8 = 2;
 const BOUND_LAST: u8 = 4;
@@ -58,22 +60,23 @@ const BOUND_LAST: u8 = 4;
 pub struct RTypes {
     pub t: Types,
     pub hole: RTy,
-    /// PA9 types without regions, imported once.
+    /// Type checking types without regions, imported once.
     plain: FxMap<TyId, RTy>,
-    /// Each PA9 type's identity without facts
+    /// Each type checking type's identity without facts
     /// ([`super::ident::Idents::erased`]), imported once.
     pub erased_of: FxMap<TyId, RTy>,
     /// Per opaque declaration, its lifetime bounds (its own and its
     /// traits' bounds on `Self`) as capture positions, `None` for
-    /// `'static` (PA21; [`super::opaque_bounds`]).
+    /// `'static` ([`super::opaque_bounds`]).
     pub opaque_bounds: Vec<Vec<Option<u32>>>,
     /// Folds drop closures' environment regions (identities, which key a
-    /// closure PA9 named by its enclosing arguments alone).
+    /// closure type checking named by its enclosing arguments alone).
     pub strip: bool,
-    /// Folds give a closure PA9 named without its environment's regions
-    /// those of its value in the walked body ([`Self::closure_args`]), or
-    /// an erased region at each position for the fold's function to map
-    /// (a defining body's hidden result, a call's type arguments).
+    /// Folds give a closure type checking named without its environment's
+    /// regions those of its value in the walked body
+    /// ([`Self::closure_args`]), or an erased region at each position for
+    /// the fold's function to map (a defining body's hidden result, a
+    /// call's type arguments).
     pub fill: bool,
     /// The walked body's closure values' environment regions by closure:
     /// a later import of the closure's type names them (one set of
@@ -86,13 +89,13 @@ pub struct RTypes {
     pub environments: FxMap<u32, (List, List)>,
     /// Whether a fold reused [`Self::closure_args`] (not a plain import).
     reused: bool,
-    /// Folds give an aggregate PA9 named without its region arguments
-    /// (a struct expression's type with no expectation) an erased region
-    /// at each of its lifetime parameters ([`Self::adt_lifetimes`]) for
-    /// the fold's function to map (a call's type arguments: `R { r: p
-    /// }.m()` for `trait M { fn m(self) -> Self; }` ties the receiver's
-    /// regions to the result's), and for each region of a function pointer
-    /// its binder lacks.
+    /// Folds give an aggregate type checking named without its region
+    /// arguments (a struct expression's type with no expectation) an
+    /// erased region at each of its lifetime parameters
+    /// ([`Self::adt_lifetimes`]) for the fold's function to map (a call's
+    /// type arguments: `R { r: p }.m()` for `trait M { fn m(self) -> Self;
+    /// }` ties the receiver's regions to the result's), and for each
+    /// region of a function pointer its binder lacks.
     pub fill_adts: bool,
     /// With [`Self::fill_adts`], a region a function pointer's binder
     /// lacks is given as it is: in a closure's signature it is the
@@ -100,8 +103,8 @@ pub struct RTypes {
     pub keep_unbound: bool,
     /// The number of lifetime parameters of each aggregate that has any.
     pub adt_lifetimes: FxMap<u32, u32>,
-    /// The closures of other crates, whose types PA9 names with their
-    /// environment's regions ([`super::published`]).
+    /// The closures of other crates, whose types type checking names
+    /// with their environment's regions ([`super::published`]).
     pub imported_closures: FxMap<u32, ()>,
     /// Per future of this crate's async closures' calls, where its type's
     /// regions come from ([`future_origins`]).
@@ -273,8 +276,9 @@ impl RTypes {
                 params: params_id,
                 result,
             } => {
-                // A lifetime PA9 left from a function item's own binder
-                // in a pointer type that binds none (`g as fn(_) -> _`).
+                // A lifetime type checking left from a function item's
+                // own binder in a pointer type that binds none (`g as
+                // fn(_) -> _`).
                 let unbound = !is_own && self.fill_adts && !self.keep_unbound;
                 if unbound {
                     self.unbound_binders.push((depth, u32::from(binders)));
@@ -312,9 +316,10 @@ impl RTypes {
             } => {
                 let mut raws = list(self, args_id);
                 let mut extended = false;
-                // An item PA9 named without its early regions (a call's
-                // `F` argument) gets one each, as an aggregate does: an
-                // empty list would leave them bound in its signature.
+                // An item type checking named without its early regions
+                // (a call's `F` argument) gets one each, as an
+                // aggregate does: an empty list would leave them bound
+                // in its signature.
                 if let (Src::Typer(_), true, true) = (src, raws.is_empty(), self.fill_adts)
                     && let Some(&count) = self.fn_lifetimes.get(&def)
                 {
@@ -372,11 +377,11 @@ impl RTypes {
                 args: self.fold_args(is_own, args_id, list(self, args_id), depth, f),
                 targs: self.fold_types(src, targs_id, list(self, targs_id), depth, f),
             },
-            // PA9 names a closure without its environment's regions; the
-            // walk's closure values carry one per position, so a filled
-            // import gets its value's or an erased region at each
-            // (`shared-reborrow-captures/root`: `impl Fn() + 'static` of
-            // `||x` borrowing `x`).
+            // Type checking names a closure without its environment's
+            // regions; the walk's closure values carry one per position,
+            // so a filled import gets its value's or an erased region at
+            // each (`shared-reborrow-captures/root`: `impl Fn() +
+            // 'static` of `||x` borrowing `x`).
             TyKind::Closure {
                 id,
                 args: args_id,
@@ -394,8 +399,8 @@ impl RTypes {
                     targs: self.fold_types(src, targs_id, list(self, targs_id), depth, f),
                 }
             }
-            // A trait object's principal lies under its binder (PA23); its
-            // shape words are re-interned in this table.
+            // A trait object's principal lies under its binder; its shape
+            // words are re-interned in this table.
             TyKind::Dynamic {
                 shape: shape_id,
                 args: args_id,
@@ -494,7 +499,7 @@ impl RTypes {
         self.t.intern_list(&raws)
     }
 
-    /// A PA9 type with its regions mapped by `f`.
+    /// A type checking type with its regions mapped by `f`.
     pub fn import<F: FnMut(Region, u32) -> Region>(
         &mut self,
         types: &Types,
@@ -531,7 +536,7 @@ impl RTypes {
 
     /// `ty` with its region parameters replaced by `args` (as
     /// [`Self::substitute`]) and its type and const parameters by
-    /// `targs` (PA18).
+    /// `targs`.
     pub fn substitute_all(&mut self, ty: RTy, args: &[Rg], targs: List) -> RTy {
         let ty = self.substitute(ty, args);
         if targs == List::EMPTY {
@@ -598,9 +603,10 @@ impl RTypes {
     }
 
     /// The region arguments of closure `id` in a filled import, of the
-    /// ones its type in `src` lists, `raws`. PA9 names a future of an
-    /// async closure's call, in a use's types, with those of the call
-    /// alone: the others are the closures' values' ([`Origin`]).
+    /// ones its type in `src` lists, `raws`. Type checking names a
+    /// future of an async closure's call, in a use's types, with those
+    /// of the call alone: the others are the closures' values'
+    /// ([`Origin`]).
     fn fill_closure<F: FnMut(Region, u32) -> Region>(
         &mut self,
         src: Src<'_>,
@@ -660,27 +666,28 @@ impl RTypes {
         self.walk(ty, depth, 0, f)
     }
 
-    /// [`Self::visit`] of the regions PA9 labels as a use's slots
-    /// (`types::useneeds` `label_with`): a closure's are its value's
-    /// environment, which PA9 names without, so it has none, but an
-    /// imported one's, and an async closure's future has its call's
-    /// ([`Origin::Call`]). An object's bound follows its arguments.
+    /// [`Self::visit`] of the regions type checking labels as a use's
+    /// slots (`types::useneeds` `label_with`): a closure's are its
+    /// value's environment, which type checking names without, so it
+    /// has none, but an imported one's, and an async closure's future
+    /// has its call's ([`Origin::Call`]). An object's bound follows its
+    /// arguments.
     pub fn visit_labeled<F: FnMut(Region, u32)>(&self, ty: RTy, depth: u32, f: &mut F) {
         self.walk(ty, depth, NAMED | BOUND_LAST, f)
     }
 
-    /// [`Self::visit`] of the regions PA9's type of a value names, in the
-    /// order of its marks (`types::generated`).
+    /// [`Self::visit`] of the regions type checking's type of a value
+    /// names, in the order of its marks (`types::generated`).
     pub fn visit_named<F: FnMut(Region, u32)>(&self, ty: RTy, depth: u32, f: &mut F) {
         self.walk(ty, depth, NAMED, f)
     }
 
     /// Calls `f(region, depth)` on each region a value of type `ty` can
     /// hold, in preorder. A zero-length array's element regions count, as
-    /// rustc's liveness names every region of a live local's type (PA16
-    /// `loans/storage-ends-...-010`: `let b=a;` keeps `a: [&u8; 0]` live;
-    /// `loans/empty-call-result-reject`: `mk(&mut x)`'s `[&'a mut u8; 0]`
-    /// keeps `x`'s loan until `keep(a)`).
+    /// rustc's liveness names every region of a live local's type
+    /// (`loans/storage-ends-...-010`: `let b=a;` keeps `a: [&u8; 0]`
+    /// live; `loans/empty-call-result-reject`: `mk(&mut x)`'s `[&'a mut
+    /// u8; 0]` keeps `x`'s loan until `keep(a)`).
     pub fn visit_live<F: FnMut(Region, u32)>(&self, ty: RTy, depth: u32, f: &mut F) {
         self.walk(ty, depth, LIVE, f)
     }
@@ -725,8 +732,8 @@ impl RTypes {
                 }
                 self.walk(result, depth + 1, mode, f);
             }
-            // A bounded opaque value holds only its bound's region (PA21
-            // `guarantees/accepted/lowir/excluded-live-input`).
+            // A bounded opaque value holds only its bound's region
+            // (`guarantees/accepted/lowir/excluded-live-input`).
             TyKind::Opaque { id, args, .. } if live && self.opaque_live(id).is_some() => {
                 if let Some(Some(k)) = self.opaque_live(id) {
                     f(Region::from_raw(self.t.list(args)[k as usize]), depth);
@@ -956,8 +963,8 @@ impl RTypes {
                     targs,
                 }
             }
-            // A trait object keeps its binder (PA23): its own regions stay
-            // bound, outer ones map as outside it.
+            // A trait object keeps its binder: its own regions stay bound,
+            // outer ones map as outside it.
             TyKind::Dynamic {
                 shape,
                 args,
@@ -1163,8 +1170,9 @@ pub fn visit_closures(
 }
 
 /// The number of regions closure `id`'s environment fields name outside
-/// their own binders, in PA9's types: the region arguments the walk
-/// gives its closure values (`walk/closure.rs`, `closure_value`).
+/// their own binders, in type checking's types: the region arguments
+/// the walk gives its closure values (`walk/closure.rs`,
+/// `closure_value`).
 pub fn env_regions(types: &Types, id: u32) -> usize {
     let mut count = 0;
     visit_env(types, id, &mut |_| count += 1);
@@ -1186,12 +1194,12 @@ pub fn visit_env(types: &Types, id: u32, f: &mut dyn FnMut(Region)) {
 }
 
 /// Where the region at a position of the type of an async closure's
-/// future comes from (PA44).
+/// future comes from.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Origin {
     /// The call that gave it: a region its signature names, or that of the
-    /// callee's borrow. PA9 can name these: they are known before what
-    /// the closure captures.
+    /// callee's borrow. Type checking can name these: they are known
+    /// before what the closure captures.
     Call,
     /// Position `.1` of closure `.0`'s environment: the async closure's
     /// own, or that of one the signature names.
@@ -1209,9 +1217,9 @@ pub fn future_origins(types: &Types, id: u32) -> Vec<Origin> {
     origins
 }
 
-/// [`visit_env`] of future `id` of an async closure (PA44): the regions
-/// of its call's inputs, that of the closure's borrow where a call gives
-/// it, the closure's own, then the value's (`walk/asyncclosure.rs`).
+/// [`visit_env`] of future `id` of an async closure: the regions of its
+/// call's inputs, that of the closure's borrow where a call gives it,
+/// the closure's own, then the value's (`walk/asyncclosure.rs`).
 fn visit_future(types: &Types, id: u32, budget: &mut u32, f: &mut dyn FnMut(Region, Origin)) {
     let shape = &types.closures[id as usize];
     let maker = &types.closures[shape.maker as usize];

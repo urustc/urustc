@@ -1,6 +1,6 @@
-//! Reference coercion shapes: whether two referents agree up to
-//! regions (a reborrow's same-shape obligation) or unsize, split from
-//! `body.rs` (PA20 loop 119).
+//! Reference coercion shapes: whether two referents agree up to regions
+//! (a reborrow's same-shape obligation) or unsize, split from `body.rs`
+//! (projection).
 
 use super::body::Body;
 use super::infer::{T, View};
@@ -60,8 +60,8 @@ impl Body<'_, '_> {
                     stack.extend(x.iter().zip(y).map(|(&x, &y)| (x, y)));
                 }
                 // Arguments agree up to regions: `&S<[u8; 3]>` is not
-                // `&S<[u8; 2]>` (PA22 `structural-unsizing../branch`
-                // joined them at the first branch's type).
+                // `&S<[u8; 2]>` (`structural-unsizing../branch` joined
+                // them at the first branch's type).
                 (
                     TyKind::Adt {
                         def: x, targs: a, ..
@@ -157,9 +157,9 @@ impl Body<'_, '_> {
                     }
                     stack.extend(a.iter().zip(b).map(|(&x, &y)| (x, y)));
                 }
-                // Objects of one shape agree up to regions (PA23), the
-                // ones they quantify too: the region checker relates them
-                // by subtyping, as function pointers' binders.
+                // Objects of one shape agree up to regions, the ones they
+                // quantify too: the region checker relates them by
+                // subtyping, as function pointers' binders.
                 (
                     TyKind::Dynamic {
                         shape: x, targs: a, ..
@@ -183,8 +183,8 @@ impl Body<'_, '_> {
     /// Whether a referent `a` unsizes to `b`: an array to a slice of its
     /// element (fixture `references/accept-index`), or a struct to the
     /// same struct whose tail parameter unsizes so and whose other
-    /// arguments have the same shape (PA18 `factory-slice-context`), or
-    /// whose actual final field does ([`Body::struct_tails`], PA22).
+    /// arguments have the same shape (`factory-slice-context`), or whose
+    /// actual final field does ([`Body::struct_tails`]).
     pub(super) fn unsizes(&mut self, a: T, b: T) -> bool {
         let (Some(mut a), Some(mut b)) = (a.as_canon(), b.as_canon()) else {
             return false;
@@ -193,7 +193,7 @@ impl Body<'_, '_> {
             let types = &self.cx.out.types;
             match (types.kind(a), types.kind(b)) {
                 // A sized type unsizes to an object, an object to one of
-                // another shape (PA23: the coercion's goals decide,
+                // another shape (the coercion's goals decide,
                 // [`Body::object_coercion`]).
                 (TyKind::Dynamic { shape: x, .. }, TyKind::Dynamic { shape: y, .. }) => {
                     return x != y;

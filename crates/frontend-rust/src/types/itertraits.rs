@@ -1,10 +1,10 @@
-//! The library iteration traits as stated traits (PA26): `Iterator` and
-//! `IntoIterator` of `iter`, which PA6 publishes whole at the first
-//! demand ([`crate::names::Crate::ensure_iter`]).
+//! The library iteration traits as stated traits: `Iterator` and
+//! `IntoIterator` of `iter`, which name resolution publishes whole at
+//! the first demand ([`crate::names::Crate::ensure_iter`]).
 //!
 //! Each is a trait declaration as the operator traits are
 //! ([`super::libtraits`]), stated without syntax (the reference's types
-//! view, probes `student.tests/pa26/l152/iter`):
+//! view):
 //!
 //! - `Iterator`: `type Item;` and `fn next(&mut self) ->
 //!   Option<Self::Item>`;
@@ -12,7 +12,7 @@
 //!   Self::Item>;` and `fn into_iter(self) -> Self::IntoIter`.
 //!
 //! A source impl of one is checked, selected and normalized as any trait
-//! impl (PA19, PA20).
+//! impl.
 
 use super::generics::{ParamDecl, SIZED_BOUND};
 use super::traits::{TraitDecl, TraitPred, TraitRef};
@@ -189,13 +189,13 @@ impl Cx<'_> {
 impl Cx<'_> {
     /// The number of lifetimes of the impl with `Self` definition
     /// `self_def`: a source impl's frame's, a library trait impl's stated
-    /// count (PA26: `IntoIterator for &'a [T]`'s `'a`, which a selection
+    /// count (`IntoIterator for &'a [T]`'s `'a`, which a selection
     /// through it binds afresh at each use).
     pub(super) fn impl_lifetime_count(&self, self_def: u32) -> u32 {
         if let Some(f) = self.impl_frames.get(&self_def) {
             return f.count;
         }
-        // A library impl's and an imported one's are stated (PA31).
+        // A library impl's and an imported one's are stated.
         match self.out.traits.impl_of.get(&self_def) {
             Some(&at)
                 if self.out.traits.library_impls.contains_key(&at)
@@ -237,16 +237,16 @@ impl Cx<'_> {
         self.declare_blanket_iter_impls(iterator, into);
         self.declare_range_impls(iterator);
         // The slice iterators' aggregates come with their impls, after the
-        // intrinsics (PA28 audit `audit170/fw2`: `AtomicU32::load` is
-        // `t38` beside a `for` loop over `&mut a`).
+        // intrinsics (`AtomicU32::load` is `t38` beside a `for` loop over
+        // `&mut a`).
         self.declare_slice_iters();
         self.declare_slice_impls(iterator, into);
     }
 
     /// States the library's twelve `impl Iterator for Range<int> { type
-    /// Item = int; fn next(&mut self) -> Option<int> }` (PA26: the
-    /// reference's concrete impls, one per integer type, no `Step`), once
-    /// a declared `Range` has them published.
+    /// Item = int; fn next(&mut self) -> Option<int> }` (the reference's
+    /// concrete impls, one per integer type, no `Step`), once a declared
+    /// `Range` has them published.
     fn declare_range_impls(&mut self, iterator: LibTrait) {
         let lib = &self.k.library;
         let (range, base) = (lib.range, lib.range_impls);
@@ -512,10 +512,10 @@ impl Cx<'_> {
 
 impl super::body::Body<'_, '_> {
     /// `<Range<X> as Iterator>::Item` while `X` is an inference variable:
-    /// `X` (PA26). rustc's one `impl<A: Step> Iterator for Range<A>`
-    /// gives the item before `A` is known (`for x in 1..4 { n += x }`
-    /// for `n: u8` selects `u8`); the reference's concrete impls (one per
-    /// integer type) then select by `X` once inference fixes it.
+    /// `X`. rustc's one `impl<A: Step> Iterator for Range<A>` gives the
+    /// item before `A` is known (`for x in 1..4 { n += x }` for `n: u8`
+    /// selects `u8`); the reference's concrete impls (one per integer
+    /// type) then select by `X` once inference fixes it.
     pub(super) fn range_item(
         &mut self,
         assoc: u32,

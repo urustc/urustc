@@ -1,7 +1,7 @@
 //! Source profiles: what an artifact's templates hold, which its clients
 //! check, and the role a crate has in a source sysroot.
 
-/// A crate's role in the selected source sysroot (PA31).
+/// A crate's role in the selected source sysroot.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum SourceRole {
     #[default]
@@ -10,14 +10,14 @@ pub enum SourceRole {
     /// whose language items stand for the library's, built for
     /// `--source-profile PROFILE` when it publishes metadata. An ordinary
     /// library built for [`BOOTSTRAP_PROFILE`] is the source provider of
-    /// its own identity (PA29): it publishes every definition and its
-    /// checked bodies as templates, as a source core does.
+    /// its own identity: it publishes every definition and its checked
+    /// bodies as templates, as a source core does.
     Core { profile: Option<String> },
     /// `--source-client NAME@DISAMBIGUATOR`: the crate uses that
     /// provider's source declarations. One built for
-    /// [`LIBRARY_PROFILE`] is a library of the hosted
-    /// toolchain (PA46): it is compiled by a source core's rules, as a
-    /// guest of a whole graph is, and provides its own definitions.
+    /// [`LIBRARY_PROFILE`] is a library of the hosted toolchain: it is
+    /// compiled by a source core's rules, as a guest of a whole graph
+    /// is, and provides its own definitions.
     Client {
         name: String,
         disambiguator: String,
@@ -28,7 +28,7 @@ pub enum SourceRole {
 impl SourceRole {
     /// Whether the crate is compiled by a source core's rules and
     /// provides its definitions to its clients: a source core, or a
-    /// library of the hosted toolchain (PA46).
+    /// library of the hosted toolchain.
     pub fn provides(&self) -> bool {
         match self {
             SourceRole::None => false,
@@ -47,7 +47,7 @@ impl SourceRole {
     }
 }
 
-/// The source profiles a source core may be built for (PA31).
+/// The source profiles a source core may be built for.
 pub const SOURCE_PROFILES: &[&str] = &[
     "module-contracts-v2",
     "module-availability-v3",
@@ -69,32 +69,32 @@ pub const SOURCE_PROFILES: &[&str] = &[
 ];
 
 /// The source profile whose clients resolve trait-qualified callables
-/// after typing (PA29).
+/// after typing.
 pub const PROVIDED_CONTRACTS: &str = "provided-contracts-v1";
 
 /// The descriptor of an ordinary library's artifact whose generic
-/// functions travel as templates (the reference's row version zero,
-/// PA29); no `--source-profile` names it.
+/// functions travel as templates (the reference's row version zero); no
+/// `--source-profile` names it.
 pub const ROW_ZERO_PROFILE: &str = "ordinary-generic-templates";
 
-/// The ordinary library profile whose bodies travel as templates (PA29).
+/// The ordinary library profile whose bodies travel as templates.
 pub const BOOTSTRAP_PROFILE: &str = "bootstrap-bodies-v15";
 
-/// The source profile whose templates include generated bodies (PA43).
+/// The source profile whose templates include generated bodies.
 pub const GENERATED_PROFILE: &str = "module-generated-bodies-v16";
 
 /// The source profile whose core compiles its concrete functions in its
-/// own unit for its clients (PA32, [`HEAD_PROVIDED`]) and shares its type
+/// own unit for its clients ([`HEAD_PROVIDED`]) and shares its type
 /// identities with them ([`crate::types::typeid`]). An earlier profile's
 /// clients instantiate every body themselves, as the reference's text
 /// does.
 pub const PROVIDING_PROFILE: &str = "module-body-operations-v14";
 
-/// The source profile of a library of the hosted toolchain (PA46): a
-/// client of a source core, compiled by its rules and provided as it is.
+/// The source profile of a library of the hosted toolchain: a client of
+/// a source core, compiled by its rules and provided as it is.
 pub const LIBRARY_PROFILE: &str = "library-bodies-v1";
 
-/// The source profile of the hosted toolchain's core (PA46).
+/// The source profile of the hosted toolchain's core.
 pub const HOSTED_CORE_PROFILE: &str = "hosted-core-bodies-v1";
 
 /// Whether an artifact of source profile `profile` is a provider's: its

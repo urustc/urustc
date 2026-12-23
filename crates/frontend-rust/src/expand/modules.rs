@@ -1,5 +1,4 @@
-//! Modules that `use` leaves name, resolved on demand while expanding
-//! (PA32).
+//! Modules that `use` leaves name, resolved on demand while expanding.
 //!
 //! Imports resolve after expansion, but a macro path may pass through an
 //! imported module (stdarch's `ptr::addr_of_mut!(..)` under `use
@@ -214,7 +213,7 @@ impl Session<'_> {
     /// The scope and module the module path `segments` names from
     /// `module` (and lexical scope `scope` for its first segment): an
     /// imported crate's module is a library scope without a module
-    /// ([`NONE`], PA31), which an imported macro's `$crate` names too.
+    /// ([`NONE`]), which an imported macro's `$crate` names too.
     fn path_module(
         &mut self,
         file: u32,
@@ -229,9 +228,9 @@ impl Session<'_> {
     /// [`Self::path_module`] of a path that is `absolute` (`::`-rooted):
     /// its first segment names a crate of the extern prelude of
     /// `module`'s crate, as for any other `::name` path. One of edition
-    /// 2015 is a `crate::` path instead (PA41), whose first segment also
-    /// names what [`names::Crate::root_fallback`] adds to the root; so is
-    /// one without a module.
+    /// 2015 is a `crate::` path instead, whose first segment also names
+    /// what [`names::Crate::root_fallback`] adds to the root; so is one
+    /// without a module.
     pub(super) fn rooted_path_module(
         &mut self,
         file: u32,
@@ -279,7 +278,7 @@ impl Session<'_> {
                     let root = self.c.krate.imported.roots[c as usize];
                     (NONE, self.c.krate.defs[root as usize].members)
                 }
-                // A whole-graph crate's macro names its own crate (PA33).
+                // A whole-graph crate's macro names its own crate.
                 (0, "$crate") if !self.c.krate.guests.is_empty() => {
                     let (k, state) = self.parts();
                     (state.dollar_module(k, file, span.lo), NONE)
@@ -317,7 +316,7 @@ impl Session<'_> {
                         }
                         b.map(|b| b.def)
                     };
-                    // A module a `use` leaf names (PA32).
+                    // A module a `use` leaf names.
                     if def.is_none() {
                         direct = false;
                         let from = match (i, target) {

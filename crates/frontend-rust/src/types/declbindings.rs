@@ -1,5 +1,5 @@
-//! Object binding requirements in declarations (PA23
-//! `lifetimes/supertrait-bindings`).
+//! Object binding requirements in declarations
+//! (`lifetimes/supertrait-bindings`).
 //!
 //! An object keeps the equalities its principal's supertraits bind for
 //! `Self` ([`ObjectClosure::fixed`]); their values' outlives requirements
@@ -7,8 +7,7 @@
 //! `regions::bindings`; this is [`Cx::wf_pairs`]'s counterpart for the
 //! declarations: an impl header or a signature naming the object implies
 //! them, and an associated type, constant or family value or a bound's
-//! argument naming it requires them (the reference's; probes
-//! `student.tests/pa23/probes/review/h*`, `k*`).
+//! argument naming it requires them (the reference's).
 //!
 //! The walk is the bodies' narrow one: a reference's referent outlives
 //! its region, through tuples, arrays, slices, aggregate arguments and

@@ -1,5 +1,5 @@
-//! `--check-cfg` (PA46): the configuration options a command line expects
-//! a crate's predicates to name, for the `unexpected_cfgs` lint. As in
+//! `--check-cfg`: the configuration options a command line expects a
+//! crate's predicates to name, for the `unexpected_cfgs` lint. As in
 //! rustc, the first specification turns the lint on, and the options of
 //! every target ([`super::knowncfgs`]) are expected beside its own.
 

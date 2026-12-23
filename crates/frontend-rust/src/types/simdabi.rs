@@ -1,4 +1,4 @@
-//! SIMD declarations across the C ABI (PA42).
+//! SIMD declarations across the C ABI.
 //!
 //! A foreign function's parameter or result of a `repr(simd)` type needs
 //! `#![feature(simd_ffi)]` (rustc's `SIMDFFIHighlyExperimental` in

@@ -1,5 +1,6 @@
-//! Pattern decisions of a body (PA13): match arms, `let` patterns and
-//! parameter patterns, built from PA9's selected-pattern records.
+//! Pattern decisions of a body: match arms, `let` patterns and
+//! parameter patterns, built from type checking's selected-pattern
+//! records.
 //!
 //! A match creates its merge local and join block on entry, like `if`,
 //! then forms its scrutinee's place: a place expression's own place or a
@@ -170,10 +171,10 @@ impl Builder<'_> {
         let key = node_key(self.file, node.index());
         let m = self.typed.patterns.match_of[&key];
         let rec = self.typed.patterns.matches[m as usize];
-        // A reference input decides like a constructor domain (PA16
-        // `thin-native/literal-reference`: a resume block per arm).
-        // So does a slice place (PA22 `nominal-reference/shared`:
-        // `match s.tail { [_, _] => .., _ => .. }`).
+        // A reference input decides like a constructor domain
+        // (`thin-native/literal-reference`: a resume block per arm). So
+        // does a slice place (`nominal-reference/shared`: `match s.tail
+        // { [_, _] => .., _ => .. }`).
         let scalar = !matches!(
             self.typed.types.kind(self.ty(scrutinee)),
             TyKind::Adt { .. }
@@ -235,7 +236,7 @@ impl Builder<'_> {
     /// captures it by reference: the reference stores it once it is
     /// evaluated, and its tests and by-value captures read that storage,
     /// so a by-value capture after an inner `ref mut` conflicts with the
-    /// loan (`student.tests/pa13/borrowed-scalar-input.rs`).
+    /// loan.
     pub(super) fn place_input(&mut self, place: Place, pat: u32) {
         let Place::Temporary(v) = place else {
             return;
@@ -554,9 +555,9 @@ impl Builder<'_> {
         self.unit(node);
     }
 
-    /// A let operand of a condition chain at `place` (PA13): decides into
-    /// a success block that captures and continues to `then`; the
-    /// failure block ends the chain's bindings and continues to `els`.
+    /// A let operand of a condition chain at `place`: decides into a
+    /// success block that captures and continues to `then`; the failure
+    /// block ends the chain's bindings and continues to `els`.
     pub(super) fn chain_let(
         &mut self,
         pat: u32,
@@ -591,8 +592,8 @@ impl Builder<'_> {
         self.switch_to(d.fail, node);
         self.chain_exit(depth, node);
         self.jump(els, node);
-        // The bindings begin in the success block, after the tests (PA16
-        // `pattern-loans/cases-003`: the entry holds only the length
+        // The bindings begin in the success block, after the tests
+        // (`pattern-loans/cases-003`: the entry holds only the length
         // test).
         self.switch_to(d.body, node);
         if !declared {
@@ -750,9 +751,9 @@ impl Builder<'_> {
                 first,
                 end,
             } => {
-                // The length test, even of a lone rest (PA16
-                // `pattern-native/whole-rest`), before any element; but
-                // a lone rest captures nothing in a closure (PA24).
+                // The length test, even of a lone rest
+                // (`pattern-native/whole-rest`), before any element;
+                // but a lone rest captures nothing in a closure.
                 if !self.is_pending(place) && !self.uncaptured_root(place) {
                     let test = self.length_test(place, minimum, exact, node);
                     let success = self.block_if_live();
@@ -848,8 +849,9 @@ impl Builder<'_> {
                 succ
             };
             // A wildcard or an untested empty product reads nothing; a
-            // slice pattern still selects the product's element (PA16
-            // `pattern-native/zero-sized`: `[Z, .., Z]` forms the last).
+            // slice pattern still selects the product's element
+            // (`pattern-native/zero-sized`: `[Z, .., Z]` forms the
+            // last).
             let slice = matches!(self.typed.types.kind(input), TyKind::Slice(_));
             let trivial = match sub.kind {
                 _ if d.listed && !slice => false,
@@ -913,7 +915,7 @@ impl Builder<'_> {
     }
 
     /// The test of a raw pointer at `place` against the address a
-    /// constant pattern was made from (PA22), as `==` compares pointers.
+    /// constant pattern was made from, as `==` compares pointers.
     fn address_test(&mut self, input: TyId, address: u64, place: Place, node: NodeId) -> u32 {
         let v = self.value(input, Rvalue::Read(place), node);
         let usize_ty = ty::int_ty(IntTy::Usize);
@@ -1078,7 +1080,7 @@ impl Builder<'_> {
     /// places reaching them and their tests; fixtures `scalars/or-binding`
     /// and `conditions/irrefutable-or-else`). The loans view forms the
     /// referents each alternative matches once the match binds something
-    /// by reference (PA16 `guard-reborrow/shared-argument`).
+    /// by reference (`guard-reborrow/shared-argument`).
     fn or_mode(&self, pat: u32, guarded: bool) -> OrMode {
         let (first, end) = self.live_alts(pat);
         let alts = self.typed.patterns.alts_of(first, end);
@@ -1460,12 +1462,10 @@ impl Builder<'_> {
             PatKind::Bind { .. } => {
                 // In written order (`arm_capture`, fixture
                 // `scalars/nested-at`), the chain of `@` bindings outer
-                // first and then its subpattern's. Otherwise as rustc
-                // binds: the subpattern's places first, then the chain
-                // inner first (fixture `scalars/reject-reject-03`), so an
-                // inner `ref mut` holds its loan when an outer binding
-                // reads the place (`student.tests/pa13/guarded-at-chain.rs`,
-                // `student.tests/pa13/at-chain-steps.rs`).
+                // first and then its subpattern's. Otherwise as rustc binds:
+                // the subpattern's places first, then the chain inner first
+                // (fixture `scalars/reject-reject-03`), so an inner `ref
+                // mut` holds its loan when an outer binding reads the place.
                 let (mut chain, inner) = self.bind_chain(pat);
                 let written = self.arm_capture;
                 if inner != NONE && !written {
@@ -1582,7 +1582,7 @@ impl Builder<'_> {
 
     /// The borrow by-reference binding `bind` of type `local` captures
     /// from `place`. A later or-alternative's borrow has its own capture
-    /// region, constrained to the first alternative's (PA9's
+    /// region, constrained to the first alternative's (type checking's
     /// `region-equal`; the reference compiler's `constrain`).
     fn capture_borrow(&mut self, bind: u32, local: TyId, place: Place) -> u32 {
         let b = self.typed.patterns.pats[bind as usize];

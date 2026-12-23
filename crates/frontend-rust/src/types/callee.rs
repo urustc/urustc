@@ -1,5 +1,5 @@
 //! What a call's `callee` value is: its subject behind references, and the
-//! signature a callable bound, an object or a callable trait gives it (PA24).
+//! signature a callable bound, an object or a callable trait gives it.
 
 use super::TResult;
 use super::body::Body;
@@ -48,8 +48,8 @@ impl Body<'_, '_> {
         let (mut inner, mut derefs) = (callee, 0u8);
         let boxed = self.cx.k.owned_box_def();
         loop {
-            // alloc's `Box` dereferences as a builtin place too (PA33:
-            // `counter()` for `counter: Box<dyn FnMut() -> u32>`).
+            // alloc's `Box` dereferences as a builtin place too
+            // (`counter()` for `counter: Box<dyn FnMut() -> u32>`).
             let referent = match self.view(inner) {
                 View::Reference(_, _, referent) => referent,
                 View::Adt(def, targs)
@@ -100,9 +100,8 @@ impl Body<'_, '_> {
     /// kind have several signatures (`F: Fn(u8) -> u8 + Fn(u16) -> u16`):
     /// rustc's overloaded call opens the trait over fresh inputs, whose
     /// goal the arguments select later (an unsuffixed literal selects
-    /// neither and fails as its fallback's, probes `/tmp/l145/mc`). The
-    /// open signature and the call's callable (kind, dereferences,
-    /// subject).
+    /// neither and fails as its fallback's). The open signature and the
+    /// call's callable (kind, dereferences, subject).
     fn ambiguous_callee(
         &mut self,
         node: NodeId,

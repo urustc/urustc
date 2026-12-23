@@ -1,4 +1,4 @@
-//! Argument-position `impl Trait` (PA21's anonymous generic inputs).
+//! Argument-position `impl Trait` (the anonymous generic inputs).
 //!
 //! Before an expanded crate defines its signatures' generic parameters,
 //! each `impl Bounds` written in a function parameter's type becomes a
@@ -75,7 +75,7 @@ fn impl_types(ast: &Ast, ty: NodeId, out: &mut Vec<NodeId>) {
 }
 
 /// The first `impl` type a trait argument of the `impl` type of `bounds`
-/// nests, which no position allows (rustc's nested `impl Trait`, PA21
+/// nests, which no position allows (rustc's nested `impl Trait`,
 /// `anonymous-equalities/positional`).
 pub(crate) fn nested_impl(ast: &Ast, bounds: crate::syntax::ListId) -> Option<NodeId> {
     let mut found = None;

@@ -1,5 +1,5 @@
 //! A `macro_rules!` definition's `#[diagnostic::on_unmatched_args]`
-//! directive (PA41): the custom error of an invocation no rule matches.
+//! directive: the custom error of an invocation no rule matches.
 
 use super::{MacroKind, Session};
 use crate::names::{NONE, walk};
@@ -10,9 +10,9 @@ impl Session<'_> {
     /// that no rule matches: its definition's
     /// `#[diagnostic::on_unmatched_args]` directive with `{This}` its
     /// name, when the definition's crate requests
-    /// `diagnostic_on_unmatched_args` (PA41
-    /// `diagnostic-directives/macro-custom-mismatch`; without the feature
-    /// the reference ignores it, probe `/tmp/pa41/rc/d1.rs`).
+    /// `diagnostic_on_unmatched_args`
+    /// (`diagnostic-directives/macro-custom-mismatch`; without the
+    /// feature the reference ignores it).
     pub(super) fn unmatched_message(&mut self, mac: u32) -> Option<String> {
         let (k, state) = self.parts();
         let rec = state.macros[mac as usize];

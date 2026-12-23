@@ -1,7 +1,7 @@
 //! The unstable syntax rustc's `rustc_ast_passes::feature_gate` refuses
 //! and no other rule here does: const traits and their bounds, `async`
 //! trait bounds, `final` trait functions, `X..` patterns in slices and
-//! the `Fn` family's arguments without their parentheses (PA45 audit).
+//! the `Fn` family's arguments without their parentheses.
 //!
 //! The reference gates none of them, and the course's `no_core` fixtures
 //! write const traits without the request. So only the hosted

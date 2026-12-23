@@ -1,5 +1,5 @@
-//! Text adapters for `--emit-ast` (PA4), the postorder construction log
-//! of one parsed expression fragment, and `--emit-crate-ast` (PA5), the
+//! Text adapters for `--emit-ast`, the postorder construction log of
+//! one parsed expression fragment, and `--emit-crate-ast`, the
 //! configuration facts and construction log of a crate.
 //!
 //! ```text

@@ -1,16 +1,16 @@
-//! Byte-precise views of constant values (PA27): windows and splices.
+//! Byte-precise views of constant values: windows and splices.
 //!
 //! A value's writes are disjoint ([`Write`]: scalars, relocations and runs
-//! of uninitialized bytes). A union lets a read or a store cover part of
-//! a write: a `u8` field over a stored `u32`, or a wide field over a
-//! narrow one's uninitialized tail. A window keeps the bytes of each
-//! write inside it, and a splice keeps those outside it: a scalar is cut
-//! into its nonzero bytes, a run of uninitialized bytes into the part
-//! inside, and a relocation into a fragment (PA28: a raw transfer of a
-//! pointer's bytes); consecutive fragments of one pointer in order join,
-//! and a whole pointer's are its relocation again. In a sorted value only
-//! the write before a window's first can straddle its start, so a window
-//! or splice costs a binary search plus the writes it covers.
+//! of uninitialized bytes). A union lets a read or a store cover part of a
+//! write: a `u8` field over a stored `u32`, or a wide field over a narrow
+//! one's uninitialized tail. A window keeps the bytes of each write inside
+//! it, and a splice keeps those outside it: a scalar is cut into its
+//! nonzero bytes, a run of uninitialized bytes into the part inside, and a
+//! relocation into a fragment (a raw transfer of a pointer's bytes);
+//! consecutive fragments of one pointer in order join, and a whole
+//! pointer's are its relocation again. In a sorted value only the write
+//! before a window's first can straddle its start, so a window or splice
+//! costs a binary search plus the writes it covers.
 
 use super::data::Write;
 

@@ -1,4 +1,4 @@
-//! The places of a closure body's captured bindings (PA24).
+//! The places of a closure body's captured bindings.
 //!
 //! rustc gives each captured path a borrow, and so a region, of its own:
 //! the body's place of the path is a dereference of it, behind the
@@ -253,8 +253,8 @@ impl Walk<'_, '_> {
         self.part_step(part, step, part.derefs)
     }
 
-    /// What alloc's `Box` value `v` owns (PA33), at the box's own place as
-    /// a field is (`&**self` in its `Deref` lives as long as `*self`);
+    /// What alloc's `Box` value `v` owns, at the box's own place as a
+    /// field is (`&**self` in its `Deref` lives as long as `*self`);
     /// `None` for another type.
     pub(super) fn boxed_value(&mut self, v: Val) -> Option<Val> {
         let TyKind::Adt { def, targs, .. } = self.rx.rt.kind(v.ty) else {

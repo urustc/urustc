@@ -53,7 +53,7 @@ impl Cx<'_> {
                 let seg = NodeId::from_index(ast.list(segments)[0]);
                 match ast.node(seg).kind {
                     Kind::Name => (seg, seg),
-                    // A family's arguments (PA21).
+                    // A family's arguments.
                     Kind::Applied {
                         base, paren: false, ..
                     } if matches!(ast.node(base).kind, Kind::Name) => (base, seg),
@@ -96,7 +96,7 @@ impl Cx<'_> {
             {
                 self.shorthand_named(lower, node, base, name_node)
             }
-            // An aggregate's `<S>::A` (PA20's inherent associated types).
+            // An aggregate's `<S>::A` (the inherent associated types).
             Some(base)
                 if matches!(
                     self.k.defs[base as usize].kind,
@@ -209,9 +209,9 @@ impl Cx<'_> {
             return;
         }
         // Only the members with a result contract, each trait once per
-        // body (PA20 loop 94 probes: `type Out: 'a` is probed, `type Out`
-        // and `type Out: Copy` are not; `type O2: 'a` is probed for a
-        // written `Out`).
+        // body (probes: `type Out: 'a` is probed, `type Out` and `type
+        // Out: Copy` are not; `type O2: 'a` is probed for a written
+        // `Out`).
         let members = match self.annotation_regions.probed.contains_key(&trait_def) {
             true => Vec::new(),
             false => self.contracted_members(trait_def),
@@ -271,7 +271,7 @@ impl Cx<'_> {
         let segment = NodeId::from_index(segments[1]);
         let last = match ast.node(segment).kind {
             Kind::Name => segment,
-            // A family's arguments (PA21).
+            // A family's arguments.
             Kind::Applied {
                 base: name,
                 paren: false,
@@ -281,7 +281,7 @@ impl Cx<'_> {
             _ => return Err(self.error(file, node, UNSUPPORTED)),
         };
         // The types view types the shorthand's `Self` or parameter
-        // segment as its base (PA41 probe `/tmp/pa41/recv/sp.rs`).
+        // segment as its base.
         if self.types_view
             && let Some(term) = self
                 .out
@@ -422,16 +422,14 @@ impl Cx<'_> {
                 let (args, targs) = self.shifted_application(lower, app.args, app.targs);
                 return self.projection_type(lower, node, def, app.def, args, targs);
             };
-            // A definition reaching itself (`type Out = Self::Out`) is
-            // its projection, as `<Self as Tr>::Out` lowers: normalizing
-            // it overflows (`check_assoc_overflow`).
-            // The semantic view lowers it as the reference does, to the
-            // projection its normal form then selects (PA20
-            // `shorthand/impl-method`).
-            // So does the plain types view a signature's, whose normal form
-            // it interns first ([`super::elab::Firsts`], PA43).
-            // A family definition takes its arguments through its
-            // projection too (PA21).
+            // A definition reaching itself (`type Out = Self::Out`) is its
+            // projection, as `<Self as Tr>::Out` lowers: normalizing it
+            // overflows (`check_assoc_overflow`). The semantic view lowers
+            // it as the reference does, to the projection its normal form
+            // then selects (`shorthand/impl-method`). So does the plain
+            // types view a signature's, whose normal form it interns first
+            // ([`super::elab::Firsts`]). A family definition takes its
+            // arguments through its projection too.
             let family = Self::is_family_item(&self.item_of(own).2);
             if (self.semantics
                 || (self.types_view && lower.firsts.is_some())
@@ -460,7 +458,7 @@ impl Cx<'_> {
             let settled = self.body_alias_projection(lower, file, node, (ty, true), None);
             return Ok(settled.unwrap_or(T::canon(ty)));
         }
-        // An inherent impl's (PA20's inherent associated types).
+        // An inherent impl's (the inherent associated types).
         if let Some(t) = self.inherent_self_type(file, node, base, last)? {
             return Ok(t);
         }
@@ -581,7 +579,7 @@ impl Cx<'_> {
             .cloned()
             .unwrap_or_default();
         bounds.extend(self.method_self_bounds_at(param, file, node));
-        // A callable bound's (PA24 `callable-output`): its written output.
+        // A callable bound's (`callable-output`): its written output.
         let is_call = |b: &(u32, u32, u32)| self.k.callable_kind(b.0).is_some();
         let callables: Vec<(u32, u32, u32)> = bounds.iter().copied().filter(is_call).collect();
         if !callables.is_empty()
@@ -678,8 +676,8 @@ impl Cx<'_> {
         let file = lower.file;
         let mut found: Option<(u32, u32, u32, u32)> = None;
         let mut again: Vec<(u32, u32, u32)> = Vec::new();
-        // A body's one quantified candidate (PA21 `higher-ranked-source/
-        // shorthand-local`).
+        // A body's one quantified candidate
+        // (`higher-ranked-source/shorthand-local`).
         let mut quantified_one: Option<(u32, u32, u32, u32)> = None;
         let mut quantified_many = false;
         let at = self.span(file, node);

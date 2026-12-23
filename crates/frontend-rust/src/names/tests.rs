@@ -1,8 +1,8 @@
-//! Name resolution (PA6) through an in-memory source provider: module
-//! path ownership, and the scope, pattern, generic and import rules that
-//! the course fixtures leave uncovered. Each rule was checked against
-//! rustc 1.98 (`-Zunpretty=hir`, which resolves names without type
-//! checking); see notes/pa6.md.
+//! Name resolution through an in-memory source provider: module path
+//! ownership, and the scope, pattern, generic and import rules that the
+//! course fixtures leave uncovered. Each rule was checked against rustc
+//! 1.98 (`-Zunpretty=hir`, which resolves names without type checking);
+//! see
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -326,8 +326,8 @@ fn bodyless_parameters_are_plain_names() {
 
 #[test]
 fn self_values_need_an_impl() {
-    // A trait's `Self` value resolves; PA19's typer rejects it (it has no
-    // concrete constructor).
+    // A trait's `Self` value resolves; trait selection's typer rejects it
+    // (it has no concrete constructor).
     accepts("trait Tr { fn f() { let _ = Self(1); } }");
     assert!(rejects("fn f() { let _ = Self; }").ends_with("unresolved value name"));
     accepts("struct S(u8); impl S { fn f() -> Self { Self(1) } }");

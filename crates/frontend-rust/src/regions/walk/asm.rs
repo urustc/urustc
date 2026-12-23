@@ -1,8 +1,7 @@
-//! Inline assembly blocks (PA32, [`crate::types`]' `asm`): each operand's
-//! input is a value, each output a place the block writes, in source
-//! order. A deferred binding an output initializes takes the output's
-//! type with fresh regions, as a destructuring leaf takes its
-//! component's.
+//! Inline assembly blocks ([`crate::types`]' `asm`): each operand's input
+//! is a value, each output a place the block writes, in source order. A
+//! deferred binding an output initializes takes the output's type with
+//! fresh regions, as a destructuring leaf takes its component's.
 
 use super::{Place, UNIT, Val, Walk};
 use crate::syntax::{Kind, NodeId};

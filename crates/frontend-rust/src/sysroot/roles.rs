@@ -1,11 +1,11 @@
-//! Source language and diagnostic items (PA31): each `#[lang = "..."]`
-//! and `#[rustc_diagnostic_item = "..."]` attribute of a `no_core`
-//! crate is validated once, on every enabled attribute owner, and its
+//! Source language and diagnostic items: each `#[lang = "..."]` and
+//! `#[rustc_diagnostic_item = "..."]` attribute of a `no_core` crate is
+//! validated once, on every enabled attribute owner, and its
 //! declarations bound before typing.
 //!
 //! The language items are rustc 1.98.0's `language_item_table!`
 //! (`rustc_hir::lang_items`): each name's declaration target and generic
-//! requirement. In order (PA41: [`bind`]):
+//! requirement. In order ([`bind`]):
 //!
 //! - every `lang` attribute, in source order, needs a string literal
 //!   naming an item in the table (not rustc's experimental
@@ -283,7 +283,7 @@ pub const LANG_ITEMS: &[(&str, Target, Generics)] = &[
 ];
 
 /// The trait items whose other-kind declaration the reference reports
-/// as an operator or cloning marker (evidence: loop 170 lang probes).
+/// as an operator or cloning marker (evidence: lang probes).
 const OPERATOR_MARKERS: &[&str] = &[
     "structural_peq",
     "trivial_clone",
@@ -341,8 +341,8 @@ impl Roles {
     }
 }
 
-/// One attribute owner's role attributes (PA41): each `lang` attribute
-/// in source order, with its offset, and each diagnostic item name.
+/// One attribute owner's role attributes: each `lang` attribute in
+/// source order, with its offset, and each diagnostic item name.
 struct Claims {
     file: u32,
     /// The attributed node, under every attribute layer.
@@ -425,8 +425,8 @@ const IDENTITY: &str = "source trait identity does not match its actual declarat
 /// then each declaring owner's first claim must be new and its only
 /// one; then an owner the roles do not index claims nothing; then each
 /// declaration's target and arity bind, in definition order; and an
-/// impl block or `macro_rules!` item claims no trait (PA41 probes of
-/// the reference compiler).
+/// impl block or `macro_rules!` item claims no trait (probes of the
+/// reference compiler).
 pub fn bind(linter: &mut Linter<'_>) -> LResult<()> {
     let k = linter.k;
     if !k.no_core {
@@ -664,7 +664,7 @@ fn claim(linter: &Linter<'_>, src: &str, attrs: &[crate::cfg::AttrEffect], claim
             continue;
         }
         // A word, a group or a single non-string literal is not a
-        // language item name (PA41 probes).
+        // language item name (probes).
         let value = if after == first + 1 && non_string_literal(forest.node(first).kind) {
             Lang::Form
         } else {
@@ -677,9 +677,9 @@ fn claim(linter: &Linter<'_>, src: &str, attrs: &[crate::cfg::AttrEffect], claim
 const LANG_FEATURE: &str = "lang requires its explicit source feature";
 const LANG_FORM: &str = "lang requires a string literal";
 
-/// A language item needs its crate's `lang_items` request (PA41): the
-/// first owner claiming one in a crate without it is an error at its
-/// item, weak foreign declarations included.
+/// A language item needs its crate's `lang_items` request: the first
+/// owner claiming one in a crate without it is an error at its item,
+/// weak foreign declarations included.
 fn gate(linter: &Linter<'_>, owners: &[Claims]) -> LResult<()> {
     let k = linter.k;
     let mut gated: crate::names::FxMap<u32, bool> = crate::names::FxMap::default();
@@ -735,7 +735,7 @@ fn item_at(linter: &Linter<'_>, def: u32) -> u32 {
 
 /// Whether attributed node `node` may declare a language item: an
 /// attribute named `lang` or `cfg_attr` (a cheap test before its
-/// effective attributes are read, PA32).
+/// effective attributes are read).
 pub fn mentions_lang(ast: &crate::syntax::Ast, src: &str, node: NodeId) -> bool {
     let Kind::Attributed { first, end, .. } = ast.node(node).kind else {
         return false;
@@ -768,8 +768,8 @@ pub fn lang_value(
 }
 
 /// A `lang` attribute's value tokens `first..after`: a string, or
-/// `stringify!(NAME)` (core's `panic_const!` items, PA40:
-/// `#[lang = stringify!($lang)]`).
+/// `stringify!(NAME)` (core's `panic_const!` items: `#[lang =
+/// stringify!($lang)]`).
 fn lang_string(forest: &crate::tree::Forest, src: &str, first: u32, after: u32) -> Option<String> {
     use crate::lexer::{Punct, TokenKind};
     use crate::tree::NodeKind;

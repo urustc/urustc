@@ -1,13 +1,12 @@
-//! `const_eval_select` (PA32): a source core's
-//! `const_eval_select(args, called_in_const, called_at_rt)` calls its
-//! runtime function with the argument tuple's fields at runtime, as the
-//! reference does (probe `batch182/intrinsics`): the tuple is built as
-//! any aggregate, then each field is read from its slot and passed. The
-//! constant machine calls the compile-time function with the fields of
-//! the tuple's value instead (`batch182/evalselect`). The monomorphizer
-//! demands the runtime function's instance at the call, and the
-//! compile-time function's after every other walk ([`crate::mono`]), so
-//! only the machine's calls reach it.
+//! `const_eval_select`: a source core's `const_eval_select(args,
+//! called_in_const, called_at_rt)` calls its runtime function with the
+//! argument tuple's fields at runtime, as the reference does: the tuple
+//! is built as any aggregate, then each field is read from its slot and
+//! passed. The constant machine calls the compile-time function with
+//! the fields of the tuple's value instead. The monomorphizer demands
+//! the runtime function's instance at the call, and the compile-time
+//! function's after every other walk ([`crate::mono`]), so only the
+//! machine's calls reach it.
 
 use std::rc::Rc;
 
@@ -22,7 +21,7 @@ use crate::types::ty::{self, TyId, TyKind};
 /// Whether `def` is the declared intrinsic `const_eval_select`, bodiless
 /// or written with a fallback body that no call runs (rustc's
 /// `remap_mir_for_const_eval_select` rewrites every call of the
-/// intrinsic; PA31 `const-eval-select-ctfe`).
+/// intrinsic; `const-eval-select-ctfe`).
 pub fn is_eval_select(k: &Crate, typed: &crate::types::Typed, def: u32) -> bool {
     k.name(k.defs[def as usize].name) == "const_eval_select" && super::intrinsic_decl(k, typed, def)
 }

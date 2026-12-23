@@ -1,11 +1,10 @@
-//! `#[rustc_reservation_impl = "message"]` (PA32 core's `impl<T>
-//! From<!> for T`): a trait impl coherence lets overlap any other and
-//! selection never picks, whose members are still checked
-//! ([`crate::types`]).
+//! `#[rustc_reservation_impl = "message"]` (core's `impl<T> From<!> for
+//! T`): a trait impl coherence lets overlap any other and selection
+//! never picks, whose members are still checked ([`crate::types`]).
 //!
 //! The reference validates the attribute before the feature requests,
 //! without a position: one on a trait impl, its input a string literal
-//! (probes `loop177/typing2` `rv_*`).
+//! (`rv_*`).
 
 use crate::attr::{AttrInput, AttrKind};
 use crate::lints::{LResult, LintError, Linter};

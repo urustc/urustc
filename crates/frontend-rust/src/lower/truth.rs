@@ -1,13 +1,13 @@
 //! Truth values in memory shared with other data.
 //!
 //! In a whole graph ([`super::compact`]) a `bool` in an object or behind a
-//! pointer is loaded and stored as the byte it is, and converted where it
-//! is read: another variant, or another field of a union, may keep a byte of
+//! pointer is loaded and stored as the byte it is, and converted where it is
+//! read: another variant, or another field of a union, may keep a byte of
 //! any value there, and what copies that must not see a truth value
-//! (`pa32/README.md`, `hosted-shared-payload`; an `i1` access of the byte
-//! tells the optimizer that one bit is all it holds). A slot of a `bool`
-//! alone is an `i1`. The course's own units load and store an `i1` in
-//! every place, as their references do.
+//! (`hosted-shared-payload`; an `i1` access of the byte tells the optimizer
+//! that one bit is all it holds). A slot of a `bool` alone is an `i1`. The
+//! course's own units load and store an `i1` in every place, as their
+//! references do.
 
 use super::Lower;
 use crate::lowir::{ConvOp, Inst, Operand, Ty};

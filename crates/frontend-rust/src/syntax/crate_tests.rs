@@ -1,4 +1,4 @@
-//! Crate parsing and configuration (PA5).
+//! Crate parsing and configuration.
 
 use std::mem::size_of;
 
@@ -38,8 +38,8 @@ fn emit(src: &str) -> String {
 
 #[test]
 fn crate_payloads_are_compact() {
-    // Ordinary nodes keep their PA4 size; item headers and the uncommon
-    // payloads live in their own arrays.
+    // Ordinary nodes keep their the expression parser size; item
+    // headers and the uncommon payloads live in their own arrays.
     assert_eq!(size_of::<Node>(), 24);
     assert_eq!(size_of::<Item>(), 40);
     assert_eq!(size_of::<GenericParam>(), 24);

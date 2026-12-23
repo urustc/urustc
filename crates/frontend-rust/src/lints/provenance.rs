@@ -1,5 +1,5 @@
 //! `implicit_provenance_casts` and `ptr_to_integer_transmute_in_consts`
-//! (PA32's diagnostics used by core), after rustc_lint's
+//! (the diagnostics used by core), after rustc_lint's
 //! `ImplicitProvenanceCasts` and `CheckTransmutes`:
 //!
 //! - an `as` cast whose checked operand is a raw pointer and whose result
@@ -17,14 +17,14 @@
 //!
 //! Each reports at its expression, at the levels there, so an `expect`
 //! over an actual cast or transmute holds. They run in
-//! [`super::staticrefs`]'s body pass, ordered as the reference orders them
-//! (probes `student.tests/pa32/audit/provenance`): per closure unit,
-//! after the body's unsafety, its transmutes in source order, then its
-//! casts inner first (rustc's expression postorder), then its `static
-//! mut` references and unreachable arms. Under `--cap-lints=allow` none
-//! is looked for; casts only when an attribute names the lint, since
-//! nothing else raises it from `allow`. Finding them is one scan of the
-//! typed facts; only the files holding one walk their bodies.
+//! [`super::staticrefs`]'s body pass, ordered as the reference orders
+//! them: per closure unit, after the body's unsafety, its transmutes in
+//! source order, then its casts inner first (rustc's expression
+//! postorder), then its `static mut` references and unreachable arms.
+//! Under `--cap-lints=allow` none is looked for; casts only when an
+//! attribute names the lint, since nothing else raises it from `allow`.
+//! Finding them is one scan of the typed facts; only the files holding one
+//! walk their bodies.
 
 use super::{Linter, expect::names_word};
 use crate::lower::declared_intrinsic;

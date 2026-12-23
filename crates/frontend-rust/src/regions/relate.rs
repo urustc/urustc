@@ -58,8 +58,8 @@ pub use crate::types::variance::Variance;
 
 impl Rx<'_> {
     /// A use of an opaque type the body defines met by another type (its
-    /// hidden type): its lifetime arguments equal the body's own (PA21
-    /// `recursive-results`: `f(n - 1, &y)` in `f`'s body requires the
+    /// hidden type): its lifetime arguments equal the body's own
+    /// (`recursive-results`: `f(n - 1, &y)` in `f`'s body requires the
     /// loan of `y` to be `'a`, rustc's opaque arguments mapped to
     /// universal regions).
     fn defining_use(&mut self, a: RTy, b: RTy, source: u32) {
@@ -122,7 +122,7 @@ impl Rx<'_> {
             }
             // A raw pointer target's pointee: invariant under `*mut`,
             // under `*const` as the coercion's own variance (a reference
-            // or `*mut` source coerces to it: PA22 `embedded-region`).
+            // or `*mut` source coerces to it: `embedded-region`).
             (
                 TyKind::Pointer { pointee: x, .. } | TyKind::Reference { referent: x, .. },
                 TyKind::Pointer {
@@ -176,9 +176,9 @@ impl Rx<'_> {
                     }
                 }
                 // Type arguments relate by their parameters' variances
-                // (PA22 `projected-shared-invariance`: `T` of `struct S<T:
-                // A> { tail: T::Out }` is invariant), covariantly when
-                // none is recorded.
+                // (`projected-shared-invariance`: `T` of `struct S<T: A> {
+                // tail: T::Out }` is invariant), covariantly when none is
+                // recorded.
                 let pairs: Vec<(RTy, RTy)> = self
                     .rt
                     .list(tx)
@@ -193,8 +193,8 @@ impl Rx<'_> {
                     self.relate(x, y, v.xform(param), source);
                 }
             }
-            // A projection's arguments are invariant (PA20; rustc relates
-            // alias arguments invariantly).
+            // A projection's arguments are invariant (rustc relates alias
+            // arguments invariantly).
             (
                 TyKind::Projection {
                     def,
@@ -237,10 +237,9 @@ impl Rx<'_> {
                 }
                 self.g.equates_from(from);
             }
-            // So are an opaque application's captures (PA21; rustc relates
-            // alias arguments invariantly): a value of `f(&local)`'s
-            // opaque type keeps the loan its lifetime captures
-            // (thirteenth audit `review128/r04*`).
+            // So are an opaque application's captures (rustc relates alias
+            // arguments invariantly): a value of `f(&local)`'s opaque type
+            // keeps the loan its lifetime captures.
             (
                 TyKind::Opaque {
                     id,
@@ -280,9 +279,9 @@ impl Rx<'_> {
                 }
             }
             // A closure's environment regions and enclosing arguments are
-            // invariant (PA24; rustc's `relate_args_invariantly`). A type
-            // PA9 named without its environment's regions relates only
-            // the arguments.
+            // invariant (rustc's `relate_args_invariantly`). A type type
+            // checking named without its environment's regions relates
+            // only the arguments.
             (
                 TyKind::Closure {
                     id,
@@ -321,9 +320,10 @@ impl Rx<'_> {
                     self.relate(x, y, Variance::Inv, source);
                 }
             }
-            // Objects (PA23): the object region and the quantified
-            // lifetimes are covariant, the principal's arguments invariant ([`Rx::relate_principals`]:
-            // an upcast's through the source's supertrait closure).
+            // Objects: the object region and the quantified lifetimes are
+            // covariant, the principal's arguments invariant
+            // ([`Rx::relate_principals`]: an upcast's through the source's
+            // supertrait closure).
             (TyKind::Dynamic { region: r1, .. }, TyKind::Dynamic { region: r2, .. }) => {
                 self.regions(r1, r2, v, source);
                 self.relate_principals(a, b, v, source);
@@ -502,9 +502,9 @@ impl Rx<'_> {
     }
 
     /// The function-pointer view of function item `def` with its early
-    /// arguments and its type arguments `targs` (PA18: a use's argument
-    /// regions are free, so `id::<&u8>` is no higher-ranked pointer): the
-    /// late parameters stay bound.
+    /// arguments and its type arguments `targs` (a use's argument regions
+    /// are free, so `id::<&u8>` is no higher-ranked pointer): the late
+    /// parameters stay bound.
     pub fn fn_view(&mut self, def: u32, args: &[Rg], targs: List) -> RTy {
         let item = self.item(def);
         let early = self.decls.early(item);
@@ -641,14 +641,14 @@ impl Rx<'_> {
             // A projection with bounds outlives a region one of them does,
             // or that all its components do ([`Self::known_bound`]);
             // without any, one that every component of its application
-            // does (rustc's `projection_must_outlive` fallback).
-            // So does an opaque type with lifetime bounds (PA21
-            // `guarantees/accepted/lowir/static-scalar`).
+            // does (rustc's `projection_must_outlive` fallback). So does
+            // an opaque type with lifetime bounds
+            // (`guarantees/accepted/lowir/static-scalar`).
             TyKind::Projection { .. } | TyKind::Opaque { .. }
                 if !self.assuming && self.known_bound(ty, bound, (out, params), tests) => {}
-            // A closure outlives a region its environment does (PA24,
-            // rustc's components of `tupled_upvars_ty`): its fields'
-            // regions and the enclosing arguments its fields name.
+            // A closure outlives a region its environment does (rustc's
+            // components of `tupled_upvars_ty`): its fields' regions
+            // and the enclosing arguments its fields name.
             TyKind::Closure { id, args, targs } => {
                 for &raw in self.rt.list(args) {
                     region(Region::from_raw(raw), seen, out);
@@ -662,7 +662,7 @@ impl Rx<'_> {
                     }
                 }
             }
-            // An opaque type outlives a region its captures all do (PA21).
+            // An opaque type outlives a region its captures all do.
             TyKind::Adt { args, targs, .. }
             | TyKind::Projection { args, targs, .. }
             | TyKind::Opaque { args, targs, .. } => {
@@ -914,9 +914,9 @@ impl Rx<'_> {
 }
 
 /// Per enclosing type argument of closure `id`, whether its environment's
-/// fields name it (PA24): only those are the closure's components.
-/// A projection the fields name without regions is a component of its
-/// own, given to `captured`.
+/// fields name it: only those are the closure's components. A projection
+/// the fields name without regions is a component of its own, given to
+/// `captured`.
 fn closure_params(
     typed: &crate::types::Typed,
     id: u32,

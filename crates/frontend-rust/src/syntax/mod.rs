@@ -1,7 +1,7 @@
-//! Typed syntax: expression fragments (PA4) and crates (PA5).
+//! Typed syntax: expression fragments and crates.
 //!
 //! [`parse_expression`] parses one expression fragment and [`parse_crate`]
-//! a whole crate from a bounded PA1 token cursor into an [`Ast`]: one
+//! a whole crate from a bounded the lexer token cursor into an [`Ast`]: one
 //! append-only arena of compact [`Node`]s in postorder construction order.
 //! A node refers to its children by [`NodeId`]; child sequences live in one
 //! shared list arena ([`ListId`]), so no node owns another and building a
@@ -11,12 +11,13 @@
 //! live in their own dense arrays, so uncommon syntax does not inflate the
 //! ordinary nodes.
 //!
-//! In a fragment, literals are decoded by PA2 when the grammar demands
-//! them. In a crate they stay deferred tokens until configuration decides
-//! which syntax is active (see [`config`]). Decoded text that differs from
-//! the source is kept in one byte arena. Macro invocations capture their
-//! delimited input as a PA3 forest; attributes are captured into one
-//! shared attribute forest. Ordinary source never builds a forest.
+//! In a fragment, literals are decoded by literal decoding when the
+//! grammar demands them. In a crate they stay deferred tokens until
+//! configuration decides which syntax is active (see [`config`]). Decoded
+//! text that differs from the source is kept in one byte arena. Macro
+//! invocations capture their delimited input as a token trees forest;
+//! attributes are captured into one shared attribute forest. Ordinary
+//! source never builds a forest.
 
 mod attrs;
 mod builtin;
@@ -182,9 +183,9 @@ pub mod asm_option {
     /// (`may_unwind`).
     pub const FLAG_UNSUPPORTED: u16 = 1 << 14;
     /// `flag` marks a `clobber_abi(..)` word naming an ABI an earlier
-    /// one named (PA42: the reference's static "duplicate assembly
-    /// clobber ABI", after the operands' checks); an option flag takes
-    /// `flag` over it.
+    /// one named (the reference's static "duplicate assembly clobber
+    /// ABI", after the operands' checks); an option flag takes `flag`
+    /// over it.
     pub const FLAG_CLOBBER: u16 = 1 << 13;
     /// The option flag bits.
     pub const FLAGS: u16 = FLAG_DUPLICATE | FLAG_UNSUPPORTED;
@@ -194,11 +195,11 @@ pub mod asm_option {
     pub const CLOBBER_SYSV: u16 = 1 << 9;
     pub const CLOBBER_WIN64: u16 = 1 << 10;
     pub const CLOBBERS: u16 = CLOBBER_SYSV | CLOBBER_WIN64;
-    /// A `global_asm!` block (PA42): a module's anonymous constant's
+    /// A `global_asm!` block: a module's anonymous constant's
     /// initializer, of `const` and `sym` operands only.
     pub const GLOBAL: u16 = 1 << 11;
-    /// A `naked_asm!` block (PA42): a naked function's whole body, of
-    /// `const` and `sym` operands only, that does not return.
+    /// A `naked_asm!` block: a naked function's whole body, of `const`
+    /// and `sym` operands only, that does not return.
     pub const NAKED: u16 = 1 << 12;
     /// The option words `global_asm!` and `naked_asm!` permit.
     pub const MODULE_OPTIONS: u16 = ATT_SYNTAX | RAW;
@@ -343,7 +344,7 @@ pub enum Kind {
         body: NodeId,
     },
     Return(Option<NodeId>),
-    /// `yield [value]` (PA43).
+    /// `yield [value]`.
     Yield(Option<NodeId>),
     Break {
         label: OptSpan,
@@ -362,7 +363,7 @@ pub enum Kind {
     Closure {
         is_move: bool,
         is_async: bool,
-        /// A `static` (immovable) coroutine closure (PA43).
+        /// A `static` (immovable) coroutine closure.
         is_static: bool,
         params: ListId,
         ret: Option<NodeId>,
@@ -401,7 +402,7 @@ pub enum Kind {
         flavor: TyFlavor,
         children: ListId,
     },
-    // ----- crates (PA5) -----
+    // ----- crates -----
     /// The crate root and its items.
     Crate(ListId),
     Item(ItemId),
@@ -441,7 +442,7 @@ pub enum Kind {
     Bound {
         maybe: bool,
         has_binder: bool,
-        /// Its constness (PA31 `const_trait_impl`): [`BOUND_PLAIN`],
+        /// Its constness (`const_trait_impl`): [`BOUND_PLAIN`],
         /// [`BOUND_MAYBE_CONST`] (`[const]` or `~const`) or
         /// [`BOUND_CONST`] (`const`).
         constness: u8,
@@ -499,7 +500,7 @@ pub enum Kind {
     },
     /// A C-variadic parameter `...`.
     Variadic,
-    // ----- expansion (PA8) -----
+    // ----- expansion -----
     /// The output of a macro invocation in item or statement position:
     /// its items or statements and, for statements, an optional final
     /// expression. Also the argument list of an eager builtin.
@@ -627,7 +628,7 @@ pub enum BlockFlavor {
     Const,
     Async,
     AsyncMove,
-    /// `gen { .. }` and `gen move { .. }` (PA43).
+    /// `gen { .. }` and `gen move { .. }`.
     Gen,
     GenMove,
 }
@@ -689,11 +690,11 @@ pub enum TyFlavor {
     RefMut,
     PointerConst,
     PointerMut,
-    /// A pattern type `BASE is !null` (PA31, `pattern_type!`): one
-    /// child, the base.
+    /// A pattern type `BASE is !null` (`pattern_type!`): one child, the
+    /// base.
     NotNull,
-    /// A pattern type `BASE is RANGES` (PA32): two children, the base and
-    /// its pattern, a `PatternRange` or an `Or` of two.
+    /// A pattern type `BASE is RANGES`: two children, the base and its
+    /// pattern, a `PatternRange` or an `Or` of two.
     PatRange,
 }
 
@@ -728,7 +729,7 @@ pub struct LetStmt {
     pub ty: Option<NodeId>,
     pub init: Option<NodeId>,
     pub els: Option<NodeId>,
-    /// A `super let` (`super_let`, PA16): the name is lexical, but its
+    /// A `super let` (`super_let`): the name is lexical, but its
     /// storage follows the enclosing expression's temporary scope.
     pub super_let: bool,
 }
@@ -808,19 +809,19 @@ pub enum ItemKind {
         fields: ListId,
     },
     Trait {
-        /// `const trait` (PA31 `const_trait_impl`).
+        /// `const trait` (`const_trait_impl`).
         is_const: bool,
         is_unsafe: bool,
-        /// `auto trait` (PA20 custom auto traits).
+        /// `auto trait` (custom auto traits).
         is_auto: bool,
-        /// `trait NAME = BOUNDS;` (unstable trait aliases, PA21): no
-        /// items, its bounds are what a use of it names.
+        /// `trait NAME = BOUNDS;` (unstable trait aliases): no items,
+        /// its bounds are what a use of it names.
         is_alias: bool,
         bounds: ListId,
         items: ListId,
     },
     Impl {
-        /// `const impl` or `impl const` (PA31 `const_trait_impl`).
+        /// `const impl` or `impl const` (`const_trait_impl`).
         is_const: bool,
         is_unsafe: bool,
         negative: bool,
@@ -856,8 +857,9 @@ pub enum ItemKind {
         items: ListId,
     },
     MacroRules(CaptureId),
-    /// `macro NAME(MATCHER) { BODY }` or `macro NAME { RULES }` (PA31
-    /// `decl_macro`): the single rule's matcher, and the body or rules.
+    /// `macro NAME(MATCHER) { BODY }` or `macro NAME { RULES }`
+    /// (`decl_macro`): the single rule's matcher, and the body or
+    /// rules.
     MacroDef {
         params: Option<CaptureId>,
         body: CaptureId,
@@ -1003,7 +1005,7 @@ pub struct Text {
     in_source: bool,
 }
 
-/// A decoded literal value (PA2), owned by the AST.
+/// A decoded literal value, owned by the AST.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LitValue {
     Int(IntLit),
@@ -1063,25 +1065,25 @@ pub struct Ast {
     /// Macro invocations in type or pattern position, in ascending node
     /// order; every other invocation is an item, statement or expression.
     macro_pos: Vec<(u32, MacroPos)>,
-    /// Inclusive range patterns written with the obsolete `...` (PA41),
-    /// in ascending node order.
+    /// Inclusive range patterns written with the obsolete `...`, in
+    /// ascending node order.
     pub(crate) ellipsis_ranges: Vec<u32>,
-    /// Tuple and record patterns of a type-qualified path (PA13), in
-    /// ascending node order: each needs a feature.
+    /// Tuple and record patterns of a type-qualified path, in ascending
+    /// node order: each needs a feature.
     pub(crate) qualified_patterns: Vec<u32>,
     /// Items whose owner refuses their definition or its absence, in
-    /// ascending node order: errors where configuration keeps them (PA5).
+    /// ascending node order: errors where configuration keeps them.
     pub(crate) unfit: Vec<Unfit>,
-    /// Edition 2015's anonymous trait parameters (PA41), in ascending
-    /// node order.
+    /// Edition 2015's anonymous trait parameters, in ascending node
+    /// order.
     pub(crate) anonymous_params: Vec<u32>,
-    /// Trait object types written without `dyn` as bounds (PA41: `A +
-    /// B`, `for<'a> F`), in ascending node order; a bare trait path is
-    /// known only once it resolves ([`crate::names::Crate::bare_objects`]).
+    /// Trait object types written without `dyn` as bounds (`A + B`,
+    /// `for<'a> F`), in ascending node order; a bare trait path is known
+    /// only once it resolves ([`crate::names::Crate::bare_objects`]).
     pub(crate) bare_objects: Vec<u32>,
-    /// Argument-position `impl Trait` (PA21): `(impl node, synthetic
-    /// generic node)` pairs, sorted by the impl node, and the same pairs
-    /// as `(generic, impl)` sorted by the generic node
+    /// Argument-position `impl Trait`: `(impl node, synthetic generic
+    /// node)` pairs, sorted by the impl node, and the same pairs as
+    /// `(generic, impl)` sorted by the generic node
     /// ([`Ast::add_impl_params`]).
     impl_params: Vec<(u32, u32)>,
     impl_generics: Vec<(u32, u32)>,
@@ -1093,8 +1095,8 @@ pub struct Ast {
     root: Option<NodeId>,
 }
 
-/// An item that breaks its owner's definition rule (PA5): a missing body
-/// or value, a definition in an external block, or an external type with
+/// An item that breaks its owner's definition rule: a missing body or
+/// value, a definition in an external block, or an external type with
 /// generics, bounds or a where clause.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Unfit {
@@ -1105,8 +1107,8 @@ pub(crate) struct Unfit {
     pub offset: u32,
     pub kind: error::ErrorKind,
     /// Whether it is judged once the crate is expanded, if it is still
-    /// there: an `item` fragment brought it (PA8), or an attribute macro
-    /// may replace it (PA39).
+    /// there: an `item` fragment brought it, or an attribute macro may
+    /// replace it.
     pub late: bool,
 }
 
@@ -1404,22 +1406,22 @@ impl Ast {
     }
 
     /// Whether inclusive range pattern `node` was written with the
-    /// obsolete `...` (PA41).
+    /// obsolete `...`.
     pub fn is_ellipsis_range(&self, node: NodeId) -> bool {
         self.ellipsis_ranges.binary_search(&node.index()).is_ok()
     }
 
-    /// Whether parameter `node` is an anonymous trait parameter (PA41).
+    /// Whether parameter `node` is an anonymous trait parameter.
     pub fn is_anonymous_param(&self, node: NodeId) -> bool {
         self.anonymous_params.binary_search(&node.index()).is_ok()
     }
 
-    /// Whether trait type `node` was written without `dyn` (PA41).
+    /// Whether trait type `node` was written without `dyn`.
     pub fn is_bare_object(&self, node: NodeId) -> bool {
         self.bare_objects.binary_search(&node.index()).is_ok()
     }
 
-    /// Whether the tree has an anonymous trait parameter (PA41).
+    /// Whether the tree has an anonymous trait parameter.
     pub fn has_anonymous_params(&self) -> bool {
         !self.anonymous_params.is_empty()
     }
@@ -1471,16 +1473,16 @@ impl Ast {
         &self.nodes[id.index() as usize]
     }
 
-    /// Overwrites node `id` (PA8: an expanded invocation's slot takes its
+    /// Overwrites node `id` (an expanded invocation's slot takes its
     /// output's root).
     pub fn set_node(&mut self, id: NodeId, node: Node) {
         self.nodes[id.index() as usize] = node;
     }
 
     /// Appends a synthetic type parameter for each argument-position
-    /// `impl Trait` node of `nodes` to function item `item` (PA21): a
-    /// generic node spanning the `impl` type whose bounds are its bounds,
-    /// added after the item's own parameters in `nodes` order. The item's
+    /// `impl Trait` node of `nodes` to function item `item`: a generic
+    /// node spanning the `impl` type whose bounds are its bounds, added
+    /// after the item's own parameters in `nodes` order. The item's
     /// parameter list is rebuilt once; [`Self::finish_impl_params`] sorts
     /// the pairs once every item has its parameters.
     pub fn add_impl_params(&mut self, item: ItemId, nodes: &[NodeId]) {
@@ -1631,7 +1633,7 @@ impl Ast {
             .any(|lit| matches!(lit, LitValue::Float { ty: Some(t), .. } if widths.contains(t)))
     }
 
-    /// Whether the file has a C string literal (PA31's source `CStr`).
+    /// Whether the file has a C string literal (the source `CStr`).
     pub fn has_c_strings(&self) -> bool {
         self.literals
             .iter()
@@ -1659,13 +1661,13 @@ impl Ast {
             .any(|n| matches!(n.kind, Kind::Closure { .. }))
     }
 
-    /// Whether some expression is an `async` closure (PA44).
+    /// Whether some expression is an `async` closure.
     pub fn has_async_closures(&self) -> bool {
         (self.nodes.iter()).any(|n| matches!(n.kind, Kind::Closure { is_async: true, .. }))
     }
 
     /// Whether the file writes an `async` function or closure, or an
-    /// `async` or `gen` block (PA43).
+    /// `async` or `gen` block.
     pub fn has_generated_blocks(&self) -> bool {
         self.has_async_closures()
             || (self.nodes.iter())
@@ -1756,7 +1758,7 @@ impl Ast {
     /// The bounds of half-open range expression `node` when both are
     /// integer literals as written (`1..3`, `0usize..4`; not grouped or
     /// computed): an array index within the length is a constant
-    /// subslice (PA26 `sequence-equality/rest-metadata`).
+    /// subslice (`sequence-equality/rest-metadata`).
     fn literal_range(&self, node: NodeId) -> Option<(u128, u128)> {
         let Kind::Range {
             inclusive: false,
@@ -1787,7 +1789,7 @@ impl Ast {
         }
     }
 
-    /// The PA2 view of a stored literal.
+    /// The literal decoding view of a stored literal.
     pub fn literal_value<'a>(&'a self, src: &'a str, id: LitId) -> Literal<'a> {
         let utf8 =
             |text| std::str::from_utf8(self.text(src, text)).expect("decoded string text is UTF-8");
@@ -1832,7 +1834,7 @@ impl Ast {
     }
 
     /// Keeps call `call`'s operands `keep`, a subsequence of them in
-    /// order (PA29: a legacy const call's const operands leave it).
+    /// order (a legacy const call's const operands leave it).
     pub fn keep_call_args(&mut self, call: NodeId, keep: &[u32]) {
         let Kind::Call { args, .. } = self.nodes[call.index() as usize].kind else {
             unreachable!("a call");
@@ -1904,8 +1906,8 @@ impl Ast {
         UseTreeId(self.use_trees.len() as u32 - 1)
     }
 
-    /// Decodes a literal token through PA2 and adds its value to the
-    /// literal table.
+    /// Decodes a literal token through literal decoding and adds its
+    /// value to the literal table.
     #[inline]
     fn decode_literal(
         &mut self,
@@ -1967,7 +1969,7 @@ pub fn parse_crate(src: &str) -> Result<Ast, ParseError> {
     parse_crate_in(src, crate::edition::Edition::default())
 }
 
-/// [`parse_crate`] by the keyword and prefix rules of `edition` (PA34).
+/// [`parse_crate`] by the keyword and prefix rules of `edition`.
 pub fn parse_crate_in(src: &str, edition: crate::edition::Edition) -> Result<Ast, ParseError> {
     parse_crate_with_docs(src, edition, false)
 }

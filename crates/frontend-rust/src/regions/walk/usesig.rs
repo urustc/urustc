@@ -1,9 +1,9 @@
-//! Call signatures normalized at the use (PA20): a callee whose
-//! signature names projections is called through the signature PA9
+//! Call signatures normalized at the use: a callee whose signature
+//! names projections is called through the signature type checking
 //! normalized under the call's arguments with their regions kept
-//! ([`crate::types::UseSig`]), so `<u8 as A<'a>>::Out` reaches PA15 as
-//! `&'a u8` (rustc normalizes the instantiated `fn_sig`; PA20
-//! `selection/overrides/lowir/lifetime-escape`).
+//! ([`crate::types::UseSig`]), so `<u8 as A<'a>>::Out` reaches the
+//! region check as `&'a u8` (rustc normalizes the instantiated
+//! `fn_sig`; `selection/overrides/lowir/lifetime-escape`).
 
 use super::Walk;
 use crate::names::node_key;
@@ -14,10 +14,10 @@ use crate::types::ty::{self, Region};
 
 impl Walk<'_, '_> {
     /// The normalized signature of the call use at `node` whose item
-    /// regions are `full` and whose type arguments (PA15's, fresh regions
-    /// in fold order) are `targs`, opened: its slots the use's regions,
-    /// the caller's lifetimes themselves. `None` without one, or when
-    /// the arguments' regions do not match its slots.
+    /// regions are `full` and whose type arguments (the region check's,
+    /// fresh regions in fold order) are `targs`, opened: its slots the
+    /// use's regions, the caller's lifetimes themselves. `None` without
+    /// one, or when the arguments' regions do not match its slots.
     pub(super) fn use_sig(&mut self, node: NodeId, full: &[Rg], targs: ty::List) -> Option<RTy> {
         let typed = self.rx.typed;
         let u = *typed
@@ -48,9 +48,9 @@ impl Walk<'_, '_> {
         at.zip(sigs.into_iter().flatten()).collect()
     }
 
-    /// Types `named` PA9 normalized at the use at `node`, opened as
-    /// [`Walk::use_sig`]'s are; `count` is how many slots it gave the type
-    /// arguments `targs`.
+    /// Types `named` type checking normalized at the use at `node`, opened
+    /// as [`Walk::use_sig`]'s are; `count` is how many slots it gave the
+    /// type arguments `targs`.
     fn use_types(
         &mut self,
         node: NodeId,
@@ -75,9 +75,9 @@ impl Walk<'_, '_> {
             _ => None,
         };
         let values = (self.rx).value_regions(named, node.index(), &mut |r, _| item(r));
-        // A closure has its value's environment regions (PA9 names it
-        // without them; `Filter<I, {closure}>`'s `next` is `Option<u32>`,
-        // not a projection holding the closure's loans), else fresh ones.
+        // A closure has its value's environment regions (names it without
+        // them; `Filter<I, {closure}>`'s `next` is `Option<u32>`, not a
+        // projection holding the closure's loans), else fresh ones.
         let futures = self.enter_futures(node, targs, named);
         let rx = &mut *self.rx;
         let g = &mut rx.g;

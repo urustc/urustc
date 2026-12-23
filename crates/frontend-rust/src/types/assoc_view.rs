@@ -1,6 +1,6 @@
-//! The trait-semantics view's associated-item rows (PA20): each impl's
-//! selected associated type definitions, the associated declarations and
-//! their result contracts, and the retained normalizations.
+//! The trait-semantics view's associated-item rows: each impl's selected
+//! associated type definitions, the associated declarations and their
+//! result contracts, and the retained normalizations.
 //!
 //! Rows are written from typed facts only: the trait and impl tables'
 //! associated maps, the definitions' types, and the result bounds and
@@ -30,7 +30,7 @@ pub struct ResultBound {
 
 #[derive(Clone, Copy, Debug)]
 pub enum ResultKind {
-    /// One of PA19's predicate bounds.
+    /// One of trait selection's predicate bounds.
     Pred(Bound),
     /// `<subject> == ty`: an associated equality.
     Equal(TyId),
@@ -62,7 +62,7 @@ pub struct AssocView {
     /// regions, types)`).
     pub dispatches: Vec<Dispatch>,
     /// A quantified result bound's subject in its binder's canonical form
-    /// by its item form, when that differs (PA21 `result-captured-owner`:
+    /// by its item form, when that differs (`result-captured-owner`:
     /// `<Self as Family<'^1_0>>::Item` for `<Self as Family<'^0_0>>::Item`
     /// under `type Item: for<'a> A<'a, ..>`), for its `forall` row.
     pub quantified_subjects: FxMap<TyId, TyId>,
@@ -313,7 +313,7 @@ pub fn write_members(
         };
         for (index, b) in bounds.iter().enumerate() {
             line.clear();
-            // A quantified result bound lists its quantifier (PA21).
+            // A quantified result bound lists its quantifier.
             if let ResultKind::Pred(bound) = b.bound
                 && let Some(q) = super::generic_view::result_quantifier(
                     t,
@@ -333,7 +333,7 @@ pub fn write_members(
                 counts.result_bounds += 1;
                 continue;
             }
-            // So does a quantified equality (PA21 `result-declared-result`:
+            // So does a quantified equality (`result-declared-result`:
             // `type Item: for<'a> A<'a, Out = &'a u8>`).
             if let ResultKind::Equal(value) = b.bound {
                 let suffix = format!(

@@ -3,8 +3,7 @@
 //! its site: which of its lifetimes the listing relates, and its normal
 //! form under them. An open one, or one the alias writes out itself, is a
 //! site's ([`Body::site_proof`]). The rules come from reduced probes
-//! diffed against the reference compiler
-//! (`student.tests/pa21/annotation-proofs`).
+//! diffed against the reference compiler.
 
 use super::RegionRecord;
 use super::assoc_view::{ResultBound, ResultKind};
@@ -136,9 +135,9 @@ impl Body<'_, '_> {
 
     /// Whether annotation projection `p` proves a contract: its trait has
     /// lifetimes and states a bound of this associated type, on it or in a
-    /// where-clause (PA20 `result-contracts/member-same-lifetime`,
+    /// where-clause (`result-contracts/member-same-lifetime`,
     /// `header-same-lifetime`; not another member's, nor a trait's without
-    /// lifetimes, PA21 `projected-storage/nested-size`).
+    /// lifetimes, `projected-storage/nested-size`).
     fn contracted(&self, p: &Projection) -> bool {
         let stated = |b: &ResultBound| !matches!(b.bound, ResultKind::Pred(Bound::Sized));
         self.cx.trait_lifetimes(p.owner) > 0

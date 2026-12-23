@@ -1,5 +1,5 @@
-//! Runtime SIMD lane kernels (PA42) past [`super::simdintrinsic`]'s
-//! portable lanes, expanded lane by lane as the reference expands them
+//! Runtime SIMD lane kernels past [`super::simdintrinsic`]'s portable
+//! lanes, expanded lane by lane as the reference expands them
 //! (`simd-arithmetic/arithmetic.rs`):
 //!
 //! - `simd_neg` negates each lane (a float lane's sign flips);

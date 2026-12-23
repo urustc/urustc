@@ -1,4 +1,4 @@
-//! The validity of a source library's `Drop` impls (PA45).
+//! The validity of a source library's `Drop` impls.
 //!
 //! A source core's `Drop` is a trait like any other
 //! ([`Cx::register_source_drops`]), so the rules of a destructor's impl

@@ -1,4 +1,4 @@
-//! Legacy const calls (PA29): a direct call of another crate's
+//! Legacy const calls: a direct call of another crate's
 //! `#[rustc_legacy_const_generics]` function ([`crate::lints::legacy`])
 //! without written generic arguments takes its operands at the listed
 //! positions as the function's const arguments, as rustc's lowering does
@@ -7,8 +7,8 @@
 //! rewritten: it keeps its runtime operands in source order, and its
 //! callee path's const operands are recorded ([`Crate::legacy_args`]) for
 //! typing to evaluate as anonymous constants. The other crate is an
-//! artifact's or, in a whole graph (PA35), an earlier source crate's,
-//! whose marker is read from the function's own attributes.
+//! artifact's or, in a whole graph, an earlier source crate's, whose
+//! marker is read from the function's own attributes.
 
 use super::{Crate, DefKind, FxMap, NameError, Ns, Target, node_key};
 use crate::attr::{AttrInput, AttrKind};
@@ -89,9 +89,9 @@ pub(crate) fn rewrite(k: &mut Crate) -> Result<(), NameError> {
 }
 
 /// A whole graph's source functions marked `#[rustc_legacy_const_generics]`
-/// that another graph crate's value paths name: each with its positions
-/// and parameter count. The marker's checks are the linter's (PA29); an
-/// invalid list marks nothing here.
+/// that another graph crate's value paths name: each with its positions and
+/// parameter count. The marker's checks are the linter's; an invalid list
+/// marks nothing here.
 fn source_targets(k: &Crate) -> FxMap<u32, (Vec<u32>, usize)> {
     let mut found = FxMap::default();
     if k.guests.is_empty() {

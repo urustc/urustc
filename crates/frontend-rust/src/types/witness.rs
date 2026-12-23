@@ -1,5 +1,5 @@
 //! What a generated body's suspensions hold, and the auto trait goals
-//! that wait for it (PA44).
+//! that wait for it.
 //!
 //! A future is `Send` when its captures are and everything one of its
 //! suspensions holds is (rustc's `mir_coroutine_witnesses`): an `Rc` live
@@ -81,8 +81,8 @@ impl Cx<'_> {
     }
 
     /// The components of closure `id` under `targs` in an auto trait's
-    /// proof: its environment's fields (PA24), and what the suspensions of
-    /// a generated body hold. One that is not stated yet holds for now (a
+    /// proof: its environment's fields, and what the suspensions of a
+    /// generated body hold. One that is not stated yet holds for now (a
     /// wait, not settled).
     pub(super) fn closure_components(&mut self, id: u32, targs: List) -> Vec<TyId> {
         let types = &mut self.out.types;

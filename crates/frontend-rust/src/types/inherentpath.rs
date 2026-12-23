@@ -1,7 +1,7 @@
 //! Type-relative value paths to inherent members (`S::<u8>::f`,
 //! `Self::C`, `<[T]>::len`): the prefix type, the member its inherent
-//! impls define, and the impl's arguments (PA18, PA19; PA20 early
-//! evaluation readies the owner's impls first).
+//! impls define, and the impl's arguments (early evaluation readies the
+//! owner's impls first).
 
 use super::body::Body;
 use super::infer::{T, View};
@@ -37,7 +37,7 @@ impl Body<'_, '_> {
 
     /// The inherent member function a type-relative value path
     /// `L::<..>::f` names, with its impl's arguments: the impl's target
-    /// over fresh arguments unified with the path's prefix type (PA18).
+    /// over fresh arguments unified with the path's prefix type.
     pub(super) fn inherent_member(&mut self, node: NodeId) -> TResult<Option<(u32, Vec<T>)>> {
         let key = crate::names::node_key(self.file, node.index());
         let Some(&base) = self.cx.drops.associated.get(&key) else {
@@ -50,8 +50,8 @@ impl Body<'_, '_> {
         let k = self.cx.k;
         // `Self` names the impl of the member whose body this is, or (an
         // anonymous constant's, owned by the crate root) the impl it
-        // appears in, which resolution found lexically (PA35: zmij's
-        // `[0; if Self::COMPRESS { .. }]` in an inherent `const fn`).
+        // appears in, which resolution found lexically (zmij's `[0; if
+        // Self::COMPRESS { .. }]` in an inherent `const fn`).
         let own_impl = k.defs[base as usize].kind == DefKind::SelfType
             && (self.cx.out.inherent.members.get(&self.def) == Some(&base)
                 || self.def == k.root_def)
@@ -65,7 +65,7 @@ impl Body<'_, '_> {
         let trait_impl = k.defs[base as usize].kind == DefKind::SelfType
             && self.cx.out.traits.impl_of.contains_key(&base);
         // A primitive's own members in a `rustc_coherence_is_core` crate
-        // (PA31 `impl u8 { const BITS .. }`) are type-relative too (PA32).
+        // (`impl u8 { const BITS .. }`) are type-relative too.
         let primitive =
             k.defs[base as usize].kind == DefKind::Primitive && self.cx.out.inherent.primitive;
         if !own_impl
@@ -85,7 +85,7 @@ impl Body<'_, '_> {
             return Ok(None);
         };
         let last = NodeId::from_index(last);
-        // A member's own generic arguments `f::<..>` (PA19).
+        // A member's own generic arguments `f::<..>`.
         let name = match self.ast.node(last).kind {
             Kind::Name => last,
             Kind::Applied { base, .. } if matches!(self.ast.node(base).kind, Kind::Name) => base,
@@ -138,7 +138,7 @@ impl Body<'_, '_> {
             return Ok(Some((def, Vec::new())));
         }
         let found = self.inherent_in(node, t, name)?;
-        // A trait member's prefix lowers as written (`loop110/prefix_m3`).
+        // A trait member's prefix lowers as written.
         if deferred && found.is_none() {
             self.sem.deferred_prefix = None;
         }
@@ -188,8 +188,8 @@ impl Body<'_, '_> {
             return Ok(t);
         };
         // An aggregate's projected arguments (a defaulted `<View<&'a T> as
-        // Storage>::Item`) are compared with an impl's target too (PA20
-        // `overlap-projections/associated-function`).
+        // Storage>::Item`) are compared with an impl's target too
+        // (`overlap-projections/associated-function`).
         let whole = matches!(
             self.cx.out.types.kind(ty),
             super::ty::TyKind::Projection { .. }
@@ -206,8 +206,8 @@ impl Body<'_, '_> {
     }
 
     /// The published primitive constant `MAX` or `MIN` a type-relative
-    /// path names on prefix type `t` (PA26: `u8::MAX`, `W::MAX` of `type
-    /// W = u8`, `Self::Item::MAX`, `f64::MIN`), selected before any trait
+    /// path names on prefix type `t` (`u8::MAX`, `W::MAX` of `type W =
+    /// u8`, `Self::Item::MAX`, `f64::MIN`), selected before any trait
     /// member as the library's inherent `impl u8` is (`primitive-
     /// constants/float-trait-priority`). Its member segment `applied`
     /// takes no generic arguments (`MAX::<>` is empty). An `f16` or
@@ -222,7 +222,7 @@ impl Body<'_, '_> {
         let k = self.cx.k;
         let text = &k.files[self.file as usize].text[self.ast.node(name).span.range()];
         // A source core's `MAX` constants are its own inherent impls'
-        // (PA32 `f32::MAX`, `impl u8 { pub const MAX: Self = !0; }`).
+        // (`f32::MAX`, `impl u8 { pub const MAX: Self = !0; }`).
         let min = match text {
             "MAX" => false,
             "MIN" => true,
@@ -303,7 +303,7 @@ impl Body<'_, '_> {
                 self.cx.ready_inherent(adt_def)?;
                 self.cx.inherent_members(adt_def, text).to_vec()
             }
-            // A primitive's own members (PA31) before the published ones.
+            // A primitive's own members before the published ones.
             View::Slice(_)
                 if self.cx.out.inherent.primitive
                     && !self
@@ -321,8 +321,8 @@ impl Body<'_, '_> {
             {
                 self.cx.inherent_members(owner, text).to_vec()
             }
-            // An object's inherent members are its principal's (PA23
-            // `<dyn Value>::forward`).
+            // An object's inherent members are its principal's (`<dyn
+            // Value>::forward`).
             View::Rigid => match self
                 .inf
                 .shallow(t)
@@ -338,7 +338,7 @@ impl Body<'_, '_> {
             },
             _ => return Ok(None),
         };
-        // Trait members follow when no inherent member applies (PA19).
+        // Trait members follow when no inherent member applies.
         let Some((def, self_def)) = self.select_inherent(node, &found, t, text)? else {
             return Ok(None);
         };
@@ -355,7 +355,7 @@ impl Body<'_, '_> {
         }
         let template = self.cx.out.inherent.selfs[&self_def].template;
         // An early evaluation may name a constant before its item type
-        // (and parameters) are elaborated (PA20 readiness).
+        // (and parameters) are elaborated (readiness).
         if k.defs[def as usize].kind == DefKind::Const {
             self.cx.ensure_item_type(def)?;
         }
@@ -416,7 +416,7 @@ impl Body<'_, '_> {
     /// with type or const parameters (`S::<u8>::m`): its type arguments
     /// lower here, its lifetimes wait for the member's item, so the
     /// lookup's type is a local one that interns nothing
-    /// ([`Body::inherent_path_item`]; `loop110/prefix_i2`, `j5`, `q1`).
+    /// ([`Body::inherent_path_item`]).
     fn deferred_prefix(&mut self, node: NodeId, base: u32) -> TResult<T> {
         let (lifetimes, targs) =
             self.in_body_lower_pub(node, |cx, lower| cx.prefix_targs(lower, node, base))?;
@@ -428,16 +428,15 @@ impl Body<'_, '_> {
         Ok(t)
     }
 
-    /// The semantic view's item of an inherent member `def` named by a
-    /// path at `node`. With a prefix naming an aggregate (`S::m`,
-    /// `S::<u8>::m`; `loop110/prefix_*` probes): the impl's lifetimes and the
-    /// member's early ones are fresh `item-argument` regions at `node`,
-    /// its item over them, then the impl's `Self` under them, then a
-    /// deferred prefix with fresh `item-argument` regions for its elided
-    /// lifetimes; the prefix relates to the impl's `Self` as the body
-    /// ends, after the item's predicates (`k1`, `j4`). Otherwise (`<S>::m`)
-    /// as a dot call's ([`Body::inherent_item`]), the impl's `Self` under
-    /// those regions equal to the prefix type here
+    /// The semantic view's item of an inherent member `def` named by a path
+    /// at `node`. With a prefix naming an aggregate (`S::m`, `S::<u8>::m`
+    /// probes): the impl's lifetimes and the member's early ones are fresh
+    /// `item-argument` regions at `node`, its item over them, then the impl's
+    /// `Self` under them, then a deferred prefix with fresh `item-argument`
+    /// regions for its elided lifetimes; the prefix relates to the impl's
+    /// `Self` as the body ends, after the item's predicates (`k1`, `j4`).
+    /// Otherwise (`<S>::m`) as a dot call's ([`Body::inherent_item`]), the
+    /// impl's `Self` under those regions equal to the prefix type here
     /// (`qualified-existential-captures`).
     pub(super) fn inherent_path_item(&mut self, node: NodeId, def: u32, ty: TyId) -> TyId {
         let self_def = self.cx.out.inherent.members[&def];
@@ -535,8 +534,8 @@ impl Body<'_, '_> {
     }
 
     /// A deferred prefix at path `node` under its written lifetimes, else
-    /// fresh `item-argument` regions, interned when its type arguments
-    /// are known (`loop110/prefix_i2`: `S<'2, u8>` after the impl's `S<'1, T>`).
+    /// fresh `item-argument` regions, interned when its type arguments are
+    /// known (`S<'2, u8>` after the impl's `S<'1, T>`).
     fn materialize_prefix(&mut self, node: NodeId, (base, lifetimes, targs): DeferredPrefix) -> T {
         let count = self.cx.out.generics_of(base).0.len();
         let lifetimes = match lifetimes {
@@ -647,13 +646,13 @@ impl Body<'_, '_> {
         checks.sort_by_key(|c| std::cmp::Reverse(c.lo));
     }
 
-    /// The semantic view of a use at `node` of inherent constant `def`
-    /// whose impl (`Self` type `template`) has lifetimes: fresh
-    /// `item-argument` regions for them, the impl's `Self` under them
-    /// (rustc's `instantiate_value_path` relates it to the path's user
-    /// `Self` type), their outlives predicates, and the use's lifetime
-    /// arguments. `None` without lifetimes. A path whose prefix names an aggregate (`aggregate`) interns the
-    /// impl's `Self` under them, never its fields (`loop110/prefix_k5`).
+    /// The semantic view of a use at `node` of inherent constant `def` whose
+    /// impl (`Self` type `template`) has lifetimes: fresh `item-argument`
+    /// regions for them, the impl's `Self` under them (rustc's
+    /// `instantiate_value_path` relates it to the path's user `Self` type),
+    /// their outlives predicates, and the use's lifetime arguments. `None`
+    /// without lifetimes. A path whose prefix names an aggregate
+    /// (`aggregate`) interns the impl's `Self` under them, never its fields.
     fn inherent_const(
         &mut self,
         node: NodeId,
@@ -693,8 +692,7 @@ impl Body<'_, '_> {
 
     /// A prefix's written lifetimes with the body's universal alias of
     /// each of its function's own: the reference interns the prefix under
-    /// them, never under the parameters (PA25 `selected-scalar`, probes
-    /// `student.tests/pa25/l211/assocrows/s7`).
+    /// them, never under the parameters (`selected-scalar`).
     fn aliased_lifetimes(&mut self, node: NodeId, written: Vec<Region>) -> Vec<Region> {
         if !written
             .iter()

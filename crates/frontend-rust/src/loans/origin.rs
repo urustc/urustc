@@ -1,6 +1,6 @@
 //! Where a loan's pointer came from, for the loans view: a loan of what
 //! a pointer leads to also ends where a new value replaces what the
-//! pointer came from (the PA16 handout: "Retire loans through the
+//! pointer came from (the loan check handout: "Retire loans through the
 //! replaced temporary", "Overwriting a local ends the loans reached
 //! through a reference it held"). No access can meet such a loan any
 //! more: its pointer is a temporary read once, or a local that every

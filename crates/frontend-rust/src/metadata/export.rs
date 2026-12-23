@@ -1,6 +1,6 @@
-//! A library's metadata artifact (PA29): its published namespace and the
-//! typed declarations a client needs, written after the provider is
-//! checked and lowered.
+//! A library's metadata artifact: its published namespace and the typed
+//! declarations a client needs, written after the provider is checked
+//! and lowered.
 //!
 //! The published declarations are the crate's own items reachable from
 //! the root through public bindings (re-exports and public modules,
@@ -9,14 +9,14 @@
 //! re-export of another crate's item names that crate (a dependency) and
 //! the item's ordinal there. A declaration outside the implemented
 //! profile (a trait, enum, tuple struct or generic template a client
-//! could not reconstruct without its templates, PA31) is published as an
+//! could not reconstruct without its templates) is published as an
 //! opaque head naming the missing capability, and so is any declaration
 //! whose type names one; other kinds (exported macros, re-exported
 //! library items) are refused before anything is written.
 //!
-//! A source core (PA31) records its profile and its language and
-//! diagnostic item roles over its published declarations. It publishes
-//! every definition, its private ones as hidden heads, and each module
+//! A source core records its profile and its language and diagnostic
+//! item roles over its published declarations. It publishes every
+//! definition, its private ones as hidden heads, and each module
 //! function's checked body as a template ([`super::template`]) that its
 //! clients instantiate.
 
@@ -52,21 +52,21 @@ pub struct Lowered<'a> {
     /// little-endian images.
     pub constants: &'a FxMap<u32, Vec<u8>>,
     /// The exported definitions' and foreign declarations' exact linker
-    /// names (PA30).
+    /// names.
     pub linkage: &'a crate::lints::linkage::Linkage,
     /// What a link with the crate's object needs (version 41).
     pub link: &'a super::link::Link,
     /// The `#[must_use]` functions and types and their messages.
     pub must_use: Option<&'a FxMap<u32, Option<String>>>,
-    /// A source core's profile and bound roles (PA31).
+    /// A source core's profile and bound roles.
     pub source: Option<(&'a str, &'a crate::sysroot::roles::Roles)>,
-    /// The legacy const functions' positions (PA29).
+    /// The legacy const functions' positions.
     pub legacy: Option<&'a FxMap<u32, Vec<u32>>>,
-    /// A staged crate's library feature policies (PA31).
+    /// A staged crate's library feature policies.
     pub stability: Option<&'a crate::sysroot::stability::Stability>,
-    /// The `#[rustc_comptime]` functions (PA31).
+    /// The `#[rustc_comptime]` functions.
     pub comptime: Option<&'a FxMap<u32, ()>>,
-    /// The `#[rustc_promotable]` `const fn`s (PA31).
+    /// The `#[rustc_promotable]` `const fn`s.
     pub promotable: Option<&'a FxMap<u32, ()>>,
     /// The types' and traits' coherence flags, and the functions' marks
     /// (version 41).
@@ -76,11 +76,11 @@ pub struct Lowered<'a> {
     pub inheriting: Option<&'a FxMap<(u32, u32), ()>>,
     /// A source core's checked bodies, the templates it publishes.
     pub templates: Option<Templates<'a>>,
-    /// The expansion's macros, the exported ones' definitions (PA31).
+    /// The expansion's macros, the exported ones' definitions.
     pub expansion: &'a crate::expand::State,
-    /// The crate's deprecated declarations (PA31).
+    /// The crate's deprecated declarations.
     pub deprecations: Option<&'a crate::sysroot::deprecation::Deprecations>,
-    /// The statics' images' pointers to statics (PA29, version 32).
+    /// The statics' images' pointers to statics (version 32).
     pub pointers: &'a FxMap<u32, Vec<(u64, u32, u64)>>,
     /// A source core's functions its unit defines for its clients
     /// ([`crate::lowir::Program::provided`], version 38) and the unit's
@@ -89,13 +89,13 @@ pub struct Lowered<'a> {
     pub named: &'a FxMap<u32, String>,
 }
 
-/// A source core's checked bodies (PA31).
+/// A source core's checked bodies.
 #[derive(Clone, Copy)]
 pub struct Templates<'a> {
     pub bodies: &'a crate::bodies::Bodies,
     /// The bodies before the client instances.
     pub count: usize,
-    /// PA15's promoted borrows, by node key.
+    /// The region check's promoted borrows, by node key.
     pub promoted: &'a FxMap<u64, ()>,
     /// The constant instances the crate's own instantiation reads, by
     /// instance: the selected constant and its arguments (a concrete
@@ -125,7 +125,7 @@ impl<'a> Templates<'a> {
 }
 
 /// A generated body under a source core profile whose templates have no
-/// form for one (PA43 `source-generated-transport`).
+/// form for one (`source-generated-transport`).
 pub const GENERATED_STORAGE: &str = "authored async state-machine construction/storage export \
      requires its complete typed ownership profile";
 
@@ -181,8 +181,8 @@ fn encoded(
     (name, disambiguator): (&str, &str),
     lowered: &Lowered<'_>,
 ) -> Result<(Vec<u8>, bool), Refused> {
-    // A source core without a graph publishes every definition (PA31),
-    // and so does a bootstrap-profile library with one (PA29 `pass-relay`:
+    // A source core without a graph publishes every definition, and so
+    // does a bootstrap-profile library with one (`pass-relay`:
     // `relay::forward` over `base::through`).
     let all = lowered.source.is_some_and(|(profile, _)| {
         k.imported.is_empty()
@@ -220,7 +220,7 @@ fn encoded(
                     && b.inline == NONE
                     && match b.kind {
                         // A defined `const fn` runs in its clients'
-                        // constants (PA29 `object-references`).
+                        // constants (`object-references`).
                         BodyKind::Function { .. } => {
                             !row_zero || !defined() || is_const_fn(k, b.def)
                         }
@@ -629,7 +629,7 @@ impl Encoder<'_> {
 }
 
 /// Extends `decls` with the crate's own statics the published statics'
-/// values point to (PA29 `array-storage/const`: `pub static FIELD: &u8 =
+/// values point to (`array-storage/const`: `pub static FIELD: &u8 =
 /// &HIDDEN[1].values[2];`), to a fixed point, and with the own structs
 /// their types name. A private one is published without a binding. A
 /// nested static (`{ static INNER: u8 = 5; &INNER }`) has no path to
@@ -761,13 +761,13 @@ fn decl_kind(kind: DefKind, assoc: Assoc, source: bool) -> Result<DeclKind, Refu
         DefKind::Struct => DeclKind::Struct,
         DefKind::Const => DeclKind::Const,
         DefKind::Static => DeclKind::Static,
-        // A source core's enums and their variants (PA31).
+        // A source core's enums and their variants.
         DefKind::Enum if source => DeclKind::Enum,
         DefKind::Variant if source => DeclKind::Variant,
         DefKind::Enum | DefKind::Variant => return Err("published enums in crate metadata"),
         DefKind::Constructor => DeclKind::Constructor,
         DefKind::Alias => return Err("published type aliases in crate metadata"),
-        // A source core's traits (PA31).
+        // A source core's traits.
         DefKind::Trait if source => DeclKind::Trait,
         // A source core's trait aliases (`Thin`, version 24).
         DefKind::TraitAlias if source => DeclKind::TraitAlias,
@@ -805,7 +805,7 @@ pub fn source_number(k: &Crate, def: u32) -> u32 {
 }
 
 /// Whether ordinary library `k` publishes a generic function or a `const
-/// fn`, whose template its metadata carries (row version zero, PA29
+/// fn`, whose template its metadata carries (row version zero,
 /// `generic-contracts`: `pub const fn id<T: Copy>(value: T) -> T`).
 fn publishes_templates(k: &Crate, typed: &Typed) -> bool {
     Published::collect(k, typed, (false, true), &FxMap::default()).is_ok_and(|published| {
@@ -839,7 +839,7 @@ struct Published {
     /// ordinal order.
     modules: Vec<u32>,
     /// A source core's definitions reachable through public bindings,
-    /// when it publishes every definition (PA31).
+    /// when it publishes every definition.
     public: Option<FxMap<u32, ()>>,
     /// A source core's variant value definitions, sorted: each shares its
     /// type definition's declaration (the reference numbers a variant as
@@ -957,7 +957,7 @@ impl Published {
             public = Some(decls.iter().map(|&def| (def, ())).collect());
             // A macro definition (`macro_rules!` or `macro`) and `extern
             // crate self as NAME` are no declarations of the reference's
-            // numbering (PA31 `derived-sizing`).
+            // numbering (`derived-sizing`).
             let unnumbered_def = |def: u32| {
                 let d = &k.defs[def as usize];
                 d.file != NONE
@@ -1281,7 +1281,7 @@ struct Encoder<'a> {
     /// Whether a template's types are encoded: its body's own regions
     /// are erased (the provider checked them; lowering ignores them).
     erase: bool,
-    /// The templates area (PA31).
+    /// The templates area.
     templates: Writer,
     /// A source core's function bodies by definition.
     body_of: &'a FxMap<u32, u32>,
@@ -1305,9 +1305,9 @@ struct Encoder<'a> {
     /// The first of each inherent impl's member functions and constants,
     /// by the impl's `Self` definition.
     inherent: &'a FxMap<u32, u32>,
-    /// Each enum variant's declaration (PA31).
+    /// Each enum variant's declaration.
     variant_defs: &'a FxMap<u32, u32>,
-    /// Whether the crate is a source core (generic nominal types, PA31).
+    /// Whether the crate is a source core (generic nominal types).
     source: bool,
     /// A recording encoder (opacity discovery) notes every opacity
     /// query in `queried`. A type it encoded before asks again what its
@@ -1325,8 +1325,8 @@ struct Encoder<'a> {
     asks: Vec<u32>,
     asked: Vec<(u32, u32)>,
     parts: Vec<(u32, Vec<u32>)>,
-    /// Caller locations (PA31): the expansion state locating template
-    /// call sites, the line starts located so far, and the files section
+    /// Caller locations: the expansion state locating template call
+    /// sites, the line starts located so far, and the files section
     /// (each requested path once, with its index).
     expansion: &'a crate::expand::State,
     /// The line starts of the files its call sites are in, shared by
@@ -1468,7 +1468,7 @@ impl Encoder<'_> {
             Assoc::None
         };
         // A source core's trait impl is its `Self` definition's
-        // declaration (PA31).
+        // declaration.
         if all && typed.traits.impl_of.contains_key(&def) {
             return Ok(match self.impl_payload(w, def, ctx.lowered) {
                 Ok(()) => (DeclKind::Impl, None),
@@ -1544,7 +1544,7 @@ impl Encoder<'_> {
                 // A module function's symbol is its path, a module trait's
                 // member's the trait's path and its name; a source core's
                 // other member or nested function's is its body and
-                // definition numbers (the reference's `b$BODY$d$DEF`, PA31).
+                // definition numbers (the reference's `b$BODY$d$DEF`).
                 let member_path = || {
                     let &t = self.typed.traits.member_of.get(&def)?;
                     crate::lower::member_path(k, self.typed.traits.decls[t as usize].def, def)
@@ -1566,18 +1566,17 @@ impl Encoder<'_> {
                         self.published.number(def)
                     )
                 } else if self.typed.traits.member_of.contains_key(&def) {
-                    // A required trait method has no procedure (PA31).
+                    // A required trait method has no procedure.
                     String::new()
                 } else {
                     return Err("published nested functions in crate metadata");
                 };
                 // A function with an opaque result publishes its body's
-                // revealed signature (PA21's reveal, version 26): its
-                // callers' templates name the hidden type (core's
-                // `to_usize` closure under `Filter::count`, PA32), with the
-                // lifetimes a client's loans through it need (PA43).
-                // A trait method's own results stay: each implementation
-                // refines them (version 41).
+                // revealed signature (the reveal, version 26): its callers'
+                // templates name the hidden type (core's `to_usize` closure
+                // under `Filter::count`), with the lifetimes a client's
+                // loans through it need. A trait method's own results stay:
+                // each implementation refines them (version 41).
                 let results = self.result_records(def)?;
                 let sig = match (self.body_of.get(&def), self.bodies) {
                     _ if !results.is_empty() => sig,
@@ -1597,7 +1596,7 @@ impl Encoder<'_> {
                 self.note_symbol(def, &symbol);
                 w.str(&symbol);
                 w.u32(sig);
-                // 0 runtime, 1 `const fn`, 2 comptime, 3 promotable (PA31).
+                // 0 runtime, 1 `const fn`, 2 comptime, 3 promotable.
                 let comptime = lowered.comptime.is_some_and(|c| c.contains_key(&def));
                 let promotable = lowered.promotable.is_some_and(|p| p.contains_key(&def));
                 let tracked = if self.typed.callers.tracked.contains_key(&def) {
@@ -1639,7 +1638,7 @@ impl Encoder<'_> {
                 let evaluated = mode != 0 || self.typed.const_callable(k, def);
                 // A source core's bodiless module function is a declared
                 // intrinsic (the parser admits no other): 1; one written
-                // with a fallback body is 2 (version 33, PA31).
+                // with a fallback body is 2 (version 33).
                 let bodiless = k.no_core
                     && !k.foreign.contains_key(&def)
                     && crate::lower::module_level(k, def)
@@ -1810,8 +1809,8 @@ impl Encoder<'_> {
             }
             DeclKind::Static => {
                 let ty = self.def_ty(def)?;
-                // A source core's nested static is its number's (PA29),
-                // when its unit defines it.
+                // A source core's nested static is its number's, when
+                // its unit defines it.
                 let path = crate::lower::defining_path(k, def);
                 let nested = self.source && self.statics.is_some_and(|s| s.contains_key(&def));
                 if path.is_none() && !nested {
@@ -1819,8 +1818,8 @@ impl Encoder<'_> {
                 }
                 let t = self.encode(ty)?;
                 let mutable = crate::lower::static_is_mut(k, def);
-                // An exported or foreign static is its exact linker name
-                // (PA30), as a function is.
+                // An exported or foreign static is its exact linker
+                // name, as a function is.
                 let symbol = match (
                     k.foreign.contains_key(&def) || lowered.linkage.is_exported(def),
                     path,
@@ -1852,8 +1851,7 @@ impl Encoder<'_> {
                 let value =
                     image.and_then(|image| super::value::pack(self.typed, ty, image, pointer));
                 // Any other value a client's constants may read is its
-                // initializer's (version 41, PA29
-                // `constructor-callbacks`).
+                // initializer's (version 41, `constructor-callbacks`).
                 let read = value.is_none() && !mutable && !k.foreign.contains_key(&def);
                 self.unvalued |= read;
                 let interior = || self.typed.layouts.get(ty).interior_mutable();
@@ -1963,7 +1961,7 @@ impl Encoder<'_> {
     }
 
     /// Generic `def`'s type parameters (ordinal, sizedness and built-in
-    /// bounds): a source core's (PA31). A function's and a nominal type's
+    /// bounds): a source core's. A function's and a nominal type's
     /// lifetimes and outlives predicates travel with them (version 12,
     /// [`Self::fn_regions`], [`Self::region_generics`]); a trait's or an
     /// impl's outlives predicates and const parameters are outside the
@@ -2134,7 +2132,7 @@ impl Encoder<'_> {
     /// already says.
     fn is_sizing(&self, lowered: &Lowered<'_>, t: u32) -> bool {
         let sizing = |item: &str| matches!(item, "sized" | "meta_sized" | "pointee_sized");
-        // A library's are the core's it imports (PA46).
+        // A library's are the core's it imports.
         (self.k.imported.role_of(super::LANG_ROLE, t)).is_some_and(sizing)
             || lowered.source.is_some_and(|(_, roles)| {
                 (roles.lang.iter()).any(|&(at, d)| {
@@ -2143,7 +2141,7 @@ impl Encoder<'_> {
             })
     }
 
-    /// Item `def`'s trait predicates but the sizing ones (PA31).
+    /// Item `def`'s trait predicates but the sizing ones.
     fn preds_of(
         &mut self,
         def: u32,
@@ -2240,9 +2238,9 @@ impl Encoder<'_> {
         })
     }
 
-    /// A source core's trait (PA31): its `Self`, auto flag, language
-    /// item, lifetime count, parameters, supertraits and member
-    /// functions. Associated types and constants are outside the profile.
+    /// A source core's trait: its `Self`, auto flag, language item,
+    /// lifetime count, parameters, supertraits and member functions.
+    /// Associated types and constants are outside the profile.
     fn trait_payload(
         &mut self,
         w: &mut Writer,
@@ -2457,14 +2455,13 @@ impl Encoder<'_> {
         Ok(())
     }
 
-    /// A source core's trait impl at its `Self` definition `self_def`
-    /// (PA31): its application, polarity, parameters, predicates and
-    /// members.
-    /// The declaration trait impl `def`'s refusal makes opaque: its
-    /// trait, as a client must not miss an impl; or (version 24) the
-    /// impl itself, dropped, when its `Self` is an opaque nominal type no
-    /// client names (or its trait is not published). A dropped impl's
-    /// head is hidden. An impl of an opaque trait makes nothing opaque.
+    /// A source core's trait impl at its `Self` definition `self_def`:
+    /// its application, polarity, parameters, predicates and members. The
+    /// declaration trait impl `def`'s refusal makes opaque: its trait, as
+    /// a client must not miss an impl; or (version 24) the impl itself,
+    /// dropped, when its `Self` is an opaque nominal type no client names
+    /// (or its trait is not published). A dropped impl's head is hidden.
+    /// An impl of an opaque trait makes nothing opaque.
     fn failed_impl(&self, def: u32, missing: Refused) -> Option<(u32, Refused)> {
         let traits = &self.typed.traits;
         let imp = &traits.impls[traits.impl_of[&def] as usize];
@@ -2644,7 +2641,7 @@ impl Encoder<'_> {
         let variant = adts.variants[adt.first as usize];
         // A source core's union travels (version 24), and its other
         // built-in bits are its source impls', which travel as impls (its
-        // destructor its `Drop` impl's, PA32).
+        // destructor its `Drop` impl's).
         let shape_free =
             !adt.is_enum && adt.repr.int.is_none() && (adt.drop == NONE || self.source);
         if !shape_free
@@ -2672,8 +2669,8 @@ impl Encoder<'_> {
         Ok(())
     }
 
-    /// A source core's enum (PA31): as a struct, with its variants and
-    /// integer hint.
+    /// A source core's enum: as a struct, with its variants and integer
+    /// hint.
     fn enum_payload(
         &mut self,
         w: &mut Writer,
@@ -2750,7 +2747,7 @@ impl Encoder<'_> {
     }
 
     /// A nominal type's type parameters: a source core's may have some
-    /// and lifetimes (PA31, [`Self::region_generics`]).
+    /// and lifetimes ([`Self::region_generics`]).
     fn nominal_params(
         &mut self,
         def: u32,
@@ -2997,8 +2994,7 @@ impl Encoder<'_> {
                 }
                 self.types.vu32(result);
             }
-            // A source core's nominal types may have type arguments
-            // (PA31).
+            // A source core's nominal types may have type arguments.
             TyKind::Adt { def, args, targs } => {
                 if (args != crate::types::ty::List::EMPTY || targs != crate::types::ty::List::EMPTY)
                     && !self.source
@@ -3026,7 +3022,7 @@ impl Encoder<'_> {
                     self.types.vu32(i);
                 }
             }
-            // A source core's type parameter (PA31).
+            // A source core's type parameter.
             TyKind::Param { def, index } => {
                 let &ordinal = self
                     .published
@@ -3055,9 +3051,9 @@ impl Encoder<'_> {
                 self.types.vu32(index);
                 self.types.vu32(ty);
             }
-            // An aggregate's value is its interned index (PA25): a
-            // fieldless one travels as its variant's position (version 28:
-            // core's `{ AO::Relaxed }`); one with fields does not.
+            // An aggregate's value is its interned index: a fieldless one
+            // travels as its variant's position (version 28: core's `{
+            // AO::Relaxed }`); one with fields does not.
             TyKind::ConstValue { ty, value }
                 if matches!(
                     self.typed.types.kind(ty),
@@ -3097,7 +3093,7 @@ impl Encoder<'_> {
                 self.types.vu32(elem);
                 self.types.vu32(len);
             }
-            // A function item names its declaration (PA31 templates).
+            // A function item names its declaration (templates).
             TyKind::FnItem {
                 def,
                 sig,
@@ -3131,7 +3127,7 @@ impl Encoder<'_> {
                     self.types.vu32(i);
                 }
             }
-            // A source core's trait object (PA31, version 11).
+            // A source core's trait object (version 11).
             TyKind::Dynamic {
                 shape,
                 args,

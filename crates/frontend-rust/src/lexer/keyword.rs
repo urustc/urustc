@@ -64,8 +64,8 @@ pub enum Keyword {
     Yield,
     /// `_`, which the lexer spells as an identifier.
     Underscore,
-    /// `$crate`, which only macro transcription spells (PA8): a path
-    /// segment, never an identifier.
+    /// `$crate`, which only macro transcription spells: a path segment,
+    /// never an identifier.
     DollarCrate,
 }
 
@@ -90,8 +90,7 @@ impl Keyword {
     }
 
     /// Whether this is a keyword in `edition`: `gen` from 2024, `async`,
-    /// `await`, `dyn` and `try` from 2018, the others in every edition
-    /// (PA41).
+    /// `await`, `dyn` and `try` from 2018, the others in every edition.
     pub fn reserved_in(self, edition: crate::edition::Edition) -> bool {
         use crate::edition::Edition;
         match self {

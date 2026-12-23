@@ -41,7 +41,7 @@ pub(super) struct Input {
     pub first_offset: u32,
     open: Vec<(u32, u32, u32)>,
     body: String,
-    /// The edition fragments of this input parse by (its unit's, PA34).
+    /// The edition fragments of this input parse by (its unit's).
     pub edition: crate::edition::Edition,
 }
 

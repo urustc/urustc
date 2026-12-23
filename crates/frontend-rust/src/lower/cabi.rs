@@ -1,4 +1,4 @@
-//! The C calling convention's boundary (PA30).
+//! The C calling convention's boundary.
 //!
 //! A C-ABI signature (an `extern "C"` definition, a declaration in an
 //! `unsafe extern "C"` block, or an `extern "C" fn` pointer type) passes
@@ -35,7 +35,7 @@ use crate::types::ty::{TyId, TyKind};
 pub const PROFILE_STRUCT: &str = "C aggregate ABI profile requires a repr(C) scalar-field struct";
 const MICROSOFT_CONVENTION: &str =
     "functions of the Microsoft x64 calling convention are not supported by the backend";
-/// A SIMD vector of another size or alignment at a C boundary (PA42).
+/// A SIMD vector of another size or alignment at a C boundary.
 pub const SIMD_BOUNDARY: &str =
     "C SIMD boundary requires a naturally aligned 128-, 256- or 512-bit vector";
 
@@ -267,7 +267,7 @@ impl Lower<'_> {
 
     /// Whether aggregate `t` (record `adt`) is a SIMD vector, which
     /// crosses a C boundary only as a naturally aligned 128-, 256- or
-    /// 512-bit vector (PA42, as the reference checks it at any depth).
+    /// 512-bit vector (as the reference checks it at any depth).
     fn c_vector(&self, t: TyId, adt: u32) -> Result<bool, &'static str> {
         if !self.typed.adts.adts[adt as usize].repr.simd {
             return Ok(false);

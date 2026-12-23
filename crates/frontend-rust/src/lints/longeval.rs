@@ -1,4 +1,4 @@
-//! `long_running_const_eval` (PA46): how long a hosted unit's constant
+//! `long_running_const_eval`: how long a hosted unit's constant
 //! evaluation may take. rustc counts the turns of loops and the calls,
 //! and at two million asks the lint, denied by default, at the item being
 //! evaluated: one that allows it goes on for as long as it takes, as the

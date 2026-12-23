@@ -1,6 +1,6 @@
 //! What a program's functions and globals refer to, and the removal of
-//! the ones that refer to a procedure the unit could not make (PA32: a
-//! source core compiles its concrete functions for its clients, and one
+//! the ones that refer to a procedure the unit could not make (a source
+//! core compiles its concrete functions for its clients, and one
 //! outside the lowering profile stays its clients' template).
 //!
 //! A reference is a symbol or a data global named by an operand, an

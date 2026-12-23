@@ -1,5 +1,5 @@
-//! The constant machine (PA22; PA25 extends it): an initializer's BodyIR
-//! executed as a control-flow graph, with the `const fn` bodies it calls.
+//! The constant machine (extends it): an initializer's BodyIR executed as
+//! a control-flow graph, with the `const fn` bodies it calls.
 //!
 //! An activation is one body's evaluation ([`Eval`]: its values, places
 //! and local slots) at a block and statement. Statements run in block
@@ -19,12 +19,12 @@
 //! element store or read costs a binary search plus the writes it moves.
 //! A shared borrow of a local is a snapshot object (borrow checking keeps
 //! the local unchanged while the reference lives, and the reference
-//! inside its frame). A mutable borrow (PA27) moves the local into a
-//! writable object, its home: the local's storage until its storage ends,
-//! which its reads, stores and borrows then address, as do stores
-//! through the reference, from any activation. A home's or a mutably
-//! borrowed temporary's writes stay sorted, so a store through the
-//! reference splices like a projected local store.
+//! inside its frame). A mutable borrow moves the local into a writable
+//! object, its home: the local's storage until its storage ends, which
+//! its reads, stores and borrows then address, as do stores through the
+//! reference, from any activation. A home's or a mutably borrowed
+//! temporary's writes stay sorted, so a store through the reference
+//! splices like a projected local store.
 //!
 //! A union's bytes past its one field, and a local's before a projected
 //! store first writes it (only a union field's can), are uninitialized
@@ -61,7 +61,7 @@ pub(super) const MAX_STEPS: u64 = 8_000_000;
 
 const FRAMES: &str = "constant execution frame limit exceeded";
 const STEPS: &str = "constant execution step limit exceeded";
-/// A final value holding some bytes of a pointer (PA28).
+/// A final value holding some bytes of a pointer.
 const PARTIAL: &str = "constant image contains partial or misordered pointer provenance";
 /// An assignment to a static's place, whole or projected without a
 /// dereference: constant execution writes local storage only (the
@@ -88,7 +88,7 @@ struct Activation {
     node: u32,
     /// The caller's call value this activation's result defines.
     dst: u32,
-    /// A tracked body's caller location (PA31).
+    /// A tracked body's caller location.
     location: Option<Value>,
     drops: Drops,
 }
@@ -103,11 +103,11 @@ pub(super) struct Halt {
 }
 
 /// What a call value runs: a `const fn` body with its arguments, or a
-/// `ptr` function the machine executes (PA28).
+/// `ptr` function the machine executes.
 enum Callee {
     Body(usize, Vec<Value>),
     Ptr(usize),
-    /// An imported declared intrinsic, by its function item (PA31).
+    /// An imported declared intrinsic, by its function item.
     Intrinsic(crate::types::ty::TyId),
     /// Core's drop glue, by its callee value, on a pointer.
     Glue(u32, Value),
@@ -185,7 +185,7 @@ impl Lower<'_> {
     }
 
     /// A fresh run of function body `at` with argument values `args`: a
-    /// promoted call of a `#[rustc_promotable]` `const fn` (PA31).
+    /// promoted call of a `#[rustc_promotable]` `const fn`.
     pub(super) fn start_call(&mut self, at: usize, args: Vec<Value>) -> Run {
         Run {
             stack: vec![self.activation(at, args, NONE)],
@@ -198,7 +198,7 @@ impl Lower<'_> {
     }
 
     /// The fault of final value `value` of `run`: an image holding part
-    /// of a pointer (PA28), or one reaching, through the objects its run
+    /// of a pointer, or one reaching, through the objects its run
     /// created, a snapshot of a local whose frame has ended (a dangling
     /// pointer; objects named before the run were checked as their
     /// constants completed, or are promoted values, which borrow no
@@ -354,7 +354,7 @@ impl Lower<'_> {
     /// An error at node `node` of file `file`.
     pub(super) fn node_error(&self, file: u32, node: u32, message: &'static str) -> LowerError {
         // An imported template's nodes are its provider's: the error
-        // names the body (PA31, [`crate::bodies::IMPORTED_FILE`]).
+        // names the body ([`crate::bodies::IMPORTED_FILE`]).
         let Some(source) = self.k.files.get(file as usize) else {
             return LowerError::new(file, 0, message);
         };
@@ -405,7 +405,7 @@ impl Lower<'_> {
     }
 
     /// The caller location a call or `caller_location` of activation
-    /// `top` at its current node passes (PA31): its own, or its site's.
+    /// `top` at its current node passes: its own, or its site's.
     fn machine_location(&mut self, top: &Activation) -> Result<Value, Halt> {
         if let Some(location) = &top.location {
             return Ok(Rc::clone(location));
@@ -656,14 +656,14 @@ impl Lower<'_> {
             return Ok(Some(Callee::Glue(at as u32, Rc::clone(pointer))));
         }
         let body = self.sym_body(at, item);
-        // `const_eval_select` runs its compile-time function (PA32); a
-        // fallback body it is written with has no instance (PA31, mono
+        // `const_eval_select` runs its compile-time function; a
+        // fallback body it is written with has no instance (mono
         // demands the runtime function instead).
         if body == NONE && super::evalselect::is_eval_select(self.k, self.typed, def) {
             let (body, args) = self.eval_select_const(e, args)?;
             return Ok(Some(Callee::Body(body, args)));
         }
-        // A declared intrinsic, imported or the crate's own (PA31).
+        // A declared intrinsic, imported or the crate's own.
         if body == NONE && super::declared_intrinsic(self.k, def)
             || super::declintrinsic::is_overflow_checks(self.k, self.typed, def)
         {
@@ -725,7 +725,7 @@ impl Lower<'_> {
                 }
             }
             // A static's place, whole or projected with no dereference,
-            // once formed (PA28: `S = v` after `let v = S` was left
+            // once formed (`S = v` after `let v = S` was left
             // unevaluated, now that a static's run reads a `static mut`).
             Place::Projection(p) => {
                 let formed = self.ev_formed(e, p)?;
@@ -756,10 +756,10 @@ impl Lower<'_> {
                 writes
             }
             Base::Target(t) => {
-                // A store checks the storage's permission (PA28), then a
-                // raw place's bounds and alignment (PA27: a misaligned
-                // store to a static or through a shared reference is
-                // the permission's fault).
+                // A store checks the storage's permission, then a raw
+                // place's bounds and alignment (a misaligned store to a
+                // static or through a shared reference is the
+                // permission's fault).
                 if self.expired(t) {
                     return Err(Stop::Fault(EXPIRED));
                 }
@@ -772,7 +772,7 @@ impl Lower<'_> {
                     _ => return Err(Stop::Unsupported),
                 }
             }
-            // An address without provenance faults (PA27).
+            // An address without provenance faults.
             Base::Address => {
                 self.check_raw_access(p, size, true)?;
                 return Err(Stop::Unsupported);
@@ -834,7 +834,7 @@ impl Lower<'_> {
     }
 
     /// Whether a borrow of type `t` of `place` moves its local into a
-    /// home: a mutable borrow's, a raw pointer's (PA28: writes through a
+    /// home: a mutable borrow's, a raw pointer's (writes through a
     /// `*const` cast to `*mut` reach the local) or a shared borrow of
     /// interior-mutable storage.
     fn homes_borrow(&self, frame: super::func::Frame, t: TyId, place: Place) -> bool {
@@ -902,7 +902,7 @@ impl Lower<'_> {
     /// spans hold `node`'s, on the rare paths only.
     pub(super) fn inline_const_root(&self, file: u32, root: u32, node: u32) -> Option<u32> {
         use crate::syntax::{BlockFlavor, Kind};
-        // An imported template has no syntax here (PA31).
+        // An imported template has no syntax here.
         let ast = &self.k.files.get(file as usize)?.ast;
         let span = ast.node(NodeId::from_index(node)).span;
         let inline = |n: NodeId| {
@@ -936,7 +936,7 @@ impl Lower<'_> {
     }
 
     /// Whether an activation of `stack` executes inside an inline
-    /// constant of its body (a constant context, PA28).
+    /// constant of its body (a constant context).
     fn in_inline_const(&self, stack: &[Activation]) -> bool {
         stack.iter().any(|a| {
             let (file, root) = self.b.bodies[a.body].source;

@@ -1,5 +1,5 @@
-//! The test harness of a rustc command line's `--test` (PA46), as
-//! rustc's `expand_test_or_bench` and `test_harness` build it.
+//! The test harness of a rustc command line's `--test`, as rustc's
+//! `expand_test_or_bench` and `test_harness` build it.
 //!
 //! Each `#[test]` function of the crate stays, followed by an impl that
 //! states its `test::TestDescAndFn`: `Case for Slot<N>`, with `N` the

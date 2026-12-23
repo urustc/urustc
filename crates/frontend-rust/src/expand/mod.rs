@@ -1,21 +1,22 @@
-//! Crate expansion (PA8): a dependency worklist that expands configured
-//! crate syntax to a fixed point, then resolves ordinary names.
+//! Crate expansion: a dependency worklist that expands configured crate
+//! syntax to a fixed point, then resolves ordinary names.
 //!
-//! The PA6 collector walks the crate root once and reports every macro
-//! definition and invocation it reaches ([`State`]). Definitions are
-//! compiled by the PA7 engine as the walk reaches them and published in a
-//! textual scope chain; item and statement invocations are nodes of that
-//! chain too, so a lookup that would pass an unexpanded one is
-//! indeterminate, as in rustc's `MacroRulesScope::Invocation`. Invocations
-//! wait in a first-in-first-out worklist: each expansion appends its
-//! spelling image to its unit's text, parses with the ordinary parser into
-//! the unit's arena, replaces the invocation's slot node with the output's
-//! root and collects the output in the invocation's scope, which queues the
-//! invocations it holds. Indeterminate invocations retry when the worklist
-//! empties, and a round without progress forces their resolution. Eager
-//! builtins parse their argument list once, wait for the invocations inside
-//! it and resume when the last one finishes. A definition is matched and
-//! spelled from its own unit's text, wherever it is invoked.
+//! The name resolution collector walks the crate root once and reports
+//! every macro definition and invocation it reaches ([`State`]).
+//! Definitions are compiled by the macro matching engine as the walk
+//! reaches them and published in a textual scope chain; item and statement
+//! invocations are nodes of that chain too, so a lookup that would pass an
+//! unexpanded one is indeterminate, as in rustc's
+//! `MacroRulesScope::Invocation`. Invocations wait in a first-in-first-out
+//! worklist: each expansion appends its spelling image to its unit's text,
+//! parses with the ordinary parser into the unit's arena, replaces the
+//! invocation's slot node with the output's root and collects the output in
+//! the invocation's scope, which queues the invocations it holds.
+//! Indeterminate invocations retry when the worklist empties, and a round
+//! without progress forces their resolution. Eager builtins parse their
+//! argument list once, wait for the invocations inside it and resume when
+//! the last one finishes. A definition is matched and spelled from its own
+//! unit's text, wherever it is invoked.
 
 mod allocator;
 mod asmargs;
@@ -105,7 +106,7 @@ impl InvPos {
 #[derive(Clone, Copy, Debug)]
 pub enum MacroKind {
     Rules {
-        /// The PA7 definition.
+        /// The macro matching definition.
         pa7: u32,
         file: u32,
         node: u32,
@@ -117,9 +118,9 @@ pub enum MacroKind {
         def: u32,
     },
     Builtin(Builtin),
-    /// A prelude attribute macro (PA10).
+    /// A prelude attribute macro.
     Attr(AttrMacro),
-    /// An entry of a procedural macro crate (PA38).
+    /// An entry of a procedural macro crate.
     Procedural {
         krate: u32,
         entry: u32,
@@ -129,9 +130,9 @@ pub enum MacroKind {
 
 /// The unstable features a `macro_rules!` definition's
 /// `#[allow_internal_unstable]` grants to the syntax its rules produce,
-/// among those the course profile gates: `cfg_target_has_atomic` (PA8),
-/// the `f16` and `f128` literals, the written never type (PA9), `super
-/// let` (PA16) and `cfg_target_has_reliable_f16_f128` (PA42).
+/// among those the course profile gates: `cfg_target_has_atomic`, the
+/// `f16` and `f128` literals, the written never type, `super let` and
+/// `cfg_target_has_reliable_f16_f128`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Allowance(u8);
 
@@ -222,21 +223,21 @@ pub struct FileInfo {
     /// unhygienic, but its diagnostics keep the include's ancestry.
     pub includes: Vec<IncludeRange>,
     /// The metavariable each substituted fragment, identifier and
-    /// lifetime of an image stands for, by the fragment's offset (PA38).
+    /// lifetime of an image stands for, by the fragment's offset.
     pub metavars: Vec<MetaVar>,
     /// The offsets of the image tokens a procedural macro spelled with
-    /// def-site spans (PA38): items they name are hidden from paths.
+    /// def-site spans: items they name are hidden from paths.
     pub def_site: Vec<u32>,
     /// The image tokens a procedural macro of another edition than its
     /// call's spelled with its own sites' spans, in ranges by offset, and
     /// that edition ([`editions`]).
     pub editions: Vec<(std::ops::Range<u32>, crate::edition::Edition)>,
-    /// The offset and spacing of each token a procedural macro spelled
-    /// (PA38): the spacing its output gave it, which `stringify!` and a
-    /// later macro's input read, and whether it is a `$x:ident`
-    /// identifier the macro returned unrebuilt (rustc's `NtIdent`).
+    /// The offset and spacing of each token a procedural macro spelled:
+    /// the spacing its output gave it, which `stringify!` and a later
+    /// macro's input read, and whether it is a `$x:ident` identifier
+    /// the macro returned unrebuilt (rustc's `NtIdent`).
     pub spelled: Vec<(u32, procedural::tokens::Spacing, bool)>,
-    /// The `tt` substitutions of the image, by offset (PA38).
+    /// The `tt` substitutions of the image, by offset.
     pub forwards: Vec<Forward>,
     /// A macro output is empty or ends in an expression statement without
     /// `;`, and may end a block ([`Ast::settle_tails`]).
@@ -244,7 +245,7 @@ pub struct FileInfo {
 }
 
 /// A `tt` substitution of an image token, delimited group or fragment
-/// (PA38) and its outcome in rustc's `maybe_use_metavar_location`.
+/// and its outcome in rustc's `maybe_use_metavar_location`.
 #[derive(Clone, Copy, Debug)]
 pub struct Forward {
     /// The token's image range; a group's open delimiter's.
@@ -260,7 +261,7 @@ pub struct Forward {
 }
 
 /// A substituted fragment, identifier or lifetime of an image and the
-/// metavariable it stands for (PA38).
+/// metavariable it stands for.
 #[derive(Clone, Copy, Debug)]
 pub struct MetaVar {
     /// The substitution's image range.
@@ -332,8 +333,8 @@ pub struct ExpandError {
     pub notes: Vec<String>,
 }
 
-/// A lint expansion found at `expect` (PA41): its lint chain, unit
-/// offset and message.
+/// A lint expansion found at `expect`: its lint chain, unit offset and
+/// message.
 #[derive(Clone, Debug)]
 pub struct ExpectedLint {
     pub lint: crate::lints::Lint,
@@ -427,7 +428,7 @@ enum Work {
     Invocation(Pending),
     /// An eager builtin whose arguments are expanded.
     Finish(u32),
-    /// An item's attribute-macro candidate (PA10).
+    /// An item's attribute-macro candidate.
     Attr(AttrWork),
 }
 
@@ -435,7 +436,7 @@ enum Work {
 #[derive(Clone, Copy)]
 enum Awaited {
     Builtin(Builtin),
-    /// A `format_args!` family template a macro call writes (PA32; with a
+    /// A `format_args!` family template a macro call writes (with a
     /// newline when set), whose first argument alone expands eagerly.
     Format(bool),
     /// An attribute's value ([`values`]), its own expression.
@@ -466,10 +467,10 @@ pub struct State {
     pub invocations: Vec<InvRec>,
     /// The `macro` items whose bodies are opaque (rustc's default
     /// transparency of a `macro` without `#[rustc_macro_transparency]`):
-    /// the paths their tokens start resolve at the definition (PA32).
+    /// the paths their tokens start resolve at the definition.
     pub opaque_macros: crate::names::FxSet<u32>,
     /// The `rust_2021_incompatible_or_patterns` sites of the crate's own
-    /// definitions, `(unit, offset)` in compile order (PA34): the lint is
+    /// definitions, `(unit, offset)` in compile order: the lint is
     /// reported after expansion at the crate root's levels.
     pub or_patterns: Vec<(u32, u32)>,
     found: Vec<Pending>,
@@ -489,11 +490,11 @@ pub struct State {
     /// Kept attributes whose feature the crate must enable.
     gated: Vec<gates::GatedAttr>,
     attribute_values: FxMap<u64, NodeId>,
-    /// The derive helper attributes in scope, per unit (PA39).
+    /// The derive helper attributes in scope, per unit.
     pub(crate) helper_scopes: FxMap<u32, Vec<derive::HelperScope>>,
     /// The names of the loaded procedural derive entries, and the course
-    /// crate derive attributes already applied, `(unit, offset)` (PA39:
-    /// a course crate's derive list naming an entry runs it).
+    /// crate derive attributes already applied, `(unit, offset)` (a
+    /// course crate's derive list naming an entry runs it).
     pub(crate) derive_entries: Vec<Box<str>>,
     pub(crate) course_derived: Vec<(u32, u32)>,
     /// Those an attribute macro's output then replaced with their item,
@@ -502,18 +503,18 @@ pub struct State {
     /// The `test` attribute macro's record, once a lookup finds it.
     test_macro: u32,
     /// Whether collection removed a directly written `#[test]` item, which
-    /// demands the builtin `test` macro's definition (PA41).
+    /// demands the builtin `test` macro's definition.
     pub(crate) direct_test: bool,
     /// The lints expansion found at `expect`, which the linter reports to
-    /// fulfill their expectations (PA41).
+    /// fulfill their expectations.
     pub expected_lints: Vec<ExpectedLint>,
     /// The constants [`crate::lints::longeval`] has warned of: the checker
     /// and the lowering may each evaluate one.
     pub long_constants: RefCell<FxMap<(u32, u32), ()>>,
-    /// The expansion lints held until the crate resolves (PA41 audit,
-    /// [`State::finish_lints`]).
+    /// The expansion lints held until the crate resolves
+    /// ([`State::finish_lints`]).
     held_lints: Vec<ExpectedLint>,
-    /// Where an unexpected option is reported, and how (PA46).
+    /// Where an unexpected option is reported, and how.
     unexpected: std::collections::HashSet<(u32, u32, String)>,
     effects: effects::Kept,
     pub files: Vec<FileInfo>,
@@ -537,7 +538,7 @@ pub struct State {
     pub rules_at: FxMap<u64, u32>,
     /// The files whose parse names are interned.
     reached: Vec<bool>,
-    /// What each guest with a dep-info path read, by that path (PA46).
+    /// What each guest with a dep-info path read, by that path.
     pub guest_reads: Vec<(std::path::PathBuf, reads::Reads)>,
     /// A macro crate's entries, which its metadata states.
     pub entries: Vec<procedural::interface::Entry>,
@@ -561,52 +562,51 @@ pub struct State {
     /// lookups are cached by `(start node, name)` with that count.
     def_epoch: FxMap<NameId, u32>,
     textual_cache: FxMap<u64, (u32, u32)>,
-    /// The lint chain (PA31, [`imported::LintLink`]).
+    /// The lint chain ([`imported::LintLink`]).
     lint_chain: Vec<imported::LintLink>,
-    /// The deprecated macros in effect, by record, and their notes (PA31).
+    /// The deprecated macros in effect, by record, and their notes.
     deprecated: FxMap<u32, Option<Box<str>>>,
-    /// `#![feature(staged_api)]` (PA31).
+    /// `#![feature(staged_api)]`.
     pub staged: bool,
-    /// `#![feature(deprecated_suggestion)]` (PA31).
+    /// `#![feature(deprecated_suggestion)]`.
     pub deprecated_suggestion: bool,
-    /// `#![feature(decl_macro)]` (PA31): `macro` items.
+    /// `#![feature(decl_macro)]`: `macro` items.
     decl_macro: bool,
     /// The first local macro's `#[deprecated]` attribute, by unit and
-    /// offset (PA31).
+    /// offset.
     pub deprecated_attr: Option<(u32, u32)>,
-    /// The macros of the `#[macro_use] extern crate` items, by name (PA31).
+    /// The macros of the `#[macro_use] extern crate` items, by name.
     macro_use_prelude: FxMap<NameId, u32>,
     /// The `#[macro_export]` macros of a whole-graph build by crate, name
-    /// and record (PA33), which `#[macro_use] extern crate` imports.
+    /// and record, which `#[macro_use] extern crate` imports.
     exported: Vec<(u32, NameId, u32)>,
     /// The graph crate and the macro of each imported macro's unit
-    /// ([`Session::compile_imported`], PA31).
+    /// ([`Session::compile_imported`]).
     imported_units: FxMap<u32, (u32, u32)>,
-    /// The crate a derived impl's `$crate` names, by unit and offset
-    /// (PA31).
+    /// The crate a derived impl's `$crate` names, by unit and offset.
     dollar_sites: FxMap<(u32, u32), imported::Dollar>,
     /// The builtin each source-declared builtin macro is bound to, and
-    /// the bound name (PA31, [`declared`]).
+    /// the bound name ([`declared`]).
     declared: FxMap<u32, (declared::Declared, Box<str>)>,
     /// Per derive target (its scope and name), whether a derive attribute
     /// applied so far derived `Copy` (bit 0) or `Ord` (bit 1): rustc's
-    /// containers deriving them, which a later attribute inherits (PA32).
+    /// containers deriving them, which a later attribute inherits.
     derived_with: FxMap<(u32, String), u8>,
     /// The library features each macro's `#[allow_internal_unstable]`
-    /// grants to its expansions, by record (PA32: core's derives and
-    /// `panic!` family, local or imported).
+    /// grants to its expansions, by record (core's derives and `panic!`
+    /// family, local or imported).
     internal_unstable: FxMap<u32, Box<[Box<str>]>>,
     /// Each `#[global_allocator]` static by crate, unit and item offset,
     /// and whether a whole-graph crate root declares
     /// `#![needs_allocator]` (bit 0) or `#![default_lib_allocator]` (bit
-    /// 1): rustc's allocator checks of the graph (PA33,
-    /// [`allocator::check_graph`]).
+    /// 1): rustc's allocator checks of the graph
+    /// ([`allocator::check_graph`]).
     pub allocators: Vec<(u32, u32, u32)>,
     pub allocator_roots: u8,
     /// Whether a crate defines `#[alloc_error_handler]` (`__rg_oom`).
     pub alloc_error_handler: bool,
-    /// Each whole-graph guest's configuration (PA34), which its
-    /// `#[link(.., cfg(..))]` predicates read after expansion.
+    /// Each whole-graph guest's configuration, which its `#[link(..,
+    /// cfg(..))]` predicates read after expansion.
     pub guest_configs: Vec<Config>,
 }
 
@@ -622,7 +622,7 @@ fn allowance(ast: &crate::syntax::Ast, text: &str, attrs: &[crate::cfg::AttrEffe
 }
 
 /// The library features a macro definition's `#[allow_internal_unstable]`
-/// lists (PA32).
+/// lists.
 fn library_allowance(
     ast: &crate::syntax::Ast,
     text: &str,
@@ -721,7 +721,7 @@ impl State {
             .insert(names::node_key(file, node.index()), mac);
         if exported {
             k.defs[def as usize].access = PUBLIC;
-            // At its crate's root (PA33: a whole-graph guest's own).
+            // At its crate's root (a whole-graph guest's own).
             let root = k.crate_root(ctx.module);
             k.bind_direct(k.modules[root as usize].scope, def, false);
             self.exported
@@ -737,7 +737,7 @@ impl State {
     }
 
     /// Records the library features macro `mac`'s
-    /// `#[allow_internal_unstable]` grants, if any (PA32).
+    /// `#[allow_internal_unstable]` grants, if any.
     pub(super) fn note_features(&mut self, mac: u32, features: Box<[Box<str>]>) {
         if !features.is_empty() {
             self.internal_unstable.insert(mac, features);
@@ -745,7 +745,7 @@ impl State {
     }
 
     /// The library features macro `mac`'s `#[allow_internal_unstable]`
-    /// grants (PA32).
+    /// grants.
     pub(super) fn features_of(&self, mac: u32) -> &[Box<str>] {
         self.internal_unstable
             .get(&mac)
@@ -753,7 +753,7 @@ impl State {
     }
 
     /// Whether the expansion that produced the syntax at `offset` of unit
-    /// `file` allows library feature `feature` (PA32): its macro's
+    /// `file` allows library feature `feature`: its macro's
     /// `#[allow_internal_unstable]` lists it. As rustc's
     /// `Span::allows_unstable`, only the innermost expansion counts.
     pub fn allows_library(&self, file: u32, offset: u32, feature: &str) -> bool {
@@ -766,9 +766,9 @@ impl State {
     }
 
     /// Whether the syntax at `offset` of unit `file` may use the internal
-    /// attributes of `feature` without its crate's request (PA41): its
-    /// innermost expansion's macro allows the feature, or is a builtin,
-    /// whose output rustc marks allowed (`#[global_allocator]`'s shims).
+    /// attributes of `feature` without its crate's request: its innermost
+    /// expansion's macro allows the feature, or is a builtin, whose
+    /// output rustc marks allowed (`#[global_allocator]`'s shims).
     pub fn allows_internal(&self, file: u32, offset: u32, feature: &str) -> bool {
         let context = syntax_context(&self.files, file, offset);
         if context == 0 || context == INHERIT {
@@ -782,7 +782,7 @@ impl State {
     }
 
     /// The note of macro definition `def`'s `#[deprecated]` in effect,
-    /// `Some(None)` without one (PA31; its imports, PA32).
+    /// `Some(None)` without one (its imports).
     pub fn macro_deprecation(&self, def: u32) -> Option<Option<&str>> {
         let mac = self.rec_of_def.get(&def)?;
         self.deprecated.get(mac).map(|note| note.as_deref())
@@ -794,8 +794,8 @@ impl State {
     }
 
     /// Records local macro `mac`'s `#[deprecated]` attribute in unit
-    /// `file` (PA31): the first such attribute's position, and its note
-    /// when in effect.
+    /// `file`: the first such attribute's position, and its note when
+    /// in effect.
     fn note_deprecation(
         &mut self,
         file: u32,
@@ -811,8 +811,8 @@ impl State {
         }
     }
 
-    /// A `macro` item reached by collection (PA31 `decl_macro`): gated,
-    /// then compiled and recorded as a `macro_rules!` definition is, but
+    /// A `macro` item reached by collection (`decl_macro`): gated, then
+    /// compiled and recorded as a `macro_rules!` definition is, but
     /// module-scoped: the collector binds it as an item, and it takes no
     /// place in the textual chain. (Macros 2.0 hygiene is not modeled:
     /// its expansions are `macro_rules!` ones.)
@@ -904,8 +904,8 @@ impl State {
                 .insert(mac, (declared::Declared::of(&name), name.into()));
         }
         self.note_features(mac, features);
-        // Its deprecation, as a `macro_rules!` definition's (audit 183:
-        // its clients' invocations report it, `audit183/decl/m6c.rs`).
+        // Its deprecation, as a `macro_rules!` definition's (its
+        // clients' invocations report it).
         self.note_deprecation(file, mac, deprecation);
         Ok(())
     }
@@ -988,7 +988,7 @@ impl State {
                 }
             }
             // `use path::{self};` names a module a macro path may pass
-            // through (PA32: `use crate::mem::{self, ..}`).
+            // through (`use crate::mem::{self, ..}`).
             ImportKind::SelfImport => {}
         }
         if self.import_next.len() <= id as usize {
@@ -1052,8 +1052,8 @@ impl State {
     }
 
     /// Whether the macro whose syntax is at `offset` of unit `file` allows
-    /// gated cfg option feature `feature` (`cfg_target_has_atomic`, PA8;
-    /// `cfg_target_has_reliable_f16_f128`, PA42).
+    /// gated cfg option feature `feature` (`cfg_target_has_atomic`;
+    /// `cfg_target_has_reliable_f16_f128`).
     fn allows_cfg(&self, file: u32, offset: u32, feature: &str) -> bool {
         Allowance::FEATURES
             .iter()
@@ -1118,7 +1118,7 @@ impl State {
 
     /// The defining module of the opaque `macro` whose body wrote the
     /// token at `offset` of unit `file`, if one did: where its paths
-    /// resolve (rustc's def-site hygiene of macros 2.0, PA32).
+    /// resolve (rustc's def-site hygiene of macros 2.0).
     pub(crate) fn def_site_module(&self, file: u32, offset: u32) -> Option<u32> {
         if self.opaque_macros.is_empty() {
             return None;
@@ -1135,7 +1135,7 @@ impl State {
 
     /// The macro crate and expansion context of the token at `offset` of
     /// unit `file`, when a procedural macro spelled it with a def-site
-    /// span (PA38).
+    /// span.
     pub(crate) fn procedural_def_site(&self, file: u32, offset: u32) -> Option<(u32, u32)> {
         self.files
             .get(file as usize)?
@@ -1151,7 +1151,7 @@ impl State {
     }
 
     /// The value of attribute token `node` of unit `file` (spelled in
-    /// `src`) when it is a captured string literal (PA42).
+    /// `src`) when it is a captured string literal.
     pub(crate) fn captured_str(
         &self,
         file: u32,
@@ -1284,7 +1284,7 @@ impl State {
                 ..
             } => {
                 // An imported macro names its crate, by its place among the
-                // graph's identities (PA29).
+                // graph's identities.
                 if node == NONE {
                     let c = k.imported.macro_origin(def);
                     let c = c.map_or(0, |(c, _)| k.imported.graph.place(c));
@@ -1304,7 +1304,7 @@ impl State {
     }
 
     /// Whether a macro of another crate than `krate`, or a builtin one,
-    /// wrote the syntax at `offset` of unit `file` (PA46: rustc's
+    /// wrote the syntax at `offset` of unit `file` (rustc's
     /// `in_external_macro`).
     pub fn in_foreign_macro(&self, k: &Crate, krate: u32, (file, offset): (u32, u32)) -> bool {
         let context = syntax_context(&self.files, file, offset);
@@ -1321,9 +1321,9 @@ impl State {
     }
 
     /// Where the unit's own crate caused the syntax at `at` in expansion
-    /// context `context` (PA46): the innermost call site in that crate's
-    /// files, as rustc moves a span inside another crate's macro. `None`
-    /// when that crate has no part in it.
+    /// context `context`: the innermost call site in that crate's files,
+    /// as rustc moves a span inside another crate's macro. `None` when
+    /// that crate has no part in it.
     fn use_site(&self, k: &Crate, at: (u32, u32), mut context: u32) -> Option<(u32, u32)> {
         let own = self.config.session.as_ref().map_or(0, |s| s.krate);
         let foreign =
@@ -1612,18 +1612,18 @@ struct Session<'p> {
     /// requested path, each requested from the provider once.
     env_cache: FxMap<String, Option<Result<String, ()>>>,
     resources: FxMap<String, Option<Vec<u8>>>,
-    /// The whole-graph crate being expanded (PA33): 0 for the root crate,
-    /// `1 + i` for guest `i`.
+    /// The whole-graph crate being expanded: 0 for the root crate, `1 +
+    /// i` for guest `i`.
     krate_now: u32,
-    /// That crate's own environment (PA34): a guest's
-    /// `--source-guest-env` variables, which its `env!` and `option_env!`
-    /// read before the process environment.
+    /// That crate's own environment: a guest's `--source-guest-env`
+    /// variables, which its `env!` and `option_env!` read before the
+    /// process environment.
     env_now: Vec<(String, String)>,
-    /// The procedural macro crates and their hosts (PA38).
+    /// The procedural macro crates and their hosts.
     procedural: procedural::server::Runtime,
-    /// The tests of a `--test` crate (PA46).
+    /// The tests of a `--test` crate.
     harness: harness::Harness,
-    /// rustc's metavariable span table (PA38): the `$x` (unit, range and
+    /// rustc's metavariable span table: the `$x` (unit, range and
     /// context) each span (physical range and context) recorded first.
     metavar_spans: FxMap<[u32; 4], [u32; 4]>,
     /// The first attribute no macro is declared for, reported once the
@@ -1635,7 +1635,7 @@ struct Session<'p> {
 /// (rustc's E0554).
 pub const STABLE_CHANNEL: &str = "`#![feature]` may not be used on the stable release channel";
 
-/// A whole-graph guest crate (PA33, `--source-guest KEY@EDITION=PATH`):
+/// A whole-graph guest crate (`--source-guest KEY@EDITION=PATH`):
 /// expanded after the root crate and the guests before it, with its own
 /// cfg options when `--source-guest-cfg` names it, else the root's.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1643,22 +1643,22 @@ pub struct Guest {
     /// What the command line and the graph know it by.
     pub key: String,
     /// Its crate name, its key unless `--source-guest-crate-name` gives
-    /// another (PA46).
+    /// another.
     pub name: String,
     pub path: std::path::PathBuf,
     pub cfg: Option<Vec<crate::cfg::CfgOption>>,
-    /// Its own build-script environment (PA34, `--source-guest-env`),
-    /// one value per variable, over the process environment.
+    /// Its own build-script environment (`--source-guest-env`), one
+    /// value per variable, over the process environment.
     pub env: Vec<(String, String)>,
-    /// Its own extern list (PA46, `--source-guest-extern`), in place of
-    /// every earlier crate: names and the numbers of their crates.
+    /// Its own extern list (`--source-guest-extern`), in place of every
+    /// earlier crate: names and the numbers of their crates.
     pub externs: Option<Vec<(String, u32)>>,
-    /// Where its dep-info is written (PA46).
+    /// Where its dep-info is written.
     pub dep_info: Option<std::path::PathBuf>,
     /// Whether it is compiled as on the stable release channel, where
-    /// `#![feature]` is an error (PA46).
+    /// `#![feature]` is an error.
     pub stable: bool,
-    /// Its `KEY@EDITION` (PA34).
+    /// Its `KEY@EDITION`.
     pub edition: crate::edition::Edition,
 }
 
@@ -1679,13 +1679,13 @@ pub fn expand_crate(
     let links_std = source_core && graph.crates.iter().any(|a| a.name == "std");
     let again = source_core.then(|| (root.text.clone(), root.path.clone(), root.identity.clone()));
     let mut loaded = names::load::load(root, provider, &config, true).map_err(plain)?;
-    // A `no_std` client of a source core (PA32's consumers) gets rustc's
+    // A `no_std` client of a source core (the consumers) gets rustc's
     // injection (`rustc_builtin_macros::standard_library_imports`): the
     // core's `macro_use`, its edition prelude as `#[prelude_import]` and
     // `compiler_builtins`, appended so the root's offsets stay; it is then
     // a `no_core` source client with that source prelude. A root that
-    // links std gets its prelude and `macro_use` (PA46); one that declares
-    // its own `#[prelude_import]`, std, keeps it.
+    // links std gets its prelude and `macro_use`; one that declares its
+    // own `#[prelude_import]`, std, keeps it.
     if let Some((text, path, identity)) = again
         && (loaded.no_std || links_std)
         && !loaded.no_core
@@ -1825,11 +1825,11 @@ pub fn expand_crate(
     state.deprecated_suggestion = suggestion;
     state.decl_macro = decl_macro;
     let crate_name = resolve_crate_name(crate_name, attr_name, stem)?;
-    // A `no_core` crate has no builtin macro prelude (PA25).
+    // A `no_core` crate has no builtin macro prelude.
     let builtins: &[NameId] = if loaded.no_core { &[] } else { &builtin_names };
     let mut c = collect::expansion_collector(loaded, state, builtins);
     // The imported crates' definitions follow the builtin macros and
-    // precede the crate's own (PA29).
+    // precede the crate's own.
     crate::metadata::import::publish(&mut c.krate, graph);
     let mut session = Session {
         c,
@@ -2018,7 +2018,7 @@ impl Session<'_> {
         // The builtin `test` macro a direct `#[test]` demanded is defined
         // after every collected definition, before the primitives, unless a
         // path or alias reached it first; that one's import defines it later
-        // (the reference's def numbers, PA41).
+        // (the reference's def numbers).
         if let Some(state) = self.c.pa8.as_deref()
             && state.direct_test
             && state.test_macro == NONE
@@ -2042,8 +2042,8 @@ impl Session<'_> {
     }
 
     /// Queues the invocations the last collection found, in order.
-    /// Expands each whole-graph guest after the crates before it (PA33):
-    /// its root gets rustc's `no_std` injection (core's prelude and
+    /// Expands each whole-graph guest after the crates before it: its
+    /// root gets rustc's `no_std` injection (core's prelude and
     /// `#[macro_use] extern crate core`), its own textual scope and
     /// macro-use prelude, and its cfg options while it expands.
     fn expand_guests(&mut self, guests: &[Guest]) -> Result<(), ExpandError> {
@@ -2072,7 +2072,7 @@ impl Session<'_> {
             if procedural.and_then(|p| p.crate_name.as_deref()) == Some(guest.key.as_str()) {
                 config.set_proc_macro();
             }
-            // Its reads are its own (its dep-info, PA46), and so are the
+            // Its reads are its own (its dep-info), and so are the
             // copies of what it includes, parsed in its edition.
             self.provider.take_reads();
             self.env_cache.clear();
@@ -2086,8 +2086,8 @@ impl Session<'_> {
                 .map_err(|e| error(format!("cannot read guest {}: {e}", guest.path.display())))?;
             let mut text = crate::source::normalize(provided.bytes)
                 .map_err(|_| error(format!("guest {} is not UTF-8", guest.key)))?;
-            // The guest root's errors are at the unit it would take (PA35
-            // audit: a parse error keeps its offset, as the reference's).
+            // The guest root's errors are at the unit it would take (a
+            // parse error keeps its offset, as the reference's).
             let unit = self.c.krate.files.len() as u32;
             let ast = crate::syntax::parse_crate_with_docs(&text, guest.edition, config.skip_docs)
                 .map_err(|e| {
@@ -2139,7 +2139,7 @@ impl Session<'_> {
             } else if !no_core {
                 // rustc's injected `extern crate std` finds no crate
                 // (E0463); the reference names the missing earlier crate
-                // (PA35 audit probe `std-injection/a.rs`).
+                // (probe `std-injection/a.rs`).
                 let message = format!(
                     "guest crate `{}` needs a `std` crate before it: none of the session's earlier crates has that name",
                     guest.key
@@ -2202,7 +2202,7 @@ impl Session<'_> {
             let krate = self.krate_now;
             self.env_now.clone_from(&guest.env);
             let root_file = &self.c.krate.files[files_before];
-            // Its recursion limit is its own root's (PA45 audit).
+            // Its recursion limit is its own root's.
             let (limit, _, flags) = root_attributes(files_before as u32, root_file, &config)?;
             self.recursion_limit = limit;
             let state = self.state();
@@ -2210,9 +2210,9 @@ impl Session<'_> {
             state.config = config;
             (state.staged, state.deprecated_suggestion, state.decl_macro) = flags;
             state.macro_use_prelude.clear();
-            // A guest's root invocations start at the root depth, not at
-            // the last expansion of the crate before it (PA38: `proc_macro`'s
-            // nested `minimal_quote!` after std's deepest expansion).
+            // A guest's root invocations start at the root depth, not at the
+            // last expansion of the crate before it (`proc_macro`'s nested
+            // `minimal_quote!` after std's deepest expansion).
             state.depth = 1;
             state.parent_override = NONE;
             state.waiter = NONE;
@@ -2397,7 +2397,7 @@ impl Session<'_> {
         let mut blocked = false;
         if absolute {
             // A `::`-rooted macro path names a macro of an extern prelude
-            // crate, or of the crate root before edition 2018 (PA41).
+            // crate, or of the crate root before edition 2018.
             let at = (p.ctx.module, p.ctx.scope);
             return match self.rooted_path_macro(p.ctx.file, at, true, &segments, &mut blocked) {
                 Some((mac, access)) if self.c.krate.accessible(access, p.ctx.module) => {
@@ -2410,7 +2410,7 @@ impl Session<'_> {
         let found = if segments.len() == 1 {
             let name = self.intern_span(p.ctx.file, segments[0].0);
             // An imported `local_inner_macros` body's `name!` is
-            // `$crate::name!` (PA31).
+            // `$crate::name!`.
             let local_inner = match self.c.pa8.as_deref() {
                 Some(state) => state.local_inner_scope(&self.c.krate, p.ctx.file, segments[0].0.lo),
                 None => None,
@@ -2638,7 +2638,7 @@ impl Session<'_> {
         while at != NONE {
             let id = at;
             at = self.state().import_next[id as usize];
-            // The `#[prelude_import]` binds nothing in its scope (PA32).
+            // The `#[prelude_import]` binds nothing in its scope.
             if id == self.c.krate.prelude_import {
                 continue;
             }
@@ -2810,7 +2810,7 @@ impl Session<'_> {
 
     /// The core library macro a two-segment path through an extern
     /// prelude or `extern crate` name of the library root names:
-    /// `core::option_env` (PA26).
+    /// `core::option_env`.
     fn library_path_macro(
         &mut self,
         file: u32,
@@ -3033,7 +3033,7 @@ impl Session<'_> {
         let id = self.commit(&p, mac, expansion.rule, expansion.parser_calls);
         let context = id + 1;
         // Each token a documentation comment of the input desugars to
-        // stands for the whole comment (rustc's spans, PA38).
+        // stands for the whole comment (rustc's spans).
         let state = self.state();
         let info = &mut state.files[file as usize];
         for (span, comment) in state.engine.doc_tokens() {
@@ -3357,7 +3357,7 @@ impl Session<'_> {
 
     /// Appends a builtin's result spelling, attributed to the invocation,
     /// and installs it: one token of `kind`, or with `None` the tokens it
-    /// lexes to (`option_env!`'s constructor path, PA26).
+    /// lexes to (`option_env!`'s constructor path).
     fn install_spelling(
         &mut self,
         p: &Pending,

@@ -1,5 +1,5 @@
-//! Hidden regions of opaque results (PA21): a defining body's view of
-//! its `impl Trait` result is the hidden type, whose regions are fresh
+//! Hidden regions of opaque results: a defining body's view of its
+//! `impl Trait` result is the hidden type, whose regions are fresh
 //! variables ([`Rx::function_body`]). Each must equal one of its opaque
 //! type's captured lifetimes or `'static` (rustc's member constraints):
 //! once the body's requirements hold, [`Graph::choose`] picks the least
@@ -19,7 +19,7 @@ const NO_CHOICE: &str = "hidden lifetime has no unique permitted choice";
 impl Rx<'_> {
     /// The declared result of defining body `f` and its normal form there,
     /// each opaque type it defines replaced by its hidden type. An `async
-    /// fn`'s body gives its written result (PA43).
+    /// fn`'s body gives its written result.
     pub(super) fn declared_result(&self, f: &FnRecord) -> Option<(TyId, TyId)> {
         let typed = self.typed;
         if let Some(future) = typed.async_fns.get(&f.def) {
@@ -220,7 +220,7 @@ impl Rx<'_> {
                     }
                 }
             }
-            // A generated body's value's are its walk's (PA43).
+            // A generated body's value's are its walk's.
             let mut values: Vec<(Region, Rg)> = Vec::new();
             for &(long, short) in needs.iter() {
                 for r in [long, short] {

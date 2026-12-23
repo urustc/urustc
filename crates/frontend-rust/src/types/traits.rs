@@ -1,5 +1,5 @@
-//! User traits and their implementations (PA19): the inventory of trait
-//! and impl owners, the trait's `Self` parameter, member signatures, the
+//! User traits and their implementations: the inventory of trait and
+//! impl owners, the trait's `Self` parameter, member signatures, the
 //! trait predicates items declare and the impl index by `Self` head.
 //! Impl headers and conformance are [`super::traitimpls`]'s, coherence
 //! [`super::overlap`]'s and concrete selection [`super::implselect`]'s.
@@ -8,10 +8,10 @@
 //! member functions before signatures, as inherent impls are marked, so a
 //! member's signature waits for its owner's frame. A trait's parameters
 //! are its `Self` (index 0) followed by its own type and const
-//! parameters; a member's are its owner's followed by its own, so a
-//! trait method's function item carries `[Self, trait args.., own..]` and
-//! an impl method's `[impl args.., own..]`. Lifetimes of an owner are the
-//! first early binder indices of its members (PA18's impl frame).
+//! parameters; a member's are its owner's followed by its own, so a trait
+//! method's function item carries `[Self, trait args.., own..]` and an
+//! impl method's `[impl args.., own..]`. Lifetimes of an owner are the
+//! first early binder indices of its members (the impl frame).
 //!
 //! Trait predicates (`T: Tr<..>`, where-clauses, supertraits) are kept per
 //! item as [`TraitPred`]s over the item's parameters; a body's
@@ -63,23 +63,23 @@ pub struct TraitDecl {
     pub self_term: TyId,
     /// The member functions in definition order.
     pub members: Vec<u32>,
-    /// The associated type declarations in definition order (PA20).
+    /// The associated type declarations in definition order.
     pub assoc: Vec<u32>,
-    /// The associated constant declarations in definition order (PA20).
+    /// The associated constant declarations in definition order.
     pub consts: Vec<u32>,
     /// The number of lifetime parameters.
     pub lifetimes: u32,
     /// Whether the header and members are checked.
     pub checked: bool,
     /// An `auto trait`: a type without its own implementation meets it
-    /// through its components (PA20 `custom-auto-source`).
+    /// through its components (`custom-auto-source`).
     pub auto: bool,
     /// The language item its `#[lang = "..."]` names, if the typer gives
-    /// it meaning (a `no_core` crate declares its own, PA25).
+    /// it meaning (a `no_core` crate declares its own).
     pub lang: Option<Lang>,
 }
 
-/// The language items a source trait can be (PA25 `no_core` fixtures).
+/// The language items a source trait can be (`no_core` fixtures).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lang {
     /// `sized`: met by every sized type.
@@ -93,78 +93,78 @@ pub enum Lang {
     CloneFn,
     Copy,
     /// `fn`, `fn_mut` and `fn_once`: the callable traits, whose members
-    /// alone may declare the `"rust-call"` convention (PA31) and whose
-    /// paths take parenthesized arguments (PA32, [`Lang::callable_kind`]).
+    /// alone may declare the `"rust-call"` convention and whose paths take
+    /// parenthesized arguments ([`Lang::callable_kind`]).
     Fn,
     FnMut,
     FnOnce,
     /// `phantom_data`: a struct whose type parameter counts as used
-    /// covariantly (PA31).
+    /// covariantly.
     PhantomData,
     /// `destruct`: met by every type; a `[const]` bound lets a `const
-    /// fn` destroy its subject (PA31).
+    /// fn` destroy its subject.
     Destruct,
     /// `pointee_trait`: met by every type, its `metadata_type` the
-    /// built-in pointer metadata ([`super::pointee`], PA31).
+    /// built-in pointer metadata ([`super::pointee`]).
     Pointee,
     /// `tuple_trait`: met by the tuple types (the callable traits'
-    /// argument bound, PA32).
+    /// argument bound).
     Tuple,
-    /// `sync`: a source core's `Sync` auto trait, which its statics owe
-    /// (PA32).
+    /// `sync`: a source core's `Sync` auto trait, which its statics
+    /// owe.
     Sync,
-    /// `fn_ptr_trait`: met by the function pointers alone (PA32; under
+    /// `fn_ptr_trait`: met by the function pointers alone (under
     /// `with_negative_coherence` a rigid other type refutes it in the
     /// overlap check, [`Cx::where_disjoint`]).
     FnPtr,
     /// `discriminant_kind`: met by every type, its `discriminant_type`
     /// an enum's discriminant integer, `u8` for another type
-    /// ([`super::pointee::discriminant`], PA32).
+    /// ([`super::pointee::discriminant`]).
     DiscriminantKind,
     /// `index` and `index_mut`: the traits a source core's index
-    /// expressions call (PA32, [`super::indexsource`]).
+    /// expressions call ([`super::indexsource`]).
     Index,
     IndexMut,
-    /// `Try`: the trait whose `branch` the `?` operator calls (PA32,
-    /// [`super::tryop`]).
+    /// `Try`: the trait whose `branch` the `?` operator calls
+    /// ([`super::tryop`]).
     Try,
     /// `iterator`: the trait whose `next` a source core's `for` loop
-    /// calls (PA32, [`super::forsource`]).
+    /// calls ([`super::forsource`]).
     Iterator,
     /// `structural_peq`: the marker a source core's `PartialEq` derive
-    /// implements, which its constant patterns owe (PA32,
-    /// [`super::structural`]).
+    /// implements, which its constant patterns owe
+    /// ([`super::structural`]).
     StructuralPeq,
-    /// `deref`: the trait an overloaded dereference calls (PA32,
-    /// [`super::derefsource`]).
+    /// `deref`: the trait an overloaded dereference calls
+    /// ([`super::derefsource`]).
     Deref,
     /// `deref_mut`: the trait a mutable overloaded dereference calls.
     DerefMut,
     /// `unsize`: met by the builtin unsizings alone (an object of a
     /// sized type, a slice of an array, a struct's tail), and
     /// `coerce_unsized`: the trait whose impls a struct value's
-    /// coercion selects (PA32, [`super::coerceunsized`]).
+    /// coercion selects ([`super::coerceunsized`]).
     Unsize,
     CoerceUnsized,
     /// `dispatch_from_dyn`: the trait by whose impls a method of an object
-    /// takes a struct receiver (PA44, [`super::dispatch`]).
+    /// takes a struct receiver ([`super::dispatch`]).
     DispatchFromDyn,
     /// `trivial_clone`: rustc's own for the types it implements `Copy`
-    /// and `Clone` for (PA33 alloc's `ConvertVec` specialization of a
-    /// tuple slice's `to_vec`).
+    /// and `Clone` for (alloc's `ConvertVec` specialization of a tuple
+    /// slice's `to_vec`).
     TrivialClone,
     /// `future_trait`, `fused_iterator` and `coroutine`: the traits the
-    /// generated bodies implement (PA43, [`super::generated`]).
+    /// generated bodies implement ([`super::generated`]).
     Future,
     FusedIterator,
     Coroutine,
     /// `unpin`: an auto trait no async or `static` coroutine body meets.
     Unpin,
-    /// `legacy_receiver`: the trait a typed receiver's steps hold (PA43,
-    /// [`super::receiver`]).
+    /// `legacy_receiver`: the trait a typed receiver's steps hold
+    /// ([`super::receiver`]).
     LegacyReceiver,
     /// `async_fn`, `async_fn_mut` and `async_fn_once`: the callable
-    /// traits whose calls give futures (PA44, [`super::asyncclosure`]).
+    /// traits whose calls give futures ([`super::asyncclosure`]).
     AsyncFn,
     AsyncFnMut,
     AsyncFnOnce,
@@ -289,13 +289,13 @@ pub struct ImplDecl {
     /// The impl's own associated type definitions in definition order.
     pub assoc_defined: Vec<u32>,
     /// `(trait declaration, impl definition)` of each associated type,
-    /// in the trait's order, once checked (PA20).
+    /// in the trait's order, once checked.
     pub assoc: Vec<(u32, u32)>,
     /// The impl's own associated constants in definition order.
     pub consts_defined: Vec<u32>,
     /// `(trait declaration, impl constant)` of each associated constant
     /// in the trait's order, once checked; an impl constant of [`NONE`]
-    /// selects the trait's default (PA20).
+    /// selects the trait's default.
     pub consts: Vec<(u32, u32)>,
     /// The impl's lifetime parameter count.
     pub lifetimes: u32,
@@ -304,10 +304,10 @@ pub struct ImplDecl {
 /// A trait impl method's lifetime contract (rustc's region part of
 /// `compare_method_predicate_entailment`), over universals `bound(0, i)`:
 /// the impl method's lifetime parameters in index order, then the trait
-/// method's late-bound ones, liberated. PA15 checks that the impl
-/// method's signature, its late-bound lifetimes fresh, is a subtype of
-/// the trait method's under the assumptions and the implied bounds of the
-/// trait method's signature, and that the requirements hold.
+/// method's late-bound ones, liberated. The region check checks that the
+/// impl method's signature, its late-bound lifetimes fresh, is a subtype
+/// of the trait method's under the assumptions and the implied bounds of
+/// the trait method's signature, and that the requirements hold.
 #[derive(Clone, Debug)]
 pub struct MethodContract {
     /// The impl method.
@@ -329,7 +329,7 @@ pub struct MethodContract {
     /// The signatures of its callable bounds, likewise.
     pub callables: Vec<(TyId, TyId)>,
     /// The impl method's implementations of the trait method's trait
-    /// results, each well-formed under the assumptions (PA21).
+    /// results, each well-formed under the assumptions.
     pub implementations: Vec<TyId>,
     /// The trait method's parameter and result types with its family
     /// applications normalized, when that changes them: the impl
@@ -353,7 +353,7 @@ pub(super) enum Sizing {
 #[derive(Default)]
 pub struct Traits {
     pub decls: Vec<TraitDecl>,
-    /// The library's stated impls (PA26), by index in [`Traits::impls`].
+    /// The library's stated impls, by index in [`Traits::impls`].
     pub library_impls: FxMap<u32, ()>,
     /// Whether every impl is indexed ([`Cx::check_trait_impls`]): only
     /// then does a missing candidate refute a nested where-clause
@@ -362,10 +362,10 @@ pub struct Traits {
     /// The first source trait that is each language item ([`Lang`]).
     langs: Langs,
     /// The language traits of [`super::opcall::SOURCE_LANGS`] a `no_core`
-    /// crate or its graph's source cores declare, one bit each (PA31).
+    /// crate or its graph's source cores declare, one bit each.
     pub source_langs: u32,
     /// A `no_core` crate's own trait of each such bit (by its index;
-    /// PA32's operators of non-primitive operands call its method).
+    /// core's operators of non-primitive operands call its method).
     pub source_defs: FxMap<u32, u32>,
     /// A trait definition to its declaration.
     pub of_def: FxMap<u32, u32>,
@@ -377,7 +377,7 @@ pub struct Traits {
     /// Per (trait definition, member name), its first member of that name.
     pub member_named: FxMap<(u32, u32), u32>,
     /// Per member name, the trait members of that name in definition
-    /// order (lexical method candidates are found by name, PA19).
+    /// order (lexical method candidates are found by name).
     pub members_by_name: FxMap<u32, Vec<u32>>,
     pub impls: Vec<ImplDecl>,
     /// An impl's `Self` definition to its impl.
@@ -385,21 +385,21 @@ pub struct Traits {
     /// An impl member function or associated constant to its impl.
     pub impl_member: FxMap<u32, u32>,
     /// Per (trait definition, name), its associated constant declaration
-    /// (PA20; functions are in [`Traits::member_named`]).
+    /// (functions are in [`Traits::member_named`]).
     pub const_named: FxMap<(u32, u32), u32>,
     /// Per name, the trait constant declarations of that name in
     /// definition order (lexical lookup, as for methods).
     pub consts_by_name: FxMap<u32, Vec<u32>>,
     /// An impl's associated type definition to its elaborated template
-    /// over the impl's parameters (PA20).
+    /// over the impl's parameters.
     pub assoc_ty: FxMap<u32, TyId>,
-    /// A trait's associated type declaration to its trait's declaration
-    /// (PA20).
+    /// A trait's associated type declaration to its trait's
+    /// declaration.
     pub assoc_of: FxMap<u32, u32>,
     /// Per (trait definition, name), its associated type declaration.
     pub assoc_named: FxMap<(u32, u32), u32>,
     /// An associated type declaration's outlives bounds over its trait's
-    /// lifetimes (PA20).
+    /// lifetimes.
     pub assoc_outlives: FxMap<u32, Vec<Region>>,
     /// The outlives bounds its trait's where-clauses give its projection
     /// (`where Self::Out: 'a`; implied by the trait, not declared).
@@ -410,11 +410,11 @@ pub struct Traits {
     pub constraint_outlives: FxMap<u32, Vec<(TyId, Region)>>,
     /// A trait's outlives bounds on `Self` (`trait A<'a>: 'a`, `where
     /// Self: 'static`) over its lifetimes; a projection whose trait
-    /// bounds name the trait outlives them (PA20).
+    /// bounds name the trait outlives them.
     pub self_outlives: FxMap<u32, Vec<Region>>,
     /// An impl's associated type definition to its impl.
     pub impl_assoc: FxMap<u32, u32>,
-    /// The generic associated type declarations and definitions (PA21).
+    /// The generic associated type declarations and definitions.
     pub families: FxMap<u32, super::family::Family>,
     /// A trait definition to its checked impls, in definition order.
     pub by_trait: FxMap<u32, Vec<u32>>,
@@ -428,11 +428,11 @@ pub struct Traits {
     pub by_arg: FxMap<(u32, u64, u64), Vec<u32>>,
     pub open_head: FxMap<(u32, u64), Vec<u32>>,
     pub blanket: FxMap<u32, Vec<u32>>,
-    /// The negative impls (`impl !Trait for T`, PA31 `negative_impls`):
-    /// never candidates, but relevant to an auto trait's goals of their
-    /// head ([`Traits::relevant`]), whose structural proof they rule out.
+    /// The negative impls (`impl !Trait for T`, `negative_impls`): never
+    /// candidates, but relevant to an auto trait's goals of their head
+    /// ([`Traits::relevant`]), whose structural proof they rule out.
     pub negative: FxMap<u32, ()>,
-    /// The reservation impls (`#[rustc_reservation_impl]`, PA32 core's
+    /// The reservation impls (`#[rustc_reservation_impl]`, core's
     /// `impl<T> From<!> for T`): never indexed nor selected, overlapping
     /// no impl, but possible where the overlap check decides a
     /// where-clause ([`Traits::reserved_of`], rustc's ambiguous
@@ -440,34 +440,33 @@ pub struct Traits {
     pub reserved: FxMap<u32, ()>,
     pub reserved_of: FxMap<u32, Vec<u32>>,
     /// The const traits (`const trait`) by definition and the const
-    /// impls (`const impl`) by `Self` definition (PA31
-    /// `const_trait_impl`).
+    /// impls (`const impl`) by `Self` definition (`const_trait_impl`).
     pub const_items: FxMap<u32, ()>,
     /// The trait members a const context may not call
-    /// (`#[rustc_non_const_trait_method]`, PA31).
+    /// (`#[rustc_non_const_trait_method]`).
     pub nonconst_members: FxMap<u32, ()>,
     /// The source functions whose bodies the const checker skips
-    /// (`#[rustc_do_not_const_check]`, PA32 core's `ptr_guaranteed_cmp`
+    /// (`#[rustc_do_not_const_check]`, core's `ptr_guaranteed_cmp`
     /// compares its raw pointers).
     pub unchecked_const: FxMap<u32, ()>,
     /// The source functions callable only at compile time
-    /// (`#[rustc_comptime]`, PA31): const to the const checker (rustc's
+    /// (`#[rustc_comptime]`): const to the const checker (rustc's
     /// `Constness::Const { always: true }`).
     pub comptime_fns: FxMap<u32, ()>,
     /// The source core's declared intrinsics written with a fallback
-    /// body (`#[rustc_intrinsic] const fn const_eval_select(..) { .. }`,
-    /// PA31): lowering selects them by role as the bodiless ones,
+    /// body (`#[rustc_intrinsic] const fn const_eval_select(..) { ..
+    /// }`): lowering selects them by role as the bodiless ones,
     /// [`crate::lower::intrinsic_decl`].
     pub fallback_intrinsics: FxMap<u32, ()>,
     /// The functions of inherent `const impl`s, each with its impl
-    /// (PA32: core's `const impl<I: [const] Clone> Cycle<I>`): `const`
-    /// members whose impl's `[const]` bounds are their call obligations.
+    /// (core's `const impl<I: [const] Clone> Cycle<I>`): `const` members
+    /// whose impl's `[const]` bounds are their call obligations.
     pub const_inherent: FxMap<u32, u32>,
     /// Each imported trait member's record flags, read once as its trait
-    /// is declared (PA31).
+    /// is declared.
     pub imported_flags: FxMap<u32, u8>,
     /// The traits whose source declaration prohibits explicit impls
-    /// (`#[rustc_deny_explicit_impl]`, PA31).
+    /// (`#[rustc_deny_explicit_impl]`).
     pub deny_explicit: FxMap<u32, ()>,
     pub negative_head: FxMap<(u32, u64), Vec<u32>>,
     pub negative_blanket: FxMap<u32, Vec<u32>>,
@@ -478,15 +477,15 @@ pub struct Traits {
     pub preds: Vec<TraitPred>,
     /// The constness of imported predicates' bounds that are `[const]` or
     /// `const` ([`crate::syntax::BOUND_MAYBE_CONST`],
-    /// [`crate::syntax::BOUND_CONST`]), by predicate index (PA31).
+    /// [`crate::syntax::BOUND_CONST`]), by predicate index.
     pub imported_constness: FxMap<u32, u8>,
     /// Each specializing trait impl's parent: the most specific impl it
-    /// specializes (`min_specialization`, PA31 [`super::specialize`]),
-    /// by impl index; a source impl's from its overlap check, an
-    /// imported one's from its record (version 15).
+    /// specializes (`min_specialization`, [`super::specialize`]), by
+    /// impl index; a source impl's from its overlap check, an imported
+    /// one's from its record (version 15).
     pub spec_parent: FxMap<u32, u32>,
     /// The quantified predicates' sources ([`TraitPred`] file and node)
-    /// with their binder's region count (PA21, [`super::quantified`]).
+    /// with their binder's region count ([`super::quantified`]).
     pub quantified: FxMap<u64, u32>,
     /// The quantified predicates' environment forms with their binder's
     /// region count: a use's goal of one is proved under its binder
@@ -520,7 +519,7 @@ pub struct Traits {
     /// Per impl whose header named closed projections, its written
     /// application (its [`ImplDecl::tref`] holds the normal forms): the
     /// regions only the normal forms relate are its lifetime alias
-    /// equations (PA20).
+    /// equations.
     pub written_headers: FxMap<u32, List>,
     /// The open predicate frames, innermost last: each the indices of
     /// the predicates its recorder pushed itself ([`Cx::open_preds`]).
@@ -594,7 +593,7 @@ impl Traits {
 
     /// Whether a predicate of `def` is an associated equality: `def` is
     /// an associated type declaration, its arguments the trait's then
-    /// the value (`T: A<Out = X>` records `<T as A>::Out == X`, PA20).
+    /// the value (`T: A<Out = X>` records `<T as A>::Out == X`).
     pub fn is_equality(&self, def: u32) -> bool {
         self.assoc_of.contains_key(&def)
     }
@@ -641,7 +640,7 @@ impl Cx<'_> {
     }
 
     /// Whether definition `def` is a source trait or a builtin auto
-    /// trait (PA23's `Send`, `Sync`, `Unpin`, `UnwindSafe` and
+    /// trait (object typing's `Send`, `Sync`, `Unpin`, `UnwindSafe` and
     /// `RefUnwindSafe`, which bounds, impls and goals name as they name
     /// a source auto trait).
     pub fn is_user_trait(&self, def: u32) -> bool {
@@ -653,8 +652,8 @@ impl Cx<'_> {
     }
 
     /// Whether trait `def` is stated without syntax: a builtin auto
-    /// trait (PA23), a published library trait (PA26) or an imported
-    /// source trait (PA31), none with lifetime parameters.
+    /// trait, a published library trait or an imported source trait,
+    /// none with lifetime parameters.
     pub fn stated_trait(&self, def: u32) -> bool {
         self.builtin_auto(def).is_some()
             || self.library_trait(def).is_some()
@@ -677,7 +676,7 @@ impl Cx<'_> {
     /// = "..."]` names.
     pub(super) fn item_lang_as<R>(&self, def: u32, of: impl Fn(&str) -> Option<R>) -> Option<R> {
         let d = self.k.defs[def as usize];
-        // An imported declaration's is its source core's role (PA31).
+        // An imported declaration's is its source core's role.
         if d.file == NONE {
             return of(self.k.imported.role_of(crate::metadata::LANG_ROLE, def)?);
         }
@@ -817,8 +816,8 @@ impl Cx<'_> {
         })
     }
 
-    /// Whether function `def` is compile-time only (`#[rustc_comptime]`,
-    /// PA31): callable in constant contexts and comptime bodies, never at
+    /// Whether function `def` is compile-time only (`#[rustc_comptime]`):
+    /// callable in constant contexts and comptime bodies, never at
     /// runtime. An imported one carries its provider's flag.
     pub(super) fn is_comptime(&mut self, def: u32) -> bool {
         let k = self.k;
@@ -888,10 +887,9 @@ impl Cx<'_> {
                 t.file != NONE && matches!(t.kind, DefKind::Struct | DefKind::Enum | DefKind::Alias)
             });
         match self.reference(d.file, path, Ns::Type) {
-            // Nothing implements a trait alias.
-            // Nor the library's `Clone`, typed or not (the reference), nor
-            // its `Copy` or `Sized` (rustc's E0204 or E0322 for `impl<S>
-            // Copy for W<S>`; the PA45 audit).
+            // Nothing implements a trait alias. Nor the library's `Clone`,
+            // typed or not (the reference), nor its `Copy` or `Sized`
+            // (rustc's E0204 or E0322 for `impl<S> Copy for W<S>`).
             Some(t)
                 if self.is_trait_alias(t)
                     || self.k.library.is_clone_trait(t)
@@ -951,7 +949,7 @@ impl Cx<'_> {
         let mut reserving: FxMap<u32, bool> = FxMap::default();
         for (def, d) in (k.trait_pass_defs()).map(|def| (def as usize, &k.defs[def as usize])) {
             if d.file == NONE {
-                // A published library trait (PA26), its members with it.
+                // A published library trait, its members with it.
                 if let Some(t) = k.library.lib_trait_of(def as u32) {
                     match t.kind {
                         crate::names::library::LibTraitKind::Iter(_) => self.find_iter_trait(t),
@@ -1010,8 +1008,7 @@ impl Cx<'_> {
                     consts: Vec::new(),
                     // Counted from syntax now: an impl header's early
                     // constant can name a later trait before its header
-                    // is built (ninth PA20 audit, `review113/fwdtrait_*`,
-                    // `loop111/quant_v3`: its count read 0).
+                    // is built (its count read 0).
                     lifetimes: super::generics::declared_lifetimes(k, def as u32),
                     checked: false,
                     auto,
@@ -1200,7 +1197,7 @@ impl Cx<'_> {
     }
 
     /// Declares every trait's `Self`, then every trait's own parameters
-    /// (PA19's declaration order: they precede the impls and functions
+    /// (the declaration order: they precede the impls and functions
     /// that name them).
     pub fn declare_trait_params(&mut self) -> TResult<()> {
         self.check_auto_traits()?;
@@ -1267,7 +1264,7 @@ impl Cx<'_> {
             }
             self.declare_params_after(def, &[own])?;
         }
-        // Family declarations' parameters follow every trait's (PA21).
+        // Family declarations' parameters follow every trait's.
         self.declare_trait_family_params()
     }
 
@@ -1286,7 +1283,7 @@ impl Cx<'_> {
         self.early_fn_bounds(method)?;
         self.check_member_header(method)?;
         // Its own where clauses on `Self` and the trait's parameters hold
-        // in its signature (PA32).
+        // in its signature.
         let own = self.own_param_bounds(method);
         let saved = self.assume_param_bounds(&own);
         let signed = self.drop_signature(method, &frame);
@@ -1311,11 +1308,10 @@ impl Cx<'_> {
 
     /// Declares a `no_core` crate's `clone_fn` signature with the
     /// language items, before every impl header (the reference's type
-    /// order, PA25 probes `student.tests/pa25/l149/agg`); a client's
-    /// imported `Clone` (PA32) has its provider's. Then the members of
-    /// the crate's own callable, `drop` and deref language traits, in
-    /// definition order, and its `drop_glue` function (PA41
-    /// `source-field-autorefs`; an `index` trait's keep their place).
+    /// order); a client's imported `Clone` has its provider's. Then the
+    /// members of the crate's own callable, `drop` and deref language
+    /// traits, in definition order, and its `drop_glue` function
+    /// (`source-field-autorefs`; an `index` trait's keep their place).
     pub fn declare_lang_members(&mut self) -> TResult<()> {
         if let Some(clone) = self
             .out
@@ -1329,7 +1325,7 @@ impl Cx<'_> {
                 .into_iter()
                 .find(|&m| self.item_lang(m) == Some(Lang::CloneFn))
             else {
-                // The reference (probe `l149/agg/u8b`).
+                // The reference.
                 let (file, node, _) = self.item_of(clone);
                 return Err(self.error(file, node, CLONE_FN_MISSING));
             };
@@ -1369,7 +1365,7 @@ impl Cx<'_> {
                         traits.push((at, def));
                     }
                 }
-                // `IntoFuture` is the trait of its member's item (PA43).
+                // `IntoFuture` is the trait of its member's item.
                 DefKind::Function
                     if let Some(at) = self.out.traits.member_of.get(&def)
                         && self
@@ -1414,12 +1410,11 @@ impl Cx<'_> {
     /// After every trait impl header, before the inherent ones, the
     /// reference completes each `no_core` `Clone` impl of a primitive
     /// that also has a `Copy` impl, in definition order: its member
-    /// signatures, each compared with its trait member (PA25 probes
-    /// `l149/agg/p5`–`p9`: without a `Copy` impl they keep their place in
-    /// the signature loop; `array-value`: a later impl header's types
-    /// come first; `u8e`: either impl order; `cc3`, `cc4`: a struct's,
-    /// tuple's or array's keep their place, compared after every
-    /// signature).
+    /// signatures, each compared with its trait member (without a `Copy`
+    /// impl they keep their place in the signature loop; `array-value`: a
+    /// later impl header's types come first; `u8e`: either impl order;
+    /// `cc3`, `cc4`: a struct's, tuple's or array's keep their place,
+    /// compared after every signature).
     pub fn complete_copied_clones(&mut self) -> TResult<()> {
         let traits = &self.out.traits;
         let (Some(copy), Some(clone)) = (
@@ -1456,7 +1451,7 @@ impl Cx<'_> {
                 }
                 self.trait_impl_member(m)?;
                 // The semantic view's conformance types follow the
-                // member's signature (probes `l149/agg/u8*.rs`).
+                // member's signature.
                 self.member_conformance(m, tref);
             }
         }
@@ -1538,8 +1533,8 @@ impl Cx<'_> {
             return Sizing::Sized;
         }
         match self.reference(file, value, Ns::Type) {
-            // A source core's `sized` language item is `Sized` (PA31:
-            // `fn make() -> Self where Self: Sized` opts out of objects).
+            // A source core's `sized` language item is `Sized` (`fn
+            // make() -> Self where Self: Sized` opts out of objects).
             Some(d) if self.k.no_core && matches!(self.item_lang(d), Some(Lang::Sized)) => {
                 Sizing::Sized
             }
@@ -1584,7 +1579,7 @@ impl Cx<'_> {
             let t = &self.out.traits.decls[at];
             (t.def, t.self_def, t.self_term)
         };
-        // A builtin auto trait has no source header (PA23).
+        // A builtin auto trait has no source header.
         if self_def == NONE {
             return;
         }
@@ -1644,8 +1639,8 @@ impl Cx<'_> {
 
     /// The semantic view lowers a trait's where-clauses on projection
     /// subjects with its header (`where Self::Out: A<Out = Self::Out>`
-    /// interns the formal projection, then the constraint's projection,
-    /// PA20); one that does not lower is reported by the trait's checks.
+    /// interns the formal projection, then the constraint's projection);
+    /// one that does not lower is reported by the trait's checks.
     fn trait_header_projections(
         &mut self,
         file: u32,
@@ -1777,12 +1772,12 @@ impl Cx<'_> {
     /// Checks trait `trait_def` for an early evaluation's member use (a
     /// const argument's `<S as A<u8>>::C`), whose goals include the
     /// trait's own predicates: the reference proves `trait A<T: P>`'s `u8:
-    /// P` there, readying `P`'s impls first (`generic-callable-late`).
-    /// A trait that fails to check is left to [`Cx::check_traits`]; the
+    /// P` there, readying `P`'s impls first (`generic-callable-late`). A
+    /// trait that fails to check is left to [`Cx::check_traits`]; the
     /// semantic view's order only (LowIR checks traits in order). Not in
     /// the declaration dry run, whose types may be rolled back under the
-    /// trait's records (eighth audit: a struct bound's `<S as A>::C` with
-    /// `trait A where Option<(Self, u16)>: P` panicked).
+    /// trait's records (a struct bound's `<S as A>::C` with `trait A where
+    /// Option<(Self, u16)>: P` panicked).
     pub(super) fn early_trait_preds(&mut self, trait_def: u32) {
         if !self.semantics
             || self.anon.depth == 0
@@ -1913,10 +1908,10 @@ impl Cx<'_> {
     }
 
     /// Records the trait bounds of an item's generics and where-clauses
-    /// (builtin traits keep their PA18 capability bits).
-    /// The lifetimes an item's user-trait and callable bounds name, with the
-    /// subjects of where-clauses carrying them (rustc binds every
-    /// lifetime a bound names early).
+    /// (builtin traits keep their instantiation capability bits). The
+    /// lifetimes an item's user-trait and callable bounds name, with the
+    /// subjects of where-clauses carrying them (rustc binds every lifetime a
+    /// bound names early).
     pub(super) fn trait_bound_lifetimes(&self, file: u32, item: &crate::syntax::Item) -> Vec<u32> {
         let source = &self.k.files[file as usize];
         let ast = &source.ast;
@@ -2077,9 +2072,8 @@ impl Cx<'_> {
                     Kind::Path { .. } | Kind::Name => {
                         // A shorthand `T::Out` names the lifetimes of the
                         // bound supplying it (`T: A<'a>` lowers it to `<T
-                        // as A<'a>>::Out`; seventh audit `review104/
-                        // order_*`: `fn f<'z, 'a, T: A<'a>>(x: T::Out, w:
-                        // &'z u8)` binds `'a` first).
+                        // as A<'a>>::Out`: `fn f<'z, 'a, T: A<'a>>(x:
+                        // T::Out, w: &'z u8)` binds `'a` first).
                         if let Some(param) = self.shorthand_param(file, node) {
                             let at = self.span(file, node).lo;
                             let lifetimes = self.shorthand_lifetimes(file, item, param)?;
@@ -2270,7 +2264,7 @@ impl Cx<'_> {
             {
                 continue;
             }
-            // A where-clause binder scopes its subject and bounds (PA21).
+            // A where-clause binder scopes its subject and bounds.
             let own = binder.map(|b| self.binder_lifetimes(file, b));
             let outer = self.open_quantifier(own);
             let done = self.push_where_bounds(file, lifetimes, subject, &bound_nodes);
@@ -2314,13 +2308,13 @@ impl Cx<'_> {
         else {
             return None;
         };
-        // A `Clone` bound stays builtin when the trait is typed (PA26).
+        // A `Clone` bound stays builtin when the trait is typed.
         self.reference(file, value, Ns::Type)
             .filter(|&d| self.is_user_trait(d) && !self.k.library.is_clone_trait(d))
     }
 
     /// [`Cx::push_trait_bound`] for another owner's bound list (an
-    /// associated type declaration's, PA20).
+    /// associated type declaration's).
     pub(super) fn push_trait_bound_on(
         &mut self,
         file: u32,
@@ -2345,7 +2339,7 @@ impl Cx<'_> {
             self.check_auto_bound_args(file, bound)?;
         }
         let Some(trait_def) = self.user_trait_of(file, bound) else {
-            // The generic view's callable bound rows (PA21).
+            // The generic view's callable bound rows.
             if let (Some(kind), Some(t)) =
                 (self.callable_view_kind(file, bound), subject.as_canon())
             {
@@ -2357,14 +2351,14 @@ impl Cx<'_> {
         let Kind::Bound { value, .. } = ast.node(bound).kind else {
             return Ok(None);
         };
-        // A trait-position binder scopes the bound (PA21).
+        // A trait-position binder scopes the bound.
         let Some(own) = self.bound_binder(file, bound)? else {
             return self.push_trait_bound_in(file, lifetimes, subject, (bound, value, trait_def));
         };
         let outer = self.open_quantifier(Some(own));
         // The subject, lowered outside the binder, sits under it; a new
-        // shifted one interns after the bound's constraint values (PA21
-        // `result-captured-owner`: `type Item: for<'a> A<'a, Out = (&'a
+        // shifted one interns after the bound's constraint values
+        // (`result-captured-owner`: `type Item: for<'a> A<'a, Out = (&'a
         // u8, &'x u8)>` in `trait Family<'x>` interns `&'^1_0 u8` and the
         // tuple before `<Self as Family<'^1_0>>::Item`).
         let subject = match subject.as_canon() {
@@ -2527,7 +2521,7 @@ impl Cx<'_> {
     }
 
     /// [`Cx::trait_ref`]'s lifetime arguments and type arguments, local
-    /// where a body's annotation writes `_` (an object's, PA23).
+    /// where a body's annotation writes `_` (an object's).
     pub fn trait_ref_terms(
         &mut self,
         lower: &mut Lower<'_>,
@@ -2538,7 +2532,7 @@ impl Cx<'_> {
         let file = lower.file;
         if let Some(segment) = self.paren_segment(file, path) {
             // A source callable trait's inputs are its tuple argument
-            // (PA32, [`super::callsugar`]).
+            // ([`super::callsugar`]).
             if self.callable_sugar(file, path, trait_def) != Some(segment) {
                 return Err(self.error(file, segment, super::elab::PAREN_ARGS));
             }
@@ -2547,8 +2541,8 @@ impl Cx<'_> {
         }
         let written = self.path_args(file, path);
         let regions = self.trait_lifetime_args(lower, path, trait_def)?;
-        // Its parameters' object lifetime defaults (PA23) under its
-        // lifetime arguments.
+        // Its parameters' object lifetime defaults under its lifetime
+        // arguments.
         lower.containers = self.container_defaults(trait_def).map(|c| {
             c.iter()
                 .map(|d| {
@@ -2582,7 +2576,7 @@ impl Cx<'_> {
         path: NodeId,
         trait_def: u32,
     ) -> TResult<Vec<super::ty::Region>> {
-        // An imported trait's are its provider's (PA31, version 12).
+        // An imported trait's are its provider's (version 12).
         if self.k.imported.contains(trait_def) {
             let count = self
                 .out
@@ -2604,11 +2598,11 @@ impl Cx<'_> {
 
     /// Whether function `def` has a body.
     pub fn has_body(&self, def: u32) -> bool {
-        // An imported trait's member by its provider's record (PA31).
+        // An imported trait's member by its provider's record.
         if self.imported_member_flags(def).is_some() {
             return matches!(self.k.imported.decl(def), Some((_, crate::metadata::Decl::Function { body, .. })) if !matches!(body, crate::metadata::BodyRef::None));
         }
-        // A library trait's methods are required (PA26), but for the
+        // A library trait's methods are required, but for the
         // comparison traits' provided ones (`ne`, `lt`, `min`, ...).
         if self.is_library_trait_member(def) {
             return self.k.library.cmp_method(def).is_some_and(|(_, i)| i > 0);
@@ -2636,7 +2630,7 @@ impl Cx<'_> {
     }
 
     /// Records a function's trait predicates with its parameters, before
-    /// its signature, when it declares no lifetimes (PA19's declaration
+    /// its signature, when it declares no lifetimes (the declaration
     /// order); a function with lifetimes records them after every
     /// signature, in its binder frame.
     pub fn early_fn_bounds(&mut self, def: u32) -> TResult<()> {
@@ -2736,7 +2730,7 @@ impl Cx<'_> {
                     let (file, _, item) = self.item_of(def);
                     self.declared_lifetimes(file, &item)
                 }
-                // An alias's written bounds, for the semantic view (PA20).
+                // An alias's written bounds, for the semantic view.
                 DefKind::Alias
                     if self.semantics
                         && !self.out.traits.assoc_of.contains_key(&def)
@@ -2833,13 +2827,13 @@ pub fn head_key(types: &Types, ty: TyId) -> Option<u64> {
         TyKind::FnItem { def, .. } => 9 | u64::from(def) << 8,
         TyKind::Adt { def, .. } => adt_head(def),
         TyKind::ConstValue { .. } => 11,
-        // A trait object by its principal (PA23).
+        // A trait object by its principal.
         TyKind::Dynamic { shape, .. } => 12 | u64::from(types.dyn_shape(shape).principal) << 8,
-        // A closure by its id (PA24): only the builtin rules apply.
+        // A closure by its id: only the builtin rules apply.
         TyKind::Closure { id, .. } => 13 | u64::from(id) << 8,
-        // A pattern type by its pattern (PA31).
+        // A pattern type by its pattern.
         TyKind::Pattern { pat, .. } => 14 | u64::from(pat) << 8,
-        // An extern type by its definition (PA32).
+        // An extern type by its definition.
         TyKind::Foreign { def } => 15 | u64::from(def) << 8,
     })
 }
@@ -3081,8 +3075,8 @@ fn merge_two_short(a: &[u32], b: &[u32]) -> crate::short::Short<u32, 8> {
 /// lists, by index) against the concrete `ty`, binding `out[index]`;
 /// regions never decide. The goal is erased; the template is compared
 /// up to regions without interning its erased form (the reference
-/// interns none: PA20 loop 124 `erased-input-lifetime`, no `&'static
-/// T` for `impl<'b, T> P for &'b T`).
+/// interns none: `erased-input-lifetime`, no `&'static T` for `impl<'b,
+/// T> P for &'b T`).
 pub fn match_concrete(
     types: &mut Types,
     template: TyId,
@@ -3097,8 +3091,8 @@ pub fn match_concrete(
 /// [`match_concrete`] that sets aside each projection part of
 /// `template` naming the parameters (`<I as IntoIterator>::Item`) with
 /// its counterpart in `deferred`, for the caller to normalize once the
-/// other parts bind them (PA33 alloc's `impl<I: IntoIterator, A:
-/// Allocator> SpecExtend<I> for LinkedList<I::Item, A>`).
+/// other parts bind them (alloc's `impl<I: IntoIterator, A: Allocator>
+/// SpecExtend<I> for LinkedList<I::Item, A>`).
 pub fn match_deferring(
     types: &mut Types,
     template: TyId,
@@ -3122,10 +3116,10 @@ pub fn match_deferring(
             {
                 let slot = &mut out[index as usize];
                 // Erased types that differ only in how they spell their
-                // regions are one binding: a struct expression PA9 typed
-                // without an expectation has no lifetime arguments
-                // (`Vec<R<'static>>: FromIterator<R<>>` at a collect's
-                // instance).
+                // regions are one binding: a struct expression type
+                // checking typed without an expectation has no lifetime
+                // arguments (`Vec<R<'static>>: FromIterator<R<>>` at a
+                // collect's instance).
                 if *slot == NONE {
                     *slot = b;
                 } else if *slot != b && !super::assoc::same_erased(types, *slot, b) {
@@ -3182,8 +3176,8 @@ pub fn match_deferring(
                 pairs.push((x, y));
             }
             (TyKind::Slice(x), TyKind::Slice(y)) => pairs.push((x, y)),
-            // An object's arguments (PA23 `impl<T> K for dyn A<T>`), where
-            // no binder of its own could escape into a parameter: in the
+            // An object's arguments (`impl<T> K for dyn A<T>`), where no
+            // binder of its own could escape into a parameter: in the
             // typer a quantified object's never do, and an instance's
             // binder tells `dyn FnMut(A)` from `dyn FnMut(&A)`.
             (

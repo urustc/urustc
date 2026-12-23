@@ -22,9 +22,10 @@ impl ParseError {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ErrorKind {
     Lex(LexErrorKind),
-    /// A demanded literal that PA2 rejects; reported at the literal.
+    /// A demanded literal that literal decoding rejects; reported at
+    /// the literal.
     Literal(LiteralErrorKind),
-    /// A malformed macro capture (PA3 delimiter and doc-comment rules).
+    /// A malformed macro capture (delimiter and doc-comment rules).
     Tree(TreeErrorKind),
     /// A token that cannot start an expression.
     ExpectedExpression,
@@ -69,7 +70,7 @@ pub enum ErrorKind {
     LetElseBrace,
     LetElseInit,
     MacroDelimiter,
-    /// A `macro` item without a braced body (PA31 `decl_macro`).
+    /// A `macro` item without a braced body (`decl_macro`).
     ScopedMacroBody,
     /// End of input inside a macro capture; reported at the innermost
     /// open delimiter.
@@ -86,16 +87,16 @@ pub enum ErrorKind {
     StructBaseComma,
     /// The 256-call recursion budget is exhausted.
     Nesting,
-    // ----- crates (PA5) -----
+    // ----- crates -----
     /// The 128-call recursion budget of a crate is exhausted.
     CrateNesting,
-    /// Invalid attribute syntax (PA3 rules), checked where it is captured.
+    /// Invalid attribute syntax (rules), checked where it is captured.
     Attr(AttrErrorKind),
     /// End of input inside an attribute; reported at the end.
     AttributeEof,
     /// A missing item, function or parameter name.
     ExpectedIdentifier,
-    /// A `clobber_abi` string other than the x86-64 ABIs (PA42, at the
+    /// A `clobber_abi` string other than the x86-64 ABIs (at the
     /// string; the reference's expansion error).
     ClobberAbi,
     /// A `clobber_abi` string naming an ABI the list named before.
@@ -138,8 +139,7 @@ pub enum ErrorKind {
     RangeBound,
     /// `a..=` without an end; reported at the range start.
     RangePatternEnd,
-    /// `...b`; reported at the operator (`a...b` is configuration's,
-    /// PA41).
+    /// `...b`; reported at the operator (`a...b` is configuration's).
     EllipsisRangeTo,
     /// `mut`/`ref` not followed by a plain binding name; reported at the
     /// modifier.
@@ -153,10 +153,10 @@ pub enum ErrorKind {
     /// A token that cannot start a use tree or its next segment.
     UsePath,
     /// A `::` after a macro fragment's import path that no group or glob
-    /// follows (PA8); reported at the token after it.
+    /// follows; reported at the token after it.
     UseSuffix,
     /// Generic arguments in a macro fragment where a module-style path
-    /// stands (PA8).
+    /// stands.
     PathArguments,
     /// Item qualifiers that no `fn` follows; reported at the next token.
     ItemQualifier,
@@ -199,21 +199,21 @@ pub enum ErrorKind {
     /// Outer attributes before a range starting with `..` or `..=`;
     /// reported at the operator.
     RangeAttribute,
-    /// A `block` macro fragment with inner attributes (PA7); reported at
-    /// the end of the block.
+    /// A `block` macro fragment with inner attributes; reported at the
+    /// end of the block.
     BlockFragmentAttribute,
     /// A token after the expression, type or pattern a macro expansion
-    /// must produce (PA8).
+    /// must produce.
     ExpansionTrailing,
-    /// Tokens after the expression of an included source (PA8).
+    /// Tokens after the expression of an included source.
     IncludeTrailing,
-    /// An opaque fragment where the grammar cannot take its kind (PA8).
+    /// An opaque fragment where the grammar cannot take its kind.
     OpaqueFragment,
-    /// An `expr` fragment as a pattern that is no literal (PA8).
+    /// An `expr` fragment as a pattern that is no literal.
     PatternExpression,
-    /// A `literal` macro fragment that is not a literal (PA7).
+    /// A `literal` macro fragment that is not a literal.
     ExpectedLiteral,
-    /// `pattern_type!(T)`: no `is` after a pattern type's base (PA31).
+    /// `pattern_type!(T)`: no `is` after a pattern type's base.
     PatternTypeEnd,
     /// `pattern_type!(T as ..)`: another token where `is` belongs.
     PatternTypeIs,
@@ -227,7 +227,7 @@ pub enum ErrorKind {
     /// two range alternatives.
     PatternTypeRanges,
     /// `pattern_type!(T is 1..=2 | 4..=5 | 7..)`: alternatives other than
-    /// two (a leading `|` makes one an alternative; PA32).
+    /// two (a leading `|` makes one an alternative).
     PatternTypeAlternatives,
 }
 

@@ -51,7 +51,7 @@ pub struct Import {
     pub absolute: bool,
     /// Whether the path starts at its crate root: an edition-2015 path
     /// not headed by a path keyword (rustc's prepended `{{root}}`, by the
-    /// first segment's span edition, PA41).
+    /// first segment's span edition).
     pub crate_relative: bool,
     pub kind: ImportKind,
     /// The bound name (alias, last segment or module).
@@ -62,11 +62,11 @@ pub struct Import {
     /// The import's own visibility.
     pub access: u32,
     pub state: State,
-    /// Its lint chain link (PA31, [`crate::expand::State::lint_link`]).
+    /// Its lint chain link ([`crate::expand::State::lint_link`]).
     pub lint: u32,
     /// The expansion context of the def-site span a procedural macro
-    /// spelled the bound name (a glob: its first token) with, or [`NONE`]
-    /// (PA38): the import binds among [`Crate::def_site_items`].
+    /// spelled the bound name (a glob: its first token) with, or
+    /// [`NONE`]: the import binds among [`Crate::def_site_items`].
     pub site: u32,
 }
 
@@ -325,7 +325,7 @@ pub fn resolve_imports_in(
 /// accesses, and so through chains of globs. A child's `use super::*;`
 /// has its parent's private `use m::Tr as _;` (rustc's
 /// `traits_in_scope`), a sibling's glob only a `pub` one, as another
-/// crate's does (PA29 `prelude { pub use crate::Tr as _; }`).
+/// crate's does (`prelude { pub use crate::Tr as _; }`).
 fn spread_underscore_imports(k: &mut Crate, w: &mut Worklist) {
     let read = |&(scope, ..): &(u32, u32, u32)| w.edges.contains_key(&scope);
     if w.edges.is_empty() || !k.underscore_imports.iter().any(read) {
@@ -472,9 +472,9 @@ fn segment_name(k: &mut Crate, file: u32, node: u32) -> (NameId, String) {
 }
 
 /// The root module definition of the imported crate whose macro
-/// transcribed import `id`'s leading `$crate` (PA31).
+/// transcribed import `id`'s leading `$crate`.
 fn dollar_root(k: &Crate, id: u32) -> Option<u32> {
-    // A whole-graph crate's macro names its crate's root (PA33).
+    // A whole-graph crate's macro names its crate's root.
     if let Some(&module) = k.graph_dollar.get(&id) {
         return Some(k.module_def(module));
     }
@@ -522,7 +522,7 @@ fn local_module(k: &Crate, def: u32) -> Option<u32> {
 pub(super) const NO_CRATE: &str = "external-crate paths require external metadata";
 
 /// The error of `import`, whose first segment `text` names nothing:
-/// `message`, or what `--extern` left the name with (PA46).
+/// `message`, or what `--extern` left the name with.
 fn headless(k: &Crate, import: Import, text: &str, message: &'static str) -> NameError {
     let message = k.imported.unusable(text).unwrap_or(message).to_owned();
     NameError::new(import.file, import.offset, message)
@@ -534,8 +534,8 @@ fn attempt(k: &mut Crate, w: &mut Worklist, id: u32) -> Attempt {
     let err = |message: &'static str| NameError::new(import.file, import.offset, message);
     let (first, len) = import.segs;
     let segs: Vec<u32> = k.import_segs[first as usize..(first + len) as usize].to_vec();
-    // An empty glob path is the crate root's only in edition 2015
-    // (`use *;`, PA41).
+    // An empty glob path is the crate root's only in edition 2015 (`use
+    // *;`).
     if segs.is_empty() && !import.crate_relative {
         return Attempt::Failed(err(match import.kind {
             ImportKind::Glob => "empty path",
@@ -726,9 +726,8 @@ fn import_from(
     let (first, len) = import.segs;
     let kind = kind_of(k, container.def);
     // The library's `sync` is a path to `atomic`, not a module an import
-    // names itself or globs (the reference: `use core::sync as s;`,
-    // `use core::sync::{self};` and `use core::sync::*;` are unresolved,
-    // probes `student.tests/pa26/l152/atomic/probes/a4.rs`, `b5.rs`).
+    // names itself or globs (the reference: `use core::sync as s;`, `use
+    // core::sync::{self};` and `use core::sync::*;` are unresolved).
     if import.kind != ImportKind::Single && k.is_sync_module(container.def) {
         return Attempt::Failed(err("unresolved import"));
     }
@@ -761,7 +760,7 @@ fn import_from(
                 return Attempt::Failed(err("unresolved import"));
             }
             // The `#[prelude_import]` binds nothing in the root: its
-            // module becomes the source prelude (PA32).
+            // module becomes the source prelude.
             if id == k.prelude_import_of(import.module) {
                 match k.modules[import.module as usize].krate {
                     0 => k.source_prelude = source,
@@ -817,9 +816,9 @@ fn import_from(
             if kind == DefKind::Trait && !found.is_empty() {
                 return Attempt::Failed(err("`use` of trait associated items is unstable"));
             }
-            // A library trait's methods (PA26: `use core::cmp::Ord::cmp;`)
-            // are the reference's associated items; its associated types
-            // are not found (`use core::iter::Iterator::Item;`).
+            // A library trait's methods (`use core::cmp::Ord::cmp;`) are
+            // the reference's associated items; its associated types are
+            // not found (`use core::iter::Iterator::Item;`).
             if kind == DefKind::BuiltinTrait && !found.is_empty() {
                 return Attempt::Failed(err(if value {
                     ASSOCIATED
@@ -912,7 +911,7 @@ fn lexical_for_import(
     {
         return LexImport::Found(binding);
     }
-    // The source prelude of a `no_core` crate (PA32), once its import is
+    // The source prelude of a `no_core` crate, once its import is
     // resolved and its module's globs settle.
     let prelude_import = k.prelude_import_of(import.module);
     if prelude_import != NONE && k.extern_prelude_enabled(import.module) {
@@ -937,8 +936,7 @@ fn lexical_for_import(
     {
         return LexImport::Found(synthetic(def, name, ns));
     }
-    // `pub use bool;` names a builtin type (core's `primitive` module,
-    // PA32).
+    // `pub use bool;` names a builtin type (core's `primitive` module).
     if ns == Ns::Type
         && k.no_core
         && let Some(def) = k.primitive(name)
@@ -949,7 +947,7 @@ fn lexical_for_import(
 }
 
 /// Where an import path's first segment `text` starts: a def-site
-/// `crate`, `self` or `super` at the macro's definition site (PA38).
+/// `crate`, `self` or `super` at the macro's definition site.
 fn start_of(
     k: &mut Crate,
     import: Import,
@@ -966,10 +964,10 @@ fn start_of(
 }
 
 /// [`lexical_for_import`] of a name a procedural macro spelled with a
-/// def-site span (PA38): what the same expansion named at its definition
-/// site in the scopes up to the module, then the macro crate's root and
-/// the importing crate's preludes. A pending import of the name in a
-/// scope on the way may still bind it.
+/// def-site span: what the same expansion named at its definition site
+/// in the scopes up to the module, then the macro crate's root and the
+/// importing crate's preludes. A pending import of the name in a scope
+/// on the way may still bind it.
 fn def_site_lexical(
     k: &mut Crate,
     w: &mut Worklist,
@@ -998,8 +996,8 @@ fn def_site_lexical(
     }
 }
 
-/// A glob a procedural macro spelled with a def-site span (PA38): once
-/// no import of the source scope is pending, its bindings, and those the
+/// A glob a procedural macro spelled with a def-site span: once no
+/// import of the source scope is pending, its bindings, and those the
 /// same expansion named there at its definition site, bind among the
 /// importer's def-site names, so only that expansion's def-site paths
 /// see them. Later glob propagation into the source does not reach it.
@@ -1038,7 +1036,7 @@ fn def_site_glob(k: &mut Crate, w: &mut Worklist, id: u32, source: u32) -> Attem
 }
 
 /// Binds a single import whose name a procedural macro spelled with a
-/// def-site span among [`Crate::def_site_items`] (PA38).
+/// def-site span among [`Crate::def_site_items`].
 fn bind_def_site(k: &mut Crate, id: u32, available: &[Binding]) -> Attempt {
     let import = k.imports[id as usize];
     for b in available {
@@ -1090,8 +1088,7 @@ fn member_for_import(
     site: Option<(u32, u32)>,
 ) -> MemberImport {
     // A def-site name sees what its own expansion named at its definition
-    // site first, and a member another expansion named there is hidden
-    // (PA38).
+    // site first, and a member another expansion named there is hidden.
     let context = site.map_or(NONE, |s| s.1);
     if let Some(binding) = k.def_site_binding(scope, ns, name, context) {
         return MemberImport::Found(binding);
@@ -1128,7 +1125,7 @@ fn take_glob(w: &mut Worklist, b: Binding) -> bool {
 
 /// [`member_for_import`] of the crate root of `import`, which a
 /// crate-relative path's first segment names; a missing type is
-/// [`Crate::root_fallback`]'s (PA41).
+/// [`Crate::root_fallback`]'s.
 fn root_member(
     k: &mut Crate,
     w: &mut Worklist,
@@ -1281,7 +1278,7 @@ fn bind_single(
 }
 
 /// Whether two bindings' definitions are one item: `extern crate` items
-/// and imported re-exports of one crate all name its root module (PA29).
+/// and imported re-exports of one crate all name its root module.
 fn same_item(k: &Crate, a: u32, b: u32) -> bool {
     a == b || {
         let crate_root = |def: u32| match k.defs.get(def as usize) {

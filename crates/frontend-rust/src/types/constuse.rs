@@ -1,10 +1,10 @@
-//! The semantic view of a trait constant's use at its path (PA20): its
-//! declared type under the use's lifetimes, then its types, its
-//! projections proved at the path, and only then its trait goal
+//! The semantic view of a trait constant's use at its path: its declared
+//! type under the use's lifetimes, then its types, its projections proved
+//! at the path, and only then its trait goal
 //! (`definition-readiness/paid-early-other-first`: `<Self as
 //! A<'static>>::Out`, `<S<'static> as A<'static>>::Out`, the proof's
 //! `S<'1>`, then the goal's `S<'2>`). The rule comes from reduced probes
-//! diffed against the reference compiler (`student.tests/pa20/loop114/`).
+//! diffed against the reference compiler.
 
 use super::TResult;
 use super::body::Body;
@@ -115,12 +115,12 @@ impl Body<'_, '_> {
         self.sem.proof_regions = Some(regions);
     }
 
-    /// Lays out the storage of the trait constant values an early body
-    /// read (`reads`, [`Pending::early_reads`](super::semantic::Pending)), in read
-    /// order, once its selections committed and its types are written
-    /// back, as the reference evaluates the read (`paid-early-other-
-    /// first`: `V<'static, 1>`'s `[u8; 1]` after the goal's `S<'2>`, before
-    /// the evaluation's `S<'3>`; `loop114/m1`: after the body's tuple).
+    /// Lays out the storage of the trait constant values an early body read
+    /// (`reads`, [`Pending::early_reads`](super::semantic::Pending)), in read
+    /// order, once its selections committed and its types are written back,
+    /// as the reference evaluates the read (`paid-early-other- first`:
+    /// `V<'static, 1>`'s `[u8; 1]` after the goal's `S<'2>`, before the
+    /// evaluation's `S<'3>`: after the body's tuple).
     pub(super) fn early_read_storage(&mut self, reads: Vec<T>) -> TResult<()> {
         for t in reads {
             if let Some(ty) = self.resolve(t) {
@@ -130,15 +130,15 @@ impl Body<'_, '_> {
         Ok(())
     }
 
-    /// The semantic view's layout of the values an ordinary body made
-    /// (its own as a constant's or static's initializer) and read
-    /// (`values`, [`Pending::value_reads`](super::semantic::Pending)), in
-    /// that order, after its writeback, each type once: the aggregates
-    /// with type arguments it holds by value have their fields
-    /// instantiated ([`Storage::Value`]), as the reference evaluates the
-    /// value (`mixed-variance-still-infers-local-lifetime`: `<u8 as
-    /// Q>::C`'s `W<'static, u8>` interns `&'static u8` after `main`, before
-    /// the impl constant's initializer is checked; `loop116/h*`, `k*`).
+    /// The semantic view's layout of the values an ordinary body made (its
+    /// own as a constant's or static's initializer) and read (`values`,
+    /// [`Pending::value_reads`](super::semantic::Pending)), in that order,
+    /// after its writeback, each type once: the aggregates with type
+    /// arguments it holds by value have their fields instantiated
+    /// ([`Storage::Value`]), as the reference evaluates the value
+    /// (`mixed-variance-still-infers-local-lifetime`: `<u8 as Q>::C`'s
+    /// `W<'static, u8>` interns `&'static u8` after `main`, before the impl
+    /// constant's initializer is checked, `k*`).
     pub(super) fn value_layouts(&mut self, values: Vec<T>) {
         if !self.cx.semantics || self.cx.anon.depth > 0 {
             return;
@@ -154,7 +154,7 @@ impl Body<'_, '_> {
     }
 
     /// [`Body::value_layouts`]'s layout of value type `ty`, once; a
-    /// static's at its use (`loop116/k5`: before `&D`'s borrow).
+    /// static's at its use (before `&D`'s borrow).
     pub(super) fn value_layout(&mut self, ty: TyId) {
         if ty == NONE
             || self.cx.out.types.has_params(ty)

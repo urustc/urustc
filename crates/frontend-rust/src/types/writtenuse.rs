@@ -1,5 +1,5 @@
 //! The semantic views' uses of functions whose headers normalize their
-//! written signatures (PA20 `contracts/equations`).
+//! written signatures (`contracts/equations`).
 //!
 //! A header projection that a declared equality decides has the equality's
 //! value in the function's type (`fn v<T: A>(x: <T::Out as B>::Out)` is

@@ -1,6 +1,6 @@
 //! Where a file holds an artifact: it is one, or the section of an
 //! object that is the artifact, or a library archive with either as a
-//! member (PA46). A linked host of procedural macros is such an object.
+//! member. A linked host of procedural macros is such an object.
 
 use std::fs::File;
 use std::os::unix::fs::FileExt;

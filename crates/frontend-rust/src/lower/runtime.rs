@@ -1,7 +1,7 @@
-//! The source runtime's panics in an unwinding session (PA40): a failed
-//! check (an index's bound, an integer operation's overflow or zero
-//! divisor) calls core's panic function for it, which unwinds through
-//! the statement's cleanup ([`super::unwind`]), as the reference's
+//! The source runtime's panics in an unwinding session: a failed check
+//! (an index's bound, an integer operation's overflow or zero divisor)
+//! calls core's panic function for it, which unwinds through the
+//! statement's cleanup ([`super::unwind`]), as the reference's
 //! whole-graph `std` does (`[11, 12][2]` calls `panic_bounds_check(2, 2,
 //! &LOCATION)`, `255u8 + 1` calls `panic_const_add_overflow(&LOCATION)`).
 //! A destructor unwinding during cleanup calls `panic_in_cleanup`, and an
@@ -52,7 +52,7 @@ pub enum Panic {
     RemZero,
     InCleanup,
     CannotUnwind,
-    /// A generated body resumed after it returned or unwound (PA43).
+    /// A generated body resumed after it returned or unwound.
     AsyncReturned,
     AsyncUnwound,
     CoroutineReturned,
@@ -75,10 +75,10 @@ impl Lower<'_> {
     /// reference's `--panic=abort` whole-graph std calls
     /// `panic_const_add_overflow(&LOCATION)` too, and the message prints
     /// before the abort, as rustc's does), and so does a client of the
-    /// compiled hosted libraries (PA46). An aborting client of a
-    /// separately built core without them keeps the shared abort: the
-    /// reference instantiates core's private `panic_bounds_check` there.
-    /// A cleanup's panics arise only in an unwinding session.
+    /// compiled hosted libraries. An aborting client of a separately
+    /// built core without them keeps the shared abort: the reference
+    /// instantiates core's private `panic_bounds_check` there. A
+    /// cleanup's panics arise only in an unwinding session.
     fn runtime_panic(&mut self, panic: Panic) -> u32 {
         let cleanup = matches!(panic, Panic::InCleanup | Panic::CannotUnwind);
         let def = match self.unwind || !cleanup {

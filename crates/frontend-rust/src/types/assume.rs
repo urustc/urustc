@@ -1,5 +1,5 @@
-//! Built-in trait assumptions and obligations of composite subjects
-//! (PA18): `where (T, U): Copy`, `where &'a mut T: Copy`, `where [T]: Copy`.
+//! Built-in trait assumptions and obligations of composite subjects: `where
+//! (T, U): Copy`, `where &'a mut T: Copy`, `where [T]: Copy`.
 //!
 //! A function's where-clause bound on a composite subject that names its
 //! parameters is an assumption inside the function and an obligation at
@@ -33,7 +33,7 @@ const ANONYMOUS: &str = "bound references require explicit named lifetimes";
 
 /// A written `Sized` bound's failure (`where Self: Sized` on an object's
 /// member, `X: ?Sized + Sized`): the reference reports these apart from
-/// a parameter's implicit bound (probes `/tmp/pa23s/s*.rs`).
+/// a parameter's implicit bound.
 fn written_sized(message: &'static str) -> &'static str {
     match message == ARGUMENT_SIZED {
         true => super::objcoerce::UNSIZED_SOURCE,
@@ -54,8 +54,8 @@ pub(super) fn anonymous_bound(error: super::TypeError) -> super::TypeError {
 }
 const ILL_FORMED: &str = "bound subject must be well-formed";
 
-/// The non-aggregate types a `no_core` crate's `Copy` impls cover (PA31
-/// [`Adts::source_copy`]): its primitives, shared references and raw
+/// The non-aggregate types a `no_core` crate's `Copy` impls cover
+/// ([`Adts::source_copy`]): its primitives, shared references and raw
 /// pointers (`*const`, `*mut`).
 #[derive(Default)]
 pub struct SourceCopy {
@@ -75,7 +75,7 @@ pub struct Assumption {
     /// Each region of an equality class to its representative.
     pub reps: Vec<(Region, Region)>,
     /// Whether its subject is a quantified where-clause's, lowered under
-    /// the binder (`bound(0, _)` its own regions, PA21).
+    /// the binder (`bound(0, _)` its own regions).
     pub quantified: bool,
     /// The trait or impl member whose own where-clause it is, else
     /// [`NONE`]: the clause may name the owner's parameters, which its
@@ -92,8 +92,8 @@ impl Adts {
     }
 
     /// [`Adts::implements`] for a type whose regions were erased: an
-    /// assumption applies whatever its regions (PA19's declaration
-    /// proofs, which regions never decide).
+    /// assumption applies whatever its regions (the declaration proofs,
+    /// which regions never decide).
     pub fn implements_erased(&self, types: &Types, ty: TyId, flag: u8) -> bool {
         self.implements_with(types, ty, flag, true, &[])
     }
@@ -165,7 +165,7 @@ impl Adts {
                     }
                 }
                 TyKind::Slice(_) | TyKind::Dynamic { .. } | TyKind::Foreign { .. } => return false,
-                // A pattern type is Copy when its base is (PA31).
+                // A pattern type is Copy when its base is.
                 TyKind::Array { elem, .. }
                 | TyKind::ArrayN { elem, .. }
                 | TyKind::Pattern { base: elem, .. } => stack.push(elem),
@@ -211,15 +211,15 @@ impl Adts {
                     }
                 }
                 // A closure is Copy or Clone when its environment's fields
-                // are and it holds no mutable borrow (PA24); a closure
-                // whose shape is not stated yet is neither.
+                // are and it holds no mutable borrow; a closure whose
+                // shape is not stated yet is neither.
                 TyKind::Closure { id, targs, .. } => match types.closure_env(id, targs) {
                     Some(fields) if types.closures[id as usize].copies() => {
                         stack.extend_from_slice(fields)
                     }
                     _ => return false,
                 },
-                // So does an opaque type's (PA21).
+                // So does an opaque type's.
                 TyKind::Opaque { id, .. } => {
                     if self.opaque_bits.get(id as usize).copied().unwrap_or(0) & flag != flag {
                         return false;
@@ -235,8 +235,8 @@ impl Adts {
         true
     }
 
-    /// Whether `ty` implements a `no_core` crate's actual `Copy` (PA31,
-    /// rustc's E0204 field rule): a primitive, a shared reference or a
+    /// Whether `ty` implements a `no_core` crate's actual `Copy`
+    /// (rustc's E0204 field rule): a primitive, a shared reference or a
     /// raw pointer only through a source impl `covered` lists; arrays,
     /// tuples, function pointers and items, `!` and closures by rustc's
     /// builtin rules; an aggregate through its impl bits and their
@@ -687,9 +687,9 @@ fn regions_match(
                         .all(|(&p, &q)| rep(Region::from_raw(p)) == rep(Region::from_raw(q)))
                     && lists(t1, t2, &mut stack)
             }
-            // A rigid projection under other region arguments (the
-            // semantic view's `<T as A<'2>>::Out` for an assumed `<T as
-            // A<'a>>::Out: Copy`, PA20 eleventh audit, `review121/copy_*`).
+            // A rigid projection under other region arguments (the semantic
+            // view's `<T as A<'2>>::Out` for an assumed `<T as A<'a>>::Out:
+            // Copy`).
             (
                 TyKind::Projection {
                     def: d,
@@ -1039,7 +1039,7 @@ impl Cx<'_> {
                     return Err(self.error(file, first, TRIVIAL));
                 }
                 // An aggregate's size is known once every aggregate's
-                // fields are (PA22 `where S<u16>: Sized`).
+                // fields are (`where S<u16>: Sized`).
                 if flag & SIZED_BOUND != 0 {
                     self.deferred_wheres.push((file, first, t, SIZED_BOUND));
                 }
@@ -1048,11 +1048,11 @@ impl Cx<'_> {
             subjects.push((t, flag));
         }
         // A quantified one is assumed under its binder's own regions,
-        // which meet any (PA21 `higher-ranked-source/composite-copy`:
-        // `for<'a> (&'a u8, T): Copy` makes `(&'x u8, T)` Copy).
-        // Lowered canonically (its own regions `bound(0, _)`), as the
-        // semantic view lists it (`quantifier 0 .. subject=23`, the input
-        // `(&'x u8, T)`'s type).
+        // which meet any (`higher-ranked-source/composite-copy`: `for<'a>
+        // (&'a u8, T): Copy` makes `(&'x u8, T)` Copy). Lowered
+        // canonically (its own regions `bound(0, _)`), as the semantic
+        // view lists it (`quantifier 0 .. subject=23`, the input `(&'x
+        // u8, T)`'s type).
         let mut quantified = (subjects.len(), subjects.len());
         if self.quantifiers {
             let mut owed: Vec<(TyId, u8)> = Vec::new();
@@ -1084,7 +1084,7 @@ impl Cx<'_> {
         }
         // A trait member's body assumes its trait's built-in where
         // clauses on projected subjects (`trait A: B where Self::Out:
-        // Copy`, PA20 `inherited-forward`).
+        // Copy`, `inherited-forward`).
         if let Some(&at) = self.out.traits.member_of.get(&def) {
             let trait_def = self.out.traits.decls[at as usize].def;
             for (t, flag) in self.composite_wheres(trait_def)? {
@@ -1121,16 +1121,15 @@ impl Cx<'_> {
 
     /// Records impl `self_def`'s built-in where-clauses on composite
     /// subjects (`where T::Out: Copy`, `where (T,): Clone`), lowered under
-    /// its lifetimes, as assumptions of its items (their subjects name
-    /// its parameters) and as its selections' requirements
+    /// its lifetimes, as assumptions of its items (their subjects name its
+    /// parameters) and as its selections' requirements
     /// ([`Adts::fn_bounds`], [`Cx::impl_wheres`]): rustc's impl
     /// where-clauses are both. Closed ones were judged with the header.
     /// Once per impl: an early evaluation that readies the impl records
-    /// them before its selection ([`Cx::ready_impl`]; seventh audit
-    /// `review104/early_*`: `[u8; <W<S> as K>::C]` with `impl<T> K for
-    /// W<T> where (T, u8): Copy` was accepted).
-    /// An early call (`early`) whose subject does not lower records
-    /// nothing; the late one retries.
+    /// them before its selection ([`Cx::ready_impl`]: `[u8; <W<S> as
+    /// K>::C]` with `impl<T> K for W<T> where (T, u8): Copy` was
+    /// accepted). An early call (`early`) whose subject does not lower
+    /// records nothing; the late one retries.
     pub(super) fn impl_assumptions(&mut self, self_def: u32, early: bool) -> TResult<()> {
         if self.out.records.impl_wheres_done.contains_key(&self_def) {
             return Ok(());
@@ -1427,8 +1426,8 @@ impl Cx<'_> {
     /// through their supertraits, a source core's `copy`/`clone`
     /// language traits: there they are the built-in ones (as a
     /// parameter's bound is, [`Cx::builtin_implied`]), written as a
-    /// where-clause or an associated item bound (PA32 core's `impl Clone
-    /// for FlatMap<I, U, F> where U: IntoIterator<IntoIter: Clone>`).
+    /// where-clause or an associated item bound (core's `impl Clone for
+    /// FlatMap<I, U, F> where U: IntoIterator<IntoIter: Clone>`).
     fn source_builtin_subjects(&self, def: u32, subjects: &mut Vec<(TyId, u8)>) {
         use super::traits::Lang;
         let traits = &self.out.traits;
@@ -1470,9 +1469,8 @@ impl Cx<'_> {
 
     /// [`Cx::missing_trait`] where the parameters `sized` are sized (a
     /// body's sizing where clauses, `where Self: Sized`), over a body's
-    /// universal `aliases` (the semantic view's: an assumption on
-    /// `<T as A<'a>>::Out` meets `<T as A<'2>>::Out`, PA20 eleventh
-    /// audit, `review121/copy_*`).
+    /// universal `aliases` (the semantic view's: an assumption on `<T
+    /// as A<'a>>::Out` meets `<T as A<'2>>::Out`).
     pub(super) fn missing_trait_given(
         &mut self,
         ty: TyId,
@@ -1480,8 +1478,8 @@ impl Cx<'_> {
         sized: &[u32],
         aliases: &[Region],
     ) -> Option<&'static str> {
-        // A sized-looking aggregate whose completed tail is unsized (PA22
-        // `size::<S<u16>>()` for `struct S<T: Value> { tail: T::Out }`).
+        // A sized-looking aggregate whose completed tail is unsized
+        // (`size::<S<u16>>()` for `struct S<T: Value> { tail: T::Out }`).
         if need & SIZED_BOUND != 0 && self.out.types.is_sized(ty) && !self.tail_sized_here(ty) {
             return Some(ARGUMENT_SIZED);
         }
@@ -1624,8 +1622,8 @@ impl Cx<'_> {
             };
             let t = self.out.types.subst(subject, s);
             // The semantic view keeps the subject's regions, quietly
-            // (`loop103/i3`: `<u8 as A<'^0>>::Out: Copy` of a trait
-            // member's use interns no `&'static u8`).
+            // (`<u8 as A<'^0>>::Out: Copy` of a trait member's use
+            // interns no `&'static u8`).
             let t = match self.semantics && self.out.types.has_projections(t) {
                 true => {
                     let quiet = std::mem::replace(&mut self.out.fresh_quiet, true);
@@ -1731,8 +1729,8 @@ impl Cx<'_> {
     }
 
     /// Checks an aggregate type use's arguments against the aggregate's
-    /// built-in bounds (rustc's well-formedness of `S<A>`).
-    /// Its user-trait predicates hold in `owner`'s environment (PA19).
+    /// built-in bounds (rustc's well-formedness of `S<A>`). Its
+    /// user-trait predicates hold in `owner`'s environment.
     pub(super) fn nominal_obligation(
         &mut self,
         owner: u32,
@@ -1943,7 +1941,7 @@ impl Cx<'_> {
 
     /// [`Cx::nominal_obligation`] of a body's use `u`, whose failing trait
     /// obligation has the body's message: an ordinary obligation's for
-    /// another crate's type (PA31 `derive-crate-roots`).
+    /// another crate's type (`derive-crate-roots`).
     fn body_obligation(
         &mut self,
         owner: u32,
@@ -1977,7 +1975,7 @@ impl Cx<'_> {
 
     /// Checks the aggregate uses `lower` collected of a body annotation at
     /// `node`: the lifetime requirements its trait proofs carry between
-    /// `owner`'s own lifetimes are the body's (PA15 checks them).
+    /// `owner`'s own lifetimes are the body's (checks them).
     pub(super) fn check_body_uses(
         &mut self,
         owner: u32,
@@ -2034,7 +2032,7 @@ impl Cx<'_> {
         checked?;
         self.check_needs(owner, &binder)?;
         // Their own lifetimes (no use slots), and a type without other
-        // regions outliving one (an impl's `T: 'a`, PA20).
+        // regions outliving one (an impl's `T: 'a`).
         let types = &self.out.types;
         let named = |n: RNode| match n {
             RNode::Region(r) => (r.as_var().is_none()).then_some(n),
@@ -2071,8 +2069,8 @@ impl Cx<'_> {
             .unwrap_or(0)
             & super::adt::IMPL_BUILTINS;
         // A `no_core` crate's bounds are its source traits', which the
-        // default predicates prove by selection (PA33: alloc's `A:
-        // Allocator + Clone = Global` over a derived source `Clone`).
+        // default predicates prove by selection (alloc's `A: Allocator
+        // + Clone = Global` over a derived source `Clone`).
         if need == 0 || self.k.no_core || self.out.types.has_params(default) {
             return Ok(());
         }

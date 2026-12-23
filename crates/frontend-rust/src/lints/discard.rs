@@ -1,15 +1,15 @@
-//! `unused_must_use` on discarded values (PA10), after rustc_lint's
+//! `unused_must_use` on discarded values, after rustc_lint's
 //! `UnusedResults`.
 //!
 //! The expression of each `;` statement is examined through groups, block
 //! tails and expansion tails; a `return` is never linted. Its type is
-//! examined first (`is_ty_must_use`): a `#[must_use]` struct or enum
-//! warns, a tuple warns once per must-use element, a nonempty array once
-//! for its element type; unit, `!` and types uninhabited from the body's
-//! module are trivial. A direct call of a `#[must_use]` function, or a
-//! dot call of a `#[must_use]` method (PA19), then warns whatever its
-//! type. Only when neither warned and the type is not
-//! trivial does an operator or borrow whose value is discarded warn. The lint's level is the statement's: its lint scope
+//! examined first (`is_ty_must_use`): a `#[must_use]` struct or enum warns, a
+//! tuple warns once per must-use element, a nonempty array once for its
+//! element type; unit, `!` and types uninhabited from the body's module are
+//! trivial. A direct call of a `#[must_use]` function, or a dot call of a
+//! `#[must_use]` method, then warns whatever its type. Only when neither
+//! warned and the type is not trivial does an operator or borrow whose value
+//! is discarded warn. The lint's level is the statement's: its lint scope
 //! (the statement's own attributes included), or its body's definition.
 
 use super::{LResult, Levels, Lint, LintError, Linter, Scope};
@@ -164,7 +164,7 @@ fn type_paths(
             }
             None => false,
         },
-        // A closure is lazy (PA24, rustc's `MustUsePath::Closure`).
+        // A closure is lazy (rustc's `MustUsePath::Closure`).
         ty::TyKind::Closure { .. } => {
             out.push("unused closure that must be used".to_owned());
             true
@@ -180,7 +180,7 @@ fn type_paths(
             type_paths(linter, typed, module, elem, out)
         }
         // A rigid projection's declared self bounds, elaborated through
-        // their supertraits (PA20, rustc's alias arm).
+        // their supertraits (rustc's alias arm).
         ty::TyKind::Projection { def, .. } => match bound_must_use(linter, typed, def) {
             Some(message) => {
                 out.push(result_text(&message));
@@ -188,7 +188,7 @@ fn type_paths(
             }
             None => false,
         },
-        // An opaque type's published trait bounds likewise (PA21, rustc's
+        // An opaque type's published trait bounds likewise (rustc's
         // opaque arm over its explicit item self bounds).
         ty::TyKind::Opaque { id, .. } => {
             let Some(decl) = typed.opaques.decls.get(id as usize) else {

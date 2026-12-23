@@ -1,5 +1,5 @@
-//! Late attribute checks (PA41), after the attribute contracts and
-//! before type checking, as the reference orders them.
+//! Late attribute checks, after the attribute contracts and before type
+//! checking, as the reference orders them.
 //!
 //! First, every text literal token of every attribute the crate graph
 //! parsed decodes: those of disabled owners and of unselected `cfg_attr`

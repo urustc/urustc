@@ -1,6 +1,6 @@
-//! The generic-semantics view's added rows (PA21): canonical quantified
+//! The generic-semantics view's added rows: canonical quantified
 //! clauses, associated type families, opaque declarations and retained
-//! proofs, after PA20's trait-semantics rows.
+//! proofs, after projection's trait-semantics rows.
 //!
 //! Rows are written from typed facts only. The writer sorts at this
 //! boundary; it derives nothing the typer did not record.
@@ -63,7 +63,7 @@ impl Counts {
     }
 }
 
-/// Writes the PA21 rows and returns their counts.
+/// Writes the bound checking rows and returns their counts.
 pub fn write_records(
     t: &Typed,
     names: &ParamNames,
@@ -107,13 +107,12 @@ pub fn quantifier_table(
     let mut rows = QuantifierRows::default();
     let mut foralls = Vec::with_capacity(preds.len());
     // A function's quantified opaque bounds precede its predicates'
-    // (reference probes `/tmp/l130/D/probes/r{1..6}`: the result is
-    // lowered before the where-clauses, an inline bound's too).
+    // (the result is lowered before the where-clauses, an inline
+    // bound's too).
     let mut opaque = opaque_rows(t, names).into_iter().peekable();
     // A function's signature family applications instantiate their
     // quantified clauses before its own predicates; an impl's family
-    // clauses follow every other declaration's (reference probes
-    // `/tmp/l130/E/probes/q*.rs`, `unused-quantifier`).
+    // clauses follow every other declaration's.
     let mut instances = signature_instances(t, names, preds).into_iter().peekable();
     let impl_family = |owner: u32| {
         t.traits.families.contains_key(&owner)
@@ -124,7 +123,7 @@ pub fn quantifier_table(
     };
     let mut deferred: Vec<(usize, String)> = Vec::new();
     // A hidden quantified predicate numbers its quantifier in its place
-    // (PA21 `result-header-result`: `T: Family` with `trait Family where
+    // (`result-header-result`: `T: Family` with `trait Family where
     // for<'a> Self::Item: A<'a>` before its listed equality's).
     let mut hidden: Vec<&(u32, u32, Pred)> = t.hidden_quantified.iter().collect();
     hidden.sort_by_key(|h| (h.0, h.1));
@@ -171,7 +170,7 @@ pub fn quantifier_table(
                         binders,
                         ..
                     } => Some(ast.list(binders).len() as u32),
-                    // An elaborated quantified supertrait (PA21 `supertrait-
+                    // An elaborated quantified supertrait (`supertrait-
                     // bound`: `T: B` with `trait B: for<'a> A<'a>`).
                     _ => match p.bound {
                         super::semantic::Bound::Trait(r) => {
@@ -347,7 +346,7 @@ fn quantifier_row(t: &Typed, names: &ParamNames, p: &Pred, count: u32) -> String
     let key = crate::names::node_key(p.source.0, p.source.1);
     let mut bound = String::new();
     // An elaboration of the bound shares its source (`trait A<'a>: 'a`
-    // gives `for<'a> T::Item: 'a` for `type Item: for<'a> A<'a>`, PA21
+    // gives `for<'a> T::Item: 'a` for `type Item: for<'a> A<'a>`,
     // `result-explicit-static-result`): its own row.
     let same = |b: super::semantic::Bound| match (b, p.bound) {
         (super::semantic::Bound::Trait(x), super::semantic::Bound::Trait(y)) => x.def == y.def,

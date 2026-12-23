@@ -1,5 +1,5 @@
 //! Auto trait goals proved while they lean on goals still being proved
-//! (PA23 `markers/recursive-inputs/`, `sibling-fields/`): auto traits are
+//! (`markers/recursive-inputs/`, `sibling-fields/`): auto traits are
 //! coinductive, so a goal that repeats one above it holds as long as that
 //! one does. Such a proof is reused within its search (rustc's
 //! provisional evaluation cache), without which N types whose

@@ -1,23 +1,24 @@
-//! Region contracts (PA15): the lifetime constraint graph of every typed
-//! body and its outlives check.
+//! Region contracts: the lifetime constraint graph of every typed body
+//! and its outlives check.
 //!
-//! PA9 owns type syntax: it lowers signatures, aggregates, aliases and
-//! body annotations to canonical types whose regions are `'static`, an
-//! item parameter (`bound(0, INDEX)` outside function pointers), a bound
-//! region of a function pointer or a fresh annotation region, and it
-//! records each item's lifetime parameters, their early binding and its
-//! predicates ([`crate::types::Generics`]). This phase imports those types
-//! into its own region types ([`rty`]) over one body's graph regions
-//! ([`graph`]) and walks each body in evaluation order ([`walk`]),
-//! creating semantic variables where the contract needs fresh regions
-//! and requirement edges where values flow ([`relate`]).
+//! Type checking owns type syntax: it lowers signatures, aggregates,
+//! aliases and body annotations to canonical types whose regions are
+//! `'static`, an item parameter (`bound(0, INDEX)` outside function
+//! pointers), a bound region of a function pointer or a fresh annotation
+//! region, and it records each item's lifetime parameters, their early
+//! binding and its predicates ([`crate::types::Generics`]). This phase
+//! imports those types into its own region types ([`rty`]) over one body's
+//! graph regions ([`graph`]) and walks each body in evaluation order
+//! ([`walk`]), creating semantic variables where the contract needs fresh
+//! regions and requirement edges where values flow ([`relate`]).
 //!
-//! A body's universals are its function's parameters in index order;
-//! its assumptions are the explicit predicates, then the implied
+//! A body's universals are its function's parameters in index order; its
+//! assumptions are the explicit predicates, then the implied
 //! well-formedness of its inputs and output. Its requirements start with
-//! the parameters' well-formedness. Bodies follow PA9's order: functions,
-//! initializers, then tuple constructors. The first body whose check
-//! fails is the error; the text is written only once every body holds.
+//! the parameters' well-formedness. Bodies follow type checking's order:
+//! functions, initializers, then tuple constructors. The first body whose
+//! check fails is the error; the text is written only once every body
+//! holds.
 
 mod bindings;
 mod contract;
@@ -57,7 +58,7 @@ const UNNAMED: &str = "closure signature has an unresolved lifetime";
 /// test, E0309).
 const TYPE_REQUIRED: &str = "required type does not outlive its target";
 /// An associated constant use whose selections need more of the caller's
-/// lifetimes than its inputs give (PA25 `caller-input-premises`).
+/// lifetimes than its inputs give (`caller-input-premises`).
 const PREMISE: &str = "source initializer declared lifetime premise is not paid by caller inputs";
 const LIMIT: &str = "region contract graph exceeds its limit";
 /// A closure's failure after another's, never told ([`Rx::defer`]).
@@ -100,7 +101,7 @@ pub struct Decls {
     pub adts: FxMap<u32, AdtDecl>,
     /// Associated constants' predicate ranges, declared on first use.
     pub consts: FxMap<u32, (u32, u32)>,
-    /// Each family's outlives contract over its frame (PA21).
+    /// Each family's outlives contract over its frame.
     pub families: FxMap<u32, (u32, u32)>,
 }
 
@@ -113,8 +114,8 @@ impl Decls {
         &self.early[item.early.0 as usize..item.early.1 as usize]
     }
 
-    /// PA9's variance of an aggregate's parameter (invariant when
-    /// unknown).
+    /// Type checking's variance of an aggregate's parameter (invariant
+    /// when unknown).
     pub fn variance(&self, typed: &Typed, def: u32, at: usize) -> Variance {
         typed
             .variances_of(def)
@@ -137,9 +138,9 @@ pub struct Rx<'a> {
     pairs: Vec<(Rg, Rg)>,
     /// Scratch type-parameter components of [`Self::outlives`].
     param_scratch: Vec<RTy>,
-    /// The body's explicit outlives assumptions on projections
-    /// (`where T::Out: 'a`, `T: A<Out: 'a>`), declared bounds of the
-    /// projections with their trait and type arguments (PA20).
+    /// The body's explicit outlives assumptions on projections (`where
+    /// T::Out: 'a`, `T: A<Out: 'a>`), declared bounds of the
+    /// projections with their trait and type arguments.
     pub proj_env: Vec<(RTy, Rg)>,
     /// The `bound: target` requirements projections' declared bounds
     /// gave (type tests: a failure through one is a type's).
@@ -150,8 +151,8 @@ pub struct Rx<'a> {
     implied: Vec<(RTy, Rg)>,
     implied_tests: Vec<(Rg, Rg)>,
     /// The `long: short` requirements a use's impl header's lifetime
-    /// alias equations gave (PA20: a failure through one is reported as
-    /// the caller's debt, [`ALIAS_EQUATIONS`]).
+    /// alias equations gave (a failure through one is reported as the
+    /// caller's debt, [`ALIAS_EQUATIONS`]).
     pub alias_tests: Vec<(Rg, Rg)>,
     /// The `long: short` requirements of a use's closed dispatch
     /// conditions ([`crate::types::CLOSED_DISPATCH`]).
@@ -162,16 +163,16 @@ pub struct Rx<'a> {
     /// one is its lookup's, as rustc's leak check is).
     pub dispatch_tests: Vec<(Rg, Rg, u32)>,
     /// The requirements (edge indices, increasing) of closed annotation
-    /// projections written under a fn pointer (PA20: a failure through
-    /// one is the projection's, [`ASSOCIATED_LIFETIME`]).
+    /// projections written under a fn pointer (a failure through one is
+    /// the projection's, [`ASSOCIATED_LIFETIME`]).
     pub projection_tests: Vec<u32>,
     /// The requirements (edge ranges) a copied value's `Copy` made, with
     /// the read's node ([`crate::types::Typed::copy_needs`]).
     pub copy_tests: Vec<(u32, u32, u32)>,
     /// The requirements (edge ranges, increasing) an associated constant
     /// use's selections needed of the caller's inputs, with the use's
-    /// node and whether a pattern reads it (PA25: a failure through one
-    /// is the initializer's unpaid premise, [`PREMISE`]).
+    /// node and whether a pattern reads it (a failure through one is the
+    /// initializer's unpaid premise, [`PREMISE`]).
     pub premise_tests: Vec<walk::Premise>,
     /// Whether outlives pairs are being assumed (a projection then
     /// decomposes into its components).
@@ -188,19 +189,19 @@ pub struct Rx<'a> {
     /// Reusable local-binding map swapped into and out of each [`walk::Walk`].
     pub(super) walk_locals: facts::EpochMap<RTy>,
     /// A defining body's hidden regions and their opaque declarations
-    /// (PA21, [`member`]).
+    /// ([`member`]).
     members: Vec<(Rg, u32)>,
-    /// The opaque declarations the current body defines (PA21).
+    /// The opaque declarations the current body defines.
     defined: Vec<u32>,
     /// Each one's hidden regions in preorder, and the checked bodies'
-    /// with their choices (PA43, [`published`]).
+    /// with their choices ([`published`]).
     slots: Vec<(u32, Vec<Rg>)>,
     chosen: published::Slots,
-    /// The current body's generated bodies' value regions (PA43).
+    /// The current body's generated bodies' value regions.
     values: generated::Values,
     /// Per principal trait, the equalities its supertraits bind for
     /// `Self` whose values hold a reference, over its own parameters
-    /// (PA23, [`bindings`]).
+    /// ([`bindings`]).
     principal_fixed: FxMap<u32, Option<std::rc::Rc<[bindings::Fixed]>>>,
     /// Whether any principal's supertraits bind an equality whose value
     /// holds a reference.
@@ -322,8 +323,7 @@ pub fn check_retained(
     Ok((retained.expect("retained facts"), unmet))
 }
 
-/// Checks the crate's impl method contracts only (the semantic views;
-/// PA21).
+/// Checks the crate's impl method contracts only (the semantic views).
 pub fn check_contracts(k: &Crate, typed: &Typed) -> TResult<()> {
     if typed.traits.contracts.is_empty() {
         return Ok(());
@@ -371,8 +371,8 @@ fn check_bodies(rx: &mut Rx<'_>) -> TResult<Regions> {
         rx.initializer_body(i)?;
         rx.finish(i.value, &mut scratch, &mut out)?;
     }
-    // An anonymous constant is a constant body (PA16), listed only when
-    // its types name regions (the reference's views).
+    // An anonymous constant is a constant body, listed only when its
+    // types name regions (the reference's views).
     let mut unlisted = Regions::default();
     for d in typed.anon_bodies(k) {
         rx.anon_body(d);
@@ -543,7 +543,7 @@ impl Rx<'_> {
     fn declare_items(&mut self) {
         let typed = self.typed;
         // An aggregate's contract is its predicates, then those rustc
-        // infers beyond PA9's ([`inferred`]).
+        // infers beyond type checking's ([`inferred`]).
         let mut inferred = self.inferred_outlives();
         for (at, a) in typed.adts.adts.iter().enumerate() {
             let TyKind::Adt { def, .. } = typed.types.kind(a.ty) else {
@@ -565,7 +565,7 @@ impl Rx<'_> {
             }
         }
         // A family application's well-formedness is its outlives
-        // contract (PA21).
+        // contract.
         for (&def, f) in &typed.traits.families {
             if !f.outlives.is_empty() {
                 let preds = self.declare_predicates(&f.outlives);
@@ -648,14 +648,14 @@ impl Rx<'_> {
 
     /// Requires a defining body's hidden types (in `result`, the body's
     /// view of `f`'s declared result) to outlive their opaque types'
-    /// lifetime bounds, at the `impl` type (PA21; thirteenth audit
-    /// `review128/r05`: `impl Sized + 'static` of `&'a u8` is an error).
+    /// lifetime bounds, at the `impl` type (`impl Sized + 'static` of
+    /// `&'a u8` is an error).
     fn hidden_outlives(&mut self, f: &FnRecord, result: RTy, universals: &[Rg]) {
         let typed = self.typed;
         let mut pairs = Vec::new();
         for (id, hidden) in self.opaque_results(f, result).into_iter().rev() {
             let decl = &typed.opaques.decls[id as usize];
-            // At the `impl` type (a type parameter's test there: PA21
+            // At the `impl` type (a type parameter's test there:
             // `required-results/escape`).
             let source = match decl.source.0 == f.body.0 {
                 true => decl.source.1,
@@ -696,7 +696,7 @@ impl Rx<'_> {
         for at in preds.0..preds.1 {
             let p = self.decls.preds[at as usize];
             // A quantified predicate's own regions are fresh placeholders
-            // (PA21, [`crate::types::quantified`]).
+            // ([`crate::types::quantified`]).
             let mut locals: Vec<(u32, Rg)> = Vec::new();
             let bound = match crate::types::quantified::local_slot(p.bound, 0) {
                 Some(i) => self.local(i, &mut locals, true),
@@ -783,7 +783,7 @@ impl Rx<'_> {
     }
 
     /// The well-formedness pairs of family `def`'s application under
-    /// `args` (raw regions) and type arguments `targs` (PA21).
+    /// `args` (raw regions) and type arguments `targs`.
     pub fn family_pairs(&mut self, def: u32, args: &[u32], targs: List, out: &mut Vec<(Rg, Rg)>) {
         let Some(&preds) = self.decls.families.get(&def) else {
             return;
@@ -880,7 +880,7 @@ impl Rx<'_> {
             .iter()
             .map(|&ty| self.rt.import(&typed.types, ty, &mut universal))
             .collect();
-        // A defining body's opaque results are their hidden types (PA21).
+        // A defining body's opaque results are their hidden types.
         let hidden = typed.defines_opaque(f.def);
         let result = match hidden {
             false => self.rt.import(&typed.types, result, &mut universal),
@@ -896,7 +896,7 @@ impl Rx<'_> {
         let mut subjects = Vec::new();
         for p in preds {
             // A quantified predicate's own region is any: `for<'a> T: 'a`
-            // assumes `T: 'static` (PA21).
+            // assumes `T: 'static`.
             let bound = match crate::types::quantified::is_local(p.bound) {
                 true => Some(STATIC),
                 false => Self::param_region(p.bound, &universals),
@@ -972,10 +972,10 @@ impl Rx<'_> {
             self.assume_wf(ty);
         }
         // What the body's annotation types require of its lifetimes
-        // through trait selection (PA19): what is written its own, the
-        // rest the body's, between the universals' aliases (the
-        // reference's selection equalities relate the aliases its goals
-        // use, which equal the universals at the end).
+        // through trait selection: what is written its own, the rest
+        // the body's, between the universals' aliases (the reference's
+        // selection equalities relate the aliases its goals use, which
+        // equal the universals at the end).
         let needs = typed.body_needs.get(&f.def).map_or(&[][..], |v| &v[..]);
         let aliases: Option<Vec<Rg>> = (needs.iter())
             .any(|n| n.2 == NONE)
@@ -1053,7 +1053,7 @@ impl Rx<'_> {
         let root = NodeId::from_index(f.body.1);
         // A result that is wholly an opaque type was an inference variable
         // when the body was typed: its value moves there unreborrowed
-        // (PA21; rustc's defining body).
+        // (rustc's defining body).
         let opaque_result = hidden
             && (self.declared_result(f))
                 .is_some_and(|d| matches!(typed.types.kind(d.0), TyKind::Opaque { .. }));
@@ -1104,7 +1104,7 @@ impl Rx<'_> {
 
     /// A constant initializer's body: its owner's lifetimes are its
     /// universals, its explicit predicates and its impl header's implied
-    /// bounds its assumptions (rustc's generic constant bodies, PA25
+    /// bounds its assumptions (rustc's generic constant bodies,
     /// `lifetime-initializer-open`). The constants view's semantic typing
     /// records constant uses' requirements but not the normalization and
     /// use facts that relate a body's lifetimes to these universals: its
@@ -1629,7 +1629,7 @@ pub fn write_view(regions: &Regions, out: &mut dyn Write) -> io::Result<()> {
     )
 }
 
-/// The PA9 type of a node, or `None`.
+/// The type checking type of a node, or `None`.
 pub fn node_type(typed: &Typed, file: u32, node: NodeId) -> Option<TyId> {
     match typed.node_types[file as usize][node.index() as usize] {
         NONE => None,

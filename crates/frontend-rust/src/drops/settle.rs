@@ -1,4 +1,4 @@
-//! The records and layouts destruction reads (PA45).
+//! The records and layouts destruction reads.
 //!
 //! An aggregate instance's record is made when its type is first named or
 //! held by value, so a type named only behind a `Box` has none until a

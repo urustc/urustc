@@ -1,11 +1,10 @@
-//! What a closure's written types leave out of their lifetimes (PA24),
-//! read through aliases by the parts of their targets
-//! (`student.tests/pa24/alias-inputs.txt`).
+//! What a closure's written types leave out of their lifetimes, read
+//! through aliases by the parts of their targets.
 //!
-//! PA9 resolves a `_` to the type it met, whose lifetimes it states as that
-//! value's or as `'static`; rustc's borrow check infers them, so each is a
-//! fresh variable here. An elided lifetime of an input is the closure's own
-//! late-bound one ([`Walk::elided_regions`]).
+//! Type checking resolves a `_` to the type it met, whose lifetimes it
+//! states as that value's or as `'static`; rustc's borrow check infers
+//! them, so each is a fresh variable here. An elided lifetime of an input
+//! is the closure's own late-bound one ([`Walk::elided_regions`]).
 
 use super::Walk;
 use crate::names::{DefKind, FxMap, NONE, Ns};
@@ -73,7 +72,8 @@ impl Walk<'_, '_> {
     /// [`Walk::fresh_holes`] of a path annotation: the holes of its written
     /// type arguments (`row: &mut Vec<_>` pushed a `ValidIdx<'id>` takes the
     /// element's lifetime from the body, not the function's lifetime of the
-    /// index PA9 left there), an alias's where its target names them.
+    /// index type checking left there), an alias's where its target names
+    /// them.
     fn fresh_argument_holes(&mut self, node: NodeId, ty: RTy, depth: u32) -> RTy {
         let typed = self.rx.typed;
         let mut names = vec![node];

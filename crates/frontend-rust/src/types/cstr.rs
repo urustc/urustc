@@ -1,4 +1,4 @@
-//! A source core's C string storage (PA32): the reference types a `c"..."`
+//! A source core's C string storage: the reference types a `c"..."`
 //! literal of a `no_core` crate as `&'static CStr`, `CStr` the crate's own
 //! `#[lang = "CStr"]` struct ([`Cx::source_cstr`](super::Cx)), and checks
 //! that struct's storage profile per body holding a literal, after the
@@ -36,11 +36,11 @@ fn storage_error(k: &Crate, typed: &Typed) -> Option<&'static str> {
     let TyKind::Slice(elem) = typed.types.kind(field.ty) else {
         return Some(TAIL);
     };
-    // PA9's primitive type IDs: `i8` is 5.
+    // Type checking's primitive type IDs: `i8` is 5.
     (elem != ty::U8 && elem != 5).then_some(ELEMENT)
 }
 
-/// The checks the reference runs after a crate's loan checks (PA32): its
+/// The checks the reference runs after a crate's loan checks: its
 /// inexact language declarations ([`Typed::late_input`]), then C string
 /// storage.
 pub fn check_late(k: &Crate, typed: &Typed, bodies: &Bodies) -> TResult<()> {

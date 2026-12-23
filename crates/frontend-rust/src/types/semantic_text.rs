@@ -1,4 +1,4 @@
-//! The `--emit-semantics` writer (PA19): the declaration records
+//! The `--emit-semantics` writer: the declaration records
 //! [`super::semantic`] gathers and the selections body typing made,
 //! printed with the view's type identities; maps sort by declaration or
 //! `(file, node)` identity only here.
@@ -32,7 +32,7 @@ pub(super) fn printed_ids(t: &Typed) -> Vec<u32> {
             continue;
         }
         // A quantified predicate's environment form prints as its
-        // canonical type (PA21).
+        // canonical type.
         if let Some(&c) = t.quantified_alias.get(&ty)
             && c < ty
             && super::quantified::same_but_regions(types, c, ty)
@@ -42,7 +42,7 @@ pub(super) fn printed_ids(t: &Typed) -> Vec<u32> {
         }
         match types.kind(ty) {
             TyKind::ConstParam { .. } | TyKind::ConstValue { .. } => continue,
-            // A builtin auto trait's `Self` (PA23).
+            // A builtin auto trait's `Self`.
             TyKind::Param { def, .. } if t.param_names.autos.contains(&def) => continue,
             TyKind::Adt { def, args, targs } if args == List::EMPTY && targs == List::EMPTY => {
                 if t.param_names.adts.contains_key(&def) {
@@ -229,8 +229,8 @@ fn write_body_records(
     Ok(())
 }
 
-/// Which semantic inspection a run writes: PA19's crate view, PA20's
-/// trait view or PA21's generic view.
+/// Which semantic inspection a run writes: trait selection's crate
+/// view, projection's trait view or bound checking's generic view.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum SemanticLevel {
     Crate,
@@ -279,8 +279,8 @@ pub fn write_semantics(
     defs.extend(s.defs.iter().copied());
     defs.sort_unstable_by_key(|d| d.0);
     defs.dedup_by_key(|d| d.0);
-    // An alias lists its normal form (PA20 `e1`: `type P = <u8 as
-    // A>::Out` is `u8`).
+    // An alias lists its normal form (`e1`: `type P = <u8 as A>::Out`
+    // is `u8`).
     let normal: FxMap<u32, TyId> = t
         .assoc
         .defs
@@ -372,7 +372,7 @@ pub fn write_semantics(
     }
     let mut preds: Vec<&Pred> = s.preds.iter().collect();
     preds.sort_by_key(|p| p.owner);
-    // Quantified predicates list their quantifiers (PA21).
+    // Quantified predicates list their quantifiers.
     let (foralls, quantifiers) = super::generic_view::quantifier_table(k, t, &names, &preds);
     for (p, forall) in preds.into_iter().zip(foralls) {
         line.clear();

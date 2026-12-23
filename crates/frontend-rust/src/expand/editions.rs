@@ -2,7 +2,7 @@
 //! which is that of the crate whose macro wrote it.
 //!
 //! - A token a `macro_rules!` rule wrote has the edition of the crate its
-//!   definition's token is from (PA41), an installed library's included.
+//!   definition's token is from, an installed library's included.
 //! - One a builtin macro wrote (a derive's `::core::clone::Clone`) has the
 //!   library's.
 //! - One a procedural macro spelled with its own sites' spans has its

@@ -1,7 +1,7 @@
-//! The `--emit-types` view's item rows (PA41): each source trait's and
-//! impl's `Self` definition with its type, and the item nodes of traits,
-//! impls and aggregates typed as their `Self`. A field declaration has no
-//! node row (the reference types the aggregate, not its fields).
+//! The `--emit-types` view's item rows: each source trait's and impl's
+//! `Self` definition with its type, and the item nodes of traits, impls
+//! and aggregates typed as their `Self`. A field declaration has no node
+//! row (the reference types the aggregate, not its fields).
 //!
 //! The rows are gathered once from the typed declarations when the view
 //! is requested ([`super::Cx::types_view`]) and merged into the writer's
@@ -34,9 +34,9 @@ pub(super) fn self_rows(
 }
 
 /// The `Self` segments the view types as their trait's or impl's `Self`
-/// (PA43 probe: `Self::f()`, `Self::V { .. }`, `Self::V` in a pattern and
-/// the path of `Self { .. }`, whose pattern form has none), as
-/// `(file, node, type)`.
+/// (probe: `Self::f()`, `Self::V { .. }`, `Self::V` in a pattern and the
+/// path of `Self { .. }`, whose pattern form has none), as `(file, node,
+/// type)`.
 pub(super) fn self_segments(cx: &super::Cx<'_>, rows: &[(u32, TyId)]) -> Vec<(u32, NodeId, TyId)> {
     let own = |def: u32| {
         let at = rows.binary_search_by_key(&def, |r| r.0).ok()?;
@@ -68,9 +68,9 @@ pub(super) fn self_segments(cx: &super::Cx<'_>, rows: &[(u32, TyId)]) -> Vec<(u3
     found
 }
 
-/// A `--emit-types` destructor row (PA41 audit): a Drop impl's aggregate
-/// `item`, `Self` definition, `drop` method, target (the impl's
-/// template), lifetime parameter count and impl node.
+/// A `--emit-types` destructor row: a Drop impl's aggregate `item`,
+/// `Self` definition, `drop` method, target (the impl's template),
+/// lifetime parameter count and impl node.
 #[derive(Clone, Copy, Debug)]
 pub struct DestructorRow {
     pub item: u32,
@@ -84,7 +84,7 @@ pub struct DestructorRow {
 /// The destructor rows of the crate's checked Drop impls, in definition
 /// order (the reference's: `impl<'a> Drop for L<'a>` captures 1, `impl<T>
 /// Drop for G<T>` 0; a function body's impl among them). A source core's
-/// own `Drop` impls are ordinary trait impls (PA32).
+/// own `Drop` impls are ordinary trait impls.
 pub(super) fn destructor_rows(
     k: &Crate,
     out: &Typed,
@@ -131,15 +131,14 @@ pub(super) fn destructor_rows(
 /// rows, merged in definition order.
 pub fn def_rows(k: &Crate, t: &Typed) -> Vec<(u32, TyId)> {
     // Each item's type parameter as its parameter type, a const
-    // parameter as its value type (PA41 probes `/tmp/pa41/recv/g1.rs`,
-    // `g2.rs`).
+    // parameter as its value type.
     let params = t
         .params
         .iter()
         .map(|p| (p.def, if p.is_const() { p.ty } else { p.term }))
         .filter(|&(def, ty)| def != NONE && ty != NONE);
-    // A library enum's variants' type definitions as the enum (PA41
-    // `lint-expectations/atomic-order-*`: `Relaxed`, `Ok`).
+    // A library enum's variants' type definitions as the enum
+    // (`lint-expectations/atomic-order-*`: `Relaxed`, `Ok`).
     let variants = t.adts.variant_of.iter().filter_map(|(&def, &v)| {
         let d = &k.defs[def as usize];
         let typed = t.def_types.binary_search_by_key(&def, |r| r.0).is_ok();
@@ -180,7 +179,7 @@ pub fn item_nodes(k: &Crate, t: &Typed) -> Vec<(u64, TyId)> {
 }
 
 /// Whether `def` is a trait's or impl's associated type, whose item node
-/// the view types as the definition (PA41 probe `/tmp/pa41/recv/g3.rs`).
+/// the view types as the definition.
 fn associated_type(k: &Crate, def: u32) -> bool {
     let d = &k.defs[def as usize];
     d.kind == DefKind::Alias
@@ -193,8 +192,8 @@ fn associated_type(k: &Crate, def: u32) -> bool {
 }
 
 /// The generic node rows `(node key, parameter type, definition)` of
-/// every item's type parameters, sorted by key (PA41 probes
-/// `/tmp/pa41/recv/g1.rs`–`g3.rs`): a const parameter has none.
+/// every item's type parameters, sorted by key: a const parameter has
+/// none.
 pub fn generic_nodes(k: &Crate, t: &Typed) -> Vec<(u64, TyId, u32)> {
     let mut rows: Vec<(u64, TyId, u32)> = (t.params.iter())
         .filter(|p| !p.is_const() && p.def != NONE && p.term != NONE)
@@ -218,8 +217,8 @@ fn aggregate(k: &Crate, def: u32) -> bool {
 }
 
 /// Whether `def` is a source trait's function without a body, which the
-/// view lists with `body=-` as it does a foreign function (PA41 probes:
-/// in every edition, private trait or not).
+/// view lists with `body=-` as it does a foreign function (probes: in
+/// every edition, private trait or not).
 pub fn bodiless_trait_fn(k: &Crate, def: u32) -> bool {
     let d = k.defs[def as usize];
     if d.kind != DefKind::Function
@@ -236,7 +235,7 @@ pub fn bodiless_trait_fn(k: &Crate, def: u32) -> bool {
     matches!(ast.item(id).kind, ItemKind::Function(sig) if sig.body.is_none())
 }
 
-/// A function's `self` parameter, a `receiver` row of the view (PA41).
+/// A function's `self` parameter, a `receiver` row of the view.
 #[derive(Clone, Copy, Debug)]
 pub struct Receiver {
     pub file: u32,
@@ -253,8 +252,7 @@ pub struct Receiver {
 }
 
 /// The `self` parameters of `functions` (`(definition, signature)`, every
-/// function row, bodiless ones included), sorted by parameter node
-/// (probes `/tmp/pa41/recv`).
+/// function row, bodiless ones included), sorted by parameter node.
 pub fn receivers(
     k: &Crate,
     t: &Typed,
@@ -328,8 +326,8 @@ pub fn receivers(
 }
 
 /// The published atomic methods' function rows `(definition, source,
-/// signature)` (PA41 `lint-expectations/atomic-order-*`): bodiless, each
-/// at the import or path whose resolution published `AtomicU32` (the
+/// signature)` (`lint-expectations/atomic-order-*`): bodiless, each at
+/// the import or path whose resolution published `AtomicU32` (the
 /// reference's `source=`).
 pub fn library_functions(k: &Crate, t: &Typed) -> Vec<(u32, (u32, u32), TyId)> {
     let lib = &k.library;
@@ -379,8 +377,8 @@ fn atomic_import_site(k: &Crate) -> Option<(u32, u32)> {
 
 /// Without such an import, the first path in resolution order that names
 /// `AtomicU32` or one of its members (`core::sync::atomic::AtomicU32::
-/// new`): its resolution published them (PA41 audit: a type path, an
-/// expression path, a submodule's after the root module's items).
+/// new`): its resolution published them (a type path, an expression
+/// path, a submodule's after the root module's items).
 fn atomic_path_site(k: &Crate) -> Option<(u32, u32)> {
     let owner = k.library.atomic_u32;
     if owner == NONE {

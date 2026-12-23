@@ -1,4 +1,4 @@
-//! An implementation's requirement that a type still open refuses (PA24).
+//! An implementation's requirement that a type still open refuses.
 //!
 //! `opt(Choice(value(false, tag(1)), value(42u8, tag(2)))).parse(i)` selects
 //! `impl<A: Parser<I>, B: Parser<I, Output = A::Output>> Parser<I> for

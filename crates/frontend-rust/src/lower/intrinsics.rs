@@ -1,14 +1,14 @@
-//! PA28's intrinsic calls and procedures: a call of a published `ptr`
-//! function or atomic method is `call @rg.intrinsic.NAME.tN`, one
-//! procedure per function item (its element type's, for a `ptr`
-//! function), numbered in order of first demand ([`super::helperids`]).
-//! A direct `read_volatile` or `write_volatile` call of a scalar is the
-//! volatile access itself, of a zero-sized element nothing; an object's,
-//! or a reified one, names its procedure. A direct copy or fill of no
-//! bytes (a zero-sized element, or a count written as zero) is nothing
-//! after its operands.
+//! Raw memory lowering's intrinsic calls and procedures: a call of a
+//! published `ptr` function or atomic method is `call
+//! @rg.intrinsic.NAME.tN`, one procedure per function item (its element
+//! type's, for a `ptr` function), numbered in order of first demand
+//! ([`super::helperids`]). A direct `read_volatile` or `write_volatile`
+//! call of a scalar is the volatile access itself, of a zero-sized
+//! element nothing; an object's, or a reified one, names its procedure.
+//! A direct copy or fill of no bytes (a zero-sized element, or a count
+//! written as zero) is nothing after its operands.
 //!
-//! The procedures are the reference's (`pa28/tests`):
+//! The procedures are the reference's:
 //!
 //! - `read`, `read_unaligned`, `read_volatile`: a scalar's load (volatile
 //!   for the last), an object's copy into the result (byte-aligned for the
@@ -64,8 +64,8 @@ enum Update {
 }
 
 impl Lower<'_> {
-    /// The PA28 intrinsic procedure function item `ty` names, made on its
-    /// first use and demanded.
+    /// The raw memory lowering intrinsic procedure function item `ty`
+    /// names, made on its first use and demanded.
     pub(super) fn pa28_sym(&mut self, ty: TyId) -> Option<Sym> {
         let sym = self.pa28_item(ty)?;
         self.demand_intrinsic(sym);
@@ -73,8 +73,9 @@ impl Lower<'_> {
     }
 
     /// The procedure symbol of function item value `at` of type `ty` in
-    /// constant data: a PA28 intrinsic's, demanded with the data's other
-    /// procedures ([`Lower::demand_named`]), or [`Lower::item_sym`]'s.
+    /// constant data: a raw memory lowering intrinsic's, demanded with
+    /// the data's other procedures ([`Lower::demand_named`]), or
+    /// [`Lower::item_sym`]'s.
     pub(super) fn data_item_sym(&mut self, at: usize, ty: TyId) -> Option<Sym> {
         self.pa28_item(ty).or_else(|| self.item_sym(at, ty))
     }
@@ -96,8 +97,8 @@ impl Lower<'_> {
         self.demand.queue.push_back(sym);
     }
 
-    /// The PA28 intrinsic procedure function item `ty` names, made on its
-    /// first use.
+    /// The raw memory lowering intrinsic procedure function item `ty`
+    /// names, made on its first use.
     fn pa28_item(&mut self, ty: TyId) -> Option<Sym> {
         let TyKind::FnItem { def, targs, .. } = self.typed.types.kind(ty) else {
             return None;
@@ -126,10 +127,10 @@ impl Lower<'_> {
     }
 
     /// A direct `read_volatile` or `write_volatile` call of a scalar: the
-    /// volatile access itself; of a zero-sized element: its operands
-    /// alone, no access (PA28 `volatile/zero-size`). An object's (a
-    /// field-less enum's integer too) calls its procedure. A copy or fill
-    /// of no bytes is its operands alone too (`byte-fill/runtime-zero-zst`).
+    /// volatile access itself; of a zero-sized element: its operands alone,
+    /// no access (`volatile/zero-size`). An object's (a field-less enum's
+    /// integer too) calls its procedure. A copy or fill of no bytes is its
+    /// operands alone too (`byte-fill/runtime-zero-zst`).
     pub(super) fn inline_ptr_call(
         &mut self,
         frame: Frame,
@@ -193,7 +194,7 @@ impl Lower<'_> {
         })
     }
 
-    /// PA28 intrinsic procedure `sym`.
+    /// Raw memory lowering intrinsic procedure `sym`.
     pub(super) fn pa28_procedure(&mut self, sym: Sym, proc: Proc) -> LResult<()> {
         self.begin();
         match proc {
@@ -209,7 +210,7 @@ impl Lower<'_> {
                 }
             }
             Proc::Atomic(k) => self.atomic_procedure(sym, k),
-            Proc::SliceRead(..) => unreachable!("PA26's procedure is its own"),
+            Proc::SliceRead(..) => unreachable!("a slice read's procedure is its own"),
         }
         Ok(())
     }

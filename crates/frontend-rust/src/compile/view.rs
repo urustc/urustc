@@ -8,36 +8,37 @@ pub enum View {
     TokenTrees,
     Ast,
     CrateAst,
-    /// Modules and names of the crate rooted at the source (PA6).
+    /// Modules and names of the crate rooted at the source.
     Names,
-    /// Macro definitions, matches and one transcription step (PA7).
+    /// Macro definitions, matches and one transcription step.
     Expanded,
-    /// The expanded and resolved crate (PA8).
+    /// The expanded and resolved crate.
     ExpandedCrate,
-    /// Canonical types and body facts (PA9).
+    /// Canonical types and body facts.
     Types,
-    /// Typed control-flow bodies (PA10).
+    /// Typed control-flow bodies.
     BodyIr,
-    /// The procedural LowIR program (PA11).
+    /// The procedural LowIR program.
     LowIr,
-    /// Canonical types and their layouts (PA12).
+    /// Canonical types and their layouts.
     Layouts,
-    /// Selected patterns and pending reference obligations (PA13).
+    /// Selected patterns and pending reference obligations.
     Patterns,
-    /// Move paths, selected reads and proof reachability (PA14).
+    /// Move paths, selected reads and proof reachability.
     Ownership,
-    /// Region contract graphs (PA15).
+    /// Region contract graphs.
     Regions,
-    /// Loans, region values and loan states (PA16).
+    /// Loans, region values and loan states.
     Loans,
-    /// Trait, impl and method inventories and selections (PA19).
+    /// Trait, impl and method inventories and selections.
     Semantics,
-    /// PA19's inventories with associated items and normalizations (PA20).
+    /// Trait selection's inventories with associated items and
+    /// normalizations.
     TraitSemantics,
-    /// PA20's inventories with quantifiers, families, opaques and
-    /// retained proofs (PA21).
+    /// Projection's inventories with quantifiers, families, opaques and
+    /// retained proofs.
     GenericSemantics,
-    /// The checked crate's constant declarations and value graph (PA25).
+    /// The checked crate's constant declarations and value graph.
     Constants,
 }
 

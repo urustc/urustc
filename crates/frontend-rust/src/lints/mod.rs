@@ -1,4 +1,4 @@
-//! Lint levels and lint diagnostics (PA10).
+//! Lint levels and lint diagnostics.
 //!
 //! A definition's levels are its lint parent's levels with its own
 //! `allow`/`expect`/`warn`/`deny`/`forbid` attributes applied in order; a
@@ -97,60 +97,59 @@ pub enum Lint {
     StaticMutRefs,
     /// Warn by default (edition 2024).
     UnsafeOpInUnsafeFn,
-    /// Deny by default (PA28).
+    /// Deny by default.
     InvalidAtomicOrdering,
-    /// Allow by default (PA31).
+    /// Allow by default.
     UnreachablePub,
-    /// Allow by default (PA31).
+    /// Allow by default.
     MissingDocs,
-    /// Warn by default (PA31, [`crate::sysroot::deprecation`]).
+    /// Warn by default ([`crate::sysroot::deprecation`]).
     Deprecated,
-    /// Warn by default (PA32, [`expect`]).
+    /// Warn by default ([`expect`]).
     UnfulfilledLintExpectations,
-    /// Allow by default (PA32, [`provenance`]).
+    /// Allow by default ([`provenance`]).
     ImplicitProvenanceCasts,
-    /// Warn by default (PA28's source transmutes, PA32: [`provenance`]).
+    /// Warn by default (the source transmutes: [`provenance`]).
     PtrToIntegerTransmuteInConsts,
-    /// Allow by default (PA34, [`editions`]).
+    /// Allow by default ([`editions`]).
     Rust2021IncompatibleOrPatterns,
-    /// Deny by default (PA28, [`nullargs`]).
+    /// Deny by default ([`nullargs`]).
     InvalidNullArguments,
-    /// Allow by default (PA40, [`crate::types::foreign::BodyLint`]).
+    /// Allow by default ([`crate::types::foreign::BodyLint`]).
     FfiUnwindCalls,
-    /// Warn by default (PA41: a second direct `#[test]`).
+    /// Warn by default (a second direct `#[test]`).
     DuplicateMacroAttributes,
-    /// Deny by default (PA41, [`crate::sysroot::impl_stability`]).
+    /// Deny by default ([`crate::sysroot::impl_stability`]).
     IneffectiveUnstableTraitImpl,
-    /// Warn by default (PA41, [`globs`]).
+    /// Warn by default ([`globs`]).
     HiddenGlobReexports,
-    /// Warn by default before edition 2021 (PA41: typing reports an
-    /// `a...b` pattern as it reaches it).
+    /// Warn by default before edition 2021 (typing reports an `a...b`
+    /// pattern as it reaches it).
     EllipsisInclusiveRangePatterns,
-    /// Warn by default (PA41: edition 2015's anonymous trait
-    /// parameters, [`editions`]).
+    /// Warn by default (edition 2015's anonymous trait parameters,
+    /// [`editions`]).
     AnonymousParameters,
-    /// Warn by default before edition 2021 (PA41: a trait object type
-    /// without `dyn`, [`editions`]).
+    /// Warn by default before edition 2021 (a trait object type without
+    /// `dyn`, [`editions`]).
     BareTraitObjects,
-    /// Deny by default (PA41, [`autorefs`]).
+    /// Deny by default ([`autorefs`]).
     DangerousImplicitAutorefs,
-    /// Warn by default (PA41, [`docattrs`]: `doc(masked)` off an `extern
+    /// Warn by default ([`docattrs`]: `doc(masked)` off an `extern
     /// crate`).
     InvalidDocAttributes,
-    /// Deny by default: the literals of a rustc command line's crate
-    /// (PA46); the course modes' are errors.
+    /// Deny by default: the literals of a rustc command line's crate;
+    /// the course modes' are errors.
     OverflowingLiterals,
-    /// Warn by default (PA46): what `--check-cfg` does not expect
+    /// Warn by default: what `--check-cfg` does not expect
     /// ([`crate::expand::unexpected`]).
     UnexpectedCfgs,
-    /// Deny by default (PA46, [`longeval`]).
+    /// Deny by default ([`longeval`]).
     LongRunningConstEval,
-    /// Reported on request (PA41, [`deadcode`]).
+    /// Reported on request ([`deadcode`]).
     DeadCode,
-    /// Reported on request (PA41, [`unreachable`]).
+    /// Reported on request ([`unreachable`]).
     UnreachableCode,
-    /// Allow by default (PA41), warn on rustc's command line (PA46,
-    /// [`naming`]).
+    /// Allow by default, warn on rustc's command line ([`naming`]).
     NonCamelCaseTypes,
 }
 
@@ -233,7 +232,7 @@ impl Lint {
     fn display(self) -> &'static str {
         match self {
             Lint::UnreachablePatterns => "unreachable pattern",
-            // The reference's unsafe-policy lint name (PA27).
+            // The reference's unsafe-policy lint name.
             Lint::StaticMutRefs | Lint::UnsafeOpInUnsafeFn => "unsafe",
             Lint::InvalidAtomicOrdering => "atomic ordering",
             lint => lint.name(),
@@ -280,9 +279,8 @@ fn named(name: &str) -> &'static [Lint] {
         "hidden_glob_reexports" => &[Lint::HiddenGlobReexports],
         "ellipsis_inclusive_range_patterns" => &[Lint::EllipsisInclusiveRangePatterns],
         "anonymous_parameters" | "rust_2018_compatibility" => &[Lint::AnonymousParameters],
-        // The reference's group of its edition-2021 lints, the or
-        // patterns included (PA41 audit: `student.tests/pa34/orpatterns/p1`
-        // is an error at the crate root's `deny`).
+        // The reference's group of its edition-2021 lints, the or patterns
+        // included (is an error at the crate root's `deny`).
         "rust_2021_compatibility" => &[
             Lint::Rust2021IncompatibleOrPatterns,
             Lint::EllipsisInclusiveRangePatterns,
@@ -308,14 +306,14 @@ pub struct Levels {
     /// Bitmask: whether a lint's `forbid` came from a group, which rustc lets
     /// an inner attribute weaken (with only a compatibility warning).
     group_forbid: u64,
-    /// Bitmask: the lints `--force-warn` keeps at `warn` (PA46).
+    /// Bitmask: the lints `--force-warn` keeps at `warn`.
     forced: u64,
     /// The expectation of each lint at `expect`, a frame of
-    /// [`Linter::frames`] (PA32), or [`NONE`].
+    /// [`Linter::frames`], or [`NONE`].
     expects: u32,
     /// The `warnings` level, which applies to lints at `warn`.
     warnings: Level,
-    /// The `--cap-lints` ceiling over every level (PA31).
+    /// The `--cap-lints` ceiling over every level.
     cap: Level,
 }
 
@@ -388,7 +386,7 @@ impl Levels {
     }
 
     /// Whether `lint` is allowed or expected here, so reporting it would
-    /// do nothing: an expectation's lint is reported to fulfill it (PA32).
+    /// do nothing: an expectation's lint is reported to fulfill it.
     pub fn suppressed(&self, lint: Lint) -> bool {
         match self.level(lint) {
             Level::Allow => true,
@@ -405,8 +403,8 @@ pub struct LintError {
     pub offset: u32,
     pub message: Cow<'static, str>,
     /// Whether the error stays at its unit offset, without expansion
-    /// notes: the reference's attribute contracts of PA41 report
-    /// expanded attributes where the expansion spelled them.
+    /// notes: the reference's attribute contracts of the edition rules
+    /// report expanded attributes where the expansion spelled them.
     pub unit: bool,
 }
 
@@ -486,12 +484,12 @@ const LINT_TOOLS: [&str; 7] = [
     "rustfmt",
 ];
 
-/// Whether body construction records one level of attributes,
-/// `first..end` of an attributed node, as a lint scope: a lint-level,
-/// `inline`, `must_use`, `repr`, `cfg_attr`, trait-diagnostic or
-/// `target_feature` (PA42: no function owns it) attribute, or,
-/// on a macro `invocation`, any builtin attribute but `cfg`. It is decided
-/// from the validated tokens, without parsing the attributes again.
+/// Whether body construction records one level of attributes, `first..end`
+/// of an attributed node, as a lint scope: a lint-level, `inline`,
+/// `must_use`, `repr`, `cfg_attr`, trait-diagnostic or `target_feature`
+/// (no function owns it) attribute, or, on a macro `invocation`, any
+/// builtin attribute but `cfg`. It is decided from the validated tokens,
+/// without parsing the attributes again.
 pub fn is_scope(
     ast: &crate::syntax::Ast,
     src: &str,
@@ -542,24 +540,24 @@ pub struct Linter<'a> {
     /// item carries the block's attributes: its members' lint parent.
     blocks: FxMap<u32, u32>,
     /// The `#[must_use]` functions, types and traits (a projection's
-    /// bound, PA20) and their messages.
+    /// bound) and their messages.
     pub must_use: FxMap<u32, Option<String>>,
-    /// The exported definitions and exact linker names (PA30).
+    /// The exported definitions and exact linker names.
     pub linkage: linkage::Linkage,
     /// The features each crate of the graph requests, the root's first
     /// ([`Linter::requests`]).
     features: Vec<Vec<String>>,
     /// The attributes of an item that has none.
     no_attrs: Attrs,
-    /// The `--cap-lints` ceiling (PA31: `allow` for a capped provider).
+    /// The `--cap-lints` ceiling (`allow` for a capped provider).
     pub cap: Level,
-    /// The source language and diagnostic items (PA31).
+    /// The source language and diagnostic items.
     pub roles: crate::sysroot::roles::Roles,
-    /// A staged crate's library feature policies (PA31).
+    /// A staged crate's library feature policies.
     pub stability: crate::sysroot::stability::Stability,
-    /// The `#[rustc_comptime]` functions (PA31), which metadata marks.
+    /// The `#[rustc_comptime]` functions, which metadata marks.
     pub comptime: FxMap<u32, ()>,
-    /// The `#[rustc_promotable]` `const fn`s (PA31): a call of one with
+    /// The `#[rustc_promotable]` `const fn`s: a call of one with
     /// constant arguments is promotable.
     pub promotable: FxMap<u32, ()>,
     /// The types and traits coherence and specialization read
@@ -571,26 +569,26 @@ pub struct Linter<'a> {
     /// The closures marked `#[rustc_inherit_overflow_checks]`, by file
     /// and offset.
     pub inheriting: FxMap<(u32, u32), ()>,
-    /// The `#[rustc_legacy_const_generics]` functions' positions (PA29),
-    /// which metadata carries.
+    /// The `#[rustc_legacy_const_generics]` functions' positions, which
+    /// metadata carries.
     pub legacy: FxMap<u32, Vec<u32>>,
-    /// Whether the crate is a `--source-core` provider (PA31): only its
-    /// staged declarations may be promotable.
+    /// Whether the crate is a `--source-core` provider: only its staged
+    /// declarations may be promotable.
     pub source_core: bool,
-    /// The `#[track_caller]` functions (PA31): their callers pass a
-    /// hidden `&Location`.
+    /// The `#[track_caller]` functions: their callers pass a hidden
+    /// `&Location`.
     pub tracked: FxMap<u32, ()>,
-    /// The items' `#[target_feature]` attributes in contract order
-    /// (PA42), checked after the other contracts ([`targetfeatures`]).
+    /// The items' `#[target_feature]` attributes in contract order,
+    /// checked after the other contracts ([`targetfeatures`]).
     pub target_attrs: Vec<targetfeatures::Pending>,
     /// Each function's first `#[inline]` when it is `#[inline(always)]`:
-    /// its unit and offset (PA42).
+    /// its unit and offset.
     pub inline_always: FxMap<u32, (u32, u32)>,
-    /// Whether some item's levels ask for `dead_code` (PA41).
+    /// Whether some item's levels ask for `dead_code`.
     pub asks_dead_code: bool,
-    /// Whether some attribute may ask for `unreachable_code` (PA41).
+    /// Whether some attribute may ask for `unreachable_code`.
     pub asks_unreachable: bool,
-    /// The crate's lint expectations in report order (PA32).
+    /// The crate's lint expectations in report order.
     expectations: Vec<expect::Expectation>,
     /// Each expectation by its list element, `node_key(file, offset)`.
     expectation_at: FxMap<u64, u32>,
@@ -723,8 +721,7 @@ impl<'a> Linter<'a> {
     }
 
     /// The `#[must_use]` message of function, type or trait `def`, if it
-    /// has the attribute: an imported declaration's from its metadata
-    /// (PA29).
+    /// has the attribute: an imported declaration's from its metadata.
     pub fn must_use_of(&self, def: u32) -> Option<Option<String>> {
         if let Some(message) = self.must_use.get(&def) {
             return Some(message.clone());
@@ -759,13 +756,13 @@ impl<'a> Linter<'a> {
 
     /// [`Linter::item_attrs`] of `def` as two groups: those of its own
     /// file, then a module file's inner attributes with that file, whose
-    /// attribute forest they index (PA32).
+    /// attribute forest they index.
     pub fn item_attr_files(&self, def: u32) -> LResult<(Attrs, Option<(u32, Attrs)>)> {
         let d = self.k.defs[def as usize];
         if def == self.k.root_def {
             return Ok((self.node_attrs(0, self.k.files[0].ast.root())?, None));
         }
-        // A whole-graph guest's root: its root file's attributes (PA33).
+        // A whole-graph guest's root: its root file's attributes.
         if let Some(g) = self.k.guests.iter().find(|g| g.def == def) {
             let file = self.k.modules[g.module as usize].file;
             return Ok((
@@ -894,7 +891,7 @@ impl<'a> Linter<'a> {
     }
 
     /// The definition whose lint levels syntax of `scope` starts from: a
-    /// function, impl or trait block, enum or module (PA31 imports).
+    /// function, impl or trait block, enum or module (imports).
     pub(crate) fn scope_owner(&self, scope: u32) -> u32 {
         self.parent_from(scope, NONE)
     }
@@ -933,7 +930,7 @@ impl<'a> Linter<'a> {
                         return module;
                     }
                 }
-                // A member's block (PA27: `#[deny(..)] impl S { .. }`).
+                // A member's block (`#[deny(..)] impl S { .. }`).
                 ScopeKind::Impl | ScopeKind::Trait => {
                     if let Some(&block) = self.blocks.get(&scope)
                         && block != def
@@ -999,7 +996,7 @@ impl<'a> Linter<'a> {
             self.k.defs[def as usize].file
         };
         // A module file's inner attributes ([`Linter::item_attrs`]) are
-        // read from that file (PA27 `policies/modules/`).
+        // read from that file (`policies/modules/`).
         let (outer, inner_file) = match self.module_files.get(&def) {
             Some(&inner) if def != self.k.root_def && inner != file => {
                 let d = self.k.defs[def as usize];
@@ -1060,7 +1057,7 @@ impl<'a> Linter<'a> {
 impl Linter<'_> {
     /// The levels at the syntax under lint chain link `link`, as
     /// [`chain_level`] finds them, with the chain's expectations, so a
-    /// lint it suppresses fulfills them (PA32: a deprecated import under
+    /// lint it suppresses fulfills them (a deprecated import under
     /// `#[expect(deprecated)]`).
     pub fn chain_levels(&mut self, link: u32) -> Levels {
         let (k, state) = (self.k, &self.expanded.state);
@@ -1098,9 +1095,9 @@ impl Linter<'_> {
 /// The level of `lint` at the syntax under lint chain link `link`
 /// ([`crate::expand::State::lint_link`]): the default levels, then each
 /// link's lint attributes, outermost first, over the crate's `levels`.
-/// Expansion asks before the crate's levels exist (PA31: a deprecated
-/// macro's use); collection checked the attributes' forms, and the
-/// forbidden weakenings are [`lintattrs::forbidden`]'s to report.
+/// Expansion asks before the crate's levels exist (a deprecated macro's
+/// use); collection checked the attributes' forms, and the forbidden
+/// weakenings are [`lintattrs::forbidden`]'s to report.
 pub fn chain_level(
     k: &Crate,
     state: &crate::expand::State,
@@ -1169,8 +1166,8 @@ fn apply_to(
         for element in elements(forest, group) {
             let offset = forest.offset(element.start);
             // A final `reason = "..."` explains the attribute; the
-            // reference rejects any other `reason` at the attribute (PA41,
-            // [`lintattrs`]).
+            // reference rejects any other `reason` at the attribute
+            // ([`lintattrs`]).
             if is_reason_name(forest, src, element) {
                 if let Some(message) = lintattrs::reason_error(forest, src, element, None) {
                     return malformed(LintError::new(file, at, message));
@@ -1178,8 +1175,8 @@ fn apply_to(
                 continue;
             }
             lints += 1;
-            // A substituted fragment is not read as a lint (PA41 audit:
-            // the reference takes `#[allow($p)]`).
+            // A substituted fragment is not read as a lint (the
+            // reference takes `#[allow($p)]`).
             if element.end == element.start + 1
                 && forest.node(element.start).kind == NodeKind::Token(TokenKind::Opaque)
             {
@@ -1193,7 +1190,7 @@ fn apply_to(
                 // A tool lint `tool::name` is not ours.
                 LintPath::Tool(tool) if LINT_TOOLS.contains(&tool) => continue,
                 // The reference ignores another tool's lint, which
-                // `--cap-lints` rejects (PA41).
+                // `--cap-lints` rejects.
                 LintPath::Tool(_) if levels.cap == Level::Forbid => continue,
                 LintPath::Tool(_) => {
                     return malformed(LintError::new(file, at, lintattrs::CAPPED_TOOL));
@@ -1220,7 +1217,7 @@ fn apply_to(
                     && levels.cap == Level::Forbid
                     && (levels.group_forbid & bit) == 0;
                 // A `deny` inside a `forbid` is ignored (rustc's
-                // `LintLevelsBuilder::insert_spec`; PA27 `forbid-deny`).
+                // `LintLevelsBuilder::insert_spec`; `forbid-deny`).
                 if forbidden && level == Level::Deny {
                     continue;
                 }
@@ -1396,7 +1393,7 @@ fn is_reason(forest: &Forest, src: &str, element: Element) -> bool {
 }
 
 /// Whether lint attribute element `element` starts with the word
-/// `reason`, raw or not (PA41 audit: `r#reason = "x"` explains).
+/// `reason`, raw or not (`r#reason = "x"` explains).
 fn is_reason_name(forest: &Forest, src: &str, element: Element) -> bool {
     element.end > element.start
         && matches!(

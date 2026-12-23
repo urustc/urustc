@@ -481,9 +481,9 @@ impl Walk<'_, '_> {
     }
 
     /// The type of its own the live ones of `branches` join in. Given
-    /// their places, one PA9 coerced to another shape (`if c { slice }
-    /// else { &vec }`, `Box::new(1)` beside a `Box<dyn Debug>`) coerces to
-    /// it here, as every reference arm of a `match` does.
+    /// their places, one type checking coerced to another shape (`if c {
+    /// slice } else { &vec }`, `Box::new(1)` beside a `Box<dyn Debug>`)
+    /// coerces to it here, as every reference arm of a `match` does.
     fn fresh_join(
         &mut self,
         branches: &[(NodeId, RTy)],

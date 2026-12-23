@@ -159,12 +159,12 @@ pub struct Walk<'r, 'a> {
     reachable: bool,
     /// The universal aliases, once needed.
     aliases: Option<Vec<Rg>>,
-    /// PA9's annotation regions and their variables.
+    /// Type checking's annotation regions and their variables.
     annotated: FxMap<u32, Rg>,
     /// The variables of an annotation's inferred parts (`Pair<_>`): a
-    /// reference coerced to one moves unless PA9 reborrowed it (rustc
-    /// coerces to the inference variable, reborrowing only once an
-    /// earlier coercion resolved it).
+    /// reference coerced to one moves unless type checking reborrowed
+    /// it (rustc coerces to the inference variable, reborrowing only
+    /// once an earlier coercion resolved it).
     inferred: FxMap<Rg, ()>,
     /// The signatures of the closures whose bodies the walk visited, by
     /// closure id: their calls in this graph relate to the same regions.
@@ -173,7 +173,7 @@ pub struct Walk<'r, 'a> {
     /// signature names before the walk has met their expressions
     /// ([`Walk::returned_closures`]), which their values then take.
     declared: FxMap<u32, ty::List>,
-    /// What the innermost generated body's `yield`s give and take (PA43).
+    /// What the innermost generated body's `yield`s give and take.
     yields: Option<generated::Yields>,
     /// Callable bounds met by closures whose bodies the walk has yet to
     /// visit (a closure argument of the use), by closure id: the bound's
@@ -206,7 +206,7 @@ pub struct Walk<'r, 'a> {
     /// Whether the next evaluated expression is in the place chain of an
     /// extending borrow's operand (fields, indexes, dereferences: rustc's
     /// `record_rvalue_scope`): an overloaded index there extends its
-    /// base's temporary as a builtin one's root is (PA26).
+    /// base's temporary as a builtin one's root is.
     ext_place: bool,
     /// Whether an extended temporary lives in static storage (a constant
     /// or static initializer, outside its `let` statements).
@@ -216,7 +216,7 @@ pub struct Walk<'r, 'a> {
     promotes_calls: bool,
     /// Whether the innermost block being walked is extending: its
     /// `super let` statements' storage and initializers extend as an
-    /// enclosing `let`'s (rustc's `extended_super_lets`, PA16).
+    /// enclosing `let`'s (rustc's `extended_super_lets`).
     block_ext: bool,
     /// A function-pointer target coerced around the next evaluated
     /// expression: the shape of the joins inside it.
@@ -227,7 +227,7 @@ pub struct Walk<'r, 'a> {
     /// reborrows even a reference of the annotation's own region.
     let_value: u32,
     /// A generic callee's formal whose declared type is a bare type
-    /// parameter (PA18): an argument coerced to it moves unless PA9
+    /// parameter: an argument coerced to it moves unless type checking
     /// reborrowed it (rustc coerces it to an inference variable, which
     /// an earlier argument may have resolved).
     moving: Option<RTy>,
@@ -249,10 +249,10 @@ pub struct Walk<'r, 'a> {
     /// signature the next [`Walk::call_with`] reads, or [`NONE`].
     sig_node: u32,
     /// The bits that select an overloaded receiver step's records apart
-    /// from its call's (PA32 [`crate::types::step_key`]), or 0.
+    /// from its call's ([`crate::types::step_key`]), or 0.
     use_step: u64,
-    /// An overloaded comparison's borrowed right operand (PA26), the
-    /// next [`Walk::call_with`]'s argument after the receiver.
+    /// An overloaded comparison's borrowed right operand, the next
+    /// [`Walk::call_with`]'s argument after the receiver.
     autoref_arg: Option<Val>,
     /// A dot call's receiver autoref, which the next
     /// [`Walk::call_with`] makes once it opened the signature.
@@ -273,16 +273,16 @@ pub struct Walk<'r, 'a> {
     /// blame meets in an order of their own ([`graph::BodyValue`]).
     body_value: u32,
     /// A `for` loop's source passes to `into_iter` as its `Self`, equal
-    /// to its formal (PA26).
+    /// to its formal.
     pub(super) for_source: bool,
     /// The overloaded operator whose by-value operand passes to its
     /// method as its `Self`, uncoerced: a `&mut` operand moves (rustc's
-    /// `check_overloaded_binop`; PA26), or [`NONE`].
+    /// `check_overloaded_binop`), or [`NONE`].
     operand_self: u32,
     /// Per overloaded binary or index operator, by node, the fresh
-    /// variables that replaced PA9's `'static` regions in its type
-    /// arguments, until [`Walk::call_with`] pairs them with its operands'
-    /// ([`Walk::pair_operand`]).
+    /// variables that replaced type checking's `'static` regions in its
+    /// type arguments, until [`Walk::call_with`] pairs them with its
+    /// operands' ([`Walk::pair_operand`]).
     operator_statics: FxMap<u32, Vec<Rg>>,
     /// An annotated `let`'s place initializer (groups peeled) that its
     /// pattern matches in place, or [`NONE`]: see [`Walk::matched_in_place`].
@@ -392,9 +392,9 @@ impl<'r, 'a> Walk<'r, 'a> {
             }
         }
         // A defining body's reference value moves into its opaque result
-        // at the body (PA21 `false-static`: `{x}` of `impl Copy +
-        // 'static` blames the block, not its tail; a tuple's elements
-        // still move one by one).
+        // at the body (`false-static`: `{x}` of `impl Copy + 'static`
+        // blames the block, not its tail; a tuple's elements still move
+        // one by one).
         if self.moving == Some(target) && self.is_reference(target) {
             let v = self.eval(root, None);
             if v.ty == NEVER {
@@ -406,12 +406,11 @@ impl<'r, 'a> Walk<'r, 'a> {
         self.expr(root, Some(target));
     }
 
-    /// Requires the binding requirements of the objects the closures
-    /// this body creates capture, at each closure expression, after the
-    /// body's other requirements (PA23: the reference blames a capture of
-    /// an annotated object at its closure, over later uses and
-    /// annotations of the body; probes `student.tests/pa23/probes/
-    /// review/cl*`). A closure's own requirements stay its body's.
+    /// Requires the binding requirements of the objects the closures this
+    /// body creates capture, at each closure expression, after the body's
+    /// other requirements (the reference blames a capture of an annotated
+    /// object at its closure, over later uses and annotations of the
+    /// body). A closure's own requirements stay its body's.
     pub(super) fn release_captures(&mut self) {
         for (ty, node) in std::mem::take(&mut self.captured) {
             self.rx.require_bindings(ty, node);
@@ -430,7 +429,7 @@ impl<'r, 'a> Walk<'r, 'a> {
     }
 
     /// A `let` initializer: extending, its extended temporaries living to
-    /// the end of the block (PA16 `loans/storage-ends-...-004`: `let p =
+    /// the end of the block (`loans/storage-ends-...-004`: `let p =
     /// &value();`), not in static storage. A `super let`'s initializer
     /// extends only in an extending block, as the enclosing `let`'s does
     /// (rustc's `resolve_local`: `let a = { super let b = temp(); &b };`
@@ -494,13 +493,13 @@ impl<'r, 'a> Walk<'r, 'a> {
         self.rx.g.var()
     }
 
-    /// The type and const arguments of the PA9 type of `node` (a generic
-    /// function item or aggregate), each region but `'static` a fresh
-    /// variable (PA18): PA9's arguments are region-insensitive, and an
-    /// aggregate's region arguments there are its declaration's bound
-    /// placeholders, so the flows into the item's signature decide them.
-    /// A path that wrote none has its `'static` ones fresh too
-    /// ([`crate::types::infers_path_args`]).
+    /// The type and const arguments of the type checking type of `node`
+    /// (a generic function item or aggregate), each region but `'static`
+    /// a fresh variable: type checking's arguments are
+    /// region-insensitive, and an aggregate's region arguments there are
+    /// its declaration's bound placeholders, so the flows into the
+    /// item's signature decide them. A path that wrote none has its
+    /// `'static` ones fresh too ([`crate::types::infers_path_args`]).
     pub(super) fn fresh_targs(&mut self, node: NodeId) -> ty::List {
         let Some(ty) = super::node_type(self.rx.typed, self.file, node) else {
             return ty::List::EMPTY;
@@ -526,10 +525,10 @@ impl<'r, 'a> Walk<'r, 'a> {
         self.rx.g.require(long, short, source.index());
     }
 
-    /// The PA9 type of a node: its item parameters as the body's
-    /// universals, its other free regions `'static`. (PA9's bodies are
-    /// region-insensitive, so an inferred type may carry the region of
-    /// whichever value it was unified with.)
+    /// The type checking type of a node: its item parameters as the
+    /// body's universals, its other free regions `'static`. (the bodies
+    /// are region-insensitive, so an inferred type may carry the region
+    /// of whichever value it was unified with.)
     fn node_type(&mut self, node: NodeId) -> RTy {
         match super::node_type(self.rx.typed, self.file, node) {
             Some(ty) => self.import_type(ty, &mut false),
@@ -537,8 +536,9 @@ impl<'r, 'a> Walk<'r, 'a> {
         }
     }
 
-    /// PA9 type `ty` with its universals; another region is `'static`
-    /// (`pending` set when one is an unresolved inference region).
+    /// Type checking type `ty` with its universals; another region is
+    /// `'static` (`pending` set when one is an unresolved inference
+    /// region).
     fn import_type(&mut self, ty: ty::TyId, pending: &mut bool) -> RTy {
         let typed = self.rx.typed;
         let universals = self.rx.g.universals;
@@ -557,8 +557,9 @@ impl<'r, 'a> Walk<'r, 'a> {
             })
     }
 
-    /// A fresh copy of `pat`'s PA9 type: the type of a binding declared
-    /// without an initializer, before its assignments flow into it.
+    /// A fresh copy of `pat`'s type checking type: the type of a
+    /// binding declared without an initializer, before its assignments
+    /// flow into it.
     fn fresh_pattern_type(&mut self, pat: NodeId) -> RTy {
         let ty = self.node_type(pat);
         let g = &mut self.rx.g;
@@ -639,7 +640,7 @@ impl<'r, 'a> Walk<'r, 'a> {
         site.known |= self.expects(target);
         self.site = site;
         match self.ast.node(node).kind {
-            // An async or `gen` block is its closure's value (PA43).
+            // An async or `gen` block is its closure's value.
             Kind::Block { flavor, .. } if flavor.is_coroutine() => {
                 let v = self.closure_value(node);
                 self.leaf_coerced(node, v, target)
@@ -741,8 +742,8 @@ impl<'r, 'a> Walk<'r, 'a> {
                     self.copy_needs(node, v.ty);
                 }
                 // An overloaded index's value is its call's reference,
-                // recorded by [`Walk::value`] (PA26), as is a source core's
-                // overloaded dereference's (PA32).
+                // recorded by [`Walk::value`], as is a source core's
+                // overloaded dereference's.
                 let index_call = matches!(
                     self.ast.node(node).kind,
                     Kind::Index { .. }
@@ -831,8 +832,8 @@ impl<'r, 'a> Walk<'r, 'a> {
         match target {
             // A tuple target reaches its elements' coercions (rustc's
             // expectation through the block to `check_expr_tuple`); a raw
-            // pointer target its tail's pointer coercion (PA22
-            // `embedded-region`: `&x` as `*const &'static u8`).
+            // pointer target its tail's pointer coercion
+            // (`embedded-region`: `&x` as `*const &'static u8`).
             Some(t)
                 if self.is_reference(t)
                     || self.is_tuple(t)
@@ -879,8 +880,8 @@ impl<'r, 'a> Walk<'r, 'a> {
         matches!(self.rx.rt.kind(t), TyKind::Array { .. }) && self.array_literal(inner)
     }
 
-    /// Whether `node`'s value is a reference, or a raw pointer PA9
-    /// converted (PA22: unsizing or weakening), that coerces to raw
+    /// Whether `node`'s value is a reference, or a raw pointer type
+    /// checking converted (unsizing or weakening), that coerces to raw
     /// pointer type `target`.
     fn raw_coercion(&self, node: NodeId, target: RTy) -> bool {
         let typed = self.rx.typed;
@@ -1007,7 +1008,7 @@ impl<'r, 'a> Walk<'r, 'a> {
 
     fn let_stmt(&mut self, node: NodeId, stmt: crate::syntax::LetStmt) {
         // An extending block's `super let` lives as long as the enclosing
-        // `let`'s bindings (BodyIR's storage of the binding, PA16).
+        // `let`'s bindings (BodyIR's storage of the binding).
         if stmt.super_let
             && self.block_ext
             && let Some(n) = self.note(node)
@@ -1129,9 +1130,9 @@ impl<'r, 'a> Walk<'r, 'a> {
             },
         };
         // A constant initializer whose value needs dropping or whose base
-        // has interior mutability is a temporary, as a borrow's operand
-        // is ([`Walk::borrow`]): its `ref` bindings are not promoted (PA16
-        // `let ref a = G(1);` with `G: Drop`).
+        // has interior mutability is a temporary, as a borrow's operand is
+        // ([`Walk::borrow`]): its `ref` bindings are not promoted (`let
+        // ref a = G(1);` with `G: Drop`).
         if let Some(init) = stmt.init
             && matches!(place, Place::Const | Place::ConstBase)
         {
@@ -1152,7 +1153,7 @@ impl<'r, 'a> Walk<'r, 'a> {
     }
 
     /// Binds a syntax pattern's bindings to the parts of `ty`, a value at
-    /// `place`, through PA13's selected pattern.
+    /// `place`, through pattern checking's selected pattern.
     pub fn bind(&mut self, pat: NodeId, ty: RTy, place: Place) {
         self.bind_own(pat, ty, ty, place);
     }
@@ -1174,18 +1175,18 @@ impl<'r, 'a> Walk<'r, 'a> {
         }
     }
 
-    /// The leaf of an annotated `let`'s place initializer that its
-    /// pattern matches in place, or [`NONE`]: a pattern other than a
-    /// by-value binding or a wildcard (`ref y`, `y @ _`, `&_`) matches
-    /// the place without moving it, so a reference coercion of it
-    /// reborrows without bounding the reborrow by the place, and `ref`
-    /// bindings borrow the place itself (the course reference; rustc does
-    /// not coerce for an explicit `ref` binding, `check_decl_initializer`).
-    /// A wildcard discards the coerced value: `let _: &mut T = x` keeps
-    /// its reborrow's `x:R` (PA15 `binders/invariant-shared`). The
-    /// pattern matches the place's own type ([`Walk::bind_own`]): a deref
-    /// takes the place's region (`let &ref y: &u8 = *z`, the reference's)
-    /// and a `ref mut` borrows the place at its type.
+    /// The leaf of an annotated `let`'s place initializer that its pattern
+    /// matches in place, or [`NONE`]: a pattern other than a by-value
+    /// binding or a wildcard (`ref y`, `y @ _`, `&_`) matches the place
+    /// without moving it, so a reference coercion of it reborrows without
+    /// bounding the reborrow by the place, and `ref` bindings borrow the
+    /// place itself (the course reference; rustc does not coerce for an
+    /// explicit `ref` binding, `check_decl_initializer`). A wildcard
+    /// discards the coerced value: `let _: &mut T = x` keeps its reborrow's
+    /// `x:R` (`binders/invariant-shared`). The pattern matches the place's
+    /// own type ([`Walk::bind_own`]): a deref takes the place's region
+    /// (`let &ref y: &u8 = *z`, the reference's) and a `ref mut` borrows
+    /// the place at its type.
     fn matched_in_place(&self, pat: NodeId, init: Option<NodeId>) -> u32 {
         let Some(mut init) = init.filter(|&init| self.is_place_expr(init)) else {
             return NONE;
@@ -1578,8 +1579,8 @@ impl<'r, 'a> Walk<'r, 'a> {
 
     /// Whether a reference coerced at `node` to `target`, of region `y`,
     /// moves: the target is a bare type parameter's formal or an
-    /// annotation's inferred part, and PA9 did not reborrow it (the
-    /// variable was unresolved).
+    /// annotation's inferred part, and type checking did not reborrow it
+    /// (the variable was unresolved).
     fn moves(&self, node: NodeId, target: RTy, y: Region) -> bool {
         (self.moving == Some(target) || rty::rg(y).is_some_and(|y| self.inferred.contains_key(&y)))
             && !self
@@ -1589,17 +1590,18 @@ impl<'r, 'a> Walk<'r, 'a> {
     }
 
     /// A reference coercion's view of `v` at `node`: the reference the
-    /// source's first dereferences reach, at their place, when PA9 counts
-    /// more than one (a deref coercion: `&'a &'b &str` as `&&str` reborrows
-    /// `**v` through the view `&'b &str` at `*v`); else `v` itself.
+    /// source's first dereferences reach, at their place, when type
+    /// checking counts more than one (a deref coercion: `&'a &'b &str` as
+    /// `&&str` reborrows `**v` through the view `&'b &str` at `*v`); else
+    /// `v` itself.
     fn coercion_view(&mut self, node: NodeId, v: Val) -> Val {
         let facts = self.facts(self.coerced_at(node));
         let derefs = facts.iter().find_map(|&(_, f)| match f {
             Fact::Reborrow { derefs, .. } => Some(derefs),
             _ => None,
         });
-        // Overloaded `Deref` steps (PA32) first: their dereferences
-        // start at the last step's reference.
+        // Overloaded `Deref` steps first: their dereferences start at
+        // the last step's reference.
         let mut view = self.coercion_steps(node, v);
         for _ in 1..derefs.unwrap_or(1) {
             let TyKind::Reference {
@@ -1683,8 +1685,8 @@ impl<'r, 'a> Walk<'r, 'a> {
                     self.require(x, y, node);
                     self.rx.g.weaken(before, x, y);
                 }
-                // PA9's selection records a struct unsizing over a
-                // projected tail (PA22 `projected-marker-change`).
+                // Type checking's selection records a struct unsizing
+                // over a projected tail (`projected-marker-change`).
                 let selected = self
                     .facts(node)
                     .iter()
@@ -1694,8 +1696,8 @@ impl<'r, 'a> Walk<'r, 'a> {
                 }
             }
             // A mutable reference coerced to a raw pointer is reborrowed
-            // (PA11's raw reborrow) under a fresh region the pointer does
-            // not keep (PA22 `pointer-coercions/reborrow`).
+            // (the raw reborrow) under a fresh region the pointer does
+            // not keep (`pointer-coercions/reborrow`).
             (
                 TyKind::Reference {
                     mutable: true,
@@ -1748,8 +1750,7 @@ impl<'r, 'a> Walk<'r, 'a> {
     }
 
     /// Whether referent `a` unsizes to `b`: an array to a slice, directly
-    /// or as the tails of a struct (PA9's rule; PA18
-    /// `factory-slice-context`).
+    /// or as the tails of a struct (the rule; `factory-slice-context`).
     fn unsizes(&self, mut a: RTy, mut b: RTy) -> bool {
         let typed = self.rx.typed;
         loop {
@@ -1790,7 +1791,7 @@ impl<'r, 'a> Walk<'r, 'a> {
             },
             Kind::Name | Kind::Path { .. } | Kind::Qualified { .. } => self.path(node),
             Kind::Unary { op, operand } => match op {
-                // A source core's overloaded one (PA32).
+                // A source core's overloaded one.
                 UnOp::Deref if self.overloaded_deref(node) => {
                     self.ext_place = chain;
                     self.deref_call(node, operand, chain)
@@ -1815,7 +1816,7 @@ impl<'r, 'a> Walk<'r, 'a> {
                         // A raw pointer's pointee has the pointer's
                         // regions; a borrow through it is unconstrained
                         // (rustc's reborrow walk stops at a raw
-                        // dereference, PA22): `*p = &b` for `p: *mut &u8`.
+                        // dereference): `*p = &b` for `p: *mut &u8`.
                         TyKind::Pointer { pointee, .. } => {
                             let start = self.derefs.len() as u32;
                             Val {
@@ -1837,7 +1838,7 @@ impl<'r, 'a> Walk<'r, 'a> {
                 UnOp::RawConst | UnOp::RawMut => {
                     self.raw_borrow(node, operand, op == UnOp::RawMut, ext || chain)
                 }
-                // An overloaded one (PA26) is a method call of its operand.
+                // An overloaded one is a method call of its operand.
                 UnOp::Negate | UnOp::Not
                     if self
                         .facts(node)
@@ -1854,7 +1855,7 @@ impl<'r, 'a> Walk<'r, 'a> {
                         place: constant(v.place == Place::Const),
                     }
                 }
-                // A `?` (PA32): its `branch` call and residual return.
+                // A `?`: its `branch` call and residual return.
                 UnOp::Try
                     if self
                         .facts(node)
@@ -1900,8 +1901,8 @@ impl<'r, 'a> Walk<'r, 'a> {
                 self.ext_place = chain;
                 self.range_index(node, value, index, chain)
             }
-            // An overloaded index (PA26) is the place `*index(&base, i)`:
-            // the method call's reference, dereferenced.
+            // An overloaded index is the place `*index(&base, i)`: the
+            // method call's reference, dereferenced.
             Kind::Index { value, index }
                 if self
                     .facts(node)
@@ -1910,10 +1911,11 @@ impl<'r, 'a> Walk<'r, 'a> {
             {
                 self.ext_place = chain;
                 let r = self.method_call(node, value, &[index]);
-                // The node's call value (PA11's, at this node) is the
-                // reference, not the place it dereferences. In an
-                // extending borrow's place chain its base's autoref
-                // extends the base's temporary (`&make()[0]`).
+                // The node's call value (body construction's, at this
+                // node) is the reference, not the place it
+                // dereferences. In an extending borrow's place chain
+                // its base's autoref extends the base's temporary
+                // (`&make()[0]`).
                 if let Some(n) = self.note(node) {
                     n.value = r.ty;
                     n.or_extended(chain);
@@ -1951,10 +1953,10 @@ impl<'r, 'a> Walk<'r, 'a> {
             Kind::Tuple(items) => {
                 let items = self.arg_nodes(items);
                 // rustc's `check_expr_tuple` coerces each element to the
-                // expected tuple's, unless PA9's expectation was still an
-                // unresolved variable: then the tuple meets its target
-                // as a whole (`impl-lifetimes/tuple-rhs`: a tuple passed
-                // for a trait parameter's formal).
+                // expected tuple's, unless type checking's expectation
+                // was still an unresolved variable: then the tuple meets
+                // its target as a whole (`impl-lifetimes/tuple-rhs`: a
+                // tuple passed for a trait parameter's formal).
                 let uncoerced = self.facts(node).iter().any(|&(_, f)| f == Fact::Uncoerced);
                 let target = target.filter(|_| !uncoerced);
                 let targets: Option<Vec<RTy>> = target.and_then(|t| match self.rx.rt.kind(t) {
@@ -1999,8 +2001,8 @@ impl<'r, 'a> Walk<'r, 'a> {
                 // `check_expr_array` coerces each element to it), else a
                 // fresh copy of the first live element's, which that
                 // element reaches; the others are coerced to it (rustc's
-                // MIR aggregate takes fresh regions).
-                // An array PA9 typed without an expectation
+                // MIR aggregate takes fresh regions). An array type
+                // checking typed without an expectation
                 // (`Fact::Uncoerced`) meets its target as a whole.
                 let uncoerced = self.facts(node).iter().any(|&(_, f)| f == Fact::Uncoerced);
                 let expected =
@@ -2070,7 +2072,7 @@ impl<'r, 'a> Walk<'r, 'a> {
                 Val { ty, place }
             }
             Kind::Struct { path, fields, base } => self.struct_expr(node, path, fields, base, ext),
-            // A source client's `start..=end` is a call (PA31).
+            // A source client's `start..=end` is a call.
             Kind::Range {
                 start: Some(start),
                 end: Some(end),
@@ -2078,7 +2080,7 @@ impl<'r, 'a> Walk<'r, 'a> {
             } => self.range_call(node, [start, end]),
             Kind::Range { start, end, .. } => self.range_expr(node, [start, end], ext),
             // A let operand of a condition binds its pattern to the value,
-            // as a match arm does (PA16 `pattern-loans/cases-001`: each
+            // as a match arm does (`pattern-loans/cases-001`: each
             // borrowed capture has a pattern-borrow region).
             Kind::LetCondition { pat, value } => {
                 let v = self.eval(value, None);
@@ -2098,7 +2100,7 @@ impl<'r, 'a> Walk<'r, 'a> {
     /// in static storage. A shared borrow of a constant is constant. The
     /// reference type is required well-formed where reachable (the
     /// reference's: `let r = &x` with `x: &'a u8` requires `'a: R`), as
-    /// a `ref` binding's is; its objects' bindings everywhere (PA23).
+    /// a `ref` binding's is; its objects' bindings everywhere.
     fn borrow(
         &mut self,
         node: NodeId,
@@ -2117,11 +2119,11 @@ impl<'r, 'a> Walk<'r, 'a> {
         if mutable && self.projects(operand) && matches!(place, Place::Const | Place::ConstBase) {
             place = Place::Local;
         }
-        // A value whose destruction runs code is never promoted (PA17:
-        // judged by the value of the projection base, `&Value::Null` of an
-        // enum with a destructor variant is), nor one whose projection
-        // base has interior mutability (PA28: rustc's `validate_ref`
-        // qualifies the whole temporary, `&PAIR.1` of an atomic's pair).
+        // A value whose destruction runs code is never promoted (judged by
+        // the value of the projection base, `&Value::Null` of an enum with
+        // a destructor variant is), nor one whose projection base has
+        // interior mutability (rustc's `validate_ref` qualifies the whole
+        // temporary, `&PAIR.1` of an atomic's pair).
         if matches!(place, Place::Const | Place::ConstBase)
             && (self.drop_base(operand) || self.interior_base(operand))
         {
@@ -2150,9 +2152,9 @@ impl<'r, 'a> Walk<'r, 'a> {
             region: rty::region(r),
             referent: v.ty,
         });
-        // Unreachable, only its objects' bindings (PA23: the reference
-        // blames an annotated object's binding at a later `&x` after
-        // `loop {}`).
+        // Unreachable, only its objects' bindings (the reference blames
+        // an annotated object's binding at a later `&x` after `loop
+        // {}`).
         match self.reachable {
             true => self.rx.require_known_wf(ty, node.index()),
             false => self.rx.require_bindings(ty, node.index()),
@@ -2166,9 +2168,9 @@ impl<'r, 'a> Walk<'r, 'a> {
     /// The target of a borrow's array operand: rustc's `check_expr_addr_of`
     /// expects an expected reference's referent of an rvalue, and
     /// `check_expr_array` coerces each element to an expected array's or
-    /// slice's element, as PA9 does. A slice's is the array type of that
-    /// element (`f(&[&a, &b])` for `&[&u8]`: the elements reborrow into
-    /// the call's element type; PA16 `pattern-native/nested-slice`).
+    /// slice's element, as type checking does. A slice's is the array type
+    /// of that element (`f(&[&a, &b])` for `&[&u8]`: the elements reborrow
+    /// into the call's element type; `pattern-native/nested-slice`).
     /// Elements that have the expected type but for its regions build the
     /// array on their own, as without an expectation. A tuple's elements
     /// coerce to an expected tuple's (`f(&(x, 1))` for `&(&'a u8, u8)`).
@@ -2224,8 +2226,8 @@ impl<'r, 'a> Walk<'r, 'a> {
     /// array (rustc evaluates and drops the operand): its coercion keeps
     /// only the requirements that avoid the element's own regions (a
     /// higher-ranked failure stays at the operand), and two more copies
-    /// of the element's regions follow it, related to nothing (PA16
-    /// `promotion/cases-071`: the borrow region is the operand's plus
+    /// of the element's regions follow it, related to nothing
+    /// (`promotion/cases-071`: the borrow region is the operand's plus
     /// three). Without a target its operand coerces, by the value rules
     /// and related to nothing, to a fresh copy of its type: the empty
     /// aggregate's element, which an unannotated binding adopts
@@ -2234,8 +2236,8 @@ impl<'r, 'a> Walk<'r, 'a> {
     fn repeat(&mut self, node: NodeId, operand: NodeId, target: Option<RTy>) -> Val {
         let typed = self.rx.typed;
         let pa9 = super::node_type(typed, self.file, node);
-        // PA9's element type is the operand's own unless an expectation
-        // gave it another.
+        // Type checking's element type is the operand's own unless an
+        // expectation gave it another.
         let mut pending = match pa9.map(|ty| typed.types.kind(ty)) {
             Some(TyKind::Array { elem, .. }) => {
                 Some(elem) == super::node_type(typed, self.file, operand)
@@ -2246,7 +2248,7 @@ impl<'r, 'a> Walk<'r, 'a> {
             Some(ty) => self.import_type(ty, &mut pending),
             None => UNIT,
         };
-        // A symbolic length (PA18) is never known empty.
+        // A symbolic length is never known empty.
         let (own, len_lo, len_hi, symbolic) = match self.rx.rt.kind(ty) {
             TyKind::Array {
                 elem,
@@ -2258,8 +2260,8 @@ impl<'r, 'a> Walk<'r, 'a> {
         };
         let empty = len_lo == 0 && len_hi == 0;
         let mut fresh = false;
-        // Without a target, PA9's element type is one when determined and
-        // expected.
+        // Without a target, type checking's element type is one when
+        // determined and expected.
         let elem = match target.map(|t| self.rx.rt.kind(t)) {
             Some(TyKind::Array { elem, .. } | TyKind::ArrayN { elem, .. }) => Some(elem),
             Some(_) => None,
@@ -2343,13 +2345,13 @@ impl<'r, 'a> Walk<'r, 'a> {
     /// Whether an unannotated binding's initializer `init` is the last
     /// zero-length repeat without a target, through groups: its value's
     /// type is already a fresh copy related to nothing, so the binding
-    /// takes it as is (no second copy, no coercion). A repeat PA9 typed
-    /// with an open element (`Fact::OpenElement`: `[&x; 0]` for `let x =
-    /// 0`) leaves one more unused copy as the binding takes its type, the
-    /// reference's interning once the type is known (PA16
-    /// `loans/storage-ends-...-010`: `let a=[&x;0];` numbers `a`'s region
-    /// `g3`, three unused copies, then `let b=a;`'s `g7`; an expression
-    /// statement or a borrowed repeat adds none).
+    /// takes it as is (no second copy, no coercion). A repeat type
+    /// checking typed with an open element (`Fact::OpenElement`: `[&x;
+    /// 0]` for `let x = 0`) leaves one more unused copy as the binding
+    /// takes its type, the reference's interning once the type is known
+    /// (`loans/storage-ends-...-010`: `let a=[&x;0];` numbers `a`'s
+    /// region `g3`, three unused copies, then `let b=a;`'s `g7`; an
+    /// expression statement or a borrowed repeat adds none).
     fn adopts_empty(&mut self, init: NodeId, v: Val) -> bool {
         let mut node = init;
         while let Kind::Group(inner) = self.ast.node(node).kind {
@@ -2370,8 +2372,8 @@ impl<'r, 'a> Walk<'r, 'a> {
     }
 
     /// A tuple or array element: evaluated toward its expected type when
-    /// the aggregate has one, else reborrowed into a fresh copy when PA9
-    /// reborrowed it; a diverging one ends reachability.
+    /// the aggregate has one, else reborrowed into a fresh copy when
+    /// type checking reborrowed it; a diverging one ends reachability.
     fn element(&mut self, item: NodeId, target: Option<RTy>) -> Val {
         if target.is_some() {
             let v = self.eval(item, target);
@@ -2387,14 +2389,15 @@ impl<'r, 'a> Walk<'r, 'a> {
         }
     }
 
-    /// A tuple element PA9 typed without an expected type
+    /// A tuple element type checking typed without an expected type
     /// (`Fact::FreeElement`) takes a fresh copy of its type there, which
     /// the value reaches: the tuple holds it, and a `let` of the tuple
-    /// keeps it ([`Walk::built_aggregate`]). PA9 generalized its references
-    /// (an `equality` adjustment); an aggregate's region arguments are
-    /// PA15's (`let w = (s, &b);` for `s: S<'_>`; BodyIR constrains it, as
-    /// the reference). An annotation's tuple types its elements toward
-    /// their expected types (`let y: (S<'a>, _) = (S(x), 1u8);`).
+    /// keeps it ([`Walk::built_aggregate`]). Type checking generalized its
+    /// references (an `equality` adjustment); an aggregate's region
+    /// arguments are the region check's (`let w = (s, &b);` for `s: S<'_>`;
+    /// BodyIR constrains it, as the reference). An annotation's tuple types
+    /// its elements toward their expected types (`let y: (S<'a>, _) =
+    /// (S(x), 1u8);`).
     fn element_general(&mut self, item: NodeId, v: Val) -> Val {
         let mut free = false;
         let mut equality = false;
@@ -2432,22 +2435,22 @@ impl<'r, 'a> Walk<'r, 'a> {
         }
     }
 
-    /// For an aggregate element PA9 reborrowed (coerced to its expected
-    /// element, rustc's `check_expr_coercible_to_type`), a fresh copy of
-    /// the reborrow's type for it to reborrow into, when it unsizes: MIR
-    /// borrows the operand anew, so its loan has a region of its own
-    /// rather than the source reference's. One of the value's own type is
-    /// its copy ([`Walk::moved_reborrow`]). A smart pointer a later
-    /// element unsized (`[Box::new(1), b]` with `b: Box<dyn Debug>`)
-    /// reaches a copy of its unsized type.
+    /// For an aggregate element type checking reborrowed (coerced to its
+    /// expected element, rustc's `check_expr_coercible_to_type`), a fresh
+    /// copy of the reborrow's type for it to reborrow into, when it
+    /// unsizes: MIR borrows the operand anew, so its loan has a region of
+    /// its own rather than the source reference's. One of the value's own
+    /// type is its copy ([`Walk::moved_reborrow`]). A smart pointer a
+    /// later element unsized (`[Box::new(1), b]` with `b: Box<dyn
+    /// Debug>`) reaches a copy of its unsized type.
     fn element_reborrow(&mut self, item: NodeId, ty: RTy) -> Option<RTy> {
         let reached = self.reshaped(item, ty)?;
         let g = &mut self.rx.g;
         Some(self.rx.rt.freshen(reached, &mut || g.var()))
     }
 
-    /// The type of another shape PA9 coerced value `item` of type `ty` to:
-    /// a reborrow's, or a smart pointer's unsized one.
+    /// The type of another shape type checking coerced value `item` of
+    /// type `ty` to: a reborrow's, or a smart pointer's unsized one.
     fn reshaped(&mut self, item: NodeId, ty: RTy) -> Option<RTy> {
         let reached = self.facts(item).iter().find_map(|&(_, f)| match f {
             Fact::Reborrow { borrow, .. } => self.is_reference(ty).then_some(borrow),
@@ -2501,9 +2504,9 @@ impl<'r, 'a> Walk<'r, 'a> {
                 self.reachable = reach;
                 local(ty::BOOL)
             }
-            // An overloaded operator (PA26) is a method call of its left
-            // operand; PA24's compound assignment of a primitive place
-            // keeps its own walk.
+            // An overloaded operator is a method call of its left
+            // operand; closure typing's compound assignment of a
+            // primitive place keeps its own walk.
             _ if self
                 .facts(node)
                 .iter()
@@ -2603,7 +2606,8 @@ impl<'r, 'a> Walk<'r, 'a> {
     }
 
     /// The value of a constant operand (rustc's `Operand::Constant`): an
-    /// integer literal, a negated one or a constant item PA9 evaluated.
+    /// integer literal, a negated one or a constant item type checking
+    /// evaluated.
     fn constant_int(&self, node: NodeId) -> Option<i128> {
         let typed = self.rx.typed;
         let ast = self.ast;
@@ -2674,10 +2678,10 @@ impl<'r, 'a> Walk<'r, 'a> {
                 self.rx.universe += 1;
                 self.rx.relate(v.ty, target, Variance::Co, value.index());
             }
-            // A reference cast is its operand's coercion (PA22): the
-            // operand's value has the target's type for the loan check.
-            // So is a cast of any value that is no scalar (`Box::new(x)
-            // as Box<dyn Tr + '_>`, `Some(&x) as Option<&u8>`).
+            // A reference cast is its operand's coercion: the operand's
+            // value has the target's type for the loan check. So is a
+            // cast of any value that is no scalar (`Box::new(x) as
+            // Box<dyn Tr + '_>`, `Some(&x) as Option<&u8>`).
             (TyKind::Reference { .. }, TyKind::Reference { .. })
             | (
                 TyKind::Adt { .. }
@@ -2705,14 +2709,14 @@ impl<'r, 'a> Walk<'r, 'a> {
             // A reference cast to a raw pointer coerces as at a coercion
             // site: its referent relates to the pointee (`&'a u8` as
             // `*const &'static u8` needs `'a: 'static`), a mutable one
-            // reborrowed by the cast itself (PA11).
+            // reborrowed by the cast itself.
             (TyKind::Reference { referent, .. }, TyKind::Pointer { pointee, .. }) => {
                 self.coerce(value, v, target, false);
                 if let Some(n) = self.note(value) {
                     n.set_cast();
                 }
                 // An array's element pointer equates the element types
-                // (rustc's array-pointer cast `demand_eqtype`; PA22
+                // (rustc's array-pointer cast `demand_eqtype`;
                 // `reference-array-lifetime`).
                 if let TyKind::Array { elem, .. } | TyKind::ArrayN { elem, .. } =
                     self.rx.rt.kind(referent)
@@ -2765,7 +2769,7 @@ impl<'r, 'a> Walk<'r, 'a> {
             path = g;
         }
         // `ManuallyDrop::new` is a call (its result is neither promoted
-        // nor are its arguments extending, PA26 `constructor-promotion`).
+        // nor are its arguments extending, `constructor-promotion`).
         let constructor = self.rx.typed.value_ref(self.file, path).is_some_and(|def| {
             matches!(
                 self.rx.k.defs[def as usize].kind,
@@ -2795,7 +2799,7 @@ impl<'r, 'a> Walk<'r, 'a> {
     }
 
     /// [`super::Rx::predicate_pairs`] of the predicates `preds` of the
-    /// item used at `node` but those PA9 normalized there
+    /// item used at `node` but those type checking normalized there
     /// ([`crate::types::Typed::use_outlives`]).
     fn use_pred_pairs(
         &mut self,
@@ -2820,8 +2824,9 @@ impl<'r, 'a> Walk<'r, 'a> {
         }
     }
 
-    /// The region type of a method's function item under PA9's type
-    /// arguments: fresh early regions and fresh argument regions.
+    /// The region type of a method's function item under type
+    /// checking's type arguments: fresh early regions and fresh
+    /// argument regions.
     fn method_item(&mut self, node: NodeId, def: u32, targs: ty::List) -> RTy {
         let item = self.rx.item(def);
         let early: Vec<bool> = self.rx.decls.early(item).to_vec();
@@ -2866,9 +2871,9 @@ impl<'r, 'a> Walk<'r, 'a> {
         self.use_pred_pairs(node, item.preds, &full, targs, &mut pairs);
         // A type parameter's outlives requirement (a type test: `T: 'a`,
         // `Self: 'a`) is the call's, as a path's is; the others are
-        // required at the body block (PA23 `supertrait-bindings/
-        // unrelated-binding`: an object's call needing the trait's own
-        // `T: 'a` fails at the call).
+        // required at the body block
+        // (`supertrait-bindings/unrelated-binding`: an object's call
+        // needing the trait's own `T: 'a` fails at the call).
         let root = self.root;
         for (long, short) in pairs {
             let at = match self.rx.g.is_param(long) {
@@ -2917,7 +2922,8 @@ impl<'r, 'a> Walk<'r, 'a> {
         expect: Option<RTy>,
     ) -> (RTy, bool) {
         // Per formal, whether its declared type is a bare type parameter
-        // or a projection (moved unless PA9 reborrowed into it).
+        // or a projection (moved unless type checking reborrowed into
+        // it).
         let mut moved: Vec<bool> = Vec::new();
         // Per formal, the input its call's expectation gives it.
         let mut expected: Vec<Option<RTy>> = Vec::new();
@@ -2941,21 +2947,21 @@ impl<'r, 'a> Walk<'r, 'a> {
                     })
                     .collect();
                 let opened = self.rx.rt.open(item.sig, &map);
-                // A signature normalized at the use (PA20).
+                // A signature normalized at the use.
                 let full: Vec<Rg> = map.iter().map(|r| r.unwrap_or(STATIC)).collect();
                 let normalized = match sig_node {
                     NONE => None,
                     at => self.use_sig(NodeId::from_index(at), &full, targs),
                 };
-                // The call's type arguments, with their own regions (PA18).
+                // The call's type arguments, with their own regions.
                 let instantiated = match targs {
                     ty::List::EMPTY => opened,
                     targs => {
                         if let TyKind::Function { params, result, .. } = self.rx.rt.kind(opened) {
                             let rt = &self.rx.rt;
-                            // A projection formal too: PA9 reborrows into
-                            // it only when its inputs were known at the
-                            // coercion (eighth audit: `g(m, x)` with `fn
+                            // A projection formal too: type checking
+                            // reborrows into it only when its inputs were
+                            // known at the coercion (`g(m, x)` with `fn
                             // g<T: A>(_: <T as A>::Out, _: T)` moves `m`,
                             // rustc E0382).
                             moved = rt
@@ -3001,7 +3007,7 @@ impl<'r, 'a> Walk<'r, 'a> {
         // Each formal input is well formed at the call, so its implied
         // bounds hold there (rustc's `check_argument_types`: `x = s.pl()`
         // for `fn pl(&self) -> &u8` on `W<'a>` keeps `'a` past `x`'s
-        // uses; PA26 audit 164), when an argument does not leave first.
+        // uses), when an argument does not leave first.
         let formals = self.rx.g.edges.len();
         let own = usize::from(recv.is_some());
         for (at, &p) in params.iter().enumerate() {
@@ -3050,8 +3056,8 @@ impl<'r, 'a> Walk<'r, 'a> {
             // A reference receiver passed as is is reborrowed at its own
             // node: the bindings of the objects it holds are required
             // there, unreachable too (the reference blames an annotated
-            // object's binding at the call: PA23 `supertrait-bindings/
-            // required-at-use`).
+            // object's binding at the call:
+            // `supertrait-bindings/required-at-use`).
             if direct && matches!(self.rx.rt.kind(v.ty), TyKind::Reference { .. }) {
                 self.rx.require_bindings(v.ty, receiver.index());
             }
@@ -3074,7 +3080,7 @@ impl<'r, 'a> Walk<'r, 'a> {
             }
         }
         // An overloaded comparison's right operand autoref relates to its
-        // formal (PA26).
+        // formal.
         if let Some(v) = self.autoref_arg.take()
             && !params.is_empty()
         {
@@ -3135,7 +3141,7 @@ impl<'r, 'a> Walk<'r, 'a> {
             }
             // A formal object reference is well formed at the call
             // (rustc's argument WF: `read(r)` for `fn read<'a>(x: &'a (dyn
-            // A + 'a))` and `trait A: 'static` needs `'a: 'static`, PA23).
+            // A + 'a))` and `trait A: 'static` needs `'a: 'static`).
             if let TyKind::Reference { referent, .. }
             | TyKind::Pointer {
                 pointee: referent, ..
@@ -3149,8 +3155,8 @@ impl<'r, 'a> Walk<'r, 'a> {
             }
             all_constant &= v.place == Place::Const;
         }
-        // A variadic tail's arguments have no formal (PA30): each is
-        // evaluated as written, its value used by the call.
+        // A variadic tail's arguments have no formal: each is evaluated
+        // as written, its value used by the call.
         for &arg in args.iter().skip(params.len()) {
             self.extending = ext;
             let v = self.eval(arg, None);
@@ -3246,47 +3252,42 @@ impl<'r, 'a> Walk<'r, 'a> {
     }
 
     /// The explicit lifetime arguments of a path's last segment that has
-    /// them (PA18: its type and const arguments are not lifetimes, so
-    /// `id::<u8>` leaves its early lifetimes fresh).
-    /// The universal index of a lifetime definition of the body's
-    /// function.
-    /// Requires at the body block what the use at `node` requires of
-    /// its regions through its trait selections (PA19,
-    /// `Typed::use_needs`): slot `1 + i` is item region `full[i]`, later
-    /// slots the variables its type arguments took from `first` on, and
-    /// `bound(0, j)` the alias of the body's universal `j` (the reference
-    /// proves the use under its aliased assumptions: pa19
-    /// `lifetime-equality/body-oneway` blames the alias equality at the
-    /// block, `subject-oneway` the argument flowing into the alias).
-    /// A function item or tuple constructor path: its early arguments,
-    /// explicit or fresh, with its predicates required at the path.
-    /// An inherent member path requires its impl's `Self` type under the
-    /// use's arguments to be well formed at the path (rustc proves the
-    /// user `Self` type of a type-relative path well formed).
+    /// them (its type and const arguments are not lifetimes, so
+    /// `id::<u8>` leaves its early lifetimes fresh). The universal index
+    /// of a lifetime definition of the body's function. Requires at the
+    /// body block what the use at `node` requires of its regions through
+    /// its trait selections (`Typed::use_needs`): slot `1 + i` is item
+    /// region `full[i]`, later slots the variables its type arguments
+    /// took from `first` on, and `bound(0, j)` the alias of the body's
+    /// universal `j` (the reference proves the use under its aliased
+    /// assumptions: pa19 `lifetime-equality/body-oneway` blames the alias
+    /// equality at the block, `subject-oneway` the argument flowing into
+    /// the alias). A function item or tuple constructor path: its early
+    /// arguments, explicit or fresh, with its predicates required at the
+    /// path. An inherent member path requires its impl's `Self` type
+    /// under the use's arguments to be well formed at the path (rustc
+    /// proves the user `Self` type of a type-relative path well formed).
     /// Relates each written type argument of a path's last segment that
     /// names a lifetime to the use's type argument `targs` (rustc's user
     /// type of the path: `f::<&'a u8>` takes `&'a u8`, its lifetime the
     /// alias of the body's `'a`, as an explicit lifetime argument's is).
-    /// An argument naming no lifetime keeps PA9's regions as fresh
-    /// variables, so a use's own variables (and its instance identity)
-    /// stay as they are.
-    /// Relates the written type argument `arg` of the use at `node` to
-    /// its fresh argument `item` when it names a lifetime. A written
-    /// projection names its trait's lifetimes even unwritten (`T::Int`
-    /// is `<T as Float<'a>>::Int` under `T: Float<'a>`): its regions are
-    /// the use's (PA20, `mk::<T::Int>()`).
-    /// Whether written generic argument `a` is a lifetime (a name spelled
-    /// `'x`; a char constant `'c'` is a literal).
-    /// A method call's written turbofish types (`s.get::<&'a u8>()`),
-    /// its own trailing type arguments, related as a path's are.
-    /// Explicit early arguments, written in the declaration order of the
-    /// item's early parameters, in the parameters' index order (a
-    /// function numbers its parameters by first appearance in its
-    /// signature; definitions follow declaration order).
-    /// A unit variant or struct value: the aggregate with explicit or
-    /// fresh arguments.
-    /// An explicit argument used directly (struct literals and unit
-    /// variants): a universal itself.
+    /// An argument naming no lifetime keeps type checking's regions as
+    /// fresh variables, so a use's own variables (and its instance
+    /// identity) stay as they are. Relates the written type argument
+    /// `arg` of the use at `node` to its fresh argument `item` when it
+    /// names a lifetime. A written projection names its trait's lifetimes
+    /// even unwritten (`T::Int` is `<T as Float<'a>>::Int` under `T:
+    /// Float<'a>`): its regions are the use's (`mk::<T::Int>()`). Whether
+    /// written generic argument `a` is a lifetime (a name spelled `'x`; a
+    /// char constant `'c'` is a literal). A method call's written
+    /// turbofish types (`s.get::<&'a u8>()`), its own trailing type
+    /// arguments, related as a path's are. Explicit early arguments,
+    /// written in the declaration order of the item's early parameters,
+    /// in the parameters' index order (a function numbers its parameters
+    /// by first appearance in its signature; definitions follow
+    /// declaration order). A unit variant or struct value: the aggregate
+    /// with explicit or fresh arguments. An explicit argument used
+    /// directly (struct literals and unit variants): a universal itself.
     fn adt(&mut self, def: u32, args: &[Rg], targs: ty::List) -> RTy {
         let raws: Vec<u32> = args.iter().map(|&a| rty::region(a).raw()).collect();
         let args = self.rx.rt.t.intern_list(&raws);
@@ -3353,8 +3354,8 @@ impl<'r, 'a> Walk<'r, 'a> {
             all_constant &= v.place == Place::Const;
         }
         if targs != ty::List::EMPTY || !args.is_empty() {
-            // The aggregate's predicates under its arguments (PA18: `S {
-            // x: &a }` for `struct S<T: 'static>`).
+            // The aggregate's predicates under its arguments (`S { x: &a
+            // }` for `struct S<T: 'static>`).
             let raws: Vec<u32> = args.iter().map(|&a| rty::region(a).raw()).collect();
             let mut pairs = Vec::new();
             self.rx.adt_pairs(def, &raws, targs, &mut pairs);
@@ -3362,7 +3363,7 @@ impl<'r, 'a> Walk<'r, 'a> {
                 self.require(long, short, node);
             }
         }
-        // What its trait predicates' selections require (PA20).
+        // What its trait predicates' selections require.
         self.callable_uses(node, def, &args, targs);
         self.written = written;
         self.use_needs(node, &args, targs);
@@ -3427,43 +3428,41 @@ impl<'r, 'a> Walk<'r, 'a> {
     /// An `if` chain. A target passes into every branch (rustc coerces
     /// each branch to the expectation); without one the branches join.
     /// Starts holding the leaf coercions of a join toward a reference
-    /// target; the previous holder is returned.
-    /// Performs the held leaf coercions in branch order (numbering their
-    /// regions so, PA16 `shared-call-reborrow/branches`) and restores the
-    /// previous holder. Their requirements are then ordered last branch
-    /// first: of tied paths into the target the reference blames the
-    /// last branch's (`if c {x} else {x}` as `&'static u8` at the second
-    /// `x`, `quantified-dispatch/local-as-static`), a shorter path still
-    /// first (`if c {x} else {&*x}` at the first).
-    /// A join's branch, evaluated toward `target` (extending, and with
-    /// the hint, when the join is).
+    /// target; the previous holder is returned. Performs the held leaf
+    /// coercions in branch order (numbering their regions so,
+    /// `shared-call-reborrow/branches`) and restores the previous holder.
+    /// Their requirements are then ordered last branch first: of tied
+    /// paths into the target the reference blames the last branch's (`if c
+    /// {x} else {x}` as `&'static u8` at the second `x`,
+    /// `quantified-dispatch/local-as-static`), a shorter path still first
+    /// (`if c {x} else {&*x}` at the first). A join's branch, evaluated
+    /// toward `target` (extending, and with the hint, when the join is).
     /// The value of a join whose branches are evaluated: the target, or
     /// the branches' join. It is constant when exactly one branch
     /// completes, with a constant (rustc promotes a temporary assigned
-    /// once).
-    /// The join of branches coerced to a reference target (fixture
+    /// once). The join of branches coerced to a reference target (fixture
     /// `declarations/enum-pattern`): once every branch is coerced, their
     /// leaf types join in a fresh copy of the first's, and each live
     /// reference leaf also reborrows into it. The join is a sink: the
-    /// branches' own coercions carry the target's requirements.
-    /// The join of a loop's breaks toward reference target `t`: the
-    /// loop's merge type, a fresh copy of the target outliving it, then
-    /// the breaks' leaf join as an `if`'s, even of a single break; the
-    /// breaks' held coercions follow (PA16 `shared-call-reborrow/loop.rs`:
-    /// three variables between the target and the break's reborrow, the
-    /// first live with the target).
-    /// The common type of branches without a reference target: a fresh
-    /// copy of the hint or of the first's, which each distinct branch
-    /// type reaches. A branch PA9 reborrowed into the join (a match's
-    /// later arm, [`crate::types`]' open join) is coerced into it from
-    /// its place in `places`, after the join's own regions (the
-    /// reference: `match c { true => &*a, false => &*b }` numbers both
-    /// arms' borrows, the join, then the second's reborrow).
-    /// A type annotation's region type: PA9's lowered type with its item
-    /// parameters as universals and its fresh regions as variables, `_`
-    /// a hole.
+    /// branches' own coercions carry the target's requirements. The join
+    /// of a loop's breaks toward reference target `t`: the loop's merge
+    /// type, a fresh copy of the target outliving it, then the breaks'
+    /// leaf join as an `if`'s, even of a single break; the breaks' held
+    /// coercions follow (`shared-call-reborrow/loop.rs`: three variables
+    /// between the target and the break's reborrow, the first live with
+    /// the target). The common type of branches without a reference
+    /// target: a fresh copy of the hint or of the first's, which each
+    /// distinct branch type reaches. A branch type checking reborrowed
+    /// into the join (a match's later arm, [`crate::types`]' open join) is
+    /// coerced into it from its place in `places`, after the join's own
+    /// regions (the reference: `match c { true => &*a, false => &*b }`
+    /// numbers both arms' borrows, the join, then the second's reborrow).
+    /// A type annotation's region type: type checking's lowered type with
+    /// its item parameters as universals and its fresh regions as
+    /// variables, `_` a hole.
     fn annotation(&mut self, node: NodeId, depth: u32) -> RTy {
-        // One whose projections PA9 normalized keeping regions (PA20).
+        // One whose projections type checking normalized keeping
+        // regions.
         if depth == 0
             && let Some(ty) = self.annotation_norm(node)
         {
@@ -3479,15 +3478,16 @@ impl<'r, 'a> Walk<'r, 'a> {
             let g = &mut self.rx.g;
             let unwritten = &mut self.inferred;
             let mut keys: FxMap<u32, Rg> = FxMap::default();
-            // An inferred argument (`Option<_>`) can be a type PA9 names
-            // without its regions, a closure's or an aggregate's.
+            // An inferred argument (`Option<_>`) can be a type type
+            // checking names without its regions, a closure's or an
+            // aggregate's.
             let rt = &mut self.rx.rt;
             (rt.fill, rt.fill_adts) = (inferred.is_some(), inferred.is_some());
             let annotated_ty = rt.import(&typed.types, ty, &mut |r, d| {
                 // An inferred argument's regions are the value's own in
-                // PA9 (a moved parameter's universal, a literal's
-                // `'static`); rustc's user type takes fresh ones, one per
-                // region PA9 unified.
+                // type checking (a moved parameter's universal, a
+                // literal's `'static`); rustc's user type takes fresh
+                // ones, one per region type checking unified.
                 if let Some(written) = &inferred {
                     if r == Region::AUTOREF {
                         return rty::region(g.var());
@@ -3680,7 +3680,8 @@ impl<'r, 'a> Walk<'r, 'a> {
 }
 
 /// An annotation region: an item parameter at its own level is its
-/// universal, a PA9 fresh region its variable (created on first sight).
+/// universal, a type checking fresh region its variable (created on
+/// first sight).
 fn map_region(
     r: Region,
     depth: u32,
@@ -3690,9 +3691,9 @@ fn map_region(
     if let Some((d, index)) = r.as_bound() {
         // A lifetime the body has no universal for (an impl's, in an
         // associated constant's initializer) is `'static`, as
-        // [`Walk::import_type`] takes it (PA20 eleventh audit: `const K:
-        // usize = { let _f = id::<T::Out>; 0 };` under `impl<'a, T:
-        // A<'a>>` indexed past the body's aliases).
+        // [`Walk::import_type`] takes it (`const K: usize = { let _f =
+        // id::<T::Out>; 0 };` under `impl<'a, T: A<'a>>` indexed past
+        // the body's aliases).
         return match d == depth {
             true if index < g.universals => rty::region(graph::universal(index)),
             true => Region::STATIC,

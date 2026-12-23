@@ -1,6 +1,6 @@
-//! Type identities (PA32): the 128-bit hash a `type_id::<T>()` call
-//! yields for `TypeId`, over a concrete type's structure in either type
-//! table (a body's or an instance identity's, [`crate::regions`]).
+//! Type identities: the 128-bit hash a `type_id::<T>()` call yields for
+//! `TypeId`, over a concrete type's structure in either type table (a
+//! body's or an instance identity's, [`crate::regions`]).
 //!
 //! The hash is FNV-1a over each node's variant, its scalar fields and its
 //! parts. Free regions are omitted and bound ones kept by binder depth
@@ -11,10 +11,10 @@
 //! compilation (rustc's is also stable across crates).
 //!
 //! A source core that compiles its concrete functions for its clients
-//! (PA32, [`crate::metadata::PROVIDING_PROFILE`]) shares identities with
-//! them ([`Scope`]): there a nominal type, function item, extern type
-//! and object trait is its defining crate's identity word and its number
-//! in that crate, and a const value its bits. Closures and opaque types
+//! ([`crate::metadata::PROVIDING_PROFILE`]) shares identities with them
+//! ([`Scope`]): there a nominal type, function item, extern type and
+//! object trait is its defining crate's identity word and its number in
+//! that crate, and a const value its bits. Closures and opaque types
 //! stay the compiling crate's numbers.
 
 use super::Typed;

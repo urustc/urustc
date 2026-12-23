@@ -1,6 +1,6 @@
-//! Const function destruction (PA25): a `const fn` body, used or not,
-//! cannot destroy a value that needs destruction (rustc's const checker:
-//! a non-const `Drop` of its MIR is an error, E0493).
+//! Const function destruction: a `const fn` body, used or not, cannot
+//! destroy a value that needs destruction (rustc's const checker: a
+//! non-const `Drop` of its MIR is an error, E0493).
 //!
 //! The check reads the body built for LowIR, whose `drop` statements are
 //! rustc's pre-elaboration drops (scope ends, returns, statement
@@ -64,9 +64,9 @@ pub fn is_const_fn_body(k: &Crate, b: &Bodies, at: usize) -> bool {
     }
 }
 
-/// Whether body `at` is const-checked for destruction: a `const fn`'s
-/// own body, or an initializer's (PA28: the reference reports a binding's,
-/// an expression statement's or a replaced value's destruction in an
+/// Whether body `at` is const-checked for destruction: a `const fn`'s own
+/// body, or an initializer's (the reference reports a binding's, an
+/// expression statement's or a replaced value's destruction in an
 /// initializer at its root, as in a `const fn`; [`crate::types`]'s walk
 /// keeps temporaries used as places).
 pub fn is_const_checked_body(k: &Crate, b: &Bodies, at: usize) -> bool {
@@ -164,7 +164,7 @@ pub fn check_const_fn_drops(
             Term::Branch { then, els, .. } => [then, els],
             Term::FalseEdge { real, imaginary } => [real, imaginary],
             // Constant evaluation never unwinds: its checks skip the
-            // cleanup chains (PA40, rustc's const checks skip cleanup
+            // cleanup chains (rustc's const checks skip cleanup
             // blocks).
             Term::Unwind { next, .. } | Term::Cleanup { next, .. } => [next, NONE],
             Term::Suspend { next, .. } => [next, NONE],

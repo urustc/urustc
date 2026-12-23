@@ -1,4 +1,4 @@
-//! The library comparison methods' procedures (PA26): an instance of a
+//! The library comparison methods' procedures: an instance of a
 //! `PartialEq`, `PartialOrd` or `Ord` method without a source body, as
 //! the reference lowers it (fixtures `comparison/`, `ordering/`,
 //! `ord-helpers/`; [`crate::types::CmpBody`]).
@@ -6,7 +6,8 @@
 //! - A primitive's `eq`, `ne`, `lt`, `le`, `gt` and `ge` read both
 //!   referents and return the builtin comparison; its `partial_cmp`
 //!   tests `<`, `==`, then `>`, building `Some(Less)`, `Some(Equal)`,
-//!   `Some(Greater)` or `None` in the result; its `cmp` is PA24's.
+//!   `Some(Greater)` or `None` in the result; its `cmp` is closure
+//!   typing's.
 //! - A reference's method reads both referents' addresses and calls the
 //!   referents' same method.
 //! - A provided method calls the required one: `ne` is `!eq`; `lt`,
@@ -120,11 +121,11 @@ impl Lower<'_> {
         }
     }
 
-    /// Lowers a library iteration instance (PA26): the blanket
-    /// `into_iter` returns its input (spilled, moved to a fresh slot,
-    /// copied out: the reference's `@rg.<into_iter>.iN`); `&mut I`'s
-    /// `next` reads the referent's address through its receiver and
-    /// calls `I`'s `next` with it.
+    /// Lowers a library iteration instance: the blanket `into_iter`
+    /// returns its input (spilled, moved to a fresh slot, copied out:
+    /// the reference's `@rg.<into_iter>.iN`); `&mut I`'s `next` reads
+    /// the referent's address through its receiver and calls `I`'s
+    /// `next` with it.
     fn iter_instance(&mut self, i: u32, body: CmpBody, callees: &[u32]) -> LResult<()> {
         let unsupported = || LowerError::new(0, 0, UNSUPPORTED);
         let instance = self.mono.instances[i as usize];

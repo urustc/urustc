@@ -1,10 +1,10 @@
 //! The unstable features the type rules ask for, per crate of the graph.
 //!
 //! rustc's gates are per crate: an application beside a source `core`
-//! does not inherit the features `core` requests (PA45 audit: `fn f(x:
-//! str)`, `Option<!>` and `try { }` in a hosted program). Each crate's
-//! root attributes are read once, under that crate's configuration, and
-//! a rule asks for the crate whose syntax it judges.
+//! does not inherit the features `core` requests (`fn f(x: str)`,
+//! `Option<!>` and `try { }` in a hosted program). Each crate's root
+//! attributes are read once, under that crate's configuration, and a
+//! rule asks for the crate whose syntax it judges.
 
 use super::Cx;
 use crate::names::{Crate, FxMap, walk};
@@ -14,13 +14,13 @@ use crate::names::{Crate, FxMap, walk};
 #[derive(Clone, Copy)]
 pub(super) enum Feature {
     AbiUnadjusted,
-    /// `adt_const_params` or `min_adt_const_params` (PA25 aggregate const
+    /// `adt_const_params` or `min_adt_const_params` (aggregate const
     /// parameter types).
     AdtConstParams,
-    /// Custom auto traits (PA20).
+    /// Custom auto traits.
     AutoTraits,
     /// `#![rustc_coherence_is_core]`: inherent impls of primitive types
-    /// (PA31 [`super::inherent::primitive_owner`]).
+    /// ([`super::inherent::primitive_owner`]).
     CoherenceIsCore,
     ConstClosures,
     ConstDestruct,
@@ -30,13 +30,13 @@ pub(super) enum Feature {
     F128,
     GenBlocks,
     InherentAssociatedTypes,
-    /// PA31 [`super::specialize`].
+    /// A source core [`super::specialize`].
     MinSpecialization,
-    /// PA31 source providers.
+    /// A source core source providers.
     NegativeImpls,
     NeverType,
     OffsetOfEnum,
-    /// A function may be `#[rustc_comptime]` (PA31).
+    /// A function may be `#[rustc_comptime]`.
     RustcAttrs,
     SimdFfi,
     Specialization,
@@ -44,12 +44,12 @@ pub(super) enum Feature {
     TransparentUnions,
     TryBlocks,
     /// The callable traits' members may declare the `"rust-call"`
-    /// convention (PA31).
+    /// convention.
     UnboxedClosures,
-    /// Unsized by-value parameters (PA32: core's `intrinsics::forget<T:
+    /// Unsized by-value parameters (core's `intrinsics::forget<T:
     /// ?Sized>(_: T)`).
     UnsizedFnParams,
-    /// PA32 core: `impl<F: FnPtr> PartialEq for F` beside `impl
+    /// core: `impl<F: FnPtr> PartialEq for F` beside `impl
     /// PartialEq<&B> for &A`.
     WithNegativeCoherence,
 }
@@ -168,7 +168,7 @@ impl Cx<'_> {
     /// Whether unit `file` is a library crate's over the core that may
     /// declare members of another crate's types (rustc's
     /// `rustc_allow_incoherent_impl`): a guest of the graph, or a library
-    /// compiled by itself (PA46).
+    /// compiled by itself.
     pub(super) fn extends_foreign(&self, file: u32) -> bool {
         (self.k.source_library || self.k.crate_of_file(file) != 0)
             && self.feature(file, Feature::RustcAttrs)

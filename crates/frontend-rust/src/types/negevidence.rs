@@ -1,6 +1,6 @@
 //! The reference's diagnostics of a trait goal a source negative impl of
-//! a reference refutes (PA31 `unwind-marker-transport/reject-unique`;
-//! probes `/tmp/l174/neg2`, any crate, std or `no_core`).
+//! a reference refutes (`unwind-marker-transport/reject-unique`;, any
+//! crate, std or `no_core`).
 //!
 //! A non-auto trait's goal on a reference that a negative impl meets is
 //! a conditional negative implementation. An auto trait's goal is walked

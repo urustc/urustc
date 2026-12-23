@@ -1,7 +1,7 @@
 //! One body's lowering: slots for sized locals, reachable blocks in
 //! iterative reverse postorder (an unwind edge's successors are its next
 //! and resume blocks), then unreachable blocks, the cleanup chains and
-//! landing pads ([`super::unwind`], PA40) and the shared panic block.
+//! landing pads ([`super::unwind`]) and the shared panic block.
 //!
 //! Every body value becomes at most one operand: literals stay inline,
 //! reads load their slot (all value reads snapshot it), and zero-sized
@@ -21,7 +21,7 @@ use crate::types::{CastKind, Scalar};
 /// Reusable per-function state.
 #[derive(Default)]
 pub struct Scratch {
-    /// Whether the current closure body takes no environment (PA24: a
+    /// Whether the current closure body takes no environment (a
     /// zero-sized one is not passed).
     pub omit_env: bool,
     pub temps: u32,
@@ -88,30 +88,30 @@ pub struct Scratch {
     pub block: u32,
     /// Whether that call's object stays in a register ([`super::held`]).
     pub call_held: bool,
-    /// The body being lowered and its first flag slot (PA17).
+    /// The body being lowered and its first flag slot.
     pub body: usize,
     pub flag_base: u32,
     /// Whether a glue procedure is being emitted.
     pub in_glue: bool,
     /// Whether the body has a C-ABI signature, and its object call
-    /// results so far (PA30, [`super::cabi`]).
+    /// results so far ([`super::cabi`]).
     pub c_abi: bool,
     pub c_objs: u32,
-    /// A variadic call's tail scalars, by argument index (PA30).
+    /// A variadic call's tail scalars, by argument index.
     pub tail_scalars: Vec<(u32, Ty)>,
-    /// A tracked body's hidden caller location parameter (PA31).
+    /// A tracked body's hidden caller location parameter.
     pub location: Option<u32>,
     /// Per block, whether it runs on into the next ordered one, and
     /// whether the last lowered did.
     pub runs_on: Vec<bool>,
     pub running: bool,
-    /// The body's landing pads (PA40).
+    /// The body's landing pads.
     pub eh: super::unwind::Eh,
     /// The statement being lowered: its frame and node, where a failed
     /// check's runtime panic is located ([`super::runtime`]).
     pub site: Option<(Frame, u32)>,
-    /// The generated body's activation being lowered (PA43,
-    /// [`super::generated`]).
+    /// The generated body's activation being lowered
+    /// ([`super::generated`]).
     pub activation: super::generated::Activation,
 }
 
@@ -136,7 +136,7 @@ pub struct Frame {
 
 impl Lower<'_> {
     pub(super) fn error(&self, frame: Frame, node: u32, message: &'static str) -> LowerError {
-        // An imported body's nodes are its provider's (PA31).
+        // An imported body's nodes are its provider's.
         if frame.file >= crate::bodies::IMPORTED_FILE {
             return LowerError::new(0, 0, message);
         }
@@ -161,8 +161,8 @@ impl Lower<'_> {
 
     /// Whether body `at`'s integer arithmetic wraps: the unit has no
     /// overflow checks, or the body's provider was compiled without them
-    /// and it does not inherit its client's (PA46, rustc's assertions in
-    /// a library's own bodies).
+    /// and it does not inherit its client's (rustc's assertions in a
+    /// library's own bodies).
     fn wraps(&self, at: usize) -> bool {
         let record = &self.b.bodies[at];
         let template = record.source.0.checked_sub(crate::bodies::IMPORTED_FILE);
@@ -214,14 +214,14 @@ impl Lower<'_> {
             unreachable!("a function body has a function signature");
         };
         let c_abi = conv.is_c();
-        // A C-ABI body passes its objects whole (PA30).
+        // A C-ABI body passes its objects whole.
         self.f.c_abi = c_abi;
         if conv.is_foreign_to_target() {
             self.c_signature(signature)
                 .map_err(|message| LowerError::new(record.source.0, 0, message))?;
         }
         // Under `--panic=unwind` a Rust or unwinding C body unwinds
-        // through its callers (PA40).
+        // through its callers.
         let unwinds = self.unwind && (conv.is_rust() || conv.unwinds());
         let objs = self.p.abi_objs.len() as u32;
         let boundary = self.sig_repr(frame, result, record.source.1, c_abi)?;
@@ -241,7 +241,7 @@ impl Lower<'_> {
             }
             self.push_param(boundary, c_abi);
         }
-        // A tracked body's caller location is its last parameter (PA31).
+        // A tracked body's caller location is its last parameter.
         if self.body_tracks(at) {
             self.f.location = Some(self.p.types.len() as u32 - params);
             self.p.types.push(Ty::Ptr);
@@ -265,7 +265,7 @@ impl Lower<'_> {
         self.flag_slots(at);
         self.reset_values(values.len(), projections.len());
         // A naked function is its declaration and its block's assembly
-        // function (PA42).
+        // function.
         if self.naked_body(frame, at, (params, param_count, ret), (objs, ret_obj))? {
             return Ok(());
         }
@@ -507,7 +507,7 @@ impl Lower<'_> {
     }
 
     /// A signature parameter's physical type: a C object whole (its
-    /// boundary recorded), else its representation's (PA30).
+    /// boundary recorded), else its representation's.
     pub(super) fn push_param(
         &mut self,
         (repr, classes): (Repr, crate::lowir::Classes),
@@ -528,7 +528,7 @@ impl Lower<'_> {
 
     /// Records the last function's C-ABI facts when it has objects at
     /// its boundary or is variadic: its object parameters from
-    /// `abi_objs[objs]` and object result (PA30).
+    /// `abi_objs[objs]` and object result.
     pub(super) fn record_fn_abi(
         &mut self,
         objs: u32,
@@ -764,9 +764,9 @@ impl Lower<'_> {
         };
         Ok(match rvalue {
             Rvalue::Resumed => self.resumed_input(frame, value, node)?,
-            // An assembly block is its call's callee (PA32, [`super::asm`]).
+            // An assembly block is its call's callee ([`super::asm`]).
             Rvalue::Unit | Rvalue::Function(_) | Rvalue::Validate(_) | Rvalue::Asm(_) => None,
-            // A wide float literal is its bits in a slot (PA26).
+            // A wide float literal is its bits in a slot.
             Rvalue::Scalar(at)
                 if let Scalar::Float(_, bits) = self.b.scalars[at as usize]
                     && super::wide_float_ty(v.ty).is_some() =>
@@ -794,8 +794,8 @@ impl Lower<'_> {
             {
                 None
             }
-            // A by-value object (a source core's `FnOnce` object callee,
-            // PA33) is its wide pointer: the place's address and table.
+            // A by-value object (a source core's `FnOnce` object callee)
+            // is its wide pointer: the place's address and table.
             Rvalue::Read(place)
                 if matches!(self.typed.types.kind(v.ty), TyKind::Dynamic { .. }) =>
             {
@@ -885,7 +885,7 @@ impl Lower<'_> {
             Rvalue::Constrain(_) => {
                 return Err(self.error(frame, node, UNSUPPORTED));
             }
-            // An object's method reifies to its shim (PA23).
+            // An object's method reifies to its shim.
             Rvalue::Reify(item) => match self.virtual_address(frame, item, v.ty) {
                 Some(address) => Some(address),
                 None => Some(self.reify(frame, item, node)?),
@@ -1029,7 +1029,7 @@ impl Lower<'_> {
         let c_abi = self.f.c_abi;
         Ok(match self.sig_repr(frame, frame.result, node, c_abi)?.0 {
             Repr::Zero => Term::ReturnVoid,
-            // A C object result is returned whole from its slot (PA30).
+            // A C object result is returned whole from its slot.
             Repr::Obj { abi: None, .. } if c_abi => {
                 let slot = self.f.val_slots[value as usize];
                 Term::Return {
@@ -1157,9 +1157,9 @@ impl Lower<'_> {
         })
     }
 
-    /// Why an operation producing `t` from value `a` has no runtime
-    /// form, if it computes on a wide float (`f16`, `f128`; PA26): the
-    /// operand is an object, not a scalar, or a scalar converts into one.
+    /// Why an operation producing `t` from value `a` has no runtime form,
+    /// if it computes on a wide float (`f16`, `f128`): the operand is an
+    /// object, not a scalar, or a scalar converts into one.
     fn wide_runtime(&self, frame: Frame, t: TyId, a: u32) -> Option<&'static str> {
         if super::wide_float_ty(self.b.values[frame.values + a as usize].ty).is_some() {
             Some("missing runtime scalar value")
@@ -1171,15 +1171,15 @@ impl Lower<'_> {
     }
 
     /// Whether a closure body's environment receiver of type `env` is
-    /// omitted: the closure captures nothing (PA24; a zero-sized capture
-    /// is still passed, fork O's probes).
+    /// omitted: the closure captures nothing (a zero-sized capture is
+    /// still passed, fork O's probes).
     pub(super) fn env_omitted(&self, env: TyId) -> bool {
         let env = match self.typed.types.kind(env) {
             TyKind::Reference { referent, .. } => referent,
             _ => env,
         };
         match self.typed.types.kind(env) {
-            // A generated body's environment is its frame (PA43).
+            // A generated body's environment is its frame.
             TyKind::Closure { .. } if self.typed.types.generated(env).is_some() => false,
             TyKind::Closure { id, .. } => self.typed.closures.recs[id as usize].captures.is_empty(),
             _ => self.typed.layouts.get(env).size == 0,
@@ -1197,7 +1197,7 @@ impl Lower<'_> {
     ) -> LResult<()> {
         let (t, operand) = self.val(frame, arg);
         // A by-value object is passed by its wide pointer's address, as
-        // the object call shim takes it (PA33).
+        // the object call shim takes it.
         if matches!(self.typed.types.kind(t), TyKind::Dynamic { .. }) {
             let dst = self.temp();
             self.emit(Inst::SlotAddr {
@@ -1222,7 +1222,7 @@ impl Lower<'_> {
                         self.load_whole(t, ty, ptr)
                     }
                     Some(ty) => self.load(ty, slot),
-                    // A C object is passed whole from its slot (PA30).
+                    // A C object is passed whole from its slot.
                     None if c_abi => Operand::Slot(self.plain_slot(t, slot)),
                     None => self.argument_address(frame, t, arg, node)?,
                 };
@@ -1232,7 +1232,7 @@ impl Lower<'_> {
         Ok(())
     }
 
-    /// Passes a variadic tail argument (PA30) under C's convention: a
+    /// Passes a variadic tail argument under C's convention: a
     /// zero-sized one is dropped, an object's classes are the call's at
     /// its position.
     fn push_tail(&mut self, frame: Frame, arg: u32, node: u32, start: usize) -> LResult<()> {
@@ -1268,7 +1268,7 @@ impl Lower<'_> {
     }
 
     /// The procedure symbol of a function item value: its definition's,
-    /// or a generic item's instance (PA18).
+    /// or a generic item's instance.
     fn item_def(&self, frame: Frame, value: u32) -> Option<u32> {
         let ty = self.val(frame, value).0;
         self.item_sym(frame.values + value as usize, ty)
@@ -1291,8 +1291,8 @@ impl Lower<'_> {
     /// the value demanded.
     pub(super) fn item_sym(&self, at: usize, ty: TyId) -> Option<u32> {
         match self.typed.types.kind(ty) {
-            // So is a function defining an opaque result (PA21), and a
-            // non-generic library method (`Range<u8>`'s `next`, PA26).
+            // So is a function defining an opaque result, and a
+            // non-generic library method (`Range<u8>`'s `next`).
             TyKind::FnItem { def, targs, .. }
                 if targs != ty::List::EMPTY
                     || self.typed.defines_opaque(def)
@@ -1306,9 +1306,9 @@ impl Lower<'_> {
                 };
                 Some(crate::lowir::SYM_INST + i)
             }
-            // An imported source-core function's use is its instance
-            // (PA31), as is a source client's own constructor's; a
-            // library's is its provider's procedure.
+            // An imported source-core function's use is its instance,
+            // as is a source client's own constructor's; a library's is
+            // its provider's procedure.
             TyKind::FnItem { def, .. }
                 if (self.k.imported.contains(def)
                     || (crate::mono::source_client(self.k) && self.is_ctor(def)))
@@ -1321,7 +1321,7 @@ impl Lower<'_> {
                 Some(crate::lowir::SYM_INST + i)
             }
             TyKind::FnItem { def, .. } => Some(def),
-            // A closure reified to a function pointer (PA24).
+            // A closure reified to a function pointer.
             TyKind::Closure { id, targs, .. }
                 if targs == ty::List::EMPTY && self.closure_body[id as usize] != NONE =>
             {
@@ -1349,9 +1349,9 @@ impl Lower<'_> {
 
     /// The procedure a function item value `item` reifies to, demanded:
     /// its address's symbol ([`Lower::reify`]; an assembly `sym`
-    /// operand's, PA42).
+    /// operand's).
     pub(super) fn reify_sym(&mut self, frame: Frame, item: u32, node: u32) -> LResult<u32> {
-        // A PA28 intrinsic's address is its procedure's.
+        // A raw memory lowering intrinsic's address is its procedure's.
         let ty = self.val(frame, item).0;
         if let Some(sym) = self.pa28_sym(ty) {
             return Ok(sym);
@@ -1359,13 +1359,13 @@ impl Lower<'_> {
         let Some(def) = self.item_def(frame, item) else {
             return Err(self.error(frame, node, UNSUPPORTED));
         };
-        // A whole graph's tracked procedure is reified through its shim
-        // (PA35).
+        // A whole graph's tracked procedure is reified through its
+        // shim.
         if let Some(shim) = self.reified_shim(def, ty) {
             return Ok(shim);
         }
         self.reify_tracked(frame, def)?;
-        // A C-ABI item's signature is in the C profile (PA30).
+        // A C-ABI item's signature is in the C profile.
         if let TyKind::FnItem { sig, .. } = self.typed.types.kind(ty)
             && let TyKind::Function { c_abi, .. } = self.typed.types.kind(sig)
             && c_abi.is_c()
@@ -1378,7 +1378,7 @@ impl Lower<'_> {
     }
 
     pub(super) fn demand_body(&mut self, frame: Frame, def: u32, node: u32) -> LResult<()> {
-        // An intrinsic is queued once it is made (PA28).
+        // An intrinsic is queued once it is made.
         if crate::lowir::is_intrinsic(def) {
             return Ok(());
         }
@@ -1393,7 +1393,7 @@ impl Lower<'_> {
         {
             return Err(self.error(frame, node, UNSUPPORTED));
         }
-        // A foreign declaration takes its linker name here (PA30).
+        // A foreign declaration takes its linker name here.
         if self.k.foreign.contains_key(&def) {
             self.link_foreign_fn(def)?
                 .map_err(|message| self.error(frame, node, message))?;
@@ -1433,8 +1433,7 @@ impl Lower<'_> {
         args: u32,
         node: u32,
     ) -> LResult<(Option<Operand>, u32)> {
-        // An inline assembly block's call is its template's invocation
-        // (PA32).
+        // An inline assembly block's call is its template's invocation.
         if let Rvalue::Asm(record) = self.b.values[frame.values + callee as usize].rvalue {
             return self.asm_call(frame, (signature, record), args, node);
         }
@@ -1448,17 +1447,17 @@ impl Lower<'_> {
             return Err(self.error(frame, node, UNSUPPORTED));
         };
         let c_abi = conv.is_c();
-        // A C-ABI signature is in the C profile (PA30).
+        // A C-ABI signature is in the C profile.
         if c_abi {
             self.c_signature(signature)
                 .map_err(|message| self.error(frame, node, message))?;
         }
         // A function item callee has no operand; a pointer callee was
-        // evaluated before the arguments. A callable bound's call (PA24)
+        // evaluated before the arguments. A callable bound's call
         // borrows its callee: the item or pointer behind the references.
         let (callee_ty, borrows) = self.callee_referent(frame, callee);
-        // A direct volatile access is inline (PA28), as is a declared
-        // intrinsic's kernel (PA31) and core's drop glue (PA32).
+        // A direct volatile access is inline, as is a declared
+        // intrinsic's kernel and core's drop glue.
         if let Some(lowered) = self.drop_glue_call(frame, callee, args, node)? {
             return Ok(lowered);
         }
@@ -1477,14 +1476,13 @@ impl Lower<'_> {
             return Ok(lowered);
         }
         // A value of a type with its own callable impl calls the impl's
-        // member, its arguments passed as one tuple (PA32, rust-call).
+        // member, its arguments passed as one tuple (rust-call).
         let own_impl = self
             .mono
             .impl_calls
             .get(&(frame.values as u32 + callee))
             .copied();
-        // A closure's call is direct, its environment receiver first
-        // (PA24).
+        // A closure's call is direct, its environment receiver first.
         let adapter = self
             .mono
             .of_value
@@ -1493,7 +1491,7 @@ impl Lower<'_> {
             .map(|&i| crate::lowir::SYM_INST + i);
         let closure = match self.typed.types.kind(callee_ty) {
             // (An async closure called through an ordinary callable bound
-            // too, PA44: its own body gives another future.)
+            // too: its own body gives another future.)
             _ if own_impl.is_some() => None,
             _ if adapter.is_some() => adapter,
             TyKind::Closure { id, targs, .. }
@@ -1501,7 +1499,7 @@ impl Lower<'_> {
             {
                 Some(crate::lowir::SYM_CLOSURE + id)
             }
-            // A generic closure's call names its instance (PA18).
+            // A generic closure's call names its instance.
             TyKind::Closure { .. } => {
                 let i = self.mono.of_value.get(&(frame.values as u32 + callee));
                 let i = i.or_else(|| self.mono.of_type.get(&callee_ty));
@@ -1512,7 +1510,7 @@ impl Lower<'_> {
             }
             _ => None,
         };
-        // A callable object's call goes through its shim (PA24).
+        // A callable object's call goes through its shim.
         let object = self
             .object_callable_kind(callee_ty)
             .map(|kind| self.callable_virtual(callee_ty, borrows, (signature, kind)));
@@ -1539,7 +1537,7 @@ impl Lower<'_> {
         };
         let boundary = self.sig_repr(frame, result, node, c_abi)?;
         let result_repr = boundary.0;
-        // A C object result is the call's whole object (PA30).
+        // A C object result is the call's whole object.
         let ret_obj = Self::obj_abi(boundary).filter(|_| c_abi);
         let out_pointer = result_repr.out_pointer() && !c_abi;
         let held = std::mem::take(&mut self.f.call_held)
@@ -1552,7 +1550,7 @@ impl Lower<'_> {
         };
         let count = self.b.args[args as usize] as usize;
         let start = self.p.args.len();
-        // A call that may unwind runs in its handler region (PA40).
+        // A call that may unwind runs in its handler region.
         self.eh_begin();
         if out_pointer {
             let address = self.slot_addr(out);
@@ -1575,7 +1573,7 @@ impl Lower<'_> {
             Some((_, tuple)) => self.push_tuple(frame, tuple, args, node).map(|()| 0)?,
             None => count,
         };
-        // A variadic call's tail follows its fixed parameters (PA30).
+        // A variadic call's tail follows its fixed parameters.
         let fixed = match conv.is_variadic() {
             true => self.typed.types.list(params).len(),
             false => count,
@@ -1592,7 +1590,7 @@ impl Lower<'_> {
         if count > fixed {
             self.copy_constant_tails();
         }
-        // A tracked callee's caller location follows its arguments (PA31).
+        // A tracked callee's caller location follows its arguments.
         if let Callee::Item(def) = target
             && self.tracks(def)
         {

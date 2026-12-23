@@ -1,11 +1,11 @@
-//! Destructuring assignments (PA32: core's `(left, right, dst) =
+//! Destructuring assignments (core's `(left, right, dst) =
 //! merge_up(..)` in `slice/sort/shared/smallsort.rs` and `(acc,
 //! tmp_overflow) = acc.overflowing_mul(base)` in the integer `pow`s).
 //!
 //! rustc lowers `(a, [b, _]) = rhs` to `{ let (lhs0, [lhs1, _]) = rhs; a =
 //! lhs0; b = lhs1; }` (`destructure_assign`), the right operand an
 //! extending expression of that block. The reference keeps the assignment
-//! whole (probes `student.tests/pa32/loop177/destructure/`):
+//! whole:
 //!
 //! - an assignee is a tuple, an array or `_` (under groups), nested; its
 //!   leaves are places. Another leaf (a literal, a call, a struct or

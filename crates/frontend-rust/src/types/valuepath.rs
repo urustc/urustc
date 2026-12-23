@@ -1,8 +1,8 @@
-//! Value paths in bodies (PA9): the definition a path names (a local, an
-//! item, a `Self` constructor, a variant through an alias, an inherent or
-//! trait member) and its type under the path's arguments, with the uses'
-//! goals; the inherent member a type-relative prefix selects; and the
-//! body lowering of the types and arguments paths write.
+//! Value paths in bodies: the definition a path names (a local, an item,
+//! a `Self` constructor, a variant through an alias, an inherent or trait
+//! member) and its type under the path's arguments, with the uses' goals;
+//! the inherent member a type-relative prefix selects; and the body
+//! lowering of the types and arguments paths write.
 
 use super::body::{Body, PFact, SELF_ARGS};
 use super::elab::{Lower, Mode};
@@ -66,7 +66,7 @@ impl<'c, 'a> Body<'c, 'a> {
             self.stable_path(node, def)?;
         }
         // An associated item or variant a procedural macro named at
-        // another expansion's def site is not found (PA38).
+        // another expansion's def site is not found.
         if prefix.is_some()
             && let Some(at) = self.path_name_at(node)
             && self.cx.hides_member(def, self.file, at)
@@ -90,7 +90,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 NONE => Err(self.unready_item(node, def)),
                 ty => self.item_value(node, def, ty, prefix, mark),
             },
-            // A const parameter is a value of its type (PA18).
+            // A const parameter is a value of its type.
             DefKind::Generic => match self.cx.out.param_terms.get(&def) {
                 Some(&term) => match self.cx.out.types.kind(term) {
                     TyKind::ConstParam { ty, .. } => Ok(T::canon(ty)),
@@ -114,7 +114,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 }
             },
             _ => match self.cx.reference(self.file, node, Ns::Value) {
-                // A trait member named through its trait (PA19).
+                // A trait member named through its trait.
                 Some(def) if self.cx.out.traits.member_of.contains_key(&def) => {
                     (def, Some(self.trait_member_targs(node, def)?))
                 }
@@ -172,10 +172,9 @@ impl<'c, 'a> Body<'c, 'a> {
         self.list_qualified_args(node, def);
         let item = self.early_item(node, def, ty);
         let const_goal = self.member_goal_for(def);
-        // A function without parameters still proves (and
-        // records) its closed predicates (`where u8: A`).
-        // Its projections are normalized: lowering reads the
-        // item's signature (PA20).
+        // A function without parameters still proves (and records) its
+        // closed predicates (`where u8: A`). Its projections are
+        // normalized: lowering reads the item's signature.
         if self.cx.params_of(def).is_empty()
             && (self.cx.k.defs[def as usize].kind != DefKind::Function
                 || self.cx.use_preds(def).is_empty())
@@ -276,9 +275,9 @@ impl<'c, 'a> Body<'c, 'a> {
             && let View::FnItem(_, sig, _) = self.view(t)
         {
             self.proof_use(node.index(), def, sig, opaques);
-            // Its trait results settle at the path, its
-            // signature's binder-free form interned under them
-            // (PA21 `reference`: `fn(&'b0 u8) -> &'b0 u8`).
+            // Its trait results settle at the path, its signature's
+            // binder-free form interned under them (`reference`:
+            // `fn(&'b0 u8) -> &'b0 u8`).
             if self.settle_opaques_of(opaques, node.index())?
                 && let Some(full) = self.complete(sig)
                 && let TyKind::Function {
@@ -319,8 +318,8 @@ impl<'c, 'a> Body<'c, 'a> {
         if member {
             self.member_where_proofs(node, def, item, &targs, brought);
         }
-        // A generic associated constant's use keeps its
-        // complete arguments for its selection (PA20).
+        // A generic associated constant's use keeps its complete
+        // arguments for its selection.
         if self.cx.const_owner(def).is_some() {
             self.const_value_use(node, def, &targs, early.as_deref());
         }
@@ -328,8 +327,8 @@ impl<'c, 'a> Body<'c, 'a> {
             self.use_outlives(node, def, &targs, early.as_deref());
             self.sem.use_outlives.append(&mut listed);
         }
-        // An associated constant's too, over the lifetimes
-        // its use lists (`loop106/g4`, `g17`).
+        // An associated constant's too, over the lifetimes its use
+        // lists.
         if self.cx.semantics
             && self.cx.k.defs[def as usize].kind == DefKind::Const
             && self.cx.const_owner(def).is_some()
@@ -381,8 +380,8 @@ impl<'c, 'a> Body<'c, 'a> {
     /// closed predicates are proved and its projections normalized
     /// ([`Body::item_value`]).
     fn closed_item_value(&mut self, node: NodeId, def: u32, item: TyId) -> TResult<T> {
-        // A non-generic associated constant's use is
-        // evaluated with the others (PA20).
+        // A non-generic associated constant's use is evaluated with the
+        // others.
         if self.cx.const_owner(def).is_some() {
             let first = self.const_args.len() as u32;
             self.fact(
@@ -397,14 +396,14 @@ impl<'c, 'a> Body<'c, 'a> {
                 self.region_const(node, def, first, 0);
             }
         }
-        // Its closed quantified built-in clauses are owed
-        // (`where for<'a> &'a mut u8: Copy`, PA21).
+        // Its closed quantified built-in clauses are owed (`where
+        // for<'a> &'a mut u8: Copy`).
         if let Some(message) = self.cx.quantified_obligation(def, &[], &[], &self.aliases) {
             return Err(self.error(node, message));
         }
         let mut t = T::canon(self.cx.normalize_in_kept(item));
-        // A defining body's own opaque types there are its
-        // hidden variables (PA21).
+        // A defining body's own opaque types there are its hidden
+        // variables.
         if !self.inf.defining.is_empty() && self.cx.out.types.has_opaques(t.0) {
             t = self.inf.instantiate(&mut self.cx.out.types, t.0, &[]);
         }
@@ -414,7 +413,7 @@ impl<'c, 'a> Body<'c, 'a> {
 
     /// A generic associated constant's use at `node` under `targs`: the
     /// arguments its selection needs, and its owner's predicates unless
-    /// its `early` regions pushed them (PA20, [`Body::item_value`]).
+    /// its `early` regions pushed them ([`Body::item_value`]).
     fn const_value_use(&mut self, node: NodeId, def: u32, targs: &[T], early: Option<&[Region]>) {
         let first = self.const_args.len() as u32;
         self.const_args.extend_from_slice(targs);
@@ -458,7 +457,7 @@ impl<'c, 'a> Body<'c, 'a> {
         mark: usize,
     ) {
         self.fact(node, PFact::Bounds(t));
-        // The user-trait predicates of the item (PA19).
+        // The user-trait predicates of the item.
         let owner = self.cx.pred_owner(def);
         let preds = self.cx.call_preds(owner);
         let pre = self.goals.len();
@@ -475,7 +474,7 @@ impl<'c, 'a> Body<'c, 'a> {
         if early.is_none() && self.cx.semantics {
             self.push_quantified_extras(node, owner, targs, pre);
         }
-        // Its callable bounds (PA24's `F: FnMut(A) -> B`).
+        // Its callable bounds (closure typing's `F: FnMut(A) -> B`).
         let stated = self.cx.trait_source_callables(def);
         if !stated.is_empty() {
             self.push_goals(node, &stated, targs);
@@ -539,12 +538,12 @@ impl<'c, 'a> Body<'c, 'a> {
         Ok(())
     }
 
-    /// The constructor a `Self`-rooted path names in an impl (PA19):
-    /// `Self` as the struct its `Self` type is (a value path recorded by
-    /// name resolution, or a struct path in the type namespace), or
-    /// `Self::V` as the variant `V` of the enum it is (in `ns`: a record
-    /// variant has no value constructor); with that type.
-    /// `None` when the path is not `Self`-rooted or names no constructor.
+    /// The constructor a `Self`-rooted path names in an impl: `Self` as
+    /// the struct its `Self` type is (a value path recorded by name
+    /// resolution, or a struct path in the type namespace), or `Self::V`
+    /// as the variant `V` of the enum it is (in `ns`: a record variant
+    /// has no value constructor); with that type. `None` when the path is
+    /// not `Self`-rooted or names no constructor.
     pub(super) fn self_constructor(
         &mut self,
         path: NodeId,
@@ -701,10 +700,9 @@ impl<'c, 'a> Body<'c, 'a> {
     }
 
     /// The struct a record path names through an associated type of
-    /// `Self` or of a type parameter (`Self::Record { .. }`, `T::Record
-    /// { .. }`, PA20 `record-literals`), and its type: the projection
-    /// normalized as an annotation's. `None` when it stays abstract or is
-    /// no struct.
+    /// `Self` or of a type parameter (`Self::Record { .. }`, `T::Record {
+    /// .. }`, `record-literals`), and its type: the projection normalized
+    /// as an annotation's. `None` when it stays abstract or is no struct.
     pub(super) fn projected_constructor(&mut self, path: NodeId) -> TResult<Option<(u32, T)>> {
         let key = crate::names::node_key(self.file, path.index());
         if !self.cx.self_paths.contains_key(&key) && !self.cx.param_paths.contains_key(&key) {
@@ -728,8 +726,8 @@ impl<'c, 'a> Body<'c, 'a> {
         })
     }
 
-    /// The constructor a value path `Self` names (PA19): the tuple or
-    /// unit struct an impl's `Self` type is, under the impl's own
+    /// The constructor a value path `Self` names: the tuple or unit
+    /// struct an impl's `Self` type is, under the impl's own
     /// parameters. A nested item reaches only a non-generic impl's.
     fn self_ctor(&mut self, node: NodeId) -> TResult<(u32, Vec<T>)> {
         let self_def = self.cx.self_ctors[&crate::names::node_key(self.file, node.index())];
@@ -784,7 +782,7 @@ impl<'c, 'a> Body<'c, 'a> {
     }
 
     /// A value item's type; a constant or static a const argument names
-    /// before its own elaboration gets it on demand (PA18).
+    /// before its own elaboration gets it on demand.
     fn item_ty(&mut self, def: u32) -> TResult<TyId> {
         let kind = self.cx.k.defs[def as usize].kind;
         if matches!(kind, DefKind::Const | DefKind::Static) {
@@ -809,7 +807,7 @@ impl<'c, 'a> Body<'c, 'a> {
         }
         let ty = self.cx.out.def_ty[def as usize];
         // A const argument reading a constant whose type names a lifetime
-        // proves it (PA20, counted as an ordinary body).
+        // proves it (counted as an ordinary body).
         if self.def == self.cx.k.root_def
             && kind == DefKind::Const
             && self.cx.out.types.names_lifetime(ty)
@@ -823,9 +821,8 @@ impl<'c, 'a> Body<'c, 'a> {
     /// An early evaluation readies only free functions
     /// ([`Cx::ready_function`]): a member function it names is a call no
     /// constant argument may make, reported at the evaluated root as the
-    /// constant check reports it after typing (ninth PA20 audit,
-    /// `review113/nonconst_*`: the reference types `<S as A>::m()` in an
-    /// impl header's argument, then rejects the call).
+    /// constant check reports it after typing (the reference types `<S
+    /// as A>::m()` in an impl header's argument, then rejects the call).
     fn unready_item(&self, node: NodeId, def: u32) -> TypeError {
         match self.cx.anon.depth > 0 && self.cx.k.defs[def as usize].kind == DefKind::Function {
             true => self.error(self.root, super::discr::CALL),
@@ -835,14 +832,14 @@ impl<'c, 'a> Body<'c, 'a> {
 
     /// The variant a value path through a type alias names (`A::V`,
     /// `A::<u8>::V`), with the arguments of the enum the alias denotes;
-    /// omitted alias arguments are inferred (PA18).
+    /// omitted alias arguments are inferred.
     fn alias_variant(&mut self, node: NodeId) -> TResult<Option<(u32, Vec<T>)>> {
         let key = crate::names::node_key(self.file, node.index());
         let Some(&alias) = self.cx.drops.associated.get(&key) else {
             return Ok(None);
         };
         if self.cx.k.defs[alias as usize].kind == DefKind::SelfType {
-            // `Self::V` of an impl's enum (PA19).
+            // `Self::V` of an impl's enum.
             let Some((def, template)) = self.self_constructor(node, Ns::Value)? else {
                 return Ok(None);
             };
@@ -909,7 +906,7 @@ impl<'c, 'a> Body<'c, 'a> {
 
     /// Whether enum `t` has a variant named `name` (a qualified prefix's
     /// member, `<E>::V`; another name is an inherent or trait member:
-    /// `<Option<&str>>::from`, PA32).
+    /// `<Option<&str>>::from`).
     pub(super) fn names_variant_strict(&mut self, t: T, name: NodeId) -> bool {
         self.enum_variant_named(t, name)
             .is_some_and(|(variant, ..)| variant)
@@ -936,12 +933,12 @@ impl<'c, 'a> Body<'c, 'a> {
     }
 
     /// Among the impls defining a member `name`, the one prefix type `t`
-    /// selects (rustc's path probe, PA19): with several, the accessible
-    /// ones if any; those whose target unifies with `t` in a probe and
-    /// whose impl bounds do not definitely fail. `None` when none applies
-    /// (trait members follow). A sole member whose target does not fit is
-    /// named (its mismatch reported as such) only when no trait member of
-    /// that name may apply to `t`.
+    /// selects (rustc's path probe): with several, the accessible ones if
+    /// any; those whose target unifies with `t` in a probe and whose impl
+    /// bounds do not definitely fail. `None` when none applies (trait
+    /// members follow). A sole member whose target does not fit is named
+    /// (its mismatch reported as such) only when no trait member of that
+    /// name may apply to `t`.
     pub(super) fn select_inherent(
         &mut self,
         node: NodeId,
@@ -977,10 +974,10 @@ impl<'c, 'a> Body<'c, 'a> {
             // trait member applies; its bounds still decide.
             let fits = self.inf.unify(own, t, &self.cx.out.types).is_ok();
             // A sole constant of another instance is not the prefix's
-            // (PA20 `omitted-owner-arguments/type-path-default`). A header
+            // (`omitted-owner-arguments/type-path-default`). A header
             // constant's names its sole one over failing bounds, which its
             // use then reports, unless a trait declares a value of that
-            // name (PA20 `missing-owner-bound`).
+            // name (`missing-owner-bound`).
             let sole = found.len() == 1;
             let constant = k.defs[member as usize].kind == DefKind::Const;
             let header = constant && self.def == k.root_def;
@@ -989,14 +986,14 @@ impl<'c, 'a> Body<'c, 'a> {
                     || match self.bounds_failure(self_def, &vars)? {
                         Failure::Holds => true,
                         // A sole function whose use reports its failure
-                        // (`explicit-noncopy-no-fallback`, PA21
+                        // (`explicit-noncopy-no-fallback`,
                         // `universal-inherent/static-unique`,
                         // `scoped-lookup/static-unavailable`).
                         Failure::AtUse => sole && !self.trait_value_declared(name),
                         // (`pattern/missing-copy` names the constant.)
                         Failure::BuiltIn => constant && sole && !self.trait_value_declared(name),
                         // One a known prefix definitely lacks is not its
-                        // (PA20 `constructor-prefix/missing`).
+                        // (`constructor-prefix/missing`).
                         Failure::Direct => false,
                     });
             self.inf.rollback();
@@ -1125,7 +1122,7 @@ impl<'c, 'a> Body<'c, 'a> {
     /// owner on a parameter (std's `Mutex::into_inner(self) -> T where T:
     /// Sized` on a `?Sized` impl parameter calls `UnsafeCell<T>::
     /// into_inner`; a trait's own `fn boxed(self) -> Box<dyn Svc> where
-    /// Self: Sized` unsizes `Self`, PA44).
+    /// Self: Sized` unsizes `Self`).
     pub(super) fn sized_by_clause(&mut self, t: TyId) -> bool {
         if self.cx.out.records.sized_assumed(&self.cx.out.types, t) {
             return true;
@@ -1175,7 +1172,7 @@ impl<'c, 'a> Body<'c, 'a> {
             if let Some(ty) = self.complete(t) {
                 // A closed projection (an unnormalized assumption's
                 // argument, `T: A<<Byte as Family>::Out>`) is its normal
-                // form (PA20 `late-method-properties`).
+                // form (`late-method-properties`).
                 let ty = match self.cx.out.types.has_projections(ty)
                     && !self.cx.out.types.has_params(ty)
                 {
@@ -1231,7 +1228,7 @@ impl<'c, 'a> Body<'c, 'a> {
     }
 
     /// The type and const arguments of a value path to generic `def`:
-    /// those its selected segment writes, or fresh variables (PA18).
+    /// those its selected segment writes, or fresh variables.
     pub(super) fn value_targs(&mut self, node: NodeId, def: u32) -> TResult<Vec<T>> {
         self.value_targs_of(node, def, def)
     }
@@ -1377,7 +1374,7 @@ impl<'c, 'a> Body<'c, 'a> {
 
     /// The generic arguments written on a value path's selected segment:
     /// the last one, or a variant's enum segment; a legacy const call's
-    /// callee's are its const operands (PA29, [`crate::names::legacy`]).
+    /// callee's are its const operands ([`crate::names::legacy`]).
     pub(super) fn selected_args(&self, node: NodeId, def: u32) -> Vec<NodeId> {
         let key = crate::names::node_key(self.file, node.index());
         if let Some(args) = self.cx.k.legacy_args.get(&key) {

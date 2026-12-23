@@ -1,8 +1,9 @@
-//! The library slice iterators (PA26): `slice::Iter<'a, T>` and
+//! The library slice iterators: `slice::Iter<'a, T>` and
 //! `slice::IterMut<'a, T>` with their impls, stated without syntax once
-//! PA6 publishes them ([`crate::names::Crate::ensure_for_loop`]).
+//! name resolution publishes them
+//! ([`crate::names::Crate::ensure_for_loop`]).
 //!
-//! The reference's declarations (probes `student.tests/pa26/l153/slice`):
+//! The reference's declarations:
 //!
 //! - `struct Iter<'a, T> { value: &'a [T] }` (the field private to the
 //!   library; not `Copy`), `IterMut` over `&'a mut [T]`;
@@ -226,7 +227,7 @@ impl Cx<'_> {
     /// elided receiver's) when `late`, as a source impl method's
     /// ([`Cx::signature_with`]: the signature's binder indices count the
     /// impl's lifetimes first). Each use instantiates the impl's lifetime
-    /// afresh (PA15).
+    /// afresh.
     pub(super) fn slice_method_lifetimes(&mut self, def: u32, impl_lifetime: u32, late: bool) {
         let first = self.out.lifetimes.len() as u32;
         if impl_lifetime != NONE {
@@ -306,7 +307,7 @@ impl Cx<'_> {
         let types = &mut self.out.types;
         let targs = types.intern_list(&targs_items);
         // The reference's unit: `T`, `[T]`, `&'a T`, the iterator, then
-        // the target (probes `student.tests/pa26/l157`).
+        // the target.
         let slice = types.intern(TyKind::Slice(t));
         let item = types.intern(TyKind::Reference {
             mutable,

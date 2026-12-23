@@ -1,17 +1,17 @@
-//! `super let` storage (PA16, rustc's `resolve_local`): the name is
-//! lexical, but the binding's storage follows the enclosing expression's
+//! `super let` storage (rustc's `resolve_local`): the name is lexical,
+//! but the binding's storage follows the enclosing expression's
 //! temporary scope, as a temporary borrowed in the block's place would.
 //!
 //! A `super let` opens no temporaries' scope of its own, and its bindings
 //! have no storage on the stack (the reference's views have no `dead`
-//! statement for them). In an extending block (PA15 marks the statement
+//! statement for them). In an extending block (marks the statement
 //! extended) they are the enclosing `let`'s extended storage
 //! ([`super::extended`]): they live as long as its bindings and end after
 //! them. Otherwise they end with the innermost enclosing temporaries'
 //! scope (a statement, a block tail, a branch, a condition operand or a
 //! let chain's success branch), on an exit from it and on a let chain's
 //! failure edge: a [`super::TempEnd`] of the local, whose live loan the
-//! borrow check reports at the next point (PA16 `super-let/escape`).
+//! borrow check reports at the next point (`super-let/escape`).
 
 use super::build::Builder;
 use super::{EXT_LOCAL, EndKind, Place};
@@ -49,8 +49,8 @@ impl Builder<'_> {
         self.let_start(node, stmt);
     }
 
-    /// Whether PA15 marks `super let` statement `node` extended: its
-    /// storage is the enclosing `let`'s extended storage.
+    /// Whether the region check marks `super let` statement `node`
+    /// extended: its storage is the enclosing `let`'s extended storage.
     pub(super) fn extended_stmt(&self, node: NodeId) -> bool {
         let key = crate::names::node_key(self.file, node.index());
         self.extended.is_some_and(|e| e.contains_key(&key))
@@ -62,7 +62,7 @@ impl Builder<'_> {
     /// scope (a constant's extending initializer) it lives to the body's
     /// end. With destruction, an owning one that is not extended is
     /// destroyed among the enclosing scope's owning temporaries, in
-    /// evaluation order (PA17 `counters/super-let`: after the `let`'s
+    /// evaluation order (`counters/super-let`: after the `let`'s
     /// binding).
     pub(super) fn hold_super(&mut self, local: u32, def: u32, ty: TyId) {
         if self.super_defs.get(&def) == Some(&true) {

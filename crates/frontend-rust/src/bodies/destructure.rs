@@ -1,8 +1,8 @@
-//! Destructuring assignments (PA32, [`crate::types::destructure`]): the
-//! right operand's place (a temporary unless it is a place), then each
-//! leaf's component read from it, left to right, then for each leaf its
-//! place, the destruction of its old value and the store, left to right
-//! (the reference's order; rustc's `let` of fresh bindings, then one
+//! Destructuring assignments ([`crate::types::destructure`]): the right
+//! operand's place (a temporary unless it is a place), then each leaf's
+//! component read from it, left to right, then for each leaf its place,
+//! the destruction of its old value and the store, left to right (the
+//! reference's order; rustc's `let` of fresh bindings, then one
 //! assignment per leaf). Every store is the assignment's (the reference
 //! reports an immutable local's reassignment or a loan conflict at it). A
 //! component no leaf takes stays in the temporary, destroyed with the

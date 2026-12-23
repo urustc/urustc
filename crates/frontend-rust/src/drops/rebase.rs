@@ -1,4 +1,4 @@
-//! Open destructions over types laid out again (PA43).
+//! Open destructions over types laid out again.
 //!
 //! A plan's parts carry byte offsets. A generated body's frame is known
 //! only once the plans are made ([`crate::frames`]), and it moves the

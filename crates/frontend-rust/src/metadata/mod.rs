@@ -1,4 +1,4 @@
-//! Crate metadata (PA29): the artifact a library publishes with
+//! Crate metadata: the artifact a library publishes with
 //! `--metadata-output` and the crate graph a client admits with
 //! `--extern ALIAS=FILE` and `--dependency-metadata FILE`.
 //!
@@ -7,7 +7,7 @@
 //! ```text
 //! header      MAGIC[8] TARGET:u32 ABI:u8 VERSION:u16        (15 bytes)
 //! identity    NAME DISAMBIGUATOR                            (strings: u32 length, bytes)
-//! source      0 | 1 PROFILE                                 a library or a source core (PA31)
+//! source      0 | 1 PROFILE                                 a library or a source core
 //! directory   (OFFSET:u32 LEN:u32)*20                       the sections below, in this order (version 37)
 //! deps        N (NAME DISAMBIGUATOR)*N                      every crate of the provider's graph
 //! names       N 0:u32 END:u32*N BYTES                       each distinct name once, by index
@@ -66,10 +66,10 @@
 //! parameters and locals are no declarations: over half of a core's
 //! definitions, which no record names.
 //!
-//! An unstable declaration's record (PA31) is its feature, then its
-//! `implied_by` and `old_name` features, each `0 | 1 NAME`, in ordinal
-//! order. A const-unstable function's, and a trait's whose member calls in
-//! const contexts are, follow alike (version 41).
+//! An unstable declaration's record is its feature, then its `implied_by`
+//! and `old_name` features, each `0 | 1 NAME`, in ordinal order. A
+//! const-unstable function's, and a trait's whose member calls in const
+//! contexts are, follow alike (version 41).
 //!
 //! A function's payload is its symbol, signature record, a mode byte (0
 //! runtime, 1 `const fn`, 2 compile-time only: `#[rustc_comptime]`,
@@ -82,18 +82,17 @@
 //! 1; version 33: one with a fallback body, 2).
 //! A parameter type record names that ordinal and its index.
 //!
-//! A struct's payload is its derives, `#[must_use]` contract, (version
-//! 7) its shape (0 record, 1 tuple, 2 unit) and representation hints
-//! (flags `C`/`Rust`/`transparent`, packed and align), its fields (a
-//! tuple struct's with empty names), and its inherent members: each member function's
-//! ordinal, whether it declares a `self` receiver and whether it is
-//! public, then (version 9) its impl's ordinal (a hidden head), the
-//! impl's `Self` type record and its type parameter count (the member's
-//! first parameters). A source core's members are its published
-//! definitions; a client registers them with their impls (PA31). A
-//! generic struct (version 9) lists its type parameters as a function
-//! does, then each one's variance (0 co, 1 contra, 2 in, 3 bi); a
-//! nominal type record lists its type arguments. A tuple or unit
+//! A struct's payload is its derives, `#[must_use]` contract, (version 7) its
+//! shape (0 record, 1 tuple, 2 unit) and representation hints (flags
+//! `C`/`Rust`/`transparent`, packed and align), its fields (a tuple struct's
+//! with empty names), and its inherent members: each member function's
+//! ordinal, whether it declares a `self` receiver and whether it is public,
+//! then (version 9) its impl's ordinal (a hidden head), the impl's `Self`
+//! type record and its type parameter count (the member's first parameters).
+//! A source core's members are its published definitions; a client registers
+//! them with their impls. A generic struct (version 9) lists its type
+//! parameters as a function does, then each one's variance (0 co, 1 contra, 2
+//! in, 3 bi); a nominal type record lists its type arguments. A tuple or unit
 //! struct's value constructor is its own declaration naming the struct.
 //!
 //! A source core's function lists (version 10) its trait predicates but
@@ -146,12 +145,11 @@
 //! [`crate::types::PRIMITIVE_OWNERS`]). A trait's `const` byte is a
 //! flags byte: 1 `const trait`, 2 `#[rustc_deny_explicit_impl]`.
 //!
-//! A source core (PA31) publishes every definition of its crate, in
-//! definition order, so a declaration's ordinal is its definition's
-//! (the reference's numbering of a client's definitions), but for a
-//! tuple or unit variant's value definition, which shares its variant's;
-//! its private definitions are hidden heads: their definition kind
-//! alone.
+//! A source core publishes every definition of its crate, in definition
+//! order, so a declaration's ordinal is its definition's (the
+//! reference's numbering of a client's definitions), but for a tuple or
+//! unit variant's value definition, which shares its variant's; its
+//! private definitions are hidden heads: their definition kind alone.
 //!
 //! A declaration's identity is `(crate, ordinal)`: crate 0 is the
 //! artifact's own, crate `k` its `k`-th dependency; ordinal [`ROOT`]
@@ -160,70 +158,69 @@
 //! definition's identity, so a client resolves visible names without the
 //! provider's source and an alias keeps the original symbol.
 //!
-//! A declaration the client cannot reconstruct yet (an associated item
-//! or a lifetime-generic declaration, PA31) is an opaque head: its namespace, definition
-//! kind and the missing capability, so a client resolves its name and
-//! reports the capability as unimplemented only when it names it.
+//! A declaration the client cannot reconstruct yet (an associated item or a
+//! lifetime-generic declaration) is an opaque head: its namespace, definition
+//! kind and the missing capability, so a client resolves its name and reports
+//! the capability as unimplemented only when it names it.
 //!
-//! Version 18 (PA31): a namespace binding's flags byte is its namespace
-//! (bit 0, value) and (bit 1) whether it is private: a source core lists
-//! its private bindings too, so a client reports a private name as the
-//! reference does rather than as unresolved. A type record may be a
-//! pattern type over an earlier record ([`crate::types::ty::NOT_NULL`]
-//! alone), and a macro record names the builtin expansion its
-//! `#[rustc_builtin_macro]` attribute claims ([`crate::expand::declared`]).
+//! Version 18: a namespace binding's flags byte is its namespace (bit 0,
+//! value) and (bit 1) whether it is private: a source core lists its
+//! private bindings too, so a client reports a private name as the
+//! reference does rather than as unresolved. A type record may be a pattern
+//! type over an earlier record ([`crate::types::ty::NOT_NULL`] alone), and
+//! a macro record names the builtin expansion its `#[rustc_builtin_macro]`
+//! attribute claims ([`crate::expand::declared`]).
 //!
-//! Version 19 (PA31): a function's mode byte has bit 4 ([`TRACKED`]) for
-//! a function that tracks its caller (`#[track_caller]`, or an impl
-//! member of a tracked trait member); a body template lists its call
-//! sites that may pass a caller location (a tracked callee's, a trait
-//! member's and `caller_location`'s), each with its path in the files
-//! section, its line and its column.
+//! Version 19: a function's mode byte has bit 4 ([`TRACKED`]) for a
+//! function that tracks its caller (`#[track_caller]`, or an impl member
+//! of a tracked trait member); a body template lists its call sites that
+//! may pass a caller location (a tracked callee's, a trait member's and
+//! `caller_location`'s), each with its path in the files section, its
+//! line and its column.
 //!
-//! Version 34 (PA42): a function's mode byte has bit 5
-//! ([`TARGET_FEATURES`]) for a function with `#[target_feature]`s, its
-//! enabled set (two `u64` words over [`crate::isa::features::X86`])
-//! and whether it is declared safe (then its signature is `unsafe`)
-//! following the byte.
+//! Version 34: a function's mode byte has bit 5 ([`TARGET_FEATURES`])
+//! for a function with `#[target_feature]`s, its enabled set (two `u64`
+//! words over [`crate::isa::features::X86`]) and whether it is declared
+//! safe (then its signature is `unsafe`) following the byte.
 //!
-//! Version 20 (PA32): a pattern type record lists its pattern's inclusive
-//! ranges (count, then each bound as two little-endian `u64` halves); no
-//! range is `!null`. A representation's flags byte has bit 3 for `simd`.
+//! Version 20: a pattern type record lists its pattern's inclusive ranges
+//! (count, then each bound as two little-endian `u64` halves); no range
+//! is `!null`. A representation's flags byte has bit 3 for `simd`.
 //!
-//! Version 21 (PA32): an extern type is a declaration of kind
+//! Version 21: an extern type is a declaration of kind
 //! [`DeclKind::Foreign`] without payload, and a type record
 //! ([`tag::FOREIGN`]) names one by crate and ordinal.
 //!
-//! Version 22 (PA32): a trait impl's polarity byte is 2 for a
-//! reservation impl (`#[rustc_reservation_impl]`), never selected.
+//! Version 22: a trait impl's polarity byte is 2 for a reservation impl
+//! (`#[rustc_reservation_impl]`), never selected.
 //!
-//! Version 23 (PA32): a namespace binding's crate may be [`PRIMITIVE`],
-//! its ordinal then an index of [`crate::names::PRIMITIVES`]: a re-export
-//! of a primitive type (core's `primitive` module), which every client
-//! binds to its own primitive definition.
+//! Version 23: a namespace binding's crate may be [`PRIMITIVE`], its
+//! ordinal then an index of [`crate::names::PRIMITIVES`]: a re-export of
+//! a primitive type (core's `primitive` module), which every client binds
+//! to its own primitive definition.
 //!
-//! Version 24 (PA32): a struct's shape byte is 3 for a source core's
-//! union (record-shaped fields). A source core's type alias is a
-//! declaration of kind [`DeclKind::Alias`]: its target's type record, its
-//! type parameters and its lifetime count. A source core's struct or enum travels
-//! whatever its built-in bits: those beyond Clone and Copy are its source
-//! impls', which travel as trait impls. A constant's value image is
-//! optional, followed by its initializer's body template (a source core's
-//! constant without a scalar value; the template's signature is
-//! [`template::NO_DEF`]) and its owner's type parameters; a source core's
-//! trait constant may have neither value nor template. A trait lists its
-//! constants and an impl its `(declaration, definition)` pairs, the
-//! definition `u32::MAX` for the trait's default. A trait impl that fails
-//! over an opaque `Self` is a hidden head. A source core's trait alias is
-//! a declaration of kind [`DeclKind::TraitAlias`] with a trait's payload
-//! (its bounds its supertraits, no members).
+//! Version 24: a struct's shape byte is 3 for a source core's union
+//! (record-shaped fields). A source core's type alias is a declaration of
+//! kind [`DeclKind::Alias`]: its target's type record, its type parameters
+//! and its lifetime count. A source core's struct or enum travels whatever
+//! its built-in bits: those beyond Clone and Copy are its source impls',
+//! which travel as trait impls. A constant's value image is optional,
+//! followed by its initializer's body template (a source core's constant
+//! without a scalar value; the template's signature is [`template::NO_DEF`])
+//! and its owner's type parameters; a source core's trait constant may have
+//! neither value nor template. A trait lists its constants and an impl its
+//! `(declaration, definition)` pairs, the definition `u32::MAX` for the
+//! trait's default. A trait impl that fails over an opaque `Self` is a hidden
+//! head. A source core's trait alias is a declaration of kind
+//! [`DeclKind::TraitAlias`] with a trait's payload (its bounds its
+//! supertraits, no members).
 //!
-//! Version 25 (PA32): an exported macro lists the library features its
+//! Version 25: an exported macro lists the library features its
 //! `#[allow_internal_unstable]` grants ([`macros::MacroDecl::features`]),
 //! and a type parameter record carries its default's type record
 //! ([`ParamRecord::default`]).
 //!
-//! Version 26 (PA32): a body template's closure type is a record of tag
+//! Version 26: a body template's closure type is a record of tag
 //! [`tag::CLOSURE`]: its entry in the closures section, its lifetime
 //! arguments and its type arguments. The section's count is the
 //! provider's closures (a client numbers its own after them); each
@@ -232,7 +229,7 @@
 //! field, identity, type and call records and its body template, or (0)
 //! the capability its body needs that the profile lacks.
 //!
-//! Version 27 (PA32): an associated type declaration ends with its own
+//! Version 27: an associated type declaration ends with its own
 //! lifetime count, nonzero for a generic associated type over lifetimes
 //! only (core's `Pattern::Searcher<'a>`); its projections carry the
 //! trait application's lifetimes then its own, and an impl's definition
@@ -240,15 +237,15 @@
 //! `0:i`). A body template carries its match guards' statements and
 //! binding views ([`template`]).
 //!
-//! Version 35 (PA43): a closures section entry lists after its `Copy`
-//! flag its generated flavour ([`crate::types::generated::Generated::flavor`])
-//! and its yielded type record ([`template::NO_DEF`] for none), and the
-//! template of a generated body has suspensions ([`template`]). A source
-//! core's generated bodies travel under the profile
-//! [`GENERATED_PROFILE`] alone, whose artifact has the profile's row
-//! version ([`GENERATED_ROW`]) for its version word.
+//! Version 35: a closures section entry lists after its `Copy` flag its
+//! generated flavour ([`crate::types::generated::Generated::flavor`]) and its
+//! yielded type record ([`template::NO_DEF`] for none), and the template of a
+//! generated body has suspensions ([`template`]). A source core's generated
+//! bodies travel under the profile [`GENERATED_PROFILE`] alone, whose
+//! artifact has the profile's row version ([`GENERATED_ROW`]) for its version
+//! word.
 //!
-//! Version 36 (PA44): the entry of a generated body lists, after its call
+//! Version 36: the entry of a generated body lists, after its call
 //! signature, the types its suspensions hold ([`crate::types::witness`]).
 //!
 //! A source core's roles bind its language and diagnostic items to its
@@ -304,7 +301,7 @@ pub const TARGET: u32 = 1;
 /// for, at byte 12: raised with any change of a type's layout, a calling
 /// convention, a vtable's slots or a mangled name, which would link and
 /// then misbehave. An installed library of another one is refused where it
-/// is loaded, before anything links (PA46).
+/// is loaded, before anything links.
 pub const ABI: u8 = 1;
 /// The artifact schema version, at bytes 13..15.
 pub const VERSION: u16 = 41;
@@ -319,9 +316,9 @@ pub fn schema_word(profile: Option<&str>) -> u16 {
 }
 
 const UNSUPPORTED_ROW: &str = "unsupported source row version or defining edition";
-/// The role tag of a source diagnostic item (PA31).
+/// The role tag of a source diagnostic item.
 pub const DIAGNOSTIC_ROLE: u8 = 254;
-/// The role tag of a source language item (PA31).
+/// The role tag of a source language item.
 pub const LANG_ROLE: u8 = 255;
 
 /// A function mode byte's flag: the function tracks its caller (version
@@ -355,13 +352,13 @@ pub enum DeclKind {
     Struct = 2,
     Const = 3,
     Static = 4,
-    /// A declaration outside the transported profile (PA31).
+    /// A declaration outside the transported profile.
     Opaque = 5,
-    /// A source core's private definition (PA31): its identity alone.
+    /// A source core's private definition: its identity alone.
     Hidden = 6,
-    /// A tuple or unit struct's value constructor (PA31).
+    /// A tuple or unit struct's value constructor.
     Constructor = 7,
-    /// A source core's trait (PA31, version 10).
+    /// A source core's trait (version 10).
     Trait = 8,
     /// A source core's trait impl, at its `Self` definition (version 10).
     Impl = 9,
@@ -469,9 +466,9 @@ pub mod tag {
     pub const REFERENCE: u8 = 6;
     pub const FUNCTION: u8 = 7;
     pub const ADT: u8 = 8;
-    /// A function item (PA31 body templates).
+    /// A function item (body templates).
     pub const FN_ITEM: u8 = 9;
-    /// A type parameter of the artifact's own generic declaration (PA31).
+    /// A type parameter of the artifact's own generic declaration.
     pub const PARAM: u8 = 10;
     /// A trait object (version 11).
     pub const DYN: u8 = 11;
@@ -523,7 +520,7 @@ pub enum TypeRecord {
         result: u32,
     },
     /// A nominal declaration `(crate, ordinal)`, its lifetime arguments
-    /// (raw regions, version 12) and its type argument records (PA31).
+    /// (raw regions, version 12) and its type argument records.
     Adt {
         krate: u32,
         ordinal: u32,
@@ -531,7 +528,7 @@ pub enum TypeRecord {
         targs: Vec<u32>,
     },
     /// A function declaration `(crate, ordinal)`, its signature record
-    /// and its type argument records (PA31).
+    /// and its type argument records.
     FnItem {
         krate: u32,
         ordinal: u32,
@@ -540,7 +537,7 @@ pub enum TypeRecord {
     },
     /// A type parameter: its definition's ordinal in this artifact (a
     /// source core's hidden head), its index among its owner's
-    /// parameters, and whether it is sized (PA31).
+    /// parameters, and whether it is sized.
     Param {
         ordinal: u32,
         index: u32,
@@ -738,9 +735,9 @@ pub struct FieldRecord<'a> {
     pub public: bool,
 }
 
-/// An inherent member function of a struct declaration (PA31): its
-/// ordinal in the struct's artifact, whether it declares a `self`
-/// receiver and whether it is public.
+/// An inherent member function of a struct declaration: its ordinal in
+/// the struct's artifact, whether it declares a `self` receiver and
+/// whether it is public.
 #[derive(Clone, Copy, Debug)]
 pub struct MemberRecord {
     pub ordinal: u32,
@@ -750,8 +747,8 @@ pub struct MemberRecord {
     pub owner: u32,
 }
 
-/// A generic declaration's type parameter (PA31): its ordinal (a hidden
-/// head), whether it is sized and its built-in bounds
+/// A generic declaration's type parameter: its ordinal (a hidden head),
+/// whether it is sized and its built-in bounds
 /// ([`crate::types::adt::COPY`], [`crate::types::adt::CLONE`], ...).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ParamRecord {
@@ -783,9 +780,9 @@ pub const NOT_CONST: u8 = u8::MAX;
 /// [`ParamRecord::const_ty`] (version 28).
 pub const CONST_TYPED: u8 = u8::MAX - 1;
 
-/// A trait predicate (PA31, version 10): the trait `(crate, ordinal)`,
-/// its lifetime arguments (raw regions, version 12) and its type
-/// argument records, `Self` first.
+/// A trait predicate (version 10): the trait `(crate, ordinal)`, its
+/// lifetime arguments (raw regions, version 12) and its type argument
+/// records, `Self` first.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PredRecord {
     pub krate: u32,
@@ -807,7 +804,7 @@ pub fn region_ok(r: u32) -> bool {
 /// attribute, else its message, if any.
 pub type MustUse<'a> = Option<Option<&'a str>>;
 
-/// A function's body template (PA31).
+/// A function's body template.
 #[derive(Clone, Copy, Debug)]
 pub enum BodyRef<'a> {
     /// A library function's body is its provider's procedure.
@@ -826,14 +823,14 @@ pub enum Decl<'a> {
     /// An extern type (version 21).
     Foreign,
     /// Its linker symbol, its signature's type record, whether it is a
-    /// `const fn` or compile-time only (`#[rustc_comptime]`, PA31), its
+    /// `const fn` or compile-time only (`#[rustc_comptime]`), its
     /// `#[must_use]` contract and its body template.
     Function {
         symbol: &'a str,
         sig: u32,
         is_const: bool,
         comptime: bool,
-        /// A `#[rustc_promotable]` `const fn` (PA31).
+        /// A `#[rustc_promotable]` `const fn`.
         promotable: bool,
         /// It tracks its caller (`#[track_caller]`, version 19).
         tracked: bool,
@@ -843,10 +840,10 @@ pub enum Decl<'a> {
         features: Option<crate::isa::features::FnFeatures>,
         must_use: MustUse<'a>,
         body: BodyRef<'a>,
-        /// Its type parameters (PA31).
+        /// Its type parameters.
         params: Vec<ParamRecord>,
         /// A source core's declared intrinsic (`#[rustc_intrinsic]`
-        /// without a body), executed by its client's kernels (PA31).
+        /// without a body), executed by its client's kernels.
         intrinsic: bool,
         /// A declared intrinsic written with a fallback body (version 33):
         /// its client selects `const_eval_select` by role
@@ -865,16 +862,16 @@ pub enum Decl<'a> {
     Struct {
         derives: u8,
         must_use: MustUse<'a>,
-        /// Its shape and representation hints (PA31), and whether it is
-        /// a union (version 24, a record's shape).
+        /// Its shape and representation hints, and whether it is a
+        /// union (version 24, a record's shape).
         shape: crate::syntax::Shape,
         union: bool,
         repr: crate::types::adt::Repr,
         /// Its fields in declaration order (a tuple struct's unnamed).
         fields: Vec<FieldRecord<'a>>,
-        /// Its inherent member functions (PA31).
+        /// Its inherent member functions.
         members: Vec<MemberRecord>,
-        /// Its type parameters and their variances (PA31).
+        /// Its type parameters and their variances.
         params: Vec<ParamRecord>,
         variances: Vec<crate::types::variance::Variance>,
         /// Its lifetimes' variances and outlives predicates (version 12).
@@ -960,11 +957,11 @@ pub enum Decl<'a> {
         outlives: Vec<u32>,
         family: Option<nominal::FamilyRecord>,
     },
-    /// A source core's trait (PA31): its `Self` definition's ordinal,
-    /// whether it is an auto and an unsafe trait, its parameters (`Self`
-    /// first), supertrait predicates and member functions: each one's
-    /// ordinal and [`MEMBER_RECEIVER`] and [`MEMBER_FINAL`] flags. A
-    /// trait that is a language item is one by the artifact's roles.
+    /// A source core's trait: its `Self` definition's ordinal, whether
+    /// it is an auto and an unsafe trait, its parameters (`Self` first),
+    /// supertrait predicates and member functions: each one's ordinal
+    /// and [`MEMBER_RECEIVER`] and [`MEMBER_FINAL`] flags. A trait that
+    /// is a language item is one by the artifact's roles.
     Trait {
         self_ordinal: u32,
         auto: bool,
@@ -998,10 +995,10 @@ pub enum Decl<'a> {
         /// form or the stable one, and the text of its options.
         directives: Vec<(bool, String)>,
     },
-    /// A source core's trait impl (PA31): its application (`Self`
-    /// first, its header's lifetimes bound regions `0:i`), whether it is
-    /// negative, its lifetime count, its parameters and predicates, and
-    /// each trait member's implementation (`u32::MAX` for the default).
+    /// A source core's trait impl: its application (`Self` first, its
+    /// header's lifetimes bound regions `0:i`), whether it is negative,
+    /// its lifetime count, its parameters and predicates, and each trait
+    /// member's implementation (`u32::MAX` for the default).
     Impl {
         tref: PredRecord,
         negative: bool,
@@ -1082,7 +1079,7 @@ pub const BINDING_VALUE: u32 = 1 << 31;
 pub const BINDING_PRIVATE: u32 = 1 << 30;
 pub const BINDING_UNNAMED: u32 = 1 << 29;
 
-/// A source role binding (PA31): a diagnostic or language item of the
+/// A source role binding: a diagnostic or language item of the
 /// artifact's own declarations. Admission validates them; a client binds
 /// them when it types source operations (the stage's runtime half).
 #[allow(dead_code)]
@@ -1099,7 +1096,7 @@ pub struct Role {
 pub struct Artifact {
     pub name: String,
     pub disambiguator: String,
-    /// A source core's profile (PA31), or `None` for a library.
+    /// A source core's profile, or `None` for a library.
     pub source: Option<String>,
     /// A source core's role bindings.
     pub roles: Vec<Role>,
@@ -1178,9 +1175,9 @@ struct Preamble {
 }
 
 impl Artifact {
-    /// Whether the artifact is a source core's (PA31), whose language
-    /// items stand for the library's. A bootstrap-profile library's
-    /// (PA29) carries a source descriptor for its templates alone.
+    /// Whether the artifact is a source core's, whose language items
+    /// stand for the library's. A bootstrap-profile library's carries a
+    /// source descriptor for its templates alone.
     pub fn is_source_core(&self) -> bool {
         (self.source.as_deref()).is_some_and(|profile| {
             profile != crate::metadata::profiles::BOOTSTRAP_PROFILE
@@ -1870,7 +1867,7 @@ impl Artifact {
                     }
                 }
                 // A trait's and an impl's parameters are hidden heads,
-                // their members functions (PA31).
+                // their members functions.
                 Decl::Trait {
                     self_ordinal,
                     params,
@@ -2040,7 +2037,7 @@ impl Artifact {
 
     /// The linker symbol's bytes of a function or static declaration,
     /// which both payloads start with, read without decoding the rest
-    /// (PA30: a client reserves its graph's exact `rg.` names).
+    /// (a client reserves its graph's exact `rg.` names).
     pub fn symbol(&self, head: &Head) -> Option<&[u8]> {
         if !matches!(head.kind, DeclKind::Function | DeclKind::Static) {
             return None;
@@ -2273,10 +2270,10 @@ impl Artifact {
         })
     }
 
-    /// The body template at offset `at` of the templates section
-    /// (PA31): its length, then its bytes (version 40). Read from the
-    /// file by position when the artifact holds it ([`Artifact::open`]),
-    /// most in one read.
+    /// The body template at offset `at` of the templates section: its
+    /// length, then its bytes (version 40). Read from the file by
+    /// position when the artifact holds it ([`Artifact::open`]), most in
+    /// one read.
     pub fn template(&self, at: u32) -> WResult<Vec<u8>> {
         use std::os::unix::fs::FileExt;
         const BAD: Malformed = Malformed("invalid metadata body template");
@@ -2409,7 +2406,7 @@ fn read_must_use<'a>(r: &mut Reader<'a>) -> WResult<MustUse<'a>> {
     })
 }
 
-/// A generic declaration's type parameters ([`ParamRecord`], PA31).
+/// A generic declaration's type parameters ([`ParamRecord`]).
 fn read_params(r: &mut Reader<'_>) -> WResult<Vec<ParamRecord>> {
     let n = r.count(15)?;
     (0..n)

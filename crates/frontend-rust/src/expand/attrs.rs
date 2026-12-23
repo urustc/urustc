@@ -1,4 +1,4 @@
-//! Attribute-macro invocations on items (PA10).
+//! Attribute-macro invocations on items.
 //!
 //! rustc expands the first attribute of an item that is neither a builtin
 //! attribute (`rustc_feature::BUILTIN_ATTRIBUTES`) nor under a tool
@@ -300,13 +300,13 @@ pub(crate) enum Owner {
     Other,
     /// A statement or expression, which no attribute macro accepts
     /// (rustc's `custom_inner_attributes`/`stmt_expr_attributes` gates
-    /// for a procedural one, PA39).
+    /// for a procedural one).
     Syntax,
 }
 
 /// The sub-namespace of the macro namespace a lookup searches (rustc's
-/// `MacroKind`): bang macros, attribute macros, or derives (PA39: a
-/// derive entry is neither an attribute nor a bang macro).
+/// `MacroKind`): bang macros, attribute macros, or derives (a derive
+/// entry is neither an attribute nor a bang macro).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Want {
     Bang,
@@ -321,7 +321,7 @@ pub(crate) struct AttrWork {
     pub(crate) attr: Attr,
     pub(crate) owner: Owner,
     /// The attributed entry the candidate removed, and the textual scope
-    /// there (a source derive's output slot, PA31).
+    /// there (a source derive's output slot).
     pub(crate) outer: NodeId,
     pub(crate) textual: u32,
     /// The context of the syntax holding the entry, and the expansion
@@ -357,7 +357,7 @@ fn inert_words() -> &'static FxMap<&'static str, Class> {
 
 /// Classifies an attribute path from its first node `lo`; `multi` tells
 /// whether a `::` follows it. Without a prelude (`no_core`), a prelude
-/// attribute macro's name is a candidate that must resolve (PA31).
+/// attribute macro's name is a candidate that must resolve.
 fn classify_path(forest: &Forest, src: &str, lo: u32, multi: bool, no_prelude: bool) -> Class {
     let first = forest.node(lo);
     if first.is_punct(Punct::PathSep) {
@@ -447,8 +447,8 @@ pub(crate) fn mentions(ast: &crate::syntax::Ast, src: &str, node: NodeId, word: 
 
 /// Whether configured attributes `effects` hold one rustc would expand as
 /// an attribute macro, so collection removes their item: the loader then
-/// leaves a `mod` item's module to the macro's output (PA39). A course
-/// crate's procedural derive needs the expansion state and is collection's
+/// leaves a `mod` item's module to the macro's output. A course crate's
+/// procedural derive needs the expansion state and is collection's
 /// ([`demands`]).
 pub(crate) fn has_candidate(
     forest: &Forest,
@@ -491,7 +491,7 @@ pub(crate) fn demands(
     let config = &state.config;
     let forest = ast.attr_forest();
     // A course crate's `derive` is inert unless a procedural derive entry
-    // is loaded (PA39).
+    // is loaded.
     let course = !config.no_prelude && !state.derive_entries.is_empty();
     let mut values = false;
     let mut entry = false;
@@ -571,12 +571,12 @@ pub(crate) fn is_test(forest: &Forest, src: &str, attr: &Attr) -> bool {
     matches!(attr.kind, AttrKind::Normal(item) if item.path.is_word(forest, src, "test"))
 }
 
-/// rustc's `duplicate_macro_attributes` message (PA41).
+/// rustc's `duplicate_macro_attributes` message.
 pub(crate) const DUPLICATE_TEST: &str = "duplicated test attribute";
 
 /// The offset of the second directly written `#[test]` of attributed node
 /// `outer` of unit `file`, if any: rustc's `duplicate_macro_attributes`
-/// lint reports it once (PA41).
+/// lint reports it once.
 pub(crate) fn duplicate_test(
     ast: &Ast,
     src: &str,
@@ -612,8 +612,8 @@ pub(crate) fn test_contract(file: u32, attr: &Attr, owner: Owner) -> Result<(), 
 
 impl State {
     /// Whether `attr` of unit `file` is a course crate's `derive` not yet
-    /// applied whose list names a loaded procedural derive entry (PA39),
-    /// by a name no library derive has: it runs the entries, and its other
+    /// applied whose list names a loaded procedural derive entry, by a
+    /// name no library derive has: it runs the entries, and its other
     /// names stay the type checker's.
     fn course_derive(&self, forest: &Forest, src: &str, file: u32, attr: &Attr) -> bool {
         let AttrKind::Normal(item) = attr.kind else {
@@ -633,8 +633,8 @@ impl State {
     }
 
     /// Whether `attr` of unit `file` is a course crate's derive already
-    /// applied, kept on its item for the type checker (PA39): rustc's
-    /// later attribute macros and derives no longer see it.
+    /// applied, kept on its item for the type checker: rustc's later
+    /// attribute macros and derives no longer see it.
     pub(crate) fn is_course_derived(
         &self,
         forest: &Forest,
@@ -648,7 +648,7 @@ impl State {
     }
 
     /// Whether `attr` of unit `file` names a derive helper attribute in
-    /// scope there (PA39), which is inert.
+    /// scope there, which is inert.
     fn is_helper(&self, forest: &Forest, src: &str, file: u32, attr: &Attr) -> bool {
         if self.helper_scopes.is_empty() {
             return false;
@@ -685,7 +685,7 @@ impl Session<'_> {
         let state = self.state();
         let kind = state.macros[mac as usize].kind;
         let declared = state.declared.get(&mac).map(|&(d, _)| d);
-        // A source-declared `derive` is an attribute macro (PA31).
+        // A source-declared `derive` is an attribute macro.
         let attr = matches!(
             kind,
             MacroKind::Attr(_)
@@ -713,7 +713,7 @@ impl Session<'_> {
         match self.want {
             Want::Attr => attr,
             // A source core's derives are its `#[rustc_builtin_macro]`
-            // macros (PA31), which bang lookups still see.
+            // macros, which bang lookups still see.
             Want::Derive => entry_derive || matches!(declared, Some(Declared::Derivable(_))),
             Want::Bang => !attr && !entry_derive,
         }
@@ -727,17 +727,17 @@ impl Session<'_> {
         module: u32,
         at: (u32, u32),
     ) -> Option<u32> {
-        // The macro-use prelude precedes the others (PA31), for derives
-        // and attributes too (PA39). `no_implicit_prelude` hides it alone,
-        // past edition 2015 (rustc's `visit_scopes`).
+        // The macro-use prelude precedes the others, for derives and
+        // attributes too. `no_implicit_prelude` hides it alone, past
+        // edition 2015 (rustc's `visit_scopes`).
         if let Some(&mac) = self.state().macro_use_prelude.get(&name)
             && self.kind_fits(mac)
             && (self.c.krate.extern_prelude_enabled(module) || self.c.legacy_at(at.0, at.1))
         {
             return Some(mac);
         }
-        // A `no_core` crate has no builtin macro prelude (PA31); its
-        // `#[prelude_import]` names its source prelude (PA32).
+        // A `no_core` crate has no builtin macro prelude; its
+        // `#[prelude_import]` names its source prelude.
         if self.state().config.no_prelude {
             return self.source_prelude_macro(name);
         }
@@ -745,7 +745,7 @@ impl Session<'_> {
             Want::Attr => {
                 return (self.c.krate.name(name) == "test").then(|| self.test_macro(name));
             }
-            // A course crate has no library derive (PA39).
+            // A course crate has no library derive.
             Want::Derive => return None,
             Want::Bang => {}
         }
@@ -753,7 +753,7 @@ impl Session<'_> {
             return Some(self.builtin_macro(index));
         }
         // The standard prelude's `option_env`, the core root's library
-        // macro (PA26).
+        // macro.
         let k = &mut self.c.krate;
         if k.builtin_macros == 0 || k.name(name) != "option_env" {
             return None;
@@ -763,9 +763,9 @@ impl Session<'_> {
     }
 
     /// `name` in the source prelude module of a `no_core` crate's
-    /// `#[prelude_import]` glob, with the root's view of it (PA32).
+    /// `#[prelude_import]` glob, with the root's view of it.
     fn source_prelude_macro(&mut self, name: NameId) -> Option<u32> {
-        // The crate being expanded's (PA33).
+        // The crate being expanded's.
         let id = match self.krate_now {
             0 => self.c.krate.prelude_import,
             g => self.c.krate.guests[g as usize - 1].prelude_import,
@@ -858,7 +858,7 @@ impl Session<'_> {
             Some(&(super::declared::Declared::AllocErrorHandler, _)) => {
                 return self.apply_alloc_error_handler(w, mac);
             }
-            // A source core's `test` (PA35: serde_core's `#[test]`).
+            // A source core's `test` (serde_core's `#[test]`).
             Some(&(super::declared::Declared::Test, _)) => {
                 return test_contract(w.ctx.file, &w.attr, w.owner)
                     .map_err(|error| self.name_error(error))

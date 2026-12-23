@@ -1,4 +1,4 @@
-//! Linker names (PA30): one LowIR symbol per exact name.
+//! Linker names: one LowIR symbol per exact name.
 //!
 //! The exported definitions own their names before any body is lowered
 //! ([`Lower::link_exports`]). A foreign declaration takes its name when
@@ -9,11 +9,10 @@
 //! takes its name when a panic path first needs it ([`Lower::link_abort`],
 //! a conflict at the current body's root). The entry's `main` takes its
 //! name last, once every procedure is lowered ([`Lower::link_entry`]): a
-//! foreign declaration or an export already named `main` conflicts with
-//! it at the first function body's root (audit probes `audit168/lk2`).
-//! A name already taken by a declaration or
-//! definition of the same kind and LowIR signature is that procedure or
-//! global (an alias); another kind or signature is an error.
+//! foreign declaration or an export already named `main` conflicts with it
+//! at the first function body's root. A name already taken by a
+//! declaration or definition of the same kind and LowIR signature is that
+//! procedure or global (an alias); another kind or signature is an error.
 //!
 //! A function's signature key is its lowered boundary: each physical
 //! parameter (`u64` and `i64` are one, as are references and raw
@@ -56,7 +55,7 @@ impl Lower<'_> {
         // std's runtime abort is keyed without `noreturn`: panic_abort
         // declares it `-> !` over std::rt's `()` definition, and the
         // reference links the two in either order (a `u8` result still
-        // conflicts; PA35 probes `runtime-abort/*`).
+        // conflicts; an upstream graph probes `runtime-abort/*`).
         if !global
             && (name == "__rust_abort" || name.ends_with("7___rustc12___rust_abort"))
             && let Some(last) = key.last_mut()
@@ -78,7 +77,7 @@ impl Lower<'_> {
             }),
             Some(e) => {
                 // A strong declaration joining an `extern_weak` static's
-                // symbol makes it strong (PA36, [`Lower::bind_weak`]).
+                // symbol makes it strong ([`Lower::bind_weak`]).
                 if self.data.weak.contains_key(&e.owner) && !self.data.weak.contains_key(&owner) {
                     self.data.strong.insert(e.owner, ());
                 }
@@ -92,9 +91,9 @@ impl Lower<'_> {
     /// every function or static symbol its crate graph publishes (an
     /// export or a library's foreign declaration, transitive ones too),
     /// used or not, named `rg.` or under the internal prefix (the
-    /// reference's `rg.internal.K.` respelling, PA30 `generated-*`;
-    /// review probes `review223/xc`). Most units have none, and the
-    /// writer then never compares a generated name.
+    /// reference's `rg.internal.K.` respelling, `generated-*`; review).
+    /// Most units have none, and the writer then never compares a
+    /// generated name.
     pub(super) fn reserve_exact_names(&mut self, unit: &super::Unit<'_>) {
         let k = self.k;
         let symbols = &mut self.p.symbols;
@@ -121,7 +120,7 @@ impl Lower<'_> {
     }
 
     /// The owner of taken linker `name`, when a definition (not a
-    /// foreign declaration) took it (PA35's default allocator shim).
+    /// foreign declaration) took it (the default allocator shim).
     pub(super) fn linked_definition(&self, name: &str) -> Option<Sym> {
         let e = self.linker.get(name)?;
         (!e.global && !self.k.foreign.contains_key(&e.owner)).then_some(e.owner)
@@ -139,7 +138,7 @@ impl Lower<'_> {
     }
 
     /// The key of function signature `sig`: `def`'s, or the function
-    /// pointer `extern_weak` static `def` holds (PA36).
+    /// pointer `extern_weak` static `def` holds.
     fn sig_key(&mut self, def: u32, sig: ty::TyId) -> LResult<Vec<u64>> {
         let typed = self.typed;
         let TyKind::Function {
@@ -262,7 +261,7 @@ impl Lower<'_> {
     }
 
     /// A source client's imported bodiless function `def` (a source
-    /// core's extern block declaration, PA32): its exact linker name.
+    /// core's extern block declaration): its exact linker name.
     pub(super) fn imported_declaration(&self, def: u32) -> Option<&str> {
         use crate::metadata::{BodyRef, Decl};
         if !crate::mono::source_client(self.k) {
@@ -317,7 +316,7 @@ impl Lower<'_> {
     }
 
     /// Foreign static `def`'s name, as lowering first demands it. An
-    /// `extern_weak` static's (PA36) names its symbol: a function of the
+    /// `extern_weak` static's names its symbol: a function of the
     /// signature a function pointer (or its `Option`) has, else a global
     /// of its layout; its own storage is an unnamed holder of the
     /// address. A taken name is its owner's ([`super::data`]).
@@ -352,8 +351,8 @@ impl Lower<'_> {
         Ok(())
     }
 
-    /// Float kernel `sym`'s C library name as a call first needs it
-    /// (PA36): whether it is declared here (else a compatible foreign
+    /// Float kernel `sym`'s C library name as a call first needs it:
+    /// whether it is declared here (else a compatible foreign
     /// declaration provides it). Its key is a C declaration's of the
     /// same parameters and result; a conflict is the current body's.
     pub(super) fn link_float(&mut self, sym: Sym) -> bool {

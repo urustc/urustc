@@ -1,4 +1,4 @@
-//! Deprecation (PA31): `#[deprecated]` declarations and macros, and the
+//! Deprecation: `#[deprecated]` declarations and macros, and the
 //! `deprecated` lint (warn by default) at their uses.
 //!
 //! An attribute (a word, `= "note"`, or a list of `since = ".."` and
@@ -14,11 +14,9 @@
 //! - a deprecated macro's invocation while expansion resolves it, at its
 //!   path: `use of deprecated macro: NOTE` ([`crate::expand`]);
 //! - each single (not glob) import binding of a deprecated declaration
-//!   (a macro's included, PA32 audit probes
-//!   `student.tests/pa32/audit/deprecated`), in import order, at the
-//!   import's leaf, after the feature checks and before the item
-//!   attribute contracts, fulfilling an `expect` over it
-//!   ([`check_imports`]);
+//!   (a macro's included), in import order, at the import's leaf, after
+//!   the feature checks and before the item attribute contracts,
+//!   fulfilling an `expect` over it ([`check_imports`]);
 //! - each value path naming a deprecated declaration (a function,
 //!   constant, static, constructor or variant, an associated item through
 //!   its type or trait included) as typing resolves it, before that
@@ -108,7 +106,7 @@ const UNSUPPORTED: &str = "unsupported deprecated argument";
 const STRING: &str = "attribute requires a string literal";
 const COMMAS: &str = "deprecated arguments require commas";
 /// The suggestion gate's error, which the reference reports at the raw
-/// unit offset (PA41: `deprecation-suggestion/macro-allowance`).
+/// unit offset (`deprecation-suggestion/macro-allowance`).
 pub const SUGGESTION: &str = "deprecation suggestion requires deprecated_suggestion";
 
 /// Checks the `#[deprecated]` attributes among `effects` as collection

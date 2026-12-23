@@ -5,8 +5,8 @@
 //! associated types' of an assumption two levels deep, no family's and
 //! none of an opaque type's. So do those of the types an application
 //! projects (`<U::Array<T> as IntoIter>::IntoIter: Iter`). Like premises
-//! they decide a trait's outputs before any impl header does (PA21
-//! `receiver-bounds`).
+//! they decide a trait's outputs before any impl header does
+//! (`receiver-bounds`).
 
 use std::rc::Rc;
 
@@ -288,7 +288,7 @@ impl Typed {
     }
 
     /// Adds the supertraits of the trait applications `out` to them, each
-    /// once (`impl Derived` with `trait Derived: Base` meets `Base`, PA21
+    /// once (`impl Derived` with `trait Derived: Base` meets `Base`,
     /// `inherited-trait`).
     pub(super) fn close_applied(&mut self, out: &mut Vec<TraitRef>) {
         let mut next = 0;

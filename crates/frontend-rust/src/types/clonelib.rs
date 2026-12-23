@@ -1,20 +1,21 @@
-//! The library's `Clone` as a stated trait (PA26): `trait Clone { fn
+//! The library's `Clone` as a stated trait: `trait Clone { fn
 //! clone(&self) -> Self; }`, typed once a member named `clone` (a path
 //! through the trait, a method or another type-relative name) publishes
 //! its member ([`crate::names::Crate::ensure_clone_members`]), and the
 //! library's one impl the reference states, `impl<'a, T> Clone for
 //! slice::Iter<'a, T>` (no `T: Clone`).
 //!
-//! A `Clone` bound stays a builtin bound ([`super::adt::CLONE`], PA12's
-//! derives, PA14's copies, PA22's sizing): no bound is a trait predicate
-//! ([`Cx::user_trait_of`]), nothing else implements the trait
-//! ([`Cx::check_foreign_impl`]) and no object names it. A goal of the
-//! typed trait decides by those builtin rules ([`Body::clone_rule`]); a
-//! method call meets the trait as a lexical candidate (a prelude or
-//! imported trait) or, for a parameter whose bounds give it `Clone`, as
-//! a bound candidate ([`Body::clone_bound_candidate`]). The impl's
-//! method has the reference's procedure ([`super::CmpBody::IterClone`]),
-//! a `Copy` type's instance of the trait method a copy
+//! A `Clone` bound stays a builtin bound ([`super::adt::CLONE`],
+//! layout's derives, the ownership check's copies, unsizing's sizing):
+//! no bound is a trait predicate ([`Cx::user_trait_of`]), nothing else
+//! implements the trait ([`Cx::check_foreign_impl`]) and no object names
+//! it. A goal of the typed trait decides by those builtin rules
+//! ([`Body::clone_rule`]); a method call meets the trait as a lexical
+//! candidate (a prelude or imported trait) or, for a parameter whose
+//! bounds give it `Clone`, as a bound candidate
+//! ([`Body::clone_bound_candidate`]). The impl's method has the
+//! reference's procedure ([`super::CmpBody::IterClone`]), a `Copy`
+//! type's instance of the trait method a copy
 //! ([`super::CmpBody::CopyClone`]; the reference dispatches no other
 //! `clone`: "concrete dispatch cannot use a symbolic assumption"); any
 //! other type's (a deriving aggregate that is not `Copy`) is unresolved
@@ -229,7 +230,7 @@ impl Body<'_, '_> {
     /// `step` whose bounds give it `Clone` (`T: Clone`, `T: Copy`, a
     /// trait with either as a supertrait), whatever traits are in scope
     /// (`no-prelude-generic`), when the trait is typed; not in a source
-    /// core, whose `clone` language trait is the bound's (PA31).
+    /// core, whose `clone` language trait is the bound's.
     pub(super) fn clone_bound_candidate(&self, step: T, name: &str) -> Option<u32> {
         if self
             .cx

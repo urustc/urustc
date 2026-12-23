@@ -1,5 +1,5 @@
 //! The semantic view's constructor and struct expression instances
-//! (PA20 `field-normalization`): a constructor path's early regions, its
+//! (`field-normalization`): a constructor path's early regions, its
 //! fields under them and its instantiated signature; a struct
 //! expression's regions and fields. Moved from [`super::semantic`].
 
@@ -79,13 +79,13 @@ impl Body<'_, '_> {
     }
 
     /// The semantic view's regions of struct expression `node`'s aggregate
-    /// `def` named by `path` (PA20 `field-normalization`): the path's
-    /// written lifetimes, else fresh `inference` regions at the path. An
-    /// aggregate with projected fields ([`Body::literal_projected`])
-    /// takes fresh `item-argument` regions at `node`, as a constructor's
-    /// ([`Body::ctor_item`]), or those of an `expected` instance of it
-    /// the body made (`nested-drop-zero`'s inner `W { .. }`). Empty
-    /// without lifetimes.
+    /// `def` named by `path` (`field-normalization`): the path's written
+    /// lifetimes, else fresh `inference` regions at the path. An aggregate
+    /// with projected fields ([`Body::literal_projected`]) takes fresh
+    /// `item-argument` regions at `node`, as a constructor's
+    /// ([`Body::ctor_item`]), or those of an `expected` instance of it the
+    /// body made (`nested-drop-zero`'s inner `W { .. }`). Empty without
+    /// lifetimes.
     pub(super) fn struct_regions(
         &mut self,
         node: NodeId,
@@ -144,10 +144,9 @@ impl Body<'_, '_> {
 
     /// Whether the body's function names a lifetime: an early or late
     /// lifetime parameter, an elided one too (`fn f(r: &u8)`, `fn
-    /// f(&self)`; `loop116/s/m8`, `m11`, `m12`; not `fn f<T>(t: T)`,
-    /// `m2`). Its impl's lifetimes are not counted: under `impl<'c>` the
-    /// reference also creates the body's universal aliases at the struct
-    /// expression (`audit/review117/implife_*`, open).
+    /// f(&self)`; not `fn f<T>(t: T)`, `m2`). Its impl's lifetimes are
+    /// not counted: under `impl<'c>` the reference also creates the
+    /// body's universal aliases at the struct expression (open).
     pub(super) fn names_lifetimes(&self) -> bool {
         if self.def == NONE {
             return false;
@@ -208,7 +207,7 @@ impl Body<'_, '_> {
         let known = regions.is_empty() && written.is_some() && self.list_known_use(def, targs);
         self.inf.quiet_closed = known;
         // Its fields under its regions; a projection field under its
-        // known type arguments too (`loop116/e3`, `e8`).
+        // known type arguments too.
         for f in self.cx.field_types(self.cx.pred_owner(def)) {
             match &written {
                 Some(items) if matches!(self.cx.out.types.kind(f), TyKind::Projection { .. }) => {
@@ -236,11 +235,11 @@ impl Body<'_, '_> {
 
     /// Constructor signature `sig` at known type arguments `targs` and
     /// early `regions`, instantiated in one pass (the reference: no
-    /// partly instantiated `W<'b, u8>` or `fn<'b>(..)`, `loop116/e1`,
-    /// `e7`): each parameter under the regions (as its field), then under
-    /// the type arguments, a projection there a variable; the aggregate
-    /// stays local, interned with the signature as it resolves
-    /// (`loop116/e5`), so a `let` of it does not generalize (`c1`).
+    /// partly instantiated `W<'b, u8>` or `fn<'b>(..)`): each parameter
+    /// under the regions (as its field), then under the type arguments, a
+    /// projection there a variable; the aggregate stays local, interned
+    /// with the signature as it resolves, so a `let` of it does not
+    /// generalize (`c1`).
     fn written_ctor_sig(&mut self, sig: TyId, targs: &[T], regions: &[Region]) -> T {
         let TyKind::Function {
             params,

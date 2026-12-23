@@ -1,12 +1,12 @@
 //! The unnamed trait re-exports a library publishes (`pub use m::Tr as
-//! _;`, PA29): bindings without a name ([`super::BINDING_UNNAMED`]).
+//! _;`): bindings without a name ([`super::BINDING_UNNAMED`]).
 
 use crate::names::{Crate, DefKind, NONE, PUBLIC};
 
 /// The crate's public underscore imports of source traits (`pub use
 /// m::Tr as _;`, those its globs spread too) as `(scope, trait)`, in
 /// ascending order: a client's glob of such a module puts the traits in
-/// scope without a name (PA29).
+/// scope without a name.
 pub(super) fn public(k: &Crate) -> Vec<(u32, u32)> {
     let mut unnamed: Vec<(u32, u32)> = k.underscore_imports[k.imported.unnamed..]
         .iter()

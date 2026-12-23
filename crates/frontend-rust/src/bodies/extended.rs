@@ -1,5 +1,5 @@
-//! Extended storage and storage ends without statements (PA16; PA17
-//! destroys the storage).
+//! Extended storage and storage ends without statements (destroys the
+//! storage).
 //!
 //! An extending borrow's temporary, a by-reference binding's initializer
 //! temporary (rustc's `record_rvalue_scope_if_borrow_expr` and
@@ -283,9 +283,9 @@ impl Builder<'_> {
     /// The storage ends, at an exit or a failure edge, of the temporaries
     /// borrowed and the `super let` bindings declared in the scopes opened
     /// since `floors`, each with the storage depth it was borrowed or
-    /// declared at, into `out` (PA16: `break &value()` ends `value()`'s
-    /// storage; a pre-2024 labeled block's tail has no scope, so a break
-    /// to it ends none of its temporaries).
+    /// declared at, into `out` (`break &value()` ends `value()`'s storage;
+    /// a pre-2024 labeled block's tail has no scope, so a break to it ends
+    /// none of its temporaries).
     pub(super) fn exit_ends(&self, floors: Floors, out: &mut Vec<(u32, EndKind)>) {
         out.clear();
         let temps = self.temp_scopes.get(floors.temps as usize);
@@ -302,8 +302,8 @@ impl Builder<'_> {
     }
 
     /// A `let`-`else` failure: the `let`'s extended storage ends before
-    /// the else block runs (rustc drops it there, PA16), innermost first,
-    /// each owning entry destroyed before the storage beneath it ends.
+    /// the else block runs (rustc drops it there), innermost first, each
+    /// owning entry destroyed before the storage beneath it ends.
     pub(super) fn let_else_ends(&mut self, node: NodeId) {
         let Some(&LetMark {
             joined: (lo, hi), ..

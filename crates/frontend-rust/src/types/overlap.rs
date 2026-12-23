@@ -1,5 +1,5 @@
-//! Coherence of trait impls (PA19): two impls of one trait whose headers
-//! unify overlap unless a where-clause of one cannot hold under the
+//! Coherence of trait impls: two impls of one trait whose headers unify
+//! overlap unless a where-clause of one cannot hold under the
 //! unification ([`Cx::where_disjoint`], rustc's intercrate negative
 //! reasoning). Header matching that may succeed ([`may_match_impl`],
 //! [`impl_binds`], [`may_unify`]) treats unbound parameters and
@@ -56,8 +56,8 @@ impl Cx<'_> {
         for &other in others.iter().take_while(|&&o| o < at) {
             let o = self.out.traits.impls[other as usize].tref;
             let other_def = self.out.traits.impls[other as usize].self_def;
-            // The library's impls are coherent among themselves (PA26:
-            // `IntoIterator for &'a [T]` beside the blanket `impl<I:
+            // The library's impls are coherent among themselves
+            // (`IntoIterator for &'a [T]` beside the blanket `impl<I:
             // Iterator>`, which the library knows `&[T]` never meets).
             if library && self.k.defs[other_def as usize].file == NONE {
                 self.library_overlap_view(at, other);
@@ -83,7 +83,7 @@ impl Cx<'_> {
             let unified = self.unify_headers(&a, &b, &mut subst, &bindable)
                 && !self.where_disjoint(pair, &subst);
             // A sized-disjointness proof's region premises hold under the
-            // impl whose header type it reads (PA22 `tail-overlap`).
+            // impl whose header type it reads (`tail-overlap`).
             let sized = match unified {
                 true => self
                     .sized_disjoint(pair, &subst)
@@ -109,8 +109,8 @@ impl Cx<'_> {
                         let (file, node, _) = self.item_of(self_def);
                         return Err(self.error(file, node, message));
                     }
-                    // A library impl overlaps at the source one (PA26
-                    // `iteration/overlap-iterator-last`).
+                    // A library impl overlaps at the source one
+                    // (`iteration/overlap-iterator-last`).
                     let site = if self.k.defs[self_def as usize].file == NONE {
                         other_def
                     } else {
@@ -127,10 +127,9 @@ impl Cx<'_> {
 
     /// Whether two impl headers `a` and `b` may denote the same types: they
     /// unify ([`Cx::unify_templates`]), a projection in one compared once
-    /// the rest binds what it projects (PA20 `projected-arguments`:
+    /// the rest binds what it projects (`projected-arguments`:
     /// `Emit<T::Part> for Bag<T>` meets `Emit<u8> for Bag<Row>` where
-    /// `Row`'s `Part` is `u8`). One the headers leave open may be
-    /// anything.
+    /// `Row`'s `Part` is `u8`). One the headers leave open may be anything.
     pub(super) fn unify_headers(
         &mut self,
         a: &[TyId],
@@ -173,14 +172,13 @@ impl Cx<'_> {
         }
     }
 
-    /// Whether a user-trait where-clause of impl `impls[0]` or
-    /// `impls[1]` cannot hold under their headers' unification `subst`:
-    /// no impl of its trait may match it, or each that may has a
-    /// where-clause that cannot hold in turn (rustc's intercrate negative
-    /// reasoning; the crate's traits are local; PA32 core's `impl
-    /// TryFrom<NonZero<usize>> for Alignment` beside `impl<T, U: Into<T>>
-    /// TryFrom<U> for T`, probes `loop177/typing2` `ov_*`). A parameter
-    /// left unbound and a projection match anything.
+    /// Whether a user-trait where-clause of impl `impls[0]` or `impls[1]`
+    /// cannot hold under their headers' unification `subst`: no impl of
+    /// its trait may match it, or each that may has a where-clause that
+    /// cannot hold in turn (rustc's intercrate negative reasoning; the
+    /// crate's traits are local; core's `impl TryFrom<NonZero<usize>> for
+    /// Alignment` beside `impl<T, U: Into<T>> TryFrom<U> for T`, `ov_*`).
+    /// A parameter left unbound and a projection match anything.
     pub(super) fn where_disjoint(&mut self, impls: [u32; 2], subst: &FxMap<u32, TyId>) -> bool {
         impls
             .into_iter()
@@ -217,7 +215,7 @@ impl Cx<'_> {
     /// implements, so only a function pointer or callable object whose
     /// signature may meet `sig`, a reference to a callable (`&F` by `F:
     /// Fn`, `&mut F` by `F: FnMut`) and an open type may be callable
-    /// (PA24 `callable-coherence`).
+    /// (`callable-coherence`).
     fn callable_refuted(
         &mut self,
         (mut kind, mut subject): (u8, TyId),
@@ -417,9 +415,9 @@ impl Cx<'_> {
         // implement (an unresolved parameter in an input, through
         // references) or a remote trait's goal is ambiguous, never
         // refuted. A library trait's goal is knowable when the crate alone
-        // may implement it (PA26 `iteration/explicit-into-iterator`'s
-        // `Seq: Iterator`; alloc's `&str: From<&ByteString>`).
-        // A `#[fundamental]` trait's impls are its crate's to add as a
+        // may implement it (`iteration/explicit-into-iterator`'s `Seq:
+        // Iterator`; alloc's `&str: From<&ByteString>`). A
+        // `#[fundamental]` trait's impls are its crate's to add as a
         // breaking change alone.
         let library =
             self.k.defs[p.def as usize].file == NONE && !self.k.imported.fundamental(p.def);
@@ -487,8 +485,8 @@ impl Cx<'_> {
     /// Whether the `Self` of `goal` is an object that implements trait
     /// `def` without a written impl: its principal or a supertrait at
     /// arguments that may be the goal's (one lifetime is never every
-    /// lifetime `for<'a>` asks), or an auto trait it names (PA23
-    /// `members/object-coherence/`).
+    /// lifetime `for<'a>` asks), or an auto trait it names
+    /// (`members/object-coherence/`).
     fn object_supplies(
         &mut self,
         (def, asked): (u32, List),
@@ -657,10 +655,10 @@ pub(super) fn impl_binds(
         }
         match types.kind(t) {
             TyKind::Param { def, .. } | TyKind::ConstParam { def, .. } => {
-                // A parameter met twice needs the two to unify: two
-                // closed types apart, or two whose constructors part
-                // (`&[T; N]` and `&[T]`, PA32 core's `TryFrom<&'a [T]> for
-                // &'a [T; N]` beside `impl<T> From<T> for T`), never do.
+                // A parameter met twice needs the two to unify: two closed
+                // types apart, or two whose constructors part (`&[T; N]`
+                // and `&[T]`, core's `TryFrom<&'a [T]> for &'a [T; N]`
+                // beside `impl<T> From<T> for T`), never do.
                 match binds.get(&def) {
                     Some(&prev) if prev != g && !types.has_params(prev) && !types.has_params(g) => {
                         return None;

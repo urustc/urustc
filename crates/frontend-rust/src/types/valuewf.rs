@@ -1,5 +1,5 @@
-//! The semantic view's well-formedness goals (PA20): where a body proves
-//! the trait predicates of an aggregate it names, and in what order
+//! The semantic view's well-formedness goals: where a body proves the trait
+//! predicates of an aggregate it names, and in what order
 //! ([`Body::finish_wf`]). The aggregate's own type is what is proved, never
 //! again for a value that only passes through:
 //!
@@ -24,7 +24,7 @@
 //!
 //! A function's parameters and result are declarations
 //! ([`Body::param_goals`]). The rules come from reduced probes diffed
-//! against the reference compiler (`student.tests/pa20/listing-rows`).
+//! against the reference compiler.
 
 use super::TResult;
 use super::body::Body;
@@ -582,9 +582,9 @@ impl Body<'_, '_> {
 
     /// Constant `def`'s value read at path `node`, of type `t`: an early
     /// evaluation elaborates its storage ([`Cx::ready_storage`]), and the
-    /// semantic view proves it well formed at its consumer (PA20:
-    /// `<u8 as A>::C: W<u8>` proves `u8: P` at the path, or at the tuple
-    /// or `let` pattern it goes into).
+    /// semantic view proves it well formed at its consumer (`<u8 as
+    /// A>::C: W<u8>` proves `u8: P` at the path, or at the tuple or `let`
+    /// pattern it goes into).
     pub(super) fn constant_wf(&mut self, node: NodeId, def: u32, t: T) -> TResult<()> {
         let kind = self.cx.k.defs[def as usize].kind;
         // An ordinary body's read value is laid out after its writeback
@@ -808,7 +808,7 @@ impl Body<'_, '_> {
         let mark = self.goals.len();
         let mut seen: FxMap<TyId, ()> = FxMap::default();
         let mut stack = vec![(t, false)];
-        // Types nest at most PA4's nesting budget.
+        // Types nest at most the expression parser's nesting budget.
         let mut budget = 4096u32;
         while let Some((t, pointer)) = stack.pop() {
             let known = self.inf.resolved_ty(t);

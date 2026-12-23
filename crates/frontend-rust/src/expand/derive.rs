@@ -1,9 +1,9 @@
-//! Source-declared derives (PA31): `#[derive(PATH, ...)]` in a source
-//! core, where `derive` resolves to the core's `#[rustc_builtin_macro]
-//! macro derive` and each path to a declared derive macro
-//! ([`super::declared`]): `Copy` and `Clone` (PA31), and `Debug`,
-//! `PartialEq`, `Eq`, `Hash`, `Default`, `PartialOrd`, `Ord` and
-//! `ConstParamTy` (PA32, spelled as rustc's `deriving` shapes).
+//! Source-declared derives: `#[derive(PATH, ...)]` in a source core,
+//! where `derive` resolves to the core's `#[rustc_builtin_macro] macro
+//! derive` and each path to a declared derive macro
+//! ([`super::declared`]): `Copy` and `Clone`, and `Debug`, `PartialEq`,
+//! `Eq`, `Hash`, `Default`, `PartialOrd`, `Ord` and `ConstParamTy`
+//! (spelled as rustc's `deriving` shapes).
 //!
 //! The attribute is an attribute-macro candidate (a `no_core` crate has
 //! no prelude `derive`), so collection removed its item before the item
@@ -12,19 +12,17 @@
 //! collects both in the item's place. That is the reference's numbering:
 //! derived items after every written one, in worklist order; within one
 //! attribute each `Copy` impl before the `Clone` ones, whatever the list
-//! order or the macros' definition order, the other derives after them
-//! in list order, then the item (probes
-//! `student.tests/pa31/loop181` `num/`). The impls are rustc's
+//! order or the macros' definition order, the other derives after them in
+//! list order, then the item (`num/`). The impls are rustc's
 //! (`rustc_builtin_macros::deriving`): each type parameter gains the
 //! trait as a bound, and `clone` clones each field through `match self`,
 //! the shape whose procedure the reference emits (`ds/varC.rs`); a
 //! union's `clone` is rustc's `let _: AssertParamIsCopy<Self>; *self`
-//! (audit 183; the reference accepts union derives, `audit183/decl/d17`).
-//! Each derive is an invocation at its path in the list: its impls
-//! report at the path's last character, in a frame for the derive macro
-//! and those of whatever wrote the path; the item's copy keeps its own
-//! offsets. A copied `$crate` keeps the crate the item's names
-//! ([`Dollar`]).
+//! (the reference accepts union derives). Each derive is an invocation at
+//! its path in the list: its impls report at the path's last character,
+//! in a frame for the derive macro and those of whatever wrote the path;
+//! the item's copy keeps its own offsets. A copied `$crate` keeps the
+//! crate the item's names ([`Dollar`]).
 
 use std::rc::Rc;
 
@@ -50,7 +48,7 @@ const UNRESOLVED: &str = "unresolved attribute macro is not in path scope";
 /// A source core's derive list names no derive macro there.
 const NOT_A_DERIVE: &str = "unresolved derive macro";
 /// The derives of rustc's prelude a course crate's derive list may name
-/// beside a procedural entry (PA39; the type checker refuses all but four).
+/// beside a procedural entry (the type checker refuses all but four).
 pub(super) const LIBRARY_DERIVES: [&str; 9] = [
     "Clone",
     "Copy",
@@ -1104,7 +1102,7 @@ impl Session<'_> {
         let paths = self.derive_paths(w).ok_or_else(|| error(self, PATH_LIST))?;
         // Each derive with its macro and its path.
         let mut derives: Vec<(Derivable, u32, Span)> = Vec::with_capacity(paths.len());
-        // Procedural derive entries (PA39), each with its path.
+        // Procedural derive entries, each with its path.
         let mut entries: Vec<(u32, Span)> = Vec::new();
         for (absolute, segments) in paths {
             let found = self
@@ -1210,12 +1208,12 @@ impl Session<'_> {
     }
 
     /// Applies course crate derive `w`, whose list names a procedural
-    /// derive entry (PA39). A course crate has no library derive
-    /// expansion, so the item keeps the attribute for the type checker,
-    /// which refuses any name but `Copy`, `Clone`, `PartialEq` and `Eq`;
-    /// the entries run as over the std graph, so the crate expansion view
-    /// shows their output. As in rustc, every name but a library derive's
-    /// must resolve.
+    /// derive entry. A course crate has no library derive expansion, so
+    /// the item keeps the attribute for the type checker, which refuses
+    /// any name but `Copy`, `Clone`, `PartialEq` and `Eq`; the entries
+    /// run as over the std graph, so the crate expansion view shows their
+    /// output. As in rustc, every name but a library derive's must
+    /// resolve.
     pub(super) fn apply_course_derive(&mut self, w: &AttrWork) -> Result<(), ExpandError> {
         let file = w.ctx.file;
         let at = w.attr.span.lo;
@@ -1302,8 +1300,8 @@ impl Session<'_> {
             }
             [single] => {
                 let name = self.intern_span(file, *single);
-                // A `no_core` crate's source prelude names its derives
-                // (PA32), `#[macro_use]` a procedural crate's (PA39).
+                // A `no_core` crate's source prelude names its derives,
+                // `#[macro_use]` a procedural crate's.
                 self.lexical_macro(w.ctx.scope, name, &mut blocked)
                     .or_else(|| {
                         let mac = self.prelude_macro(name, w.ctx.module, (file, single.lo))?;
@@ -1319,8 +1317,8 @@ impl Session<'_> {
         found
     }
 
-    /// Whether candidate `w` is a course crate's derive (PA39), which
-    /// only a list naming a procedural derive entry makes a candidate.
+    /// Whether candidate `w` is a course crate's derive, which only a
+    /// list naming a procedural derive entry makes a candidate.
     pub(super) fn is_course_derive(&mut self, w: &AttrWork) -> bool {
         let AttrKind::Normal(item) = w.attr.kind else {
             return false;
@@ -1345,8 +1343,8 @@ impl Session<'_> {
 
     /// Puts the helper attributes of derive entries `entries`, `default`
     /// with a library `Default` derive, and those already in scope at
-    /// derive `w`, in scope over the item's copy at `copy` (PA39: inert
-    /// inside the item, unresolved elsewhere).
+    /// derive `w`, in scope over the item's copy at `copy` (inert inside
+    /// the item, unresolved elsewhere).
     fn scope_helpers(
         &mut self,
         w: &AttrWork,
@@ -1529,9 +1527,9 @@ impl Session<'_> {
     }
 }
 
-/// Derive helper attributes in scope (PA39): `names` are inert inside the
-/// text `lo..hi` of a unit, the item copy of a derive registering them or
-/// the output of an attribute macro applied inside one (rustc's
+/// Derive helper attributes in scope: `names` are inert inside the text
+/// `lo..hi` of a unit, the item copy of a derive registering them or the
+/// output of an attribute macro applied inside one (rustc's
 /// `Scope::DeriveHelpers` through attribute expansions).
 #[derive(Clone, Debug)]
 pub(crate) struct HelperScope {
@@ -1570,10 +1568,10 @@ impl super::State {
     }
 }
 
-/// The item an attributed list entry wraps.
-/// The text the item copy of attribute `w` leaves out: the attribute,
-/// or only its entry and a comma when the `cfg_attr` that selects it
-/// selects others (PA39: rustc keeps those on the item).
+/// The item an attributed list entry wraps. The text the item copy of
+/// attribute `w` leaves out: the attribute, or only its entry and a
+/// comma when the `cfg_attr` that selects it selects others (rustc
+/// keeps those on the item).
 fn derive_cut(ast: &Ast, w: &AttrWork) -> Span {
     let whole = w.attr.span;
     let AttrKind::Normal(item) = w.attr.kind else {

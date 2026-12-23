@@ -1,7 +1,7 @@
-//! Unwind edges (PA40): in a body built for LowIR, a call that may unwind
-//! ends its block with an edge to its cleanup ([`Term::Unwind`]), and in
-//! an unwinding session the destruction at a scope's exit is followed by
-//! a cleanup point ([`Term::Cleanup`]), as the reference's body IR has
+//! Unwind edges: in a body built for LowIR, a call that may unwind ends
+//! its block with an edge to its cleanup ([`Term::Unwind`]), and in an
+//! unwinding session the destruction at a scope's exit is followed by a
+//! cleanup point ([`Term::Cleanup`]), as the reference's body IR has
 //! them.
 //!
 //! Each edge's cleanup chain destroys, innermost first, what leaving

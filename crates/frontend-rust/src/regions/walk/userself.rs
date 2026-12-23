@@ -1,5 +1,5 @@
 //! The user `Self` type and written trait arguments of value paths
-//! (PA19, rustc's `UserSelfTy` and user type annotations).
+//! (rustc's `UserSelfTy` and user type annotations).
 //!
 //! A value path to an item states parts of its arguments that inference
 //! must keep exactly: a qualified path's written type (`<&'a u8 as
@@ -165,7 +165,7 @@ impl Walk<'_, '_> {
     }
 
     /// Whether path segment `segment` is a type alias with written
-    /// arguments, whose type PA9 records there.
+    /// arguments, whose type type checking records there.
     pub(super) fn is_aliased(&self, segment: NodeId) -> bool {
         matches!(self.ast.node(segment).kind, Kind::Applied { .. })
             && super::super::node_type(self.rx.typed, self.file, segment).is_some()

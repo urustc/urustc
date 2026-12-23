@@ -1,4 +1,4 @@
-//! Lint expectations (PA32): each lint of an `#[expect(..)]` list is an
+//! Lint expectations: each lint of an `#[expect(..)]` list is an
 //! expectation, which a lint it suppresses fulfills. The reference
 //! registers them before the declaration checks, rejecting a lint or group
 //! it has no producer for (a tool's too) at the attribute's `#`, body
@@ -9,12 +9,12 @@
 //! `--cap-lints=allow` neither applies. An expectation of a lint the
 //! reference produces and this compiler does not is never reported:
 //! whether it held is unknown. `ffi_unwind_calls` fires under
-//! `--panic=unwind` only (PA40, [`crate::types::foreign::BodyLint`]). The
+//! `--panic=unwind` only ([`crate::types::foreign::BodyLint`]). The
 //! provenance casts and pointer transmutes fulfill theirs
 //! ([`super::provenance`]).
 //!
-//! On rustc's command line (PA46) none is rejected: one without a
-//! producer here is of the kind whose outcome is unknown.
+//! On rustc's command line none is rejected: one without a producer
+//! here is of the kind whose outcome is unknown.
 
 use std::cell::Cell;
 
@@ -29,9 +29,9 @@ use crate::names::{FxMap, NONE, node_key};
 use crate::syntax::{Kind, NodeId};
 use crate::tree::{Delim, Forest, NodeKind};
 
-/// The lints and groups the reference may find, so an expectation of
-/// one may hold (sorted): its verdict on each lint and group rustc 1.98
-/// lists (`rustc -W help`; probes `student.tests/pa32/loop177/batch191`).
+/// The lints and groups the reference may find, so an expectation of one
+/// may hold (sorted): its verdict on each lint and group rustc 1.98 lists
+/// (`rustc -W help`).
 pub(super) const EXPECTABLE: [&str; 41] = [
     "ambiguous_derive_helpers",
     "anonymous_parameters",

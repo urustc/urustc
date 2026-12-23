@@ -1,4 +1,4 @@
-//! Caller locations (PA31): a procedure that tracks its caller
+//! Caller locations: a procedure that tracks its caller
 //! (`#[track_caller]`, [`crate::types::Typed::tracked`]) takes a hidden
 //! last `ptr` parameter, the `&Location` of its caller. A call of one
 //! passes the caller's own parameter when the caller tracks too, else
@@ -58,12 +58,11 @@ const REIFY_IMPORTED: &str = "caller location requires its original source decla
 /// A reification of the crate's own tracked function.
 const REIFY_SOURCE: &str = "source tracked function reification requires its caller-location ABI";
 
-/// The source core's check of checked body `at` of `b` (PA31): a
-/// reification of one of the crate's tracked functions (a coercion or
-/// a cast of its item to a function pointer) is rejected, as the
-/// reference's, after the body's loan check and before the next body's:
-/// at the body's root, or at the input for a body over type or const
-/// parameters (probes `student.tests/pa31/loop182/probes/o*.rs`). A
+/// The source core's check of checked body `at` of `b`: a reification
+/// of one of the crate's tracked functions (a coercion or a cast of its
+/// item to a function pointer) is rejected, as the reference's, after
+/// the body's loan check and before the next body's: at the body's
+/// root, or at the input for a body over type or const parameters. A
 /// client's reification of an imported one is its lowering's
 /// ([`Lower::reify_tracked`]). A whole graph (a source core with
 /// guests) reifies through a shim instead ([`Lower::reified_shim`]).
@@ -144,8 +143,7 @@ impl Lower<'_> {
 
     /// Rejects a reification of procedure `sym` in `frame`'s body when
     /// it tracks its caller: a function pointer passes no location. As
-    /// the reference's, the error is the reifying body's (probes
-    /// `student.tests/pa31/loop182/probes/k*.rs`, `dc.rs`).
+    /// the reference's, the error is the reifying body's.
     pub(super) fn reify_tracked(&self, frame: Frame, sym: u32) -> LResult<()> {
         if !self.tracks(sym) {
             return Ok(());
@@ -158,13 +156,12 @@ impl Lower<'_> {
     }
 
     /// The procedure a whole graph's function pointer to tracked
-    /// procedure `target` (function item type `item`) names (PA35, std's
+    /// procedure `target` (function item type `item`) names (std's
     /// `EMPTY_PANIC = begin_panic::<&str> as fn(..)`): its reification
     /// shim `rg.reified.N` (numbered in demand order, one per target),
     /// which passes the location of the target's definition, as rustc's
-    /// `ReifyShim` and the reference's (probes
-    /// `student.tests/pa35/probes/tracked-reify/*`). `None` outside a
-    /// whole graph or for an untracked target.
+    /// `ReifyShim` and the reference's. `None` outside a whole graph or
+    /// for an untracked target.
     pub(super) fn reified_shim(&mut self, target: u32, item: ty::TyId) -> Option<u32> {
         if !self.k.hosted || !self.tracks(target) {
             return None;
@@ -184,8 +181,8 @@ impl Lower<'_> {
             .push((crate::lowir::REIFIED, number));
         // Every virtual shim has its signature and depth entries: later
         // object and callable shims are numbered by these (std's
-        // `catch_unwind` after `fn() = tracked`, PA35 audit probe
-        // `tracked-reify/s2c.rs`).
+        // `catch_unwind` after `fn() = tracked`, an upstream graph
+        // audit probe `tracked-reify/s2c.rs`).
         self.objects.signatures.push((sig, NONE));
         self.objects.depths.push(NONE);
         self.objects.reified.insert(target, sym);

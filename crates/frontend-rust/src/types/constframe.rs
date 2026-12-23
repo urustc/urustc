@@ -1,5 +1,5 @@
-//! The typer's constant machine (PA25): `const fn` calls, statement
-//! blocks, locals, assignments and loops on the constant evaluator
+//! The typer's constant machine: `const fn` calls, statement blocks,
+//! locals, assignments and loops on the constant evaluator
 //! ([`super::discr`]), for the values typing needs before lowering (repeat
 //! counts, array lengths, const arguments) and the constants view.
 //!
@@ -20,14 +20,12 @@
 //!   count's statement block).
 //! - A fault (overflow, a zero divisor, a shift or index out of range, a
 //!   limit) is reported at the root of the innermost body executing it:
-//!   the callee's body block, or a statement block outside any call
-//!   (reference probes `l149/machine`).
+//!   the callee's body block, or a statement block outside any call.
 //! - At most [`MAX_FRAMES`] activations (the evaluation's own included)
 //!   and [`MAX_STEPS`] steps: each evaluated expression, statement and
 //!   loop iteration is one, and copying or materializing `n` cells of
 //!   storage costs `n / 2` more (the reference's charge: a copy of a
-//!   1,000-element array costs 500 steps whatever its element type,
-//!   loop 150 probes `l150/store`).
+//!   1,000-element array costs 500 steps whatever its element type).
 //! - A local holds its value; its products are copied into storage of
 //!   its own when bound, so a field or element store writes that storage
 //!   in place (borrow checking keeps shared references from observing
@@ -65,10 +63,10 @@ pub(super) const STEPS: &str = "constant execution step limit exceeded";
 pub(super) const STORAGE: &str = "constant execution storage limit exceeded";
 /// An evaluation needs the body the main loop is typing: reported at the
 /// outermost argument that body evaluates ([`super::Cx::anon_value`];
-/// reference probes `l150/early` c1, c5, d6).
+/// c1, c5, d6).
 pub(super) const ARG_CYCLE: &str = "cycle in const argument declaration dependencies";
 /// An evaluation needs a body an early evaluation is typing: reported at
-/// the crate root's start (probes `l150/early` c2, d1-d5, d8).
+/// the crate root's start (c2, d1-d5, d8).
 pub(super) const BODY_CYCLE: &str = "cycle in const function body declaration dependencies";
 /// A read of a `static mut` (a projection of one too) on the machine,
 /// at its body's root; the evaluator reports the static's initializer.
@@ -554,7 +552,7 @@ impl Eval<'_, '_> {
         self.call_item(file, node, self.node_ty(file, callee), None, args, depth)
     }
 
-    /// A method call of a typed `const fn` (PA32 `u8::BITS.ilog2()` in a
+    /// A method call of a typed `const fn` (`u8::BITS.ilog2()` in a
     /// constant a signature reads): its receiver adjusted as typed (by
     /// value, or a shared or mutable autoref after dereferences), then
     /// its arguments.
@@ -652,7 +650,7 @@ impl Eval<'_, '_> {
             };
             return self.slice_len(file, node, operand);
         }
-        // An imported `const fn` runs its template (PA29).
+        // An imported `const fn` runs its template.
         let callee = match self.has_template(def) {
             true => None,
             false => match self.const_body(file, node, def) {
@@ -738,7 +736,7 @@ impl Eval<'_, '_> {
         }
         // Its body's direct variant casts are its dependencies, even in
         // an untaken branch (rustc builds their discriminants into its
-        // MIR; PA25 `enum-dependency-readiness/skipped-cycle`).
+        // MIR; `enum-dependency-readiness/skipped-cycle`).
         let mut memo = cx.anon.cast_deps.borrow_mut();
         let casts = memo
             .entry(def)
@@ -851,8 +849,8 @@ impl Eval<'_, '_> {
 
     /// `result` of inline constant `node` on the machine: a fault raised
     /// in it (not in an inner body) is placed at the inline constant, a
-    /// body of its own (the reference's: PA28 loop 219 `l219/tiers` and
-    /// a static's `static mut` read inside one, `l219/static` k7, k13).
+    /// body of its own (the reference's: raw memory lowering and a
+    /// static's `static mut` read inside one k7, k13).
     pub(super) fn place_inline(
         &self,
         file: u32,
@@ -1597,15 +1595,14 @@ impl super::Cx<'_> {
     /// Whether evaluating expression `root` needs the machine: it holds,
     /// taken or not, a call other than a constructor's, a statement, a
     /// loop, a transfer, an assignment, a `match`, an `if let` or an inline
-    /// constant (nested items and closures are bodies of their own, and
-    /// an inline constant's contents its own). The reference then runs
-    /// the whole expression on its machine: a fault outside any call is at
-    /// the root, a `static mut` read is the machine's (probes `l149/ms`:
-    /// `f() + 3/Z` faults at the initializer, `3/Z` alone at the division;
-    /// PA32 `loop177/layout` `w_*`: `match 3/Z { _ => 5 }` at the
-    /// initializer; PA28 loop 219 `l219/tiers`: `[3/Z, const { 1 }][0]`
-    /// at the initializer, and a static's `[unsafe { S }, const { 3 }]`
-    /// reads the `static mut` on the machine).
+    /// constant (nested items and closures are bodies of their own, and an
+    /// inline constant's contents its own). The reference then runs the
+    /// whole expression on its machine: a fault outside any call is at the
+    /// root, a `static mut` read is the machine's (`f() + 3/Z` faults at
+    /// the initializer, `3/Z` alone at the division `w_*`: `match 3/Z { _
+    /// => 5 }` at the initializer; raw memory lowering: `[3/Z, const { 1
+    /// }][0]` at the initializer, and a static's `[unsafe { S }, const { 3
+    /// }]` reads the `static mut` on the machine).
     pub(super) fn needs_machine(&self, file: u32, root: NodeId) -> bool {
         let ast = &self.k.files[file as usize].ast;
         let mut stack = vec![root];

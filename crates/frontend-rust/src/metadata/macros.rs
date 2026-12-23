@@ -1,4 +1,4 @@
-//! Exported macros and deprecations in crate metadata (PA31, version 17).
+//! Exported macros and deprecations in crate metadata (version 17).
 //!
 //! ```text
 //! edition       YEAR                                                  its tokens' (version 41)
@@ -107,8 +107,8 @@ pub fn spell(forest: &Forest, src: &str) -> Result<String, &'static str> {
     spelled(forest, src, false)
 }
 
-/// A `macro` item's rules as a `macro_rules!` body (PA31 `decl_macro`):
-/// its separating commas as semicolons, in the source's text when it is
+/// A `macro` item's rules as a `macro_rules!` body (`decl_macro`): its
+/// separating commas as semicolons, in the source's text when it is
 /// `written` there.
 pub fn spell_rules(body: &Forest, src: &str, written: bool) -> Result<String, &'static str> {
     if !written || body.len() == 0 {

@@ -1,14 +1,14 @@
-//! Configuration of a parsed crate (PA5).
+//! Configuration of a parsed crate.
 //!
 //! Owners are visited in preorder from the root. Each evaluates its
-//! attribute captures in order with PA3's configurer; the first false cfg
-//! fact disables the owner, ends evaluation of its remaining attributes
-//! and skips every owner inside it. A disabled owner's subtree is the
-//! contiguous node range `start..=node` (postorder construction), so the
-//! active map is the complement of a sorted list of disjoint intervals
-//! and configuration never walks enabled syntax. Afterwards, only the
-//! deferred literals outside disabled subtrees are decoded through PA2,
-//! in ascending node order.
+//! attribute captures in order with the token trees's configurer; the
+//! first false cfg fact disables the owner, ends evaluation of its
+//! remaining attributes and skips every owner inside it. A disabled
+//! owner's subtree is the contiguous node range `start..=node` (postorder
+//! construction), so the active map is the complement of a sorted list of
+//! disjoint intervals and configuration never walks enabled syntax.
+//! Afterwards, only the deferred literals outside disabled subtrees are
+//! decoded through literal decoding, in ascending node order.
 
 use std::ops::Range;
 
@@ -58,14 +58,13 @@ pub struct Configured {
     /// Those nodes as a bit set.
     disabled_bits: Vec<u64>,
     /// The nodes before this ID have had their deferred literals decoded
-    /// or kept disabled (PA8 configures appended syntax incrementally).
+    /// or kept disabled (configures appended syntax incrementally).
     literals_from: u32,
     /// Subtrees removed after configuration, not yet in `disabled`.
     removed: Vec<Range<u32>>,
     /// `(owner node, attribute offset)` of each kept `#[link(.., cfg(..))]`
-    /// of an enabled owner, in configuration order (PA34): the
-    /// `link_cfg` gate covers every attribute owner, as rustc's
-    /// attribute parser does.
+    /// of an enabled owner, in configuration order: the `link_cfg` gate
+    /// covers every attribute owner, as rustc's attribute parser does.
     pub link_cfgs: Vec<(u32, u32)>,
 }
 
@@ -83,15 +82,15 @@ impl Configured {
     }
 
     /// Queues the subtree `range` for removal after configuration: an
-    /// item an attribute macro removes (PA10's `#[test]`). Its collection
-    /// never revisits it; [`Configured::settle_removed`] disables it.
+    /// item an attribute macro removes (attribute checking's `#[test]`).
+    /// Its collection never revisits it; [`Configured::settle_removed`]
+    /// disables it.
     pub fn remove_later(&mut self, range: Range<u32>) {
         self.removed.push(range);
     }
 
     /// Keeps the last node `slot` of a queued removal: an attribute
-    /// macro's output takes the removed entry's place (PA31 source
-    /// derives).
+    /// macro's output takes the removed entry's place (source derives).
     pub fn keep_slot(&mut self, slot: u32) {
         for range in &mut self.removed {
             if range.end == slot + 1 {
@@ -167,7 +166,7 @@ pub fn configure(ast: &mut Ast, src: &str, config: &Config) -> Result<Configured
 }
 
 /// Evaluates the owners from `owners_from` on, which generated syntax
-/// appended after `configured` was computed (PA8), and decodes the newly
+/// appended after `configured` was computed, and decodes the newly
 /// active literals.
 pub fn configure_more(
     ast: &mut Ast,
@@ -260,7 +259,7 @@ fn configure_owners(
         None => Configurer::new(view.attr_forest(), src, config),
     };
     let mut scratch: Vec<AttrEffect> = Vec::new();
-    // The kept `#[link(..)]` attributes of the current owner (PA34).
+    // The kept `#[link(..)]` attributes of the current owner.
     let mut links: Vec<crate::attr::Attr> = Vec::new();
     let mut skip_through: Option<u32> = None;
     let from = configured.literals_from;
@@ -370,7 +369,7 @@ pub(crate) fn unfit_items<'a>(
 }
 
 /// Rejects the first active `...` range pattern from node `from` on in
-/// edition 2021 and later, as configuration reaches it (PA41: before any
+/// edition 2021 and later, as configuration reaches it (before any
 /// expansion error, never in disabled syntax); earlier editions lint them
 /// as typing reaches them.
 fn obsolete_ranges(

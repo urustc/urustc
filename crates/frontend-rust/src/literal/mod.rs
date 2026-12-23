@@ -1,9 +1,9 @@
-//! Typed literal values (PA2).
+//! Typed literal values.
 //!
-//! [`decode`] interprets one PA1 token as a literal expression: numeric,
-//! character, byte, string, byte-string, C-string and boolean literals.
-//! It is called only when a literal is interpreted, never over all macro
-//! input, because arbitrary suffixes are legal in token trees.
+//! [`decode`] interprets one the lexer token as a literal expression:
+//! numeric, character, byte, string, byte-string, C-string and boolean
+//! literals. It is called only when a literal is interpreted, never over
+//! all macro input, because arbitrary suffixes are legal in token trees.
 //!
 //! Decoded text borrows the source whenever escapes do not change its bytes.
 //! Otherwise it is written into a caller-owned scratch buffer that is reused
@@ -418,7 +418,7 @@ fn closing_quote(spelling: &str, quote: u8) -> usize {
         bytes
             .iter()
             .rposition(|&b| b == quote)
-            .expect("PA1 quoted literals end with a quote and an optional suffix")
+            .expect("quoted literals end with a quote and an optional suffix")
     }
 }
 

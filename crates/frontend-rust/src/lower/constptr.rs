@@ -1,6 +1,6 @@
-//! The constant machine's `ptr` transfers (PA28): `read` and `write`,
-//! their unaligned forms, `copy`, `copy_nonoverlapping` and
-//! `write_bytes`, over symbolic storage ([`super::machine`]).
+//! The constant machine's `ptr` transfers: `read` and `write`, their
+//! unaligned forms, `copy`, `copy_nonoverlapping` and `write_bytes`,
+//! over symbolic storage ([`super::machine`]).
 //!
 //! A pointer operand is a relocation: its storage object (a local's
 //! snapshot or home, a promoted object, a static, a text) and the byte
@@ -175,7 +175,7 @@ impl Lower<'_> {
     }
 
     /// Faults with `message` unless pointer value `ptr` is aligned to
-    /// `need` (PA42: a masked SIMD access's base, [`super::constsimd`]).
+    /// `need` (a masked SIMD access's base, [`super::constsimd`]).
     pub(super) fn check_pointer_align(
         &self,
         ptr: &[Write],
@@ -186,7 +186,7 @@ impl Lower<'_> {
     }
 
     /// The `size` bytes `offset` bytes past pointer value `ptr`, read as
-    /// `read_unaligned` does (PA42: a masked SIMD lane's).
+    /// `read_unaligned` does (a masked SIMD lane's).
     pub(super) fn ev_read_lane(
         &mut self,
         e: &Eval,
@@ -202,8 +202,7 @@ impl Lower<'_> {
     }
 
     /// Writes `stored` over the `size` bytes `offset` bytes past pointer
-    /// value `ptr`, as `write_unaligned` does (PA42: a masked SIMD
-    /// lane's).
+    /// value `ptr`, as `write_unaligned` does (a masked SIMD lane's).
     pub(super) fn ev_write_lane(
         &mut self,
         ptr: &[Write],

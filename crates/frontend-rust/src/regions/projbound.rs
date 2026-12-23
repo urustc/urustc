@@ -1,5 +1,5 @@
-//! What a projection outlives (PA20, PA21): a region one of its bounds
-//! does, or one all its components do.
+//! What a projection outlives: a region one of its bounds does, or one
+//! all its components do.
 //!
 //! Its bounds are its declaration's and the environment's: explicit
 //! clauses, and what the inputs imply (`x: &'a T::Out` gives `T::Out:
@@ -188,18 +188,18 @@ impl Rx<'_> {
         own
     }
 
-    /// The outlives bounds of projection `ty` (PA20; rustc's
-    /// `declared_bounds_from_definition` and environment bounds), pushed
-    /// to `item` and `env`. Declared (item) bounds: its declaration's
-    /// (`type Out: 'a`) and the outlives bounds of the traits its
-    /// declaration names and their supertraits (`type Out: Need` with
-    /// `trait Need: 'static`). Environment bounds: the body's assumptions
-    /// on the same projection (trait and type arguments equal), what its
-    /// inputs imply of it ([`Rx::implied`]), and its trait's where-clauses on it (`where Self::Out: 'a`, `where
-    /// Self::Out: Need`), implied by the trait. All under its trait's
-    /// region arguments.
+    /// The outlives bounds of projection `ty` (rustc's
+    /// `declared_bounds_from_definition` and environment bounds), pushed to
+    /// `item` and `env`. Declared (item) bounds: its declaration's (`type
+    /// Out: 'a`) and the outlives bounds of the traits its declaration names
+    /// and their supertraits (`type Out: Need` with `trait Need: 'static`).
+    /// Environment bounds: the body's assumptions on the same projection
+    /// (trait and type arguments equal), what its inputs imply of it
+    /// ([`Rx::implied`]), and its trait's where-clauses on it (`where
+    /// Self::Out: 'a`, `where Self::Out: Need`), implied by the trait. All
+    /// under its trait's region arguments.
     fn projection_bounds(&self, ty: RTy, item: &mut Vec<Rg>, env: &mut Vec<Rg>) {
-        // An opaque type's are its declaration's (PA21).
+        // An opaque type's are its declaration's.
         if let TyKind::Opaque { id, args, .. } = self.rt.kind(ty) {
             let captures = self.rt.list(args);
             for &b in self

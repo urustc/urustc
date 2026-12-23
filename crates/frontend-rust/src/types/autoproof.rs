@@ -1,10 +1,9 @@
-//! Structural proofs of auto trait goals (PA20, PA23): a type that no
-//! impl of an auto trait names meets the trait through its component
-//! types (rustc's structural candidate), the library's pointer rules
-//! deciding pointers and references ([`super::autotraits`]). Auto traits
-//! are coinductive: a committed auto condition that repeats a committed
-//! ancestor holds, and a chain that never repeats overflows at rustc's
-//! recursion limit.
+//! Structural proofs of auto trait goals: a type that no impl of an auto
+//! trait names meets the trait through its component types (rustc's
+//! structural candidate), the library's pointer rules deciding pointers
+//! and references ([`super::autotraits`]). Auto traits are coinductive:
+//! a committed auto condition that repeats a committed ancestor holds,
+//! and a chain that never repeats overflows at rustc's recursion limit.
 
 use super::TResult;
 use super::body::Body;
@@ -38,15 +37,15 @@ impl Body<'_, '_> {
     /// committed auto trait ancestors (`Some(true)`: a coinductive cycle
     /// holds) or descends past rustc's recursion limit (`Some(false)`: a
     /// chain whose conditions never repeat, as fresh impl lifetimes make
-    /// `impl<'a> Unpin for W<'a> where W<'a>: Unpin` overflow).
-    /// A committed auto trait condition equal to a committed ancestor
+    /// `impl<'a> Unpin for W<'a> where W<'a>: Unpin` overflow). A
+    /// committed auto trait condition equal to a committed ancestor
     /// closes a coinductive cycle: it holds (rustc's fulfillment cycle;
     /// `impl Unpin for W where W: Unpin`). Its `key` is its complete
     /// arguments; an `opened` one (a quantified condition's local `Self`,
     /// whose types its proof interns) meets its ancestors structurally,
-    /// interning nothing (PA26 audit: `impl<T> Unpin for W<T> where
-    /// for<'a> W<T>: Unpin` re-selected its condition without end in the
-    /// semantic typing).
+    /// interning nothing (`impl<T> Unpin for W<T> where for<'a> W<T>:
+    /// Unpin` re-selected its condition without end in the semantic
+    /// typing).
     pub(super) fn committed_auto_cycle(
         &mut self,
         trait_def: u32,
@@ -430,7 +429,7 @@ impl Body<'_, '_> {
                     | View::FnItem(..)
                     | View::Rigid
                     | View::Len(_) => {}
-                    // A closure's environment fields are its components (PA24).
+                    // A closure's environment fields are its components.
                     View::Closure(id) => {
                         if !self.cx.out.types.closures[id as usize].copy_fields {
                             // Not stated yet: holds for now (a wait).
@@ -571,7 +570,7 @@ impl Body<'_, '_> {
                     }
                 }
                 TyKind::Param { .. } | TyKind::Projection { .. } => return Ok(Outcome::Failed),
-                // An opaque type meets it as its hidden type does (PA23).
+                // An opaque type meets it as its hidden type does.
                 TyKind::Opaque { id, args, targs } => {
                     match self.cx.leaked_hidden(trait_def, id, (args, targs)) {
                         super::autotraits::Leaked::Hidden(hidden) => kids.push(T::canon(hidden)),

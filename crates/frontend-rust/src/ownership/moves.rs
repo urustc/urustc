@@ -1,16 +1,15 @@
-//! Move paths of the initialization check (PA13): the places a body moves
-//! out of (by-value reads of non-`Copy` values). Moving a whole local
-//! uninitializes it, so the local's own initialization bit records it;
-//! any other moved place is a path, one bit of a possibly-moved set that a
+//! Move paths of the initialization check: the places a body moves out of
+//! (by-value reads of non-`Copy` values). Moving a whole local
+//! uninitializes it, so the local's own initialization bit records it; any
+//! other moved place is a path, one bit of a possibly-moved set that a
 //! join unites. A store re-initializes the paths within its place, and a
-//! temporary's definition its paths; a local's `live` or `dead` clears
-//! its paths. A read of a place
-//! overlapping a possibly moved path (one selects the other, or they share
-//! an element) may read a moved value.
+//! temporary's definition its paths; a local's `live` or `dead` clears its
+//! paths. A read of a place overlapping a possibly moved path (one selects
+//! the other, or they share an element) may read a moved value.
 //!
-//! A place through a guard view (PA13) is the place the view addresses,
-//! so a move through a view moves the viewed place and the arm's commit at
-//! guard completion reads it moved.
+//! A place through a guard view is the place the view addresses, so a move
+//! through a view moves the viewed place and the arm's commit at guard
+//! completion reads it moved.
 //!
 //! Paths are collected per body before the analysis, so a body without
 //! partial moves pays nothing beyond one statement scan, and they are
@@ -151,7 +150,7 @@ impl Moves {
                 continue;
             }
             // A union's move stays a path too: a store to one of its
-            // fields after the move initializes it again (PA27).
+            // fields after the move initializes it again.
             if !buf.temp
                 && buf.sels.is_empty()
                 && self.empty_reads.binary_search(&buf.root).is_err()

@@ -1,4 +1,4 @@
-//! The `hidden_glob_reexports` lint (PA41), warn by default, after
+//! The `hidden_glob_reexports` lint, warn by default, after
 //! rustc_resolve's `check_hidden_glob_reexports`.
 //!
 //! A module's item or single import that is not `pub` shadows the binding
@@ -13,14 +13,14 @@
 //! The reference reports each shadowed name once, for the first exported
 //! glob that gives it: first the shadowing single imports in import
 //! order, then the shadowing items by glob import and the source's
-//! binding order (probes, `student.tests/pa41/globs`: a name two globs
-//! give is reported for the second when only it is exported; `mod y {}
-//! fn x() {}` under a glob of `{ fn x, mod y }` reports `x` first; `use
-//! private::b; mod a {}` reports `b` first). A finding is
-//! at the shadowing item's start or the import leaf, with its levels (an
-//! import's lint chain); resolution lints come before the declaration
-//! checks ([`crate::cli`]). A crate without a shadowed public glob
-//! binding costs one pass over its public glob imports' sources.
+//! binding order (probes: a name two globs give is reported for the
+//! second when only it is exported; `mod y {} fn x() {}` under a glob of
+//! `{ fn x, mod y }` reports `x` first; `use private::b; mod a {}`
+//! reports `b` first). A finding is at the shadowing item's start or the
+//! import leaf, with its levels (an import's lint chain); resolution
+//! lints come before the declaration checks ([`crate::cli`]). A crate
+//! without a shadowed public glob binding costs one pass over its public
+//! glob imports' sources.
 
 use super::{LResult, Lint, LintError, Linter};
 use crate::names::imports::{ImportKind, State};

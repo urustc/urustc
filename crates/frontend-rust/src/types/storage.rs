@@ -1,8 +1,8 @@
-//! The semantic view's storage walks (PA20 `field-normalization`): the
+//! The semantic view's storage walks (`field-normalization`): the
 //! normalized storage of a body's locals and temporaries after its
 //! writeback, a value's layout, and the per-aggregate memo of whether an
 //! aggregate's storage names a projection. Moved from [`super::semantic`]
-//! (loop 116) with the temporaries' walk.
+//! with the temporaries' walk.
 
 use super::Cx;
 use super::body::Body;
@@ -62,8 +62,8 @@ impl Body<'_, '_> {
     pub(super) fn locals_storage(&mut self) {
         // A type met again adds nothing [`Body::storage_fields`] keeps (N
         // `let a = t;` of one wide tuple walked it N times); a parameter
-        // walked as declared is not walked again as a binding
-        // (`loop118/a1`: `w: W<'a, 'b>` proves its field once).
+        // walked as declared is not walked again as a binding (`w: W<'a,
+        // 'b>` proves its field once).
         let mut walked: FxMap<TyId, ()> = FxMap::default();
         if let Some((result, params)) = self.sem.output.take() {
             self.output_storage(result, &params, &mut walked);
@@ -104,13 +104,13 @@ impl Body<'_, '_> {
     }
 
     /// The semantic view's normalized storage of the body's locals of
-    /// types `tys` (PA20, after their types): each aggregate instance
-    /// with projection fields has those field types instantiated and
+    /// types `tys` (after their types): each aggregate instance with
+    /// projection fields has those field types instantiated and
     /// normalized at the body (layout's storage), and each aggregate
     /// instance a normalized field holds by value then has all its field
-    /// types instantiated and normalized in turn (`field-normalization/
-    /// array-field`, `drop-zero-array`'s `&'1 mut u8`).
-    /// A value's layout ([`Storage::Value`]) instantiates only the
+    /// types instantiated and normalized in turn
+    /// (`field-normalization/array-field`, `drop-zero-array`'s `&'1 mut
+    /// u8`). A value's layout ([`Storage::Value`]) instantiates only the
     /// aggregates with type arguments, held ones too.
     pub(super) fn storage_fields(&mut self, tys: &[TyId], mode: Storage) {
         let mut seen: FxMap<TyId, ()> = FxMap::default();
@@ -122,7 +122,7 @@ impl Body<'_, '_> {
             // A growing instantiation (`type Out = Option<Z<(T, T)>>` for
             // `Z<T: A> { v: T::Out }`) never ends: the walk stops at the
             // crate's instance limit, which the instance pass then reports
-            // (`audit/review117/grow_*`; rustc E0320).
+            // (rustc E0320).
             if seen.len() > super::instances::MAX_RECORDS {
                 break;
             }

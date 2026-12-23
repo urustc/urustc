@@ -1,11 +1,10 @@
-//! rustc's own `Clone::clone` of a closure, tuple or function (PA32,
-//! PA35), which no impl defines: the call site copies the argument's
-//! referent, then clones each leaf that is not `Copy` into the copy, in
-//! field order.
+//! rustc's own `Clone::clone` of a closure, tuple or function, which no
+//! impl defines: the call site copies the argument's referent, then
+//! clones each leaf that is not `Copy` into the copy, in field order.
 //!
-//! Under `--panic=unwind` (PA40) each leaf's `clone` runs in a handler
-//! region whose pad destroys the leaves cloned before it, latest first,
-//! then continues through the call's own cleanup, as rustc's clone shim
+//! Under `--panic=unwind` each leaf's `clone` runs in a handler region
+//! whose pad destroys the leaves cloned before it, latest first, then
+//! continues through the call's own cleanup, as rustc's clone shim
 //! does.
 
 use super::aggr::Repr;

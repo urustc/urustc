@@ -1,14 +1,13 @@
 //! The register convention of small aggregates in a whole graph.
 //!
-//! In a build of a source core and its guests as one unit (PA33), an
-//! object of at most 16 bytes crosses a Rust call as one scalar and not
-//! by its address: a parameter loaded by the caller and stored to the callee's
-//! own slot, a result returned in registers. Its bytes are the scalar's,
-//! so padding and uninitialized bytes travel as they are; inside a body
-//! the value is held in its slot as before, and only the boundary
-//! ([`Repr::abi`]) differs. Every Rust caller and callee is lowered in
-//! that one unit, so they agree across crates, through function pointers
-//! and through vtables.
+//! In a build of a source core and its guests as one unit, an object of at
+//! most 16 bytes crosses a Rust call as one scalar and not by its address: a
+//! parameter loaded by the caller and stored to the callee's own slot, a
+//! result returned in registers. Its bytes are the scalar's, so padding and
+//! uninitialized bytes travel as they are; inside a body the value is held in
+//! its slot as before, and only the boundary ([`Repr::abi`]) differs. Every
+//! Rust caller and callee is lowered in that one unit, so they agree across
+//! crates, through function pointers and through vtables.
 //!
 //! The scalar is the object's only leaf's where one fills it (a newtype
 //! of an index is that index, `Unique<T>` a pointer, a wrapper of a
@@ -23,9 +22,9 @@
 //!
 //! Any other unit passes every object by its address, the convention the
 //! assignments teach: a program of the course's own prelude, and a crate
-//! compiled apart from its source core (PA29, PA31), whose objects link
-//! with units that were lowered without this one. The C convention's
-//! classes are the platform's everywhere ([`super::cabi`]).
+//! compiled apart from its source core, whose objects link with units
+//! that were lowered without this one. The C convention's classes are
+//! the platform's everywhere ([`super::cabi`]).
 
 use super::Lower;
 use super::aggr::Repr;

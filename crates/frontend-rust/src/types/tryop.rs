@@ -1,4 +1,4 @@
-//! The `?` operator (PA32): rustc lowers `x?` to
+//! The `?` operator: rustc lowers `x?` to
 //!
 //! ```text
 //! match Try::branch(x) {
@@ -16,18 +16,17 @@
 //! `from_residual` call as [`super::Fact::Residual`]; the later phases
 //! read the protocol's variants from [`super::Typed::try_protocol`].
 //!
-//! The reference's rules (probes `student.tests/pa32/loop177/try/`): the
-//! operand is typed first; a crate without the protocol is "source Try
-//! requires its actual tagged protocol declarations" (a source core or
-//! its client) or "source Try requires its actual provider catalog"
-//! (the course library), a `?` outside a function "question mark has
-//! no function or Try target", and one in a `const fn` an early
-//! (signature-time) evaluation types "source control-flow role lost its
-//! actual constructor" (whether or not the evaluation reaches it), each
-//! at the `?`. `branch`'s output
-//! normalizes at the `?` (`u32?` is the projection's error there); the
-//! return type owes `FromResidual<R>` for the residual `R` as a deferred
-//! goal at the `?`, after the body's other errors.
+//! The reference's rules: the operand is typed first; a crate without
+//! the protocol is "source Try requires its actual tagged protocol
+//! declarations" (a source core or its client) or "source Try requires
+//! its actual provider catalog" (the course library), a `?` outside a
+//! function "question mark has no function or Try target", and one in a
+//! `const fn` an early (signature-time) evaluation types "source
+//! control-flow role lost its actual constructor" (whether or not the
+//! evaluation reaches it), each at the `?`. `branch`'s output normalizes
+//! at the `?` (`u32?` is the projection's error there); the return type
+//! owes `FromResidual<R>` for the residual `R` as a deferred goal at the
+//! `?`, after the body's other errors.
 
 use super::body::{Body, Expect, PFact};
 use super::control::FrameKind;
@@ -63,7 +62,7 @@ pub struct TryProtocol {
     pub cont: u32,
     pub brk: u32,
     /// `Try`'s `from_output` member and the `into_try_type` function
-    /// (core's `residual_into_try_type`), a `try` block's (PA32).
+    /// (core's `residual_into_try_type`), a `try` block's.
     pub from_output: Option<u32>,
     pub into_try_type: Option<u32>,
 }
@@ -154,8 +153,8 @@ impl Body<'_, '_> {
             (None, Some(ret)) => ret,
             (None, None) => return Err(self.error(node, NO_TARGET)),
         };
-        // An operand the pending goals decide resolves first, as a
-        // method receiver does (PA32 core `FlattenCompat::iter_try_fold`'s
+        // An operand the pending goals decide resolves first, as a method
+        // receiver does (core `FlattenCompat::iter_try_fold`'s
         // `self.iter.try_fold(acc, flatten(..))?`: its `R` is the opaque
         // callable's output).
         if matches!(self.view(t), View::Var(_)) {
@@ -241,12 +240,11 @@ impl Body<'_, '_> {
         Ok(())
     }
 
-    /// `try { stmts; tail }` at `node` (`try_blocks`, PA32): rustc's
-    /// homogeneous lowering, a block whose value is `Try::from_output(tail)`
-    /// (`()` without a tail) and whose `?`s break to it
-    /// ([`Body::try_break`]). The block's type is the expectation's, else
-    /// inferred; `from_output`'s call facts are the `try` node's, its
-    /// input the tail's expectation.
+    /// `try { stmts; tail }` at `node` (`try_blocks`): rustc's homogeneous
+    /// lowering, a block whose value is `Try::from_output(tail)` (`()`
+    /// without a tail) and whose `?`s break to it ([`Body::try_break`]). The
+    /// block's type is the expectation's, else inferred; `from_output`'s
+    /// call facts are the `try` node's, its input the tail's expectation.
     pub(super) fn try_block(&mut self, node: NodeId, block: NodeId, expect: Expect) -> TResult<T> {
         if !self.cx.feature(self.file, Feature::TryBlocks) {
             return Err(self.error(node, GATE));

@@ -1,4 +1,4 @@
-//! Pointer casts (PA22, [`crate::types::ptrcast`]): a thin pointer is its
+//! Pointer casts ([`crate::types::ptrcast`]): a thin pointer is its
 //! address operand, a wide one the 16-byte pointer/length object of a
 //! slice or `str` reference ([`super::wide`]).
 //!

@@ -1,9 +1,9 @@
-//! The regions of a copied value (PA15): a `let` or an array element
-//! takes a fresh copy of its value's type, which the value reaches. A
-//! reference's own region and an aggregate's arguments are the copy's; the
-//! typing gives a tuple's, an array's or a pointer's parts, and whatever a
-//! shared reference refers to, no region of their own, so their variables
-//! count as the value's regions wherever they are listed or blamed
+//! The regions of a copied value: a `let` or an array element takes a
+//! fresh copy of its value's type, which the value reaches. A reference's
+//! own region and an aggregate's arguments are the copy's; the typing
+//! gives a tuple's, an array's or a pointer's parts, and whatever a shared
+//! reference refers to, no region of their own, so their variables count
+//! as the value's regions wherever they are listed or blamed
 //! ([`Graph::shared_var`](crate::regions::graph::Graph::shared_var)). A
 //! mutable reference's referent is invariant: its copy is itself.
 
@@ -42,8 +42,8 @@ pub(super) struct Site {
     /// Whether `object` is an `if`, which takes all of the unsizing: else
     /// only what the object's traits need is there.
     whole: bool,
-    /// The innermost join around it that PA9 coerced: it is its only
-    /// value, unless coerced itself.
+    /// The innermost join around it that type checking coerced: it is
+    /// its only value, unless coerced itself.
     join: Option<NodeId>,
 }
 
@@ -76,7 +76,7 @@ impl Site {
         self.node
     }
 
-    /// The join that PA9 coerced for it.
+    /// The join that type checking coerced for it.
     pub(super) fn join(self) -> Option<NodeId> {
         self.join
     }
@@ -534,8 +534,8 @@ impl Walk<'_, '_> {
         self.rx.relate(ty, joined, Variance::Co, at.index());
     }
 
-    /// `site` for the values of join `node`: PA9 coerces an only one at the
-    /// join, whose facts are then the value's.
+    /// `site` for the values of join `node`: type checking coerces an only
+    /// one at the join, whose facts are then the value's.
     pub(super) fn join_site(&self, node: NodeId, site: Site) -> Site {
         let key = crate::names::node_key(self.file, node.index());
         let coerced = self.coerces(node) || self.rx.typed.object_needs.contains_key(&key);
@@ -545,14 +545,14 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// Whether PA9 recorded a reference coercion at `node`.
+    /// Whether type checking recorded a reference coercion at `node`.
     fn coerces(&self, node: NodeId) -> bool {
         (self.facts(node).iter())
             .any(|&(_, f)| matches!(f, Fact::Reborrow { .. } | Fact::CoerceStep { .. }))
     }
 
-    /// Where PA9 recorded the reference coercion of the value of `node`:
-    /// there, or at the join it is the only value of.
+    /// Where type checking recorded the reference coercion of the value
+    /// of `node`: there, or at the join it is the only value of.
     pub(super) fn coerced_at(&self, node: NodeId) -> NodeId {
         match self.site_of(node).join {
             Some(join) if !self.coerces(node) => join,
@@ -694,8 +694,8 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// A reference element PA9 reborrows that its array holds in region
-    /// `ty`'s: the reborrow's region is that one.
+    /// A reference element type checking reborrows that its array holds
+    /// in region `ty`'s: the reborrow's region is that one.
     pub(super) fn moved_reborrow(&mut self, item: NodeId, ty: RTy) {
         let reborrows = (self.facts(item).iter()).any(|&(_, f)| matches!(f, Fact::Reborrow { .. }));
         if reborrows

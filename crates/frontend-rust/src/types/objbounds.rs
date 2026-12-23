@@ -1,12 +1,12 @@
-//! What an object meeting one of its own traits owes (PA45 audit):
-//! rustc's `confirm_object_candidate` nests, for the goal's trait and
-//! its supertraits, the trait's `Self` outlives bounds of the object
-//! (`trait A: 'static`; `traits/object/issue-44454-1`) and each
-//! associated type's declared bounds of the object's value for it
-//! (`dyn Setup<From = T>` with `type From: Copy` copies no `T` that is
-//! not `Copy`: `issue-27675-unchecked-bounds`). The type checker proves
-//! the value's bounds as the goal commits ([`Body::object_member_bounds`]);
-//! the region checks replay what the use's proof records
+//! What an object meeting one of its own traits owes: rustc's
+//! `confirm_object_candidate` nests, for the goal's trait and its
+//! supertraits, the trait's `Self` outlives bounds of the object (`trait A:
+//! 'static`; `traits/object/issue-44454-1`) and each associated type's
+//! declared bounds of the object's value for it (`dyn Setup<From = T>` with
+//! `type From: Copy` copies no `T` that is not `Copy`:
+//! `issue-27675-unchecked-bounds`). The type checker proves the value's
+//! bounds as the goal commits ([`Body::object_member_bounds`]); the region
+//! checks replay what the use's proof records
 //! ([`Cx::object_outlives_needs`]).
 
 use super::Cx;
@@ -107,7 +107,7 @@ impl Body<'_, '_> {
     /// `def` and its supertraits meet their declarations' built-in
     /// bounds, as `s` meets `def` at `node`; their trait bounds become
     /// goals at `node`, whose equalities' failure is the object's own
-    /// (PA23 `members/direct-equality-reject`).
+    /// (`members/direct-equality-reject`).
     pub(super) fn object_member_bounds(&mut self, node: NodeId, s: TyId, def: u32) -> Outcome {
         let closure = self.cx.trait_closure(def);
         for (decl, app, value) in self.cx.object_values(s, &closure) {

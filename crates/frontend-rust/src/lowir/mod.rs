@@ -1,4 +1,4 @@
-//! The owned, typed LowIR program (PA11): the backend boundary model that
+//! The owned, typed LowIR program: the backend boundary model that
 //! lowering builds and [`text`] serializes in the shared CPPGM vocabulary.
 //!
 //! A [`Program`] keeps every function's records in flat arenas: blocks,
@@ -163,23 +163,22 @@ pub const SYM_REM_F64: Sym = u32::MAX - 2;
 pub const SYM_ABORT: Sym = u32::MAX - 3;
 pub const SYM_MAIN: Sym = u32::MAX - 4;
 /// The host unwinder's `_Unwind_Resume`, which an unwinding body's
-/// resume block calls (PA40).
+/// resume block calls.
 pub const SYM_UNWIND_RESUME: Sym = u32::MAX - 5;
-/// The first destructor glue symbol: `rg.drop.N` is `SYM_DROP + N`
-/// (PA17).
+/// The first destructor glue symbol: `rg.drop.N` is `SYM_DROP + N`.
 pub const SYM_DROP: Sym = 1 << 31;
 
 /// The first instance symbol: `rg.D.iB` is `SYM_INST + N` for the
-/// program's instance `N` (PA18).
+/// program's instance `N`.
 pub const SYM_INST: Sym = 1 << 30;
 
 /// The first closure symbol: `rg.closure.N` is `SYM_CLOSURE + C` for
-/// closure `C` of source position `N` (PA24).
+/// closure `C` of source position `N`.
 pub const SYM_CLOSURE: Sym = 1 << 29;
 
 /// The first intrinsic procedure symbol, below the closures:
 /// `rg.intrinsic.NAME.tN` is `SYM_INTRINSIC + K` for the program's
-/// intrinsic `K` ([`Symbols::intrinsics`], PA26).
+/// intrinsic `K` ([`Symbols::intrinsics`]).
 pub const SYM_INTRINSIC: Sym = SYM_CLOSURE - (1 << 16);
 
 /// Whether `sym` is an intrinsic procedure.
@@ -188,8 +187,8 @@ pub fn is_intrinsic(sym: Sym) -> bool {
 }
 
 /// The first float kernel symbol, below the intrinsic procedures:
-/// `SYM_FLOAT + K` is [`FLOAT_KERNELS`] entry `K` (PA36), a C library
-/// function `@NAME` or the program's `rg.powi.f32`/`rg.powi.f64` helper.
+/// `SYM_FLOAT + K` is [`FLOAT_KERNELS`] entry `K`, a C library function
+/// `@NAME` or the program's `rg.powi.f32`/`rg.powi.f64` helper.
 pub const SYM_FLOAT: Sym = SYM_INTRINSIC - 64;
 
 /// Whether `sym` is a float kernel.
@@ -197,7 +196,7 @@ pub fn is_float(sym: Sym) -> bool {
     (SYM_FLOAT..SYM_FLOAT + FLOAT_KERNELS.len() as u32).contains(&sym)
 }
 
-/// The float intrinsics a call lowers to a kernel (PA36): the declared
+/// The float intrinsics a call lowers to a kernel: the declared
 /// intrinsic, its kernel's C name (`powi` the program's helper), the
 /// float type and the arity.
 pub const FLOAT_KERNELS: [(&str, &str, Ty, u8); 32] = [
@@ -260,7 +259,7 @@ pub const MEMMOVE: usize = 1;
 pub const MEMSET: usize = 2;
 pub const MEMCMP: usize = 3;
 
-/// The instance definition of a closure call adapter (PA24):
+/// The instance definition of a closure call adapter:
 /// `rg.closure.adapter.K.iB` is an instance of `ADAPTER_DEF + K` for call
 /// trait `K` (`Fn` 0, `FnMut` 1, `FnOnce` 2). Never a symbol itself.
 pub const ADAPTER_DEF: u32 = u32::MAX - 16;
@@ -275,12 +274,12 @@ pub fn is_instance(sym: Sym) -> bool {
     (SYM_INST..SYM_DROP).contains(&sym)
 }
 
-/// The first virtual call shim symbol: `rg.virtual.S.K` is
-/// `SYM_VIRTUAL + N` for the program's shim `N` (PA23).
+/// The first virtual call shim symbol: `rg.virtual.S.K` is `SYM_VIRTUAL
+/// + N` for the program's shim `N`.
 pub const SYM_VIRTUAL: Sym = (1 << 31) | (1 << 30);
 
 /// A global id naming vtable `N` (`@rg.vtable.N`) rather than a data
-/// global: `TABLE + N` (PA23).
+/// global: `TABLE + N`.
 pub const TABLE: u32 = 1 << 31;
 
 /// Whether `sym` is destructor glue.
@@ -290,11 +289,11 @@ pub fn is_glue(sym: Sym) -> bool {
 
 /// A virtual shim's shape word for a callable object's shim
 /// `rg.callable.virtual.N` and for a callable target `rg.callable.target.N`
-/// ([`Symbols::virtuals`], PA24).
+/// ([`Symbols::virtuals`]).
 pub const CALLABLE_VIRTUAL: u32 = u32::MAX;
 pub const CALLABLE_TARGET: u32 = u32::MAX - 1;
 /// A virtual shim's shape word for a tracked procedure's reification
-/// shim `rg.reified.N` (PA35).
+/// shim `rg.reified.N`.
 pub const REIFIED: u32 = u32::MAX - 2;
 
 /// Whether `sym` is a virtual call shim.
@@ -319,19 +318,19 @@ pub enum Operand {
     /// The null pointer constant `nullptr` (a `ptr` operand).
     Null,
     /// Object slot `$sN` passed or returned whole across a C-ABI
-    /// boundary (PA30).
+    /// boundary.
     Slot(u32),
-    /// Object call result `%oN` of a C-ABI call (PA30), an address a
-    /// `copyobj` reads.
+    /// Object call result `%oN` of a C-ABI call, an address a `copyobj`
+    /// reads.
     Obj(u32),
 }
 
-/// The x86-64 psABI classes of a C-ABI object's eightbytes (PA30), the
-/// first eightbyte's in the low [`Classes::SLOT`] bits: `1` INTEGER, `2`
-/// SSE, `3` none (no member), `4` SSEUP (PA42: a SIMD vector's upper
-/// half); [`Classes::UNSTATED`] for an object passed in memory without
-/// classes (larger than 16 bytes), [`Classes::MEMORY`] for one of at most
-/// 16 bytes with a misaligned member, stated `memory`, and
+/// The x86-64 psABI classes of a C-ABI object's eightbytes, the first
+/// eightbyte's in the low [`Classes::SLOT`] bits: `1` INTEGER, `2` SSE,
+/// `3` none (no member), `4` SSEUP (a SIMD vector's upper half);
+/// [`Classes::UNSTATED`] for an object passed in memory without classes
+/// (larger than 16 bytes), [`Classes::MEMORY`] for one of at most 16
+/// bytes with a misaligned member, stated `memory`, and
 /// [`Classes::SSE256`] or [`Classes::SSE512`] for a wide vector's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Classes(pub u16);
@@ -339,8 +338,8 @@ pub struct Classes(pub u16);
 impl Classes {
     pub const UNSTATED: Classes = Classes(0);
     pub const MEMORY: Classes = Classes(0x8000);
-    /// One 256-bit (512-bit) vector register's object (PA42), stated
-    /// `sse256` (`sse512`).
+    /// One 256-bit (512-bit) vector register's object, stated `sse256`
+    /// (`sse512`).
     pub const SSE256: Classes = Classes(0x4000);
     pub const SSE512: Classes = Classes(0x2000);
     pub const INTEGER: u8 = 1;
@@ -395,8 +394,8 @@ impl Classes {
     }
 }
 
-/// A C-ABI object boundary (PA30): a whole `obj<SIZExALIGN>` parameter,
-/// result or argument and its classes.
+/// A C-ABI object boundary: a whole `obj<SIZExALIGN>` parameter, result
+/// or argument and its classes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ObjAbi {
     pub size: u64,
@@ -404,8 +403,8 @@ pub struct ObjAbi {
     pub classes: Classes,
 }
 
-/// A function's C-ABI facts (PA30): its `obj` parameters' boundaries
-/// from [`Program::abi_objs`]`[objs]` in order, its `obj` result's, and
+/// A function's C-ABI facts: its `obj` parameters' boundaries from
+/// [`Program::abi_objs`]`[objs]` in order, its `obj` result's, and
 /// whether it is variadic.
 #[derive(Clone, Copy, Debug)]
 pub struct FnAbi {
@@ -414,7 +413,7 @@ pub struct FnAbi {
     pub variadic: bool,
 }
 
-/// A call's C-ABI facts (PA30): its `obj` result's boundary, an indirect
+/// A call's C-ABI facts: its `obj` result's boundary, an indirect
 /// signature's `obj` parameters' from [`Program::abi_objs`]`[objs]`, the
 /// signature's variadic arity, and the classes of its object arguments
 /// past the fixed parameters, `(argument, classes)` in
@@ -498,7 +497,7 @@ pub enum ConvOp {
     FpToUi,
     FpExt,
     FpTrunc,
-    /// `trunc exact`: a truncation that loses no set bit (PA28's atomic
+    /// `trunc exact`: a truncation that loses no set bit (the atomic
     /// extrema select their mask from a comparison's truth value).
     TruncExact,
 }
@@ -575,7 +574,7 @@ pub enum Inst {
         offset: Operand,
     },
     /// `%dst = index ty base, offset`: the address `offset` elements of
-    /// `ty` on (PA28's volatile object transfers).
+    /// `ty` on (the volatile object transfers).
     IndexOf {
         dst: u32,
         ty: Ty,
@@ -608,33 +607,33 @@ pub enum Inst {
         src: Operand,
         dst: Operand,
     },
-    /// `%dst = load volatile ty ptr` (PA28).
+    /// `%dst = load volatile ty ptr`.
     LoadVolatile {
         dst: u32,
         ty: Ty,
         ptr: Operand,
     },
-    /// `store volatile ty value, ptr` (PA28).
+    /// `store volatile ty value, ptr`.
     StoreVolatile {
         ty: Ty,
         value: Operand,
         ptr: Operand,
     },
-    /// An atomic operation in [`Program::atomics`] (PA28); `dst` is
-    /// unused for a store.
+    /// An atomic operation in [`Program::atomics`]; `dst` is unused for
+    /// a store.
     Atomic {
         dst: u32,
         at: u32,
     },
     /// `asm @asmN(ptr)`: assembly block `asm` of [`Program::assemblies`]
-    /// over one pointer operand (PA31 `black_box`); a fence's block
-    /// (PA32) takes none and ignores `ptr`.
+    /// over one pointer operand (`black_box`); a fence's block takes
+    /// none and ignores `ptr`.
     Asm {
         asm: u32,
         ptr: Operand,
     },
     /// `asm @asmN(args)`: inline assembly block `asm`
-    /// ([`Assembly::Inline`], PA32) over [`Program::args`]`[args..args +
+    /// ([`Assembly::Inline`]) over [`Program::args`]`[args..args +
     /// count]`.
     AsmCall {
         asm: u32,
@@ -647,13 +646,13 @@ pub enum Inst {
         ret: Ty,
         call: u32,
     },
-    /// `eh_try ^handler`: pushes a catch-style handler record (PA38's
-    /// `catch_unwind` under `--panic=unwind`; `shared/lowir.md`, Exception
-    /// Instructions).
+    /// `eh_try ^handler`: pushes a catch-style handler record (a hosted
+    /// build's `catch_unwind` under `--panic=unwind`; `shared/lowir.md`,
+    /// Exception Instructions).
     EhTry {
         handler: u32,
     },
-    /// `eh_cleanup ^handler`: pushes a cleanup handler record (PA40's
+    /// `eh_cleanup ^handler`: pushes a cleanup handler record (the
     /// landing pads in an unwinding body).
     EhCleanup {
         handler: u32,
@@ -672,7 +671,7 @@ pub enum Inst {
     },
 }
 
-/// An atomic operation's kind (PA28; `shared/lowir.md`, Memory and
+/// An atomic operation's kind (`shared/lowir.md`, Memory and
 /// Addressing).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AtomicKind {
@@ -701,29 +700,28 @@ pub struct AtomicOp {
     pub failure: u8,
 }
 
-/// A module-level assembly block `@asmN` (PA31): the reference's
-/// `black_box` block, one read-write pointer operand in any
-/// general-purpose register but `rbx`, `rbp` and `rsp`, an empty Intel
-/// template.
+/// A module-level assembly block `@asmN`: the reference's `black_box`
+/// block, one read-write pointer operand in any general-purpose
+/// register but `rbx`, `rbp` and `rsp`, an empty Intel template.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Assembly {
     BlackBox,
-    /// A sequentially consistent fence (PA32 `atomic_fence::<SeqCst>`):
-    /// the reference's `mfence` block, without operands.
+    /// A sequentially consistent fence (`atomic_fence::<SeqCst>`): the
+    /// reference's `mfence` block, without operands.
     Fence,
-    /// Any other fence (PA32): the reference's empty block, a compiler
+    /// Any other fence: the reference's empty block, a compiler
     /// barrier.
     Barrier,
-    /// A spin-loop hint (PA32 core's `llvm.x86.sse2.pause`): the
-    /// reference's `pause` block, without operands.
+    /// A spin-loop hint (core's `llvm.x86.sse2.pause`): the reference's
+    /// `pause` block, without operands.
     Pause,
-    /// A source `asm!` block (PA32): [`Program::inline_asms`]`[N]`, one
-    /// per lowered block.
+    /// A source `asm!` block: [`Program::inline_asms`]`[N]`, one per
+    /// lowered block.
     Inline(u32),
 }
 
-/// An assembly block's invocation outside a function's blocks (PA42):
-/// its block and arguments `args..args + count` of [`Program::args`].
+/// An assembly block's invocation outside a function's blocks: its
+/// block and arguments `args..args + count` of [`Program::args`].
 #[derive(Clone, Copy, Debug)]
 pub struct AsmUse {
     pub asm: u32,
@@ -731,9 +729,8 @@ pub struct AsmUse {
     pub count: u32,
 }
 
-/// A source inline assembly template (PA32, [`crate::lower`]'s `asm`):
-/// the backend's `assembly` definition (cppgm `pa29/assembly.md`,
-/// "Assembly templates").
+/// A source inline assembly template ([`crate::lower`]'s `asm`): the
+/// backend's `assembly` definition (cppgm, "Assembly templates").
 #[derive(Clone, Debug)]
 pub struct InlineAsm {
     pub att: bool,
@@ -743,15 +740,15 @@ pub struct InlineAsm {
     /// zone (8), no return (32).
     pub properties: u8,
     /// State-read bits: the x87 and MXCSR controls (24), or none (a
-    /// module block's, PA42).
+    /// module block's).
     pub state_read: u8,
     /// State-write bits: flags, x87 and MXCSR status (7), or none.
     pub state_write: u8,
     /// The invocation's argument count.
     pub args: u32,
     pub operands: Vec<AsmOperand>,
-    /// The registers clobbered outside any operand (PA42), one `clobber`
-    /// line per bit: `st(0)`..`st(7)` (bits 0-7), `mm0`..`mm7` (8-15),
+    /// The registers clobbered outside any operand, one `clobber` line
+    /// per bit: `st(0)`..`st(7)` (bits 0-7), `mm0`..`mm7` (8-15),
     /// `tmm0`..`tmm7` (16-23).
     pub clobbers: u32,
     pub pieces: Vec<AsmPiece>,
@@ -765,8 +762,8 @@ pub struct InlineAsm {
 #[derive(Clone, Copy, Debug)]
 pub struct AsmOperand {
     pub ty: Option<Ty>,
-    /// A vector operand's bytes (16 for `v128`; 32 or 64 for an
-    /// `obj<N x N>` in its `xmm` group, PA42).
+    /// A vector operand's bytes (16 for `v128`; 32 or 64 for an `obj<N
+    /// x N>` in its `xmm` group).
     pub bytes: u8,
     pub input: u32,
     pub output: u32,
@@ -784,19 +781,19 @@ pub enum AsmRegs {
     /// `reg_abcd`'s allocatable `rax`, `rcx` and `rdx` (`rbx` kept).
     Abcd,
     /// `xmm0` .. `xmm15` (also a `ymm_reg` operand's, its view widened,
-    /// as the reference writes them; PA42).
+    /// as the reference writes them).
     Xmm,
-    /// `zmm_reg`'s `xmm0` .. `xmm31` (PA42).
+    /// `zmm_reg`'s `xmm0` .. `xmm31`.
     Zmm,
-    /// `kreg`'s `k1` .. `k7` (PA42).
+    /// `kreg`'s `k1` .. `k7`.
     Kreg,
     /// One general register, by its 64-bit name.
     Fixed(&'static str),
     /// A `const` operand's immediate (alternative kind 4, an `i128`
-    /// argument; PA42).
+    /// argument).
     Immediate,
     /// A `sym` operand's symbol (alternative kind 8, a function or global
-    /// symbol argument; PA42).
+    /// symbol argument).
     Symbol,
 }
 
@@ -866,10 +863,10 @@ pub struct Function {
     pub blocks: u32,
     pub blocks_end: u32,
     pub declare: bool,
-    /// Its C-ABI facts in [`Program::fn_abis`], or `u32::MAX` (PA30).
+    /// Its C-ABI facts in [`Program::fn_abis`], or `u32::MAX`.
     pub abi: u32,
     /// Whether a declaration is weak (`[binding=weak]`): an
-    /// `extern_weak` static's function target (PA36).
+    /// `extern_weak` static's function target.
     pub weak: bool,
 }
 
@@ -884,17 +881,17 @@ pub struct Global {
     /// Whether the entry stores into it (a relocation at an unaligned
     /// offset); other globals are read-only.
     pub writable: bool,
-    /// The vtable it is (`@rg.vtable.N`, PA23), or `u32::MAX` for a data
+    /// The vtable it is (`@rg.vtable.N`), or `u32::MAX` for a data
     /// global, numbered among the data globals.
     pub table: u32,
     /// Its linker name in [`Symbols::globals`] (a library's published
-    /// static, an imported static; PA29), or `u32::MAX` for a numbered
+    /// static, an imported static), or `u32::MAX` for a numbered
     /// global.
     pub name: u32,
     /// Whether it is another crate's, declared without contents.
     pub declare: bool,
     /// Whether a declaration is weak (`[binding=weak]`): an
-    /// `extern_weak` static's data target (PA36).
+    /// `extern_weak` static's data target.
     pub weak: bool,
 }
 
@@ -921,17 +918,17 @@ pub struct Symbols {
     pub named: crate::names::FxMap<Sym, String>,
     /// Per instance symbol, its definition and concrete body index.
     pub instances: Vec<(u32, u32)>,
-    /// The provider symbols of imported definitions with instances
-    /// (PA31): an instance is `SYMBOL.iN`.
+    /// The provider symbols of imported definitions with instances: an
+    /// instance is `SYMBOL.iN`.
     pub imported: crate::names::FxMap<u32, String>,
-    /// Per virtual call shim, its object shape and slot (PA23).
+    /// Per virtual call shim, its object shape and slot.
     pub virtuals: Vec<(u32, u32)>,
-    /// Per closure, its source position number (PA24).
+    /// Per closure, its source position number.
     pub closures: Vec<u32>,
     /// Per intrinsic helper procedure, its name and its number `N` in
-    /// `rg.intrinsic.NAME.tN`: the order of its first demand (PA26's
-    /// naming rule), not of its making (a constant's helper is made while
-    /// it is evaluated, PA28 `function-pointers`).
+    /// `rg.intrinsic.NAME.tN`: the order of its first demand (the naming
+    /// rule), not of its making (a constant's helper is made while it is
+    /// evaluated, `function-pointers`).
     pub intrinsics: Vec<(&'static str, u32)>,
     /// The named globals' linker names ([`Global::name`]).
     pub globals: Vec<String>,
@@ -939,8 +936,8 @@ pub struct Symbols {
     /// its crate graph's published function and static symbols, used or
     /// not) spelled like a generated symbol (`rg.` or the internal
     /// prefix): a generated name one holds is respelled
-    /// `rg.internal.K.NAME` (PA30). An object spelling's `K` skips only
-    /// the names the program spells instead.
+    /// `rg.internal.K.NAME`. An object spelling's `K` skips only the
+    /// names the program spells instead.
     pub reserved: crate::names::FxSet<String>,
 }
 
@@ -974,9 +971,9 @@ pub struct Program {
     /// Whether the unit is a program: its entry is lowered.
     pub rooted: bool,
     /// The `global_asm!` blocks' invocations, printed after the functions
-    /// as `assembly_global` lines (PA42).
+    /// as `assembly_global` lines.
     pub assembly_globals: Vec<AsmUse>,
-    /// The naked functions' bodies by function index (PA42): each a
+    /// The naked functions' bodies by function index: each a
     /// declaration followed by its `assembly_function`.
     pub assembly_functions: crate::names::FxMap<u32, AsmUse>,
     /// Data globals in demand order, printed before the functions.
@@ -997,25 +994,24 @@ pub struct Program {
     pub objs: Vec<(u64, u32)>,
     /// The atomic operations ([`Inst::Atomic`]).
     pub atomics: Vec<AtomicOp>,
-    /// The C-ABI object boundaries of functions and calls (PA30).
+    /// The C-ABI object boundaries of functions and calls.
     pub abi_objs: Vec<ObjAbi>,
     pub fn_abis: Vec<FnAbi>,
-    /// The C-ABI calls' facts, by increasing call index (PA30).
+    /// The C-ABI calls' facts, by increasing call index.
     pub call_abis: Vec<(u32, CallAbi)>,
     pub tail_classes: Vec<(u32, Classes)>,
     /// A library's evaluated scalar constants' little-endian value
-    /// images, by definition, for its metadata (PA29); not printed.
+    /// images, by definition, for its metadata; not printed.
     pub constants: crate::names::FxMap<u32, Vec<u8>>,
     /// The shared references to statics those images hold, by
-    /// definition: each one's offset, target static and addend (PA29:
-    /// `pub static FIELD: &u8 = &HIDDEN[1].values[2];`); not printed.
+    /// definition: each one's offset, target static and addend (`pub
+    /// static FIELD: &u8 = &HIDDEN[1].values[2];`); not printed.
     pub static_pointers: crate::names::FxMap<u32, Vec<(u64, u32, u64)>>,
-    /// A library's statics its unit defines under their path names
-    /// (PA32: a source core's, which its body templates may read); not
-    /// printed.
+    /// A library's statics its unit defines under their path names (a
+    /// source core's, which its body templates may read); not printed.
     pub statics: crate::names::FxMap<u32, ()>,
     /// A source core's concrete functions its unit defines under their
-    /// symbols for its clients to call (PA32); not printed.
+    /// symbols for its clients to call; not printed.
     pub provided: crate::names::FxMap<u32, ()>,
     /// The functions and globals, by index, that name a procedure the
     /// unit could not make ([`refs`]); not printed.

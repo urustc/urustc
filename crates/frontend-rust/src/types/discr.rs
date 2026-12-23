@@ -1,4 +1,4 @@
-//! Enum discriminants (PA12).
+//! Enum discriminants.
 //!
 //! Explicit discriminants are typed like constant initializers against
 //! the enum's discriminant type ([`super::body`]); this module evaluates
@@ -31,8 +31,8 @@ use crate::syntax::{BinOp, BlockFlavor, ItemKind, Kind, NodeId, OptSpan, Shape, 
 pub(super) const OVERFLOW: &str = "constant integer arithmetic overflows or divides by zero";
 pub(super) const DIVISION: &str = "constant signed division overflows";
 pub(super) const SHIFT: &str = "constant shift amount is out of range";
-/// The reference's message for `-x` of a signed minimum (PA25 probe
-/// `l148/fp/c`), the constant machine's too.
+/// The reference's message for `-x` of a signed minimum, the constant
+/// machine's too.
 pub(super) const NEGATION: &str = "constant negation overflows";
 /// A panic of the evaluated code itself.
 pub const PANICKED: &str = "constant evaluation panicked";
@@ -46,14 +46,14 @@ pub(super) const NOT_CONSTANT: &str = "value is not a supported constant";
 pub(super) const MUT_REFERENCE: &str =
     "mutable constant references require constant memory semantics";
 /// A read of a `static mut`, reported at the static's initializer (the
-/// reference's position, PA25).
+/// reference's position).
 pub(super) const MUTABLE_STATIC: &str = "constant evaluation cannot read mutable static storage";
 /// A projection of a `static mut`, reported at its path.
 pub(super) const MUTABLE_PROJECTION: &str =
     "constant references cannot access mutable static storage";
 
-/// An inline constant whose value needs itself (PA25
-/// `inline-specialized/cycle`): outside an instance, and in one.
+/// An inline constant whose value needs itself
+/// (`inline-specialized/cycle`): outside an instance, and in one.
 pub const INLINE_CYCLE: &str = "cycle in inline constant values";
 pub const INSTANCE_CYCLE: &str = "cycle in anonymous constant instance values";
 
@@ -85,7 +85,7 @@ pub(super) const FAULTS: [&str; 19] = [
 /// Whether typing error `message` leaves a value to the constant
 /// machine: one outside the typer's evaluator ([`NOT_CONSTANT`]), or an
 /// imported constant without a published value ([`NO_INITIALIZER`],
-/// which lowering's machine evaluates from its template: PA32's
+/// which lowering's machine evaluates from its template: core's
 /// `Duration::MAX` and `NonZero::<u8>::MAX` in runtime bodies).
 pub(super) fn is_machine_value(message: &str) -> bool {
     matches!(message, NOT_CONSTANT | NO_INITIALIZER)
@@ -107,7 +107,7 @@ pub enum Value {
     /// An `f16`, `f32` or `f64` value, exact in the host's `f64`.
     Float(f64, FloatTy),
     /// An `f128` value's bits, computed by [`crate::literal::softfloat`]
-    /// (PA26: no host type holds it exactly).
+    /// (no host type holds it exactly).
     Quad(u128),
     Bool(bool),
     Char(u32),
@@ -129,20 +129,20 @@ pub enum Value {
     /// A string's bytes `start..start + len` of [`Arena::bytes`].
     Str(u32, u32),
     /// A function value, opaque: it is stored and moved, never computed
-    /// with (PA20 callable constants). It holds the function item's or
-    /// closure's type, which the constants view prints (PA25).
+    /// with (callable constants). It holds the function item's or
+    /// closure's type, which the constants view prints.
     Fn(TyId),
     /// A raw pointer, opaque: stored and moved, never computed with or
     /// compared (the const checker rejects both); the constant machine
-    /// computes its address and metadata (PA22 pointer constants).
+    /// computes its address and metadata (pointer constants).
     Ptr,
     /// A thin raw pointer made from an integer: opaque like
     /// [`Value::Ptr`] here, but a constant of it is a pattern by its
-    /// address (PA22 pointer patterns).
+    /// address (pointer patterns).
     Address(u64),
     /// A pointer into the machine's storage: a mutable borrow, or a raw
-    /// pointer to a local, an element of one or a temporary (PA32,
-    /// [`super::constmem`]).
+    /// pointer to a local, an element of one or a temporary
+    /// ([`super::constmem`]).
     Mut(super::constmem::Pointer),
     /// A union: its variant, the ordinal of the field holding its bytes
     /// ([`NONE`]: no byte is initialized) and that field's value's arena
@@ -157,7 +157,7 @@ pub struct Arena {
     pub bytes: Vec<u8>,
     /// Per referent a borrow of a place with storage identity created,
     /// that storage and the selections from it (the constants view's
-    /// projections, PA25). Another referent is its own allocation.
+    /// projections). Another referent is its own allocation.
     pub places: FxMap<u32, Origin>,
     /// The referents that are byte string literals' arrays.
     pub byte_strings: FxMap<u32, ()>,
@@ -206,10 +206,10 @@ pub(super) enum Dep {
     /// needs (rustc's layout of the enum).
     Enum(u32),
     /// An anonymous constant: a const argument's expression `(file,
-    /// node)` (PA18).
+    /// node)`.
     Anon(u32, u32),
     /// A generic associated constant's instance
-    /// ([`super::assocconst::ConstEnv::insts`], PA20).
+    /// ([`super::assocconst::ConstEnv::insts`]).
     Inst(u32),
 }
 
@@ -273,7 +273,7 @@ impl Solved {
 
     /// Drops the open states the failed solves left, so a later demand
     /// evaluates them again (only those: early evaluations reopen after
-    /// every stop, PA20 `constscale.py earlyargs`).
+    /// every stop, `constscale.py earlyargs`).
     pub(super) fn reopen(&mut self) {
         for dep in self.path.1.drain(..) {
             if matches!(self.states.get(&dep), Some(State::Open)) {
@@ -308,13 +308,13 @@ impl Cx<'_> {
         let mut solved = Solved::default();
         for adt in 0..self.out.records.adts.len() {
             let a = self.out.records.adts[adt];
-            // An imported enum's discriminants are its provider's (PA31).
+            // An imported enum's discriminants are its provider's.
             let imported = matches!(self.out.types.kind(a.ty), TyKind::Adt { def, .. } if self.k.imported.contains(def));
             if !a.is_enum || imported {
                 continue;
             }
             // A generic enum's discriminant names no parameter (rustc's
-            // anonymous constants; PA20 `discriminants/enclosing-*`).
+            // anonymous constants; `discriminants/enclosing-*`).
             for v in a.first..a.first + a.count {
                 let node = self.out.records.variants[v as usize].discr_node;
                 if node != NONE
@@ -346,7 +346,7 @@ impl Cx<'_> {
         if let Some(value) = self.primitive_value(def) {
             return Ok(value);
         }
-        // A pattern's associated constant use (PA20).
+        // A pattern's associated constant use.
         if def as usize >= self.k.defs.len() {
             let dep = self.pattern_dep(def)?;
             return self.demand_root(solved, dep);
@@ -388,7 +388,7 @@ impl Cx<'_> {
     /// body was unchecked, once that body is checked: its path and open
     /// states are kept, so each early dependency costs one stop, not a
     /// rescan of the root and its solved dependencies (a const argument
-    /// reading n unchecked constants is linear, PA20 loop 98).
+    /// reading n unchecked constants is linear, projection).
     pub(super) fn resume_root(&self, solved: &mut Solved, root: Dep) -> TResult<Value> {
         let Solved {
             states,
@@ -404,7 +404,7 @@ impl Cx<'_> {
     }
 
     /// Keeps the integer value of each constant item a body names as a
-    /// division operand or an index (PA15 promotes a division by a known
+    /// division operand or an index (promotes a division by a known
     /// divisor and an in-bounds constant index). A constant that fails
     /// has no value; the failure is not reported here, and its open
     /// states are dropped so a later demand evaluates it again.
@@ -432,7 +432,7 @@ impl Cx<'_> {
 
     /// Evaluates every closed free constant and static initializer, used
     /// or not, in definition order (the reference evaluates them while
-    /// typing, in every view, PA25). A fault the evaluator finds is the
+    /// typing, in every view). A fault the evaluator finds is the
     /// program's error; a value outside the evaluator (statements, a
     /// `const fn` call) or another failure is left to the demand that
     /// reads it and to the constant machine, which lowering runs on the
@@ -459,7 +459,7 @@ impl Cx<'_> {
 
     /// The value of expression `node` outside any instance, solving the
     /// constants it reads on demand; `None` when the evaluator cannot
-    /// compute it (the constants view's operands, PA25). Each solved
+    /// compute it (the constants view's operands). Each solved
     /// dependency restarts the evaluation, at most once per dependency.
     pub(super) fn evaluate_node(
         &self,
@@ -584,7 +584,7 @@ impl Cx<'_> {
                     let top = path.last().map(|v| v.dep);
                     return Err(self.cycle_error(top, need));
                 }
-                // Before every body is checked (PA18's const arguments), a
+                // Before every body is checked (the const arguments), a
                 // dependency whose body is unchecked stops the solve.
                 None if let Some(def) = self.unchecked_body(need) => {
                     self.anon.missing.set(Some(def));
@@ -610,10 +610,10 @@ impl Cx<'_> {
     }
 
     /// The value of `dep` when it is an imported static, which has no
-    /// initializer to visit: its provider's (PA29). A read of one without
-    /// a value faults at the read ([`Eval::path`]). An imported
-    /// constant's, or its instance's (metadata version 24), is its
-    /// provider's value, else its template's: the constant machine's.
+    /// initializer to visit: its provider's. A read of one without a
+    /// value faults at the read ([`Eval::path`]). An imported constant's,
+    /// or its instance's (metadata version 24), is its provider's value,
+    /// else its template's: the constant machine's.
     fn imported_static(&self, arena: &RefCell<Arena>, dep: Dep) -> TResult<Option<Value>> {
         let def = match dep {
             Dep::Def(def) => def,
@@ -648,7 +648,7 @@ impl Cx<'_> {
         );
         match value {
             None if self.has_imported_value(def) => Ok(None),
-            // Its initializer's template is evaluated here (PA46).
+            // Its initializer's template is evaluated here.
             None if unvalued && self.has_template(def) => Ok(None),
             Some(value) => Ok(Some(value)),
             None if unvalued => Err(TypeError::new(0, 0, NO_INITIALIZER)),
@@ -725,7 +725,7 @@ impl Cx<'_> {
     }
 
     /// The static dependencies of a constant's or static's initializer or
-    /// of an enum's discriminants (PA18 checks their bodies ahead).
+    /// of an enum's discriminants (checks their bodies ahead).
     pub(super) fn body_deps(&self, def: u32) -> TResult<Vec<Dep>> {
         let mut deps = Vec::new();
         match self.k.defs[def as usize].kind {
@@ -753,9 +753,10 @@ impl Cx<'_> {
 
     /// Rejects any call other than a constructor's or a `const fn`'s in
     /// the typed constant initializer at `root` (rustc's const checking
-    /// of every constant item, PA20); its body's facts start at
-    /// `facts_from`. A `const fn` (a user one, or the library's `len`)
-    /// is evaluated by PA25/PA26 where a value is demanded.
+    /// of every constant item); its body's facts start at `facts_from`.
+    /// A `const fn` (a user one, or the library's `len`) is evaluated
+    /// by constant evaluation and operator typing where a value is
+    /// demanded.
     pub(super) fn scan_calls(&self, file: u32, root: NodeId, facts_from: usize) -> TResult<()> {
         self.scan_with(file, root, &mut Vec::new(), NONE, Some(facts_from))
     }
@@ -768,7 +769,7 @@ impl Cx<'_> {
     }
 
     /// [`Cx::scan`] in instance `env`'s arguments ([`NONE`] outside one):
-    /// an associated constant's use reads its resolved value (PA20).
+    /// an associated constant's use reads its resolved value.
     fn scan_in(&self, file: u32, root: NodeId, deps: &mut Vec<Dep>, env: u32) -> TResult<()> {
         self.scan_with(file, root, deps, env, None)
     }
@@ -801,7 +802,7 @@ impl Cx<'_> {
                 Kind::Call { callee, .. } => {
                     // A typed `const fn` callee is allowed in every scan: a
                     // value the typer cannot compute is the constant
-                    // machine's (PA25), a typed one's is an error there.
+                    // machine's, a typed one's is an error there.
                     let callee_ty = self.out.node_types[file as usize][callee.index() as usize];
                     let callee_ty = self.out.types.called_item(callee_ty);
                     if callee_ty != NONE && self.runtime_only_callee(callee_ty) {
@@ -846,8 +847,8 @@ impl Cx<'_> {
                         None => {}
                     }
                 }
-                // An overloaded operator or index (PA26) is its method's
-                // call; a `for` loop calls `IntoIterator::into_iter`.
+                // An overloaded operator or index is its method's call;
+                // a `for` loop calls `IntoIterator::into_iter`.
                 Kind::For { .. } => return Err(self.error(file, root, CALL)),
                 // Its member of a const impl is allowed, as a call's (core's
                 // `type_id::<Self>() == type_id::<()>()` through `const
@@ -902,7 +903,8 @@ impl Cx<'_> {
                 }
                 // Configuration may have disabled it (zmij's `static
                 // STATIC_DATA` initializes an aarch64 field by a
-                // `transmute` call; the PA45 audit scans statics too).
+                // `transmute` call; the language profile audit scans
+                // statics too).
                 Kind::Attributed { .. } => {
                     let configured = &self.k.files[file as usize].configured;
                     stack.extend(walk::active(ast, configured, node));
@@ -918,9 +920,8 @@ impl Cx<'_> {
     }
 
     /// The method callee of node `node` a scan sees: the typed body's
-    /// (`methods`), else an early evaluation's indexed facts (PA32
-    /// `const STAGES: usize = u8::BITS.ilog2() as usize` read by a
-    /// signature).
+    /// (`methods`), else an early evaluation's indexed facts (`const
+    /// STAGES: usize = u8::BITS.ilog2() as usize` read by a signature).
     fn scanned_method(
         &self,
         file: u32,
@@ -973,8 +974,8 @@ impl Cx<'_> {
         let TyKind::FnItem { def, .. } = self.out.types.kind(ty) else {
             return false;
         };
-        // An imported function is const as its provider declared it (PA29),
-        // or comptime (PA31).
+        // An imported function is const as its provider declared it, or
+        // comptime.
         if let Some((
             _,
             crate::metadata::Decl::Function {
@@ -985,7 +986,7 @@ impl Cx<'_> {
             return is_const || comptime;
         }
         // The library's members: its slice `len` is const; its operator
-        // traits' methods are not (PA26 `primitive-add/const-call`).
+        // traits' methods are not (`primitive-add/const-call`).
         if self.is_library_member(def) || self.k.defs[def as usize].file == NONE {
             return self.k.library_const_fn(def);
         }
@@ -1006,9 +1007,9 @@ impl Cx<'_> {
     }
 
     /// A constant initializer's call at `node` of trait member `callee`
-    /// (PA31 `const_trait_impl`): allowed, or its error at the call (a
-    /// member of a trait that is not const is the initializer's non-const
-    /// call); `None` for any other callee.
+    /// (`const_trait_impl`): allowed, or its error at the call (a member
+    /// of a trait that is not const is the initializer's non-const call);
+    /// `None` for any other callee.
     fn const_trait_call(&self, file: u32, node: NodeId, callee: TyId) -> Option<TResult<()>> {
         use super::constcall::{ConstCall, NONCONST_METHOD, UNPROVEN, classify};
         if let Err(error) = self.const_stable_call(file, node, callee) {
@@ -1025,8 +1026,7 @@ impl Cx<'_> {
         })
     }
 
-    /// Whether a typed callee `ty` is a runtime-only intrinsic's item
-    /// (PA28).
+    /// Whether a typed callee `ty` is a runtime-only intrinsic's item.
     fn runtime_only_callee(&self, ty: TyId) -> bool {
         matches!(self.out.types.kind(ty), TyKind::FnItem { def, .. } if self.k.runtime_only_intrinsic(def))
     }
@@ -1128,8 +1128,8 @@ impl Cx<'_> {
     }
 
     /// The cycle `need` closes when dependency `top` reads it: an
-    /// associated constant's at the use that reads it (PA20), others at
-    /// `need` ([`Cx::dep_error`]).
+    /// associated constant's at the use that reads it, others at `need`
+    /// ([`Cx::dep_error`]).
     fn cycle_error(&self, top: Option<Dep>, need: Dep) -> TypeError {
         let associated = match need {
             Dep::Def(def) => self.const_owner(def).is_some(),
@@ -1349,7 +1349,7 @@ impl Cx<'_> {
 impl Eval<'_, '_> {
     /// Fails when place `base` (parentheses aside), which a projection
     /// selects from, names a `static mut`: the reference rejects the
-    /// projection at the path (PA25).
+    /// projection at the path.
     pub(super) fn check_mutable_base(&self, file: u32, mut base: NodeId) -> EResult<()> {
         let ast = &self.cx.k.files[file as usize].ast;
         while let Kind::Group(inner) = ast.node(base).kind {
@@ -1370,10 +1370,10 @@ impl Eval<'_, '_> {
 
     /// The stop of a `static mut` read on the machine: a fault, except in
     /// a static's own run outside inline constants, which reads the
-    /// static's initial value (rustc's, the reference's machine tier; PA28
+    /// static's initial value (rustc's, the reference's machine tier;
     /// `static-mutable-snapshot` through a `const fn`). That value is left
-    /// to lowering's machine, which allows the read
-    /// ([`crate::lower`]'s `Stop::StaticOnly`).
+    /// to lowering's machine, which allows the read ([`crate::lower`]'s
+    /// `Stop::StaticOnly`).
     fn machine_mutable_read(&self) -> &'static str {
         match self.static_run && self.arena.borrow().inline_active.is_empty() {
             true => NOT_CONSTANT,
@@ -1402,14 +1402,14 @@ pub(super) struct Eval<'e, 'a> {
     memo: Option<&'e RefCell<FxMap<u32, Value>>>,
     pub arena: &'e RefCell<Arena>,
     /// The associated constant instance whose initializer this is, or
-    /// [`NONE`] (PA20).
+    /// [`NONE`].
     pub(super) env: u32,
     /// Whether the constant machine runs calls and statements (not for
     /// a borrow operand the constants view evaluates on its own: rustc
     /// promotes neither).
     pub(super) run: bool,
     /// Whether this is a static's initializer, whose machine may read a
-    /// `static mut` ([`Eval::machine_mutable_read`], PA28).
+    /// `static mut` ([`Eval::machine_mutable_read`]).
     static_run: bool,
     pub(super) machine: RefCell<super::constframe::Machine>,
     /// Whether a template made a value with a `const` destructor
@@ -1497,10 +1497,10 @@ impl Eval<'_, '_> {
     /// the borrow refers to an allocation of its own holding this one
     /// value, the promoted constant's (the reference's identities: `(f(),
     /// f())` of `const fn f() -> &'static [u32; 2] { &[4, 5] }` points to
-    /// two allocations whose contents is the promotion's value, loop 150
-    /// probes `l150/promoted`). It is evaluated once, as the constants
-    /// view evaluates a promoted operand: without calls, statements or
-    /// locals. `None`: a place, or not constant on its own.
+    /// two allocations whose contents is the promotion's value). It is
+    /// evaluated once, as the constants view evaluates a promoted operand:
+    /// without calls, statements or locals. `None`: a place, or not
+    /// constant on its own.
     pub(super) fn promoted_operand(&self, file: u32, operand: NodeId) -> EResult<Option<Value>> {
         if !self.machine.borrow().active() || self.env != NONE || self.in_generic_call() {
             return Ok(None);
@@ -1603,7 +1603,7 @@ impl Eval<'_, '_> {
                 operand,
             } => {
                 // A reference to a raw pointer's referent is aligned
-                // (PA27, [`super::constmem`]).
+                // ([`super::constmem`]).
                 self.check_raw_reference(file, node, operand, false, depth)?;
                 let at = self.borrowed_operand(file, operand, depth)?;
                 let mut arena = self.arena.borrow_mut();
@@ -1626,9 +1626,9 @@ impl Eval<'_, '_> {
             }
             // A raw address of the machine's storage points to it
             // ([`super::constmem`]). Another is an opaque pointer here;
-            // the constant machine forms it (PA22 `&raw const *Self::R`).
-            // A place this evaluator reads is checked (`&raw const X[3]`
-            // is out of bounds at its index); one it cannot read is the
+            // the constant machine forms it (`&raw const *Self::R`). A
+            // place this evaluator reads is checked (`&raw const X[3]` is
+            // out of bounds at its index); one it cannot read is the
             // machine's.
             Kind::Unary {
                 op: UnOp::RawConst | UnOp::RawMut,
@@ -1653,7 +1653,7 @@ impl Eval<'_, '_> {
             },
             Kind::Group(inner) => self.expr(file, inner, depth),
             Kind::OffsetOf { .. } => self.offset_of(file, node),
-            // A closure is an opaque function value (PA25's view prints
+            // A closure is an opaque function value (the view prints
             // it); calling it is not constant.
             Kind::Closure { .. } => Ok(Value::Fn(self.node_ty(file, node))),
             Kind::Attributed { .. } => {
@@ -1665,7 +1665,7 @@ impl Eval<'_, '_> {
             }
             // An inline constant outside an instance is evaluated once:
             // its value and its promoted storage are shared (the constants
-            // view, PA25 probe `l149/in1`).
+            // view).
             Kind::Block {
                 flavor: BlockFlavor::Const,
                 ..
@@ -1798,8 +1798,8 @@ impl Eval<'_, '_> {
 
     /// The value of constant item `def` (a dependency of the evaluation).
     pub(super) fn constant_value(&self, def: u32) -> EResult<Value> {
-        // A pattern's associated constant use (PA20), as
-        // [`Cx::constant`] reads it.
+        // A pattern's associated constant use, as [`Cx::constant`]
+        // reads it.
         if def as usize >= self.cx.k.defs.len() {
             return (self.lookup)(self.cx.pattern_dep(def)?);
         }
@@ -1812,9 +1812,9 @@ impl Eval<'_, '_> {
     }
 
     pub(super) fn path(&self, file: u32, node: NodeId, depth: u32) -> EResult<Value> {
-        // An associated constant reads its selected value (PA20); a
-        // called body's uses are closed, a generic call's are selected
-        // under its arguments ([`super::consttype`]).
+        // An associated constant reads its selected value; a called
+        // body's uses are closed, a generic call's are selected under
+        // its arguments ([`super::consttype`]).
         let env = if self.in_call() { NONE } else { self.env };
         if let Some(dep) = self.cx.consts.dep_of(env, node_key(file, node.index())) {
             return (self.lookup)(dep);
@@ -1837,7 +1837,7 @@ impl Eval<'_, '_> {
         }
         match self.cx.k.defs[def as usize].kind {
             // A foreign static has no value: its read faults, in an
-            // executed body with the machine's message (PA30).
+            // executed body with the machine's message.
             DefKind::Static
                 if self.cx.k.foreign.contains_key(&def)
                     || self.cx.k.imported.foreign_static(def) =>
@@ -1849,7 +1849,7 @@ impl Eval<'_, '_> {
                 Err(self.error(file, node, message))
             }
             // An imported `static mut`, or a static without an exported
-            // value, faults at the read (PA29).
+            // value, faults at the read.
             DefKind::Static
                 if self.cx.k.imported.contains(def) && !self.cx.has_imported_value(def) =>
             {
@@ -1863,7 +1863,7 @@ impl Eval<'_, '_> {
                 Err(self.error(file, node, message))
             }
             // The machine faults at its body; the evaluator reports the
-            // static (reference probes `l149/ms`).
+            // static.
             DefKind::Static
                 if self.cx.mutable_static_value(def).is_some()
                     && self.machine.borrow().active() =>
@@ -1969,7 +1969,7 @@ impl Eval<'_, '_> {
     ) -> EResult<Value> {
         let fail = |message| Err(self.error(file, node, message));
         // The const checker's rule, met here first in an associated
-        // constant (PA22).
+        // constant.
         let pointer = |v| matches!(v, Value::Ptr | Value::Address(_) | Value::Mut(_));
         if pointer(l) || pointer(r) {
             return fail(super::constdrop::POINTER_COMPARE);
@@ -2139,8 +2139,8 @@ impl Eval<'_, '_> {
             }
             // A raw pointer from an address keeps it across thin casts;
             // one from a reference, a function or another raw pointer is
-            // opaque here (PA22 pointer constants: `const P: *const u8 =
-            // 8 as *const u8` in an impl).
+            // opaque here (pointer constants: `const P: *const u8 = 8 as
+            // *const u8` in an impl).
             (CastKind::IntegerToPointer, Value::Int(bits, from)) => {
                 Value::Address(match from.is_signed() {
                     true => signed(bits, from) as u64,
@@ -2167,8 +2167,8 @@ impl Eval<'_, '_> {
     }
 }
 
-/// The evaluator's exact value of float bits `bits` of type `float`
-/// (PA26: an `f16`'s in the host's `f64`, an `f128`'s as its bits).
+/// The evaluator's exact value of float bits `bits` of type `float` (an
+/// `f16`'s in the host's `f64`, an `f128`'s as its bits).
 pub(super) fn float_value(bits: u128, float: FloatTy) -> Value {
     use crate::literal::softfloat::convert;
     Value::Float(

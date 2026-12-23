@@ -1,4 +1,4 @@
-//! A family application's contract at its uses (PA21).
+//! A family application's contract at its uses.
 //!
 //! A written family projection (`T::Out<'a, U>`, a constraint's `F<Out<U>
 //! = X>`) is well formed when the family's where-clauses and inline
@@ -159,9 +159,9 @@ impl Cx<'_> {
     /// `targs`, as a function signature lowers the application in the
     /// semantic view (the reference's instance at the application: `type
     /// Out<T> where for<'a> (u8, T): 'static` gives `(u8, T_f)` right
-    /// after `Self::Out<T_f>`, PA21 `independent-composite`; without the
-    /// binder too, `/tmp/l132/E/p/ic2.rs`). A parameter subject is its
-    /// argument; a subject naming regions is not instantiated here.
+    /// after `Self::Out<T_f>`, `independent-composite`; without the
+    /// binder too). A parameter subject is its argument; a subject
+    /// naming regions is not instantiated here.
     pub(super) fn family_subject_instances(&mut self, def: u32, targs: super::ty::List) {
         let (file, _, item) = self.item_of(def);
         let wheres: Vec<u32> = self.k.files[file as usize]
@@ -433,8 +433,8 @@ impl Cx<'_> {
     /// The semantic view's proof of a built-in where-clause's projected
     /// subject `t` (`where T::Out<'a>: Copy`), before the signature: `t`
     /// with each item lifetime it names a fresh region, numbered on from
-    /// `fresh` across the item's clauses (probes `/tmp/l129/w/v*.rs`,
-    /// `w*.rs`; PA21 `required/method-where-not-use`).
+    /// `fresh` across the item's clauses
+    /// (`required/method-where-not-use`).
     pub(super) fn intern_where_subject_proof(
         &mut self,
         t: TyId,
@@ -467,9 +467,8 @@ impl Cx<'_> {
     /// The semantic view's well-formedness of the family declarations'
     /// written result bounds, after every signature: each bounded
     /// family's application at fresh lifetimes (`region:1..` for its own,
-    /// the trait's kept), then each equality's projection and value
-    /// there (PA21 `unused-families/result-lifetime`, `required/
-    /// unseeded-cycle`; probes `/tmp/l129/w/t*.rs`).
+    /// the trait's kept), then each equality's projection and value there
+    /// (`unused-families/result-lifetime`, `required/unseeded-cycle`).
     pub(super) fn intern_family_result_wf(&mut self) {
         if !self.semantics || self.out.traits.families.is_empty() {
             return;
@@ -531,9 +530,9 @@ impl Cx<'_> {
         }
     }
 
-    /// The semantic view's well-formedness of impl `imp`'s family
-    /// definitions a trait member's signature `parts` applies to types with
-    /// lifetimes, before that member's conformance (PA21 `forwarding/method-nested`).
+    /// The semantic view's well-formedness of impl `imp`'s family definitions
+    /// a trait member's signature `parts` applies to types with lifetimes,
+    /// before that member's conformance (`forwarding/method-nested`).
     pub(super) fn named_definition_wf(&mut self, imp: u32, parts: Vec<TyId>) {
         if !self.semantics || self.out.traits.families.is_empty() {
             return;
@@ -555,8 +554,7 @@ impl Cx<'_> {
 
     /// Impl family definition `def` at fresh lifetimes (the impl's, then
     /// its own, `region:1..`) when it is a family's application naming its
-    /// own lifetimes (PA21 `forwarding/forward`,
-    /// `student.tests/pa21/trait-lifetimes.txt`).
+    /// own lifetimes (`forwarding/forward`).
     fn definition_wf(&mut self, def: u32) {
         let (Some(f), Some(&defined)) = (
             self.out.traits.families.get(&def),

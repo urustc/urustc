@@ -1,5 +1,5 @@
-//! Linkage (PA30): exact linker names and the foreign item rules checked
-//! before typing.
+//! Linkage: exact linker names and the foreign item rules checked before
+//! typing.
 //!
 //! The attribute contracts ([`attribute`], from [`super::attrs`]) admit
 //! `#[unsafe(no_mangle)]` and `#[unsafe(export_name = "..")]` on function
@@ -12,7 +12,7 @@
 //! does: first every external block must be `unsafe` (in collection
 //! order), then each definition in definition order:
 //! - a `safe` qualifier needs a foreign declaration (a trait member's
-//!   is its header's error, PA19), and so does a variadic tail;
+//!   is its header's error), and so does a variadic tail;
 //! - a foreign function takes no `const`, `async` or `extern` qualifier,
 //!   no type or const parameters, and no export attribute;
 //! - an exported function has no type or const parameters (its own or
@@ -50,9 +50,9 @@ pub struct Linkage {
     /// Each exported definition's or renamed foreign declaration's
     /// spelling; an export without an entry is named by its identifier.
     pub names: FxMap<u32, Box<str>>,
-    /// The foreign statics declared `#[linkage = "extern_weak"]` (PA36):
-    /// each is a holder of its weak symbol's address, null when no
-    /// definition links (rustc's `check_and_apply_linkage`).
+    /// The foreign statics declared `#[linkage = "extern_weak"]`: each
+    /// is a holder of its weak symbol's address, null when no definition
+    /// links (rustc's `check_and_apply_linkage`).
     pub weak: FxMap<u32, ()>,
     /// What each function's attributes ask of the code generated for it
     /// ([`HINT_INLINE`] and the others): the first `#[inline]` it
@@ -110,7 +110,7 @@ pub fn attribute(
     }
     // `#[unsafe(..)]` export attributes are permitted in every edition and
     // required from 2024 (rustc's attribute safety by the attribute path's
-    // edition, PA34); `link_name` is never unsafe.
+    // edition); `link_name` is never unsafe.
     let wrapped = safety == Safety::Unsafe;
     let edition = linter.expanded.state.edition_at(linter.k, file, at);
     let required = kind != Attr::LinkName && edition.at_least_2024();
@@ -159,9 +159,9 @@ pub fn attribute(
     Ok(())
 }
 
-/// Records foreign static `def`'s `#[linkage = "extern_weak"]` (PA36:
-/// std's `weak!` and thread-local destructor registration). Other
-/// linkages, and the attribute elsewhere, stay inert.
+/// Records foreign static `def`'s `#[linkage = "extern_weak"]` (std's
+/// `weak!` and thread-local destructor registration). Other linkages,
+/// and the attribute elsewhere, stay inert.
 pub fn import_linkage(
     linter: &mut Linter<'_>,
     def: u32,
@@ -182,7 +182,7 @@ pub fn import_linkage(
 
 /// Exports function `def`, a `#[panic_handler]`, under the name of the
 /// weak language item `panic_impl` a source core declares in its extern
-/// blocks (PA32): rustc binds those declarations to the handler.
+/// blocks: rustc binds those declarations to the handler.
 pub fn panic_handler(linter: &mut Linter<'_>, def: u32) {
     let linkage = &mut linter.linkage;
     if linkage.exported.last() != Some(&def) {
@@ -195,10 +195,10 @@ pub fn panic_handler(linter: &mut Linter<'_>, def: u32) {
 }
 
 /// Exports function definition `def`, a `#[rustc_std_internal_symbol]`,
-/// under its identifier (PA33): the allocator shims a
-/// `#[global_allocator]` expansion defines and alloc's
-/// `__rdl_alloc_error_handler`, which alloc's extern blocks declare by
-/// the same names. A declaration in an extern block exports nothing.
+/// under its identifier: the allocator shims a `#[global_allocator]`
+/// expansion defines and alloc's `__rdl_alloc_error_handler`, which
+/// alloc's extern blocks declare by the same names. A declaration in an
+/// extern block exports nothing.
 pub fn internal_symbol(linter: &mut Linter<'_>, def: u32) {
     let Some((file, _, item)) = item_of(linter.k, def) else {
         return;
@@ -217,8 +217,8 @@ pub fn internal_symbol(linter: &mut Linter<'_>, def: u32) {
 /// Whether unit `file` belongs to a panic runtime the session's strategy
 /// does not link: rustc injects `panic_unwind` under `--panic=unwind` and
 /// `panic_abort` otherwise, so the other `#![panic_runtime]` crate of a
-/// whole graph (std's dependency, never loaded) exports nothing (PA38
-/// macro hosts).
+/// whole graph (std's dependency, never loaded) exports nothing (macro
+/// hosts).
 fn unlinked_runtime(linter: &Linter<'_>, file: u32) -> bool {
     let k = linter.k;
     let krate = k.crate_of_file(file);
@@ -288,10 +288,10 @@ fn plain_block(k: &crate::names::Crate, file: u32, def: u32) -> bool {
     matches!(node.kind, Kind::Item(id) if matches!(ast.item(id).kind, ItemKind::ExternBlock { is_unsafe: false, .. }))
 }
 
-/// The PA30 item rules, after the attribute contracts and before typing.
-/// From edition 2024 every external block is `unsafe`; before it, only a
-/// block whose declarations carry a safety qualifier must be (rustc's
-/// `check_item_safety`, PA34).
+/// The foreign item checking item rules, after the attribute contracts
+/// and before typing. From edition 2024 every external block is
+/// `unsafe`; before it, only a block whose declarations carry a safety
+/// qualifier must be (rustc's `check_item_safety`).
 pub fn check_items(linter: &Linter<'_>) -> LResult<()> {
     let k = linter.k;
     for &(file, node, _) in &k.extern_blocks {
@@ -340,7 +340,7 @@ pub fn check_items(linter: &Linter<'_>) -> LResult<()> {
             } else if sig.safety == crate::syntax::Safety::Safe
                 && k.scopes[k.defs[def as usize].scope as usize].kind != ScopeKind::Trait
             {
-                // A trait member's qualifiers are its header's (PA19).
+                // A trait member's qualifiers are its header's.
                 return error(SAFE_QUALIFIER);
             } else if variadic(k, file, sig) {
                 // Only a foreign declaration may be variadic.
@@ -385,7 +385,7 @@ fn generic_function(linter: &Linter<'_>, def: u32, file: u32, item: &Item) -> bo
 }
 
 /// One `#[link(name = "..", kind = "..")]` native library of an
-/// external block (PA32's native link manifest).
+/// external block (the native link manifest).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NativeLibrary {
     pub name: Box<str>,
@@ -449,7 +449,7 @@ pub fn native_libraries(linter: &Linter<'_>) -> LResult<Vec<NativeLibrary>> {
 }
 
 /// The configuration of whole-graph crate `krate` (0 or `1 + i`): a
-/// guest's own while it expanded (PA34), else the root's.
+/// guest's own while it expanded, else the root's.
 pub(super) fn crate_config(state: &crate::expand::State, krate: u32) -> &crate::cfg::Config {
     match krate {
         0 => &state.config,
@@ -458,9 +458,9 @@ pub(super) fn crate_config(state: &crate::expand::State, krate: u32) -> &crate::
 }
 
 /// Whether `#[link(..)]` attribute `attr` of unit `file` selects its
-/// library (PA34): it has no `cfg(..)` argument, or the predicate holds
-/// in the configuration of the attribute's crate. Configuration checked
-/// the argument.
+/// library: it has no `cfg(..)` argument, or the predicate holds in the
+/// configuration of the attribute's crate. Configuration checked the
+/// argument.
 fn link_selected(linter: &Linter<'_>, file: u32, attr: &crate::attr::Attr) -> bool {
     let source = &linter.k.files[file as usize];
     let forest = source.ast.attr_forest();
@@ -480,8 +480,7 @@ fn link_selected(linter: &Linter<'_>, file: u32, attr: &crate::attr::Attr) -> bo
 }
 
 /// Rejects a `#[link(.., cfg(..))]` among `attrs` of unit `file` when
-/// its crate does not enable `#![feature(link_cfg)]` (PA34), at the
-/// attribute.
+/// its crate does not enable `#![feature(link_cfg)]`, at the attribute.
 pub fn check_link_cfg(
     linter: &Linter<'_>,
     file: u32,
@@ -508,9 +507,9 @@ pub fn check_link_cfg(
 
 /// `(unit, offset)` of every `#[link(.., cfg(..))]` that configuration
 /// kept on a still enabled owner of a crate without `link_cfg`, by unit
-/// and offset (PA34). The reference gates every attribute owner:
-/// fields, parameters, generics, statements and expressions as well as
-/// items and external blocks.
+/// and offset. The reference gates every attribute owner: fields,
+/// parameters, generics, statements and expressions as well as items
+/// and external blocks.
 pub fn ungated_link_cfgs(linter: &Linter<'_>) -> Vec<(u32, u32)> {
     let k = linter.k;
     let mut found = Vec::new();
@@ -529,7 +528,7 @@ pub fn ungated_link_cfgs(linter: &Linter<'_>) -> Vec<(u32, u32)> {
 }
 
 /// The native link manifest of `libraries`: schema 1, or schema 2 with
-/// the original Rust personality under `--panic=unwind` (PA38 hosts).
+/// the original Rust personality under `--panic=unwind` (hosts).
 pub fn native_manifest(libraries: &[NativeLibrary], unwind: bool) -> String {
     let mut out = String::from(if unwind {
         "{\"schema\":2,\"target\":\"x86_64-linux\",\"panic\":\"unwind\",\

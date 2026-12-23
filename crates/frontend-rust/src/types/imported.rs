@@ -1,22 +1,21 @@
-//! Imported declarations (PA29): the typer states the declarations a
-//! client names from its crate graph's metadata, as it states the
-//! library's published items ([`super::library`]), in the tables a
-//! sourced item fills from syntax.
+//! Imported declarations: the typer states the declarations a client
+//! names from its crate graph's metadata, as it states the library's
+//! published items ([`super::library`]), in the tables a sourced item
+//! fills from syntax.
 //!
-//! Only demanded declarations are decoded: those a resolved path names
-//! (and a `main` an import binds), then the nominal types their types
-//! reach. A function is its signature's item type, its lifetimes early
-//! or late as its provider declared them (version 12; else its binder
-//! regions late-bound); a nominal type's lifetimes are early, with their
-//! variances and outlives predicates; a struct is a record aggregate whose private
-//! fields no client module may access; a source core's enum (PA31) is an
-//! aggregate with its provider's variants and discriminants, each
-//! tuple or unit variant its own constructor; a constant is its type with its
-//! provider-evaluated value ([`Cx::imported_value`]); a static is its
-//! type, a `static mut` listed ([`super::Typed::imported_mut_statics`]),
-//! an immutable one's packed value read when a constant demands it
-//! ([`Cx::imported_static_value`]). The provider proved each
-//! declaration: nothing is re-checked.
+//! Only demanded declarations are decoded: those a resolved path names (and a
+//! `main` an import binds), then the nominal types their types reach. A
+//! function is its signature's item type, its lifetimes early or late as its
+//! provider declared them (version 12; else its binder regions late-bound); a
+//! nominal type's lifetimes are early, with their variances and outlives
+//! predicates; a struct is a record aggregate whose private fields no client
+//! module may access; a source core's enum is an aggregate with its
+//! provider's variants and discriminants, each tuple or unit variant its own
+//! constructor; a constant is its type with its provider-evaluated value
+//! ([`Cx::imported_value`]); a static is its type, a `static mut` listed
+//! ([`super::Typed::imported_mut_statics`]), an immutable one's packed value
+//! read when a constant demands it ([`Cx::imported_static_value`]). The
+//! provider proved each declaration: nothing is re-checked.
 
 use super::adt::{Adt, Field, Repr};
 use super::discr::{Arena, Value};
@@ -37,7 +36,7 @@ type NominalOutlives = (
 
 /// The decoding state: each crate's decoded type records, the structs
 /// reserved but not yet filled and the functions whose templates are
-/// demanded (PA31).
+/// demanded.
 #[derive(Default)]
 pub(crate) struct Decoding {
     types: FxMap<(u32, u32), TyId>,
@@ -147,7 +146,7 @@ impl Cx<'_> {
             return Ok(());
         }
         // The operator and `sync` language traits its source cores
-        // declare (PA31, [`super::opcall::SOURCE_LANGS`]).
+        // declare ([`super::opcall::SOURCE_LANGS`]).
         if k.no_core {
             for (at, spelling) in super::opcall::SOURCE_LANGS.iter().enumerate() {
                 if k.imported
@@ -161,16 +160,16 @@ impl Cx<'_> {
         let mut demanded: Vec<u32> = (k.refs.iter())
             .filter_map(|r| match r.target {
                 Target::Def(def) if k.imported.contains(def) => Some(def),
-                // A member path of an imported declaration (PA31): an
-                // opaque one's stops the client, a struct's names its
-                // inherent members.
+                // A member path of an imported declaration: an opaque
+                // one's stops the client, a struct's names its inherent
+                // members.
                 Target::Associated(def) if k.imported.contains(def) => Some(def),
                 _ => None,
             })
             .collect();
         // An imported trait a `use` binds is in scope for method calls
-        // (`use dep::Score;` then `0u8.fixed()`, PA31); one its provider
-        // could not transport stops the client only when named.
+        // (`use dep::Score;` then `0u8.fixed()`); one its provider could
+        // not transport stops the client only when named.
         let transported = |def: u32| matches!(k.imported.decl(def), Some((_, Decl::Trait { .. })));
         demanded.extend(
             k.import_bindings
@@ -185,7 +184,7 @@ impl Cx<'_> {
                 .map(|b| b.def),
         );
         // So is one an underscore import or a glob of its unnamed public
-        // re-export gives (PA29 `use narrow::prelude::*;`), if the crate
+        // re-export gives (`use narrow::prelude::*;`), if the crate
         // writes a member of its name.
         demanded.extend(
             (k.underscore_imports[k.imported.unnamed..].iter())
@@ -200,7 +199,7 @@ impl Cx<'_> {
         {
             demanded.push(b.def);
         }
-        // A C string literal's type is the source `CStr` (PA31).
+        // A C string literal's type is the source `CStr`.
         if k.files.iter().any(|f| f.ast.has_c_strings())
             && let Some(cstr) = k
                 .imported
@@ -209,7 +208,7 @@ impl Cx<'_> {
             demanded.push(cstr);
         }
         // An inclusive range calls the source `RangeInclusive::new`; the
-        // other forms build its range structs (PA32).
+        // other forms build its range structs.
         if k.files.iter().any(|f| f.ast.has_inclusive_ranges())
             && let Some(new) = k
                 .imported
@@ -223,7 +222,7 @@ impl Cx<'_> {
             }
         }
         // A `for` loop's and a `?` operator's protocols are the source
-        // core's tagged declarations (PA32: [`super::forsource`],
+        // core's tagged declarations ([`super::forsource`],
         // [`super::tryop`]), declared with their traits and enums.
         if k.files.iter().any(|f| f.ast.has_for_loops()) {
             for name in FOR_PROTOCOL {
@@ -231,8 +230,8 @@ impl Cx<'_> {
             }
         }
         // The operators it writes call its source core's operator traits
-        // (PA32, [`super::opcall`]), bound as a source core's own; an
-        // index its `Index`/`IndexMut`, a dereference its `Deref`.
+        // ([`super::opcall`]), bound as a source core's own; an index
+        // its `Index`/`IndexMut`, a dereference its `Deref`.
         if k.no_core {
             let written = k
                 .files
@@ -254,8 +253,9 @@ impl Cx<'_> {
                 demanded.extend(k.imported.source_role(crate::metadata::LANG_ROLE, name));
             }
             // Its source core's `Drop` and that trait's impls: the
-            // destructors of the core's records its instances hold (PA32,
-            // [`super::Cx::register_source_drops`]: sort's `CopyOnDrop`).
+            // destructors of the core's records its instances hold
+            // ([`super::Cx::register_source_drops`]: sort's
+            // `CopyOnDrop`).
             demanded.extend(k.imported.source_role(crate::metadata::LANG_ROLE, "drop"));
             // The metadata of a pointer to an object
             // ([`super::pointee`]).
@@ -264,7 +264,7 @@ impl Cx<'_> {
                     .source_role(crate::metadata::LANG_ROLE, "dyn_metadata"),
             );
             // Its statics owe its source core's `Sync` and that trait's
-            // impls (PA32 `static COUNTER: AtomicUsize`,
+            // impls (`static COUNTER: AtomicUsize`,
             // [`super::Cx::check_static_sync`]).
             if k.defs
                 .iter()
@@ -274,21 +274,21 @@ impl Cx<'_> {
             }
         }
         // A closure's type needs the source `Copy` and callable traits
-        // (PA32, [`super::closure`]).
+        // ([`super::closure`]).
         if k.files.iter().any(|f| f.ast.has_closures()) {
             for name in CLOSURE_TRAITS {
                 demanded.extend(k.imported.source_role(crate::metadata::LANG_ROLE, name));
             }
         }
         // A generated body's type needs its protocol's declarations, as an
-        // imported one's does (PA43, [`Cx::import_protocol`]).
+        // imported one's does ([`Cx::import_protocol`]).
         if k.files.iter().any(|f| f.ast.has_generated_blocks()) {
             for name in (super::importclosure::PROTOCOLS.into_iter().flatten()).copied() {
                 demanded.extend(k.imported.source_role(crate::metadata::LANG_ROLE, name));
             }
         }
-        // An async closure's calls are its source core's (PA44,
-        // [`super::asyncclosure`]).
+        // An async closure's calls are its source core's
+        // ([`super::asyncclosure`]).
         if k.files.iter().any(|f| f.ast.has_async_closures()) {
             for name in ["async_fn", "async_fn_mut", "async_fn_once"] {
                 demanded.extend(k.imported.source_role(crate::metadata::LANG_ROLE, name));
@@ -360,8 +360,8 @@ impl Cx<'_> {
         self.settle_imports()
     }
 
-    /// States the imported declarations the crate names (PA29), their
-    /// impls indexed: an early evaluation may select one.
+    /// States the imported declarations the crate names, their impls
+    /// indexed: an early evaluation may select one.
     pub(super) fn state_imported(&mut self) -> TResult<()> {
         self.out.with_host(|host| host.declare_imported())?;
         for at in 0..self.out.traits.impls.len() as u32 {
@@ -538,7 +538,7 @@ impl Cx<'_> {
                 ..
             } => {
                 // A source core's function is instantiated from its
-                // template (PA31).
+                // template.
                 if !matches!(body, crate::metadata::BodyRef::None) {
                     self.out.decoding.callees.push(def);
                 }
@@ -557,7 +557,7 @@ impl Cx<'_> {
                 }
                 let targs = self.import_params(c, def, &params)?;
                 self.param_bits(c, &params);
-                // Its trait predicates (PA31), their traits declared.
+                // Its trait predicates, their traits declared.
                 if !preds.is_empty() {
                     let range = self.import_preds(c, &preds)?;
                     self.out.traits.pred_range.insert(def, range);
@@ -601,7 +601,7 @@ impl Cx<'_> {
             Decl::Struct { .. } | Decl::Enum { .. } => {
                 self.reserve_nominal(def);
             }
-            // A variant's enum (PA31); a tuple or unit variant is its own
+            // A variant's enum; a tuple or unit variant is its own
             // constructor.
             Decl::Variant { owner, .. } => {
                 let owner = self.k.imported.def_of(c, owner);
@@ -635,7 +635,7 @@ impl Cx<'_> {
                 }
                 // A trait's constant is declared with its trait, whose
                 // impls select it (a template may read one its client
-                // never names: core's `IsUnit::IS_UNIT`, PA32).
+                // never names: core's `IsUnit::IS_UNIT`).
                 if let Some(owner) = self.member_trait(def) {
                     self.declare_imported_trait(c, owner)?;
                 }
@@ -693,8 +693,8 @@ impl Cx<'_> {
                 let owner = self.k.imported.def_of(c, owner);
                 self.declare_imported_trait(c, owner)?;
             }
-            // A source core's trait with its impls (PA31); an impl is
-            // declared with its trait.
+            // A source core's trait with its impls; an impl is declared
+            // with its trait.
             Decl::Trait { .. } => self.declare_imported_trait(c, def)?,
             Decl::Impl { .. } | Decl::Inherent { .. } => {}
             // A constructor's struct records it ([`Cx::reserve_struct`]).
@@ -706,8 +706,8 @@ impl Cx<'_> {
                 }
                 self.out.decoding.ctors.push(def);
             }
-            // A declaration the provider could not transport (PA31)
-            // stops the client that names it.
+            // A declaration the provider could not transport stops the
+            // client that names it.
             Decl::Opaque { .. } => self.refuse_import(def),
         }
         Ok(())
@@ -759,7 +759,7 @@ impl Cx<'_> {
             self.out.decoding.members.extend(stated);
             (derives, shape, repr, is_union) = (d, s, r, union);
             self.import_regions(c, def, regions);
-            // A generic struct's parameters and their variances (PA31).
+            // A generic struct's parameters and their variances.
             if !params.is_empty() {
                 // A malformed value type of a const parameter leaves the
                 // parameters undeclared; the admission checked records.
@@ -814,9 +814,9 @@ impl Cx<'_> {
         }
     }
 
-    /// Reserves imported enum `def` (PA31): its identity, parameters,
-    /// variants with their constructors and discriminants, and inherent
-    /// members; its fields are filled with the structs'.
+    /// Reserves imported enum `def`: its identity, parameters, variants
+    /// with their constructors and discriminants, and inherent members;
+    /// its fields are filled with the structs'.
     fn reserve_enum(&mut self, def: u32) -> TyId {
         if self.out.def_ty[def as usize] != NONE {
             return self.out.def_ty[def as usize];
@@ -924,8 +924,8 @@ impl Cx<'_> {
             }
         }
         // A field-less non-unit variant's written discriminant makes the
-        // enum ineligible, as the provider's own (PA29 `imported-enum-casts/
-        // reject-explicit-empty`).
+        // enum ineligible, as the provider's own
+        // (`imported-enum-casts/reject-explicit-empty`).
         let explicit = variants
             .iter()
             .any(|v| v.explicit && v.shape != Shape::Unit);
@@ -934,8 +934,8 @@ impl Cx<'_> {
         Ok(())
     }
 
-    /// A trait object of crate `c`'s records (PA31): its principal and
-    /// auto traits (declared), binder, arguments and lifetime bound.
+    /// A trait object of crate `c`'s records: its principal and auto
+    /// traits (declared), binder, arguments and lifetime bound.
     fn import_dyn(
         &mut self,
         c: u32,
@@ -1179,7 +1179,7 @@ impl Cx<'_> {
                 || (typing && k.member_names.contains_key(&k.defs[def as usize].name.0))
         };
         // Then those the graph's libraries declare for another crate's
-        // type (PA46).
+        // type.
         let extended = k.imported.extensions(owner).iter().rev();
         extended
             .filter(|(c, m)| wanted(*c, m))
@@ -1287,7 +1287,7 @@ impl Cx<'_> {
         let at = named.partition_point(|&(other, _)| other < def);
         named.insert(at, (def, impl_def));
         // A constant's name marks member paths as constants in patterns
-        // (`i32::MIN..=-1`, PA32).
+        // (`i32::MIN..=-1`).
         if self.k.defs[def as usize].kind == crate::names::DefKind::Const {
             self.out
                 .inherent
@@ -1321,7 +1321,7 @@ impl Cx<'_> {
         }
         // An unsized last field makes the struct unsized, sized where its
         // tail parameter's argument is (a `?Sized` parameter, directly or
-        // as an aggregate's tail: PA31 `derived-sizing`); an aggregate tail
+        // as an aggregate's tail: `derived-sizing`); an aggregate tail
         // reserved sized settles with the crate's
         // ([`Cx::settle_unsized_tails`]).
         let last = self
@@ -1357,11 +1357,11 @@ impl Cx<'_> {
         v.count += 1;
     }
 
-    /// The source `CStr` type a C string literal refers to (PA31): a
-    /// source core's own `#[lang = "CStr"]` struct (PA32, its storage
-    /// checked by [`super::cstr`]), else its source graph's `cstr_type`.
-    /// A source crate without one lacks its completed declaration; any
-    /// other crate its actual one.
+    /// The source `CStr` type a C string literal refers to: a source
+    /// core's own `#[lang = "CStr"]` struct (its storage checked by
+    /// [`super::cstr`]), else its source graph's `cstr_type`. A source
+    /// crate without one lacks its completed declaration; any other
+    /// crate its actual one.
     pub(super) fn source_cstr(&self) -> Result<TyId, &'static str> {
         let own = (self.k.lang_structs.iter()).find(|(lang, _)| self.k.no_core && lang == "CStr");
         let def = own.map(|&(_, def)| def).or_else(|| {
@@ -1468,8 +1468,8 @@ impl Cx<'_> {
                 if targs.is_empty() && args.is_empty() {
                     base
                 } else {
-                    // A generic nominal type's instance (PA31), its
-                    // lifetime arguments raw regions (version 12).
+                    // A generic nominal type's instance, its lifetime
+                    // arguments raw regions (version 12).
                     let targs = targs
                         .into_iter()
                         .map(|i| self.import_type(c, i))
@@ -1479,7 +1479,7 @@ impl Cx<'_> {
                     self.out.types.intern(TyKind::Adt { def, args, targs })
                 }
             }
-            // A source core's type parameter (PA31).
+            // A source core's type parameter.
             TypeRecord::Param {
                 ordinal,
                 index,
@@ -1520,7 +1520,7 @@ impl Cx<'_> {
                 let (elem, len) = (self.import_type(c, elem)?, self.import_type(c, len)?);
                 self.out.types.array_of(elem, len)
             }
-            // A trait object (PA31), its traits declared.
+            // A trait object, its traits declared.
             TypeRecord::Dyn {
                 principal,
                 binders,
@@ -1558,9 +1558,9 @@ impl Cx<'_> {
                     targs,
                 })
             }
-            // A body template's function item (PA31), its declaration
-            // declared with it.
-            // A template's closure (version 26), its entry decoded once.
+            // A body template's function item, its declaration declared
+            // with it. A template's closure (version 26), its entry
+            // decoded once.
             TypeRecord::Closure { entry, args, targs } => {
                 let id = self.import_closure(c, entry)?;
                 let targs = targs
@@ -1678,8 +1678,8 @@ impl Cx<'_> {
 
     /// Unpacks imported static `def`'s value into an `arena` slot of its
     /// own, which its referents select from: the slot. `open` holds the
-    /// statics being unpacked and their slots (a pointer leaf back to
-    /// one refers to its slot, PA29 `static N: Node = Node { next: &N }`).
+    /// statics being unpacked and their slots (a pointer leaf back to one
+    /// refers to its slot, `static N: Node = Node { next: &N }`).
     fn static_slot(&self, arena: &mut Arena, def: u32, open: &mut Vec<(u32, u32)>) -> Option<u32> {
         let (
             c,
@@ -1894,8 +1894,8 @@ fn scalar_value(t: TyId, image: &[u8]) -> Option<Value> {
 }
 
 impl Cx<'_> {
-    /// Declares the graph's `panic_location` language struct (PA31), the
-    /// type of the locations a tracked function's callers pass.
+    /// Declares the graph's `panic_location` language struct, the type
+    /// of the locations a tracked function's callers pass.
     fn declare_location(&mut self) -> TResult<()> {
         match self
             .k

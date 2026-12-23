@@ -1,4 +1,4 @@
-//! Coercions to trait objects over pending arguments (PA23).
+//! Coercions to trait objects over pending arguments.
 //!
 //! A generic signature's `&dyn A<T>` (or a body annotation's `&dyn
 //! A<_>`) instantiates to a local object ([`super::infer::Shape::Dynamic`])
@@ -401,7 +401,7 @@ impl Body<'_, '_> {
     /// The failure of a coercion to an object whose source was open, before
     /// that of a use's `goal` the same argument decided: the reference
     /// selects a coercion's implementation where it is written, so its
-    /// conditions come first (PA23 `open-storage/bad-bound`: `let c =
+    /// conditions come first (`open-storage/bad-bound`: `let c =
     /// Cell::empty(); let d: &dyn Count = &c; c.check(false)`).
     #[cold]
     pub(super) fn failed_unsizing(&mut self, goal: &Goal) -> Option<TypeError> {
@@ -428,8 +428,8 @@ impl Body<'_, '_> {
     }
 
     /// Whether a coercion to an object still has an open source or object:
-    /// the body needs annotations, whatever its goals lack (PA23
-    /// `object-arguments/ambiguous`, `open-storage/ambiguous`).
+    /// the body needs annotations, whatever its goals lack
+    /// (`object-arguments/ambiguous`, `open-storage/ambiguous`).
     pub(super) fn open_unsizing(&mut self) -> bool {
         let sides: Vec<(T, T)> = (self.pending_objects.iter())
             .map(|p| (p.3.1, p.4.1))

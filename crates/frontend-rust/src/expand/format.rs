@@ -1,10 +1,10 @@
 //! `format_args!`, `const_format_args!` and `format_args_nl!` bound in a
-//! source core (PA32): rustc 1.98's builtin — `rustc_parse_format`'s
-//! template grammar and `rustc_builtin_macros::format`'s argument rules —
-//! lowered as `rustc_ast_lowering::format` lowers it (display literals
-//! inlined, the template encoded as `core::fmt`'s byte code, one
-//! `Argument` per distinct argument and trait in first-use order), but
-//! spelled as syntax:
+//! source core: rustc 1.98's builtin — `rustc_parse_format`'s template
+//! grammar and `rustc_builtin_macros::format`'s argument rules — lowered
+//! as `rustc_ast_lowering::format` lowers it (display literals inlined,
+//! the template encoded as `core::fmt`'s byte code, one `Argument` per
+//! distinct argument and trait in first-use order), but spelled as
+//! syntax:
 //!
 //! - literals only: `$format_arguments::from_str("..")`, or
 //!   `from_str_nonconst` once an argument was inlined;

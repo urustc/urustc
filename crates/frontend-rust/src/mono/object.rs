@@ -1,4 +1,4 @@
-//! Trait object uses of concrete bodies (PA23).
+//! Trait object uses of concrete bodies.
 //!
 //! The walk records each body value that unsizes a concrete referent to
 //! an object (a borrow of a sized place at a reference or raw pointer
@@ -114,7 +114,7 @@ impl ObjectEnd {
 
 impl Walk<'_> {
     /// The referent of a reference or raw pointer type `t` that is an
-    /// object or a struct whose tails reach one (PA23 `storage/tails`).
+    /// object or a struct whose tails reach one (`storage/tails`).
     fn object_referent(&self, t: TyId) -> Option<TyId> {
         let types = &self.typed.types;
         let referent = match types.kind(t) {
@@ -202,9 +202,9 @@ impl Walk<'_> {
     }
 
     /// Lists the table struct unsizing value `v` of operand `operand`
-    /// needs (PA32, `CastKind::Unsize`): its changed pointer's, reached
-    /// through each struct's changed argument, or the upcast of an object
-    /// pointee (PA33, `Box<dyn Error + Send + Sync>` to `Box<dyn Error>`).
+    /// needs (`CastKind::Unsize`): its changed pointer's, reached through
+    /// each struct's changed argument, or the upcast of an object pointee
+    /// (`Box<dyn Error + Send + Sync>` to `Box<dyn Error>`).
     pub(super) fn object_struct_cast(&mut self, frame: &mut Frame, v: usize, operand: u32) {
         let start = self.b.bodies[frame.body as usize].values as usize;
         let (mut x, mut y) = (
@@ -222,7 +222,7 @@ impl Walk<'_> {
                 ) if def == d => {
                     // Compared erased, interning: a region-only difference
                     // is none (two objects' erased forms may not be interned
-                    // yet, PA33 `Box<dyn Sub>` to `Box<dyn Base>`).
+                    // yet, `Box<dyn Sub>` to `Box<dyn Base>`).
                     let (a, b) = (types.list(a).to_vec(), types.list(b).to_vec());
                     let changed = a.into_iter().zip(b).find(|&(p, q)| {
                         p != q
@@ -283,7 +283,7 @@ impl Walk<'_> {
     }
 
     /// Records value `v` of `frame` when it upcasts an object: a borrow
-    /// or a raw pointer conversion (PA23 `upcast-raw`). An upcast first
+    /// or a raw pointer conversion (`upcast-raw`). An upcast first
     /// demanded is selected when the body ends.
     pub(super) fn object_visit(&mut self, frame: &mut Frame, v: usize) {
         let value = self.b.values[v];
@@ -337,7 +337,7 @@ impl Walk<'_> {
             self.out
                 .objects
                 .insert(v as u32, ObjectUse::Upcast { from, to: object });
-            // A fixed table's upcasts are views of it (PA46).
+            // A fixed table's upcasts are views of it.
             if self.k.separate() {
                 return;
             }
@@ -486,12 +486,12 @@ impl Walk<'_> {
             concrete, object, ..
         } = self.out.tables[table as usize];
         let Slot { method, app, .. } = self.out.layouts[&object][at];
-        // A callable object's slot (PA24).
+        // A callable object's slot.
         if let Some(kind) = self.k.callable_kind(method) {
             return self.callable_slot(concrete, kind);
         }
-        // So is a source core's callable trait's method (PA32); its
-        // `call_once` moves the object's data out (PA33).
+        // So is a source core's callable trait's method; its
+        // `call_once` moves the object's data out.
         let traits = &self.typed.traits;
         let lang = traits
             .member_of
@@ -572,7 +572,7 @@ impl Walk<'_> {
         targs: List,
     ) -> LResult<(u32, Option<Frame>)> {
         // An imported member's body is its provider's template: each use
-        // an instance (PA31), as a call's.
+        // an instance, as a call's.
         if targs == crate::types::ty::List::EMPTY
             && !self.typed.defines_opaque(def)
             && !self.imported_template(def)?
@@ -598,9 +598,9 @@ impl Walk<'_> {
     /// Whether method `method`'s own where-clauses under its trait's
     /// application `app` cannot hold: a user trait's selects no impl
     /// whose own conditions hold, a concrete type misses an auto trait's
-    /// (PA23 `auto-vacant-slot`) or a built-in Copy, Clone or Sized bound
-    /// on a composite subject (`object-vacant-copy-method`). Its slot is
-    /// then vacant (rustc's impossible predicates).
+    /// (`auto-vacant-slot`) or a built-in Copy, Clone or Sized bound on a
+    /// composite subject (`object-vacant-copy-method`). Its slot is then
+    /// vacant (rustc's impossible predicates).
     fn vacant(&mut self, method: u32, app: List) -> bool {
         let targs: Vec<TyId> = self.typed.types.list(app).to_vec();
         if !self.preds_hold(method, &targs, IMPL_DEPTH) {
@@ -810,7 +810,7 @@ impl Walk<'_> {
                     args,
                     output,
                 };
-                // A callable trait's one method is its slot (PA24).
+                // A callable trait's one method is its slot.
                 if self.k.callable_kind(def).is_some() {
                     layout.push(slot(def, NONE));
                 }

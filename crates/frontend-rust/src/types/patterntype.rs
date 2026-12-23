@@ -1,12 +1,12 @@
-//! Pattern types (PA31, PA32): `core::pat::pattern_type!(BASE is PAT)`.
+//! Pattern types: `core::pat::pattern_type!(BASE is PAT)`.
 //!
 //! A source core binds `pattern_type!` with `#[rustc_builtin_macro]`
-//! ([`crate::expand`]). `BASE is !null` (PA31, `NonNull`'s field) is a
+//! ([`crate::expand`]). `BASE is !null` (`NonNull`'s field) is a
 //! [`TyFlavor::NotNull`] type node over the base, lowered here to
 //! [`TyKind::Pattern`] with pattern [`super::ty::NOT_NULL`]. `BASE is
-//! RANGES` (PA32, `num/niche_types.rs`' `NonZero` and `Nanoseconds`
-//! inners) is a [`TyFlavor::PatRange`] node over the base and a range or
-//! two range alternatives, lowered to the interned inclusive ranges
+//! RANGES` (`num/niche_types.rs`' `NonZero` and `Nanoseconds` inners) is
+//! a [`TyFlavor::PatRange`] node over the base and a range or two range
+//! alternatives, lowered to the interned inclusive ranges
 //! ([`super::ty::Types::range_pattern`]) in the base's bits, so equal
 //! value sets are one type (`1..=5` is `1..=0x5`).
 //!
@@ -17,14 +17,13 @@
 //!
 //! The range rules are rustc's AST lowering (`lower_ty_pat`: an open
 //! start or end is the base's `RangeMin`/`RangeMax`, an exclusive end
-//! `RangeSub` of it) with the reference's checks and messages (probes
-//! `student.tests/pa32/loop177/pattern_ranges`), in its order: the base
-//! (an integer or `char`), the family's language items (alternatives from
-//! the last, an open end at the alternative, an exclusive end at the
-//! end), the ends as anonymous constants of the base, reversed ends, then
-//! the alternatives (a signed base, one starting at the minimum, the
-//! other ending at the maximum, no overlap: rustc's layout's wrapping
-//! valid range).
+//! `RangeSub` of it) with the reference's checks and messages, in its
+//! order: the base (an integer or `char`), the family's language items
+//! (alternatives from the last, an open end at the alternative, an
+//! exclusive end at the end), the ends as anonymous constants of the
+//! base, reversed ends, then the alternatives (a signed base, one
+//! starting at the minimum, the other ending at the maximum, no overlap:
+//! rustc's layout's wrapping valid range).
 //!
 //! [`TyFlavor::NotNull`]: crate::syntax::TyFlavor::NotNull
 //! [`TyFlavor::PatRange`]: crate::syntax::TyFlavor::PatRange

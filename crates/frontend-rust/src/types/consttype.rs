@@ -1,5 +1,5 @@
-//! Type environments of the typer's constant machine (PA32): a generic
-//! `const fn` call runs its body under its type arguments.
+//! Type environments of the typer's constant machine: a generic `const
+//! fn` call runs its body under its type arguments.
 //!
 //! The machine reads the typer's tables and cannot intern a substituted
 //! type, so a type is a closure [`MTy`]: a type and the environment whose
@@ -20,8 +20,7 @@
 //!
 //! The reference runs generic frames (core's `checked_ilog2` calls
 //! `NonZero::new(self)`, whose `transmute_unchecked::<T, Option<Self>>`
-//! names the `T::NonZeroInner` field); probes
-//! `student.tests/pa32/loop177/layout/`.
+//! names the `T::NonZeroInner` field);.
 
 use super::discr::{EResult, Eval, NOT_CONSTANT, Value};
 use super::ty::{List, TyId, TyKind};
@@ -316,7 +315,7 @@ impl Eval<'_, '_> {
     /// the innermost frame's environment: the selected impl's constant, or
     /// the trait's default, run as a frame under the selection's
     /// arguments; an imported one's is its provider's value, else its
-    /// initializer's template (PA46).
+    /// initializer's template.
     pub(super) fn selected_const(
         &self,
         (file, node): (u32, NodeId),

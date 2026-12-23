@@ -1,5 +1,5 @@
-//! Parenthesized arguments on a source core's callable traits (PA32):
-//! `F: Fn(A, B) -> R` on the `fn`/`fn_mut`/`fn_once` language traits is
+//! Parenthesized arguments on a source core's callable traits: `F:
+//! Fn(A, B) -> R` on the `fn`/`fn_mut`/`fn_once` language traits is
 //! rustc's `F: Fn<(A, B)>` with `<F as FnOnce<(A, B)>>::Output == R`
 //! (`()` without an output), in that order.
 //!
@@ -15,11 +15,11 @@
 //! `dyn for<'a> Fn(&'a T) -> &'a U`), in the canonical form
 //! (`bound(0, i)`, [`super::object`]).
 //!
-//! The async callable traits' (PA44) are sugar for the same arguments,
-//! with `<F as AsyncFnOnce<(A, B)>>::Output == R`, the value of the
-//! future a call gives.
+//! The async callable traits' are sugar for the same arguments, with
+//! `<F as AsyncFnOnce<(A, B)>>::Output == R`, the value of the future a
+//! call gives.
 //!
-//! The course library's callable traits keep PA24's model
+//! The course library's callable traits keep closure typing's model
 //! ([`super::callable`]); this one serves the source traits, whose
 //! declarations are the pinned core's.
 

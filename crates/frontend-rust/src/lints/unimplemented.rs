@@ -1,6 +1,6 @@
 //! `#[rustc_on_unimplemented]` and `#[diagnostic::on_unimplemented]` on
-//! traits (PA19): the custom message, label and notes of a trait goal that
-//! no assumption or implementation proves.
+//! traits: the custom message, label and notes of a trait goal that no
+//! assumption or implementation proves.
 //!
 //! The attribute takes a parenthesized list of `message`, `label` and
 //! `note` options (and, in the internal form, `parent_label` and one level
@@ -131,8 +131,8 @@ fn meta<'s>(forest: &Forest, src: &'s str, (start, end): (u32, u32)) -> Option<M
 }
 
 /// The merged `#[diagnostic::NAME(..)]` directive among `attrs`, if any
-/// (PA41: `on_unmatched_args` on a macro, `on_const` on an impl,
-/// `on_move` on an aggregate); the lint phase reported its problems.
+/// (`on_unmatched_args` on a macro, `on_const` on an impl, `on_move` on
+/// an aggregate); the lint phase reported its problems.
 pub fn directive_of(
     forest: &Forest,
     src: &str,

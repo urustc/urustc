@@ -1,20 +1,19 @@
-//! A source core's index expressions (PA32): with the `index` language
-//! trait, rustc's `check_expr_index` types the index without an
-//! expectation and calls `Index::index(&base, index)` on the base below
-//! its references; the place's type is the result's referent. Writeback's
+//! A source core's index expressions: with the `index` language trait,
+//! rustc's `check_expr_index` types the index without an expectation and
+//! calls `Index::index(&base, index)` on the base below its references;
+//! the place's type is the result's referent. Writeback's
 //! `fix_index_builtin_expr` keeps an array or slice indexed by `usize`
-//! builtin; a mutable use calls `IndexMut::index_mut` (`index_mut`, PA26's
-//! [`Body::index_mutably`]).
+//! builtin; a mutable use calls `IndexMut::index_mut` (`index_mut`,
+//! operator typing's [`Body::index_mutably`]).
 //!
-//! The reference's rules (probes `student.tests/pa32/loop177/ops/`):
-//! the base is the value below every reference (`x[3]` for `x: &&S`
-//! indexes `S`; an impl for `&S` is not selected), an array is not
-//! unsized to its slice, and the type is `<B as Index<I>>::Output` for
-//! the index's type `I` — a `u8` index of a slice whose `Index` covers
-//! `usize` alone is the projection's error at the index. The student
-//! types an array or slice indexed by `usize` (or an integer literal)
-//! builtin at once; the reference also owes `B: Index<usize>` there
-//! (known differences, `notes/pa32.md`).
+//! The reference's rules: the base is the value below every reference
+//! (`x[3]` for `x: &&S` indexes `S`; an impl for `&S` is not selected),
+//! an array is not unsized to its slice, and the type is `<B as
+//! Index<I>>::Output` for the index's type `I` — a `u8` index of a
+//! slice whose `Index` covers `usize` alone is the projection's error
+//! at the index. The student types an array or slice indexed by `usize`
+//! (or an integer literal) builtin at once; the reference also owes `B:
+//! Index<usize>` there (known differences).
 
 use super::body::{Body, Expect};
 use super::infer::{T, VarKind, View};
@@ -81,8 +80,8 @@ impl Body<'_, '_> {
             _ => ti,
         };
         // The base below its references, then through overloaded `Deref`
-        // steps while no `Index` applies (PA32, [`Body::index_derefs`]):
-        // the dereferences count from the last step's referent.
+        // steps while no `Index` applies ([`Body::index_derefs`]): the
+        // dereferences count from the last step's referent.
         let (mut origin, mut steps) = (t, Vec::new());
         loop {
             if usize_index

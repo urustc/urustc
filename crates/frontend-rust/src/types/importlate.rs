@@ -1,6 +1,6 @@
-//! Imported declarations stated after typing (PA29's on-demand loading):
-//! a separate client decodes a provider's body when an instance demands
-//! it ([`Typed::demand_body`]), so the declarations that body names are
+//! Imported declarations stated after typing (the on-demand loading): a
+//! separate client decodes a provider's body when an instance demands it
+//! ([`Typed::demand_body`]), so the declarations that body names are
 //! stated once the crate's own items are typed. Typing derived its
 //! records of the declarations it stated in passes over all of them
 //! ([`super::check_crate`]); the ones stated here derive theirs as they

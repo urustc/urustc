@@ -1,4 +1,4 @@
-//! Token trees (PA3).
+//! Token trees.
 //!
 //! A [`Forest`] is one flat preorder array of [`Node`]s. A group node spans
 //! its opening and closing delimiters and records `after`, the index of the
@@ -199,8 +199,8 @@ impl TreeBuilder {
         TreeBuilder::default()
     }
 
-    /// A builder that continues a finished forest (PA8 generated
-    /// attribute captures append to a unit's attribute forest).
+    /// A builder that continues a finished forest (generated attribute
+    /// captures append to a unit's attribute forest).
     pub fn resume(forest: Forest) -> TreeBuilder {
         TreeBuilder {
             nodes: forest.nodes,
@@ -240,7 +240,7 @@ impl TreeBuilder {
     }
 
     /// Ends a sequence of root siblings that an accumulating forest keeps
-    /// (PA5 attribute captures): an empty boundary node at `offset`, the
+    /// (attribute captures): an empty boundary node at `offset`, the
     /// position of the source token after the sequence. A sequence that
     /// runs out reports its missing element there, as it would in a forest
     /// of the whole file. Boundary nodes are never part of a sequence.
@@ -337,10 +337,10 @@ impl TreeBuilder {
     }
 
     /// Finishes the forest pushed since the builder was last empty and
-    /// empties the builder for the next forest (PA4 macro captures). A
-    /// small forest is copied out at its exact size, so the builder keeps
-    /// its capacity and a capture costs one allocation; a large one takes
-    /// the builder's array itself, trimmed, instead of doubling the peak
+    /// empties the builder for the next forest (macro captures). A small
+    /// forest is copied out at its exact size, so the builder keeps its
+    /// capacity and a capture costs one allocation; a large one takes the
+    /// builder's array itself, trimmed, instead of doubling the peak
     /// footprint with a copy.
     pub fn finish_reusing(&mut self, eof: u32) -> Result<Forest, TreeError> {
         /// Forests of at least this many nodes (64 KiB) are not copied.

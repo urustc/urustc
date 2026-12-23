@@ -23,7 +23,7 @@ use crate::syntax::{Kind, NodeId};
 pub(super) struct Built {
     /// The last one typed.
     pub call: Option<(NodeId, T, T)>,
-    /// Those that initialize a local, by its definition (PA21's view).
+    /// Those that initialize a local, by its definition (the view).
     locals: FxMap<u32, (T, T)>,
 }
 
@@ -227,7 +227,8 @@ impl Body<'_, '_> {
     /// method call `node`, a trait's pick (`Array(x).wrap()`), before the
     /// pick's own types: its instantiated signature and item, once known.
     /// Those the constructor's arguments call wait for the write-back. The
-    /// PA21 view does so for a local such a call initializes too.
+    /// bound checking view does so for a local such a call initializes
+    /// too.
     pub(super) fn list_built_receiver(&mut self, node: NodeId) {
         let Kind::MethodCall(id) = self.ast.node(node).kind else {
             return;

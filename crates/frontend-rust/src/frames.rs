@@ -1,4 +1,4 @@
-//! What a generated body keeps across its suspensions (PA43).
+//! What a generated body keeps across its suspensions.
 //!
 //! An async block or function, a `gen` block or a `#[coroutine]` closure
 //! runs as one procedure per activation. Whatever an activation makes and

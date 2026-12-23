@@ -42,7 +42,7 @@ pub fn write_program(program: &Program, out: &mut impl Write) -> io::Result<()> 
             w.assembly_function(function, u)?;
         }
     }
-    // The module assembly blocks' invocations (PA42).
+    // The module assembly blocks' invocations.
     for &u in &program.assembly_globals {
         w.push("assembly_global ");
         w.asm_use(u);
@@ -117,7 +117,7 @@ struct Writer<'p, 'o, W: Write> {
     p: &'p Program,
     buf: Vec<u8>,
     out: &'o mut W,
-    /// The function being written's C-ABI object result (PA30).
+    /// The function being written's C-ABI object result.
     ret_obj: Option<ObjAbi>,
     /// Where the generated `rg.` symbol being written starts, when an
     /// exact linker name might hold it ([`Writer::settle`]).
@@ -127,8 +127,8 @@ struct Writer<'p, 'o, W: Write> {
 }
 
 /// The LowIR spellings of the procedures and globals whose linker names
-/// need an object spelling (PA30), each made once: a procedure's by its
-/// name (an alias's symbol is its owner's), a global's by its place.
+/// need an object spelling, each made once: a procedure's by its name
+/// (an alias's symbol is its owner's), a global's by its place.
 #[derive(Default)]
 struct Objects<'p> {
     functions: crate::names::FxMap<&'p str, String>,
@@ -170,7 +170,7 @@ impl<'p> Objects<'p> {
 /// The exact `rg.object.` names the program spells: its procedures' and
 /// named globals' (exports, used foreign declarations and the imported
 /// declarations it uses). An unused declaration's name is not one, as
-/// the reference spells it (review probes `review223/ok`, `xc5`).
+/// the reference spells it (review).
 fn present_object_names(program: &Program) -> crate::names::FxSet<&str> {
     let symbols = &program.symbols;
     let functions = (program.functions.iter()).filter_map(|f| symbols.named.get(&f.sym));
@@ -196,7 +196,7 @@ fn object_spelling(present: &crate::names::FxSet<&str>, kind: char, at: u32) -> 
 /// Whether linker name `name` has a byte outside LowIR's symbol alphabet
 /// (ASCII letters and digits, `_`, `$`, `.` and any non-ASCII byte): the
 /// LowIR symbol is then `rg.object.KIND.N.K`, its `object=` metadata the
-/// name (PA30, the reference's spelling).
+/// name (the reference's spelling).
 pub fn needs_object(name: &str) -> bool {
     (name.bytes()).any(|b| !(b.is_ascii_alphanumeric() || matches!(b, b'_' | b'$' | b'.' | 0x80..)))
 }
@@ -388,7 +388,7 @@ impl<W: Write> Writer<'_, '_, W> {
 
     /// Respells the generated symbol just written when an exact linker
     /// name holds it: `rg.internal.K.NAME`, `K` the least such name no
-    /// exact one holds (PA30, the reference's spelling; used or not, every
+    /// exact one holds (the reference's spelling; used or not, every
     /// exported and foreign name is reserved).
     fn settle(&mut self) {
         let Some(start) = self.generated.take() else {
@@ -427,7 +427,7 @@ impl<W: Write> Writer<'_, '_, W> {
 
     /// A data global's symbol: `@rg.data.N` by its place, or a vtable's
     /// `@rg.vtable.N` by its number (`id` the number with
-    /// [`crate::lowir::TABLE`] set, or its place; PA23).
+    /// [`crate::lowir::TABLE`] set, or its place).
     fn data(&mut self, id: u32) {
         let name = match self.p.globals.get(id as usize) {
             Some(g) if g.table != u32::MAX => crate::lowir::TABLE + g.table,
@@ -471,7 +471,7 @@ impl<W: Write> Writer<'_, '_, W> {
         self.data(id);
         self.push(" : obj<");
         self.obj((g.size, g.align));
-        // Another crate's global has no contents (PA29).
+        // Another crate's global has no contents.
         if g.declare {
             self.push(match (g.weak, g.writable) {
                 (false, true) => ">",
@@ -609,8 +609,8 @@ impl<W: Write> Writer<'_, '_, W> {
         self.push(")");
     }
 
-    /// A naked function's body after its declaration (PA42): `{ block
-    /// ^b0: asm @asmN(ARGS) unreachable }`, the reference's text.
+    /// A naked function's body after its declaration: `{ block ^b0: asm
+    /// @asmN(ARGS) unreachable }`, the reference's text.
     fn assembly_function(&mut self, f: &Function, u: AsmUse) -> io::Result<()> {
         self.push("assembly_function ");
         self.sym(f.sym);
@@ -635,7 +635,7 @@ impl<W: Write> Writer<'_, '_, W> {
     }
 
     /// The parameters; an `obj` one is the next C-ABI boundary from
-    /// [`Program::abi_objs`]`[objs]` (PA30).
+    /// [`Program::abi_objs`]`[objs]`.
     fn params(
         &mut self,
         params: &[Ty],
@@ -694,7 +694,7 @@ impl<W: Write> Writer<'_, '_, W> {
         }
     }
 
-    /// A result type: a C-ABI object's (PA30) or a scalar's.
+    /// A result type: a C-ABI object's or a scalar's.
     fn result(&mut self, ret: Ty, obj: Option<ObjAbi>) {
         match obj {
             Some(obj) if ret == Ty::Obj => self.obj_ty(obj),
@@ -718,8 +718,8 @@ impl<W: Write> Writer<'_, '_, W> {
         }
     }
 
-    /// A signature's variadic arity (PA30), `noreturn` and object result
-    /// classes (PA30).
+    /// A signature's variadic arity, `noreturn` and object result
+    /// classes.
     fn result_facts(&mut self, variadic: bool, noreturn: bool, obj: Option<ObjAbi>) {
         if variadic {
             self.push(" [arity=variadic]");
@@ -974,7 +974,7 @@ impl<W: Write> Writer<'_, '_, W> {
         }
     }
 
-    /// Assembly block `@asmN` (PA31): the reference's text.
+    /// Assembly block `@asmN`: the reference's text.
     fn assembly(&mut self, id: u32, asm: Assembly) -> io::Result<()> {
         match asm {
             Assembly::Inline(at) => {
@@ -1004,7 +1004,7 @@ impl<W: Write> Writer<'_, '_, W> {
                     self.line()?;
                 }
             }
-            // A fence's block (PA32): no operand, its text if any.
+            // A fence's block: no operand, its text if any.
             Assembly::Fence | Assembly::Barrier | Assembly::Pause => {
                 self.push("assembly @asm");
                 self.num(u128::from(id));
@@ -1026,8 +1026,8 @@ impl<W: Write> Writer<'_, '_, W> {
         Ok(())
     }
 
-    /// Source assembly block `@asmN` (PA32): its header, operands with
-    /// their one register alternative, and template pieces.
+    /// Source assembly block `@asmN`: its header, operands with their
+    /// one register alternative, and template pieces.
     fn inline_asm(&mut self, id: u32, asm: &InlineAsm) -> io::Result<()> {
         self.push("assembly @asm");
         self.num(u128::from(id));
@@ -1186,7 +1186,7 @@ impl<W: Write> Writer<'_, '_, W> {
         }
         self.push(")");
         // The classes of objects past a variadic call's fixed
-        // parameters, by argument (PA30).
+        // parameters, by argument.
         if let Some(CallAbi {
             tails: (first, end),
             ..
@@ -1316,7 +1316,7 @@ fn pred_name(pred: Pred) -> &'static str {
 }
 
 impl<W: Write> Writer<'_, '_, W> {
-    /// An atomic operation (PA28).
+    /// An atomic operation.
     fn atomic(&mut self, dst: u32, op: crate::lowir::AtomicOp) {
         use crate::lowir::AtomicKind;
         if op.kind != AtomicKind::Store {

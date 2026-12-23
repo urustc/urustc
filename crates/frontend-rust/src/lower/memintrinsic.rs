@@ -1,5 +1,5 @@
-//! Memory, bit and float intrinsics at runtime (PA32): a source core's
-//! declared intrinsics its consumers' instances call, expanded in place
+//! Memory, bit and float intrinsics at runtime: a source core's declared
+//! intrinsics its consumers' instances call, expanded in place
 //! ([`super::declintrinsic`]). Only the run's behavior is observable, so
 //! each is the plainest correct expansion:
 //!
@@ -643,8 +643,8 @@ impl Lower<'_> {
     /// (rustc's `size_and_align_of_dst`): a slice's or `str`'s length
     /// times its element, an object's vtable entries (size at 8,
     /// alignment at 16), or a struct's unsized tail after its sized
-    /// prefix (PA33 `RcInner<dyn Fn(u32) -> u32>`), the prefix's offset
-    /// plus the tail's size rounded up to the larger alignment.
+    /// prefix (`RcInner<dyn Fn(u32) -> u32>`), the prefix's offset plus
+    /// the tail's size rounded up to the larger alignment.
     fn dst_size_align(
         &mut self,
         frame: Frame,

@@ -1,19 +1,18 @@
-//! The `#[target_feature]` contracts (PA42).
+//! The `#[target_feature]` contracts.
 //!
 //! The item contracts ([`super::attrs`]) collect each `#[target_feature]`
 //! attribute and each function's first `#[inline]` when it is
 //! `#[inline(always)]`; this pass follows them, before typing, in their
-//! order (the reference's: probes `/tmp/pa42/p3` b13–b18 report an
-//! `#[inline]` contract of a later item first). Per attribute: a
-//! non-function owner, then a malformed input, then each requested name
-//! that is unknown, forbidden ([`features::INVALID`]) or behind a
-//! language gate the crate does not request ([`features::GATE`]), at its
-//! `enable` element; after a function's attributes, an
-//! `#[inline(always)]` (rustc's `check_result`). A safe trait method or
-//! trait impl method with target features is reported once the pass is
-//! done (probes b01, b05: later owner and inline errors come first).
-//! A statement or expression owner is [`super::attrs`]'s, as its lint
-//! scope is evaluated.
+//! order (the reference's: b13–b18 report an `#[inline]` contract of a
+//! later item first). Per attribute: a non-function owner, then a
+//! malformed input, then each requested name that is unknown, forbidden
+//! ([`features::INVALID`]) or behind a language gate the crate does not
+//! request ([`features::GATE`]), at its `enable` element; after a
+//! function's attributes, an `#[inline(always)]` (rustc's
+//! `check_result`). A safe trait method or trait impl method with target
+//! features is reported once the pass is done (probes b01, b05: later
+//! owner and inline errors come first). A statement or expression owner
+//! is [`super::attrs`]'s, as its lint scope is evaluated.
 
 use std::collections::hash_map::Entry;
 
@@ -45,7 +44,7 @@ pub fn check(linter: &mut Linter<'_>) -> LResult<()> {
     }
     let pending = std::mem::take(&mut linter.target_attrs);
     let k = linter.k;
-    // Each crate's own gate requests (a whole-graph guest's, PA33).
+    // Each crate's own gate requests (a whole-graph guest's).
     let mut requested_of: FxMap<u32, Vec<String>> = FxMap::default();
     let mut safe_trait = None;
     for (i, p) in pending.iter().enumerate() {

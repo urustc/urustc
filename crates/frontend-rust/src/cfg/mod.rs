@@ -1,10 +1,10 @@
-//! Conditional compilation (PA3): the configuration of the course target,
+//! Conditional compilation: the configuration of the course target,
 //! command-line `--cfg` options, predicate evaluation and the effects of
 //! `cfg` and `cfg_attr` attributes.
 //!
-//! PA3 computes configuration facts. The syntax owner decides which
-//! attributes belong to a construct and whether a disabled construct is
-//! removed.
+//! The token trees computes configuration facts. The syntax owner
+//! decides which attributes belong to a construct and whether a
+//! disabled construct is removed.
 
 pub mod checkcfg;
 mod effects;
@@ -27,12 +27,12 @@ pub use link::{is_link, operands as link_operands};
 pub use predicate::{Captured, Demand, Evaluator, Ext, List, captured_str};
 
 /// The message of a demanded `target_has_atomic_load_store` use without
-/// authority (PA8).
+/// authority.
 pub const ATOMIC_GATE: &str = "cfg(target_has_atomic_load_store) requires cfg_target_has_atomic or its actual macro allowance";
 
 /// The message of a demanded `target_has_reliable_f16`,
 /// `target_has_reliable_f16_math`, `target_has_reliable_f128` or
-/// `target_has_reliable_f128_math` use without authority (PA42).
+/// `target_has_reliable_f128_math` use without authority.
 pub const RELIABLE_FLOAT_GATE: &str =
     "float reliability cfg requires cfg_target_has_reliable_f16_f128 or its actual macro allowance";
 
@@ -40,9 +40,9 @@ pub const RELIABLE_FLOAT_GATE: &str =
 /// expansions.
 pub const NESTING_LIMIT: u32 = 128;
 
-/// The source role a crate root's `no_core` and `no_std` attributes
-/// must match (PA41). The reference checks it once the root's attributes
-/// are known, before module files load and before resolution.
+/// The source role a crate root's `no_core` and `no_std` attributes must
+/// match. The reference checks it once the root's attributes are known,
+/// before module files load and before resolution.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SourceGate {
     /// No source role, or an ordinary library built for the bootstrap
@@ -53,7 +53,7 @@ pub enum SourceGate {
     Provider,
     /// `--source-client`: the crate is `no_core` with its feature, or
     /// `no_std` over a provider named `core` (`core`), or links the
-    /// hosted toolchain's `std` (PA46).
+    /// hosted toolchain's `std`.
     Client { core: bool, std: bool },
 }
 
@@ -88,20 +88,20 @@ pub struct Config {
     flags: HashSet<Box<str>>,
     values: HashMap<Box<str>, HashSet<Box<str>>>,
     /// Whether demanded gated options need their feature or a macro
-    /// allowance: `target_has_atomic_load_store` (PA8) and the reliable
-    /// float options (PA42).
+    /// allowance: `target_has_atomic_load_store` and the reliable float
+    /// options.
     pub gate_cfgs: bool,
     /// Whether the crate root enables `cfg_target_has_atomic`.
     pub atomic_feature: bool,
-    /// Whether the crate root enables `cfg_target_has_reliable_f16_f128`
-    /// (PA42).
+    /// Whether the crate root enables
+    /// `cfg_target_has_reliable_f16_f128`.
     pub reliable_floats_feature: bool,
     /// The expanded crate is only listed (`--emit-expanded-crate`): its
     /// type and const parameters are numbered where they are declared,
     /// not after the items.
     pub lists_definitions: bool,
-    /// `--cap-lints=allow`: expansion's lints (PA31 deprecated macros)
-    /// are allowed.
+    /// `--cap-lints=allow`: expansion's lints (deprecated macros) are
+    /// allowed.
     pub cap_lints: bool,
     /// Skip capturing doc-comment attributes (`///`, `//!`, `/**`, `/*!`)
     /// into the AST attribute forest when neither AST dumps, `missing_docs`
@@ -109,28 +109,28 @@ pub struct Config {
     pub skip_docs: bool,
     /// A `#![no_core]` crate: no builtin macro prelude, so neither the
     /// builtin bang macros nor the prelude attribute macros resolve
-    /// without a declaration (PA31).
+    /// without a declaration.
     pub no_prelude: bool,
-    /// The crate is a `--source-core` provider (PA31): only it may bind
+    /// The crate is a `--source-core` provider: only it may bind
     /// builtin macros ([`crate::expand::declared`]).
     pub source_core: bool,
     /// The source role the crate root's `no_core` and `no_std` must
-    /// match (PA41).
+    /// match.
     pub source_gate: SourceGate,
-    /// The crate's `--edition` (PA34).
+    /// The crate's `--edition`.
     pub edition: crate::edition::Edition,
-    /// `--panic=unwind` (PA38 macro hosts, PA40): `cfg(panic = "unwind")`.
+    /// `--panic=unwind` (macro hosts): `cfg(panic = "unwind")`.
     pub unwind: bool,
-    /// The session's procedural-macro options (PA38).
+    /// The session's procedural-macro options.
     pub procedural: Option<std::rc::Rc<crate::expand::procedural::Options>>,
-    /// The unit a rustc command line compiles (PA46).
+    /// The unit a rustc command line compiles.
     pub session: Option<std::rc::Rc<crate::session::Session>>,
 }
 
 impl Config {
-    /// The fixed course profile plus custom command-line options.
-    /// This configuration with the course target and `custom` as its only
-    /// options (PA33: a whole-graph guest's own `--source-guest-cfg`).
+    /// The fixed course profile plus custom command-line options. This
+    /// configuration with the course target and `custom` as its only
+    /// options (a whole-graph guest's own `--source-guest-cfg`).
     pub fn with_options(&self, custom: &[CfgOption]) -> Config {
         let mut course = Config::course(custom);
         if self.unwind {
@@ -427,9 +427,9 @@ pub enum CfgErrorKind {
     /// A missing predicate.
     ExpectedPredicate,
     /// A token that cannot start a predicate: a literal, group or
-    /// punctuation (PA41).
+    /// punctuation.
     ExpectedPredicateName,
-    /// A keyword, or `_`, in predicate position (PA41).
+    /// A keyword, or `_`, in predicate position.
     ExpectedOptionIdentifier,
     /// A predicate name followed by something other than `(...)`,
     /// `= "value"`, a comma or the end; reported at the predicate.
@@ -449,17 +449,17 @@ pub enum CfgErrorKind {
     /// or a group); reported at the predicate.
     ExpectedOneString,
     /// A name/value predicate whose value is an opaque fragment other than
-    /// a string literal root (PA8).
+    /// a string literal root.
     ExpectedCapturedString,
     /// A documentation predicate's value fragment that is not a string
-    /// literal without a suffix (PA41).
+    /// literal without a suffix.
     MissingCapturedString,
-    /// A demanded `target_has_atomic_load_store` without authority (PA8).
+    /// A demanded `target_has_atomic_load_store` without authority.
     AtomicGate,
-    /// A demanded reliable float option without authority (PA42).
+    /// A demanded reliable float option without authority.
     ReliableFloatGate,
-    /// A string value that is not a valid PA2 literal (an escape error or
-    /// a suffix).
+    /// A string value that is not a valid literal decoding literal (an
+    /// escape error or a suffix).
     Literal(LiteralErrorKind),
     /// Invalid syntax of an attribute listed in a `cfg_attr`.
     Attr(AttrErrorKind),
@@ -479,13 +479,13 @@ pub enum CfgErrorKind {
     /// A `cfg_attr` expanded from more than [`NESTING_LIMIT`] - 1 nested
     /// `cfg_attr`s; reported at the attribute.
     CfgAttrNesting,
-    /// A second `cfg` argument of `#[link(..)]` (PA34); reported at the
+    /// A second `cfg` argument of `#[link(..)]`; reported at the
     /// attribute.
     LinkCfgDuplicate,
     /// A `#[link(..)]` `cfg` argument without one parenthesized predicate
-    /// list (PA34); reported at `cfg`.
+    /// list; reported at `cfg`.
     LinkCfgList,
-    /// A malformed `#[link(..)]` argument (PA34): a `cfg` followed by a
+    /// A malformed `#[link(..)]` argument: a `cfg` followed by a
     /// bracketed or braced group, a bare token, or `=` without a value.
     LinkArguments,
 }

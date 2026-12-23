@@ -1,5 +1,5 @@
 //! Which of a provider's concrete functions an optimized client compiles
-//! again for its direct calls ([`super::HEAD_COPIED`], PA46), so that its
+//! again for its direct calls ([`super::HEAD_COPIED`]), so that its
 //! optimizer sees their bodies. The provider's own procedure stays: a
 //! function pointer or a vtable takes its address, and an unoptimized
 //! client calls it.

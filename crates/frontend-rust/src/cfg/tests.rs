@@ -463,7 +463,7 @@ fn link_check(src: &str) -> Result<bool, CfgError> {
 
 #[test]
 fn link_cfg_arguments() {
-    // Offsets and messages of the reference (PA34 probes).
+    // Offsets and messages of the reference (probes).
     let fails = |src: &str, offset, kind| {
         assert_eq!(link_check(src), Err(CfgError { offset, kind }), "{src:?}");
     };

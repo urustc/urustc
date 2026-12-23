@@ -1,9 +1,10 @@
-//! Patterns of the PA4 body grammar: bindings, wildcards, literals and
-//! negative numeric literals, paths, parenthesized/tuple/slice/variant
-//! patterns, references, rest patterns in collections, and alternatives
-//! where the owner allows them: match arms, `let` conditions, `for`, and
-//! the elements of parenthesized, tuple, slice and tuple-variant patterns
-//! (rustc's `parse_pat_allow_top_guard` owners). A `let` statement takes
+//! Patterns of the expression parser body grammar: bindings, wildcards,
+//! literals and negative numeric literals, paths,
+//! parenthesized/tuple/slice/variant patterns, references, rest patterns
+//! in collections, and alternatives where the owner allows them: match
+//! arms, `let` conditions, `for`, and the elements of parenthesized,
+//! tuple, slice and tuple-variant patterns (rustc's
+//! `parse_pat_allow_top_guard` owners). A `let` statement takes
 //! alternatives only in parentheses, and closure parameters, `@`
 //! subpatterns and reference patterns take a single pattern.
 
@@ -81,7 +82,7 @@ impl Parser<'_> {
     /// tuple, slice or tuple-variant pattern and no range end follows. In
     /// a macro fragment it is one anywhere, as rustc parses it: only AST
     /// lowering, which a discarded fragment never reaches, rejects it
-    /// elsewhere (PA8 checks substituted ones).
+    /// elsewhere (checks substituted ones).
     fn pattern(&mut self, in_collection: bool) -> PResult<NodeId> {
         self.enter()?;
         let tok = self.tok()?;
@@ -200,7 +201,7 @@ impl Parser<'_> {
     /// The subpattern of a reference pattern starting at `lo`, after `&`
     /// and any `mut`. An unparenthesized range there is ambiguous (rustc's
     /// `ban_pat_range_if_ambiguous`), reported at the range, except an
-    /// obsolete `a...b` one (PA41).
+    /// obsolete `a...b` one.
     fn reference_rest(&mut self, lo: u32, mutable: bool) -> PResult<NodeId> {
         let pat = self.pattern(false)?;
         if matches!(self.kind(pat), Kind::PatternRange { .. })
@@ -463,7 +464,7 @@ impl Parser<'_> {
         }
         self.bump()?;
         // `a...b` is an inclusive range the edition judges once the
-        // syntax is configured (PA41).
+        // syntax is configured.
         let ellipsis = op.is(Punct::DotDotDot);
         let inclusive = op.is(Punct::DotDotEq) || ellipsis;
         let next = self.tok()?;

@@ -29,9 +29,9 @@ const NAKED_PROFILE: &str = "naked assembly is outside this source profile";
 pub(super) type KeptBodies = (bodies::Bodies, usize, Vec<(u32, crate::types::ty::List)>);
 
 /// Lowers a checked program's bodies to its LowIR program: the
-/// source-core templates the crate calls join its bodies (PA31), its
-/// instances follow every template proof (PA18), and a source core
-/// publishing metadata keeps its bodies.
+/// source-core templates the crate calls join its bodies, its instances
+/// follow every template proof, and a source core publishing metadata
+/// keeps its bodies.
 pub(super) fn lower_program(
     expanded: &Expanded,
     typed: &mut Typed,
@@ -42,8 +42,8 @@ pub(super) fn lower_program(
 ) -> Compiled<(Program, Option<KeptBodies>)> {
     let k = &expanded.krate;
     expanded.state.release_effects();
-    // The source-core templates the crate calls are template bodies
-    // (PA31), each with a source file of its own.
+    // The source-core templates the crate calls are template bodies,
+    // each with a source file of its own.
     let mut unit = lower::Unit {
         main: entry,
         library: request.library(),
@@ -63,10 +63,10 @@ pub(super) fn lower_program(
         built.append(t, bodies::IMPORTED_FILE + n as u32);
     }
     let own_bodies = built.bodies.len();
-    // Concrete instances follow every template proof (PA18).
+    // Concrete instances follow every template proof.
     let roots = lower::roots(k, &unit);
-    // A source core compiles its concrete functions for its clients
-    // (PA32): each a root after the unit's own.
+    // A source core compiles its concrete functions for its clients:
+    // each a root after the unit's own.
     let providing = request
         .source
         .profile()
@@ -79,8 +79,8 @@ pub(super) fn lower_program(
         typed.identity_word = crate::metadata::import::identity_word(name, disambiguator);
     }
     // A source crate's instances are keyed by their erased types: the
-    // reference merges `find::<&u32>` across bodies and with a
-    // provider template's use (PA32 probe `batch185/select`, `erased`).
+    // reference merges `find::<&u32>` across bodies and with a provider
+    // template's use.
     let erased = !matches!(request.source, SourceRole::None);
     let mono = mono::instantiate(
         k,
@@ -108,8 +108,8 @@ pub(super) fn lower_program(
         let frames = crate::frames::build(k, typed, &built, &mut plan, &mut mono)?;
         Ok((mono, frames))
     });
-    // The region facts (PA15) have no consumer after the instances and
-    // their drop plans: release them before lowering and writing.
+    // The region facts have no consumer after the instances and their
+    // drop plans: release them before lowering and writing.
     drop(retained);
     // Every imported body the instances demanded is decoded: each has a
     // source file of its own, its provider's sites and promoted borrows.
@@ -127,9 +127,9 @@ pub(super) fn lower_program(
     }
     let (mono, frames) = mono.map_err(|error| report::lowering(expanded, &origins, &error))?;
     // An aggregate const argument's value is a type-level term the
-    // instances cannot yet build (PA25 `adt_const_params`); a crate
-    // that only declares such parameters lowers (core's `atomic_*`
-    // intrinsics take `const ORD: AtomicOrdering`, PA32).
+    // instances cannot yet build (`adt_const_params`); a crate that
+    // only declares such parameters lowers (core's `atomic_*`
+    // intrinsics take `const ORD: AtomicOrdering`).
     if mono.aggregate_const
         || mono
             .instances
@@ -170,7 +170,7 @@ pub(super) fn lower_program(
 }
 
 /// A library's metadata artifact, exported from its checked, lowered
-/// `program` (PA29) with a source core's templates (PA31).
+/// `program` with a source core's templates.
 pub(super) fn library_artifact(
     expanded: &Expanded,
     typed: &Typed,

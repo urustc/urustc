@@ -1,4 +1,4 @@
-//! More SIMD kernels on the constant machine (PA42), past
+//! More SIMD kernels on the constant machine, past
 //! [`super::constsimd`]'s lane operators, as the reference executes them
 //! (`simd-arithmetic/arithmetic.rs`'s constants):
 //!

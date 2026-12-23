@@ -1,4 +1,4 @@
-//! The `--emit-types` view (PA9).
+//! The `--emit-types` view.
 
 use std::io::{self, Write};
 
@@ -12,7 +12,7 @@ use crate::syntax::{BinOp, Kind, NodeId, UnOp};
 /// A function's definition, source, signature and body.
 type FunctionRow = (u32, (u32, u32), TyId, Option<(u32, u32)>);
 
-/// PA4's typed punctuation name of a binary operator.
+/// The expression parser's typed punctuation name of a binary operator.
 pub fn op_name(op: BinOp) -> &'static str {
     use BinOp::*;
     match op {
@@ -107,7 +107,7 @@ pub fn write_view(k: &Crate, typed_crate: &Typed, out: &mut impl Write) -> io::R
         records.end()?;
     }
     // A foreign function's row has no body (`body=-`, the reference's
-    // PA40 views), nor has a bodiless trait function's (PA41). They stay
+    // unwinding views), nor has a bodiless trait function's. They stay
     // out of `functions`, whose consumers each take a body.
     let mut functions: Vec<FunctionRow> = t
         .functions
@@ -125,7 +125,7 @@ pub fn write_view(k: &Crate, typed_crate: &Typed, out: &mut impl Write) -> io::R
         }
     }
     // In declaration order, their item types' (the reference's: early
-    // language members, a copied `Clone`'s, then definition order; PA41
+    // language members, a copied `Clone`'s, then definition order;
     // `source-field-autorefs`).
     let item_ty = |def: u32| match t.def_types.binary_search_by_key(&def, |r| r.0) {
         Ok(at) => t.def_types[at].1,
@@ -143,7 +143,7 @@ pub fn write_view(k: &Crate, typed_crate: &Typed, out: &mut impl Write) -> io::R
         }
         records.end()?;
     }
-    // Each Drop impl's destructor (PA41 audit).
+    // Each Drop impl's destructor.
     for d in &t.destructor_rows {
         records.push(b"destructor item=");
         records.push_u32(d.item);
@@ -155,7 +155,7 @@ pub fn write_view(k: &Crate, typed_crate: &Typed, out: &mut impl Write) -> io::R
         records.push(b" cleanup=pending");
         records.end()?;
     }
-    // Each function's `self` parameter (PA41), whose node a bodiless
+    // Each function's `self` parameter, whose node a bodiless
     // function's rows add.
     let receivers = super::itemview::receivers(k, t, functions.iter().map(|f| (f.0, f.2)));
     for r in &receivers {
@@ -266,8 +266,8 @@ pub fn write_view(k: &Crate, typed_crate: &Typed, out: &mut impl Write) -> io::R
                 }
                 if has_row(fact) {
                     // A field's overloaded `Deref` step prints no call
-                    // (PA41 `source-field-autorefs/raw-warn`), nor an
-                    // await its `into_future`'s.
+                    // (`source-field-autorefs/raw-warn`), nor an await
+                    // its `into_future`'s.
                     let quiet = plan.is_some()
                         || matches!(ast.node(NodeId::from_index(node)).kind, Kind::Field { .. });
                     if quiet && matches!(fact, Fact::Call { .. }) {
@@ -302,8 +302,8 @@ pub fn write_view(k: &Crate, typed_crate: &Typed, out: &mut impl Write) -> io::R
     records.flush()
 }
 
-/// Whether the view lists `fact`: PA12's selections have no PA9 record,
-/// nor has an assembly block (PA42 `student.tests/pa42/asm/c11.rs`).
+/// Whether the view lists `fact`: layout's selections have no type
+/// checking record, nor has an assembly block.
 fn has_row(fact: Fact) -> bool {
     !matches!(
         fact,
@@ -416,19 +416,17 @@ fn region_text(records: &mut Records<'_, impl Write>, raw: u32) {
 }
 
 /// The types view's listed types in order and the printed identity of
-/// each type (PA41, as the semantic view's
+/// each type (as the semantic view's
 /// [`super::semantic_text::printed_ids`]): the table's listing order (a
 /// hidden type at its first later interning, never when none met it:
 /// [`super::ty::Types::listing_order`]); a const parameter's term and a
-/// const value are no types of the view (probes `/tmp/pa41/recv/g2.rs`,
-/// `rows/repeat-counts-2024.rs`), and an aggregate instantiated with
-/// its own parameters (a generic tuple constructor's result,
-/// `/tmp/pa41/recv/ad.rs`) is its template's identity.
-/// The types view's record of dynamic type `ty` (PA41): a builtin auto
-/// trait by name, and a library callable object as the reference's
-/// `Output` binding over its arguments tuple (`bindings=[Output@FnOnce/1]
-/// binders=N arguments=[tuple,tuple,output]`,
-/// `edition-tokens/bare-bounds-2018`).
+/// const value are no types of the view, and an aggregate instantiated
+/// with its own parameters (a generic tuple constructor's result) is its
+/// template's identity. The types view's record of dynamic type `ty`: a
+/// builtin auto trait by name, and a library callable object as the
+/// reference's `Output` binding over its arguments tuple
+/// (`bindings=[Output@FnOnce/1] binders=N
+/// arguments=[tuple,tuple,output]`, `edition-tokens/bare-bounds-2018`).
 fn write_dynamic(
     t: &Typed,
     names: &super::ty::ParamNames,
@@ -495,7 +493,7 @@ fn view_ids(t: &Typed) -> (Vec<TyId>, Vec<u32>) {
     let mut next = 0u32;
     for ty in types.listing_order(0..types.len() as u32) {
         // A type revealed again is listed once; the instance records'
-        // own types are not the view's (PA42).
+        // own types are not the view's.
         if ids[ty as usize] != NONE || t.layout_only.contains(&ty) {
             continue;
         }
@@ -529,8 +527,8 @@ fn view_ids(t: &Typed) -> (Vec<TyId>, Vec<u32>) {
     (rows, ids)
 }
 
-/// The PA41 view's operation rows of expression `node` that no PA9 fact
-/// writes (probes `/tmp/pa41/recv/o1.rs`, `o2.rs`): a field selection
+/// The edition rules view's operation rows of expression `node` that no
+/// type checking fact writes: a field selection
 /// (`Nominal(FieldId(field))`, or `Tuple(index)` of a tuple) and its
 /// automatic dereferences, a field initializer, a struct expression's or
 /// unit path's construction, a borrow, a raw borrow (`address`) and a
@@ -694,7 +692,7 @@ fn tuple_base(t: &Typed, file: u32, value: NodeId) -> bool {
 }
 
 /// Whether assignment `node` writes a place other than a local, written
-/// `assign-place` (PA41): a field, a dereference, an index or a static.
+/// `assign-place`: a field, a dereference, an index or a static.
 fn assigns_place(k: &Crate, ast: &crate::syntax::Ast, node: u32, def: u32) -> bool {
     let Kind::Binary { left, .. } = ast.node(NodeId::from_index(node)).kind else {
         return false;
@@ -867,7 +865,7 @@ fn hex(records: &mut Records<'_, impl Write>, value: u128, digits: u32) {
     }
 }
 
-/// The `--emit-layouts` view (PA12): the type table, the named type
+/// The `--emit-layouts` view: the type table, the named type
 /// declarations and one layout record per canonical type.
 pub fn write_layouts(k: &Crate, t: &Typed, out: &mut impl Write) -> io::Result<()> {
     use super::layout::{INHABITED, LayoutKind, NULL_CARRIER, REFERENCES};
@@ -1018,10 +1016,9 @@ pub fn write_layouts(k: &Crate, t: &Typed, out: &mut impl Write) -> io::Result<(
 }
 
 /// The type of node `node`'s row, recorded or an item's, or `None` for
-/// no row (PA41's typed view): a match arm has its body's type, an
+/// no row (the typed view): a match arm has its body's type, an
 /// expression statement with `;` is unit unless its expression diverges,
-/// and neither a field declaration nor a literal repeat count has a
-/// row.
+/// and neither a field declaration nor a literal repeat count has a row.
 fn row_type(
     ast: &crate::syntax::Ast,
     types: &[TyId],
@@ -1046,7 +1043,7 @@ fn row_type(
     }
 }
 
-/// A file's row shapes the reference's syntax gives differently (PA41).
+/// A file's row shapes the reference's syntax gives differently.
 struct Shapes {
     /// The typed literal array repeat counts, ascending: the reference
     /// types any other count (`[7; N]`, `[7; 1 + 2]`).

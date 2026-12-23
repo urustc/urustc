@@ -1,9 +1,8 @@
-//! Macro matching (PA7) on rules the course fixtures leave uncovered:
-//! fragment memo sharing across rules, split compound tokens, desugared
+//! Macro matching on rules the course fixtures leave uncovered: fragment
+//! memo sharing across rules, split compound tokens, desugared
 //! documentation comments, transcription errors and identifier
 //! normalization. Each expectation was checked against rustc 1.98 with a
-//! `const` assertion per rule (see notes/pa7.md and
-//! `student.tests/tools/macrofuzz.py`).
+//! `const` assertion per rule (see and).
 
 use super::emit_expanded;
 use crate::cfg::Config;
@@ -236,8 +235,9 @@ fn retained_records_stay_compact() {
     use std::mem::size_of;
     // A capture's boundary tokens follow from its positions while its
     // invocation is matched, so the retained record does not store them.
-    // PA8 adds the syntax base and the forwarding flag, so a forwarded
-    // opaque fragment shares its original syntax instead of reparsing.
+    // Expansion adds the syntax base and the forwarding flag, so a
+    // forwarded opaque fragment shares its original syntax instead of
+    // reparsing.
     assert_eq!(size_of::<Capture>(), 48);
     assert_eq!(size_of::<Piece>(), 12);
     assert_eq!(size_of::<Invocation>(), 36);

@@ -1,4 +1,4 @@
-//! The `#[global_allocator]` attribute macro (PA33), as rustc 1.98's
+//! The `#[global_allocator]` attribute macro, as rustc 1.98's
 //! `rustc_builtin_macros::global_allocator` expands it: the static stays,
 //! and an anonymous constant after it defines the allocator shims the
 //! `alloc` crate declares (`__rust_alloc`, `__rust_dealloc`,

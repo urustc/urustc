@@ -1,7 +1,7 @@
-//! Destructor glue recipes (PA17): one `rg.drop.N` per selected type.
+//! Destructor glue recipes: one `rg.drop.N` per selected type.
 //!
-//! A recipe is keyed by the identity of the destroyed type (PA18,
-//! [`crate::regions::ident`]): an aggregate without type or const
+//! A recipe is keyed by the identity of the destroyed type
+//! ([`crate::regions::ident`]): an aggregate without type or const
 //! parameters by its record alone, so all its lifetime instantiations
 //! share it (its components are the declaration's fields); a generic
 //! aggregate, a tuple or an array by its identity, regions included, as a
@@ -26,12 +26,12 @@ pub enum RecipeKind {
     /// Every element of a nonempty array.
     Array,
     /// Every element of a slice, whose length the glue takes after its
-    /// address (PA40: `drop_in_place::<[T]>` under `--panic=unwind`).
+    /// address (`drop_in_place::<[T]>` under `--panic=unwind`).
     Slice,
     /// Struct `adt` with an unsized tail, whose metadata the glue takes
-    /// after its address (PA44: `Rc<Mutex<[T]>>`,
-    /// `Box<BufWriter<dyn Write>>`): its custom destructor, the fields
-    /// before the tail, then the tail.
+    /// after its address (`Rc<Mutex<[T]>>`, `Box<BufWriter<dyn
+    /// Write>>`): its custom destructor, the fields before the tail,
+    /// then the tail.
     Tailed(u32),
 }
 
@@ -75,8 +75,8 @@ pub struct Recipes {
     pub list: Vec<Recipe>,
     pub parts: Vec<u32>,
     by_key: FxMap<Key, u32>,
-    /// Alloc's `Box` (PA33), once known: its glue destroys its pointee
-    /// first ([`Self::pointee_part`]).
+    /// Alloc's `Box`, once known: its glue destroys its pointee first
+    /// ([`Self::pointee_part`]).
     pub box_def: Option<u32>,
 }
 
@@ -144,7 +144,7 @@ impl Recipes {
                 part(id, elem, i);
             }
             // A closure's environment is destroyed as a tuple of its
-            // fields, in capture order (PA24 `captures/drop-capture`).
+            // fields, in capture order (`captures/drop-capture`).
             TyKind::Closure {
                 id: closure, targs, ..
             } => {
@@ -296,7 +296,7 @@ impl Recipes {
     }
 
     /// The fields an object-tailed struct `ty` destroys before its tail
-    /// object (PA33: alloc's `Rc<RefCell<dyn FnMut()>>`), in field order
+    /// object (alloc's `Rc<RefCell<dyn FnMut()>>`), in field order
     /// through each nested tail: the types of those whose destruction
     /// runs code. `None` unless `ty` is a struct whose tail ends in an
     /// object that it destroys and none of its structs has a destructor.
@@ -343,8 +343,8 @@ impl Recipes {
         let mut parts = Vec::new();
         Self::components((typed, self.box_def), id, ty, ident, &mut parts);
         stack.push((ty, ident, parts, 0));
-        // The keys on the stack: only a `Box`'s pointee (PA33) closes a
-        // cycle back to one, whose part is numbered once it is.
+        // The keys on the stack: only a `Box`'s pointee closes a cycle
+        // back to one, whose part is numbered once it is.
         let mut open: FxMap<Key, ()> = FxMap::default();
         open.insert(root, ());
         let mut cycles: Vec<(usize, Key)> = Vec::new();

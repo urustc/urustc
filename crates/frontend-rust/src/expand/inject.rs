@@ -1,5 +1,5 @@
 //! The crate root items rustc injects (`rustc_builtin_macros::
-//! standard_library_imports`, PA34): a `no_std` root's core prelude and
+//! standard_library_imports`): a `no_std` root's core prelude and
 //! `macro_use` crate, a std-linking root's std prelude, appended as text
 //! so the root's offsets stay.
 
@@ -19,7 +19,7 @@ fn renaming(edition: crate::edition::Edition) -> &'static str {
 }
 
 /// The items rustc injects into a `no_std` crate root (its prelude path
-/// starts at the extern prelude): its edition's prelude (PA34).
+/// starts at the extern prelude): its edition's prelude.
 pub(super) fn no_std_injection(edition: crate::edition::Edition, prelude: bool) -> String {
     let year = edition.year();
     let prelude = if prelude {
@@ -34,7 +34,7 @@ pub(super) fn no_std_injection(edition: crate::edition::Edition, prelude: bool) 
 /// Whether offset `at` of crate root text `text` starts the
 /// `#[prelude_import]` of an injection ([`no_std_injection`],
 /// [`std_injection`], which later expansions' text may follow): rustc's
-/// injected import may use the attribute (PA41).
+/// injected import may use the attribute.
 pub fn injected_prelude(text: &str, at: usize) -> bool {
     use crate::edition::Edition as E;
     let Some(rest) = at.checked_sub(1).and_then(|start| text.get(start..)) else {

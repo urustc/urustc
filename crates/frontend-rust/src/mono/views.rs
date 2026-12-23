@@ -1,5 +1,5 @@
-//! An object's views (PA46): the fixed form of its vtables in a crate
-//! that is compiled apart from its dependents.
+//! An object's views: the fixed form of its vtables in a crate that is
+//! compiled apart from its dependents.
 //!
 //! A whole program's vtable ends with the upcast tables its functions
 //! demand, in demand order. Crates compiled apart must agree on a table

@@ -1,9 +1,9 @@
-//! rustc's default allocator shim (PA35): a whole graph whose program
-//! has no `#[global_allocator]` but a `#![default_lib_allocator]` crate
-//! (std) defines alloc's allocator entry points itself, as rustc's
-//! allocator module does for `AllocatorKind::Default`. Each of alloc's
-//! foreign declarations, once lowering demands it, is defined in place
-//! of its declaration as a forwarding procedure:
+//! rustc's default allocator shim: a whole graph whose program has no
+//! `#[global_allocator]` but a `#![default_lib_allocator]` crate (std)
+//! defines alloc's allocator entry points itself, as rustc's allocator
+//! module does for `AllocatorKind::Default`. Each of alloc's foreign
+//! declarations, once lowering demands it, is defined in place of its
+//! declaration as a forwarding procedure:
 //!
 //! - `__rust_alloc`, `__rust_dealloc`, `__rust_realloc` and
 //!   `__rust_alloc_zeroed` call std's `__rdl_*` of the same method, each

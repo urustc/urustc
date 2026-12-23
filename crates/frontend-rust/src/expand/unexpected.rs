@@ -1,6 +1,6 @@
-//! `unexpected_cfgs` (PA46): the configuration options the predicates of
-//! the crate a rustc command line compiles demand and its `--check-cfg`
-//! does not expect. Like rustc's buffered lints they wait until the crate
+//! `unexpected_cfgs`: the configuration options the predicates of the
+//! crate a rustc command line compiles demand and its `--check-cfg` does
+//! not expect. Like rustc's buffered lints they wait until the crate
 //! resolves ([`State::finish_lints`]), each at the levels around the
 //! syntax its predicate configures.
 //!

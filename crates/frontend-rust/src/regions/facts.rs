@@ -1,14 +1,14 @@
-//! Retained region facts (PA16): each checked body's graph and the region
-//! types its walk gave the values the body evaluates.
+//! Retained region facts: each checked body's graph and the region types
+//! its walk gave the values the body evaluates.
 //!
-//! PA16 proves loans over BodyIR, whose values carry PA9's
-//! region-insensitive types. The walk therefore records, per expression
-//! node, the region type it evaluated and the type a coercion gave it,
-//! the region of a borrow (`&place`, a `ref` capture) and of a coercion's
-//! reborrow, and each binding's region type. Graph regions stay tagged
-//! ([`Rg`]) inside region types; [`BodyFacts::number`] gives their graph
-//! number once the body is complete. The facts are recorded only when a
-//! loan view or an executable asks for them.
+//! The loan check proves loans over BodyIR, whose values carry type
+//! checking's region-insensitive types. The walk therefore records, per
+//! expression node, the region type it evaluated and the type a coercion
+//! gave it, the region of a borrow (`&place`, a `ref` capture) and of a
+//! coercion's reborrow, and each binding's region type. Graph regions
+//! stay tagged ([`Rg`]) inside region types; [`BodyFacts::number`] gives
+//! their graph number once the body is complete. The facts are recorded
+//! only when a loan view or an executable asks for them.
 
 use super::graph::{Graph, Rg};
 use super::rty::{RTy, RTypes};
@@ -70,7 +70,7 @@ impl NodeFacts {
     }
 
     /// Whether the node's reborrow is a raw pointer cast's operand's,
-    /// which PA11 makes at the cast itself.
+    /// which body construction makes at the cast itself.
     #[inline]
     pub fn cast(self) -> bool {
         (self.flags & FLAG_CAST) != 0
@@ -91,7 +91,7 @@ impl NodeFacts {
 
     /// Whether the node is a shared by-reference binding of constant
     /// storage: rustc promotes the borrowed temporary (`let ref a = 5;`),
-    /// so its storage end leaves the loan valid (PA16).
+    /// so its storage end leaves the loan valid.
     #[inline]
     pub fn const_ref(self) -> bool {
         (self.flags & FLAG_CONST_REF) != 0
@@ -147,12 +147,13 @@ impl NodeFacts {
     }
 }
 
-/// What PA15 makes of a coercion ([`RegionFacts::coercions`]).
+/// What the region check makes of a coercion
+/// ([`RegionFacts::coercions`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Coercion {
     Adjust(AdjustKind),
-    /// A mutable reference of the target's own region moves: PA9's
-    /// reborrow of it, made without its regions, is none.
+    /// A mutable reference of the target's own region moves: type
+    /// checking's reborrow of it, made without its regions, is none.
     Move,
 }
 
@@ -344,17 +345,16 @@ pub struct Recorder {
     /// order: a range of [`Recorder::capture_loans`].
     pub capture_at: FxMap<u32, (u32, u32)>,
     pub capture_loans: Vec<Rg>,
-    /// A `for` loop's call results by call node (PA26): `into_iter`'s at
-    /// the loop, `next`'s at its pattern; its hidden iterator and
-    /// scrutinee locals have them too.
+    /// A `for` loop's call results by call node: `into_iter`'s at the
+    /// loop, `next`'s at its pattern; its hidden iterator and scrutinee
+    /// locals have them too.
     pub for_results: FxMap<u32, RTy>,
-    /// A `?`'s call results by its node (PA32): `branch`'s
-    /// `ControlFlow<R, O>`, then `from_residual`'s (the return type's
-    /// instance) or a `try` block's exit type; the node's own value is
-    /// the output `O`.
+    /// A `?`'s call results by its node: `branch`'s `ControlFlow<R,
+    /// O>`, then `from_residual`'s (the return type's instance) or a
+    /// `try` block's exit type; the node's own value is the output `O`.
     pub try_results: FxMap<u32, (RTy, RTy)>,
-    /// An `.await`'s future and the result of polling it, by its node
-    /// (PA43): the hidden local's type and `poll`'s call's.
+    /// An `.await`'s future and the result of polling it, by its node:
+    /// the hidden local's type and `poll`'s call's.
     pub await_results: FxMap<u32, (RTy, RTy)>,
     /// Each dot call's impl region variables and the receiver regions
     /// they stand for ([`BodyView::receivers`]).
@@ -501,8 +501,8 @@ pub struct RareFacts {
     /// Pairs `(a, r)` by graph number of an overloaded operator's type
     /// argument region `a` and its operand's region `r`.
     pub operands: Vec<(u32, u32)>,
-    /// An async or `gen` block's facts in its own body (PA43), whose
-    /// value's are in [`FactsArenas::nodes`].
+    /// An async or `gen` block's facts in its own body, whose value's
+    /// are in [`FactsArenas::nodes`].
     pub own_blocks: FxMap<u32, NodeFacts>,
     /// Each closure node's by-reference capture loan regions, in capture
     /// order (a range of `capture_loans`).
@@ -514,9 +514,9 @@ pub struct RareFacts {
     pub try_results: FxMap<u32, (RTy, RTy)>,
     /// [`Recorder::await_results`].
     pub await_results: FxMap<u32, (RTy, RTy)>,
-    /// Per dot call with overloaded receiver steps (PA32).
+    /// Per dot call with overloaded receiver steps.
     pub deref_steps: FxMap<u32, Vec<(Rg, RTy)>>,
-    /// Per node whose reference coercion has overloaded steps (PA32).
+    /// Per node whose reference coercion has overloaded steps.
     pub coerce_steps: FxMap<u32, Vec<(Rg, RTy)>>,
     /// Per closure the body walked, the graph numbers of its call
     /// signature's inferred regions.
@@ -988,12 +988,12 @@ impl<'a> BodyView<'a> {
 }
 
 /// The retained facts of a crate: its region types and each checked body
-/// in PA15's order.
+/// in the region check's order.
 pub struct Retained {
     pub rt: RTypes,
     pub bodies: Vec<BodyFacts>,
     pub arenas: FactsArenas,
-    /// The canonical regions of the bodies' identities (PA18).
+    /// The canonical regions of the bodies' identities.
     pub canon: super::ident::Canon,
     /// The regions the defining bodies' checks chose for the hidden types
     /// ([`super::published`]).
@@ -1032,7 +1032,7 @@ impl Retained {
     }
 
     /// The borrows in extending contexts, whose temporaries live to the
-    /// end of the enclosing block (PA17), by node key.
+    /// end of the enclosing block, by node key.
     pub fn extended(&self) -> FxMap<u64, ()> {
         let mut out = FxMap::default();
         for body in &self.bodies {
@@ -1046,9 +1046,9 @@ impl Retained {
         out
     }
 
-    /// The adjustments PA15's coercions make, by node key: a reborrow, or
-    /// the constraint of a value to a differing type; or the move in
-    /// place of PA9's reborrow.
+    /// The adjustments the region check's coercions make, by node key: a
+    /// reborrow, or the constraint of a value to a differing type; or the
+    /// move in place of type checking's reborrow.
     pub fn coercions(&self) -> FxMap<u64, Coercion> {
         let mut out = FxMap::default();
         for body in &self.bodies {

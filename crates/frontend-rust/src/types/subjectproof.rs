@@ -1,13 +1,12 @@
 //! The generic-semantics view's proof of a quantified goal whose subject
-//! is a projection naming the goal's binder (PA21 `contracts/conditions/
-//! projected-impl-condition`: `impl<T> C for T where for<'a> T: A<'a>,
-//! for<'a> <T as A<'a>>::Out: B<'a>` at `need::<u8>()`;
-//! `projected-outlives-static`: `fn f<T>() where for<'a> <T as
-//! A<'a>>::Out: 'a` at `f::<&'static u8>()`).
+//! is a projection naming the goal's binder
+//! (`contracts/conditions/projected-impl-condition`: `impl<T> C for T
+//! where for<'a> T: A<'a>, for<'a> <T as A<'a>>::Out: B<'a>` at
+//! `need::<u8>()`; `projected-outlives-static`: `fn f<T>() where for<'a>
+//! <T as A<'a>>::Out: 'a` at `f::<&'static u8>()`).
 //!
-//! The reference normalizes such a subject inside the goal's proof
-//! (reference probes `/tmp/l131/G/p/a3`, `a8`, `a12`): an impl
-//! condition first lists its instance (the projection unnormalized,
+//! The reference normalizes such a subject inside the goal's proof: an
+//! impl condition first lists its instance (the projection unnormalized,
 //! `<u8 as A<'^0>>::Out`); the binder is opened, then the opened
 //! projection is interned, then with every region `'static`; the unique
 //! impl takes a fresh `quantified-proof` region per lifetime and the

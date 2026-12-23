@@ -1,7 +1,7 @@
-//! The generic-semantics view's retained proofs (PA21): the quantified
-//! proofs a body opens at its uses, each with its universal scopes, the
-//! region intervals it owns, its restoration blocks and the relations
-//! and type-outlives debts recorded in them.
+//! The generic-semantics view's retained proofs: the quantified proofs
+//! a body opens at its uses, each with its universal scopes, the region
+//! intervals it owns, its restoration blocks and the relations and
+//! type-outlives debts recorded in them.
 //!
 //! A proof opens where the reference proves a use's signature: a path or
 //! method call whose callee's signature names a projection or a trait
@@ -232,8 +232,7 @@ impl Body<'_, '_> {
 
     /// Whether the use that brought projection `p` proves it: a trait
     /// member's as [`Output`] tells, another function's only where a
-    /// quantified predicate of the callee is on the projection's trait
-    /// (`student.tests/pa21/body-types/function-proofs.rs`).
+    /// quantified predicate of the callee is on the projection's trait.
     pub(super) fn projection_due(&mut self, p: &Projection) -> bool {
         if !self.proof_due(p.brought) {
             return false;
@@ -352,10 +351,9 @@ impl Body<'_, '_> {
     /// Opens use `node`'s proof: scope 1 is the callee's binder.
     pub(super) fn open_proof(&mut self, node: u32) {
         // A use's proof runs under the body's universal aliases, created
-        // at the use first (PA21 `forwarding/method`: `F::get` in a body
-        // with lifetimes, the aliases before the `quantified-proof`
-        // region; probes `/tmp/l131/C/p/x*.rs`, `/tmp/l132/B/p/q3.rs`,
-        // `q4.rs` an elided lifetime, `r1.rs`, `s7.rs`).
+        // at the use first (`forwarding/method`: `F::get` in a body with
+        // lifetimes, the aliases before the `quantified-proof` region;
+        // an elided lifetime).
         self.ensure_aliases(NodeId::from_index(node));
         let regions = self.sem.proofs.binders.get(&node).copied().unwrap_or(0);
         self.push_proof(node, regions);
@@ -391,11 +389,11 @@ impl Body<'_, '_> {
     /// `c`'s node whose `Self` is a rigid projection and whose goal an
     /// assumption meets: one per use, relating nothing and creating no
     /// universal alias, a constant's at its path and a function's as the
-    /// body ends ([`Body::assumed_self_proofs`]; PA21 `projected-storage/
-    /// nested-size`, `result-supertrait-equality`). None where an
-    /// implementation decides the goal, for a trait with lifetime
-    /// parameters (`results/cases/result-result-method`), or for a goal
-    /// another path's bounds bring (`take::<N::Out>()`).
+    /// body ends ([`Body::assumed_self_proofs`];
+    /// `projected-storage/nested-size`, `result-supertrait-equality`).
+    /// None where an implementation decides the goal, for a trait with
+    /// lifetime parameters (`results/cases/result-result-method`), or for
+    /// a goal another path's bounds bring (`take::<N::Out>()`).
     pub(super) fn assumed_self_proof(
         &mut self,
         c: super::solve::Commit,
@@ -535,8 +533,8 @@ impl Body<'_, '_> {
         self.open_proof(p.brought);
         // Under a fn pointer of the callee's signature (a binder inside
         // the signature's), the pointer's binder is a scope inside the
-        // callee's (PA21 `nested-callable-projection`: `for<'a> fn(&'a
-        // u8) -> <T as A<'a>>::Out`).
+        // callee's (`nested-callable-projection`: `for<'a> fn(&'a u8)
+        // -> <T as A<'a>>::Out`).
         if p.binder > 1
             && let Some(proof) = self.cx.out.proofs.last_mut()
         {
@@ -566,9 +564,8 @@ impl Body<'_, '_> {
 
     /// Closes the proof [`Body::open_result_proof`] opened (`settled`: the
     /// trait result settled): one over an incomplete goal is proved again
-    /// once its inputs are complete (PA21 `infer-type-result`:
-    /// `<u8 as Make>::make()` proves its result over `_`, then over
-    /// `u16`).
+    /// once its inputs are complete (`infer-type-result`: `<u8 as
+    /// Make>::make()` proves its result over `_`, then over `u16`).
     pub(super) fn close_result_proof(
         &mut self,
         node: u32,
@@ -631,8 +628,8 @@ impl Body<'_, '_> {
     /// goal is complete (whether it is): each body region equal to
     /// itself, in region order; then, with `fresh`, each callee binder
     /// region the goal names opened by a fresh `quantified-proof` region
-    /// equal to it, in binder order (PA21 `shorten`: `<S as
-    /// F>::Out<'a>` at `S::make`, `3 = bound:0:0`).
+    /// equal to it, in binder order (`shorten`: `<S as F>::Out<'a>` at
+    /// `S::make`, `3 = bound:0:0`).
     fn goal_relations(
         &mut self,
         node: u32,
@@ -689,8 +686,8 @@ impl Body<'_, '_> {
 
     /// Closes the proof [`Body::open_projection_proof`] opened (`settled`:
     /// its normalization settled): one over an incomplete goal is proved
-    /// again as its inputs progress (PA21 `type-family`: `S::make(7u8)`
-    /// proves `<S as F>::Out<_>`, then `<S as F>::Out<u8>`).
+    /// again as its inputs progress (`type-family`: `S::make(7u8)` proves
+    /// `<S as F>::Out<_>`, then `<S as F>::Out<u8>`).
     pub(super) fn close_projection_proof(
         &mut self,
         at: u32,
@@ -759,7 +756,7 @@ impl Body<'_, '_> {
     /// Proves settled projection `at` again for its use once its inputs
     /// are complete (a partial binding waits), where they name no type
     /// parameter or lifetime: `S::make(7u8)` proves twice, `S::make(v)`
-    /// for `v: T` once (`student.tests/pa21/body-types/family-proofs.rs`).
+    /// for `v: T` once.
     pub(super) fn reprove(&mut self, at: u32) {
         if !self.sem.proofs.reprove.contains_key(&at) || self.inf.probing() {
             return;
@@ -795,12 +792,12 @@ impl Body<'_, '_> {
     /// scope 1 is the binder, block 1 its openings (a fresh
     /// `quantified-proof` region each, in binder order), block 2 the
     /// candidate's regions (an impl's lifetimes, a quantified
-    /// assumption's instance) as its commit makes them (PA21
-    /// `higher-ranked-source/unused-local`).
-    /// A value goal's proof (`value`) is the body's, the goal's node its
-    /// source: its binder block has the aliases, every block past the
-    /// first that source (PA21 `nominal-bound`: `let s = S { x: 7u8 }`
-    /// for `struct S<T> where for<'a> T: A<'a>`).
+    /// assumption's instance) as its commit makes them
+    /// (`higher-ranked-source/unused-local`). A value goal's proof
+    /// (`value`) is the body's, the goal's node its source: its binder
+    /// block has the aliases, every block past the first that source
+    /// (`nominal-bound`: `let s = S { x: 7u8 }` for `struct S<T> where
+    /// for<'a> T: A<'a>`).
     pub(super) fn open_goal_proof(&mut self, node: u32, count: u32, value: bool) {
         if !value && self.sem.proofs.visiting != 0 {
             self.open_shared_scope(node, count);
@@ -934,9 +931,9 @@ impl Body<'_, '_> {
     /// The proof of quantified goal `targs` (`c`'s) that assumption `a`
     /// meets: the assumption's own regions are instantiated by fresh
     /// `quantified-proof` regions (its candidate block), the goal's types
-    /// and lifetime arguments equal to its (PA21 `universal-inherent/
-    /// assumed-concrete`: `where u8: for<'r> Tr<'r>` proves `for<'r> u8:
-    /// Tr<'r>` as `1 = 2`, `1 = bound:0:0`).
+    /// and lifetime arguments equal to its
+    /// (`universal-inherent/assumed-concrete`: `where u8: for<'r> Tr<'r>`
+    /// proves `for<'r> u8: Tr<'r>` as `1 = 2`, `1 = bound:0:0`).
     pub(super) fn assumption_goal_proof(
         &mut self,
         c: super::solve::Commit,
@@ -955,7 +952,7 @@ impl Body<'_, '_> {
     }
 
     /// [`Body::assumption_goal_proof`] by an assumption `a.0` with `a.1`
-    /// own regions (an opaque type's quantified bound, PA21
+    /// own regions (an opaque type's quantified bound,
     /// `inherited-universal`: `take(f())` for `take<T: for<'b> Read<'b>>`
     /// and `f() -> impl All`, `trait All: for<'a> Read<'a>`).
     pub(super) fn counted_goal_proof(
@@ -973,8 +970,8 @@ impl Body<'_, '_> {
             None => r,
         };
         // Own regions inside function pointers relate at their depth
-        // (PA21 `nested-callable`: `take(f())` for `take<T: for<'a>
-        // Read<fn(&'a u8)>>` relates the opening to the bound's instance).
+        // (`nested-callable`: `take(f())` for `take<T: for<'a> Read<fn(&'a
+        // u8)>>` relates the opening to the bound's instance).
         let mut pairs: Vec<(Region, Region, u32)> = Vec::new();
         let items: Vec<TyId> = self.cx.out.types.list(a.targs).to_vec();
         for (&g, &t) in targs.iter().zip(&items) {
@@ -1018,8 +1015,8 @@ impl Body<'_, '_> {
 
     /// Records an impl condition's quantified goal `trait_def` over
     /// `targs` and lifetime arguments `regions` (its own regions the
-    /// binder's) as a quantifier instance, once its types are known (PA21
-    /// `implementation-bound`: `impl<T> B for T where for<'a> T: A<'a>`
+    /// binder's) as a quantifier instance, once its types are known
+    /// (`implementation-bound`: `impl<T> B for T where for<'a> T: A<'a>`
     /// at `f::<u8>()` lists `for<'a> u8: A<'a>`).
     pub(super) fn condition_instance(
         &mut self,
@@ -1113,13 +1110,13 @@ impl Body<'_, '_> {
     }
 
     /// A signature proof's instance of the quantified assumption `a`
-    /// (`a.1` binder regions) that proves `projection`: a fresh region
-    /// per binder region at `node` (`origin`'s), the projection's lifetime
+    /// (`a.1` binder regions) that proves `projection`: a fresh region per
+    /// binder region at `node` (`origin`'s), the projection's lifetime
     /// arguments (`regions` as their proof's `vars`) equal to the binder
     /// regions they meet, as region equalities at depth 0, else relations
-    /// of the open proof (PA21 `higher-ranked-source/blanket-projection`:
-    /// `<T as A<'static>>::Out` under `for<'a> T: A<'a>` is `'static =
-    /// 1`; `nested-callable-projection` under a pointer's binder).
+    /// of the open proof (`higher-ranked-source/blanket-projection`: `<T
+    /// as A<'static>>::Out` under `for<'a> T: A<'a>` is `'static = 1`;
+    /// `nested-callable-projection` under a pointer's binder).
     pub(super) fn assumption_instance(
         &mut self,
         node: NodeId,
@@ -1160,15 +1157,14 @@ impl Body<'_, '_> {
         }
     }
 
-    /// The semantic view's rows of a depth-0 signature proof of
-    /// `projection` by quantified assumption `a`: the projection in its
-    /// body form (an item lifetime its universal alias, else the first
-    /// signature proof region of it: `<T as A<'1>>::Out` for both sites
-    /// of `fn f<'b, T>(x: <T as A<'b>>::Out) -> <T as A<'b>>::Out`,
-    /// `higher-ranked-source/captured-static`) and the goal's quantifier instance (the assumption's own
-    /// lifetimes kept, the others the goal's: `for<> T: A<'2>` under
-    /// `for<> T: A<'x>`; PA21 `equality-empty-binder`, probes
-    /// `/tmp/l130/C/probes/eb{1,2,5,6}`).
+    /// The semantic view's rows of a depth-0 signature proof of `projection`
+    /// by quantified assumption `a`: the projection in its body form (an item
+    /// lifetime its universal alias, else the first signature proof region of
+    /// it: `<T as A<'1>>::Out` for both sites of `fn f<'b, T>(x: <T as
+    /// A<'b>>::Out) -> <T as A<'b>>::Out`,
+    /// `higher-ranked-source/captured-static`) and the goal's quantifier
+    /// instance (the assumption's own lifetimes kept, the others the goal's:
+    /// `for<> T: A<'2>` under `for<> T: A<'x>`; `equality-empty-binder`).
     fn assumption_goal(
         &mut self,
         regions: &[Region],
@@ -1253,8 +1249,8 @@ impl Body<'_, '_> {
 
     /// The types of the quantified goal of `trait_def` at `node` being
     /// proved, its binder's regions opened, interned at once from its
-    /// templates (PA21 `higher-ranked-source/reference-subject`: `for<'a>
-    /// &'a T: A<'a>` at `f::<u8>()` is `&'1 u8`, never `&'a u8`). `None`
+    /// templates (`higher-ranked-source/reference-subject`: `for<'a> &'a
+    /// T: A<'a>` at `f::<u8>()` is `&'1 u8`, never `&'a u8`). `None`
     /// outside a goal proof, or for templates naming other bound regions.
     pub(super) fn opened_goal_types(&mut self, node: NodeId, trait_def: u32) -> Option<Vec<TyId>> {
         let opened = self.sem.proofs.goal.as_ref()?.opened.clone();

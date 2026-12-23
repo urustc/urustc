@@ -1,5 +1,5 @@
-//! Closure expressions (PA24): anonymous closure types, their
-//! signatures and calls.
+//! Closure expressions: anonymous closure types, their signatures and
+//! calls.
 //!
 //! A closure expression is typed inside its enclosing body, sharing its
 //! inference: its inputs and result come from annotations, from the
@@ -26,11 +26,11 @@ use crate::names::{FxMap, NONE, node_key};
 use crate::syntax::{Kind, NodeId};
 
 /// A `no_core` crate's closure without the `Copy` and callable language
-/// traits (PA32; the reference's message, at the closure in body order).
+/// traits (the reference's message, at the closure in body order).
 const SOURCE_CLOSURE: &str =
     "source closure typing requires actual source Copy and callable declarations";
 
-/// One captured place (PA24): a root binding and its projections.
+/// One captured place: a root binding and its projections.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Capture {
     /// The captured place's root binding definition and its type.
@@ -90,7 +90,7 @@ pub struct ClosureRec {
     /// The enclosing body's owner.
     pub def: u32,
     pub is_move: bool,
-    /// A `const` closure (`const_closures`, PA32): it meets `[const]`
+    /// A `const` closure (`const_closures`): it meets `[const]`
     /// callable bounds and is callable in a const context.
     pub is_const: bool,
     /// The captured places in environment order.
@@ -122,12 +122,12 @@ pub struct ClosureRec {
     /// Which inputs have an annotation, by position (the last bit's are
     /// any from it).
     pub annotated: u32,
-    /// The expectation's signature of an annotated closure whose own
-    /// PA9 states without its binder ([`NONE`] otherwise): rustc's
+    /// The expectation's signature of an annotated closure whose own type
+    /// checking states without its binder ([`NONE`] otherwise): rustc's
     /// closure signature keeps the expectation's late-bound regions. For a
     /// callable bound that names projections, annotated or not, the bound
-    /// normalized at the use: a projection PA9 resolves has none of its
-    /// binder's regions (`for<'l> Fn(<u8 as Lend<'l>>::Out)`).
+    /// normalized at the use: a projection type checking resolves has none
+    /// of its binder's regions (`for<'l> Fn(<u8 as Lend<'l>>::Out)`).
     pub expected: TyId,
     /// The callable kind its expectation gives it, the least its bounds
     /// name (0 without one): a closure is at least that, whatever its
@@ -148,7 +148,7 @@ pub struct ClosureRec {
     /// The node of the use whose callable bound that is, for either
     /// ([`NONE`] otherwise).
     pub bound_use: u32,
-    /// Whether it is an `async fn`'s body (PA43): its captures are the
+    /// Whether it is an `async fn`'s body: its captures are the
     /// function's parameters, in order, each moved whole.
     pub of_fn: bool,
     /// Whether an imported one checks overflow as its client does
@@ -203,11 +203,10 @@ pub struct Pending {
     pub sig: T,
     /// The expectation's signature of an annotated closure.
     pub expected: Option<T>,
-    /// A generated body's yielded type and a coroutine's resume input
-    /// (PA43).
+    /// A generated body's yielded type and a coroutine's resume input.
     pub yields: Option<T>,
     pub resume: Option<T>,
-    /// An async closure's signature as written (PA44).
+    /// An async closure's signature as written.
     pub written: Option<T>,
     /// How many variables the body had before it.
     pub vars: u32,
@@ -558,7 +557,7 @@ impl Body<'_, '_> {
     /// its body is typed.
     pub(super) fn closure_value(&mut self, id: u32, node: NodeId) -> T {
         // The plain types view's closure type follows its signature, when
-        // its body decided it (PA40 `ffi-unwind/boundary`, PA42
+        // its body decided it (`ffi-unwind/boundary`,
         // `closure-inherits`).
         if self.cx.types_view {
             let sig = self.closure_sig(id);
@@ -666,9 +665,9 @@ impl Body<'_, '_> {
                         break;
                     }
                 }
-                // A source callable bound's signature (PA32): its inputs'
-                // tuple, then the `Output` its equality projects, under
-                // the bound's binder.
+                // A source callable bound's signature: its inputs' tuple,
+                // then the `Output` its equality projects, under the
+                // bound's binder.
                 let found = match found {
                     Some((def, args, at, binder)) if self.cx.k.callable_kind(def).is_none() => self
                         .source_callable_sig((e, def), args, binder, is_async)
@@ -1079,9 +1078,8 @@ impl Body<'_, '_> {
     /// closure in an `expression-borrow` region made before the
     /// arguments' (a `|x: &u8|` argument's regions follow it), its type
     /// interned as the writeback reaches it, after the body's closures
-    /// (reference probes `student.tests/pa40/closures`: `c()`, `(||
-    /// {})()`, `d()` for `d = &c`; `c(); let d = || {}; d();` lists both
-    /// closures first).
+    /// (`c()`, `(|| {})()`, `d()` for `d = &c`; `c(); let d = || {};
+    /// d();` lists both closures first).
     pub(super) fn closure_borrow(&mut self, node: NodeId, derefs: u8, callee: T) {
         let subject = self.behind(callee, derefs);
         let Some(referent) = self.resolve(subject) else {

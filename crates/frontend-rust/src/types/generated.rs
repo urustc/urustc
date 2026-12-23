@@ -1,5 +1,5 @@
-//! Generated bodies (PA43): the state machines rustc makes of async
-//! blocks and functions, `gen` blocks and `#[coroutine]` closures.
+//! Generated bodies: the state machines rustc makes of async blocks and
+//! functions, `gen` blocks and `#[coroutine]` closures.
 //!
 //! A generated body is a closure no call reaches. Its anonymous type is
 //! a [`TyKind::Closure`] whose shape names what it is
@@ -73,7 +73,7 @@ pub enum Generated {
 }
 
 /// The metadata flavour byte of an async closure, whose futures' types
-/// follow (PA44).
+/// follow.
 pub const ASYNC_CLOSURE: u8 = 5;
 /// Its flag: the body is a function's own (version 41), as the compiler's
 /// `async_drop_in_place` is recognized by.
@@ -175,7 +175,7 @@ pub struct Suspension {
     pub future: Option<AwaitProtocol>,
     pub iterator: Option<ResumeProtocol>,
     pub coroutine: Option<ResumeProtocol>,
-    /// The async callable traits' declarations (PA44).
+    /// The async callable traits' declarations.
     pub calls: Option<super::asyncclosure::AsyncCalls>,
 }
 
@@ -351,7 +351,7 @@ impl Types {
 impl super::Typed {
     /// The types view's numbers of the `async` bodies' futures: an `async
     /// fn`'s is its declared future's, a block's follows the declarations
-    /// in source order (probe `student.tests/pa43/awaits`).
+    /// in source order.
     pub(super) fn future_numbers(&self) -> FxMap<u32, u32> {
         let mut numbers: FxMap<u32, u32> = (self.async_fns.values())
             .map(|f| (f.closure, f.opaque))
@@ -446,7 +446,7 @@ impl super::Typed {
             return value;
         };
         // The future of an async closure's call names its value's regions
-        // last (PA44).
+        // last.
         if given == Exchange::Completed
             && args != List::EMPTY
             && self.types.closures[id as usize].is_call_future()
@@ -904,7 +904,8 @@ impl Cx<'_> {
     }
 
     /// Whether closure expression `node` of `def`'s body is marked
-    /// `#[coroutine]`: PA6 gave it a generator block's definition.
+    /// `#[coroutine]`: name resolution gave it a generator block's
+    /// definition.
     fn is_coroutine(&self, file: u32, node: NodeId) -> bool {
         let k = self.k;
         k.generated

@@ -1,6 +1,6 @@
-//! Region erasure (PA18): a type with every region `'static`, interned or
-//! only found. The two must give one type: a frame, an instance record and
-//! a drop recipe are found by the erased type of what they were made for.
+//! Region erasure: a type with every region `'static`, interned or only
+//! found. The two must give one type: a frame, an instance record and a
+//! drop recipe are found by the erased type of what they were made for.
 //!
 //! The typer compares signatures erased, whatever their binders. From
 //! [`Types::keep_erased`] on (monomorphization), a callable type keeps its
@@ -150,7 +150,7 @@ impl Types {
             // An item's signature's own binder is its identity's: one
             // without lifetime arguments whose type arguments name no
             // region is itself (the reference: `opaque<'static, yes>` for
-            // `fn yes(_: &u8) -> bool`, PA21 `callable-bound-item`).
+            // `fn yes(_: &u8) -> bool`, `callable-bound-item`).
             TyKind::FnItem { args, targs, .. } if self.keeps_item(args, targs) => return ty,
             TyKind::FnItem {
                 def, sig, targs, ..
@@ -165,8 +165,8 @@ impl Types {
                     targs,
                 }
             }
-            // An aggregate keeps its lifetime arguments, `'static` (PA26
-            // loop 157 `v/e`: the reference's erased `It<'static, T>`).
+            // An aggregate keeps its lifetime arguments, `'static`
+            // (`v/e`: the reference's erased `It<'static, T>`).
             TyKind::Adt { def, args, targs } => {
                 let items = self.erase_items(targs);
                 let items = items.as_slice();
@@ -178,8 +178,8 @@ impl Types {
                 }
             }
             // A projection keeps its trait's lifetime arguments, `'static`
-            // (PA20 loop 102 `l102/q/r12`: selecting `impl<X> Need for X`
-            // for `<T as A<'2>>::Out` interns `<T as A<'static>>::Out`).
+            // (projection: selecting `impl<X> Need for X` for `<T as
+            // A<'2>>::Out` interns `<T as A<'static>>::Out`).
             TyKind::Projection {
                 def,
                 owner,

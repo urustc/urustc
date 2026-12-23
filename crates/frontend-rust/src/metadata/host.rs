@@ -1,7 +1,7 @@
-//! A procedural-macro crate's metadata (PA46): its entries alone, as the
-//! root module's macros. A dependent sees no other item of the crate and
-//! none of the crates it was compiled with, which are the host's; it
-//! starts the host, the file that holds the metadata, for its macros'
+//! A procedural-macro crate's metadata: its entries alone, as the root
+//! module's macros. A dependent sees no other item of the crate and none
+//! of the crates it was compiled with, which are the host's; it starts
+//! the host, the file that holds the metadata, for its macros'
 //! expansions.
 
 use super::link::Link;

@@ -1,4 +1,4 @@
-//! Typed receivers and signature sizes of a source core (PA43, PA44).
+//! Typed receivers and signature sizes of a source core.
 //!
 //! A method's typed receiver reaches its `Self` through rustc's receiver
 //! chain: a reference is read through, and any other step type `R` holds
@@ -8,8 +8,7 @@
 //!
 //! The plain types view lists what the reference interns for it and for
 //! the signature's `Sized` requirements, per function in definition
-//! order (probes `student.tests/pa43/receivers`, for a signature of `n`
-//! lifetimes):
+//! order (for a signature of `n` lifetimes):
 //!
 //! - the receiver under fresh regions `region:1..n`, then erased;
 //! - per step: the header of each `LegacyReceiver` impl of the step's

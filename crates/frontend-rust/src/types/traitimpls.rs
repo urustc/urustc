@@ -1,9 +1,8 @@
-//! Trait impl headers and conformance (PA19): each trait impl's header
-//! lowered in its frame and indexed by trait and `Self` head, its
-//! parameters constrained by the trait application or associated
-//! equalities, and its members mapped to the trait's and checked against
-//! them. Library impls get the semantic view's coherence and
-//! conformance records.
+//! Trait impl headers and conformance: each trait impl's header lowered
+//! in its frame and indexed by trait and `Self` head, its parameters
+//! constrained by the trait application or associated equalities, and
+//! its members mapped to the trait's and checked against them. Library
+//! impls get the semantic view's coherence and conformance records.
 
 use super::drops::{ImplFrame, SelfInfo};
 use super::elab::{Lower, Mode};
@@ -29,8 +28,8 @@ impl Cx<'_> {
     pub fn check_trait_impls(&mut self) -> TResult<()> {
         self.ready.indexed = true;
         self.split_header_projections();
-        // The library's impls (PA26 iteration) are stated: indexed after
-        // the source impls, never checked but as an overlap's other side.
+        // The library's impls (iteration) are stated: indexed after the
+        // source impls, never checked but as an overlap's other side.
         let sourced: Vec<u32> = (0..self.out.traits.impls.len() as u32)
             .filter(|&at| !self.is_library_impl(at))
             .collect();
@@ -77,10 +76,10 @@ impl Cx<'_> {
 
     /// The semantic view's coherence proof of library trait impl `at`
     /// beside the earlier blanket library impl `other` over a bounded
-    /// parameter: `at`'s `Self` proved of the bounds opens their
-    /// candidates of its head at fresh regions (PA26 loop 157 `blanket.rs`:
-    /// `&'1 mut I` of `impl<'a, I: It> It for &'a mut I` for `impl<'a, T>
-    /// IntoIt for &'a mut [T]` beside `impl<I: It> IntoIt for I`).
+    /// parameter: `at`'s `Self` proved of the bounds opens their candidates
+    /// of its head at fresh regions (`blanket.rs`: `&'1 mut I` of `impl<'a,
+    /// I: It> It for &'a mut I` for `impl<'a, T> IntoIt for &'a mut [T]`
+    /// beside `impl<I: It> IntoIt for I`).
     pub(super) fn library_overlap_view(&mut self, at: u32, other: u32) {
         if !self.semantics {
             return;
@@ -121,9 +120,8 @@ impl Cx<'_> {
     }
 
     /// The semantic view's types of impl `at`'s definitions meeting their
-    /// bounds, listed before its methods' contracts
-    /// (`student.tests/pa21/definition-bounds`). A trait with lifetimes has
-    /// its views at its first contract instantiation in a body
+    /// bounds, listed before its methods' contracts. A trait with lifetimes
+    /// has its views at its first contract instantiation in a body
     /// (`equations/lifetime-result`: `<u8 as A<'^0>>::Out` after `<Self as
     /// A<'1>>::Out`; with an impl's own lifetimes at its conformance,
     /// [`Cx::impl_conformance`]). A family's, and those under an impl's
@@ -163,10 +161,10 @@ impl Cx<'_> {
     }
 
     /// The semantic view's conformance of library trait impl `at`, as a
-    /// source impl's checks intern it (PA26: the reference checks its
-    /// library's impls; probes `student.tests/pa26/l157`): its members'
-    /// bound views ([`Cx::impl_conformance`] under its lifetimes), then
-    /// its methods' conformance views. Nothing fails.
+    /// source impl's checks intern it (the reference checks its
+    /// library's impls): its members' bound views
+    /// ([`Cx::impl_conformance`] under its lifetimes), then its
+    /// methods' conformance views. Nothing fails.
     fn library_conformance_views(&mut self, at: u32) {
         let (tref, members, assoc, lifetimes) = {
             let i = &self.out.traits.impls[at as usize];
@@ -191,8 +189,8 @@ impl Cx<'_> {
         }
     }
 
-    /// Checks a trait impl's header at its definition (PA19's
-    /// declaration order) and keeps its members' frame.
+    /// Checks a trait impl's header at its definition (the declaration
+    /// order) and keeps its members' frame.
     pub fn trait_impl_header(&mut self, self_def: u32) -> TResult<()> {
         let at = self.out.traits.impl_of[&self_def];
         self.declare_item_params(self_def)?;
@@ -211,16 +209,15 @@ impl Cx<'_> {
             .reference(file, path, Ns::Type)
             .expect("a resolved trait");
         // A source trait may prohibit explicit impls, its own crate's
-        // too (the reference, before the impl's items: PA31 probes
-        // `/tmp/l178/p/pd1.rs`, `c5.rs`).
+        // too (the reference, before the impl's items: a source core).
         if self.out.traits.deny_explicit.contains_key(&trait_def) {
             return Err(self.error(file, node, DENIED_IMPL));
         }
         let builtin = self.builtin_auto(trait_def);
         let trait_unsafe = match builtin {
             Some(index) => super::autotraits::is_unsafe_auto(index),
-            // The library's operator traits are safe (PA26); an imported
-            // trait is as its record says (PA31).
+            // The library's operator traits are safe; an imported trait
+            // is as its record says.
             None if self.library_trait(trait_def).is_some() => false,
             None if let Some(unsafety) = self.imported_unsafety(trait_def) => unsafety,
             None => {
@@ -233,7 +230,7 @@ impl Cx<'_> {
         };
         // A negative impl needs `negative_impls` and declares nothing
         // (rustc's E0658 and E0749); a source core's gate is the
-        // reference's own (PA31 probe `loop177/specialization.py r13`).
+        // reference's own.
         if negative && !self.feature(file, Feature::NegativeImpls) {
             let message = if self.source_core() {
                 SOURCE_NEGATIVE
@@ -257,7 +254,7 @@ impl Cx<'_> {
         // A negative impl is never unsafe, whatever its trait's safety
         // (rustc E0198); a positive one matches its trait's (E0199/E0200).
         // A `#[may_dangle]` parameter makes a safe trait's impl unsafe
-        // (rustc's `dropck_eyepatch`, E0569; PA33: alloc's `Drop` impls).
+        // (rustc's `dropck_eyepatch`, E0569: alloc's `Drop` impls).
         let eyepatch = is_unsafe && !trait_unsafe && !negative && self.has_may_dangle(file, &item);
         if if negative {
             is_unsafe
@@ -285,9 +282,9 @@ impl Cx<'_> {
             }
         }
         // Only an impl without type or const parameters interns its
-        // erased target here (PA20 loop 110 `independent-selections/
-        // mixed-arguments`: `impl<'a, T: 'a, const N: usize> A<'a, T, N>
-        // for R<'a>` interns `R<'static>` at its first use).
+        // erased target here (`independent-selections/mixed-arguments`:
+        // `impl<'a, T: 'a, const N: usize> A<'a, T, N> for R<'a>`
+        // interns `R<'static>` at its first use).
         if self.params_of(self_def).is_empty() {
             self.intern_erased_target(tref.targs);
         }
@@ -368,7 +365,7 @@ impl Cx<'_> {
         let frame = self.impl_frames[&self_def].clone();
         let members = self.impl_members(at);
         // An impl an early evaluation made ready keeps its predicates,
-        // constants and index entries (PA20 readiness).
+        // constants and index entries (readiness).
         let early = self.ready.impls.contains_key(&at);
         let (start, end) = match early {
             true => self.out.traits.pred_range[&self_def],
@@ -405,11 +402,11 @@ impl Cx<'_> {
 
     /// A source core's types view interns trait impl `at`'s header under
     /// its lifetimes as fresh regions `region:1..`, then erased, before
-    /// its members' conformance forms (PA41 probes `/tmp/pa41/lr`:
-    /// `&'1 T`, `&'static T` for `impl<T> Tr for &T`; an ordinary crate's
-    /// impls intern neither), each after its aggregate type arguments
-    /// (PA43 probe `a0`: `&'1 mut T`, `&'static mut T`, `Pin<&'1 mut T>`).
-    /// The count of fresh regions taken.
+    /// its members' conformance forms (`&'1 T`, `&'static T` for `impl<T>
+    /// Tr for &T`; an ordinary crate's impls intern neither), each after
+    /// its aggregate type arguments (coroutine typing: `&'1 mut T`,
+    /// `&'static mut T`, `Pin<&'1 mut T>`). The count of fresh regions
+    /// taken.
     fn source_header_forms(&mut self, at: u32) -> u32 {
         let (tref, count) = {
             let i = &self.out.traits.impls[at as usize];
@@ -433,10 +430,9 @@ impl Cx<'_> {
         for &t in &items {
             self.out.types.static_regions(t);
         }
-        // Each direct supertrait's proof of the header's `Self` selects
-        // an impl whose header interns at the next fresh regions (`impl<T>
-        // Copy for &T` interns `<&T as Clone>`'s `&'2 T`; probes
-        // `/tmp/pa41/lr/provider-r1`).
+        // Each direct supertrait's proof of the header's `Self` selects an
+        // impl whose header interns at the next fresh regions (`impl<T>
+        // Copy for &T` interns `<&T as Clone>`'s `&'2 T`).
         let (Some(&self_ty), trait_def) = (items.first(), tref.def) else {
             return count;
         };
@@ -650,8 +646,8 @@ impl Cx<'_> {
     }
 
     /// Each callable bound of impl `self_def` as its `FnOnce::Output`
-    /// equality over the subject and inputs (`impl<B, F: FnMut(u8) -> B>`,
-    /// PA24), with the lifetimes its inputs name under the signature's
+    /// equality over the subject and inputs (`impl<B, F: FnMut(u8) ->
+    /// B>`), with the lifetimes its inputs name under the signature's
     /// binder.
     pub(super) fn callable_equalities(&mut self, self_def: u32) -> Vec<(List, Vec<u32>)> {
         let mut out = Vec::new();
@@ -774,7 +770,7 @@ impl Cx<'_> {
             by_name.insert(self.k.defs[m as usize].name.0, m);
         }
         // A final member's override is reported after every member's
-        // name is found (PA31 [`super::finals`]).
+        // name is found ([`super::finals`]).
         if trait_members.iter().any(|&m| self.is_final_member(m)) {
             if let Some(&method) = members
                 .iter()
@@ -859,7 +855,7 @@ impl Cx<'_> {
             return Err(self.error(file, node, INCOMPATIBLE));
         }
         // Each own parameter is synthetic exactly when its trait's is
-        // (rustc E0643; PA21 `anonymous-inputs/trait-method-mismatch`).
+        // (rustc E0643; `anonymous-inputs/trait-method-mismatch`).
         let (own_params, declared_params) = (self.params_of(own), self.params_of(declared));
         let (a, b) = (
             own_params.len() - own_count,

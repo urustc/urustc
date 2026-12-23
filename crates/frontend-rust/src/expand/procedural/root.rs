@@ -1,10 +1,9 @@
-//! The procedural-macro crate a rustc command line compiles (PA46), as
-//! rustc's `proc_macro_harness` builds it: once the crate is expanded,
-//! its root's marked functions are its entries, in the order collection
-//! met them, and a generated module registers them with the bridge's
-//! server ([`super`]). The crate then links into the host its dependents
-//! start; its metadata holds the entries alone
-//! ([`crate::metadata::host`]).
+//! The procedural-macro crate a rustc command line compiles, as rustc's
+//! `proc_macro_harness` builds it: once the crate is expanded, its
+//! root's marked functions are its entries, in the order collection met
+//! them, and a generated module registers them with the bridge's server
+//! ([`super`]). The crate then links into the host its dependents start;
+//! its metadata holds the entries alone ([`crate::metadata::host`]).
 
 use super::interface::{self, Entry, EntryKind};
 use crate::attr::{AttrInput, AttrKind};

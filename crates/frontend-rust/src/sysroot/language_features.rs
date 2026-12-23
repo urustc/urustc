@@ -1,7 +1,7 @@
 //! The language features a crate may request with `#![feature(..)]`: every
 //! active and accepted feature rustc 1.98 knows, as the reference's
-//! requests do (probed over all 565 names, notes/pa31.md). A removed name
-//! is refused like an undefined library feature.
+//! requests do (probed over all 565 names). A removed name is refused like
+//! an undefined library feature.
 
 /// Active and accepted language features. Sorted.
 const LANGUAGE_FEATURES: [&str; 463] = [

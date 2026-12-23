@@ -1,5 +1,5 @@
-//! The constants view (PA25): `--emit-constants` prints a checked
-//! crate's constant declarations and the value graph of its completed
+//! The constants view: `--emit-constants` prints a checked crate's
+//! constant declarations and the value graph of its completed
 //! constants.
 //!
 //! ```text
@@ -20,7 +20,7 @@
 //! module numbers them. Values and allocations are numbered separately in
 //! breadth-first discovery order from the roots, one queue for both: a
 //! value's children and a pointer's allocation are discovered when it is
-//! visited. Identity follows the reference's (PA25 probes `l149/id`):
+//! visited. Identity follows the reference's:
 //!
 //! - scalars are interned by type and bits, and a fieldless variant by
 //!   type and variant;
@@ -33,7 +33,7 @@
 //!   selection a fresh allocation aliasing its base.
 //!
 //! A promotion's `expression` is its promoted temporary's BodyIR value
-//! number (PA10), its value the typer's value of the borrow's operand.
+//! number, its value the typer's value of the borrow's operand.
 
 mod argids;
 
@@ -149,7 +149,7 @@ pub fn render(
         count += 1;
     }
     // A lifetime-generic callable's inline constants follow, each at the
-    // callable's instance (reference probes `l211/lb`).
+    // callable's instance.
     for c in data.inline.iter().filter(|c| c.instance != NONE) {
         let Some(value) = c.value else {
             return Err(format!(
@@ -219,9 +219,9 @@ struct Promotion {
     referent: Option<u32>,
 }
 
-/// The promoted borrows of the checked (non-template) bodies, in
-/// definition and value order: PA15's promoted borrows of a function body, and every
-/// borrowed temporary of an initializer.
+/// The promoted borrows of the checked (non-template) bodies, in definition
+/// and value order: the region check's promoted borrows of a function body,
+/// and every borrowed temporary of an initializer.
 fn promotions(
     bodies: &Bodies,
     promoted: &FxMap<u64, ()>,
@@ -269,7 +269,7 @@ fn promotions(
                 continue;
             };
             // An initializer's borrowed temporaries live in its own
-            // storage: each is a promotion (PA25 probe `l149/pr1`).
+            // storage: each is a promotion.
             let initializer = matches!(body.kind, BodyKind::Initializer(_));
             if !initializer && !promoted.contains_key(&node_key(file, stmt.source)) {
                 continue;

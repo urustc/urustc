@@ -1,5 +1,5 @@
-//! Generated bodies' instances (PA43): the state machines of async
-//! blocks and functions, `gen` blocks and `#[coroutine]` closures.
+//! Generated bodies' instances: the state machines of async blocks and
+//! functions, `gen` blocks and `#[coroutine]` closures.
 //!
 //! No call names a generated body: its protocol's member does (`Future`'s
 //! `poll`, `Iterator`'s `next`, `Coroutine`'s `resume`), selected where

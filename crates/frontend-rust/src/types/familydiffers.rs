@@ -1,4 +1,4 @@
-//! The use whose family application is not the one expected (PA24).
+//! The use whose family application is not the one expected.
 //!
 //! `M::Value<bool>` of a parameter `M` has no implementation to tell it
 //! from `M::Value<u8>`: a use's result settles as such when its body ends,

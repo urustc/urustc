@@ -1,7 +1,7 @@
-//! A source core's built-in callable implementations (PA32, group 5):
-//! rustc's `FnOnce`/`FnMut`/`Fn` for function items, safe function
-//! pointers and closures, over the inputs' tuple, with `FnOnce::Output`
-//! the signature's result.
+//! A source core's built-in callable implementations (group 5): rustc's
+//! `FnOnce`/`FnMut`/`Fn` for function items, safe function pointers and
+//! closures, over the inputs' tuple, with `FnOnce::Output` the
+//! signature's result.
 //!
 //! The pinned core declares the three traits (`ops/function.rs`) and
 //! implements them for references itself; the other callable types are
@@ -14,8 +14,8 @@
 //! output projection reports it (the reference's "associated type
 //! requires an unambiguous validated implementation").
 //!
-//! The course library's callable traits keep PA24's signature model
-//! ([`super::callable`]).
+//! The course library's callable traits keep closure typing's signature
+//! model ([`super::callable`]).
 
 use super::Typed;
 use super::body::Body;
@@ -126,11 +126,11 @@ impl Body<'_, '_> {
     /// Source callable goal `subject: K<args>` of a local opaque
     /// application (its arguments still inferred): the first of its
     /// callable bounds of kind `K` or stronger whose inputs meet `args`
-    /// binds them (rustc's alias-bound candidates; the reference's, PA32
-    /// core `FlattenCompat::iter_fold`'s `self.iter.fold(acc,
-    /// flatten(&mut fold))` for `fn flatten<T: IntoIterator, Acc>(..) ->
-    /// impl FnMut(Acc, T) -> Acc`, probes `loop177/opaquecall/ol_*`).
-    /// `None` for another `Self`, or when no bound meets them.
+    /// binds them (rustc's alias-bound candidates; the reference's, core
+    /// `FlattenCompat::iter_fold`'s `self.iter.fold(acc, flatten(&mut
+    /// fold))` for `fn flatten<T: IntoIterator, Acc>(..) -> impl
+    /// FnMut(Acc, T) -> Acc`). `None` for another `Self`, or when no
+    /// bound meets them.
     fn local_opaque_callable(&mut self, kind: u8, subject: T, args: T) -> Option<Outcome> {
         let (id, _, targs) = self.inf.local_opaque(subject)?;
         let refs = self.cx.out.opaques.decls[id as usize].refs.clone();
@@ -159,12 +159,12 @@ impl Body<'_, '_> {
         None
     }
 
-    /// `const |..| ..` at `node` (`const_closures`, PA32): the closure
-    /// `inner` typed as any, then marked `const` (it meets `[const]`
-    /// callable bounds, [`builtin_const`]). The reference's rules
-    /// (`loop177/constclosure/`): the crate feature, then a const context
-    /// (a `const fn`, a constant's or static's initializer, an inline
-    /// `const` block), each at the closure.
+    /// `const |..| ..` at `node` (`const_closures`): the closure `inner`
+    /// typed as any, then marked `const` (it meets `[const]` callable
+    /// bounds, [`builtin_const`]). The reference's rules: the crate
+    /// feature, then a const context (a `const fn`, a constant's or
+    /// static's initializer, an inline `const` block), each at the
+    /// closure.
     pub(super) fn const_closure(
         &mut self,
         node: NodeId,
@@ -222,8 +222,8 @@ impl Body<'_, '_> {
 
     /// Whether this body is a `const trait`'s provided method (not marked
     /// `#[rustc_non_const_trait_method]`): a const context, as core's
-    /// `Iterator::count` (`loop177/constclosure/`); [`fn_is_const`] keeps
-    /// such a member's item non-const for `const` callable bounds.
+    /// `Iterator::count`; [`fn_is_const`] keeps such a member's item
+    /// non-const for `const` callable bounds.
     fn in_const_trait(&self) -> bool {
         let traits = &self.cx.out.traits;
         traits.member_of.get(&self.def).is_some_and(|&t| {
@@ -335,14 +335,14 @@ impl super::Cx<'_> {
                         || (types.list(params).iter()).any(|&t| types.mentions_region(t))
                 }
                 // (An input `&'static u8` meets a quantified argument's
-                // lifetime, PA45.)
+                // lifetime, the language profile.)
                 TyKind::Function { params, .. } => named(types, params) || types.has_regions(args),
                 _ => false,
             };
         if holds && slotted && self.proofs.needs.is_some() {
             // The signature's binder opens at the arguments' regions, and
             // what it says of outer lifetimes is one binder less deep
-            // (PA45: `type F: Fn(&'a u8)` defined `fn(&'a u8)`).
+            // (`type F: Fn(&'a u8)` defined `fn(&'a u8)`).
             let mut late = vec![None; usize::from(binders)];
             late_regions(&self.out.types, (written, args), 0, &mut late);
             let late: Vec<Region> = (late.into_iter())
@@ -435,7 +435,7 @@ pub(super) fn builtin_output(
     }
     // Indices past the binder (an inferred signature's unshifted outer
     // regions) map to themselves; those of the binders outside it move
-    // out of it (PA45: `<fn() -> &'a u8 as FnOnce<()>>::Output`).
+    // out of it (`<fn() -> &'a u8 as FnOnce<()>>::Output`).
     let width = found
         .iter()
         .filter_map(|r| r.as_bound())
@@ -553,7 +553,7 @@ impl Typed {
                 return None;
             }
         }
-        // An async closure's is the future that owns it (PA44).
+        // An async closure's is the future that owns it.
         Some(match shape.futures {
             Some(futures) => self.types.future_of(futures.owning, targs),
             None => self.types.erase_regions(result),
@@ -694,10 +694,10 @@ pub(super) fn late_regions(
     }
 }
 
-/// A `const` closure without the crate's `const_closures` feature.
-/// The const-closure context of the node being typed (PA32): whether
-/// the closure about to be typed is `const`, and the innermost enclosing
-/// closure's constness and inline `const` block depth at its body.
+/// A `const` closure without the crate's `const_closures` feature. The
+/// const-closure context of the node being typed: whether the closure
+/// about to be typed is `const`, and the innermost enclosing closure's
+/// constness and inline `const` block depth at its body.
 #[derive(Clone, Copy, Default)]
 pub(super) struct ClosureContext {
     pub next_const: bool,
@@ -720,9 +720,9 @@ const SHAPE: &str = "diagnostic formatting for this typed source shape is not im
 /// Whether built-in callable `actual` meets a `const` (or, in a const
 /// context, `[const]`) callable bound ([`super::constcall`]) in `owner`'s
 /// context: a `const fn` item does, as does a const trait's member item
-/// whose `Self: [const] Trait` holds (PA32 core's `Option::as_deref`
-/// maps by `Deref::deref` under `T: [const] Deref`), a function pointer
-/// or closure never; `None` for another type.
+/// whose `Self: [const] Trait` holds (core's `Option::as_deref` maps by
+/// `Deref::deref` under `T: [const] Deref`), a function pointer or
+/// closure never; `None` for another type.
 pub(super) fn builtin_const(k: &Crate, typed: &Typed, owner: u32, actual: TyId) -> Option<bool> {
     match typed.types.kind(actual) {
         TyKind::FnItem { def, .. } if typed.traits.member_of.contains_key(&def) => Some(

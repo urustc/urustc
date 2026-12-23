@@ -1,4 +1,4 @@
-//! The host link (PA46): the one place of the driver that runs another
+//! The host link: the one place of the driver that runs another
 //! program, the C compiler as linker or `-C linker`'s.
 
 use std::ffi::OsString;

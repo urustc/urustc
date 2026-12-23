@@ -1,9 +1,9 @@
-//! Normal forms of instance identities (PA20 release repair): an
-//! identity substituted with an instance's arguments can close a
-//! projection its template left rigid (`g::<T::Out>()` in `f::<u8>`);
-//! the closed application is its normal form, so the use shares the
-//! instance of `g::<u16>()` (the reference's; `pending-projections/
-//! region-mapped-variant`, `repair-probes/identnorm.txt`).
+//! Normal forms of instance identities (release repair): an identity
+//! substituted with an instance's arguments can close a projection its
+//! template left rigid (`g::<T::Out>()` in `f::<u8>`); the closed
+//! application is its normal form, so the use shares the instance of
+//! `g::<u16>()` (the reference's;
+//! `pending-projections/region-mapped-variant`).
 
 use super::ident::Idents;
 use super::rty::RTy;
@@ -87,7 +87,7 @@ impl Idents<'_> {
                 targs: list(self, targs),
             },
             // A pointer's or object's projections too (`g::<fn(T::Out)>()`,
-            // `g::<dyn Dy<T::Out>>()`; `repair-probes/review.txt` `rv_i*`).
+            // `g::<dyn Dy<T::Out>>()` `rv_i*`).
             TyKind::Function {
                 binders,
                 is_unsafe,
@@ -142,9 +142,10 @@ impl Idents<'_> {
         out
     }
 
-    /// The normal form of closed application `app` (PA9's normalization
+    /// The normal form of closed application `app` (the normalization
     /// keeping its regions), imported back; `None` when it stays a
-    /// projection or holds what an identity cannot spell in PA9's table.
+    /// projection or holds what an identity cannot spell in type
+    /// checking's table.
     fn project(&mut self, typed: &mut Typed, app: RTy) -> Option<RTy> {
         if self.rt.t.has_params(app) {
             return None;
@@ -158,10 +159,10 @@ impl Idents<'_> {
     }
 }
 
-/// Identity `ty` (read from `from`, an identity table) interned in
-/// `to` with its regions as they are; `None` for a kind whose parts are
-/// table-specific or that an identity does not spell as PA9 does
-/// (function items, closures, objects, opaque types, patterns).
+/// Identity `ty` (read from `from`, an identity table) interned in `to`
+/// with its regions as they are; `None` for a kind whose parts are
+/// table-specific or that an identity does not spell as type checking
+/// does (function items, closures, objects, opaque types, patterns).
 fn export(from: &Types, to: &mut Types, ty: TyId) -> Option<TyId> {
     let list = |to: &mut Types, l: List| -> Option<List> {
         let items: Option<Vec<TyId>> = from.list(l).iter().map(|&t| export(from, to, t)).collect();

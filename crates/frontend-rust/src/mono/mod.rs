@@ -1,5 +1,5 @@
-//! Concrete instances (PA18): the demanded instantiations of generic
-//! bodies, discovered after every template proof and before lowering.
+//! Concrete instances: the demanded instantiations of generic bodies,
+//! discovered after every template proof and before lowering.
 //!
 //! Discovery is a depth-first walk with an explicit stack from the
 //! entry (then the unit's other roots), over the values of each concrete
@@ -14,25 +14,24 @@
 //!
 //! A use's identity is its complete instance identity: the item with its
 //! early lifetime arguments and its type and const arguments, regions
-//! included.
-//! PA9's argument types are region-insensitive, so the regions come from
-//! PA15's retained facts: the region type the use's path evaluated (its
-//! early arguments and each argument region a fresh variable of the
-//! template body), canonical ([`crate::regions::ident`]): each variable a
-//! requirement path makes outlive `'static` is `'static` and every other
-//! region a token of its graph number. Inside an instance, the use's
-//! parameters are the instance's arguments with their regions erased, so
-//! two calls `D(&mut a, 7u8)` and `D(&mut b, 8u8)` are two instances,
-//! while one call in a template is one instance for every instance of the
-//! template whose arguments differ only in regions. A use without facts
-//! (a unit test's crate) is identified by its erased type. A trait
-//! member use that selects an impl's member keeps the trait use's
-//! regions: its identity under the instance's arguments, opaque types
-//! revealed (their hidden types' regions `'static`), binds the impl's
-//! parameters by matching the impl's trait arguments, an unmatched one
-//! erased (`Walk::member_identity`; PA20 `trait-method-value-lifetime-
-//! copies`). Lowering finds a use's instance by its value
-//! ([`Mono::of_value`]).
+//! included. Type checking's argument types are region-insensitive, so
+//! the regions come from the region check's retained facts: the region
+//! type the use's path evaluated (its early arguments and each argument
+//! region a fresh variable of the template body), canonical
+//! ([`crate::regions::ident`]): each variable a requirement path makes
+//! outlive `'static` is `'static` and every other region a token of its
+//! graph number. Inside an instance, the use's parameters are the
+//! instance's arguments with their regions erased, so two calls `D(&mut
+//! a, 7u8)` and `D(&mut b, 8u8)` are two instances, while one call in a
+//! template is one instance for every instance of the template whose
+//! arguments differ only in regions. A use without facts (a unit test's
+//! crate) is identified by its erased type. A trait member use that
+//! selects an impl's member keeps the trait use's regions: its identity
+//! under the instance's arguments, opaque types revealed (their hidden
+//! types' regions `'static`), binds the impl's parameters by matching the
+//! impl's trait arguments, an unmatched one erased
+//! (`Walk::member_identity`; `trait-method-value-lifetime- copies`).
+//! Lowering finds a use's instance by its value ([`Mono::of_value`]).
 //!
 //! After a body's values, its selected cleanup dependencies follow: the
 //! glue recipes its plan's destructions run, the last first, each by its
@@ -75,13 +74,13 @@ use crate::types::{Bits, Scalar, Typed};
 
 /// The most instances of one declaration active on the walk at once.
 pub const MAX_ACTIVE: u32 = 128;
-/// The most instantiated bodies overall (PA18's floor; [`Bounds`]).
+/// The most instantiated bodies overall (the floor; [`Bounds`]).
 pub const MAX_INSTANCES: usize = 100_000;
-/// The most values the dependency walk may visit (PA18's floor).
+/// The most values the dependency walk may visit (the floor).
 pub const MAX_WORK: u64 = 1_000_000;
 
-/// The walk's resource bounds: PA18's, or linear in the walked graph's
-/// size for a larger one (a whole-source graph, PA37: the compiler's
+/// The walk's resource bounds: instantiation's, or linear in the walked
+/// graph's size for a larger one (a whole-source graph: the compiler's
 /// own demands 188k instances and 6.7M work from 58k bodies and 1.5M
 /// values, 3.2 and 4.6 per unit), so a bound still stops a runaway
 /// demand, never a large input's proportionate one.
@@ -138,10 +137,10 @@ pub struct Instance {
     pub ident: List,
 }
 
-/// A closure call adapter (PA24): it takes its subject by the call
-/// trait's receiver (`&S` for `Fn`, `&mut S` for `FnMut`, `S` for
-/// `FnOnce`), reaches the closure through the subject's `depth`
-/// references and calls the closure's body `closure`.
+/// A closure call adapter: it takes its subject by the call trait's
+/// receiver (`&S` for `Fn`, `&mut S` for `FnMut`, `S` for `FnOnce`),
+/// reaches the closure through the subject's `depth` references and
+/// calls the closure's body `closure`.
 #[derive(Clone, Copy, Debug)]
 pub struct Adapter {
     pub trait_kind: u8,
@@ -153,7 +152,7 @@ pub struct Adapter {
     pub drop: u32,
     /// Whether an owned subject is passed by its address: a source
     /// core's `FnOnce` object slot, which moves the subject out of the
-    /// object's data (PA33, [`Walk::call_once_slot`]).
+    /// object's data ([`Walk::call_once_slot`]).
     pub indirect: bool,
 }
 
@@ -161,12 +160,12 @@ pub struct Adapter {
 #[derive(Default)]
 pub struct Mono {
     /// The imported functions called by their providers' symbols, each
-    /// with the signature its declaration lowers ([`Walk::body`], PA32).
+    /// with the signature its declaration lowers ([`Walk::body`]).
     pub declared: FxMap<u32, TyId>,
-    /// The closure call adapters by instance (PA24).
+    /// The closure call adapters by instance.
     pub adapters: FxMap<u32, Adapter>,
-    /// Whether an instance reads an aggregate const parameter's value
-    /// (PA25), which [`Walk::scalar`] cannot materialize.
+    /// Whether an instance reads an aggregate const parameter's value,
+    /// which [`Walk::scalar`] cannot materialize.
     pub aggregate_const: bool,
     pub instances: Vec<Instance>,
     /// A generic function item type of a concrete body to its first
@@ -183,33 +182,33 @@ pub struct Mono {
     pub body_instances: Vec<u32>,
     /// A glue recipe of a generic aggregate to its destructor's instance.
     pub drop_of: FxMap<u32, u32>,
-    /// The instances of generic associated constants (PA20): the
-    /// selected constant and its copied initializer body. Instance `i`
-    /// reads as the constant `k.defs.len() + i`.
+    /// The instances of generic associated constants: the selected
+    /// constant and its copied initializer body. Instance `i` reads as
+    /// the constant `k.defs.len() + i`.
     pub const_inits: Vec<(u32, u32)>,
     /// The initializer instance of each imported static whose value
-    /// travels as one that a constant may read (PA29), by static.
+    /// travels as one that a constant may read, by static.
     pub static_inits: crate::names::FxMap<u32, u32>,
     /// Each instance's selected arguments, by instance: a source core's
     /// template reads the instance as its generic constant over them
-    /// ([`crate::metadata::template`], PA32).
+    /// ([`crate::metadata::template`]).
     pub const_args: Vec<List>,
-    /// The object uses of body values, by value index (PA23).
+    /// The object uses of body values, by value index.
     pub objects: FxMap<u32, ObjectUse>,
     /// The concrete types' object tables, in discovery order.
     pub tables: Vec<ObjectTable>,
-    /// Per library comparison instance (PA26), its procedure's demands.
+    /// Per library comparison instance, its procedure's demands.
     pub lib_callees: FxMap<u32, LibProc>,
     /// `(concrete, object)` (regions erased) to its table.
     pub table_of: FxMap<(TyId, TyId), u32>,
     /// Per object (regions erased), its slots.
     pub layouts: FxMap<TyId, Vec<object::Slot>>,
-    /// Per object (regions erased) of a crate compiled apart, its views
-    /// (PA46).
+    /// Per object (regions erased) of a crate compiled apart, its
+    /// views.
     pub views: FxMap<TyId, Vec<views::View>>,
     /// Per called `(object, slot)` whose method takes `self` by a struct
-    /// (`Box<Self>`, `Pin<&mut Self>`, PA44): that struct over a sized
-    /// type, how the slot's procedures take it.
+    /// (`Box<Self>`, `Pin<&mut Self>`): that struct over a sized type,
+    /// how the slot's procedures take it.
     pub receivers: FxMap<(TyId, u32), TyId>,
     /// Per procedure of a vtable slot whose impl tracks its caller, its
     /// function item type: the slot of an untracked trait method holds
@@ -217,51 +216,49 @@ pub struct Mono {
     pub tracked_slots: FxMap<u32, TyId>,
     /// A callee value of a type with its own callable impl (by value
     /// index) to the impl method's procedure and the arguments' tuple
-    /// type (PA32, [`implcall`]).
+    /// type ([`implcall`]).
     pub impl_calls: FxMap<u32, (u32, TyId)>,
     /// A `type_id` callee value (by value index) to its type argument's
-    /// identity hash under the instance's identity arguments (PA32,
-    /// [`crate::types::typeid`]): erasure merges what identities keep
+    /// identity hash under the instance's identity arguments
+    /// ([`crate::types::typeid`]): erasure merges what identities keep
     /// apart (`for<'a> fn(&'a u8)` and `fn(&'static u8)`).
     pub type_ids: FxMap<u32, u128>,
-    /// Per drop glue callee value (PA32, [`crate::types::Typed::drop_glue`]),
-    /// the recipe destroying its referent, or [`NONE`] when none runs
-    /// code.
+    /// Per drop glue callee value ([`crate::types::Typed::drop_glue`]), the
+    /// recipe destroying its referent, or [`NONE`] when none runs code.
     pub drop_glue: FxMap<u32, u32>,
     /// Per drop glue callee value of a slice whose elements' destruction
-    /// runs code (PA33), the element recipe and stride: its call
-    /// destroys each element over the wide pointer's length. A recipe
-    /// that takes the pointer's metadata (the slice's own, a struct's
-    /// with an unsized tail: PA44) is called with it.
+    /// runs code, the element recipe and stride: its call destroys each
+    /// element over the wide pointer's length. A recipe that takes the
+    /// pointer's metadata (the slice's own, a struct's with an unsized
+    /// tail: the language profile) is called with it.
     pub slice_glue: FxMap<u32, (u32, u64)>,
-    /// Per drop glue callee value of an object or an object-tailed struct
-    /// (PA33), the referent type and its sized fields' recipes
+    /// Per drop glue callee value of an object or an object-tailed
+    /// struct, the referent type and its sized fields' recipes
     /// ([`crate::drops::Recipes::object_tail_parts`]): the call destroys
     /// those, then the tail through the wide pointer's table's destructor
     /// entry (`Rc<dyn Tr>`'s `drop_in_place(&mut inner.value)`).
     pub object_glue: FxMap<u32, (TyId, Vec<u32>)>,
     /// The `Clone::clone` callee values of a `Copy` closure, tuple or
-    /// function (PA32): the call copies its referent. A closure or tuple
-    /// with captures or elements of other types (PA35: rustc-demangle's
+    /// function: the call copies its referent. A closure or tuple with
+    /// captures or elements of other types (rustc-demangle's
     /// `from_fn(move || ..)` over a `Map`) lists each such leaf, which
     /// the copy's field then takes ([`CloneLeaf`]).
     pub copy_clones: FxMap<u32, Vec<CloneLeaf>>,
-    /// The instance of std's `lang_start::<T>` the entry calls (PA36),
-    /// or [`NONE`].
+    /// The instance of std's `lang_start::<T>` the entry calls, or
+    /// [`NONE`].
     pub entry_start: u32,
     /// The number of ordinary concrete bodies: the first instance's
     /// number.
     pub ordinary: u32,
     /// The walk's collection trace ([`trace`]).
     pub trace: Trace,
-    /// `main`'s instance when it defines an opaque result (PA36: `fn
-    /// main() -> impl Termination`, lowered only as an instance), or
-    /// [`NONE`].
+    /// `main`'s instance when it defines an opaque result (`fn main()
+    /// -> impl Termination`, lowered only as an instance), or [`NONE`].
     pub entry_main: u32,
 }
 
-/// std's start function the entry roots (PA36): `start::<result>`,
-/// whose `result` implements `termination` (rustc's E0277 for `main`).
+/// std's start function the entry roots: `start::<result>`, whose
+/// `result` implements `termination` (rustc's E0277 for `main`).
 #[derive(Clone, Copy, Debug)]
 pub struct StartRoot {
     pub start: u32,
@@ -274,16 +271,16 @@ pub struct StartRoot {
 const NOT_TERMINATION: &str = "main result does not implement the actual Source Termination trait";
 
 /// A field of rustc's builtin `Clone` of a closure or tuple that is not
-/// `Copy` (PA35).
+/// `Copy`.
 #[derive(Default)]
 pub struct CloneLeaf {
     /// Its path of field indices through nested closures and tuples.
     pub path: Box<[u32]>,
     /// Its type's `Clone::clone`.
     pub target: u32,
-    /// What its unwinding destroys under `--panic=unwind` (PA40): the
-    /// fields cloned before it, a nested tuple as one once complete, in
-    /// order, each the recipe of its destruction and its offset.
+    /// What its unwinding destroys under `--panic=unwind`: the fields
+    /// cloned before it, a nested tuple as one once complete, in order,
+    /// each the recipe of its destruction and its offset.
     pub cloned: Vec<(u32, u64)>,
 }
 
@@ -314,7 +311,7 @@ impl Mono {
     }
 }
 
-/// A library comparison instance's procedure's demands (PA26).
+/// A library comparison instance's procedure's demands.
 #[derive(Clone, Debug)]
 pub struct LibProc {
     pub body: crate::types::CmpBody,
@@ -353,25 +350,25 @@ struct Frame {
     /// values.
     sources: Option<Vec<u32>>,
     /// The object tables the body unsizes to and the upcasts it first
-    /// demands, selected once its values are walked (PA23).
+    /// demands, selected once its values are walked.
     objects: Option<Box<object::ObjectEnd>>,
     /// The generic closure instances its calls demand (value, closure,
-    /// type), demanded after its other demands, the last first (PA24).
+    /// type), demanded after its other demands, the last first.
     closures: Vec<(usize, u32, TyId, u32)>,
     /// Whether its concrete closures' adapters are demanded.
     adapted: bool,
     /// Whether the constant evaluator may run its body
     /// ([`Walk::evaluated`]).
     konst: bool,
-    /// The recipes its drop glue calls destroy by (PA32), whose cleanup
+    /// The recipes its drop glue calls destroy by, whose cleanup
     /// dependencies follow its own drops'.
     glue: Vec<u32>,
-    /// For a library comparison instance's procedure (PA26), its callees
-    /// left to demand, each walked before the next.
+    /// For a library comparison instance's procedure, its callees left
+    /// to demand, each walked before the next.
     library: Option<Box<LibFrame>>,
 }
 
-/// A library comparison instance's walk (PA26): its callees
+/// A library comparison instance's walk: its callees
 /// ([`crate::types::Typed::cmp_callees`]) demanded in order, the last
 /// first in `callees`, the procedures they name so far in `syms`.
 struct LibFrame {
@@ -415,15 +412,15 @@ struct Walk<'a> {
     /// Per definition, its ordinary or template body, or [`NONE`].
     body_of: Vec<u32>,
     init_of: Vec<u32>,
-    /// Per closure, its body (PA24).
+    /// Per closure, its body.
     closure_body: Vec<u32>,
     visited: Vec<bool>,
     /// A destructor's `(method, aggregate identity)` to instance.
     identity: FxMap<(u32, RTy), u32>,
     /// A use's identity (a function item region type) to instance.
     items: FxMap<RTy, u32>,
-    /// A generic closure's erased type to instance (PA24), and whether
-    /// its demand is split from its adapters' ([`Self::split`]).
+    /// A generic closure's erased type to instance, and whether its
+    /// demand is split from its adapters' ([`Self::split`]).
     closure_items: FxMap<(TyId, bool), u32>,
     /// Per instance, the closures among its type arguments whose demand
     /// under it the reference keys apart from a call adapter's
@@ -431,7 +428,8 @@ struct Walk<'a> {
     split: FxMap<u32, Vec<u32>>,
     /// A closure call adapter's call trait and erased subject to instance.
     adapter_items: FxMap<(u8, TyId), u32>,
-    /// The identities' region types over PA15's retained facts.
+    /// The identities' region types over the region check's retained
+    /// facts.
     id: Idents<'a>,
     /// Per definition, its instances on the walk.
     active: FxMap<u32, u32>,
@@ -461,9 +459,9 @@ struct Walk<'a> {
     copy_args: Vec<TyId>,
     assoc_args: Vec<TyId>,
     /// A selected associated constant, its erased arguments and whether
-    /// an imported template reads it to its instance key (PA20; an
-    /// imported constant's reads by its provider's templates share an
-    /// instance of their own, as the reference's do, version 24).
+    /// an imported template reads it to its instance key (an imported
+    /// constant's reads by its provider's templates share an instance
+    /// of their own, as the reference's do, version 24).
     const_keys: FxMap<(u32, List, bool), u32>,
     /// The associated constant initializers demanded, walked after the
     /// roots in demand order.
@@ -484,7 +482,7 @@ struct Walk<'a> {
     traced: u32,
     /// The compile-time function values of the walked `const_eval_select`
     /// calls (body, instance, value), demanded after every other walk for
-    /// constant evaluation alone (PA32; lowering demands the runtime one).
+    /// constant evaluation alone (lowering demands the runtime one).
     const_arms: Vec<(u32, u32, usize)>,
     /// The calls that name imported instances, in a client compiled
     /// apart ([`relay`]).
@@ -493,7 +491,7 @@ struct Walk<'a> {
     forced: usize,
     /// Whether the constant evaluator may run the walked frame's body
     /// ([`Walk::evaluated`]): it then needs the bodies of the functions
-    /// the frame names, a provider-compiled one's too (PA32).
+    /// the frame names, a provider-compiled one's too.
     konst: bool,
     ordinary: u32,
     work: u64,
@@ -502,9 +500,9 @@ struct Walk<'a> {
     error: Option<LowerError>,
     /// The callee values of the walked bodies' calls.
     callees: FxMap<u32, ()>,
-    /// The function items assembly blocks name by `sym` (PA42), demanded
-    /// where they are evaluated (rustc collects an `InlineAsm`
-    /// terminator's `SymFn` operand as a function use).
+    /// The function items assembly blocks name by `sym`, demanded where
+    /// they are evaluated (rustc collects an `InlineAsm` terminator's
+    /// `SymFn` operand as a function use).
     asm_syms: FxMap<u32, ()>,
     plan: &'a mut Plan,
     drop_scratch: crate::drops::Scratch,
@@ -513,10 +511,10 @@ struct Walk<'a> {
     expanded: FxMap<u32, ()>,
     cleanup_work: u64,
     /// Each opaque declaration's hidden type as an identity (regions
-    /// `'static`), imported once on first use (PA21).
+    /// `'static`), imported once on first use.
     hidden: Option<Vec<RTy>>,
     /// Per object, the objects its upcasts demand, in demand order, and
-    /// its tables in creation order (PA23).
+    /// its tables in creation order.
     upcasts: FxMap<TyId, Vec<TyId>>,
     tables_of: FxMap<TyId, Vec<u32>>,
     /// Per object, method and trait arguments ([`object::Slot::args`]),
@@ -533,15 +531,15 @@ struct Walk<'a> {
     /// applications at its concrete type (instantiated once per table).
     table_apps: (u32, Vec<List>),
     /// Whether the program has an object type at all: a program without
-    /// one skips every object use check (PA23).
+    /// one skips every object use check.
     objects: bool,
-    /// Whether the session unwinds (`--panic=unwind`, PA40).
+    /// Whether the session unwinds (`--panic=unwind`).
     unwind: bool,
     /// [`Session::checks`] and [`Session::copies`].
     checks: bool,
     copies: bool,
     /// Per type, whether its destruction reaches an `AsyncDrop` impl
-    /// (PA44, [`destroy`]).
+    /// ([`destroy`]).
     async_drops: FxMap<TyId, bool>,
 }
 
@@ -550,11 +548,11 @@ struct Walk<'a> {
 pub struct Session {
     /// Whether instances are keyed by their erased types.
     pub erased: bool,
-    /// Whether it unwinds (`--panic=unwind`, PA40).
+    /// Whether it unwinds (`--panic=unwind`).
     pub unwind: bool,
     /// Whether its integer arithmetic checks for overflow: a provided
     /// function that inherits the choice is an instance where its
-    /// provider made another (PA46).
+    /// provider made another.
     pub checks: bool,
     /// Whether it is optimized: it compiles its own copies of the small
     /// provided functions it calls ([`crate::metadata::HEAD_COPIED`]).
@@ -622,13 +620,13 @@ pub fn instantiate(
     let functions = typed.function_constants();
     for (at, body) in b.bodies.iter().enumerate() {
         // A function defining an opaque result is lowered only as
-        // instances (PA21), like a generic one.
+        // instances, like a generic one.
         let generic = !typed.params_of(body.def).is_empty()
             || matches!(body.kind, BodyKind::Function { .. }) && typed.defines_opaque(body.def);
-        // An imported source-core body is a template (PA31): its client
-        // calls demand instances of it.
+        // An imported source-core body is a template: its client calls
+        // demand instances of it.
         let generic = generic || k.imported.contains(body.def);
-        // So is a generated body (PA43, [`generated`]).
+        // So is a generated body ([`generated`]).
         let generic = generic
             || body.closure != NONE
                 && typed.types.closures[body.closure as usize]
@@ -636,12 +634,12 @@ pub fn instantiate(
                     .is_some();
         template[at] = generic;
         // An associated constant's initializer is evaluated on demand,
-        // not an ordinary concrete body (PA20), unless its value is a
-        // function's address (`definition-readiness/generic-callable-*`).
-        // An outlined inline constant's body is a constant's
-        // ([`crate::bodies::InlineBody`]), keyed after the definitions;
-        // a non-generic holder's is an ordinary concrete body, as a named
-        // constant's is (probes `l211/fnptr/u1`..`u3`, `q5`).
+        // not an ordinary concrete body, unless its value is a function's
+        // address (`definition-readiness/generic-callable-*`). An
+        // outlined inline constant's body is a constant's
+        // ([`crate::bodies::InlineBody`]), keyed after the definitions; a
+        // non-generic holder's is an ordinary concrete body, as a named
+        // constant's is.
         if body.inline != NONE {
             ordinary += u32::from(!generic);
             continue;
@@ -649,7 +647,7 @@ pub fn instantiate(
         ordinary += u32::from(
             !generic && (!typed.is_assoc_const(k, body.def) || functions.contains_key(&body.def)),
         );
-        // A closure's body is its own (PA24), not its owner's.
+        // A closure's body is its own, not its owner's.
         if body.closure != NONE {
             closure_body[body.closure as usize] = at as u32;
             continue;
@@ -661,14 +659,13 @@ pub fn instantiate(
             *slot = at as u32;
         }
     }
-    // So are the const arguments with a lifetime proof (PA20), and the
-    // reference's suppressed inline constants (PA25 `known-zero`; probes
-    // `l211/open/g3`, `g8`, `s1`).
+    // So are the const arguments with a lifetime proof, and the
+    // reference's suppressed inline constants (`known-zero`).
     ordinary += typed.lifetime_anons;
     ordinary += b.inlines.iter().filter(|i| i.suppressed).count() as u32;
-    // Non-generic tuple constructors are ordinary concrete bodies too
-    // (an imported struct's are instances, PA31; a source client's own
-    // are numbered here though their uses are instances: [`source_client`]).
+    // Non-generic tuple constructors are ordinary concrete bodies too (an
+    // imported struct's are instances; a source client's own are numbered
+    // here though their uses are instances: [`source_client`]).
     ordinary += own_constructors(k, typed);
     let mut const_index = FxMap::default();
     for p in &typed.params {
@@ -773,9 +770,9 @@ pub fn instantiate(
         if at != NONE && !walk.templated(at) {
             walk.walk(at)?;
         }
-        // std's entry (PA36): `lang_start::<T>` follows `main`, as
-        // rustc's collector roots the start function after the entry. A
-        // `main` defining an opaque result is its own instance first.
+        // std's entry: `lang_start::<T>` follows `main`, as rustc's
+        // collector roots the start function after the entry. A `main`
+        // defining an opaque result is its own instance first.
         if n == 0
             && let Some(start) = start
         {
@@ -785,15 +782,15 @@ pub fn instantiate(
             walk.out.entry_start = walk.entry_start(start)?;
         }
     }
-    // A constant's or static's initializer is evaluated on demand, after
-    // the functions' instances (PA20 `mixed-variance-still-infers-local-lifetime`),
-    // the last demanded first (the reference's numbering, PA25).
+    // A constant's or static's initializer is evaluated on demand, after the
+    // functions' instances (`mixed-variance-still-infers-local-lifetime`),
+    // the last demanded first (the reference's numbering).
     while let Some(at) = walk.next_const(0) {
         walk.walk(at)?;
     }
     // Every closed constant and static initializer is evaluated, used or
-    // not (PA25): an unused one's demands are walked last, so their
-    // instances number after every used one's.
+    // not: an unused one's demands are walked last, so their instances
+    // number after every used one's.
     for def in 0..k.defs.len() as u32 {
         if !matches!(k.defs[def as usize].kind, DefKind::Const | DefKind::Static)
             || walk.typed.is_assoc_const(k, def)
@@ -820,7 +817,7 @@ pub fn instantiate(
             walk.walk(at)?;
         }
     }
-    // A source core's provided functions (PA32) are walked last: their
+    // A source core's provided functions are walked last: their
     // instances number after every one the unit's own roots demand.
     for &root in provided {
         let at = walk.body(root)?;
@@ -866,7 +863,7 @@ fn own_constructors(k: &Crate, typed: &Typed) -> u32 {
 
 /// Stops the client at an instance of imported function `def` whose
 /// template its provider refused, or at a read of an imported constant
-/// it could not transport (PA32: [`crate::types::imported`] declares a
+/// it could not transport ([`crate::types::imported`] declares a
 /// trait's and a type's members without stopping).
 fn refuse_imported(k: &Crate, def: u32) {
     use crate::metadata::{BodyRef, Decl};
@@ -926,8 +923,8 @@ impl Walk<'_> {
     }
 
     /// Demands std's start function `start` (`lang_start`) at `main`'s
-    /// result type `result` and walks it (PA36): the instance the entry
-    /// calls with `main`, identified by its erased item type as a source
+    /// result type `result` and walks it: the instance the entry calls
+    /// with `main`, identified by its erased item type as a source
     /// graph's uses are. A result without a `termination` impl is the
     /// input's error, as the reference reports it.
     fn entry_start(
@@ -938,7 +935,7 @@ impl Walk<'_> {
             termination,
         }: StartRoot,
     ) -> LResult<u32> {
-        // An imported std's (PA46) brings its `Termination` trait and that
+        // An imported std's brings its `Termination` trait and that
         // trait's implementations with its own bounds.
         if self.k.imported.contains(start) {
             self.demand(start)?;
@@ -967,8 +964,8 @@ impl Walk<'_> {
         self.root_instance(start, item)
     }
 
-    /// `main`'s instance when it defines an opaque result (PA36): its
-    /// item type's, as a call of it would demand.
+    /// `main`'s instance when it defines an opaque result: its item
+    /// type's, as a call of it would demand.
     fn main_instance(&mut self, main: u32) -> LResult<u32> {
         let Some(item) = self.typed.def_type(main) else {
             return Err(self.def_error(main, crate::lower::UNSUPPORTED));
@@ -976,8 +973,8 @@ impl Walk<'_> {
         self.root_instance(main, item)
     }
 
-    /// The instance of function `def` at item type `item` an entry roots
-    /// (PA36), identified by its erased item type as a source graph's
+    /// The instance of function `def` at item type `item` an entry
+    /// roots, identified by its erased item type as a source graph's
     /// uses are, and walked when new.
     fn root_instance(&mut self, def: u32, item: TyId) -> LResult<u32> {
         let ident = self.id.erased(self.typed, item);
@@ -1023,8 +1020,7 @@ impl Walk<'_> {
             if frame.next as usize >= values.len() {
                 // A body's constants are evaluated at its end, before its
                 // object uses, cleanup and closures, the last demanded
-                // first ([`trace`]; probes `l211/fnptr/t2`, `t3`, `s4`,
-                // `l214/vt/h1`).
+                // first ([`trace`]).
                 if let Some(at) = self.next_const(frame.const_mark) {
                     if let Some(mut next) = self.const_frame(at) {
                         self.mark_callees(&mut next);
@@ -1032,8 +1028,8 @@ impl Walk<'_> {
                     }
                     continue;
                 }
-                // A constant's object uses are its user's (PA23), and so
-                // are the tables its value names ([`trace`]).
+                // A constant's object uses are its user's, and so are
+                // the tables its value names ([`trace`]).
                 let constant = matches!(
                     self.b.bodies[frame.body as usize].kind,
                     BodyKind::Initializer(_)
@@ -1214,9 +1210,9 @@ impl Walk<'_> {
 
     /// Queues initializer `at` for the end of the body demanding it. A
     /// constant pending for this body's end that it demands again moves
-    /// last: the reference evaluates the last demanded first (probes
-    /// `l214/ord` `r2`..`r8`, statics `r18`, instances `r16`); one
-    /// pending for a body below stays there (`r9`..`r11`).
+    /// last: the reference evaluates the last demanded first
+    /// (`r2`..`r8`, statics `r18`, instances `r16`); one pending for a
+    /// body below stays there (`r9`..`r11`).
     fn queue_const(&mut self, at: u32) {
         if let Some(&pos) = self.const_pos.get(&at) {
             if pos < self.const_floor {
@@ -1304,7 +1300,7 @@ impl Walk<'_> {
     /// Marks the callee values of frame `frame`'s body's calls: a called
     /// item is used at its call, after the arguments (rustc's MIR order).
     /// Its unsizings' tables are listed first, to be selected when its
-    /// values are walked (PA23).
+    /// values are walked.
     fn mark_callees(&mut self, frame: &mut Frame) {
         if frame.library.is_some() {
             return;
@@ -1356,7 +1352,7 @@ impl Walk<'_> {
     /// The body value `v` of `frame` demands, if any is new.
     fn visit(&mut self, frame: &mut Frame, v: usize) -> LResult<Option<Frame>> {
         // An object use is recorded; a borrowed static is still demanded
-        // (PA23 `&*P` of `static P: &dyn A`, `&V` unsized to an object).
+        // (`&*P` of `static P: &dyn A`, `&V` unsized to an object).
         if self.objects {
             self.object_visit(frame, v);
         }
@@ -1366,11 +1362,11 @@ impl Walk<'_> {
         let call = v;
         let direct = matches!(value.rvalue, Rvalue::Call { .. });
         // A function item is demanded where it is called or reified, or
-        // cast to its address (PA22: `g::<u32> as *const u8`).
+        // cast to its address (`g::<u32> as *const u8`).
         let (v, used) = match value.rvalue {
-            // `const_eval_select` calls its runtime function (PA32,
-            // `lower::evalselect`): that item is the call's demand; the
-            // compile-time one's is deferred ([`Walk::walk_arm`]).
+            // `const_eval_select` calls its runtime function
+            // (`lower::evalselect`): that item is the call's demand;
+            // the compile-time one's is deferred ([`Walk::walk_arm`]).
             Rvalue::Call { callee, args, .. } => match self.eval_select_arms(start, callee, args) {
                 Some((comptime, runtime)) => {
                     self.const_arms
@@ -1419,7 +1415,7 @@ impl Walk<'_> {
                 return self.imported_constant(frame.body, v, def, List::EMPTY);
             }
             // A generated body's value is its frame, whose storage its
-            // instance decides (PA43).
+            // instance decides.
             Rvalue::Aggregate { .. } if self.typed.types.generated(value.ty).is_some() => {
                 return Ok(self.generated_instance(None, value.ty)?.1);
             }
@@ -1445,10 +1441,10 @@ impl Walk<'_> {
             }
             _ => {}
         }
-        // A callable bound's call borrows its callee (PA24): the function
-        // item is the borrowed value's referent.
+        // A callable bound's call borrows its callee: the function item
+        // is the borrowed value's referent.
         let (item_ty, borrows) = self.callable_item(value.ty);
-        // A called closure's body is walked once (PA24); a generic one's
+        // A called closure's body is walked once; a generic one's
         // instance is demanded at its call, then the call's adapter.
         if let TyKind::Closure { id, targs, .. } = self.typed.types.kind(item_ty)
             && used
@@ -1478,7 +1474,7 @@ impl Walk<'_> {
             return Ok(None);
         }
         let TyKind::FnItem { def, .. } = self.typed.types.kind(item_ty) else {
-            // A called aggregate calls its own callable impl (PA32).
+            // A called aggregate calls its own callable impl.
             if used && call != v && matches!(self.typed.types.kind(item_ty), TyKind::Adt { .. }) {
                 return self.impl_call(call, v);
             }
@@ -1487,17 +1483,17 @@ impl Walk<'_> {
         if !used {
             return Ok(None);
         }
-        // A trait member selects its impl's member or its default body
-        // (PA19); the value then names that callable.
+        // A trait member selects its impl's member or its default body;
+        // the value then names that callable.
         let mut member = None;
         if self.typed.traits.member_of.contains_key(&def) {
-            // A call through an object's shim (PA23): an object's own
+            // A call through an object's shim: an object's own
             // closure's method dispatches (rustc prefers the object
             // candidate to an impl).
             if borrows == 0 && self.object_call(v, item_ty)? {
                 return Ok(None);
             }
-            // A generated body's own member is the body (PA43).
+            // A generated body's own member is the body.
             if let Some(body) = self.resumed_body(def, item_ty) {
                 return Ok(self.generated_instance(Some(v), body)?.1);
             }
@@ -1507,10 +1503,10 @@ impl Walk<'_> {
                 .or_else(|| self.callable_item_member(def, item_ty));
             let Some(resolved) = resolved else {
                 // rustc's own `Clone` of a `Copy` closure, tuple or
-                // function (PA32): lowering copies the referent. A
-                // callable bound's call borrows the item (`map(T::clone)`
-                // in `Cloned::fold` calls `&mut clone::<(Span, Kind)>`):
-                // its argument is the same reference.
+                // function: lowering copies the referent. A callable
+                // bound's call borrows the item (`map(T::clone)` in
+                // `Cloned::fold` calls `&mut clone::<(Span, Kind)>`): its
+                // argument is the same reference.
                 if self.copy_clone(def, item_ty) {
                     self.out.copy_clones.insert(v as u32, Vec::new());
                     return Ok(None);
@@ -1531,8 +1527,9 @@ impl Walk<'_> {
         let TyKind::FnItem { def, targs, .. } = self.typed.types.kind(item_ty) else {
             return Ok(None);
         };
-        // A PA28 intrinsic is no instance: lowering names its procedure;
-        // nor is a declared one (PA31): lowering expands its kernel.
+        // A raw memory lowering intrinsic is no instance: lowering names
+        // its procedure; nor is a declared one: lowering expands its
+        // kernel.
         if self.k.is_intrinsic_fn(def) || crate::lower::declared_intrinsic(self.k, def) {
             if used && self.k.name(self.k.defs[def as usize].name) == "type_id" {
                 self.type_id(frame, v);
@@ -1546,10 +1543,10 @@ impl Walk<'_> {
         }
         // An optimized client's direct call of a small provided function
         // is its own copy's; the function's other uses, and so its type,
-        // name its provider's procedure (PA46).
+        // name its provider's procedure.
         let copied = direct && self.copies(def);
-        // A non-generic library method (`Range<u8>`'s `next`, PA26) has
-        // no body: it is an instance of its library procedure.
+        // A non-generic library method (`Range<u8>`'s `next`) has no
+        // body: it is an instance of its library procedure.
         if targs == List::EMPTY
             && !copied
             && !self.typed.defines_opaque(def)
@@ -1558,15 +1555,15 @@ impl Walk<'_> {
             && !self.imported_template(def)?
         {
             // An imported function without a template is its provider's
-            // declaration; a refused template stops the client (PA32).
+            // declaration; a refused template stops the client.
             if self.k.imported.contains(def) {
                 refuse_imported(self.k, def);
             }
             let at = self.body(def)?;
             return Ok(self.ordinary_frame(at));
         }
-        // A selected member's identity is built only for an instance
-        // (thirteenth audit: a non-generic member is its ordinary body).
+        // A selected member's identity is built only for an instance (a
+        // non-generic member is its ordinary body).
         let member = member.and_then(|(trait_member, resolved)| {
             self.member_identity(frame, v, trait_member, resolved)
         });
@@ -1617,8 +1614,8 @@ impl Walk<'_> {
     }
 
     /// Whether `def` is an imported function with a body template or an
-    /// imported struct's constructor, or a source client's own constructor
-    /// (PA31): each use is an instance, as the reference numbers it.
+    /// imported struct's constructor, or a source client's own
+    /// constructor: each use is an instance, as the reference numbers it.
     fn imported_template(&mut self, def: u32) -> LResult<bool> {
         let imported = self.k.imported.contains(def);
         if imported && self.body(def)? != NONE {
@@ -1652,12 +1649,12 @@ impl Walk<'_> {
 
     /// The body of function `def`, or [`NONE`]: an imported one's
     /// template is decoded at its first demand, with the declarations it
-    /// names (PA29: a client pays for the bodies it instantiates).
+    /// names (a client pays for the bodies it instantiates).
     fn body(&mut self, def: u32) -> LResult<u32> {
-        // A function its provider compiled is its symbol (PA32): only a
-        // body the constant evaluator may run needs its template, and one
-        // that checks overflow as its client does where the provider did
-        // otherwise (PA46).
+        // A function its provider compiled is its symbol: only a body the
+        // constant evaluator may run needs its template, and one that
+        // checks overflow as its client does where the provider did
+        // otherwise.
         let imported = &self.k.imported;
         if !self.konst
             && imported.provided(def)
@@ -1692,9 +1689,9 @@ impl Walk<'_> {
     }
 
     /// Records imported function `def`'s signature as its provider's
-    /// procedure takes it (PA32): its declared one with each projection
-    /// its impl's definition and no regions, the types lowering
-    /// declares the symbol with.
+    /// procedure takes it: its declared one with each projection its
+    /// impl's definition and no regions, the types lowering declares
+    /// the symbol with.
     fn declare_provided(&mut self, def: u32) {
         if self.out.declared.contains_key(&def) {
             return;
@@ -1830,7 +1827,7 @@ impl Walk<'_> {
     }
 
     /// Whether `def` is a library method whose instances are library
-    /// procedures (PA26): a comparison method or an iteration impl's.
+    /// procedures: a comparison method or an iteration impl's.
     fn is_library_method(&self, def: u32) -> bool {
         self.k.library.cmp_method(def).is_some()
             || (def != NONE && self.typed.iter_methods.contains(&def))
@@ -1839,10 +1836,10 @@ impl Walk<'_> {
             || (def != NONE && self.typed.clone_methods.contains(&def))
     }
 
-    /// The walk of library comparison instance `i`'s procedure (PA26):
-    /// the procedures its body calls ([`crate::types::Typed::cmp_callees`]),
-    /// demanded in order by [`Walk::library_step`]. A derived `eq`'s
-    /// `Self` is laid out first: its fields are its instance record's.
+    /// The walk of library comparison instance `i`'s procedure: the
+    /// procedures its body calls ([`crate::types::Typed::cmp_callees`]),
+    /// demanded in order by [`Walk::library_step`]. A derived `eq`'s `Self`
+    /// is laid out first: its fields are its instance record's.
     fn library_frame(&mut self, i: u32) -> LResult<Frame> {
         let item = self.out.instances[i as usize].item;
         let ordering = self.k.library.ordering_enum;
@@ -1939,10 +1936,9 @@ impl Walk<'_> {
     }
 
     /// Selects the concrete associated constant use `v` of body `body`
-    /// (`def` over `args`, PA20): it then reads as the selected
-    /// constant, or as the instance of a generic one under the selected
-    /// arguments (one per identity), whose copied initializer is walked
-    /// once.
+    /// (`def` over `args`): it then reads as the selected constant, or
+    /// as the instance of a generic one under the selected arguments
+    /// (one per identity), whose copied initializer is walked once.
     fn assoc_constant(
         &mut self,
         body: u32,
@@ -2059,7 +2055,7 @@ impl Walk<'_> {
     }
 
     /// The instance of generic closure `id` of type `ty` its called value
-    /// `v` demands (PA24): one per erased closure type.
+    /// `v` demands: one per erased closure type.
     fn closure_instance(
         &mut self,
         v: Option<usize>,
@@ -2108,12 +2104,12 @@ impl Walk<'_> {
         Ok(())
     }
 
-    /// The adapter a call of closure `id` through callee value `v` needs
-    /// (PA24): one through another call trait than the closure's kind, or
-    /// through references to the closure. One instance per call trait and
-    /// erased subject type, numbered after the closure's own instance.
-    /// A new adapter of a split demand (`split`, the closure type) calls
-    /// the closure's unsplit instance, demanded after it; its frame is
+    /// The adapter a call of closure `id` through callee value `v` needs:
+    /// one through another call trait than the closure's kind, or through
+    /// references to the closure. One instance per call trait and erased
+    /// subject type, numbered after the closure's own instance. A new
+    /// adapter of a split demand (`split`, the closure type) calls the
+    /// closure's unsplit instance, demanded after it; its frame is
     /// returned.
     fn closure_adapter(
         &mut self,
@@ -2380,7 +2376,7 @@ impl Walk<'_> {
         }
         let adts = &self.typed.adts;
         // A source core's non-generic destructor is a template in its
-        // client too (PA32: `core.o` holds no instance of it).
+        // client too (`core.o` holds no instance of it).
         let order = match adts.drop_args.get(&adts.template_of(adt)) {
             Some(order) => order.as_slice(),
             None if self.k.imported.contains(method) => &[],
@@ -2409,8 +2405,9 @@ impl Walk<'_> {
 
 impl Walk<'_> {
     /// The identity of the generic function item value `v` that `frame`
-    /// uses: its region identity from PA15's facts (or its erased type),
-    /// with an instance's parameters replaced by its identity arguments.
+    /// uses: its region identity from the region check's facts (or its
+    /// erased type), with an instance's parameters replaced by its
+    /// identity arguments.
     fn use_identity(&mut self, frame: &mut Frame, v: usize) -> RTy {
         let ident = match self.region_identity(frame, v) {
             Some(ident) => ident,
@@ -2429,11 +2426,12 @@ impl Walk<'_> {
         self.id.normalized(self.typed, ident)
     }
 
-    /// Without PA15's facts (a source crate's walk, PA32), instance
-    /// `frame`'s template type of its copied function item value `v`:
-    /// over the instance's parameters, which its identity arguments
-    /// replace, as the copy's erased arguments cannot (they drop the
-    /// binders of `for<'a> fn(&'a u8)`). `None` for another item.
+    /// Without the region check's facts (a source crate's walk),
+    /// instance `frame`'s template type of its copied function item
+    /// value `v`: over the instance's parameters, which its identity
+    /// arguments replace, as the copy's erased arguments cannot (they
+    /// drop the binders of `for<'a> fn(&'a u8)`). `None` for another
+    /// item.
     fn template_value_ty(&self, frame: &Frame, v: usize) -> Option<TyId> {
         if frame.inst == NONE || !self.id.bodies.is_empty() {
             return None;
@@ -2466,13 +2464,13 @@ impl Walk<'_> {
         }
     }
 
-    /// Drop glue callee `v` over `targs` (PA32): the recipe of its
-    /// sized referent type when its destruction runs code, discovered
-    /// with the frame's cleanup; a slice's element recipe, an object's
-    /// or object-tailed struct's table entry (PA33), or the recipe of
-    /// another struct with an unsized tail (PA44). An unsized referent
-    /// whose destruction runs no code takes the glue's instance, its
-    /// empty body (`false`).
+    /// Drop glue callee `v` over `targs`: the recipe of its sized
+    /// referent type when its destruction runs code, discovered with
+    /// the frame's cleanup; a slice's element recipe, an object's or
+    /// object-tailed struct's table entry, or the recipe of another
+    /// struct with an unsized tail. An unsized referent whose
+    /// destruction runs no code takes the glue's instance, its empty
+    /// body (`false`).
     fn drop_glue(&mut self, frame: &mut Frame, v: usize, targs: List) -> LResult<bool> {
         let &[t] = self.typed.types.list(targs) else {
             return Ok(false);
@@ -2518,8 +2516,8 @@ impl Walk<'_> {
             }
             // Under `--panic=unwind` the slice's own glue destroys the
             // elements as one drop group, as the reference's
-            // `rg.drop.N(ptr, len)` does (PA40); else they are destroyed
-            // in place by their recipe.
+            // `rg.drop.N(ptr, len)` does; else they are destroyed in
+            // place by their recipe.
             let subject = if self.unwind { t } else { elem };
             let recipe = self.recipe_of(subject)?;
             frame.glue.push(recipe);
@@ -2560,7 +2558,7 @@ impl Walk<'_> {
     /// `Clone` is rustc's builtin: no impl defines it, so the trait's
     /// default body is its instance, and its own `clone` call is the
     /// builtin one (`Vec<(String, String)>::clone_from` clones its
-    /// elements by `<(String, String)>::clone_from`, PA37).
+    /// elements by `<(String, String)>::clone_from`).
     fn builtin_provided(&self, def: u32, item_ty: TyId) -> Option<TyId> {
         let traits = &self.typed.traits;
         let clone = traits.lang_trait(crate::types::traits::Lang::Clone)?;
@@ -2598,9 +2596,9 @@ impl Walk<'_> {
     }
 
     /// rustc's own `Clone::clone` (`def`, callee `item_ty`) of a closure
-    /// or tuple that is not `Copy` (PA35): the leaves whose types' own
-    /// `clone` (demanded and walked here) the copy's fields take, or
-    /// `None` when one has none (the call is then unresolved).
+    /// or tuple that is not `Copy`: the leaves whose types' own `clone`
+    /// (demanded and walked here) the copy's fields take, or `None` when
+    /// one has none (the call is then unresolved).
     fn builtin_clone(
         &mut self,
         frame: &mut Frame,
@@ -2702,7 +2700,7 @@ impl Walk<'_> {
     }
 
     /// The identity of the function item callable-bound call `call` of
-    /// `frame` borrows (PA24): the region type PA15 recorded for the
+    /// `frame` borrows: the region type the region check recorded for the
     /// call's callee expression, under the instance's identity arguments,
     /// through its references.
     fn callable_identity(&mut self, frame: &mut Frame, call: usize, used: u32) -> Option<RTy> {
@@ -2736,8 +2734,8 @@ impl Walk<'_> {
         resolved.then_some(ident)
     }
 
-    /// The function item region type PA15 recorded for the path of value
-    /// `v` of `frame`'s body, with canonical regions.
+    /// The function item region type the region check recorded for the
+    /// path of value `v` of `frame`'s body, with canonical regions.
     fn region_identity(&mut self, frame: &mut Frame, v: usize) -> Option<RTy> {
         let TyKind::FnItem { def: used, .. } = self.typed.types.kind(self.b.values[v].ty) else {
             return None;
@@ -2751,8 +2749,8 @@ impl Walk<'_> {
         Some(self.id.canonical_use(at, value))
     }
 
-    /// The facts body and region type PA15 recorded for use `v` of item
-    /// `used` in `frame`'s body.
+    /// The facts body and region type the region check recorded for use
+    /// `v` of item `used` in `frame`'s body.
     fn use_value(&mut self, frame: &mut Frame, v: usize, used: u32) -> Option<(u32, RTy)> {
         let record = self.b.bodies[frame.body as usize];
         let at = self.id.facts_of(record.source)?;
@@ -2763,9 +2761,9 @@ impl Walk<'_> {
         let node = sources[v - record.values as usize];
         let facts = self.id.facts(at);
         // A path's value is its item; a dot call's callee shares the
-        // call's node, whose method item PA15 keeps apart.
+        // call's node, whose method item the region check keeps apart.
         // A `for` loop's `next` callee's node is its pattern, whose
-        // note has no value (PA26).
+        // note has no value.
         let item = |ty: RTy| {
             ty != NONE && matches!(self.id.rt.kind(ty), TyKind::FnItem { def, .. } if def == used)
         };
@@ -2800,7 +2798,7 @@ impl Walk<'_> {
 
 impl Walk<'_> {
     /// The identity of trait member use `v` of `frame` that selected
-    /// impl member `resolved` (PA19): PA15's identity of the trait
+    /// impl member `resolved`: the region check's identity of the trait
     /// member's use under the instance's identity arguments, its opaque
     /// types revealed, with the impl's parameters bound by matching the
     /// impl's trait arguments against the use's (their regions kept), an
@@ -2855,7 +2853,7 @@ impl Walk<'_> {
         // The member's lifetimes the impl's header names take the use's
         // regions: two borrowed uses of `impl<'a> A for S<'a>`'s method
         // are two instances, as an inherent method's (the reference's;
-        // PA26 `generic-storage/checked-split-empty-zst`).
+        // `generic-storage/checked-split-empty-zst`).
         let lifetimes = self.typed.generics_of(member).0;
         let mut regions = vec![NONE; lifetimes.len()];
         // Its trait application's regions bind first: `<D<S> as
@@ -2863,7 +2861,7 @@ impl Walk<'_> {
         // for `impl<'de, A> Convert<'de, u16> for D<A>` are two instances,
         // and `data.variant::<u8>()` under `A: EA<'de>` in two instances
         // over `Access<'1>` and `Access<'2>` one, `impl<'de> EA<'de> for
-        // Access<'de>`'s `'de` the caller's own (the reference's; PA20
+        // Access<'de>`'s `'de` the caller's own (the reference's;
         // `projected-lifetime-headers/trait-argument`, `pending-
         // projections/region-mapped-variant`). A trait's lifetimes lead
         // its member's early ones.
@@ -3035,10 +3033,9 @@ impl Walk<'_> {
 
 /// Replaces every opaque type of every body's types by its hidden type
 /// ([`Typed::reveal`]) once the ownership checks are done, before the
-/// destruction plan (PA21): the locals, values, call signatures,
-/// associated constant arguments, projections and each body's result and
-/// signature; the new types are laid out. Identities keep them
-/// unrevealed.
+/// destruction plan: the locals, values, call signatures, associated
+/// constant arguments, projections and each body's result and signature;
+/// the new types are laid out. Identities keep them unrevealed.
 pub fn reveal_crate(k: &Crate, typed: &mut Typed, b: &mut Bodies) -> LResult<()> {
     if typed.opaques.decls.is_empty() {
         return Ok(());
@@ -3050,9 +3047,8 @@ pub fn reveal_crate(k: &Crate, typed: &mut Typed, b: &mut Bodies) -> LResult<()>
     reveal_bodies(typed, b);
     let relayout = typed.reveal_fields() | typed.reveal_closures();
     // A revealed aggregate application (`H<u16>` for `H(mk())`) is an
-    // instance of its own, as one written there would be (thirteenth
-    // audit `review128/r01*`: its template's fields broke cleanup,
-    // drop-impl lookup and layout).
+    // instance of its own, as one written there would be (its
+    // template's fields broke cleanup, drop-impl lookup and layout).
     typed
         .instantiate_own_records()
         .map_err(|e| LowerError::new(e.file, e.offset, e.message))?;
@@ -3179,10 +3175,9 @@ impl Walk<'_> {
             self.kept.1.clear();
         }
         let substituted = self.typed.types.subst_kept(t, s, &mut self.kept.1);
-        // An instance's projections select their impls' definitions
-        // (PA20).
+        // An instance's projections select their impls' definitions.
         let substituted = self.typed.normalize(substituted);
-        // And its trait results their implementations (PA21).
+        // And its trait results their implementations.
         let substituted = match self.typed.types.has_trait_results(substituted) {
             true => self.typed.reveal(substituted),
             false => substituted,
@@ -3352,8 +3347,7 @@ impl Walk<'_> {
 }
 
 /// Whether instance `i`'s arguments (its erased item type's) hold an
-/// aggregate const value (PA25), which [`Walk::scalar`] cannot
-/// materialize.
+/// aggregate const value, which [`Walk::scalar`] cannot materialize.
 pub fn aggregate_const_arg(types: &ty::Types, i: &Instance) -> bool {
     if i.item == NONE {
         return false;
@@ -3366,11 +3360,10 @@ pub fn aggregate_const_arg(types: &ty::Types, i: &Instance) -> bool {
     )
 }
 
-/// Whether `k` is a source client (PA31): a `no_core` crate over a crate
-/// graph, whose constructors' uses the reference instantiates as it does
-/// its provider's templates, still counting them as ordinary bodies
-/// (probes `l175/pc/c1`-`c4`; a source core's and an ordinary client's
-/// are ordinary bodies).
+/// Whether `k` is a source client: a `no_core` crate over a crate graph,
+/// whose constructors' uses the reference instantiates as it does its
+/// provider's templates, still counting them as ordinary bodies (a
+/// source core's and an ordinary client's are ordinary bodies).
 pub fn source_client(k: &Crate) -> bool {
     k.no_core && !k.imported.is_empty()
 }

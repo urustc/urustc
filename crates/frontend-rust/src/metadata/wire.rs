@@ -19,8 +19,8 @@ pub struct Writer {
 }
 
 /// The fixed-width writers are `#[inline]`: the encoder's hot loops call
-/// them across codegen units (loop 224: an out-of-line `u32` cost the core
-/// artifact about 50M instructions).
+/// them across codegen units (an out-of-line `u32` cost the core artifact
+/// about 50M instructions).
 impl Writer {
     #[inline]
     pub fn u8(&mut self, value: u8) {

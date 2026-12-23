@@ -1,12 +1,12 @@
-//! Inline assembly (PA32): `builtin # asm(..)`, the expansion of a source
-//! core's `asm!` (stdarch's `core_arch/src/x86`: `__readeflags`,
+//! Inline assembly: `builtin # asm(..)`, the expansion of a source core's
+//! `asm!` (stdarch's `core_arch/src/x86`: `__readeflags`,
 //! `__cpuid_count`, the bit tests, the non-temporal stores and loads).
 //!
-//! PA42 adds `global_asm!` (a module constant's initializer, `()`) and
-//! `naked_asm!` (a naked function's whole body, `!`): blocks of `const`
-//! and `sym` operands and the `att_syntax` and `raw` options only, which
-//! need no unsafe context ([`check_naked`] checks a naked function's
-//! parameters and body as it is typed).
+//! Target features adds `global_asm!` (a module constant's initializer,
+//! `()`) and `naked_asm!` (a naked function's whole body, `!`): blocks
+//! of `const` and `sym` operands and the `att_syntax` and `raw` options
+//! only, which need no unsafe context ([`check_naked`] checks a naked
+//! function's parameters and body as it is typed).
 //!
 //! An assembly block is `()` (`!` with `noreturn`). Each input is an
 //! operand value, each output a place it assigns (a [`PFact::Assign`]
@@ -15,59 +15,56 @@
 //! stores the result's fields. [`AsmRecord`] keeps what lowering emits:
 //! the options, the operands' registers and types, the template pieces.
 //!
-//! The reference's checks (probes `student.tests/pa32/loop177/asm/`), in
-//! its order:
+//! The reference's checks, in its order:
 //! - as the block expands: an unknown or repeated ABI in one
-//!   `clobber_abi` list (at the string, PA42);
+//!   `clobber_abi` list (at the string);
 //! - before any body is typed ([`check_static`], over the blocks name
 //!   resolution walked): a repeated or `may_unwind` option, `label`
-//!   operands, a positional operand after a named or explicit one
-//!   (PA42), a repeated or explicit register's operand name (at the word
-//!   or operand); an ABI an earlier `clobber_abi` named (at the later
-//!   word), an output without an explicit register under `clobber_abi`
-//!   (at the operand); `nomem` with
-//!   `readonly`, and `pure` without a real output, without `nomem` or
-//!   `readonly`, or with `noreturn` (at no position: file 0 offset 0);
-//!   the template's placeholders (an unclosed one, an unmatched `}`, more
-//!   than one modifier, an unknown, named-elsewhere or explicit operand,
-//!   a modifier the class lacks or any on a `const` or `sym` operand: at
-//!   the template); an operand no template uses (file 0 offset 0);
+//!   operands, a positional operand after a named or explicit one, a
+//!   repeated or explicit register's operand name (at the word or
+//!   operand); an ABI an earlier `clobber_abi` named (at the later word),
+//!   an output without an explicit register under `clobber_abi` (at the
+//!   operand); `nomem` with `readonly`, and `pure` without a real output,
+//!   without `nomem` or `readonly`, or with `noreturn` (at no position:
+//!   file 0 offset 0); the template's placeholders (an unclosed one, an
+//!   unmatched `}`, more than one modifier, an unknown, named-elsewhere
+//!   or explicit operand, a modifier the class lacks or any on a `const`
+//!   or `sym` operand: at the template); an operand no template uses
+//!   (file 0 offset 0);
 //! - as the block is typed: a constant context, a safe context (at the
 //!   block); an output that is not a place (at the block);
 //! - as the body's types settle ([`Body::finish_asms`]), each operand in
-//!   turn (PA42's reference, probes `student.tests/pa42/asm/`): a `const`
-//!   operand of no integer type (at its expression), a `sym` path naming
-//!   neither a function nor a static (at the path); an unknown class, a
-//!   clobber-only class or register (`x87_reg`, `mmx_reg`, `tmm_reg`,
-//!   `st(i)`, `mmi`, `tmmi`) other than a discarded output, a reserved or
-//!   unknown register (`ah`, `ch`, `dh` too), `k0`
-//!   other than a clobber, a class or explicit register whose target
-//!   feature the function lacks (`ymm_reg`, `ymm0..15`: `avx`; `zmm_reg`,
-//!   `kreg`, `xmm16..31`, `ymm16..31`, `zmm*`, `k*`: `avx512f`; none for
-//!   a clobber), a register overlapping an earlier operand's (any name of
-//!   its unit: `xmm16`/`zmm16`, `eax`/`al`) (at the operand); then the
-//!   operand type its class (an explicit register's own) cannot hold (at
-//!   the operand's expression; a tied pair of different types at the
-//!   operand);
+//!   turn (the reference): a `const` operand of no integer type (at its
+//!   expression), a `sym` path naming neither a function nor a static (at
+//!   the path); an unknown class, a clobber-only class or register
+//!   (`x87_reg`, `mmx_reg`, `tmm_reg`, `st(i)`, `mmi`, `tmmi`) other than
+//!   a discarded output, a reserved or unknown register (`ah`, `ch`, `dh`
+//!   too), `k0` other than a clobber, a class or explicit register whose
+//!   target feature the function lacks (`ymm_reg`, `ymm0..15`: `avx`;
+//!   `zmm_reg`, `kreg`, `xmm16..31`, `ymm16..31`, `zmm*`, `k*`:
+//!   `avx512f`; none for a clobber), a register overlapping an earlier
+//!   operand's (any name of its unit: `xmm16`/`zmm16`, `eax`/`al`) (at
+//!   the operand); then the operand type its class (an explicit
+//!   register's own) cannot hold (at the operand's expression; a tied
+//!   pair of different types at the operand);
 //! - then, in LowIR and the other unprinted views of a standalone crate
 //!   only, the assembly profile lowering expresses (at the body's root
-//!   block in a source core, at the block in a client; the PA32
-//!   reference's, widened by PA42's, which accepts `noreturn` and
-//!   `raw`): a discarded output outside a source core, an explicit
-//!   vector or mask register other
-//!   than a discarded `xmm0..15`, `k*`, `st(i)`, `mmi` or `tmmi`
-//!   clobber, an operand without the source
+//!   block in a source core, at the block in a client; the core
+//!   reference's, widened by target features's, which accepts `noreturn`
+//!   and `raw`): a discarded output outside a source core, an explicit
+//!   vector or mask register other than a discarded `xmm0..15`, `k*`,
+//!   `st(i)`, `mmi` or `tmmi` clobber, an operand without the source
 //!   core's `Copy`, a `reg` or `reg_abcd` operand other than a 16-, 32-
 //!   or 64-bit integer or a raw pointer, an `xmm_reg` one other than a
 //!   128-bit vector or a 32- or 64-bit integer, float or raw pointer, an
 //!   explicit register narrower or wider than its integer.
 //!
-//! rustc and the PA42 reference accept the profile's refusals (and
-//! `label`); the student's LowIR has no form for them yet
-//! (`notes/pa42.md`). A `const` operand's value is an inline constant
-//! (lowered to an immediate), a `sym` path a function item or a static
-//! (lowered to a symbol). Lowering emits the rest as the backend's
-//! assembly templates ([`crate::lower`]'s `asm`).
+//! rustc and the target features reference accept the profile's
+//! refusals (and `label`); the student's LowIR has no form for them
+//! yet. A `const` operand's value is an inline constant (lowered to an
+//! immediate), a `sym` path a function item or a static (lowered to a
+//! symbol). Lowering emits the rest as the backend's assembly templates
+//! ([`crate::lower`]'s `asm`).
 
 use super::body::{Body, Expect, PFact};
 use super::infer::T;
@@ -142,7 +139,7 @@ pub enum RegClass {
     Ymm,
     Zmm,
     Kreg,
-    /// The clobber-only classes (PA42): `st(0)`..`st(7)`, `mm0`..`mm7`,
+    /// The clobber-only classes: `st(0)`..`st(7)`, `mm0`..`mm7`,
     /// `tmm0`..`tmm7`, each only an explicit discarded output.
     X87,
     Mmx,
@@ -196,8 +193,8 @@ pub enum AsmReg {
         class: RegClass,
         number: u8,
     },
-    /// No register: a `const` or `sym` operand (PA42), an immediate or a
-    /// symbol in the template.
+    /// No register: a `const` or `sym` operand, an immediate or a symbol
+    /// in the template.
     Value,
 }
 
@@ -226,7 +223,7 @@ pub struct AsmOperand {
     pub discarded: bool,
 }
 
-/// A typed inline assembly block (PA32): what lowering emits
+/// A typed inline assembly block: what lowering emits
 /// ([`crate::lower`]'s `asm`) and a body template carries
 /// ([`crate::metadata::template`], version 29).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -302,7 +299,7 @@ fn operands(ast: &Ast, text: &str, list: ListId) -> Vec<Operand> {
                 unreachable!("an assembly operand");
             };
             // A named operand starts at its name (an identifier, a
-            // direction word included, PA42 audit `kwnames`) and `=`.
+            // direction word included, `kwnames`) and `=`.
             let lo = ast.node(node).span.lo as usize;
             let end = lo
                 + text[lo..]
@@ -451,9 +448,8 @@ fn register(ast: &Ast, text: &str, reg: NodeId) -> Result<AsmReg, &'static str> 
                     .flatten()
                     .filter(|&v| v < count)
             };
-            // A high byte register is no x86-64 operand (PA42 probes
-            // `student.tests/pa42/asm/a7.rs`, `c2.rs`); `st` is `st(0)`
-            // (`k19.rs`).
+            // A high byte register is no x86-64 operand; `st` is
+            // `st(0)`.
             let classes = [
                 ("xmm", 32, RegClass::Xmm),
                 ("ymm", 32, RegClass::Ymm),
@@ -524,8 +520,7 @@ fn shape(ast: &Ast, text: &str, node: NodeId) -> Result<Shape, Fault> {
             o.reg
                 .is_some_and(|r| matches!(ast.node(r).kind, Kind::Literal(_)))
         };
-        // rustc's parser: positional operands come first (PA42 probes
-        // `student.tests/pa42/asm/c4.rs`, `c13.rs`).
+        // rustc's parser: positional operands come first.
         if o.name.is_none()
             && !explicit(o)
             && ops[..i].iter().any(|p| p.name.is_some() || explicit(p))
@@ -544,15 +539,13 @@ fn shape(ast: &Ast, text: &str, node: NodeId) -> Result<Shape, Fault> {
             return Err(Fault::At(at, DUPLICATE_NAME));
         }
     }
-    // A module or naked block's options (PA42 probes
-    // `student.tests/pa42/module/`), `clobber_abi` among them.
+    // A module or naked block's options, `clobber_abi` among them.
     let permitted = asm_option::MODULE_OPTIONS | asm_option::GLOBAL | asm_option::NAKED;
     if module && options & !(permitted | asm_option::FLAG_CLOBBER) != 0 {
         return Err(Fault::Nowhere(MODULE_OPTIONS));
     }
     // `clobber_abi`: an ABI an earlier word named (at that word), then an
-    // output in a register class (at the operand; PA42 probes
-    // `student.tests/pa42/asm/k*.rs`).
+    // output in a register class (at the operand).
     if options & asm_option::FLAG_CLOBBER != 0 {
         return Err(Fault::At(flag, DUPLICATE_ABI));
     }
@@ -710,8 +703,7 @@ impl Template<'_> {
             Some(Ok(AsmReg::Explicit { .. } | AsmReg::Fixed { .. })) => {
                 return Err(UNKNOWN_OPERAND);
             }
-            // A `const` or `sym` operand takes no modifier (probe
-            // `student.tests/pa42/asm/o3.rs`).
+            // A `const` or `sym` operand takes no modifier.
             None if modifier != 0 => return Err(BAD_MODIFIER),
             _ => {}
         }
@@ -737,7 +729,7 @@ impl Template<'_> {
 /// file `file`: an unsplit `inout`'s place is both; `None` for none or a
 /// discarded output. A `const` operand's input is its inline constant, a
 /// `sym` operand's its function item; one naming a static has none
-/// (lowering reads the static from the block's record, PA42).
+/// (lowering reads the static from the block's record).
 pub fn operand_parts(
     (k, typed, file): (&Crate, &super::Typed, u32),
     ast: &Ast,
@@ -792,8 +784,8 @@ pub fn check_static(k: &Crate) -> Result<(), TypeError> {
     Ok(())
 }
 
-/// A naked function's parameters and body (PA42, the reference's order:
-/// as the function is typed): each parameter a plain binding (neither
+/// A naked function's parameters and body (the reference's order: as
+/// the function is typed): each parameter a plain binding (neither
 /// `mut` nor `ref`) or `_` (at the pattern), the body exactly one
 /// `naked_asm!` block among items, nested plain or `unsafe` blocks
 /// ([`naked_asms`], at the body).
@@ -1029,8 +1021,7 @@ impl Body<'_, '_> {
     /// target feature (not a clobber's: `out("k1") _` needs none), a
     /// register overlapping an earlier operand's (`units`), each at the
     /// operand. An explicit register overlaps any name of its unit:
-    /// `xmm16` and `zmm16`, `eax` and `al` (PA42 probes
-    /// `student.tests/pa42/asm/`).
+    /// `xmm16` and `zmm16`, `eax` and `al`.
     fn asm_register(
         &self,
         ops: &[(Operand, AsmReg, Option<T>, Option<T>)],
@@ -1044,8 +1035,8 @@ impl Body<'_, '_> {
         let reg = register(self.ast, text, syntax).map_err(|m| self.error(o.node, m))?;
         let held = explicit_units(self.ast, text, syntax);
         let clobber = matches!(o.dir, AsmDir::Out | AsmDir::LateOut) && o.output().is_none();
-        // `st(0)`, `mm0` and `tmm0` are only explicit discarded outputs
-        // (probes `student.tests/pa42/asm/k14.rs`, `k15.rs`, `k23.rs`).
+        // `st(0)`, `mm0` and `tmm0` are only explicit discarded
+        // outputs.
         let only = |class| matches!(class, RegClass::X87 | RegClass::Mmx | RegClass::Tmm);
         let clobber_only = match reg {
             AsmReg::Class(class) => only(class),
@@ -1090,10 +1081,10 @@ impl Body<'_, '_> {
     }
 
     /// Checks the blocks of the body as its types settle, then records
-    /// them (the module's last lists). The PA42 reference checks each
-    /// operand in turn there, its register ([`Body::asm_register`]) and
-    /// then its types: a later statement's type error precedes an
-    /// operand's reserved register (probes `student.tests/pa42/asm/d*`).
+    /// them (the module's last lists). The target features reference
+    /// checks each operand in turn there, its register
+    /// ([`Body::asm_register`]) and then its types: a later statement's
+    /// type error precedes an operand's reserved register.
     pub(super) fn finish_asms(&mut self) -> TResult<()> {
         let mut pending = std::mem::take(&mut self.asms);
         let features = self.cx.asm_features(self.def);
@@ -1125,7 +1116,7 @@ impl Body<'_, '_> {
                 }
                 // A split pair agrees in its assembly type, not its type
                 // (rustc's `InlineAsmType`: `u32 => i32`, `*const T =>
-                // usize`; PA42 `asm-native/tied-control.rs`).
+                // usize`; `asm-native/tied-control.rs`).
                 if o.split
                     && let [Some((i, a)), Some((out, b))] = held
                     && i != out
@@ -1136,11 +1127,11 @@ impl Body<'_, '_> {
             }
         }
         // The reference's initial profile is the standalone source core's
-        // and its clients' (PA32): a whole graph's crates compile without
-        // it, lowering then deciding what LowIR expresses (PA35: zmij's
+        // and its clients': a whole graph's crates compile without it,
+        // lowering then deciding what LowIR expresses (zmij's
         // `asm!("/*{0}*/", inout(reg) p)` barriers over raw pointers).
-        // The PA42 reference's printed views refuse none of it (probes
-        // `student.tests/pa42/asm/a1.rs`, `c11.rs`): LowIR still does.
+        // The target features reference's printed views refuse none of
+        // it: LowIR still does.
         let printed = self.cx.types_view || self.cx.semantics;
         if !self.cx.k.hosted && !printed {
             for p in &pending {
@@ -1169,10 +1160,9 @@ impl Body<'_, '_> {
     }
 
     /// Whether operand `o` (of input type `input`) is a `const` or `sym`
-    /// operand, checked as the body settles in operand order (PA42 probes
-    /// `student.tests/pa42/asm/o*.rs`): a `const` operand's type is an
-    /// integer (at the operand), a `sym` operand's path names a function
-    /// (at the path; a static's has no input).
+    /// operand, checked as the body settles in operand order: a `const`
+    /// operand's type is an integer (at the operand), a `sym` operand's
+    /// path names a function (at the path; a static's has no input).
     fn asm_value_operand(&mut self, o: Operand, input: Option<T>) -> TResult<bool> {
         match o.dir {
             AsmDir::Const => {
@@ -1275,7 +1265,7 @@ impl Body<'_, '_> {
                 return Err(self.error(node, XMM_VECTOR));
             }
             // A pointer is the target's 64-bit integer (rustc's
-            // `InlineAsmType`; PA42 `asm-native/tied-control.rs`).
+            // `InlineAsmType`; `asm-native/tied-control.rs`).
             (
                 RegClass::Xmm | RegClass::Ymm | RegClass::Zmm,
                 Held::Int(32 | 64) | Held::Float(_) | Held::Pointer | Held::Function,
@@ -1284,8 +1274,7 @@ impl Body<'_, '_> {
             (RegClass::Ymm, Held::Vector(128 | 256))
             | (RegClass::Zmm, Held::Vector(128 | 256 | 512)) => true,
             (RegClass::Kreg, Held::Int(8 | 16)) => true,
-            // A pointer is the 64-bit integer here too (PA42 audit
-            // `asm/mx/m392`).
+            // A pointer is the 64-bit integer here too (`asm/mx/m392`).
             (RegClass::Kreg, Held::Int(32 | 64) | Held::Pointer | Held::Function)
                 if features & AVX512BW == 0 =>
             {
@@ -1301,7 +1290,7 @@ impl Body<'_, '_> {
     }
 
     /// Whether `ty` is a 16-, 32- or 64-bit integer, a raw pointer or a
-    /// function pointer (PA42 audit `fnptr`).
+    /// function pointer (`fnptr`).
     fn general_scalar(&self, ty: TyId) -> bool {
         matches!(
             self.cx.out.types.kind(ty),
@@ -1311,7 +1300,7 @@ impl Body<'_, '_> {
 
     /// The reference's initial assembly profile of block `p`: at the
     /// body's root block in a source core, at the block in its clients
-    /// (`student.tests/pa32/audit/asm` `pos_*`).
+    /// (`pos_*`).
     fn asm_profile(&mut self, p: &Pending) -> TResult<()> {
         let root = if self.cx.source_core() {
             self.root
@@ -1324,10 +1313,9 @@ impl Body<'_, '_> {
                 continue;
             }
             // An output: discarded in a client (a source core's is a
-            // clobber, PA42 probes `student.tests/pa42/asm/o44.rs`,
-            // `o45.rs`), or in `reg` or `reg_abcd` other than a 16-, 32-
-            // or 64-bit integer or a raw pointer (PA42's `tied-control`,
-            // `register-control`; a float is refused).
+            // clobber), or in `reg` or `reg_abcd` other than a 16-, 32-
+            // or 64-bit integer or a raw pointer (target features's
+            // `tied-control`, `register-control`; a float is refused).
             let clobber = matches!(o.dir, AsmDir::Out | AsmDir::LateOut) && o.output().is_none();
             if o.is_output() {
                 let general = output
@@ -1349,7 +1337,7 @@ impl Body<'_, '_> {
             }
             // An explicit vector register is `xmm0`..`xmm15` (a value
             // or a clobber); a mask or clobber-only register a clobber
-            // (PA42 audit `pw/w20`-`w27`).
+            // (`pw/w20`-`w27`).
             if let AsmReg::Fixed { class, number } = reg {
                 let lowered = match class {
                     RegClass::Xmm => number < 16,
@@ -1372,11 +1360,11 @@ impl Body<'_, '_> {
                 }
                 let general = self.general_scalar(ty);
                 // A vector register holds a 128-bit vector, or a 32- or
-                // 64-bit integer, float or raw pointer (PA42).
+                // 64-bit integer, float or raw pointer.
                 let float = ty::as_float(ty).is_some_and(|f| matches!(f.bits(), 32 | 64));
                 let vector = matches!(types.kind(ty), TyKind::Adt { .. });
                 // A general register holds any of its class's types (a
-                // float as its bits; PA42 audit `pw/w1`-`w12`, `mx/m5`).
+                // float as its bits; `pw/w1`-`w12`, `mx/m5`).
                 match reg {
                     AsmReg::Class(RegClass::Reg | RegClass::RegAbcd) if !(general || float) => {
                         return Err(self.error(root, P_REG));
@@ -1400,10 +1388,9 @@ impl Body<'_, '_> {
 }
 
 /// Whether template `pieces` hold a `/*` or `//` outside `#` comments
-/// and double-quoted strings, scanned by line (the reference's profile,
-/// probes `student.tests/pa32/audit/asm`): a quote continues past a line
-/// end, a backslash escapes in it, and a placeholder separates two
-/// slashes.
+/// and double-quoted strings, scanned by line (the reference's profile):
+/// a quote continues past a line end, a backslash escapes in it, and a
+/// placeholder separates two slashes.
 fn other_comment(pieces: &[AsmPiece]) -> bool {
     let (mut quote, mut escape, mut comment, mut slash) = (false, false, false, false);
     for piece in pieces {

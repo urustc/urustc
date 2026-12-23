@@ -1,40 +1,41 @@
-//! Published library members (PA26's on-demand declarations, used by
-//! PA19's method calls): items PA6 publishes without syntax, whose
-//! declarations the typer states directly.
+//! Published library members (the on-demand declarations, used by trait
+//! selection's method calls): items name resolution publishes without
+//! syntax, whose declarations the typer states directly.
 //!
 //! The slice `len` is `impl<T> [T] { pub const fn len(&self) -> usize }`.
-//! Its owner is an inherent impl whose `Self` template is `[T]`; PA6
-//! publishes the owner, `len` and `T` at the first member named `len`,
-//! and the typer states them only when a method probe or type-relative
-//! path reaches a slice ([`Cx::reach_slice_members`]): the semantic view
-//! then lists `T` as the owner's parameter 0 and prints the stated types
-//! before the probing body's. `len`'s only lifetime is its elided,
-//! late-bound receiver lifetime. A dot call meets it among a slice
-//! step's inherent candidates (an array receiver's unsized step
+//! Its owner is an inherent impl whose `Self` template is `[T]`; name
+//! resolution publishes the owner, `len` and `T` at the first member
+//! named `len`, and the typer states them only when a method probe or
+//! type-relative path reaches a slice ([`Cx::reach_slice_members`]): the
+//! semantic view then lists `T` as the owner's parameter 0 and prints the
+//! stated types before the probing body's. `len`'s only lifetime is its
+//! elided, late-bound receiver lifetime. A dot call meets it among a
+//! slice step's inherent candidates (an array receiver's unsized step
 //! included) and a type-relative path `<[T]>::len` among the prefix's
 //! inherent members; mono demands its instances like any generic item's
 //! and lowering emits each as the receiver's metadata read.
 //!
 //! `Option` is `enum Option<T> { None, Some(T) }` and `Result` is `enum
-//! Result<T, E> { Ok(T), Err(E) }`, each deriving `Clone` and `Copy`
-//! (where every parameter has it, as the library declares; the
-//! reference's have no comparison traits). PA6 publishes each with its parameters and each variant's
-//! value and type definitions; once a path names one, the typer states
-//! its aggregate record, parameters, variants, fields and constructor
-//! types in the tables a sourced enum fills from syntax, so layout,
-//! patterns, coverage, constructors and cleanup treat it as any enum.
-//! Its records have no file or node: the syntax readers it reaches name
-//! it by definition. `Option<&T>` (a thin reference payload) is a null
-//! pointer carrier (`layout::NULL_CARRIER`).
+//! Result<T, E> { Ok(T), Err(E) }`, each deriving `Clone` and `Copy` (where
+//! every parameter has it, as the library declares; the reference's have no
+//! comparison traits). Name resolution publishes each with its parameters and
+//! each variant's value and type definitions; once a path names one, the
+//! typer states its aggregate record, parameters, variants, fields and
+//! constructor types in the tables a sourced enum fills from syntax, so
+//! layout, patterns, coverage, constructors and cleanup treat it as any enum.
+//! Its records have no file or node: the syntax readers it reaches name it by
+//! definition. `Option<&T>` (a thin reference payload) is a null pointer
+//! carrier (`layout::NULL_CARRIER`).
 //!
 //! The primitive constants (`u8::MAX`, `char::MIN`, `f32::MAX`) are
 //! closed constants of their primitive type with a known value: a
 //! type-relative path selects one by its prefix type before any trait
 //! member (the library's inherent `impl u8`), constant evaluation reads
-//! the value, and PA11 reads it as any constant's. Every primitive but
-//! `bool` and `str` has a `MAX`; `char` and the floats have a `MIN` (an
-//! integer's is the reference's "missing value resolution"). `f16`'s and
-//! `f128`'s need their type's feature at the path ([`Cx::allows_float`]).
+//! the value, and body construction reads it as any constant's. Every
+//! primitive but `bool` and `str` has a `MAX`; `char` and the floats have
+//! a `MIN` (an integer's is the reference's "missing value resolution").
+//! `f16`'s and `f128`'s need their type's feature at the path
+//! ([`Cx::allows_float`]).
 
 use super::adt::{Adt, CLONE, CMP_TRAITS, COPY, EQ, Field, PARTIAL_EQ, Repr};
 use super::discr::Value;
@@ -120,7 +121,7 @@ impl Cx<'_> {
 
     /// The value of published primitive constant `def`, if it is one.
     pub(super) fn primitive_value(&self, def: u32) -> Option<Value> {
-        // An imported constant's value is its provider's (PA29).
+        // An imported constant's value is its provider's.
         if self.k.imported.contains(def) {
             return self.imported_value(def);
         }
@@ -205,8 +206,8 @@ impl Cx<'_> {
             default: NONE,
         });
         // Every parameter has a default slot: without it every later
-        // parameter read its successor's (ninth PA20 audit: `.len()` with
-        // a defaulted parameter panicked).
+        // parameter read its successor's (ninth `.len()` with a defaulted
+        // parameter panicked).
         self.out.param_defaults.push(NONE);
         let lifetime = self.out.lifetimes.len() as u32;
         self.out.lifetimes.push(LifetimeParam {
@@ -242,10 +243,10 @@ impl Cx<'_> {
             int: Some(IntTy::I8),
             ..Repr::default()
         };
-        // The reference's order (PA28 probes `/tmp/l167/p/e1.rs`,
-        // `e3.rs`): `Option`, `Result`, `ManuallyDrop`, `AtomicU32`, the
-        // atomic `Ordering`, the comparison `Ordering`, `Range`; the slice
-        // iterators come with their impls ([`Cx::declare_iter_impls`]).
+        // The reference's order: `Option`, `Result`, `ManuallyDrop`,
+        // `AtomicU32`, the atomic `Ordering`, the comparison `Ordering`,
+        // `Range`; the slice iterators come with their impls
+        // ([`Cx::declare_iter_impls`]).
         let enums = [
             (lib.option_enum, lib.option_used, OPTION, Repr::default()),
             (lib.result_enum, lib.result_used, RESULT, Repr::default()),
@@ -286,8 +287,8 @@ impl Cx<'_> {
     }
 
     /// Declares `struct Range<T> { pub start: T, pub end: T }`, a
-    /// half-open range expression's type (PA26). It derives `Clone` but
-    /// not `Copy` (the reference's `integer-ranges/copy-range`) and no
+    /// half-open range expression's type. It derives `Clone` but not
+    /// `Copy` (the reference's `integer-ranges/copy-range`) and no
     /// comparison (its `r == s` is the trait obligation).
     fn declare_range(&mut self) {
         let def = self.k.library.range;
@@ -403,11 +404,11 @@ impl Cx<'_> {
         self.constructor_type(ctor)
     }
 
-    /// Declares published library enum `def` (`Option` or `Ordering`)
-    /// when no path named it, at an overloaded ordering's first use in a
-    /// body (PA26: its provided `lt` calls `partial_cmp`, which returns
+    /// Declares published library enum `def` (`Option` or `Ordering`) when
+    /// no path named it, at an overloaded ordering's first use in a body
+    /// (its provided `lt` calls `partial_cmp`, which returns
     /// `Option<Ordering>`; a builtin comparison's types stay as they were,
-    /// PA9's `'a' < 'b'`).
+    /// type checking's `'a' < 'b'`).
     pub(super) fn declare_late_enum(&mut self, def: u32) -> TResult<()> {
         if def == NONE || self.out.def_ty[def as usize] != NONE {
             return Ok(());
@@ -441,9 +442,9 @@ impl Cx<'_> {
     }
 
     /// Declares library enum `def` with `variants` (each a shape and its
-    /// fields' parameter indices) and representation `repr`. PA6's order:
-    /// the enum, its type parameters, then each variant's value and type
-    /// definitions.
+    /// fields' parameter indices) and representation `repr`. Name
+    /// resolution's order: the enum, its type parameters, then each
+    /// variant's value and type definitions.
     fn declare_library_enum(
         &mut self,
         def: u32,
@@ -541,7 +542,7 @@ impl Cx<'_> {
         let methods = &self.out.slice_methods;
         match name {
             "len" => (lib.slice_len != NONE).then_some((lib.slice_len, lib.slice_len_owner)),
-            // The slice iterators' (PA26), stated with their impls.
+            // The slice iterators', stated with their impls.
             "iter" if methods[3] != NONE => Some((methods[3], lib.slice_impls[3])),
             "iter_mut" if methods[7] != NONE => Some((methods[7], lib.slice_impls[7])),
             _ => None,
@@ -570,9 +571,9 @@ impl Cx<'_> {
 
 /// Where the semantic view prints the lazily stated slice `len`'s types:
 /// the reference states it before typing the first body whose probe
-/// reaches a slice (`/tmp/l131/A/probes/q5.rs`: after the earlier
-/// bodies' types, before that body's own), so the view moves the types
-/// interned at the probe to that body's start.
+/// reaches a slice (after the earlier bodies' types, before that body's
+/// own), so the view moves the types interned at the probe to that
+/// body's start.
 pub struct LibraryTypes {
     /// The table's extent when the body being typed started ([`NONE`]
     /// outside bodies).
@@ -581,8 +582,8 @@ pub struct LibraryTypes {
     pub moved: Option<(u32, u32, u32)>,
     /// `(crate start, library start, library end)`: the types the
     /// library's declarations interned after the crate's own declarations
-    /// had begun, which the reference interns first (PA28 probes: `struct
-    /// S; ... Option<S>` prints `Option`'s records before `S`).
+    /// had begun, which the reference interns first (probes: `struct S;
+    /// ... Option<S>` prints `Option`'s records before `S`).
     pub declared: Option<(u32, u32, u32)>,
     /// The stated `len`'s owner, parameter definition, parameter type and
     /// `Self` template (`[T]`): the view's parameter and definition rows.

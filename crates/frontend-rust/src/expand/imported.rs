@@ -1,11 +1,11 @@
-//! Imported macros and macro deprecation (PA31).
+//! Imported macros and macro deprecation.
 //!
 //! An imported crate's exported `macro_rules!` definitions
 //! ([`crate::metadata::macros`]) are the definitions of their imported
 //! macro definitions: a path through the crate (`base::m!`), an import or
 //! `#[macro_use]` finds them, and they expand as local definitions do. A
 //! macro is compiled in a unit of its own when it first expands (the
-//! reference's `file N`, PA29 `eager-arguments/reject`). A `$crate` it
+//! reference's `file N`, `eager-arguments/reject`). A `$crate` it
 //! transcribes names its crate's root.
 //!
 //! A deprecated macro's use is reported while expansion resolves the
@@ -169,7 +169,7 @@ impl State {
         }
     }
 
-    /// `#[macro_use] extern crate` of whole-graph crate `krate` (PA33): its
+    /// `#[macro_use] extern crate` of whole-graph crate `krate`: its
     /// exported macros, or the `named` ones, join the macro-use prelude.
     pub(crate) fn macro_use_graph(&mut self, krate: u32, named: Option<&[NameId]>) {
         for &(c, name, mac) in &self.exported {
@@ -182,7 +182,7 @@ impl State {
     /// The library scope of the crate whose `local_inner_macros` macro
     /// spelled the macro path at `offset` of unit `file`: an imported
     /// macro's unit, else the source macro whose expansion wrote the path
-    /// (rustc's `outer_expn_data().local_inner_macros`; PA35: serde_core's
+    /// (rustc's `outer_expn_data().local_inner_macros`: serde_core's
     /// `forward_to_deserialize_any!` in serde_json), whose crate root is
     /// `$crate`.
     pub(super) fn local_inner_scope(
@@ -222,8 +222,8 @@ impl State {
     }
 
     /// The root module of the whole-graph crate whose source spelled the
-    /// `$crate` at `offset` of unit `file` (PA33): the crate of the macro
-    /// that transcribed it.
+    /// `$crate` at `offset` of unit `file`: the crate of the macro that
+    /// transcribed it.
     pub fn dollar_module(&self, k: &crate::names::Crate, file: u32, offset: u32) -> u32 {
         let offset = match self.dollar_sites.get(&(file, offset)) {
             Some(&Dollar::Copied(offset)) => offset,
@@ -250,9 +250,9 @@ impl State {
 }
 
 impl State {
-    /// The metadata declaration of local exported macro `def` (PA31): its
-    /// rules spelled from its definition's tokens, its export flags and
-    /// its deprecation in effect.
+    /// The metadata declaration of local exported macro `def`: its rules
+    /// spelled from its definition's tokens, its export flags and its
+    /// deprecation in effect.
     pub fn exported_macro(
         &self,
         k: &crate::names::Crate,
@@ -289,7 +289,7 @@ impl State {
         };
         let body = match source.ast.item(id).kind {
             crate::syntax::ItemKind::MacroRules(capture) => text(capture)?,
-            // A `macro` item travels as the equivalent rules (PA31):
+            // A `macro` item travels as the equivalent rules:
             // `{(MATCHER)=>{BODY}}`, or its rules with their separating
             // commas as semicolons.
             crate::syntax::ItemKind::MacroDef {
@@ -471,7 +471,7 @@ impl State {
     /// Holds `message` of `lint` at unit offset `lo` of `file` under lint
     /// chain `link` until the crate resolves: rustc buffers the early
     /// lints, and the reference reports `duplicate_macro_attributes` after
-    /// the unresolved names and the forbidden weakenings (PA41 audit).
+    /// the unresolved names and the forbidden weakenings.
     pub(crate) fn hold_lint(
         &mut self,
         link: u32,
@@ -549,9 +549,9 @@ impl State {
     /// Reports `message` of `lint` at unit offset `lo` of `file`, spelled
     /// in expansion context `context`, at the level of lint chain `link`
     /// while expanding: a warning now; an expected lint waits for the
-    /// linter to fulfill its expectation ([`State::expected_lints`],
-    /// PA41). Returns whether the lint is an error here, which the
-    /// caller raises.
+    /// linter to fulfill its expectation ([`State::expected_lints`]).
+    /// Returns whether the lint is an error here, which the caller
+    /// raises.
     pub(crate) fn expansion_lint(
         &mut self,
         k: &crate::names::Crate,

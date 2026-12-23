@@ -1,8 +1,8 @@
-//! The guest crates of a whole-graph build and their settings (PA33,
-//! PA34, PA46): `--source-guest KEY@EDITION=PATH`, in dependency order
-//! after the source core, and the `--source-guest-*` options naming a
-//! guest by its key, applied once every guest is known: the options may
-//! come in any order.
+//! The guest crates of a whole-graph build and their settings:
+//! `--source-guest KEY@EDITION=PATH`, in dependency order after the
+//! source core, and the `--source-guest-*` options naming a guest by
+//! its key, applied once every guest is known: the options may come in
+//! any order.
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -33,11 +33,11 @@ pub struct Setting {
 }
 
 enum Change {
-    /// `KEY[=OPTION]`: an option of the guest's own cfg scope (PA33).
+    /// `KEY[=OPTION]`: an option of the guest's own cfg scope.
     Cfg(Option<CfgOption>),
     /// `KEY=VARIABLE=VALUE`: a variable of the guest's own build-script
-    /// environment (PA34), as Cargo sets a script's `rustc-env` values
-    /// and `OUT_DIR` for its crate alone.
+    /// environment, as Cargo sets a script's `rustc-env` values and
+    /// `OUT_DIR` for its crate alone.
     Env(String, String),
     /// `KEY=NAME`: its crate name, when that is not its key.
     Name(String),

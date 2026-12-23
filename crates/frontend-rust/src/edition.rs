@@ -1,13 +1,13 @@
-//! Rust editions (PA34).
+//! Rust editions.
 //!
 //! Each crate has the edition its `--edition` (or a whole-graph guest's
 //! `NAME@EDITION`) selects. The semantic owner of an edition-sensitive rule
 //! asks for the edition of the unit that holds the rule's syntax
 //! ([`crate::names::Crate::edition_of`]), as rustc asks a span: linkage
-//! attribute wrappers and `unsafe extern` blocks (PA30), temporary scopes
-//! (PA17), never-type fallback (PA9), default binding modes (PA13),
-//! opaque lifetime capture (PA21), and the `pat` and `expr` fragments
-//! with `rust_2021_incompatible_or_patterns` (PA7, PA10).
+//! attribute wrappers and `unsafe extern` blocks, temporary scopes,
+//! never-type fallback, default binding modes, opaque lifetime capture, and
+//! the `pat` and `expr` fragments with
+//! `rust_2021_incompatible_or_patterns`.
 
 /// A Rust edition; the course default is 2024.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]

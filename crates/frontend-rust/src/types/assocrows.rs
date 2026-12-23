@@ -1,11 +1,10 @@
-//! The associated-value rows' argument facts (PA25 constants view).
+//! The associated-value rows' argument facts (constants view).
 //!
 //! The constants view names an associated value `instance=D:ARGS`, where
 //! `ARGS` is the identity the reference's argument interner gives the
 //! instance's argument list ([`crate::constants::argids`] replays that
 //! numbering). This module gathers, once typing ends, the facts the
-//! numbering reads (reference traces `student.tests/pa25/l213/`, evidence
-//! only):
+//! numbering reads (reference traces, evidence only):
 //!
 //! - Each closed use reads its selected constant's instance. An inherent
 //!   or free constant's items are the use's own lifetimes (its region
@@ -14,14 +13,14 @@
 //! - An inherent constant whose instance names a region variable and
 //!   whose initializer is a computation ([`Cx::is_computation`]) is
 //!   computed from source for the use, unless every lifetime the use
-//!   names is `'static` (`selected-scalar`: `const C:
-//!   T::Out = { let n = T::V; n }` under `T: Pick<'a>`). The evaluation
-//!   instantiates the impl's lifetimes afresh in the use's body, proves
-//!   the impl's bounds there, then reads the initializer in a namespace
-//!   that takes the body's regions. Its rows are the source instance and
-//!   each trait constant the initializer reads, after the pattern's own
-//!   instance. A folded initializer (`const C: u8 = 7`, PA20
-//!   `lifetime-only`) is read without one.
+//!   names is `'static` (`selected-scalar`: `const C: T::Out = { let n =
+//!   T::V; n }` under `T: Pick<'a>`). The evaluation instantiates the
+//!   impl's lifetimes afresh in the use's body, proves the impl's bounds
+//!   there, then reads the initializer in a namespace that takes the
+//!   body's regions. Its rows are the source instance and each trait
+//!   constant the initializer reads, after the pattern's own instance. A
+//!   folded initializer (`const C: u8 = 7`, `lifetime-only`) is read
+//!   without one.
 
 use super::discr::Dep;
 use super::ty::{List, Region, TyId, TyKind};
@@ -156,7 +155,7 @@ impl Cx<'_> {
     /// late-bound regions that selection's erasure cleared, read from the
     /// use's goal `goal`: the reference certifies the impl against the
     /// goal itself, so a row's `for<'a> fn(&'a u8) -> &'a u8` stays
-    /// itself (PA20 `independent-selections/local-callable-binder`). An
+    /// itself (`independent-selections/local-callable-binder`). An
     /// argument the goal spells with a free region other than `'static`
     /// stays erased.
     fn late_bound_arguments(&self, def: u32, goal: List, types: &mut [TyId]) {
@@ -308,10 +307,9 @@ impl Cx<'_> {
     }
 
     /// Whether the initializer at `root` is computed from source rather
-    /// than folded (reference probes `l213/w`): it has a block statement
-    /// (a `let`, an expression or an item), a call or a `match`. A
-    /// literal, an operator, a cast, an index or field, an `if` or a
-    /// statement-free block is folded.
+    /// than folded: it has a block statement (a `let`, an expression or
+    /// an item), a call or a `match`. A literal, an operator, a cast, an
+    /// index or field, an `if` or a statement-free block is folded.
     fn is_computation(&self, file: u32, root: NodeId) -> bool {
         let ast = &self.k.files[file as usize].ast;
         let mut stack = vec![root];

@@ -1,8 +1,8 @@
-//! Portable SIMD intrinsics at runtime (PA32): a source core's
-//! `simd_*` declared intrinsics over `repr(simd)` vectors, expanded lane
-//! by lane ([`super::declintrinsic`]). A vector is an object of `N` lanes
-//! of its element (its one array field's, or its fields' common type);
-//! lane `k` sits at `k` times the element's size.
+//! Portable SIMD intrinsics at runtime: a source core's `simd_*` declared
+//! intrinsics over `repr(simd)` vectors, expanded lane by lane
+//! ([`super::declintrinsic`]). A vector is an object of `N` lanes of its
+//! element (its one array field's, or its fields' common type); lane `k`
+//! sits at `k` times the element's size.
 //!
 //! - `simd_and`, `simd_or`, `simd_xor`, `simd_add`, `simd_sub`,
 //!   `simd_mul`: the lanes' wrapping integer operation;
@@ -21,8 +21,8 @@
 //!   with a lane past both inputs is refused as rustc's monomorphization
 //!   ("invalid monomorphization of simd_shuffle: a shuffle index is out
 //!   of bounds");
-//! - `simd_shl`, `simd_shr` (PA35): each lane shifted by the other
-//!   vector's lane (`simd_shr` arithmetic for a signed element);
+//! - `simd_shl`, `simd_shr`: each lane shifted by the other vector's
+//!   lane (`simd_shr` arithmetic for a signed element);
 //! - `simd_cast::<T, U>`: each lane converted as an `as` cast to `U`'s
 //!   element;
 //! - `simd_extract`, `simd_insert` (and their `_dyn` forms): lane `idx`

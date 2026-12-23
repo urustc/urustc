@@ -1,14 +1,13 @@
-//! A source core's union fields (PA32): rustc's `BikeshedGuaranteedNoDrop`
-//! rule over the crate's own declarations. A `no_core` crate's union
-//! field needs a `Copy` proof, or, when the crate declares the
+//! A source core's union fields: rustc's `BikeshedGuaranteedNoDrop` rule
+//! over the crate's own declarations. A `no_core` crate's union field
+//! needs a `Copy` proof, or, when the crate declares the
 //! `bikeshed_guaranteed_no_drop` language trait, its builtin cases: a
 //! reference, the crate's `manually_drop` language struct, or a tuple or
 //! array of such types (core's `mem::transmutability` union of
 //! `ManuallyDrop<Src>` and `ManuallyDrop<Dst>`). The trait's declaration
 //! must be exactly core's — empty, with `#[rustc_deny_explicit_impl]` and
 //! `#[rustc_dyn_incompatible_trait]`, neither unsafe, auto nor bounded —
-//! or the input is refused after the loan checks (the reference's
-//! order, probes `loop177/typing2/probes/md_*`).
+//! or the input is refused after the loan checks (the reference's order).
 
 use super::Cx;
 use super::ty::{TyId, TyKind};
@@ -68,8 +67,8 @@ impl Cx<'_> {
             }
         }
         let inexact = out.trait_def.is_some_and(|def| !self.exact_no_drop(def));
-        // A client's are its source core's (PA46: std's `union Data<T, F>`
-        // of two `ManuallyDrop`s).
+        // A client's are its source core's (std's `union Data<T, F>` of
+        // two `ManuallyDrop`s).
         let role = |name| k.imported.source_role(crate::metadata::LANG_ROLE, name);
         out.trait_def = out
             .trait_def

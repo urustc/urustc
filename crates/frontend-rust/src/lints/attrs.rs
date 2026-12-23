@@ -1,4 +1,4 @@
-//! Attribute contracts (PA10): the forms and owners of `#[must_use]` and
+//! Attribute contracts: the forms and owners of `#[must_use]` and
 //! `#[inline]`, their duplicates, diagnostic attributes that need a trait
 //! owner, and builtin attributes on macro invocations.
 //!
@@ -65,7 +65,7 @@ const COMPTIME_CONST: &str = "a function cannot be both comptime and const";
 const PROMOTABLE_STAGED: &str = "rustc_promotable requires staged_api and its completed inventory";
 const PROMOTABLE_SOURCE: &str = "promotable declaration lacks its recorded source header";
 const PROMOTABLE_CONST: &str = "promotable const stability belongs to another declaration";
-/// The caller-tracking contracts (PA31), checked in this order.
+/// The caller-tracking contracts, checked in this order.
 const POLICY_WORD: &str = "caller and intrinsic const policy require word attributes";
 const TRACK_OWNER: &str = "caller policy requires a function";
 const TRACK_ABI: &str = "track_caller requires the Rust ABI";
@@ -88,7 +88,7 @@ pub fn check_items(linter: &mut Linter<'_>) -> LResult<()> {
 }
 
 /// Which contracts a pass checks: the reference checks every item's
-/// `#[must_use]` first (before the deprecated imports, PA31), then the
+/// `#[must_use]` first (before the deprecated imports), then the
 /// others; a body's own attributes check both at once.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Phase {
@@ -99,11 +99,11 @@ enum Phase {
 
 /// The `#[must_use]` contracts of the crate root and every item, in
 /// definition order; an item without one costs its attribute scan. The
-/// documentation contracts (PA41) check in the same pass: the first
-/// violation of either by unit and offset is the error, and no warning of
-/// the other pass at or after it is written (PA41 audit: `#[doc(cfg(..))]
-/// fn a() {} #[must_use] mod m {}` is only the documentation error). The
-/// warnings of both print in unit and offset order.
+/// documentation contracts check in the same pass: the first violation of
+/// either by unit and offset is the error, and no warning of the other
+/// pass at or after it is written (`#[doc(cfg(..))] fn a() {} #[must_use]
+/// mod m {}` is only the documentation error). The warnings of both print
+/// in unit and offset order.
 pub fn check_must_use(linter: &mut Linter<'_>) -> LResult<()> {
     let scan = super::docattrs::first_error(linter);
     linter.hold();
@@ -161,9 +161,8 @@ pub fn check_must_use(linter: &mut Linter<'_>) -> LResult<()> {
 
 /// The other attribute contracts of the crate root and every item, the
 /// target feature contracts, then the representation conflicts with the
-/// SIMD lane limits (PA42: the reference reports a target feature error
-/// before an earlier item's conflict, probes
-/// `student.tests/pa42/lanelimits/r1.rs`, `r2.rs`).
+/// SIMD lane limits (the reference reports a target feature error
+/// before an earlier item's conflict).
 pub fn check_contracts(linter: &mut Linter<'_>) -> LResult<()> {
     items(linter, Phase::Others)?;
     super::targetfeatures::check(linter)?;
@@ -182,7 +181,7 @@ fn items(linter: &mut Linter<'_>, phase: Phase) -> LResult<()> {
     let k = linter.k;
     let root = linter.item_attrs(k.root_def)?;
     // The `link_cfg` gate goes with the `#[must_use]` pass, item by item
-    // (external blocks among the definitions, PA34).
+    // (external blocks among the definitions).
     let gate = phase == Phase::MustUse;
     let mut blocks = k.extern_blocks.iter().peekable();
     if gate {
@@ -288,10 +287,10 @@ fn items(linter: &mut Linter<'_>, phase: Phase) -> LResult<()> {
 /// rustc's `check_repr` on every struct and enum, after every item's
 /// attributes are parsed: `transparent` with another hint, `Rust` with
 /// `C`, an integer or `simd`, and `simd` with `C` are errors, at the
-/// `repr` attribute whose hints make the conflict (the reference's, PA32
-/// `loop177/simd` `d01`–`d03`); two integers or `C` with an integer on
-/// an enum of unit variants the `conflicting_repr_hints` lint, at the
-/// first `repr` attribute.
+/// `repr` attribute whose hints make the conflict (the reference's
+/// `d01`–`d03`); two integers or `C` with an integer on an enum of unit
+/// variants the `conflicting_repr_hints` lint, at the first `repr`
+/// attribute.
 fn repr_conflicts(
     linter: &mut Linter<'_>,
     lanes: Option<super::lanelimits::Invalid>,
@@ -552,7 +551,7 @@ fn contracts(
                     let duplicate = unused("duplicate inline attribute");
                     linter.report(levels, Lint::UnusedAttributes, duplicate)?;
                 } else if matches!(target, Target::Function) && def != NONE {
-                    // The first one takes effect (PA42's target feature
+                    // The first one takes effect (the target feature
                     // conflict, and what the backend is asked).
                     let hint = match item.input {
                         AttrInput::Group(group) if super::is_inline_always(forest, src, group) => {
@@ -568,9 +567,8 @@ fn contracts(
             (Some("cold"), None, _) if matches!(target, Target::Function) && def != NONE => {
                 *linter.linkage.hints.entry(def).or_default() |= linkage::HINT_COLD;
             }
-            // `#[unsafe(naked)]` on a function, its only form (PA42: the
-            // reference's one message, probes
-            // `student.tests/pa42/module/g17.rs`, `g34.rs`).
+            // `#[unsafe(naked)]` on a function, its only form (the
+            // reference's one message).
             (Some("naked"), None, _) => {
                 if item.safety != Safety::Unsafe
                     || item.input != AttrInput::Word
@@ -583,13 +581,13 @@ fn contracts(
                     return error(NAKED_DUPLICATE);
                 }
             }
-            // A statement or expression is no function (PA42); an
-            // item's waits for the target feature pass.
+            // A statement or expression is no function; an item's waits
+            // for the target feature pass.
             (Some("target_feature"), None, _) if phase == Phase::All => {
                 return error(crate::isa::features::OWNER);
             }
             // A function body's inner attribute is no function's (the
-            // reference's owner, PA42 audit `tf/p/r01`, `k02`).
+            // reference's owner, `tf/p/r01`, `k02`).
             (Some("target_feature"), None, _) => {
                 let function = target == Target::Function
                     && def != NONE
@@ -613,7 +611,7 @@ fn contracts(
                 })?;
                 // `simd` is gated at its attribute, whatever its owner.
                 // An expansion of a macro allowing it permits it too
-                // (PA42: rustc's `allows_unstable` at the attribute).
+                // (rustc's `allows_unstable` at the attribute).
                 if hints[before..].contains(&repr::Hint::Simd)
                     && !linter.requests(file, "repr_simd")
                     && !linter.expanded.state.allows_library(file, at, "repr_simd")
@@ -645,8 +643,8 @@ fn contracts(
             (Some("linkage"), None, _) => {
                 linkage::import_linkage(linter, def, item.input, (forest, src))
             }
-            // The panic handler (PA32) is exported as the weak language
-            // item a source core's extern blocks declare.
+            // The panic handler is exported as the weak language item a
+            // source core's extern blocks declare.
             (Some("panic_handler"), None, _) if target == Target::Function && def != NONE => {
                 linkage::panic_handler(linter, def)
             }
@@ -655,7 +653,7 @@ fn contracts(
             {
                 linkage::internal_symbol(linter, def)
             }
-            // std's personality routine under `--panic=unwind` (PA38 macro
+            // std's personality routine under `--panic=unwind` (macro
             // hosts): the `eh_personality` language item keeps its
             // identifier, `rust_eh_personality` (rustc's
             // `mangle_internal_symbol`), which the link step binds the
@@ -670,8 +668,8 @@ fn contracts(
             {
                 linkage::internal_symbol(linter, def)
             }
-            // A compile-time-only function (PA31): an internal attribute
-            // of a function that is not also `const`.
+            // A compile-time-only function: an internal attribute of a
+            // function that is not also `const`.
             (Some("rustc_comptime"), None, _) => {
                 if !linter.requests(file, "rustc_attrs") {
                     return error(COMPTIME_FEATURE);
@@ -683,7 +681,7 @@ fn contracts(
                     linter.comptime.insert(def, ());
                 }
             }
-            // A promotable `const fn` (PA31): its calls with constant
+            // A promotable `const fn`: its calls with constant
             // arguments are promoted. Only a staged source core's
             // declarations are (the reference's inventory).
             (Some("rustc_promotable"), None, _) => {
@@ -708,7 +706,7 @@ fn contracts(
                     linter.promotable.insert(def, ());
                 }
             }
-            // A caller-tracking function (PA31): a word attribute of a
+            // A caller-tracking function: a word attribute of a
             // Rust-ABI function of a source core.
             (Some("track_caller"), None, _) => {
                 if !matches!(item.input, AttrInput::Word) {

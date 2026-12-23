@@ -1,10 +1,10 @@
-//! Inline assembly blocks (PA32, [`crate::types::asm`]): body IR calls a
+//! Inline assembly blocks ([`crate::types::asm`]): body IR calls a
 //! block's [`crate::bodies::Rvalue::Asm`] callee with its inputs and
 //! stores the result tuple's fields to its output places
 //! ([`crate::bodies`]' `asm`). Each call lowers to its own backend
-//! `assembly` template ([`InlineAsm`], cppgm `pa29/assembly.md`
-//! "Assembly templates") and one `asm` invocation, numbered in first-use
-//! order, as the reference emits them (`notes/pa32.md` group 30b):
+//! `assembly` template ([`InlineAsm`], cppgm "Assembly templates") and
+//! one `asm` invocation, numbered in first-use order, as the reference
+//! emits them (group 30b):
 //!
 //! - the header: `att` with `att_syntax`, else `intel`; memory `none`
 //!   with `nomem`, `read` with `readonly`, else `readwrite`; properties 2
@@ -24,14 +24,14 @@
 //!   `reg_byte`, `xmm0`..`xmm15` for `xmm_reg`, or an explicit register;
 //! - the template's text and uses: a modifier's view ([`modifier_view`]),
 //!   else a `reg` or `reg_abcd` operand narrower than 64 bits the 64-bit
-//!   one (rustc's default name; PA42's reference, `use 0 0 64 0` for a
-//!   `u16`), else the operand's own (width 0); `reg_abcd`'s registers are
-//!   `rax`, `rcx` and `rdx`;
+//!   one (rustc's default name; target features's reference, `use 0 0 64
+//!   0` for a `u16`), else the operand's own (width 0); `reg_abcd`'s
+//!   registers are `rax`, `rcx` and `rdx`;
 //! - a split `inout` pair's register holds the input's type, written to
 //!   the output of the same assembly type; a vector register holds a 32-
-//!   or 64-bit scalar, a pointer as `i64` through a slot (PA42);
-//! - (PA42) a `const` operand is an `i128` immediate alternative (kind 4,
-//!   its value sign- or zero-extended), a `sym` operand a `ptr` symbol
+//!   or 64-bit scalar, a pointer as `i64` through a slot;
+//! - a `const` operand is an `i128` immediate alternative (kind 4, its
+//!   value sign- or zero-extended), a `sym` operand a `ptr` symbol
 //!   alternative (kind 8: the function's address or the static's data),
 //!   each used with form 1; a discarded output (`out(..) _`) a written
 //!   operand without an argument, typed by its register; an `st(i)`,
@@ -42,9 +42,9 @@
 //!
 //! Outside a whole graph, the typer refuses what this lowering leaves out
 //! ([`crate::types::asm`]'s profile: discarded outputs outside a source
-//! core, explicit vector and mask registers other than clobbers,
-//! comments other than `#`); in one,
-//! an operand this lowering cannot express is its error (PA35).
+//! core, explicit vector and mask registers other than clobbers, comments
+//! other than `#`); in one, an operand this lowering cannot express is
+//! its error.
 
 use super::aggr::Repr;
 use super::func::Frame;
@@ -147,7 +147,7 @@ impl Lower<'_> {
         }
         let pieces = self.asm_pieces(record, &block_operands, &operands, &at);
         let count = (self.p.args.len() - a.start) as u32;
-        // A module block (PA42) has an effect and no machine state.
+        // A module block has an effect and no machine state.
         let global = has(asm_option::GLOBAL);
         self.p.inline_asms.push(InlineAsm {
             att: has(asm_option::ATT_SYNTAX),
@@ -188,7 +188,7 @@ impl Lower<'_> {
     }
 
     /// A `const` or `sym` operand: an `i128` immediate, or a function's
-    /// or static's symbol, read by the template (PA42).
+    /// or static's symbol, read by the template.
     fn asm_value_operand(
         &mut self,
         frame: Frame,
@@ -292,7 +292,7 @@ impl Lower<'_> {
                     Operand::Temp(dst)
                 }
                 // A float in a general register is its bits, stored and
-                // loaded as the reference does (PA42 audit `pw/w7`).
+                // loaded as the reference does (`pw/w7`).
                 Some(ty @ (Ty::F32 | Ty::F64)) if !vector => {
                     let float = self.operand(frame, arg, node)?;
                     let bytes = u64::from(ty.bits() / 8);
@@ -332,8 +332,8 @@ impl Lower<'_> {
                 return Err(self.error(frame, node, UNSUPPORTED));
             };
             // A split pair's register holds its input's type, written to
-            // the output of the same assembly type (PA42
-            // `asm-native/tied-control.rs`: `inout(reg) p => word`).
+            // the output of the same assembly type
+            // (`asm-native/tied-control.rs`: `inout(reg) p => word`).
             let written = self.asm_value(frame, field, vector, node)?;
             // A mask register's byte output would write past its field.
             if matches!(regs, AsmRegs::Kreg) && matches!(written, Some(Ty::U8 | Ty::I8)) {
@@ -414,8 +414,8 @@ impl Lower<'_> {
     }
 
     /// A `const` operand's value `arg` as the reference passes it: an
-    /// `i128` immediate, a signed integer's bits sign-extended, an
-    /// unsigned one's zero-extended (probe `student.tests/pa42/asm/o4.rs`).
+    /// `i128` immediate, a signed integer's bits sign-extended, an unsigned
+    /// one's zero-extended.
     fn asm_immediate(&mut self, frame: Frame, arg: u32, node: u32) -> LResult<Operand> {
         let t = self.val(frame, arg).0;
         let Some(int) = crate::types::ty::as_int(t) else {
@@ -459,8 +459,8 @@ impl Lower<'_> {
     /// An operand's LowIR value type: a scalar's, or `None` for a 128-bit
     /// vector in an `xmm_reg` (`v128`). A vector register holds a 32- or
     /// 64-bit scalar too, a pointer as `i64` (the reference's `movq`
-    /// operands, PA42).
-    /// The bytes of vector type `t` held by storage (16, 32 or 64).
+    /// operands). The bytes of vector type `t` held by storage (16, 32 or
+    /// 64).
     fn asm_bytes(&self, frame: Frame, t: TyId, node: u32) -> LResult<u8> {
         match self.repr_at(frame, t, node)? {
             Repr::Obj { size, .. } if matches!(size, 16 | 32 | 64) => Ok(size as u8),
@@ -511,7 +511,7 @@ struct AsmArgs {
 }
 
 /// The vector registers' names (an `xmm_reg` group's and a clobbered
-/// `ymm`/`zmm` register's, PA42) and the mask registers'.
+/// `ymm`/`zmm` register's) and the mask registers'.
 const XMM: [&str; 32] = [
     "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6", "xmm7", "xmm8", "xmm9", "xmm10",
     "xmm11", "xmm12", "xmm13", "xmm14", "xmm15", "xmm16", "xmm17", "xmm18", "xmm19", "xmm20",

@@ -1,6 +1,6 @@
 //! Uses of another crate's unstable library items that only typing finds:
-//! methods and associated paths (PA33), and calls in const contexts
-//! (PA46). Paths that names resolve and imports are checked before typing
+//! methods and associated paths, and calls in const contexts. Paths that
+//! names resolve and imports are checked before typing
 //! ([`crate::sysroot::stability`]).
 //!
 //! Method lookup prefers the stable candidates of every receiver step, as

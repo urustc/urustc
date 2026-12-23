@@ -1,10 +1,10 @@
-//! Edition migration lints (PA34). `rust_2021_incompatible_or_patterns`:
-//! a pre-2021 macro matcher's `$NAME:pat`, which takes no top-level `|`,
+//! Edition migration lints. `rust_2021_incompatible_or_patterns`: a
+//! pre-2021 macro matcher's `$NAME:pat`, which takes no top-level `|`,
 //! that a `|` may follow (expansion records each site, rustc's
 //! `check_matcher_core`). rustc buffers it on the crate node, so the
 //! crate root's levels decide it, whatever the attributes of the macro
 //! or its module say; the reference reports it after the declaration
-//! checks (PA34 probes `orp/p3`, `p4`, `q4`–`q7`). An imported macro's
+//! checks (probes `orp/p3`, `p4`, `q4`–`q7`). An imported macro's
 //! matchers are not linted.
 
 use super::{LResult, Lint, LintError, Linter};
@@ -18,7 +18,7 @@ const ELLIPSIS: &str = "`...` range patterns are deprecated, use `..=`";
 const ANONYMOUS: &str = "anonymous trait parameters are deprecated, use an explicit `_:` pattern";
 
 /// Reports `ellipsis_inclusive_range_patterns` at an `a...b` pattern of
-/// a pre-2021 crate as typing reaches it (PA41: the reference reports it
+/// a pre-2021 crate as typing reaches it (the reference reports it
 /// between the type errors of the body, at the operator), at the levels
 /// of its body node (arm, statement and block attributes among them).
 /// From edition 2021 configuration rejects the pattern instead
@@ -37,7 +37,7 @@ pub fn ellipsis_range(
 }
 
 /// Reports the overflowing literal typing found at `site`, `message`
-/// saying what its type is not wide enough for (PA46).
+/// saying what its type is not wide enough for.
 pub fn overflowing_literal(
     linter: &mut Linter<'_>,
     bodies: &mut super::unsafeops::Bodies,
@@ -69,16 +69,15 @@ pub fn check_or_patterns(linter: &mut Linter<'_>) -> LResult<()> {
     Ok(())
 }
 
-/// The edition-migration checks of the declarations (PA41), after the
-/// other declaration checks and before typing, as the reference reports
-/// them (probes `student.tests/pa41/legacy`), by [`Phase`]: the trait
-/// objects written without `dyn` in the trait headers, the impl headers
-/// and the traits' associated types, then definitions in order, each
-/// function's anonymous trait parameters (last first) before the objects
-/// of its signature, then the generics of the type aliases and
-/// aggregates, the aggregates' fields and the bodies. Before edition
-/// 2021 such an object is `bare_trait_objects`; from 2021 it is an
-/// error.
+/// The edition-migration checks of the declarations, after the other
+/// declaration checks and before typing, as the reference reports them,
+/// by [`Phase`]: the trait objects written without `dyn` in the trait
+/// headers, the impl headers and the traits' associated types, then
+/// definitions in order, each function's anonymous trait parameters
+/// (last first) before the objects of its signature, then the generics
+/// of the type aliases and aggregates, the aggregates' fields and the
+/// bodies. Before edition 2021 such an object is `bare_trait_objects`;
+/// from 2021 it is an error.
 pub fn check_legacy_syntax(linter: &mut Linter<'_>) -> LResult<()> {
     let k = linter.k;
     let anonymous = k.files.iter().any(|file| file.ast.has_anonymous_params());
@@ -155,8 +154,8 @@ fn bare_object(linter: &mut Linter<'_>, bare: &Bare, parents: &Parents) -> LResu
     let at = k.files[bare.file as usize].ast.node(node).span.lo;
     // The edition of the tokens' origin decides (rustc's span edition:
     // a 2018 crate's macro writes a bare object a 2024 crate expands,
-    // PA41's hosted `shape_reader`), and another crate's macro's object
-    // is not linted (rustc's lints in external macros).
+    // the edition rules's hosted `shape_reader`), and another crate's
+    // macro's object is not linted (rustc's lints in external macros).
     let state = &linter.expanded.state;
     if state.edition_at(k, bare.file, at).at_least_2021() {
         return Err(LintError::new(bare.file, at, BARE_2021));
@@ -400,8 +399,8 @@ fn owner_body(k: &crate::names::Crate, def: u32) -> Option<NodeId> {
 
 /// Reports `anonymous_parameters` at each of function `def`'s edition
 /// 2015 anonymous trait parameters, last first, at the parameter's
-/// levels: the function's, then the parameter's own attributes (PA41
-/// audit: `fn f(#[expect(anonymous_parameters)] u8)`).
+/// levels: the function's, then the parameter's own attributes (`fn
+/// f(#[expect(anonymous_parameters)] u8)`).
 fn anonymous_params(linter: &mut Linter<'_>, def: u32) -> LResult<()> {
     let k = linter.k;
     let d = k.defs[def as usize];

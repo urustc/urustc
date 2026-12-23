@@ -1,4 +1,4 @@
-//! The failures of a method's callable condition (PA24).
+//! The failures of a method's callable condition.
 //!
 //! A method whose impl asks more of a callable's higher-ranked lifetimes
 //! than the callable gives does not apply (rustc's leak check while

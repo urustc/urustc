@@ -1,4 +1,4 @@
-//! A client's imported crates (PA29): the admitted graph's published
+//! A client's imported crates: the admitted graph's published
 //! declarations as definitions without syntax.
 //!
 //! [`publish`] runs after the builtin macro prelude and before the
@@ -34,7 +34,7 @@ pub struct Imported {
     /// macros follow its declarations (version 17).
     pub macro_starts: Vec<u32>,
     /// The imports whose leading `$crate` an imported macro transcribed,
-    /// and that macro's graph crate: the path starts at its root (PA31).
+    /// and that macro's graph crate: the path starts at its root.
     pub dollar_imports: crate::names::FxMap<u32, u32>,
     /// How many of [`Crate::underscore_imports`] are the imported crates'
     /// public ones: the first.
@@ -55,8 +55,8 @@ pub struct Imported {
     extensions: crate::names::FxMap<u32, Vec<(u32, super::MemberRecord)>>,
 }
 
-/// A crate's identity word in type identities (PA32): FNV-1a over its
-/// name and disambiguator, never zero (a crate outside a source graph).
+/// A crate's identity word in type identities: FNV-1a over its name and
+/// disambiguator, never zero (a crate outside a source graph).
 pub fn identity_word(name: &str, disambiguator: &str) -> u32 {
     let bytes = name.bytes().chain([0xff]).chain(disambiguator.bytes());
     let hash = bytes.fold(0x811c_9dc5u32, |hash, b| {
@@ -78,7 +78,7 @@ impl Imported {
         self.roots.is_empty()
     }
 
-    /// Whether the crate graph holds a source core (PA31).
+    /// Whether the crate graph holds a source core.
     pub fn has_source_core(&self) -> bool {
         self.graph.crates.iter().any(|a| a.is_source_core())
     }
@@ -89,7 +89,7 @@ impl Imported {
     }
 
     /// The positions of imported legacy const function `def`'s const
-    /// arguments in its direct calls' operands (PA29).
+    /// arguments in its direct calls' operands.
     pub fn legacy_positions(&self, def: u32) -> Option<&[u32]> {
         let (c, ordinal) = self.origin(def)?;
         (self.graph.crates.get(c as usize)?.legacy()).positions(ordinal)
@@ -97,7 +97,7 @@ impl Imported {
 
     /// Whether `def` is declared by a `provided-contracts-v1` source
     /// provider, whose clients' trait-qualified calls resolve their
-    /// implementation after typing (PA29 `provided-profile`).
+    /// implementation after typing (`provided-profile`).
     pub fn provided_contract(&self, def: u32) -> bool {
         self.origin(def).is_some_and(|(c, _)| {
             self.graph.crates[c as usize].source.as_deref()
@@ -105,7 +105,7 @@ impl Imported {
         })
     }
 
-    /// Whether any graph crate publishes a legacy const function (PA29).
+    /// Whether any graph crate publishes a legacy const function.
     pub fn has_legacy(&self) -> bool {
         self.graph.crates.iter().any(|a| a.has_legacy())
     }
@@ -143,13 +143,13 @@ impl Imported {
     }
 
     /// Whether a crate of the graph shares type identities with its
-    /// clients ([`Artifact::provides`], PA32).
+    /// clients ([`Artifact::provides`]).
     pub fn shares_identities(&self) -> bool {
         self.graph.crates.iter().any(|a| a.provides())
     }
 
     /// A providing core's definition `def`'s identity across units
-    /// (PA32, [`crate::types::typeid`]): its number in its provider's
+    /// ([`crate::types::typeid`]): its number in its provider's
     /// compilation (its head's link) and its crate's identity word; a
     /// variant is its enum's, its name folded into the word.
     pub fn identity(&self, def: u32) -> Option<[u32; 2]> {
@@ -195,7 +195,7 @@ impl Imported {
     }
 
     /// Whether `def` is a function its provider's unit defines for its
-    /// clients ([`super::HEAD_PROVIDED`], PA32): called by its symbol.
+    /// clients ([`super::HEAD_PROVIDED`]): called by its symbol.
     pub fn provided(&self, def: u32) -> bool {
         self.head_flags(def) & super::HEAD_PROVIDED != 0
     }
@@ -352,14 +352,14 @@ impl Imported {
 
     /// The declaration a source core of the graph binds diagnostic or
     /// language item `spelling` to (`tag` [`super::DIAGNOSTIC_ROLE`] or
-    /// [`super::LANG_ROLE`], PA31).
+    /// [`super::LANG_ROLE`]).
     pub fn source_role(&self, tag: u8, spelling: &str) -> Option<u32> {
         let roles = &self.roles[usize::from(tag == super::LANG_ROLE)];
         roles.get(spelling).copied()
     }
 
     /// The diagnostic or language item spelling a source core binds
-    /// imported declaration `def` to, if any (PA31).
+    /// imported declaration `def` to, if any.
     pub fn role_of(&self, tag: u8, def: u32) -> Option<&str> {
         let &(c, at) = self.role_names.get(&(tag, def))?;
         let artifact = self.artifact(c);
@@ -444,20 +444,20 @@ impl Imported {
     }
 
     /// What a use of crate name `alias` reports when `--extern` gave it no
-    /// one crate (PA46).
+    /// one crate.
     pub fn unusable(&self, alias: &str) -> Option<&str> {
         let mut unusable = self.graph.unusable.iter();
         unusable.find(|u| u.0 == alias).map(|u| u.1.as_str())
     }
 
-    /// The policy of imported unstable declaration `def` (PA31).
+    /// The policy of imported unstable declaration `def`.
     pub fn unstable(&self, def: u32) -> Option<&crate::sysroot::stability::Unstable> {
         let (c, ordinal) = self.origin(def)?;
         self.artifact(c).stability().used(ordinal)
     }
 
     /// The policy of const calls of imported function, or of members of
-    /// imported trait, `def` (PA46).
+    /// imported trait, `def`.
     pub fn const_unstable(&self, def: u32) -> Option<&crate::sysroot::stability::Unstable> {
         let (c, ordinal) = self.origin(def)?;
         self.artifact(c).stability().constant(ordinal)
@@ -473,8 +473,8 @@ impl Imported {
     }
 }
 
-/// The namespace and definition kind of the declaration of head
-/// `head`: an opaque or hidden declaration's are its head's (PA31).
+/// The namespace and definition kind of the declaration of head `head`:
+/// an opaque or hidden declaration's are its head's.
 #[inline]
 fn def_kind(head: &Head) -> (Ns, DefKind) {
     let ns = if head.value_ns { Ns::Value } else { Ns::Type };
@@ -490,7 +490,7 @@ fn def_kind(head: &Head) -> (Ns, DefKind) {
         DeclKind::Const => (Ns::Value, DefKind::Const),
         DeclKind::Static => (Ns::Value, DefKind::Static),
         DeclKind::Constructor => (Ns::Value, DefKind::Constructor),
-        // A source core's trait, and a trait impl at its `Self` (PA31).
+        // A source core's trait, and a trait impl at its `Self`.
         DeclKind::Trait => (Ns::Type, DefKind::Trait),
         DeclKind::TraitAlias => (Ns::Type, DefKind::TraitAlias),
         DeclKind::Impl | DeclKind::Inherent => (Ns::Type, DefKind::SelfType),
@@ -544,7 +544,7 @@ pub fn publish(k: &mut Crate, graph: Graph) {
             None => super::refuse(super::wire::Malformed("invalid metadata string")),
         };
         // A source core's private inherent members are accessible from no
-        // client module (PA31).
+        // client module.
         let private = match artifact.source {
             Some(_) => crate::types::library::LIBRARY_PRIVATE,
             None => PUBLIC,

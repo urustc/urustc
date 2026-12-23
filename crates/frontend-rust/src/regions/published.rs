@@ -1,19 +1,19 @@
-//! The lifetimes of hidden types in published signatures (PA43).
+//! The lifetimes of hidden types in published signatures.
 //!
 //! A function with an opaque result publishes its signature with the
 //! hidden type in place ([`crate::metadata`]'s version 26), and a client
 //! relates the lifetimes it finds there: a future over `x: &'a u8` holds
-//! `'a`'s loans while it lives, whichever crate's it is. PA21 records a
-//! hidden type with its regions erased, so the defining body's check
-//! states each one's choice (rustc's member constraints,
+//! `'a`'s loans while it lives, whichever crate's it is. Bound checking
+//! records a hidden type with its regions erased, so the defining body's
+//! check states each one's choice (rustc's member constraints,
 //! [`super::member`]): one of the opaque type's captured lifetimes, over
 //! its owner's `bound(0, k)`, or `'static`. An `async fn`'s future holds
 //! its parameters, whose written types name theirs.
 //!
 //! A slot is a region of the hidden type not bound inside it, in
-//! preorder. PA9 names some types without theirs: a closure has one per
-//! region of its fields ([`rty::env_regions`]), a struct expression's
-//! aggregate one per lifetime parameter.
+//! preorder. Type checking names some types without theirs: a closure
+//! has one per region of its fields ([`rty::env_regions`]), a struct
+//! expression's aggregate one per lifetime parameter.
 
 use super::facts::Retained;
 use super::rty;
@@ -77,7 +77,8 @@ impl RegionFold for Fill<'_> {
         }
     }
 
-    /// `args`, or an erased region for each PA9 named the type without.
+    /// `args`, or an erased region for each type checking named the
+    /// type without.
     fn named(&self, types: &mut Types, kind: TyKind, args: List) -> List {
         let count = match kind {
             _ if args != List::EMPTY => return args,

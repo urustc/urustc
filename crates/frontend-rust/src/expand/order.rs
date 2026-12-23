@@ -1,4 +1,4 @@
-//! The definition order of the `--emit-expanded-crate` view (PA8).
+//! The definition order of the `--emit-expanded-crate` view.
 //!
 //! Expansion collects each output once it is made, depth first. The view
 //! numbers definitions, scopes and imports as a walk of the finished

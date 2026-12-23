@@ -1,13 +1,13 @@
-//! Attribute captures (PA5).
+//! Attribute captures.
 //!
 //! An attribute's tokens are pushed into one shared attribute forest as
 //! the cursor reads them, so they are lexed once and grouped without
-//! recursion. Each capture is checked with PA3's attribute grammar when it
-//! ends, as rustc parses attribute syntax at parse time; cfg predicates
-//! are evaluated later by configuration. A boundary node follows every
-//! capture, so the PA3 grammar sees the position of the token after the
-//! attribute as the end of its sequence, as it would in a forest of the
-//! whole file.
+//! recursion. Each capture is checked with the token trees's attribute
+//! grammar when it ends, as rustc parses attribute syntax at parse time;
+//! cfg predicates are evaluated later by configuration. A boundary node
+//! follows every capture, so the token trees grammar sees the position of
+//! the token after the attribute as the end of its sequence, as it would
+//! in a forest of the whole file.
 
 use super::error::{ErrorKind, ParseError};
 use super::parser::{PResult, Parser};

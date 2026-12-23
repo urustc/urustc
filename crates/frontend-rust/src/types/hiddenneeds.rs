@@ -1,5 +1,5 @@
 //! What an opaque result's trait bounds require of its hidden type's
-//! regions (PA21 audit, loop 133).
+//! regions.
 //!
 //! Body selection proves a defining body's opaque bounds on its hidden
 //! type up to regions ([`Body::owe_opaque_bounds`]); rustc proves the
@@ -10,15 +10,15 @@
 //! long enough"; the reference's "required lifetime does not outlive its
 //! target" at the body).
 //!
-//! Once the hidden type is recorded (its free regions erased, the
-//! lifetimes its own function types bind kept), the declaration
-//! prover proves each unquantified bound again on it with every region a
-//! numbered slot `Region::var(k)`, `k` from 1 in the order of a use's
-//! type arguments' ([`super::useneeds`]), its erased aggregate lifetimes
-//! restored (as [`crate::regions::member`] imports it: each such position
-//! is a fresh variable there); `bound(0, j)` is the owner's lifetime `j`. PA15 maps
-//! the slots to the defining body's hidden variables and requires the
-//! needs at the body. Scratch types roll back; the semantic views check
+//! Once the hidden type is recorded (its free regions erased, the lifetimes
+//! its own function types bind kept), the declaration prover proves each
+//! unquantified bound again on it with every region a numbered slot
+//! `Region::var(k)`, `k` from 1 in the order of a use's type arguments'
+//! ([`super::useneeds`]), its erased aggregate lifetimes restored (as
+//! [`crate::regions::member`] imports it: each such position is a fresh
+//! variable there); `bound(0, j)` is the owner's lifetime `j`. The region
+//! check maps the slots to the defining body's hidden variables and requires
+//! the needs at the body. Scratch types roll back; the semantic views check
 //! no regions and record nothing.
 //!
 //! [`Body::owe_opaque_bounds`]: super::body::Body

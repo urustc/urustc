@@ -1,4 +1,4 @@
-//! The `--emit-expanded-crate` view (PA8) and the `stringify!` layout.
+//! The `--emit-expanded-crate` view and the `stringify!` layout.
 
 use std::io::{self, Write};
 
@@ -212,9 +212,9 @@ fn active_nodes(
         .collect()
 }
 
-/// Where `stringify!` reads each token's spacing (rustc's `Spacing`,
-/// PA38): a source token's from the text after it; an expansion image's
-/// token's from its origin.
+/// Where `stringify!` reads each token's spacing (rustc's `Spacing`): a
+/// source token's from the text after it; an expansion image's token's
+/// from its origin.
 #[derive(Clone, Copy)]
 pub struct Spacings<'a> {
     pub units: &'a [names::SourceFile],

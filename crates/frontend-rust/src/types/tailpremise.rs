@@ -1,5 +1,4 @@
-//! The region premises of a sized-disjointness proof (PA22
-//! `tail-overlap`).
+//! The region premises of a sized-disjointness proof (`tail-overlap`).
 //!
 //! Two impls whose headers unify are disjoint when one's sized parameter
 //! takes a type whose completed storage tail is unsized
@@ -7,11 +6,11 @@
 //! along it, each through the impl that defines it; that impl's outlives
 //! predicates (`impl<T: 'static> A for T`, `impl<'a: 'b, 'b> A<'b> for &'a
 //! u8`) are premises of the proof, instantiated at the regions the header
-//! type writes. The reference reports a premise the header's impl does
-//! not establish as an unsatisfied lifetime requirement at the impl being
+//! type writes. The reference reports a premise the header's impl does not
+//! establish as an unsatisfied lifetime requirement at the impl being
 //! checked, before the header's own well-formedness (`missing-static-
-//! premise`, `unordered-lifetimes`; probes `/tmp/l136/F5/p/d6.rs` against
-//! `d2.rs`, `/tmp/l136/F5/n/n1.rs` with the impls reversed).
+//! premise`, `unordered-lifetimes`; against `d2.rs` with the impls
+//! reversed).
 
 use super::Cx;
 use super::declregions::RNode;

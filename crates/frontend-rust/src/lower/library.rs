@@ -1,6 +1,6 @@
-//! Published library procedures (PA26's slice length, which PA19's
-//! method calls reach): an instance of a library member without a body
-//! is lowered from its signature.
+//! Published library procedures (the slice length, which trait
+//! selection's method calls reach): an instance of a library member
+//! without a body is lowered from its signature.
 //!
 //! `<[T]>::len` takes its receiver `&[T]` by address like any wide
 //! reference: the parameter is copied into its slot, the dereference
@@ -8,17 +8,17 @@
 //! reference's metadata word, read at offset 8 of the slot.
 //!
 //! A compound assignment trait's method on primitives (`<u8 as
-//! AddAssign>::add_assign`, which an overloaded `+=` calls, PA24) is
-//! `*self = *self op rhs`: its parameters spill to slots, then the place
-//! `*self` is read, the right operand read, and the builtin operator's
-//! result (with its checks) stored back.
+//! AddAssign>::add_assign`, which an overloaded `+=` calls) is `*self =
+//! *self op rhs`: its parameters spill to slots, then the place `*self`
+//! is read, the right operand read, and the builtin operator's result
+//! (with its checks) stored back.
 //!
 //! `<P as Ord>::cmp` for a primitive `P` (an integer, `char` or `bool`;
-//! PA24's `Ord::cmp` as a callable value) is the reference's: both
-//! references spill to slots, both values are read, then `a < b` (signed
-//! or unsigned as `P`) returns `Less` (`-1`, bits 255) and else `a == b`
-//! returns `Equal`, else `Greater`, each built in its own `Ordering` slot
-//! and read back as the `i8` result.
+//! closure typing's `Ord::cmp` as a callable value) is the reference's:
+//! both references spill to slots, both values are read, then `a < b`
+//! (signed or unsigned as `P`) returns `Less` (`-1`, bits 255) and else
+//! `a == b` returns `Equal`, else `Greater`, each built in its own
+//! `Ordering` slot and read back as the `i8` result.
 
 use super::aggr::Repr;
 use super::{LResult, Lower, LowerError, Native, UNSUPPORTED};
@@ -52,12 +52,12 @@ impl Lower<'_> {
             || self.k.library.op_method_index(def).is_some()
     }
 
-    /// Lowers operator method instance `i` of [`crate::names::library::OP_TRAITS`]
-    /// index `index` for primitives (PA26: `<u8 as Add>::add`, `<i8 as
-    /// Neg>::neg`), the reference's: each parameter spills to its slot,
-    /// both are read (a shared reference right operand through its
-    /// pointer), then the builtin operator's result (with its checks) is
-    /// returned.
+    /// Lowers operator method instance `i` of
+    /// [`crate::names::library::OP_TRAITS`] index `index` for primitives
+    /// (`<u8 as Add>::add`, `<i8 as Neg>::neg`), the reference's: each
+    /// parameter spills to its slot, both are read (a shared reference right
+    /// operand through its pointer), then the builtin operator's result (with
+    /// its checks) is returned.
     fn op_instance(&mut self, i: u32, index: usize) -> LResult<()> {
         use crate::names::library::{OP_NEG, OP_NOT};
         let instance = self.mono.instances[i as usize];
@@ -242,8 +242,8 @@ impl Lower<'_> {
         &mut self,
         def: u32,
     ) -> Option<std::rc::Rc<Vec<super::data::Write>>> {
-        // An imported static's value is its packed leaves, laid out here
-        // (PA29); the typer read it first, so it has one. A pointer leaf
+        // An imported static's value is its packed leaves, laid out
+        // here; the typer read it first, so it has one. A pointer leaf
         // (version 32) is a shared reference into its target static.
         if let Some((
             c,
@@ -297,7 +297,7 @@ impl Lower<'_> {
             writes.sort_unstable_by_key(|w| w.offset);
             return Some(std::rc::Rc::new(writes));
         }
-        // An imported constant's value is its provider's image (PA29).
+        // An imported constant's value is its provider's image.
         if let Some((
             _,
             crate::metadata::Decl::Const {

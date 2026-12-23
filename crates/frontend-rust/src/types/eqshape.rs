@@ -1,7 +1,7 @@
 //! The binder structure of an associated equality's value against the
-//! definition that settles it (PA21 audit): `T: B<Out = fn(&'static
-//! u8)>` is not met by `type Out = for<'z> fn(&'z u8)`, nor `for<'z>
-//! fn(&'z u8, &'z u8)` by `for<'y, 'w> fn(&'y u8, &'w u8)`.
+//! definition that settles it: `T: B<Out = fn(&'static u8)>` is not met
+//! by `type Out = for<'z> fn(&'z u8)`, nor `for<'z> fn(&'z u8, &'z u8)`
+//! by `for<'y, 'w> fn(&'y u8, &'w u8)`.
 //!
 //! Inference unifies types up to regions, and a normal form through an
 //! impl without lifetimes is region-erased, which drops a fn pointer's

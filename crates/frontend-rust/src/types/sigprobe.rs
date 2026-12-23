@@ -1,4 +1,4 @@
-//! Signature normalization as a signature lowers (PA20, semantic view).
+//! Signature normalization as a signature lowers (semantic view).
 //!
 //! The reference normalizes each projection node of a function signature
 //! as it lowers it, before the types written after it, and a function
@@ -90,8 +90,8 @@ pub struct SigProbe {
     /// references' order, once computed ([`env_regions`]).
     env_regions: Option<Vec<Region>>,
     /// A type alias's declaration probe: each projection node counts
-    /// fresh regions of its own (PA20 loop 126 `k2`..`k5`: a second
-    /// node's placeholders and selection restart at `'1`).
+    /// fresh regions of its own (`k2`..`k5`: a second node's
+    /// placeholders and selection restart at `'1`).
     pub per_node: bool,
 }
 
@@ -134,13 +134,12 @@ impl Cx<'_> {
     }
 
     /// Adds the result contracts of `p`'s direct applications, and their
-    /// results' (PA21 `result-nested-result`: `<<T as Family>::Item as
+    /// results' (`result-nested-result`: `<<T as Family>::Item as
     /// Second>::Value`'s quantified equality), to its normalization
-    /// environment, once: a query whose inputs name no
-    /// projection needs none, and the reference interns none for it
-    /// (PA20 loop 124 `erased-input-lifetime`: no `<T as A<'^1>>::Out`
-    /// before the innermost query's `&'1 T` for `T: A<'a>` with `type
-    /// Out: A<'a>`).
+    /// environment, once: a query whose inputs name no projection needs
+    /// none, and the reference interns none for it
+    /// (`erased-input-lifetime`: no `<T as A<'^1>>::Out` before the
+    /// innermost query's `&'1 T` for `T: A<'a>` with `type Out: A<'a>`).
     fn close_probe_env(&mut self, p: &mut SigProbe) {
         let Some(direct) = p.unclosed.take() else {
             return;
@@ -197,8 +196,8 @@ impl Cx<'_> {
                 }
             }
             BoundStep::Record => {
-                // A member's bounds may name its owner's lifetimes (PA32:
-                // `impl<'a> Request<'a> { fn provide<I>(..) where I:
+                // A member's bounds may name its owner's lifetimes
+                // (`impl<'a> Request<'a> { fn provide<I>(..) where I:
                 // Type<'a> }`), as [`Cx::collect_fn_bounds`] lowers them.
                 let owner = (self.out.inherent.members.get(&def).copied())
                     .or_else(|| {
@@ -283,11 +282,10 @@ impl Cx<'_> {
     }
 
     /// A signature's tuple type over `items`: its normal form (each item
-    /// its probed normal) is interned first when it differs (PA21
-    /// `equality-independent-uses`: `(&'x u8, &'y u8)` before `(<T as
-    /// A<'x>>::Out, <T as A<'y>>::Out)`; probes `/tmp/l130/C/probes/z1.rs`,
-    /// `u1.rs`); an item projection an assumption decides normalizes
-    /// here.
+    /// its probed normal) is interned first when it differs
+    /// (`equality-independent-uses`: `(&'x u8, &'y u8)` before `(<T as
+    /// A<'x>>::Out, <T as A<'y>>::Out)`); an item projection an assumption
+    /// decides normalizes here.
     pub(super) fn probe_tuple(&mut self, lower: &mut Lower<'_>, items: &[TyId]) {
         if lower.probe.is_none() || !items.iter().any(|&t| self.out.types.has_projections(t)) {
             return;
@@ -327,10 +325,9 @@ impl Cx<'_> {
         let env = self.probe_norm_env(p, depth);
         let quiet = std::mem::replace(&mut self.out.fresh_quiet, true);
         let signature = std::mem::replace(&mut self.ready.signature, true);
-        // An alias's pointer part selects as its nodes do (thirteenth
-        // audit `review128/b_m5`: `type P<T> = fn(W<<T as A>::Out>)` keeps
-        // `impl<T: Copy> A for T` unselected once its definition is
-        // elaborated).
+        // An alias's pointer part selects as its nodes do (`type P<T> =
+        // fn(W<<T as A>::Out>)` keeps `impl<T: Copy> A for T` unselected
+        // once its definition is elaborated).
         let unassumed = std::mem::replace(&mut self.out.unassumed, p.per_node);
         let n = self.normalize_keeping(t, &env);
         self.out.unassumed = unassumed;
@@ -502,12 +499,12 @@ impl Cx<'_> {
     /// Instantiates `p`'s environment ([`Inst`]) under `map`, unless the
     /// node's projection `ty` over a non-projection `Self` is one an
     /// assumed equality decides (`T::Out` with `T: A<'a, Out = u8>` or
-    /// `where T: A<'a, Out = u8>` instantiates nothing, `loop103/w1`,
-    /// `w10`; `<<T as A<'a>>::Out as A<'a>>::Out` under `where <T as
-    /// A<'a>>::Out: A<'a, Out = u8>` does, `canonical-queries/
-    /// caller-equality`), at the item's level (`depth` 0): inside a
-    /// function pointer it is instantiated (`callable-projections/
-    /// equal-results-distinct-subjects`).
+    /// `where T: A<'a, Out = u8>` instantiates nothing; `<<T as
+    /// A<'a>>::Out as A<'a>>::Out` under `where <T as A<'a>>::Out: A<'a,
+    /// Out = u8>` does, `canonical-queries/caller-equality`), at the
+    /// item's level (`depth` 0): inside a function pointer it is
+    /// instantiated
+    /// (`callable-projections/equal-results-distinct-subjects`).
     fn instantiate_env(
         &mut self,
         p: &SigProbe,
@@ -532,9 +529,8 @@ impl Cx<'_> {
                 self.quantified_env_instance(header, (def, targs), (from, to));
                 // An equality whose family arguments the body aliases is
                 // instantiated under the node's placeholders, projection
-                // then value (PA21 `gat-values/lifetime-equality`: `<T as
-                // F>::Out<'2>`, `&'2 u8` after the aliased `'1` pair;
-                // probes `/tmp/l131/C/p/d*.rs`).
+                // then value (`gat-values/lifetime-equality`: `<T as
+                // F>::Out<'2>`, `&'2 u8` after the aliased `'1` pair).
                 if self.family_aliases.contains_key(&p.def) {
                     for r in &p.inst.equalities {
                         if r.def == def
@@ -559,10 +555,9 @@ impl Cx<'_> {
     /// The quantified equalities of `env` deciding projection `def` over
     /// `targs`, under the node's placeholders `from` to `to` with their
     /// own lifetimes canonical: projection, then value, and its quantifier
-    /// instance row (PA21
-    /// `equality-captured-result`: `(&'^0 u8, &'2 u8)` for `for<'a> T:
-    /// A<'a, Out = (&'a u8, &'x u8)>` before the normalization's fresh
-    /// instance).
+    /// instance row (`equality-captured-result`: `(&'^0 u8, &'2 u8)` for
+    /// `for<'a> T: A<'a, Out = (&'a u8, &'x u8)>` before the
+    /// normalization's fresh instance).
     fn quantified_env_instance(
         &mut self,
         env: &[TraitRef],
@@ -652,17 +647,18 @@ impl Cx<'_> {
     }
 
     /// A projection node `ty` whose `Self` is a projection naming
-    /// regions, decided by a quantified item-bound equality of `env`
-    /// (not a written one of `header`): before it normalizes, that `Self`
+    /// regions, decided by a quantified item-bound equality of `env` (not
+    /// a written one of `header`): before it normalizes, that `Self`
     /// under the node's placeholders `from` to `to`, then erased, then
     /// the assumption's instance rows with its own lifetimes canonical,
     /// the trait bound's, then the equality's projection and value
-    /// ([`Cx::quantified_env_instance`]). Whether it applied (PA21
-    /// `result-captured-owner`: `<<T as Family<'x>>::Item as A<'y>>::Out`
-    /// with `type Item: for<'a> A<'a, Out = (&'a u8, &'x u8)>` interns
-    /// `<T as Family<'2>>::Item`, `<T as Family<'static>>::Item`, then
-    /// `<<T as Family<'2>>::Item as A<'^0>>::Out` and `(&'^0 u8, &'2
-    /// u8)`, and no goal under the placeholders).
+    /// ([`Cx::quantified_env_instance`]). Whether it applied
+    /// (`result-captured-owner`: `<<T as Family<'x>>::Item as
+    /// A<'y>>::Out` with `type Item: for<'a> A<'a, Out = (&'a u8, &'x
+    /// u8)>` interns `<T as Family<'2>>::Item`, `<T as
+    /// Family<'static>>::Item`, then `<<T as Family<'2>>::Item as
+    /// A<'^0>>::Out` and `(&'^0 u8, &'2 u8)`, and no goal under the
+    /// placeholders).
     fn quantified_self_instance(
         &mut self,
         env: &[TraitRef],
@@ -820,10 +816,9 @@ impl Cx<'_> {
     /// non-projection `Self`, naming regions, at the item's level) as it
     /// lowers, when the environment holds no equality or built-in bound
     /// on a projection: its query precedes the next level's lowering
-    /// (PA20 loop 124 `erased-input-lifetime`: `&'1 T`, `&'static T`,
-    /// `&'4 T` before `<T as A<'^1>>::Out`; `h1`). An open environment
-    /// probes after the chain (`canonical-queries/caller-equality`,
-    /// `g1`).
+    /// (`erased-input-lifetime`: `&'1 T`, `&'static T`, `&'4 T` before
+    /// `<T as A<'^1>>::Out`; `h1`). An open environment probes after the
+    /// chain (`canonical-queries/caller-equality`, `g1`).
     pub(super) fn probe_innermost(&mut self, lower: &mut Lower<'_>, node: NodeId, ty: TyId) {
         if lower
             .held
@@ -866,7 +861,7 @@ impl Cx<'_> {
     /// A chain level `<Self as Trait<..>>::Item` over `targs` (`Self`
     /// first) whose `Self` probed to another normal form interns its
     /// normal-first form first (`<T as A<'^1>>::Out` before `<<&'^0 T
-    /// as P<'^1>>::Value as A<'^1>>::Out`, PA20 loop 124); the level is
+    /// as P<'^1>>::Value as A<'^1>>::Out`, projection); the level is
     /// then probed as that form.
     pub(super) fn probe_normal_first(
         &mut self,
@@ -921,7 +916,7 @@ impl Cx<'_> {
         // One placeholder per distinct region of the node, in its trait
         // reference's order: `Self`'s, the trait's lifetime arguments,
         // then its other type arguments' (`<&'b T as P<'a, &'c u8>>`
-        // opens `'b`, `'a`, `'c`; PA20 loop 124 `v1`, `v2`).
+        // opens `'b`, `'a`, `'c`; `v1`, `v2`).
         let mut regions: Vec<Region> = Vec::new();
         node_regions(&self.out.types, ty, &mut regions);
         let mut from: Vec<Region> = Vec::new();
@@ -956,10 +951,9 @@ impl Cx<'_> {
         let header = p.env.as_ref().map(|e| e.0.clone()).unwrap_or_default();
         // At the item's level the environment's regions (its trait and
         // equality assumptions', not its outlives predicates) follow the
-        // node's (PA20 loop 124: `fn f<'a, 'b, T: C<'a, 'b>>(_:
-        // <u8 as A<'a>>::Out)` selects at `'3`; `e2`..`e13`, `k10`).
-        // The list is the probe's, computed once: per node it was
-        // nodes × assumptions (twelfth audit, `review125/scale_envregions`).
+        // node's (projection: `fn f<'a, 'b, T: C<'a, 'b>>(_: <u8 as
+        // A<'a>>::Out)` selects at `'3`; `e2`..`e13`, `k10`). The list is
+        // the probe's, computed once: per node it was nodes × assumptions.
         if depth == 0 && p.env.is_some() {
             let own = from.len();
             for &r in env_regions(&self.out.types, &mut p) {
@@ -995,7 +989,7 @@ impl Cx<'_> {
         // (`Self`, then the trait's type arguments) under the
         // placeholders, before normalization erases them (`&'1 T`,
         // `&'static T`, then the impl's `&'4 T` for `<&'b T as
-        // P<'a>>::Value`, PA20 loop 124 `erased-input-lifetime`).
+        // P<'a>>::Value`, `erased-input-lifetime`).
         if !from.is_empty()
             && let TyKind::Projection { targs, .. } = self.out.types.kind(ty)
             && self
@@ -1052,8 +1046,8 @@ impl Cx<'_> {
             *p.counters.last_mut().expect("a signature level") = used;
         }
         // A rigid projection over a projection `Self` opens nothing
-        // without an open environment (PA20 loop 124 `c2`, `c3`, `u3`:
-        // `<<T as A<'a>>::Out as A<'a>>::Out` after `<T as A<'a>>::Out`).
+        // without an open environment (`c2`, `c3`, `u3`: `<<T as
+        // A<'a>>::Out as A<'a>>::Out` after `<T as A<'a>>::Out`).
         if normal == ty
             && !p.inst.open
             && let TyKind::Projection { targs, .. } = self.out.types.kind(ty)
@@ -1092,10 +1086,10 @@ impl Cx<'_> {
 
     /// A selection's projection value `normal` over a non-projection
     /// `Self` is a query of its own: its regions open under the next
-    /// placeholders, then erase (PA21 `forwarding/method-nested`: `<&F
-    /// as Lending>::Ref<'a, for<'b> fn(&'b u8, &'a u8)>` normalizes to
-    /// `<F as Lending>::Ref<'a, ..>`, which interns `fn(&'b u8, &'4
-    /// u8)`; probes /tmp/l132/B/p/w1.rs, w3.rs).
+    /// placeholders, then erase (`forwarding/method-nested`: `<&F as
+    /// Lending>::Ref<'a, for<'b> fn(&'b u8, &'a u8)>` normalizes to `<F
+    /// as Lending>::Ref<'a, ..>`, which interns `fn(&'b u8, &'4 u8)`;,
+    /// w3.rs).
     fn probe_value(&mut self, p: &mut SigProbe, normal: TyId) {
         let TyKind::Projection { targs, .. } = self.out.types.kind(normal) else {
             return;
@@ -1137,10 +1131,9 @@ impl Cx<'_> {
     /// selections' fresh regions from `start`: its traits' impls are
     /// ready with their definitions deferred ([`Readiness::lazy_probe`]),
     /// and the definitions its selections take elaborate before it
-    /// normalizes again (PA20 loop 126 `l2`: `<W<(u8, T)> as A>::Out`
-    /// interns a later `impl<X> A for W<(u8, X)>`'s `fn(X)`, then
-    /// `fn(T)`; a later `impl A for W<u16>`'s `fn(u16)` keeps its
-    /// place).
+    /// normalizes again (`l2`: `<W<(u8, T)> as A>::Out` interns a later
+    /// `impl<X> A for W<(u8, X)>`'s `fn(X)`, then `fn(T)`; a later `impl
+    /// A for W<u16>`'s `fn(u16)` keeps its place).
     ///
     /// [`Readiness::lazy_probe`]: super::readiness::Readiness::lazy_probe
     fn alias_normal(&mut self, ty: TyId, env: &[TraitRef], start: u32) -> TyId {
@@ -1203,8 +1196,8 @@ fn node_regions(types: &super::ty::Types, ty: TyId, out: &mut Vec<Region>) {
         return super::semantic::regions_of(types, ty, out);
     };
     // A function pointer argument's own regions are no node regions
-    // (PA21 `forwarding/method-nested`: `for<'b> fn(&'b u8, &'a u8)`
-    // names `'a` only).
+    // (`forwarding/method-nested`: `for<'b> fn(&'b u8, &'a u8)` names
+    // `'a` only).
     let items = types.list(targs);
     if let Some(&first) = items.first() {
         free_regions_of(types, first, out);

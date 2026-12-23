@@ -1,7 +1,7 @@
 //! The semantic view's order for a dot call only literals leave open
-//! (PA20 `selection/tuple-receiver/inferred-key`): `(3, a).agrees(&(3,
-//! b))` picks its method before the literals have a type, and the goal,
-//! the callee and the receiver are listed once the body's end gives them
+//! (`selection/tuple-receiver/inferred-key`): `(3, a).agrees(&(3, b))`
+//! picks its method before the literals have a type, and the goal, the
+//! callee and the receiver are listed once the body's end gives them
 //! one, ahead of the node types.
 
 use super::TResult;

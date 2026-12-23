@@ -1,5 +1,5 @@
-//! What a crate read while it was expanded, as its dep-info lists it
-//! (PA46): Cargo builds the crate again when any of it changes.
+//! What a crate read while it was expanded, as its dep-info lists it:
+//! Cargo builds the crate again when any of it changes.
 
 use std::collections::BTreeMap;
 use std::fmt::Write;

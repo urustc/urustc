@@ -1,10 +1,11 @@
-//! Projection fields read through their normal forms (PA21 audit): a
-//! struct expression, field expression or destructuring pattern whose
+//! Projection fields read through their normal forms: a struct
+//! expression, field expression or destructuring pattern whose
 //! aggregate's fields hold projections reads each field through the form
-//! PA9 normalized there keeping regions ([`crate::types::FieldNorm`]), so
-//! `front: U::Iter` of `Front<&'x u32>` reaches PA15 as `Cursor<'x>`
-//! (rustc normalizes the instantiated field type; `Front::<&u32> {
-//! front: a.start() }` returned as `Front<&'static u32>` escapes `a`).
+//! type checking normalized there keeping regions
+//! ([`crate::types::FieldNorm`]), so `front: U::Iter` of `Front<&'x u32>`
+//! reaches the region check as `Cursor<'x>` (rustc normalizes the
+//! instantiated field type; `Front::<&u32> { front: a.start() }` returned
+//! as `Front<&'static u32>` escapes `a`).
 
 use super::Walk;
 use crate::names::node_key;

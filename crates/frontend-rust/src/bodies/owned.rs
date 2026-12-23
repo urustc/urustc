@@ -1,5 +1,5 @@
-//! Owning temporaries (PA17): the values a body evaluates and has not
-//! given away, whose destruction ends their scope or runs when an exit
+//! Owning temporaries: the values a body evaluates and has not given
+//! away, whose destruction ends their scope or runs when an exit
 //! interrupts it.
 //!
 //! A statement, a condition operand, a branch and, from edition 2024, a
@@ -38,7 +38,7 @@ pub(super) struct OwnedScope {
     /// Its first entry of [`Builder::owned`].
     pub first: usize,
     /// The storage depth at its opening: an exit ends its temporaries and
-    /// `super let` bindings after the storage stacked since (PA16).
+    /// `super let` bindings after the storage stacked since.
     pub depth: u32,
     /// The expression it is of, or [`NONE`] where it holds one.
     root: u32,
@@ -242,7 +242,7 @@ impl Builder<'_> {
     /// rescoping), with the chain's bindings. Before edition 2024 an
     /// `if`'s chain has no scope of its own ([`NONE`]): its temporaries
     /// stay pending in the enclosing one, past the `else` (rustc's
-    /// `IfThen` scope by the `if`'s edition, PA34).
+    /// `IfThen` scope by the `if`'s edition).
     pub(super) fn open_chain(&mut self, owner: NodeId) {
         let rescope =
             !matches!(self.ast.node(owner).kind, Kind::If { .. }) || self.at_least_2024(owner);
@@ -258,9 +258,9 @@ impl Builder<'_> {
     }
 
     /// A failure edge of the innermost chain: ends its bindings above
-    /// `depth`, its temporaries and `super let` bindings (PA16: rustc
-    /// rejects `if let Some(_) = { super let x = 1; v = &x; Some(1) } &&
-    /// c {} else { use(v) }`), destroying the owning ones.
+    /// `depth`, its temporaries and `super let` bindings (rustc rejects
+    /// `if let Some(_) = { super let x = 1; v = &x; Some(1) } && c {}
+    /// else { use(v) }`), destroying the owning ones.
     pub(super) fn chain_exit(&mut self, depth: u32, source: NodeId) {
         let (floor, floors) = match self.chain_floors.last() {
             Some(&(_, floor, floors)) if floor != NONE => (floor, floors),
@@ -389,7 +389,7 @@ impl Builder<'_> {
 
     /// The pending owning temporaries a break to `frame` keeps: those of
     /// the scopes outside it, and a pre-2024 labeled block's tail's, below
-    /// the first scope opened inside it ([`Frame::kept`], PA34).
+    /// the first scope opened inside it ([`Frame::kept`]).
     pub(super) fn transfer_floor(&self, frame: &Frame) -> u32 {
         match frame.kept {
             NONE => frame.owned,
@@ -486,7 +486,7 @@ impl Builder<'_> {
         }
         let extending = !self.extended_at.is_empty();
         // A scope that held owning temporaries is followed by a cleanup
-        // point (PA40), with its kept result pending.
+        // point, with its kept result pending.
         let held = self.owned.len() > mark;
         for i in (mark..self.owned.len()).rev() {
             let v = self.owned[i].value;

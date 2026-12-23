@@ -1,29 +1,27 @@
-//! Declared intrinsics in the constant machine (PA31): a source core's
+//! Declared intrinsics in the constant machine: a source core's
 //! bodiless `#[rustc_intrinsic]` functions a client's constants call,
 //! executed by kernel name over the call's selected type arguments.
 //!
-//! `offset_of::<T>(variant, field)` is the byte offset of field `field`
-//! of variant `variant` of aggregate `T` in its layout; `size_of::<T>()`
-//! and `align_of::<T>()` (PA32) a sized type's size and alignment;
-//! `ctpop`, `ctlz` and `cttz` (PA32) an integer's bit counts over its
-//! width; `type_id::<T>()` (PA32) `T`'s identity hash;
-//! `size_of_val` and `align_of_val` the referent's, an unsized one's from
-//! its pointer's metadata;
-//! `ptr_metadata::<P, M>(ptr)` a slice or `str` pointer's length word (a
-//! thin pointer's `()`) and `aggregate_raw_ptr` (PA32) the pointer of a
-//! data pointer and that word; `transmute` (PA32) its operand's bytes; the integer arithmetic intrinsics (PA32) are
+//! `offset_of::<T>(variant, field)` is the byte offset of field `field` of
+//! variant `variant` of aggregate `T` in its layout; `size_of::<T>()` and
+//! `align_of::<T>()` a sized type's size and alignment; `ctpop`, `ctlz` and
+//! `cttz` an integer's bit counts over its width; `type_id::<T>()` `T`'s
+//! identity hash; `size_of_val` and `align_of_val` the referent's, an unsized
+//! one's from its pointer's metadata; `ptr_metadata::<P, M>(ptr)` a slice or
+//! `str` pointer's length word (a thin pointer's `()`) and
+//! `aggregate_raw_ptr` the pointer of a data pointer and that word;
+//! `transmute` its operand's bytes; the integer arithmetic intrinsics are
 //! [`super::intintrinsic`]'s; `read_via_copy`, `write_via_move`, `copy`,
-//! `copy_nonoverlapping` and `write_bytes` (PA32) the course `ptr`
-//! transfers ([`super::constptr`]); `assert_zero_valid`,
-//! `assert_mem_uninitialized_valid` and `assert_inhabited` of an
-//! inhabited type nothing; `simd_splat::<V, E>(x)` `x`'s bits in each
-//! lane; `needs_drop::<T>()` (PA36) whether destroying a `T` runs code;
-//! the `f32`/`f64` rounding, `fma`, `fabs`, `copysign` and number
-//! min/max kernels (PA36) [`super::floatintrinsic::const_float`]'s;
-//! `offset::<P, D>(ptr, count)` and `arith_offset::<T>(ptr, count)`
-//! (PA35, zmij's `POW10_MINOR.as_ptr().add(i)` tables) the pointer moved
-//! by `count` elements, its relocation's addend or its address (bounds
-//! are a read's to check); the `simd_*` lane kernels (PA42)
+//! `copy_nonoverlapping` and `write_bytes` the course `ptr` transfers
+//! ([`super::constptr`]); `assert_zero_valid`,
+//! `assert_mem_uninitialized_valid` and `assert_inhabited` of an inhabited
+//! type nothing; `simd_splat::<V, E>(x)` `x`'s bits in each lane;
+//! `needs_drop::<T>()` whether destroying a `T` runs code; the `f32`/`f64`
+//! rounding, `fma`, `fabs`, `copysign` and number min/max kernels
+//! [`super::floatintrinsic::const_float`]'s; `offset::<P, D>(ptr, count)` and
+//! `arith_offset::<T>(ptr, count)` (zmij's `POW10_MINOR.as_ptr().add(i)`
+//! tables) the pointer moved by `count` elements, its relocation's addend or
+//! its address (bounds are a read's to check); the `simd_*` lane kernels
 //! [`super::constsimd`]'s. Any other intrinsic stops the evaluation as
 //! outside the profile.
 
@@ -58,12 +56,12 @@ impl Lower<'_> {
                 return self.ev_aggregate_raw_ptr(e, targs, data, meta);
             }
             // A transmute keeps its operand's bytes (the typer checked the
-            // sizes; PA32 `usize::from_ne_bytes`).
+            // sizes; `usize::from_ne_bytes`).
             ("transmute" | "transmute_unchecked", &[x]) => {
                 return e.vals.get(&x).cloned().ok_or(Stop::Unsupported);
             }
-            // The pointer transfers are the course `ptr` functions' (PA32,
-            // core's `ptr::write_bytes` in `mem::zeroed`).
+            // The pointer transfers are the course `ptr` functions'
+            // (core's `ptr::write_bytes` in `mem::zeroed`).
             ("read_via_copy", _) => return self.ev_ptr_call(e, id, PTR_READ),
             ("write_via_move", _) => return self.ev_ptr_call(e, id, PTR_WRITE),
             ("copy", _) => return self.ev_ptr_call(e, id, PTR_COPY),
@@ -104,7 +102,7 @@ impl Lower<'_> {
                 let value = if name == "size_of_val" { size } else { align };
                 return Ok(Rc::new(write(u128::from(value), 8)));
             }
-            // The lane kernels (PA42, [`super::constsimd`]).
+            // The lane kernels ([`super::constsimd`]).
             (n, _) if n.starts_with("simd_") => {
                 let targs = self.typed.types.list(targs).to_vec();
                 let result = self.b.values[e.frame.values + id as usize].ty;
@@ -123,7 +121,7 @@ impl Lower<'_> {
         if let Some(value) = self.ev_int_intrinsic(name, (&targs, result), &args)? {
             return Ok(value);
         }
-        // core's `const fn` float methods (PA36).
+        // core's `const fn` float methods.
         if let Some((bits, bytes)) = super::floatintrinsic::const_float(name, &targs, &args) {
             return Ok(Rc::new(write(bits, bytes)));
         }
@@ -133,7 +131,7 @@ impl Lower<'_> {
                 u128::from(self.field_offset(t, variant, field)?),
                 8,
             ))),
-            // An integer's bit counts over its width (PA32, `u32::BITS`).
+            // An integer's bit counts over its width (`u32::BITS`).
             ("ctpop" | "ctlz" | "cttz", &[t], &[x]) => {
                 let width = crate::types::ty::as_int(t).ok_or(Stop::Unsupported)?.bits();
                 let x = if width == 128 {
@@ -148,14 +146,15 @@ impl Lower<'_> {
                 };
                 Ok(Rc::new(write(u128::from(count), 4)))
             }
-            // A validity assertion of an inhabited type holds (PA32,
-            // `mem::zeroed`); an uninhabited one's is outside the machine.
+            // A validity assertion of an inhabited type holds
+            // (`mem::zeroed`); an uninhabited one's is outside the
+            // machine.
             (
                 "assert_zero_valid" | "assert_mem_uninitialized_valid" | "assert_inhabited",
                 &[t],
                 &[],
             ) if self.typed.layouts.get(t).flags & INHABITED != 0 => Ok(Rc::new(Vec::new())),
-            // A vector of one scalar lane value (PA32, core's `Simd::splat`
+            // A vector of one scalar lane value (core's `Simd::splat`
             // constants).
             ("simd_splat", &[v, lane], &[x]) => {
                 let (size, width) = (
@@ -185,8 +184,8 @@ impl Lower<'_> {
                 push_len(&mut out, len);
                 Ok(Rc::new(out))
             }
-            // A type's identity as `TypeId`'s two words (PA32,
-            // [`super::typename`]).
+            // A type's identity as `TypeId`'s two words
+            // ([`super::typename`]).
             ("type_id", &[t], &[]) => {
                 let Rvalue::Call { callee, .. } =
                     self.b.values[e.frame.values + id as usize].rvalue
@@ -207,13 +206,13 @@ impl Lower<'_> {
                         .collect(),
                 ))
             }
-            // Whether destroying a value runs code (PA36: `mem::needs_drop`'s
+            // Whether destroying a value runs code (`mem::needs_drop`'s
             // inline constant, hashbrown's `T::NEEDS_DROP`).
             ("needs_drop", &[t], &[]) => {
                 let needs = self.type_needs_drop(t).ok_or(Stop::Unsupported)?;
                 Ok(Rc::new(write(u128::from(needs), 1)))
             }
-            // A sized type's size and alignment (PA32, `SizedTypeProperties`).
+            // A sized type's size and alignment (`SizedTypeProperties`).
             ("size_of" | "align_of", &[t], &[]) => {
                 let layout = self.typed.layouts.get(t);
                 if !layout.is_sized() {
@@ -373,8 +372,8 @@ impl Lower<'_> {
 
     /// `aggregate_raw_ptr::<P, D, M>(data, meta)`'s pointer: a thin
     /// pointer is its data pointer; a wide one its data pointer's word
-    /// and the metadata word after it (PA32, `ptr::from_raw_parts` in
-    /// core's constants), the shape [`Self::ev_ptr_metadata`] reads.
+    /// and the metadata word after it (`ptr::from_raw_parts` in core's
+    /// constants), the shape [`Self::ev_ptr_metadata`] reads.
     fn ev_aggregate_raw_ptr(
         &self,
         e: &Eval,

@@ -1,5 +1,5 @@
-//! Dispatchable receivers (PA44): the pointer types a method called
-//! through an object may take `self` by.
+//! Dispatchable receivers: the pointer types a method called through an
+//! object may take `self` by.
 //!
 //! rustc's `receiver_is_dispatchable`: for a type `U` that `Self`
 //! unsizes to, the receiver `R` implements `DispatchFromDyn<R[Self :=

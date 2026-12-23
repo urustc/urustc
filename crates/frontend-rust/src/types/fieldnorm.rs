@@ -1,19 +1,19 @@
-//! Region-keeping normal forms of projection fields at their uses (PA21
-//! audit, lowir only).
+//! Region-keeping normal forms of projection fields at their uses
+//! (lowir only).
 //!
 //! A field declared with a projection of its aggregate's parameters
-//! (`struct Front<U: Seq> { front: U::Iter }`) reaches PA15 as that
-//! projection under the use's arguments, `<&'x u32 as Seq>::Iter`, which
-//! relates nothing: `Front::<&u32> { front: a.start() }` returned as
-//! `Front<&'static u32>`, `f.front` read as `Cursor<'static>`, a
-//! destructuring pattern and a field assignment all escaped their
-//! borrows (rustc normalizes the instantiated field type; the reference
-//! rejects each). As a call's signature ([`super::UseSig`]), once the
-//! body's types resolve each recorded use's aggregate fields are
-//! instantiated with numbered slots (`1 + i` the aggregate's lifetime
-//! `i`, then each region of its type arguments, `'static` included, in
-//! PA15's fold order) and
-//! normalized keeping regions; PA15 reads a field there through that
+//! (`struct Front<U: Seq> { front: U::Iter }`) reaches the region check
+//! as that projection under the use's arguments, `<&'x u32 as
+//! Seq>::Iter`, which relates nothing: `Front::<&u32> { front: a.start()
+//! }` returned as `Front<&'static u32>`, `f.front` read as
+//! `Cursor<'static>`, a destructuring pattern and a field assignment all
+//! escaped their borrows (rustc normalizes the instantiated field type;
+//! the reference rejects each). As a call's signature
+//! ([`super::UseSig`]), once the body's types resolve each recorded
+//! use's aggregate fields are instantiated with numbered slots (`1 + i`
+//! the aggregate's lifetime `i`, then each region of its type arguments,
+//! `'static` included, in the region check's fold order) and normalized
+//! keeping regions; the region check reads a field there through that
 //! form ([`super::Typed::field_norms`]).
 
 use super::Cx;
@@ -72,8 +72,8 @@ impl Cx<'_> {
         let regions: Vec<Region> = (0..lifetimes).map(|i| Region::var(1 + i)).collect();
         let mut next = 1 + lifetimes;
         // Every region position is a slot: the body leaves some `'static`
-        // (`Front { n: 1, ..f }` for `f: Front<&'a u32>`) where PA15 has
-        // the value's region.
+        // (`Front { n: 1, ..f }` for `f: Front<&'a u32>`) where the
+        // region check has the value's region.
         let labels = Labels {
             keep_static: false,
             unbound: false,
@@ -137,9 +137,9 @@ impl Body<'_, '_> {
         }
     }
 
-    /// Records, for PA15, that the aggregate value of type `t` at `node`
-    /// is built, read or matched through its fields, when its storage
-    /// holds projections (not for the semantic views).
+    /// Records, for the region check, that the aggregate value of type
+    /// `t` at `node` is built, read or matched through its fields, when
+    /// its storage holds projections (not for the semantic views).
     pub(super) fn region_fields(&mut self, node: NodeId, t: T, def: u32) {
         if !self.cx.semantics && self.storage_projected(def) {
             self.region_uses

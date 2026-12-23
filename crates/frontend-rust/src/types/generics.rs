@@ -1,5 +1,5 @@
-//! Type and const parameters (PA18): declarations, built-in bounds and
-//! the argument lists of generic uses.
+//! Type and const parameters: declarations, built-in bounds and the
+//! argument lists of generic uses.
 //!
 //! Every function, aggregate and alias declares its type and const
 //! parameters once, before any signature is elaborated, so a use may name
@@ -114,7 +114,7 @@ impl Cx<'_> {
     /// Declares the type and const parameters of every aggregate, every
     /// trait's, then every Drop impl's; functions and the other impls
     /// declare theirs in definition order with their signatures, and an
-    /// alias with its target (PA19's declaration order).
+    /// alias with its target (the declaration order).
     pub fn declare_params(&mut self) -> TResult<()> {
         let k = self.k;
         for def in k.own_defs() {
@@ -154,8 +154,8 @@ impl Cx<'_> {
     }
 
     /// Declares `def`'s type and const parameters after its owner's
-    /// `prefix` (PA19: a member's parameters follow its trait's or
-    /// impl's, whose indices they continue).
+    /// `prefix` (a member's parameters follow its trait's or impl's,
+    /// whose indices they continue).
     pub(super) fn declare_params_after(&mut self, def: u32, prefix: &[ParamDecl]) -> TResult<()> {
         let (file, _, item) = self.item_of(def);
         if item.generics == crate::syntax::ListId::EMPTY && prefix.is_empty() {
@@ -285,11 +285,11 @@ impl Cx<'_> {
     }
 
     /// A const parameter's type: an integer, `bool` or `char`, possibly
-    /// through an alias, or under `adt_const_params` (or its `min_`
-    /// form) a struct, enum, array or tuple (PA25). Whether it implements
-    /// the `const_param_ty` language item is checked after every trait
-    /// use ([`Cx::check_const_param_types`]): always for an aggregate,
-    /// for a scalar when the crate declares the item (a `no_core` crate).
+    /// through an alias, or under `adt_const_params` (or its `min_` form)
+    /// a struct, enum, array or tuple. Whether it implements the
+    /// `const_param_ty` language item is checked after every trait use
+    /// ([`Cx::check_const_param_types`]): always for an aggregate, for a
+    /// scalar when the crate declares the item (a `no_core` crate).
     fn const_param_type(
         &mut self,
         file: u32,
@@ -328,8 +328,7 @@ impl Cx<'_> {
         }
         self.record_nodes(file, &nodes);
         // A source core's scalar parameter needs the marker only where it
-        // declares one or requests aggregate parameters (PA31 probes
-        // `loop171/consts`).
+        // declares one or requests aggregate parameters.
         if aggregate
             || marker.is_some()
             || self.k.no_core && self.feature(file, Feature::AdtConstParams)
@@ -341,8 +340,8 @@ impl Cx<'_> {
 
     /// Checks that each recorded const parameter type implements the
     /// `const_param_ty` language item, in definition order, after every
-    /// trait use (the reference: `l149/agg/o6`–`o9`, `o16`). A `no_core`
-    /// crate without the item has no const parameter types.
+    /// trait use (the reference). A `no_core` crate without the item has
+    /// no const parameter types.
     pub(super) fn check_const_param_types(&mut self) -> TResult<()> {
         let mut checks = std::mem::take(&mut self.const_param_checks);
         checks.sort_by_key(|c| c.0);
@@ -365,7 +364,7 @@ impl Cx<'_> {
     /// Checks a `const_param_ty` impl's children: every field of its
     /// aggregate `Self` (an array's element, a tuple's elements) meets
     /// the item too, under the impl's assumptions; else the error is at
-    /// the impl (PA25 `invalid-child`), after its own requirements.
+    /// the impl (`invalid-child`), after its own requirements.
     pub(super) fn check_const_param_impl(&mut self, at: u32) -> TResult<()> {
         let imp = &self.out.traits.impls[at as usize];
         let (self_def, tref) = (imp.self_def, imp.tref);
@@ -466,8 +465,7 @@ impl Cx<'_> {
                 && self.out.traits.lang_of(d) == Some(super::traits::Lang::Unsized)
             {
                 // A source core's `T: MetaSized` or `T: PointeeSized`
-                // replaces the default `Sized` (the sized hierarchy; PA31
-                // `loop171/probes/sz*`).
+                // replaces the default `Sized` (the sized hierarchy).
                 hierarchy = true;
             }
             Ok(())
@@ -505,9 +503,8 @@ impl Cx<'_> {
             }
         }
         // So is a Copy/Clone where-clause on a composite subject, for each
-        // parameter it names (thirteenth audit `review128/b_f4`: `impl<X>
-        // A for W<X> where W<X>: Copy` is not selected for an alias's
-        // `<W<T> as A>::Out`).
+        // parameter it names (`impl<X> A for W<X> where W<X>: Copy` is not
+        // selected for an alias's `<W<T> as A>::Out`).
         if self.semantics {
             for (subject, flag, _) in self.builtin_wheres(file, item)? {
                 if flag & builtin != 0 {
@@ -605,9 +602,8 @@ impl Cx<'_> {
             Some(Builtin::Sized) => SIZED_BOUND,
             None if let Some(bits) = self.cmp_bound(file, bound)? => bits,
             // A user trait's built-in supertraits hold for its
-            // subjects (PA19).
-            // A source core's `copy` and `clone` language traits are
-            // the built-in ones (PA31 `const-trait-transport`).
+            // subjects. A source core's `copy` and `clone` language
+            // traits are the built-in ones (`const-trait-transport`).
             _ => match self.user_trait_of(file, bound) {
                 Some(t) => {
                     self.builtin_implied(t)
@@ -620,7 +616,7 @@ impl Cx<'_> {
 
     /// The built-in bits a member's where clauses put on `Self` (named
     /// by `self_def`): `fn valid<const N: usize>(v: Simd<Self, N>) where
-    /// Self: SimdElement` (PA32, portable SIMD's `Sealed`).
+    /// Self: SimdElement` (portable SIMD's `Sealed`).
     pub(super) fn self_member_bounds(
         &self,
         file: u32,
@@ -724,7 +720,7 @@ impl Cx<'_> {
     }
 
     /// [`Self::type_args`] after the arguments `prefix` of `def`'s first
-    /// parameters (a trait's `Self`, PA19).
+    /// parameters (a trait's `Self`).
     pub fn type_args_with(
         &mut self,
         lower: &mut Lower<'_>,
@@ -738,8 +734,7 @@ impl Cx<'_> {
         let path = lower.path_lifetimes.take();
         let params: Vec<ParamDecl> = self.params_of(def)[prefix.len()..].to_vec();
         let written = self.positional_args(file, written);
-        // A synthetic parameter's argument is never written (thirteenth
-        // audit `review128/r07*`).
+        // A synthetic parameter's argument is never written.
         let explicit = match omitted {
             Omitted::Infer => self.explicit_count(&params),
             Omitted::Default => params.len(),
@@ -753,8 +748,8 @@ impl Cx<'_> {
         }
         let mut args = Vec::with_capacity(params.len() + prefix.len());
         args.extend_from_slice(prefix);
-        // A container's object lifetime defaults (PA23) reach the objects
-        // its arguments write directly.
+        // A container's object lifetime defaults reach the objects its
+        // arguments write directly.
         let containers = lower.containers.take();
         for (param, &arg) in params.iter().zip(&written) {
             if let Some(c) = &containers {
@@ -794,16 +789,16 @@ impl Cx<'_> {
                 template = self.default_lifetimes(lower, template, path)?;
             }
             let arg = self.substitute_local(lower, template, &args);
-            // A default's projections are written at the path (PA20
-            // `self-defaults/impl-missing`).
+            // A default's projections are written at the path
+            // (`self-defaults/impl-missing`).
             if lower.nominal.is_some()
                 && self.out.types.has_projections(template)
                 && let Some(c) = arg.as_canon()
             {
                 self.projection_uses_at(lower, node, c);
             }
-            // A body's path writes them too (PA45: `A<Vec<u8>>` for
-            // `struct A<U: Deref, V = <U as Deref>::Target>`).
+            // A body's path writes them too (`A<Vec<u8>>` for `struct
+            // A<U: Deref, V = <U as Deref>::Target>`).
             let normal = match arg.as_canon() {
                 Some(c) => self.body_alias_projection(lower, file, node, (c, true), None),
                 None => None,
@@ -843,10 +838,10 @@ impl Cx<'_> {
     }
 
     /// The type and const arguments of `written`: associated item
-    /// constraints (`Out = X`) are the bound's (PA20) and the leading
-    /// lifetimes the lifetime arguments; a lifetime after a type or
-    /// const argument is one of them (the reference's arity error; rustc
-    /// E0747 for `S<u8, 'static>`).
+    /// constraints (`Out = X`) are the bound's and the leading lifetimes
+    /// the lifetime arguments; a lifetime after a type or const argument
+    /// is one of them (the reference's arity error; rustc E0747 for
+    /// `S<u8, 'static>`).
     pub(super) fn positional_args(&self, file: u32, written: &[NodeId]) -> Vec<NodeId> {
         let mut leading = true;
         written
@@ -910,8 +905,8 @@ impl Cx<'_> {
     }
 
     /// Whether an argument is const syntax rather than a type: a
-    /// literal, a negation or a block, or a bare name PA6 resolved in
-    /// the value namespace.
+    /// literal, a negation or a block, or a bare name name resolution
+    /// resolved in the value namespace.
     fn is_const_syntax(&self, file: u32, arg: NodeId) -> bool {
         let ast = &self.k.files[file as usize].ast;
         match ast.node(arg).kind {
@@ -929,8 +924,8 @@ impl Cx<'_> {
 
     /// A const argument of type `ty`: a literal (possibly negated), a
     /// const parameter (bare or alone in a block), or a constant item. A
-    /// legacy const call's operand is a braced one (PA29: rustc's
-    /// anonymous constant).
+    /// legacy const call's operand is a braced one (rustc's anonymous
+    /// constant).
     pub fn const_arg(&mut self, file: u32, arg: NodeId, ty: TyId) -> TResult<TyId> {
         let ast = &self.k.files[file as usize].ast;
         let braced = (self.k.legacy_operands).contains_key(&node_key(file, arg.index()));
@@ -948,7 +943,7 @@ impl Cx<'_> {
                 }
                 let Some(def) = self.reference(file, node, Ns::Value) else {
                     // A braced type-relative path names an associated
-                    // constant (PA20): an anonymous constant.
+                    // constant: an anonymous constant.
                     if (node != arg || braced) && matches!(ast.node(node).kind, Kind::Path { .. }) {
                         return self.anon_value(file, arg, ty);
                     }
@@ -963,8 +958,8 @@ impl Cx<'_> {
                     }
                     return Ok(term);
                 }
-                // A constant item, bare or braced, is evaluated (PA18), as
-                // is a braced unit variant or struct (an `adt_const_params`
+                // A constant item, bare or braced, is evaluated, as is a
+                // braced unit variant or struct (an `adt_const_params`
                 // value, core's `{ AO::Relaxed }`; rustc's E0573 rejects a
                 // bare one as a type).
                 let kind = self.k.defs[def as usize].kind;
@@ -993,7 +988,7 @@ impl Cx<'_> {
                 if self.names_const_param(file, node) {
                     return Err(self.error(file, self.first_param_use(file, node), CONST_GENERIC));
                 }
-                // Any other expression is an anonymous constant (PA18).
+                // Any other expression is an anonymous constant.
                 self.anon_value(file, arg, ty)
             }
         }
@@ -1045,9 +1040,9 @@ impl Cx<'_> {
         self.param_use(file, node, false)
     }
 
-    /// The generic parameter path `node` names: a const one, or (PA20,
-    /// rustc rejects any generic parameter in an anonymous constant) a
-    /// type or lifetime one (`{<S<T> as A>::C}`, `{<u8 as A<'a>>::C}`).
+    /// The generic parameter path `node` names: a const one, or (rustc
+    /// rejects any generic parameter in an anonymous constant) a type
+    /// or lifetime one (`{<S<T> as A>::C}`, `{<u8 as A<'a>>::C}`).
     fn named_param(&self, file: u32, node: NodeId) -> Option<u32> {
         let ast = &self.k.files[file as usize].ast;
         if !matches!(ast.node(node).kind, Kind::Name | Kind::Path { .. }) {
@@ -1138,7 +1133,7 @@ impl Cx<'_> {
         } else {
             // A trait's default may name its `Self`, declared with its
             // header: an impl of a later trait reaches the default first
-            // (PA32: core's `impl PartialEq for NonZero<T>` precedes
+            // (core's `impl PartialEq for NonZero<T>` precedes
             // `cmp.rs`).
             self.declare_trait_header(owner);
             let declared = self.declared_lifetimes(file, &item);
@@ -1241,9 +1236,8 @@ impl Cx<'_> {
                     stack.push(result);
                 }
                 // A projection's inputs use the alias's parameters (rustc
-                // walks them for E0091).
-                // An object's principal arguments and equality values too
-                // (PA23: `type X<T> = dyn A<T>`).
+                // walks them for E0091). An object's principal arguments
+                // and equality values too (`type X<T> = dyn A<T>`).
                 TyKind::Adt { targs, .. }
                 | TyKind::FnItem { targs, .. }
                 | TyKind::Projection { targs, .. }
@@ -1308,11 +1302,11 @@ pub fn param_names(k: &crate::names::Crate, out: &super::Typed) -> ty::ParamName
         let lifetimes = g.lifetimes.1 - g.lifetimes.0;
         let params = out.params_of(def);
         // A trait's `Self` is its own definition's parameter 0 and the
-        // trait's parameters count from its lifetimes (PA19).
+        // trait's parameters count from its lifetimes.
         if let Some(&t) = out.traits.of_def.get(&def) {
             let decl = &out.traits.decls[t as usize];
             for (at, p) in params.iter().enumerate() {
-                // A builtin auto trait's `Self` is the trait itself (PA23).
+                // A builtin auto trait's `Self` is the trait itself.
                 let named = if p.def == decl.self_def || p.def == def {
                     (p.def, 0)
                 } else {
@@ -1325,11 +1319,11 @@ pub fn param_names(k: &crate::names::Crate, out: &super::Typed) -> ty::ParamName
         let family = out.traits.families.get(&def);
         let base = match k.defs[def as usize].kind {
             DefKind::Function => 0,
-            // A library impl's stated lifetimes (PA26: `T` of `impl<'a, T>
+            // A library impl's stated lifetimes (`T` of `impl<'a, T>
             // IntoIterator for &'a [T]` is its parameter 1).
             DefKind::SelfType if k.defs[def as usize].file == NONE => lifetimes,
             DefKind::SelfType => declared_lifetimes(k, def),
-            // A family's own parameters follow its own lifetimes (PA21).
+            // A family's own parameters follow its own lifetimes.
             _ if family.is_some() => family.map_or(0, |f| f.regions),
             _ => lifetimes,
         };

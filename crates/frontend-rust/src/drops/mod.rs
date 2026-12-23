@@ -1,5 +1,5 @@
-//! The drop plan (PA17): the elaboration of every BodyIR `drop`
-//! statement of a body built for LowIR.
+//! The drop plan: the elaboration of every BodyIR `drop` statement of a
+//! body built for LowIR.
 //!
 //! Each owning local (and, with [`temps`], each owning temporary) is the
 //! root of move paths: the places under it, through fields and constant
@@ -30,12 +30,12 @@
 //! left out ([`Planner::events`]).
 //!
 //! Glue recipes ([`recipe`]) are keyed by the destroyed type's identity
-//! (PA18: its regions from PA15's facts, [`crate::regions::ident`]) and
-//! constructed post-order (components first), per body in root order:
-//! each recipe root's whole type (an owning local, or a call argument's
-//! temporary before its coercion, moved or not), then the root's decided
-//! destructions in path order, then the untracked destructions in
-//! statement order.
+//! (its regions from the region check's facts,
+//! [`crate::regions::ident`]) and constructed post-order (components
+//! first), per body in root order: each recipe root's whole type (an
+//! owning local, or a call argument's temporary before its coercion,
+//! moved or not), then the root's decided destructions in path order,
+//! then the untracked destructions in statement order.
 
 mod arrays;
 mod constfn;
@@ -76,7 +76,7 @@ pub enum Sel {
     /// The array elements `lo..hi`: one, or a run of them that a pattern's
     /// rest binding moves out ([`arrays`]).
     Elements(u32, u32),
-    /// A `Box`'s pointee (PA33: rustc's box move paths).
+    /// A `Box`'s pointee (rustc's box move paths).
     Deref,
 }
 
@@ -84,7 +84,7 @@ pub enum Sel {
 #[derive(Clone, Copy, Debug)]
 pub struct Path {
     pub ty: TyId,
-    /// The identity of the path's type (PA18), once needed, or [`NONE`].
+    /// The identity of the path's type, once needed, or [`NONE`].
     pub ident: RTy,
     /// The parent path, or [`NONE`] for a root.
     pub parent: u32,
@@ -123,10 +123,10 @@ pub enum Op {
         recipe: u32,
         flag: u32,
     },
-    /// A `Box` whose pointee was moved out or may have been (PA33), under
-    /// `flag` when it is not [`NONE`]: [`Plan::parts`] `first` destroys
-    /// what remains of the pointee through the box's pointer, then the
-    /// box's glue `recipe` runs without its pointee.
+    /// A `Box` whose pointee was moved out or may have been, under `flag`
+    /// when it is not [`NONE`]: [`Plan::parts`] `first` destroys what
+    /// remains of the pointee through the box's pointer, then the box's
+    /// glue `recipe` runs without its pointee.
     Box { first: u32, recipe: u32, flag: u32 },
 }
 
@@ -163,7 +163,7 @@ pub fn fields_of(typed: &Typed, ty: TyId, out: &mut Vec<(u32, TyId, u64)>) {
                 }
             }
         }
-        // A closure's environment fields (PA24).
+        // A closure's environment fields.
         TyKind::Closure { id, targs, .. } => {
             for (i, &t) in types
                 .closure_env(id, targs)
@@ -223,8 +223,8 @@ pub struct Plan {
     pub live: Vec<(u32, u32, u32)>,
     pub runs: Vec<(u32, u32)>,
     /// The bodies the first planning saw: below it, a generic body is a
-    /// template, never lowered, whose ops construct no recipe (PA18);
-    /// instance bodies follow.
+    /// template, never lowered, whose ops construct no recipe; instance
+    /// bodies follow.
     pub base_bodies: usize,
     /// The templates among the later bodies: an imported body decoded
     /// when an instance demanded it ([`crate::mono`]).
@@ -388,7 +388,7 @@ pub fn plan_crate(
     Ok(plan)
 }
 
-/// Plans the bodies after those `plan` holds (PA18's concrete instances).
+/// Plans the bodies after those `plan` holds (the concrete instances).
 pub fn plan_bodies(
     k: &Crate,
     typed: &Typed,
@@ -437,7 +437,7 @@ pub fn plan_bodies_into(
     if plan.recipes.box_def.is_none() {
         plan.recipes.box_def = Some(k.owned_box_def());
     }
-    // Checked-only bodies (PA16 discriminants) are neither planned nor
+    // Checked-only bodies (discriminants) are neither planned nor
     // lowered.
     for at in plan.bodies.len()..b.planned() {
         let template = (at < plan.base_bodies || plan.late_templates.contains_key(&at))
@@ -487,7 +487,7 @@ struct Planner<'a, 'r> {
     work: u64,
     /// The body's first entry of `plan.drops`.
     drops_start: usize,
-    /// The identities of the body's values (PA18): its facts body (or
+    /// The identities of the body's values: its facts body (or
     /// [`NONE`]) and an instance's identity arguments.
     id: &'a mut Idents<'r>,
     facts: u32,
@@ -819,7 +819,7 @@ impl Planner<'_, '_> {
         }
     }
 
-    // ----- identities (PA18) -----
+    // ----- identities -----
 
     /// The identity of root key `root`'s value: its binding's or its
     /// node's region type in the body's facts (under an instance's
@@ -857,7 +857,7 @@ impl Planner<'_, '_> {
         }
         let ty = self.root_ty(root);
         // A node's identity of another shape is not the value's (a
-        // by-value receiver's temporary is sourced at its call: PA33
+        // by-value receiver's temporary is sourced at its call:
         // `v.clone().try_into().unwrap_or(..)` keyed the vector's glue
         // by the call's `Result` identity, and the `Result`'s by it).
         let ident = match found.map(|ident| self.id.subst(ident, self.args)) {
@@ -873,7 +873,7 @@ impl Planner<'_, '_> {
     /// Identity `ident` of root `root`'s value, whose type arguments a
     /// constructor's arguments gave: the first one passed for a parameter
     /// is the parameter's (`Pair(Count(&mut a), Count(&mut b))` holds the
-    /// first count's lifetimes; PA18 `repeated-cleanup`).
+    /// first count's lifetimes; `repeated-cleanup`).
     fn constructed_ident(&mut self, root: u32, ident: RTy) -> RTy {
         use crate::types::ty::TyKind;
         let [locals, values, _, _, _] = self.ranges();
@@ -1142,8 +1142,9 @@ impl Planner<'_, '_> {
         let [_, _, _, blocks, _] = self.ranges();
         let words = self.words();
         let cells = 2 * words;
-        // The entry states are PA11's 16-byte cells (a block's two words
-        // per 64 paths), under the initialization analysis's bound.
+        // The entry states are body construction's 16-byte cells (a
+        // block's two words per 64 paths), under the initialization
+        // analysis's bound.
         if count as u64 * words as u64 > self.k.room(crate::ownership::MAX_CELLS) {
             return Err(self.limit_error(STATE_LIMIT));
         }
@@ -1383,10 +1384,9 @@ impl Planner<'_, '_> {
 
     /// The recipe of root `root`'s whole type, then, for a local a call
     /// initializes (`calls`), of the call result's own identity (the
-    /// reference: PA21 `hidden-projected-field`'s `f` and `g` are 1 and 3;
-    /// probes `/tmp/l132/E/e/e1.rs`..`e14.rs`, `p/d4.rs`..`d12.rs`). A
+    /// reference: `hidden-projected-field`'s `f` and `g` are 1 and 3). A
     /// value that only moves has one only where its lifetimes tell it from
-    /// the glue another body destroys it by (PA17 `moved-offsets`).
+    /// the glue another body destroys it by (`moved-offsets`).
     fn root_recipe(&mut self, root: u32, calls: &FxMap<u32, u32>) {
         for root in [Some(root), calls.get(&root).copied()]
             .into_iter()
@@ -1427,8 +1427,8 @@ impl Planner<'_, '_> {
             let Rvalue::Call { callee, .. } = value.rvalue else {
                 continue;
             };
-            // A constructor's result is the local itself (PA18
-            // `partly-moved-generic-wrapper`).
+            // A constructor's result is the local itself
+            // (`partly-moved-generic-wrapper`).
             let constructor = match self.b.values[values.start + callee as usize].rvalue {
                 Rvalue::Function(def) => matches!(
                     self.k.defs[def as usize].kind,
@@ -1567,7 +1567,7 @@ impl Planner<'_, '_> {
 
     fn decide_drop(&mut self, at: u32, place: Place, state: &[u64]) -> LResult<()> {
         // An instance's copy keeps its template's destructions of
-        // parameter-typed places that its arguments make trivial (PA18).
+        // parameter-typed places that its arguments make trivial.
         if !self.typed.layouts.get(self.place_ty(place)).needs_drop() {
             return Ok(());
         }
@@ -1687,9 +1687,9 @@ impl Planner<'_, '_> {
         }))
     }
 
-    /// Whether `path` is a generated body's own environment (PA43): its
-    /// exits destroy the captures it still holds, where destroying a
-    /// value of its type goes by the state of the frame.
+    /// Whether `path` is a generated body's own environment: its exits
+    /// destroy the captures it still holds, where destroying a value of
+    /// its type goes by the state of the frame.
     fn is_own_frame(&self, path: u32) -> bool {
         let Path { ty, parent, .. } = self.s.paths[path as usize];
         parent == NONE
@@ -1761,7 +1761,7 @@ impl Planner<'_, '_> {
         }))
     }
 
-    /// Whether `ty` is alloc's `Box` (PA33).
+    /// Whether `ty` is alloc's `Box`.
     fn is_box(&self, ty: TyId) -> bool {
         use crate::types::ty::TyKind;
         matches!(self.typed.types.kind(ty), TyKind::Adt { def, .. } if Some(def) == self.plan.recipes.box_def)
@@ -1846,7 +1846,7 @@ impl Planner<'_, '_> {
     /// `open_drop_for_adt_contents` opens an enum's sole variant: `match
     /// command { Command::Emit { input, cfg, .. } => .. }` moves out of
     /// `cli::main`'s `command`, which a whole drop under its flag
-    /// destroyed again under PA37's stage 1).
+    /// destroyed again under a self build's stage 1).
     fn is_open_type(&self, ty: TyId) -> bool {
         use crate::types::ty::TyKind;
         match self.typed.types.kind(ty) {
@@ -2054,14 +2054,14 @@ impl Planner<'_, '_> {
     }
 }
 
-/// Whether type `ty` and identity `ident` (of the identities' table
-/// `rt`) have the same shape: kind, aggregate or tuple arity, and so their
-/// aggregates' and tuples' type arguments in turn (PA33: a by-value
-/// receiver's temporary is sourced at its call, `Err::<String,
+/// Whether type `ty` and identity `ident` (of the identities' table `rt`)
+/// have the same shape: kind, aggregate or tuple arity, and so their
+/// aggregates' and tuples' type arguments in turn (a by-value receiver's
+/// temporary is sourced at its call, `Err::<String,
 /// Rc<String>>(rc).map_err(..)`'s `Result<String, usize>` is not its
-/// receiver's identity). An unresolved or opaque side meets any (PA21
-/// `hidden-projected-field`: an opaque result's identity names its
-/// hidden type).
+/// receiver's identity). An unresolved or opaque side meets any
+/// (`hidden-projected-field`: an opaque result's identity names its hidden
+/// type).
 fn same_head(
     types: &crate::types::ty::Types,
     ty: TyId,
@@ -2070,7 +2070,8 @@ fn same_head(
 ) -> bool {
     use crate::types::ty::TyKind;
     let mut stack = vec![(ty, ident)];
-    // Types nest at most PA4's nesting budget; beyond it the heads agree.
+    // Types nest at most the expression parser's nesting budget; beyond
+    // it the heads agree.
     let mut budget = 4096u32;
     while let Some((t, i)) = stack.pop() {
         budget = budget.saturating_sub(1);

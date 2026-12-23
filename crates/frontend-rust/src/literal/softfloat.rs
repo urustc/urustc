@@ -1,7 +1,7 @@
 //! Exact IEEE 754 binary arithmetic on encoded bits, for the float
-//! formats the host cannot compute: `f16` and `f128` constants (PA26
-//! `primitive-constants/float-wide-bounds`), whose LowIR values are their
-//! bits ([`crate::lower`]'s constant evaluation).
+//! formats the host cannot compute: `f16` and `f128` constants
+//! (`primitive-constants/float-wide-bounds`), whose LowIR values are
+//! their bits ([`crate::lower`]'s constant evaluation).
 //!
 //! A finite operand is `mant * 2^exp`. Addition and subtraction align
 //! both to the smaller exponent, multiplication multiplies the

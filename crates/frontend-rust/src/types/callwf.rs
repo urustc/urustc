@@ -1,8 +1,8 @@
 //! What a declared callable bound `F: Fn(A) -> B` needs of lifetimes at
-//! its declaration (PA24, rustc's well-formedness of the clause): its
-//! inputs, the arguments its trait is applied to, and its output, the
-//! value of `FnOnce::Output`. `F: FnOnce(&'a T)` alone needs `T: 'a`, as
-//! `F: Take<&'a T>` does.
+//! its declaration (rustc's well-formedness of the clause): its inputs,
+//! the arguments its trait is applied to, and its output, the value of
+//! `FnOnce::Output`. `F: FnOnce(&'a T)` alone needs `T: 'a`, as `F:
+//! Take<&'a T>` does.
 //!
 //! The inputs are one argument, a tuple: where one names a lifetime the
 //! bound's own binder binds, none of them is checked.

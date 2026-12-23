@@ -64,9 +64,9 @@ impl Walk<'_, '_> {
                 }
                 None => local(self.node_type(node)),
             },
-            // A const parameter is a constant operand (PA18). An
-            // associated constant's type names the body's lifetimes
-            // through its path ([`Walk::const_site`]).
+            // A const parameter is a constant operand. An associated
+            // constant's type names the body's lifetimes through its
+            // path ([`Walk::const_site`]).
             DefKind::Const | DefKind::Generic => {
                 let mut ty = self.node_type(node);
                 let key = node_key(self.file, node.index());
@@ -281,7 +281,7 @@ impl Walk<'_, '_> {
             }
         };
         // A quantified obligation's own regions are placeholders of the
-        // use (PA21, [`crate::types::quantified`]), and its proof's own
+        // use ([`crate::types::quantified`]), and its proof's own
         // variables (an impl's private lifetimes) are of their universe;
         // else they are fresh variables.
         let local = |n: &crate::types::RNode| matches!(n, crate::types::RNode::Region(r) if crate::types::quantified::is_local(*r));
@@ -609,7 +609,7 @@ impl Walk<'_, '_> {
         self.argument_for(node, term, false)
     }
 
-    /// PA9's signature of function item `def`.
+    /// Type checking's signature of function item `def`.
     fn declared_signature(&self, def: u32) -> Option<ty::TyId> {
         let typed = self.rx.typed;
         let at = (typed.def_types)
@@ -664,8 +664,8 @@ impl Walk<'_, '_> {
             })
             .collect();
         // Its predicates under the use's type arguments too (a type
-        // parameter's outlives requirement, PA18), required at the path
-        // (the reference's `type-outlives` source).
+        // parameter's outlives requirement), required at the path (the
+        // reference's `type-outlives` source).
         let targs = self.fresh_targs(node);
         self.written_targs(node, def, targs);
         let mut pairs = Vec::new();
@@ -790,8 +790,8 @@ impl Walk<'_, '_> {
 
     /// Requires the types path `node` writes, its type arguments and a
     /// qualified path's own, well formed at each (rustc's `WellFormed` of
-    /// a user type; PA20 `implied-result-missing`: `Slot::<&'a
-    /// M::Out>::Empty` needs `M::Out: 'a`).
+    /// a user type; `implied-result-missing`: `Slot::<&'a M::Out>::Empty`
+    /// needs `M::Out: 'a`).
     pub(super) fn written_path(&mut self, node: NodeId) {
         match self.ast.node(node).kind {
             Kind::Path { segments, .. } => {

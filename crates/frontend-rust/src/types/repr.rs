@@ -1,4 +1,4 @@
-//! `repr` attribute hints (PA12).
+//! `repr` attribute hints.
 //!
 //! [`parse`] reads one `#[repr(...)]` attribute as `rustc_attr_parsing`'s
 //! `ReprParser` does: a parenthesized list of hints, each checked against
@@ -21,7 +21,7 @@ pub const CONFLICT: &str = "conflicting representation hints";
 pub const INT_STRUCT: &str = "integer representation requires an enum";
 pub const PACKED_ENUM: &str = "packed representation requires a struct";
 pub const OWNER: &str = "representation hints require a struct or enum";
-/// `repr(simd)` (PA32, stdarch's vector types): the reference's checks.
+/// `repr(simd)` (stdarch's vector types): the reference's checks.
 pub const SIMD_FEATURE: &str = "SIMD representation requires repr_simd";
 pub const SIMD_STRUCT: &str = "SIMD representation requires a struct";
 pub const SIMD_FIELDS: &str = "SIMD representation requires exactly one array field";
@@ -42,8 +42,8 @@ pub enum Hint {
     Packed(u32),
     Align(u32),
     Int(IntTy),
-    /// `simd` (PA32): a vector of its one array field's lanes. It takes
-    /// any owner here; its feature and owner are checked by the caller.
+    /// `simd`: a vector of its one array field's lanes. It takes any
+    /// owner here; its feature and owner are checked by the caller.
     Simd,
 }
 

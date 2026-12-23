@@ -1,4 +1,4 @@
-//! Cached layouts of the canonical types (PA12).
+//! Cached layouts of the canonical types.
 //!
 //! One record per canonical type, computed once the declarations and
 //! discriminants are complete. Types are interned children first, except
@@ -14,15 +14,14 @@
 //! at its aligned offset and the total padded to the alignment; packed
 //! fields are aligned to at most the packing; transparent fields all sit
 //! at offset zero; a `repr(simd)` struct aligns to its array's size
-//! rounded up to a power of two (PA32). A default enum has no tag with
-//! one variant and an `i64` tag first in every variant otherwise; an
-//! integer representation puts its tag first in every variant; a C enum
-//! puts its tag before a payload union aligned to the largest payload
-//! alignment.
+//! rounded up to a power of two. A default enum has no tag with one
+//! variant and an `i64` tag first in every variant otherwise; an integer
+//! representation puts its tag first in every variant; a C enum puts its
+//! tag before a payload union aligned to the largest payload alignment.
 //!
-//! A source core or client (PA32) follows the reference's source model
-//! for a default-representation enum of two variants, one without fields
-//! (or with one zero-sized field) and one with exactly one: over its
+//! A source core or client follows the reference's source model for a
+//! default-representation enum of two variants, one without fields (or
+//! with one zero-sized field) and one with exactly one: over its
 //! payload's next niche value when the payload has one ([`super::niche`]:
 //! `bool`, thin references, function pointers, `!null` and range pattern
 //! types, through transparent structs and such enums), the field-less
@@ -37,8 +36,8 @@
 //! types by alignment, the smallest tag, and the variants beside the
 //! largest over any niche that has room for them all ([`Layouts::units`]).
 //!
-//! A generated body's value (PA43) is its frame: its captures as a tuple,
-//! the `u32` state it continues at, its drop flags, then what a suspension
+//! A generated body's value is its frame: its captures as a tuple, the
+//! `u32` state it continues at, its drop flags, then what a suspension
 //! saves ([`Frame`]). What it saves is known once its instance is planned
 //! ([`crate::frames`]): [`Layouts::frames`] states it before the types are
 //! laid out again, and until then the frame holds only the captures and
@@ -66,18 +65,18 @@ pub const INHABITED: u8 = 2;
 /// A value contains a reference by value.
 pub const REFERENCES: u8 = 4;
 /// A value holds interior-mutable storage by value: an `AtomicU32`
-/// (PA28; rustc's `!Freeze`). Its constant data is writable.
+/// (rustc's `!Freeze`). Its constant data is writable.
 pub const INTERIOR: u8 = 8;
 /// Destroying a value runs code: the type owns a value whose nominal
-/// type has a custom destructor (PA17). A zero-length array owns none.
+/// type has a custom destructor. A zero-length array owns none.
 pub const NEEDS_DROP: u8 = 16;
 /// The tag is a thin reference field: the library `Option<&T>`'s
-/// authenticated non-null pointer carrier (PA12's source-owned nullable
+/// authenticated non-null pointer carrier (the source-owned nullable
 /// policy). The field-less variant is the null pointer and the value
 /// passes as that pointer.
 pub const NULL_CARRIER: u8 = 64;
-/// The type names a type or const parameter (PA18): its layout is
-/// known only for a concrete instance.
+/// The type names a type or const parameter: its layout is known only
+/// for a concrete instance.
 pub const GENERIC: u8 = 32;
 
 const RECURSIVE: &str = "recursive type has infinite size";
@@ -145,9 +144,9 @@ impl Layout {
     }
 }
 
-/// A type's niche under the source layout model (PA32): its scalar of
-/// `width` bytes at `offset`, read as type `tag`, with `used` of its
-/// invalid values taken by enclosing enums.
+/// A type's niche under the source layout model: its scalar of `width`
+/// bytes at `offset`, read as type `tag`, with `used` of its invalid
+/// values taken by enclosing enums.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Niche {
     pub offset: u32,
@@ -180,7 +179,7 @@ impl Niche {
     }
 }
 
-/// What a generated body's frame saves beside its captures (PA43).
+/// What a generated body's frame saves beside its captures.
 #[derive(Clone, Debug, Default)]
 pub struct Frame {
     /// The bytes of its drop flags.
@@ -212,7 +211,7 @@ pub struct FrameOffsets {
 pub struct Layouts {
     pub layouts: Vec<Layout>,
     pub offsets: Vec<u64>,
-    /// The source layout model (PA32).
+    /// The source layout model.
     pub source: bool,
     /// The compact model of a whole graph ([`super::compactlayout`]).
     pub compact: bool,
@@ -223,7 +222,7 @@ pub struct Layouts {
     /// template's alike) holds the payload, and the others' values.
     pub units: FxMap<TyId, Carrier>,
     /// What each instantiated generated body's frame saves, by its erased
-    /// closure type (PA43).
+    /// closure type.
     pub frames: FxMap<TyId, Frame>,
     /// Each generated body type's frame offsets.
     pub frame_offsets: FxMap<TyId, FrameOffsets>,
@@ -308,7 +307,7 @@ impl Layouts {
             .is_none_or(|l| *l == Layout::PENDING || !l.is_sized() || l.needs_drop())
     }
 
-    /// What the frame of `ty` saves, a generated body's type (PA43).
+    /// What the frame of `ty` saves, a generated body's type.
     pub fn frame(&self, types: &Types, ty: TyId) -> Option<&Frame> {
         if self.frames.is_empty() {
             return None;
@@ -365,7 +364,7 @@ pub fn compute(types: &Types, adts: &Adts, k: &crate::names::Crate) -> TResult<L
     Ok(out)
 }
 
-/// Computes the layouts of the types interned after `out`'s (PA18's
+/// Computes the layouts of the types interned after `out`'s (the
 /// concrete instances).
 pub fn extend(
     types: &Types,
@@ -381,8 +380,7 @@ pub fn extend(
     let at = |ty: TyId| (ty as usize).checked_sub(from);
     // `(type, next child)`; the open types' children, each listed once
     // when opened (a wide aggregate's are not listed again on each return
-    // to it: PA26 audit 164, `student.tests/pa26/audit164/perf`), the top
-    // one's last, from `starts`' last.
+    // to it), the top one's last, from `starts`' last.
     let mut stack: Vec<(TyId, u32)> = Vec::new();
     let mut starts: Vec<usize> = Vec::new();
     let mut children = Vec::new();
@@ -433,12 +431,12 @@ pub fn extend(
 }
 
 /// Lays out again each earlier type whose instance record was created
-/// after its layout, which followed its template's (PA33: alloc's
-/// `RcInner<u32>`, first named behind `Rc<u32>`'s `NonNull`, was
-/// unsized until `Rc::new` stored one by value), then the types laid out
-/// from one that changed (PA46: `(u8, Node<Count>)` behind a `Box`, before
-/// anything stored a `Node<Count>`). Its fields' layouts are earlier or
-/// this pass's; linear in the new records and their changed holders.
+/// after its layout, which followed its template's (alloc's
+/// `RcInner<u32>`, first named behind `Rc<u32>`'s `NonNull`, was unsized
+/// until `Rc::new` stored one by value), then the types laid out from one
+/// that changed (`(u8, Node<Count>)` behind a `Box`, before anything
+/// stored a `Node<Count>`). Its fields' layouts are earlier or this
+/// pass's; linear in the new records and their changed holders.
 fn relayout_recorded(
     types: &Types,
     adts: &Adts,
@@ -482,8 +480,8 @@ fn storage_children(types: &Types, adts: &Adts, layouts: &Layouts, ty: TyId, out
         TyKind::Array { elem, .. }
         | TyKind::ArrayN { elem, .. }
         | TyKind::Pattern { base: elem, .. } => out.push(elem),
-        // A closure's environment is laid out as a tuple of its fields
-        // (PA24), a generic one's too (its open fields' offsets).
+        // A closure's environment is laid out as a tuple of its fields,
+        // a generic one's too (its open fields' offsets).
         TyKind::Closure { id, targs, .. } => {
             if let Some(fields) = types.closure_env(id, targs) {
                 out.extend_from_slice(fields);
@@ -501,7 +499,7 @@ fn storage_children(types: &Types, adts: &Adts, layouts: &Layouts, ty: TyId, out
                         out.push(f.ty);
                         // A slice tail aligns as its element, which an
                         // instance's region-erased field may intern after
-                        // the aggregate (PA18 struct unsizing).
+                        // the aggregate (struct unsizing).
                         if let TyKind::Slice(elem) = types.kind(f.ty) {
                             out.push(elem);
                         }
@@ -632,11 +630,11 @@ fn layout_of(
             aggregate(types, adts, k, out, (ty, a))?
         }
         // A rigid projection is laid out only after its instance
-        // normalizes it; generic until then, as a parameter is.
-        // So is an opaque type until revealed (PA21).
-        // One its declarations make `Copy` needs no drop (rustc's
-        // `needs_drop` under the parameter environment: PA25
-        // `inline-query-context/siblings`' `type Out: Copy`).
+        // normalizes it; generic until then, as a parameter is. So is
+        // an opaque type until revealed. One its declarations make
+        // `Copy` needs no drop (rustc's `needs_drop` under the
+        // parameter environment: `inline-query-context/siblings`' `type
+        // Out: Copy`).
         TyKind::Param { .. } | TyKind::Projection { .. } | TyKind::Opaque { .. } => {
             let layout = generic(types, ty);
             match adts.implements(types, ty, super::adt::COPY) {
@@ -647,7 +645,7 @@ fn layout_of(
                 false => layout,
             }
         }
-        // A symbolic length owns its elements' destructors (PA18).
+        // A symbolic length owns its elements' destructors.
         TyKind::ArrayN { elem, .. } => {
             let e = out.layouts[elem as usize];
             Layout {
@@ -727,14 +725,14 @@ fn generic_unit(
 }
 
 /// The layout of a type that names a parameter: possibly owning a
-/// destructor, sized as declared.
-/// Rejects a generic transparent aggregate with more than one field
-/// that may be nontrivial: a field naming a parameter or a projection
-/// (rustc: its layout is unknown, so not a 1-ZST) unless it is a 1-ZST
-/// whatever its arguments ([`generic_unit`]: core's `Unique<T>` holds a
-/// `PhantomData<T>`), or a laid out one of nonzero size or alignment
-/// (rustc E0690 on the definition, PA20 `transparent-two-projected`). A
-/// field not laid out yet is not counted.
+/// destructor, sized as declared. Rejects a generic transparent
+/// aggregate with more than one field that may be nontrivial: a field
+/// naming a parameter or a projection (rustc: its layout is unknown, so
+/// not a 1-ZST) unless it is a 1-ZST whatever its arguments
+/// ([`generic_unit`]: core's `Unique<T>` holds a `PhantomData<T>`), or
+/// a laid out one of nonzero size or alignment (rustc E0690 on the
+/// definition, `transparent-two-projected`). A field not laid out yet
+/// is not counted.
 fn transparent_definition(
     types: &Types,
     adts: &Adts,
@@ -771,7 +769,7 @@ fn transparent_definition(
 
 /// The layout of a generic aggregate type: [`generic`], owning a
 /// destructor only when an instance may (rustc's `needs_drop` of a
-/// generic type; PA22 `borrowed-generic-repeat`: `S<[u8; N]>` without a
+/// generic type; `borrowed-generic-repeat`: `S<[u8; N]>` without a
 /// `Drop` impl holds only `u8`s, so its borrow is promoted).
 fn generic_adt(types: &Types, adts: &Adts, out: &Layouts, ty: TyId) -> Layout {
     let base = generic(types, ty);
@@ -785,13 +783,13 @@ fn generic_adt(types: &Types, adts: &Adts, out: &Layouts, ty: TyId) -> Layout {
 }
 
 /// Whether some instance of generic aggregate type `ty` needs drop: its
-/// definition has a destructor, or a field may, each parameter the
-/// field names standing for `ty`'s argument there (a union's fields
-/// never: rustc's `drop_tys_helper`). A nested generic aggregate is
-/// opened the same way, its parameters standing for its arguments (PA32:
-/// core's `Option<DynMetadata<U>>` in `any.rs`' `try_as_dyn` holds a
-/// pointer and a `PhantomData<U>`, so its `const fn` destroys nothing),
-/// to [`MAY_DROP_DEPTH`] aggregates deep; a projection or opaque field
+/// definition has a destructor, or a field may, each parameter the field
+/// names standing for `ty`'s argument there (a union's fields never:
+/// rustc's `drop_tys_helper`). A nested generic aggregate is opened the
+/// same way, its parameters standing for its arguments (core's
+/// `Option<DynMetadata<U>>` in `any.rs`' `try_as_dyn` holds a pointer
+/// and a `PhantomData<U>`, so its `const fn` destroys nothing), to
+/// [`MAY_DROP_DEPTH`] aggregates deep; a projection or opaque field
 /// counts as needing drop.
 fn generic_may_drop(types: &Types, adts: &Adts, out: &Layouts, ty: TyId) -> bool {
     let TyKind::Adt { def, targs, .. } = types.kind(ty) else {
@@ -922,9 +920,9 @@ fn prim_size(ty: TyId) -> u64 {
 }
 
 /// A pointer: a thin 8-byte address, or for an unsized pointee the
-/// course's 16-byte, eight-aligned address/length pair (PA16 wide
-/// references: the length counts elements or UTF-8 bytes; PA18: a
-/// struct whose tail parameter is a slice, the slice's length).
+/// course's 16-byte, eight-aligned address/length pair (wide
+/// references: the length counts elements or UTF-8 bytes: a struct
+/// whose tail parameter is a slice, the slice's length).
 fn pointer(types: &Types, pointee: TyId, references: u8) -> Layout {
     let thin = types.is_thin(pointee);
     Layout {
@@ -1098,14 +1096,13 @@ impl Group {
     }
 }
 
-/// A `repr(simd)` struct's vector alignment (PA32, rustc's `simd_type`
-/// with the natural `vector_align`): its array's size rounded up to a
-/// power of two, which pads the size too (`[u32; 3]` is 16 bytes); a
-/// packed one of a lane count that is not a power of two keeps its size,
-/// aligned to its largest power-of-two factor (`[u32; 3]`: 12 bytes, 4).
-/// 1 for any other struct. An instance's lane count is not checked: every
-/// canonical type is laid out, and the reference checks only a demanded
-/// layout.
+/// A `repr(simd)` struct's vector alignment (rustc's `simd_type` with the
+/// natural `vector_align`): its array's size rounded up to a power of
+/// two, which pads the size too (`[u32; 3]` is 16 bytes); a packed one of
+/// a lane count that is not a power of two keeps its size, aligned to its
+/// largest power-of-two factor (`[u32; 3]`: 12 bytes, 4). 1 for any other
+/// struct. An instance's lane count is not checked: every canonical type
+/// is laid out, and the reference checks only a demanded layout.
 fn vector_align(types: &Types, adts: &Adts, out: &Layouts, adt: u32) -> u32 {
     let a = adts.adts[adt as usize];
     let [field] = adts.variant_fields(a.first) else {
@@ -1142,7 +1139,7 @@ fn aggregate(
         let mut nontrivial = 0;
         for v in variants.clone() {
             for f in adts.variant_fields(v) {
-                // An unsized field is never a 1-ZST (PA22).
+                // An unsized field is never a 1-ZST.
                 let l = out.layouts[f.ty as usize];
                 if l.size != 0 || l.align > 1 || l.flags & UNSIZED != 0 {
                     nontrivial += 1;
@@ -1163,7 +1160,7 @@ fn aggregate(
         return Err(adt_error(adts, k, adt, PACKED_ALIGNED));
     }
     let explicit = if a.drop != NONE { NEEDS_DROP } else { 0 };
-    // A union's fields all start at offset zero (PA27).
+    // A union's fields all start at offset zero.
     let at_zero = (repr.transparent || a.is_union) as u8;
     if !a.is_enum {
         let group = match out.compact && placed(types, adts, ty) {
@@ -1185,7 +1182,7 @@ fn aggregate(
             false => {
                 let mut group = Group::new(0, repr.packed);
                 for f in adts.variant_fields(a.first) {
-                    // A slice tail aligns as its element (PA18 struct
+                    // A slice tail aligns as its element (struct
                     // unsizing), a storage child of the aggregate and so
                     // laid out first.
                     if let TyKind::Slice(elem) = types.kind(f.ty) {
@@ -1204,9 +1201,8 @@ fn aggregate(
         if a.is_union {
             layout.flags = (layout.flags & !NEEDS_DROP) | INHABITED | explicit;
         }
-        // `ManuallyDrop<T>` never destroys its value (PA26); `AtomicU32`
-        // (PA28) and a source core's `UnsafeCell<T>` (PA32) are
-        // interior-mutable.
+        // `ManuallyDrop<T>` never destroys its value; `AtomicU32` and a
+        // source core's `UnsafeCell<T>` are interior-mutable.
         if let TyKind::Adt { def, .. } = types.kind(a.ty) {
             if def == adts.manually_drop {
                 layout.flags &= !NEEDS_DROP;
@@ -1293,9 +1289,9 @@ fn aggregate(
 }
 
 /// The nullable pointer carrier of a library `Option` whose payload is a
-/// thin reference or a function pointer (PA30, as the reference lays
-/// out `Option<extern "C" fn()>`): one pointer, the payload at offset 0
-/// and null for `None` (pa26 `generic-storage`). A wide reference
+/// thin reference or a function pointer (as the reference lays out
+/// `Option<extern "C" fn()>`): one pointer, the payload at offset 0 and
+/// null for `None` (pa26 `generic-storage`). A wide reference
 /// (`Option<&str>`, pa26 `environment`) keeps the default tagged layout;
 /// no general niche selection is implied.
 fn null_carrier(
@@ -1557,9 +1553,9 @@ fn compact_enum(
 
 /// A source crate's default-representation enum of two variants, one
 /// without fields (or with one zero-sized field) and one with exactly
-/// one (PA32): over the payload's next niche value, else with a `u8` tag
-/// first when the field-less variant has no field; `None` for the
-/// course's layout.
+/// one: over the payload's next niche value, else with a `u8` tag first
+/// when the field-less variant has no field; `None` for the course's
+/// layout.
 fn source_pair(
     adts: &Adts,
     out: &mut Layouts,
@@ -1689,10 +1685,10 @@ const PACKED_CONSTANT: &str = "constant reference to packed storage is unaligned
 const PACKED_REFERENCE: &str = "reference to an unaligned packed field";
 
 /// A reference formed at node `node` of `file` that may address packed
-/// storage (PA16): a borrow or autoref of field or element place `place`,
-/// or (PA27) a by-reference pattern binding of a place selected from
-/// scrutinee place `place` ([`NONE`] past a dereference or without one)
-/// through fields packed at most `pattern` (`0`: none).
+/// storage: a borrow or autoref of field or element place `place`, or a
+/// by-reference pattern binding of a place selected from scrutinee place
+/// `place` ([`NONE`] past a dereference or without one) through fields
+/// packed at most `pattern` (`0`: none).
 #[derive(Clone, Copy, Debug)]
 pub struct PlaceBorrow {
     pub file: u32,
@@ -1788,20 +1784,19 @@ impl super::Cx<'_> {
 }
 
 /// Whether the value of expression `root` (a file and node) may hold
-/// interior-mutable storage (PA28, rustc's value-based `HasMutInterior`):
-/// its type's interior mutability, narrowed through groups, tuples,
-/// arrays, repeats, struct literals and constructor calls to their
-/// operands, and through a free constant's name to its initializer
-/// (rustc's `mir_const_qualif`: `&C` for `const C: Option<AtomicU32> =
-/// None` holds none), and through a block of plain bindings to its tail
-/// (`{ let x = None; x }`, [`plain_bindings`]). A unit variant or unit constructor, or a
+/// interior-mutable storage (rustc's value-based `HasMutInterior`): its
+/// type's interior mutability, narrowed through groups, tuples, arrays,
+/// repeats, struct literals and constructor calls to their operands, and
+/// through a free constant's name to its initializer (rustc's
+/// `mir_const_qualif`: `&C` for `const C: Option<AtomicU32> = None` holds
+/// none), and through a block of plain bindings to its tail (`{ let x = None;
+/// x }`, [`plain_bindings`]). A unit variant or unit constructor, or a
 /// zero-length array, holds none; an `AtomicU32` holds some however it is
 /// built. `ty_of` and `def_of` read the typing's node types and value
-/// references by file and node. `memo` keeps each constant's answer
-/// across calls: a walk that leaves a constant's initializer without
-/// finding storage records `false`, one that finds it `true` for each
-/// constant it is inside (a chain of `n` constants named `u` times walks
-/// `n + u` nodes, PA28 audit `audit170/perf/genchain.py`).
+/// references by file and node. `memo` keeps each constant's answer across
+/// calls: a walk that leaves a constant's initializer without finding storage
+/// records `false`, one that finds it `true` for each constant it is inside
+/// (a chain of `n` constants named `u` times walks `n + u` nodes).
 pub fn value_interior(
     k: &crate::names::Crate,
     (layouts, types): (&Layouts, &Types),

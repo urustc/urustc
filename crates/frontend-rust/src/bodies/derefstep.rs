@@ -1,5 +1,5 @@
-//! A dot call's overloaded receiver steps (PA32,
-//! [`crate::types::Fact::DerefStep`]): before its own dereferences and
+//! A dot call's overloaded receiver steps
+//! ([`crate::types::Fact::DerefStep`]): before its own dereferences and
 //! autoref, the receiver's place is borrowed for each step's `deref`
 //! (`deref_mut`) call, whose reference is held in a temporary and
 //! dereferenced as the next place (rustc's `Adjust::Deref(Some(
@@ -101,7 +101,7 @@ impl Builder<'_> {
         };
         let formal = self.typed.types.list(params)[0];
         let TyKind::FnItem { def, .. } = self.typed.types.kind(callee) else {
-            unreachable!("PA9 selected a `deref` item");
+            unreachable!("type checking selected a `deref` item");
         };
         let f = self.value(callee, Rvalue::Function(def), node);
         let borrow = self.value(formal, Rvalue::Borrow(place), node);

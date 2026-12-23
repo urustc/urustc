@@ -1,5 +1,5 @@
-//! Range expressions (PA26): `start..end` is a `core::ops::Range`
-//! record, walked as the struct literal `Range { start, end }` is.
+//! Range expressions: `start..end` is a `core::ops::Range` record,
+//! walked as the struct literal `Range { start, end }` is.
 
 use super::{NEVER, Place, Val, Walk, constant};
 use crate::syntax::NodeId;
@@ -20,10 +20,10 @@ impl Walk<'_, '_> {
         })
     }
 
-    /// The builtin range index `node` of `value` by `index` (PA26): the
-    /// base's autoref, then the index, then the subslice behind that
-    /// borrow. In an extending borrow's place chain (`chain`) the autoref
-    /// extends the base's temporary, as an overloaded index's does.
+    /// The builtin range index `node` of `value` by `index`: the base's
+    /// autoref, then the index, then the subslice behind that borrow. In
+    /// an extending borrow's place chain (`chain`) the autoref extends
+    /// the base's temporary, as an overloaded index's does.
     pub(super) fn range_index(
         &mut self,
         node: NodeId,
@@ -57,7 +57,7 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// A source client's `start..=end` (PA31): the call
+    /// A source client's `start..=end`: the call
     /// `RangeInclusive::new(start, end)` its range node's facts select,
     /// its values coerced to the formals as a call's arguments are.
     pub(super) fn range_call(&mut self, node: NodeId, [start, end]: [NodeId; 2]) -> Val {
@@ -74,7 +74,7 @@ impl Walk<'_, '_> {
     /// A range other than a source client's `start..=end`: its record's
     /// fields (`start`, then `end`, those it has), each coerced to the
     /// fresh parameter's type (extending when the range is), as `Range {
-    /// start, end }` (PA26; a source core's language structs, PA32).
+    /// start, end }` (a source core's language structs).
     pub(super) fn range_expr(
         &mut self,
         node: NodeId,

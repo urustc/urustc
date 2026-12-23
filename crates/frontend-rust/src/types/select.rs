@@ -1,13 +1,13 @@
-//! Selected patterns (PA13): the sparse typed form of every pattern that
-//! needs more than the direct binding path.
+//! Selected patterns: the sparse typed form of every pattern that needs
+//! more than the direct binding path.
 //!
-//! PA9 selects each such pattern once, against its canonical input type,
-//! into flat crate-wide arenas: pattern records, field and alternative
-//! edges and scalar ranges. A root names the pattern of one syntax
-//! pattern (an arm, a `let`, a parameter or a condition). Simple value
-//! bindings and wildcards outside a match have no root. Body construction,
-//! coverage and the `--emit-patterns` view read the same records; none of
-//! them selects again.
+//! Type checking selects each such pattern once, against its canonical
+//! input type, into flat crate-wide arenas: pattern records, field and
+//! alternative edges and scalar ranges. A root names the pattern of one
+//! syntax pattern (an arm, a `let`, a parameter or a condition). Simple
+//! value bindings and wildcards outside a match have no root. Body
+//! construction, coverage and the `--emit-patterns` view read the same
+//! records; none of them selects again.
 //!
 //! Children are contiguous: a record's fields (or alternatives) are
 //! allocated together before any child is selected, so a product's field

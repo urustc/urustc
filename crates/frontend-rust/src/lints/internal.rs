@@ -1,8 +1,8 @@
-//! Attribute permissions (PA41): a builtin attribute rustc 1.98
-//! declares unstable (`rustc_attr_parsing`'s `AttributeStability`)
-//! needs its feature, requested by the crate that spells it or allowed
-//! by the macro whose expansion does (rustc's `Span::allows_unstable`;
-//! a builtin macro's output is allowed, as rustc marks
+//! Attribute permissions: a builtin attribute rustc 1.98 declares
+//! unstable (`rustc_attr_parsing`'s `AttributeStability`) needs its
+//! feature, requested by the crate that spells it or allowed by the
+//! macro whose expansion does (rustc's `Span::allows_unstable`; a
+//! builtin macro's output is allowed, as rustc marks
 //! `#[global_allocator]`'s shims). The internal (`rustc_attrs`) and
 //! library stability (`staged_api`) attributes are among them.
 //!

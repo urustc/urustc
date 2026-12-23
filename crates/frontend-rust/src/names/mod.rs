@@ -1,10 +1,10 @@
-//! Modules and names (PA6): module loading, interning, declaration
+//! Modules and names: module loading, interning, declaration
 //! collection, import resolution and lexical name resolution.
 //!
 //! The phases run in order over one [`Crate`]:
 //!
 //! 1. [`load`]: the driver's [`SourceProvider`] supplies source files;
-//!    each is parsed once (PA5) and configured, and the module tree is
+//!    each is parsed once and configured, and the module tree is
 //!    discovered in configured source order.
 //! 2. [`collect`]: one depth-first traversal creates every scope and the
 //!    item, generic and module definitions with their bindings.
@@ -173,8 +173,8 @@ pub enum DefKind {
     Enum,
     Variant,
     Trait,
-    /// `trait NAME = BOUNDS;` (PA21, unstable): a trait without members
-    /// whose uses name its bounds.
+    /// `trait NAME = BOUNDS;` (unstable): a trait without members whose
+    /// uses name its bounds.
     TraitAlias,
     BuiltinTrait,
     Alias,
@@ -190,11 +190,11 @@ pub enum DefKind {
     ForeignType,
     Label,
     Lifetime,
-    /// The stable identity of an `async` block or closure's body (PA43),
-    /// named `_` in the value namespace.
+    /// The stable identity of an `async` block or closure's body, named
+    /// `_` in the value namespace.
     AsyncBlock,
     /// The stable identity of a `gen` block's or `#[coroutine]`
-    /// closure's body (PA43).
+    /// closure's body.
     GeneratorBlock,
 }
 
@@ -365,28 +365,28 @@ pub struct Module {
     pub body: load::Body,
     pub def: u32,
     pub no_implicit_prelude: bool,
-    /// The crate the module belongs to (PA33): 0 for the root crate, `1 +
-    /// i` for whole-graph guest `i` ([`Crate::guests`]).
+    /// The crate the module belongs to: 0 for the root crate, `1 + i` for
+    /// whole-graph guest `i` ([`Crate::guests`]).
     pub krate: u32,
 }
 
-/// A whole-graph guest crate (PA33): a crate root after the root crate's
-/// module tree, with the preludes the root crate keeps in [`Crate`]'s own
+/// A whole-graph guest crate: a crate root after the root crate's module
+/// tree, with the preludes the root crate keeps in [`Crate`]'s own
 /// fields.
 #[derive(Clone, Copy, Debug)]
 pub struct GuestRoot {
     pub name: NameId,
-    /// Its key in the graph, its name unless two crates share that (PA46).
+    /// Its key in the graph, its name unless two crates share that.
     pub key: NameId,
     /// Whether it names the crates of its own list
-    /// ([`Crate::graph_externs`]) and the sysroot's alone (PA46).
+    /// ([`Crate::graph_externs`]) and the sysroot's alone.
     pub lists_externs: bool,
     /// Its root module and that module's definition.
     pub module: u32,
     pub def: u32,
     /// Its root file: the files from here to the next guest's are its own.
     pub first_file: u32,
-    /// Its edition (PA34).
+    /// Its edition.
     pub edition: crate::edition::Edition,
     pub extern_prelude: u32,
     pub prelude_import: u32,
@@ -422,7 +422,7 @@ pub struct NameError {
     pub offset: u32,
     pub message: Cow<'static, str>,
     /// Reported at its raw unit offset without expansion notes, as the
-    /// reference's late gate errors are (PA41).
+    /// reference's late gate errors are.
     pub unit: bool,
 }
 
@@ -436,7 +436,7 @@ impl NameError {
         }
     }
 
-    /// This error at its raw unit offset (PA41).
+    /// This error at its raw unit offset.
     pub fn at_unit(self) -> NameError {
         NameError { unit: true, ..self }
     }
@@ -479,18 +479,18 @@ pub struct Crate {
     /// `(file, node)` of an anonymous constant other than a literal (an
     /// array length, a repeat count, a const block or a const generic
     /// argument) to the scope it appears in, whose traits its
-    /// type-relative paths and method calls see (PA35: itoa's `[u8;
+    /// type-relative paths and method calls see (itoa's `[u8;
     /// Self::MAX_STR_LEN]` in a guest's trait impl), and whether it is a
     /// repeat count, which may name a generic impl's `Self`.
     pub anon_scopes: FxMap<u64, (u32, bool)>,
-    /// The inline assembly blocks resolution walked (PA32): `(file,
-    /// node)`, checked before typing ([`crate::types::asm`]).
+    /// The inline assembly blocks resolution walked: `(file, node)`,
+    /// checked before typing ([`crate::types::asm`]).
     pub asms: Vec<(u32, u32)>,
     /// `(scope, definition, access)` of each type-namespace item an
     /// underscore import (`use m::Tr as _`) names: its traits are in scope
-    /// for method lookup (PA19). The first
+    /// for method lookup. The first
     /// [`crate::metadata::import::Imported::unnamed`] are imported crates'
-    /// public ones (PA29).
+    /// public ones.
     pub underscore_imports: Vec<(u32, u32, u32)>,
     /// The root crate's name, once expanded.
     pub root_name: String,
@@ -498,41 +498,39 @@ pub struct Crate {
     /// The extern prelude scope, once something is put in it.
     pub extern_prelude: u32,
     /// The crate root's `#[prelude_import]` glob of a `no_core` crate
-    /// (PA32's `use prelude::rust_2024::*;`), or [`NONE`]. It binds
+    /// (core's `use prelude::rust_2024::*;`), or [`NONE`]. It binds
     /// nothing in the root: once resolved, the module it names is
     /// `source_prelude`, the standard prelude every module falls back to
     /// after the extern prelude (rustc's `Resolver::prelude`).
     pub prelude_import: u32,
     pub source_prelude: u32,
     /// A `no_core` crate's `#[lang = "..."]` structs, enums and variants
-    /// (by their type definitions), in collection order (PA32): the
+    /// (by their type definitions), in collection order: the
     /// language-item path heads `format_args!` spells
     /// ([`Crate::lang_struct`]), the `?` operator's `Continue` and
-    /// `Break`, and `CoroutineState` (PA43).
+    /// `Break`, and `CoroutineState`.
     pub lang_structs: Vec<(String, u32)>,
     /// [`Crate::owned_box_def`].
     owned_box: u32,
     pub no_std: bool,
     /// `#![no_core]`: no library, extern crates, preludes or builtin
-    /// macros (PA25).
+    /// macros.
     pub no_core: bool,
-    /// The root crate's edition (PA34); a guest's is its
+    /// The root crate's edition; a guest's is its
     /// [`GuestRoot::edition`].
     pub edition: crate::edition::Edition,
-    /// A source core or client (PA32): its types follow the reference's
-    /// source layout model ([`crate::types::layout`]'s niches and byte
-    /// tags).
+    /// A source core or client: its types follow the reference's source
+    /// layout model ([`crate::types::layout`]'s niches and byte tags).
     pub source_layout: bool,
     /// Whether the crate is a library of the hosted toolchain
-    /// ([`crate::metadata::LIBRARY_PROFILE`], PA46).
+    /// ([`crate::metadata::LIBRARY_PROFILE`]).
     pub source_library: bool,
     /// Whether the crate is compiled for the hosted toolchain: with its
     /// whole graph, as one of the toolchain's libraries, or as a client
-    /// of them (PA46). Its layouts and calls are the toolchain's own.
+    /// of them. Its layouts and calls are the toolchain's own.
     pub hosted: bool,
     /// Each legacy const call's callee path (`node_key`) to the operands
-    /// that are its const arguments, in parameter order (PA29,
-    /// [`legacy`]).
+    /// that are its const arguments, in parameter order ([`legacy`]).
     pub legacy_args: FxMap<u64, Vec<u32>>,
     /// Those operands (`node_key`), each a braced const argument.
     pub legacy_operands: FxMap<u64, ()>,
@@ -545,25 +543,26 @@ pub struct Crate {
     /// The path segment nodes of every import.
     pub import_segs: Vec<u32>,
     /// Single-segment `use` leaves that name a `macro_rules!` macro in
-    /// textual scope (PA8): import ID to the macro's definition.
+    /// textual scope: import ID to the macro's definition.
     pub macro_imports: FxMap<u32, u32>,
-    /// The builtin macro prelude of an expanded crate (PA8): the bang
-    /// builtins are definitions `1..=builtin_macros` (none outside PA8).
+    /// The builtin macro prelude of an expanded crate: the bang builtins
+    /// are definitions `1..=builtin_macros` (none outside expansion).
     pub builtin_macros: u32,
     /// The `test` attribute macro's definition, created when an import
-    /// first names it so it never shifts a source definition (PA10).
+    /// first names it so it never shifts a source definition.
     pub test_macro: u32,
     /// `(unit, field node)` to the module a `pub(in path)`, `pub(crate)`,
     /// `pub(self)` or `pub(super)` struct or union field is restricted to
-    /// (PA12 reads it as the field's access).
+    /// (reads it as the field's access).
     pub field_access: FxMap<u64, u32>,
     /// A function or static declared in an `extern` block to the block's
-    /// node (in the item's unit): PA9 takes its ABI and default safety
-    /// there.
+    /// node (in the item's unit): type checking takes its ABI and
+    /// default safety there.
     pub foreign: FxMap<u32, u32>,
     /// `(unit, node, defs)` of each external block, in collection order
-    /// (PA30's `unsafe` requirement), where `defs` counts the definitions
-    /// collected before it (PA34: the attribute contracts' item order).
+    /// (foreign item checking's `unsafe` requirement), where `defs`
+    /// counts the definitions collected before it (the attribute
+    /// contracts' item order).
     pub extern_blocks: Vec<(u32, u32, u32)>,
     /// `(unit, path node)` of a type-relative value path with more than
     /// one segment after its resolved base to that count (`T::Out::f`,
@@ -571,32 +570,32 @@ pub struct Crate {
     pub associated_rest: FxMap<u64, u32>,
     /// The names of the crate's method calls and type-relative member
     /// paths: a source client declares the provider's primitive inherent
-    /// members of those names alone (PA31).
+    /// members of those names alone.
     pub member_names: FxMap<u32, ()>,
-    /// The crates a client imports (PA29): their published declarations
-    /// are definitions without syntax ([`crate::metadata::import`]).
+    /// The crates a client imports: their published declarations are
+    /// definitions without syntax ([`crate::metadata::import`]).
     pub imported: crate::metadata::import::Imported,
-    /// The whole-graph guest crates (PA33), in dependency order, and the
-    /// root crate's name they may name it by.
+    /// The whole-graph guest crates, in dependency order, and the root
+    /// crate's name they may name it by.
     pub guests: Vec<GuestRoot>,
     pub graph_root_name: Option<NameId>,
-    /// The guests' own extern lists (PA46): the crate that each name is
-    /// in the crate of a number.
+    /// The guests' own extern lists: the crate that each name is in the
+    /// crate of a number.
     pub graph_externs: FxMap<(u32, NameId), u32>,
     /// The root module of the whole-graph crate whose macro transcribed
-    /// a `use` leaf's leading `$crate`, by import ID (PA33).
+    /// a `use` leaf's leading `$crate`, by import ID.
     pub graph_dollar: FxMap<u32, u32>,
     /// The [`DefKind::AsyncBlock`] or [`DefKind::GeneratorBlock`] of each
-    /// generated body, by the node key of its block or closure (PA43); an
+    /// generated body, by the node key of its block or closure; an
     /// `async` closure's is its own body's.
     pub generated: FxMap<u64, u32>,
     /// The root module of each procedural macro crate the command line
-    /// names (PA38).
+    /// names.
     pub procedural_crates: Vec<u32>,
     /// Those crates as extern crates: the root by the crate that has it,
     /// or [`NONE`] for every crate of the session, and its name there.
     pub procedural_externs: FxMap<(u32, NameId), u32>,
-    /// The items a procedural macro named with def-site spans (PA38), by
+    /// The items a procedural macro named with def-site spans, by
     /// binding key and the expansion's context: rustc's def-site hygiene
     /// shows them only to paths the same expansion spelled at its
     /// definition site.
@@ -604,26 +603,26 @@ pub struct Crate {
     /// The keys of [`Crate::def_site_items`] by binding scope, in binding
     /// order, so a scope's def-site names are read without a scan.
     pub def_site_scopes: FxMap<u32, Vec<(u64, u32)>>,
-    /// Modules a procedural macro named with def-site spans (PA38), by
+    /// Modules a procedural macro named with def-site spans, by
     /// definition: their expansion's context. A def-site `self` or
     /// `super` starts at the nearest one (rustc's `resolve_self`).
     pub def_site_modules: FxMap<u32, u32>,
     /// Member definitions (variants, trait and impl items) a procedural
-    /// macro named with def-site spans (PA38), by definition: their
+    /// macro named with def-site spans, by definition: their
     /// expansion's context. rustc matches member names hygienically, so
     /// only that expansion's def-site uses reach them.
     pub def_site_members: FxMap<u32, u32>,
     /// The import segments (indices into [`Crate::import_segs`]) a
-    /// procedural macro spelled with def-site spans (PA38): its crate and
-    /// the expansion's context.
+    /// procedural macro spelled with def-site spans: its crate and the
+    /// expansion's context.
     pub import_sites: FxMap<u32, (u32, u32)>,
-    /// Each resolved import's source (PA41's re-export chains): a single
+    /// Each resolved import's source (the re-export chains): a single
     /// import's first bound binding's scope and name, a glob's source
     /// scope (any name), or [`NONE`].
     pub import_sources: Vec<(u32, NameId)>,
     /// `(file, node)` of each type written as a trait without `dyn`, in
-    /// resolution order (PA41): a type path naming a trait, or a bare
-    /// trait type ([`crate::syntax::Ast::is_bare_object`]).
+    /// resolution order: a type path naming a trait, or a bare trait
+    /// type ([`crate::syntax::Ast::is_bare_object`]).
     pub bare_objects: Vec<(u32, u32)>,
 }
 
@@ -645,7 +644,7 @@ pub fn node_key(unit: u32, node: u32) -> u64 {
 /// The bound of an analysis on one body: `bound`, the handout's, in a
 /// course unit. The crates Cargo builds have tables and generated bodies
 /// no course unit has, so a hosted unit's is wider: it only stops an
-/// analysis that would not end (PA46).
+/// analysis that would not end.
 pub fn room(hosted: bool, bound: u64) -> u64 {
     match hosted {
         true => bound * 64,
@@ -720,7 +719,7 @@ impl Crate {
         }
     }
 
-    /// The edition of the crate whose syntax `unit` holds (PA34): a
+    /// The edition of the crate whose syntax `unit` holds: a
     /// whole-graph guest's from its first file on, else the root's.
     pub fn edition_of(&self, unit: u32) -> crate::edition::Edition {
         match self.guests.iter().rev().find(|g| g.first_file <= unit) {
@@ -779,10 +778,10 @@ impl Crate {
         id
     }
 
-    /// The definitions outside the imported crates' (PA29): the crate's
-    /// own and the built-in library's, in order. An imported definition
-    /// has no source ([`crate::metadata::import::publish`]), so a pass
-    /// over what the crate wrote reads these and not a provider's
+    /// The definitions outside the imported crates': the crate's own
+    /// and the built-in library's, in order. An imported definition has
+    /// no source ([`crate::metadata::import::publish`]), so a pass over
+    /// what the crate wrote reads these and not a provider's
     /// declarations, however many it publishes.
     pub fn own_defs(&self) -> std::iter::Chain<std::ops::Range<u32>, std::ops::Range<u32>> {
         (0..self.imported.start).chain(self.imported.end..self.defs.len() as u32)
@@ -920,7 +919,7 @@ impl Crate {
         self.root_def
     }
 
-    /// The root module of the crate module `module` belongs to (PA33).
+    /// The root module of the crate module `module` belongs to.
     pub fn crate_root(&self, module: u32) -> u32 {
         match self.modules[module as usize].krate {
             0 => 0,
@@ -929,13 +928,13 @@ impl Crate {
     }
 
     /// The root module of the program's top crate: the last whole-graph
-    /// guest (PA33), else the crate root.
+    /// guest, else the crate root.
     pub fn top_root(&self) -> u32 {
         self.guests.last().map_or(0, |g| g.module)
     }
 
     /// The guest whose source file `file` (a physical unit) is, as `1 +
-    /// i`, or 0 for the root crate's (PA33).
+    /// i`, or 0 for the root crate's.
     pub fn crate_of_file(&self, file: u32) -> u32 {
         self.guests
             .iter()
@@ -989,15 +988,15 @@ impl Crate {
     }
 
     /// Whether the crate is compiled apart for the hosted toolchain: its
-    /// code and that of its graph's crates must agree on their own (PA46).
+    /// code and that of its graph's crates must agree on their own.
     pub fn separate(&self) -> bool {
         self.hosted && self.guests.is_empty()
     }
 
     /// The root scope of the crate named `name` that a whole-graph crate
-    /// of `module` may name (PA33): the root crate or an earlier guest. A
-    /// guest with an extern list (PA46) names that list's crates, then
-    /// the sysroot's by their keys.
+    /// of `module` may name: the root crate or an earlier guest. A guest
+    /// with an extern list names that list's crates, then the sysroot's
+    /// by their keys.
     pub fn graph_crate(&self, name: NameId, module: u32) -> Option<u32> {
         let current = self.modules[module as usize].krate;
         if self.guests.is_empty() || current == 0 {
@@ -1036,7 +1035,7 @@ impl Crate {
         }
     }
 
-    /// Whether `ctx`'s module and scope are a crate root's (PA33).
+    /// Whether `ctx`'s module and scope are a crate root's.
     pub fn is_root_scope(&self, module: u32, scope: u32) -> bool {
         self.crate_root(module) == module && self.modules[module as usize].scope == scope
     }

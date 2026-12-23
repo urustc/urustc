@@ -1,6 +1,6 @@
-//! rustc's command line (PA46): the options of rustc 1.98's stable
-//! channel in getopts' grammar, `@file` arguments expanded first. The
-//! names it knows are the census's ([`super::census`]).
+//! rustc's command line: the options of rustc 1.98's stable channel in
+//! getopts' grammar, `@file` arguments expanded first. The names it
+//! knows are the census's ([`super::census`]).
 
 use std::ffi::OsString;
 use std::path::PathBuf;

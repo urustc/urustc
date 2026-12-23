@@ -1,5 +1,5 @@
-//! Destruction lowering (PA17): a body's elaborated `drop` statements,
-//! its drop flags, and the shared `rg.drop.N` glue procedures.
+//! Destruction lowering: a body's elaborated `drop` statements, its
+//! drop flags, and the shared `rg.drop.N` glue procedures.
 //!
 //! A flag is a `u8` slot after the body's local slots. A flagged
 //! destruction tests its flag first (`[drop, join]` labels) and forms
@@ -91,7 +91,7 @@ impl Lower<'_> {
                 let at = self.base_at(frame, base)?;
                 let at = self.offset_at(frame, at, offset);
                 let join = self.flag_test(flag);
-                // The elements a slice reference has left (PA44).
+                // The elements a slice reference has left.
                 if self.plan.recipes.list[recipe as usize].kind == RecipeKind::Slice
                     && let Base::Place(place, node) = base
                 {
@@ -404,8 +404,8 @@ impl Lower<'_> {
         };
         let _ = count;
         // A destruction whose fields were all moved out is not planned
-        // (PA24 `generic-captures/cleanup`: a `FnOnce` closure's
-        // zero-sized environment after `let _v = x` has no address).
+        // (`generic-captures/cleanup`: a `FnOnce` closure's zero-sized
+        // environment after `let _v = x` has no address).
         for &(stmt, _) in &self.plan.drops[body.drops.0 as usize..body.drops.1 as usize] {
             if let StmtKind::Drop {
                 place: Place::Local(local),
@@ -418,8 +418,8 @@ impl Lower<'_> {
         let _ = frame;
     }
 
-    /// A call of core's drop glue through callee value `callee` (PA32,
-    /// [`crate::mono::Mono::drop_glue`]): its recipe's glue on the
+    /// A call of core's drop glue through callee value `callee`
+    /// ([`crate::mono::Mono::drop_glue`]): its recipe's glue on the
     /// argument reference, or nothing when no destruction runs code.
     pub(super) fn drop_glue_call(
         &mut self,
@@ -432,8 +432,8 @@ impl Lower<'_> {
             return Ok(None);
         };
         let arg = self.b.args[args as usize + 1];
-        // A slice's elements, each of its length's (PA33: `Vec`'s
-        // destructor drops `[T]` in place), or its glue's call (PA40).
+        // A slice's elements, each of its length's (`Vec`'s destructor
+        // drops `[T]` in place), or its glue's call.
         if let Some(&(elem, stride)) = self.mono.slice_glue.get(&(frame.values as u32 + callee)) {
             let recipe = self.plan.recipes.list[elem as usize];
             let tailed = matches!(recipe.kind, RecipeKind::Tailed(_));
@@ -451,7 +451,7 @@ impl Lower<'_> {
             return Ok(Some((None, NONE)));
         }
         // An object or object-tailed struct, its tail through its table's
-        // destructor entry (PA33).
+        // destructor entry.
         let mono = self.mono;
         if let Some((ty, recipes)) = mono.object_glue.get(&(frame.values as u32 + callee)) {
             let (data, table) = self.wide_words(frame, arg, Ty::Ptr, node)?;
@@ -475,7 +475,7 @@ impl Lower<'_> {
     }
 
     /// Calls destructor `callee` on the last `count` arguments: in a drop
-    /// group, tested against its pending exception (PA40).
+    /// group, tested against its pending exception.
     fn destructor_call(&mut self, callee: Operand, count: u32, sig: u32) {
         let call = Inst::Call {
             dst: 0,
@@ -491,9 +491,9 @@ impl Lower<'_> {
 
     /// Destroys a `Box`'s pointee (`ty` the box's record type at `base`)
     /// before its destructor deallocates it, as rustc's box drop
-    /// elaboration does (PA33): a pointee by its recipe, a slice's
-    /// elements by theirs over its length, an object through its table's
-    /// destructor entry (none when it is `zero 8`).
+    /// elaboration does: a pointee by its recipe, a slice's elements by
+    /// theirs over its length, an object through its table's destructor
+    /// entry (none when it is `zero 8`).
     fn glue_box_pointee(&mut self, ty: TyId, base: Operand, parts: &mut std::slice::Iter<'_, u32>) {
         let types = &self.typed.types;
         let crate::types::ty::TyKind::Adt { def, targs, .. } = types.kind(ty) else {
@@ -510,7 +510,7 @@ impl Lower<'_> {
             crate::types::ty::TyKind::Dynamic { .. }
         );
         let part = Recipes::pointee_part(self.typed, ty);
-        // An object-tailed struct (PA33): its fields, then its tail.
+        // An object-tailed struct: its fields, then its tail.
         let tailed =
             part.is_none() && !object && Recipes::object_tail_parts(self.typed, pointee).is_some();
         if part.is_none() && !object && !tailed {
@@ -629,7 +629,8 @@ impl Lower<'_> {
         let sig = self.p.types.len() as u32;
         self.p.types.push(Ty::Ptr);
         self.p.args.push(data);
-        // (A box's deallocation still runs after it unwinds: PA40.)
+        // (A box's deallocation still runs after it unwinds:
+        // unwinding.)
         self.destructor_call(entry, 1, sig);
         self.terminate(Term::Jump(join));
         self.start(join);
@@ -759,7 +760,7 @@ impl Lower<'_> {
         let plan = self.plan;
         let mut parts = plan.recipes.parts_of(n).iter();
         // Under `--panic=unwind` a destruction of several calls is one
-        // drop group (PA40).
+        // drop group.
         let several = self.unwind && self.glue_grouped(n);
         let shared = several && self.glue_shares(n);
         let grouped = several && !shared;
@@ -1061,16 +1062,16 @@ impl Lower<'_> {
     }
 
     /// The destructor `method` of glue `n`'s aggregate: a generic impl's
-    /// is the instance its recipe's identity selects (PA18).
+    /// is the instance its recipe's identity selects.
     pub(super) fn destructor_of(&self, n: u32, method: u32) -> u32 {
         (self.mono.drop_of.get(&n)).map_or(method, |&i| crate::lowir::SYM_INST + i)
     }
 
-    /// The glue of a struct with an unsized tail, of type `ty` (PA44): its
-    /// custom destructor on the wide reference the parameters make, then
-    /// its fields and its tail. An object tail is destroyed through its
-    /// table, at the offset the table's alignment gives it; any other by
-    /// its own recipe, with the metadata.
+    /// The glue of a struct with an unsized tail, of type `ty`: its custom
+    /// destructor on the wide reference the parameters make, then its
+    /// fields and its tail. An object tail is destroyed through its table,
+    /// at the offset the table's alignment gives it; any other by its own
+    /// recipe, with the metadata.
     fn glue_tailed(&mut self, n: u32, adt: u32, ty: TyId, parts: &mut std::slice::Iter<'_, u32>) {
         let typed = self.typed;
         let (base, meta) = (Operand::Param(0), Operand::Param(1));
@@ -1148,7 +1149,7 @@ impl Lower<'_> {
         let stride = self.typed.layouts.get(elem).size;
         let recipe = *parts.next().expect("a constructed element recipe");
         // One element is destroyed directly, as an open interval's is
-        // (PA22 `integration/tail-drop-panic`: `[D; 1]`'s glue).
+        // (`integration/tail-drop-panic`: `[D; 1]`'s glue).
         if len == 1 {
             self.call_glue(recipe, base);
             return;

@@ -222,7 +222,7 @@ pub struct Loan {
     pub binding: u32,
     pub region: u32,
     pub kind: LoanKind,
-    /// Whether the borrow is of promoted constant storage (PA15): rustc
+    /// Whether the borrow is of promoted constant storage: rustc
     /// borrows the promoted constant, so redefining its temporary (the
     /// next iteration of a loop) retires the loan without accessing it.
     pub promoted: bool,
@@ -426,8 +426,8 @@ impl Body<'_> {
     /// projections through it) when first used. In this pass, as the
     /// reference's, a projection below a view's dereference interns a
     /// place below the view's local, the dereference elided, which no
-    /// use names (PA16: `match x { (a, b) if b.0 == 2 => .. }` interns
-    /// `l.0` for `b`'s view `l`), and the viewed places follow.
+    /// use names (`match x { (a, b) if b.0 == 2 => .. }` interns `l.0`
+    /// for `b`'s view `l`), and the viewed places follow.
     pub fn intern_projections(&mut self, count: usize) {
         for at in self.stmts..self.stmts + self.stmt_count() {
             if let StmtKind::BindView(i) = self.b.stmts[at].kind {
@@ -459,8 +459,9 @@ impl Body<'_> {
             }
         }
         // Then every view's place, in binding order, as the reference
-        // resolves the views before the loans (PA16
-        // `thin-native/guarded-alternatives`: a `ref` binding's local).
+        // resolves the views before the loans
+        // (`thin-native/guarded-alternatives`: a `ref` binding's
+        // local).
         for place in bound {
             self.canon(place);
         }
@@ -525,7 +526,7 @@ impl Body<'_> {
     }
 
     /// Interns the guard views' locals that `place` reads through, after
-    /// the place itself: a loan's (PA16 `loans/guards-...-001`, `-002`).
+    /// the place itself: a loan's (`loans/guards-...-001`, `-002`).
     fn view_roots(&mut self, mut place: Place) {
         while let Place::Projection(p) = place {
             let base = self.b.projections[self.fx.projections + p as usize].base;
@@ -578,12 +579,12 @@ impl Body<'_> {
     pub fn make_loans(&mut self) {
         let nv = self.fx.nv as usize;
         self.loan_of = vec![NONE; nv];
-        // A reborrow is two-phase when it is a call's argument
-        // expression itself (under groups), not a block's tail, and not
-        // an explicit `&mut` borrow, which is immediately exclusive (PA16
-        // `loans/guards-...-010`: `change(&mut p.1)`). A dot call's
+        // A reborrow is two-phase when it is a call's argument expression
+        // itself (under groups), not a block's tail, and not an explicit
+        // `&mut` borrow, which is immediately exclusive
+        // (`loans/guards-...-010`: `change(&mut p.1)`). A dot call's
         // receiver borrow (its autoref, sourced at the call) is two-phase
-        // too, of any place (PA19: `s.set(s.get())`).
+        // too, of any place (`s.set(s.get())`).
         let mut two_phase = vec![false; nv];
         let mut autoref = vec![false; nv];
         let mut source = vec![NONE; nv];
@@ -592,9 +593,8 @@ impl Body<'_> {
                 source[v as usize] = self.b.stmts[at].source;
             }
         }
-        // A dot call's overloaded receiver steps' calls (PA32) come first
-        // at its node, a coercion's last; their autorefs are not
-        // two-phase.
+        // A dot call's overloaded receiver steps' calls come first at its
+        // node, a coercion's last; their autorefs are not two-phase.
         let mut step_calls: FxMap<u32, (usize, usize)> = FxMap::default();
         let has_steps = self.facts.has_steps();
         if self.facts.has_coerce_steps() {
@@ -629,7 +629,7 @@ impl Body<'_> {
                     (Some(m.receiver), Some(m.args))
                 }
                 Kind::GenericMethodCall { receiver, args, .. } => (Some(receiver), Some(args)),
-                // An overloaded compound assignment's autoref (PA24),
+                // An overloaded compound assignment's autoref,
                 // two-phase as rustc's operator autoref is.
                 Kind::Binary { left, .. } => (Some(left), None),
                 _ => continue,
@@ -691,7 +691,7 @@ impl Body<'_> {
                 continue;
             };
             // A raw address keeps no loan: its place is accessed where it
-            // is formed alone (rustc's `RawPtr` is no borrow; PA22).
+            // is formed alone (rustc's `RawPtr` is no borrow).
             if matches!(self.typed.types.kind(value.ty), TyKind::Pointer { .. }) {
                 continue;
             }
@@ -847,10 +847,10 @@ impl Body<'_> {
 
     /// The storage ends without statements before statement index `at` of
     /// block `b` ([`crate::bodies::TempEnd`]): a live loan of an ended
-    /// temporary is reported at the point (PA16 `loans/storage-ends-...-003`:
-    /// at the later use) or the end's source, one of a `super let` local as
-    /// a local's conflict (PA16 `super-let/escape`). A promoted borrow's
-    /// temporary lives on, as does a scoped end's extended one.
+    /// temporary is reported at the point (`loans/storage-ends-...-003`: at
+    /// the later use) or the end's source, one of a `super let` local as a
+    /// local's conflict (`super-let/escape`). A promoted borrow's temporary
+    /// lives on, as does a scoped end's extended one.
     fn temp_ends_at(&mut self, b: usize, at: u32, live: &[u64], source: u32, point: u32) {
         let lo = self.temp_ends.partition_point(|e| e.at < at);
         // Without a live loan no storage end conflicts (exits record the

@@ -1,5 +1,5 @@
-//! The error of a use that names a projection no implementation validates
-//! (PA20), read on failure only.
+//! The error of a use that names a projection no implementation
+//! validates, read on failure only.
 //!
 //! A use's failed goal is reported through the use's own projection of the
 //! same application, in the course's words: an associated equality's

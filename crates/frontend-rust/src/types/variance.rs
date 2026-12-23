@@ -1,4 +1,4 @@
-//! Aggregate variance and inferred outlives predicates (PA15's nominal
+//! Aggregate variance and inferred outlives predicates (the nominal
 //! facts), decided once every field type is known.
 //!
 //! Each lifetime parameter's variance is the greatest lower bound of its
@@ -9,9 +9,9 @@
 //! parameter's variance through the context's (`xform`). Every parameter
 //! starts bivariant; one still bivariant at the fixed point is unused or
 //! used only recursively, an error at its aggregate. Type parameters
-//! (PA18) take the same rule in a second table, used only for that
-//! check, rustc's E0392 (a const parameter may be unused), and recorded
-//! for PA15's relation of type arguments (PA22).
+//! take the same rule in a second table, used only for that check,
+//! rustc's E0392 (a const parameter may be unused), and recorded for the
+//! region check's relation of type arguments.
 //!
 //! Inferred outlives predicates follow rustc's `inferred_outlives_of`:
 //! each reference `&'r T` of a field whose region is a parameter makes
@@ -90,11 +90,11 @@ impl Cx<'_> {
         let mut variances = vec![Variance::Bi; total];
         let ttotal: usize = nodes.iter().map(|n| n.types.len()).sum();
         let mut tvariances = vec![Variance::Bi; ttotal];
-        // A source core's `PhantomData` uses its parameter covariantly
-        // (PA31 `loop171/probes/ph*`), an imported one too (its client's
-        // `Location<'a>` field `PhantomData<&'a str>`); its `UnsafeCell`
-        // is invariant (rustc's lang item variances): a shared borrow of
-        // one writes its value.
+        // A source core's `PhantomData` uses its parameter covariantly,
+        // an imported one too (its client's `Location<'a>` field
+        // `PhantomData<&'a str>`); its `UnsafeCell` is invariant
+        // (rustc's lang item variances): a shared borrow of one writes
+        // its value.
         if self.k.no_core {
             let imported = self
                 .k
@@ -289,7 +289,7 @@ impl Cx<'_> {
 
     /// The aggregates (by index) a type names, its arguments' too: an
     /// aggregate's variances read those of the aggregates in its
-    /// arguments (PA32 `FlatMap`'s `FlattenCompat<Map<I, F>, ..>` reads
+    /// arguments (`FlatMap`'s `FlattenCompat<Map<I, F>, ..>` reads
     /// `Map`'s).
     fn named_aggregates(&self, ty: TyId, out: &mut Vec<u32>) {
         let types = &self.out.types;
@@ -362,7 +362,7 @@ impl Cx<'_> {
                     stack.push((result, v, depth + 1));
                 }
                 // A trait object's lifetime bound is covariant, its
-                // principal's arguments invariant (PA23).
+                // principal's arguments invariant.
                 TyKind::Dynamic {
                     shape,
                     args,
@@ -604,7 +604,7 @@ impl Cx<'_> {
 /// order). An acyclic graph then settles in one pass per aggregate
 /// whatever the declaration order: a wide aggregate declared before its
 /// 20000 field aggregates is not passed again on each one's change
-/// (PA26 audit 164, `student.tests/pa26/audit164/perf`).
+/// (164).
 pub(crate) fn dependency_worklist<'a>(n: usize, uses: impl Fn(usize) -> &'a [u32]) -> Vec<u32> {
     let mut order = Vec::with_capacity(n);
     let mut state = vec![false; n];

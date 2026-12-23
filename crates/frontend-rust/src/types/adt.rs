@@ -1,4 +1,4 @@
-//! Nominal aggregates (PA12): struct and enum declarations.
+//! Nominal aggregates: struct and enum declarations.
 //!
 //! An identity is reserved for every sourced struct and enum before any
 //! signature is elaborated, so a field may name a declaration that is not
@@ -38,7 +38,7 @@ pub const ORD: u8 = 64;
 /// The library comparison traits' bits.
 pub const CMP_TRAITS: u8 = PARTIAL_EQ | EQ | PARTIAL_ORD | ORD;
 /// Beside an aggregate's derives: they hold whatever its type arguments
-/// (the library's `impl<'a, T> Clone for slice::Iter<'a, T>`, PA26).
+/// (the library's `impl<'a, T> Clone for slice::Iter<'a, T>`).
 pub const FREE_ARGS: u8 = 128;
 /// The built-in trait bounds an impl's or a use's arguments must meet
 /// structurally ([`Adts::implements`]): Copy, Clone and the comparison
@@ -62,7 +62,7 @@ const PACKED_PARTIAL_EQ: &str = "derived PartialEq on a packed struct requires C
 const EQ_FIELD: &str = "derived Eq requires every field to implement Eq";
 const DUPLICATE_DERIVE: &str = "conflicting derived trait implementations";
 pub(super) const COURSE_DERIVE: &str = "a course crate derives only Copy, Clone, PartialEq and Eq";
-const GENERIC: &str = "generic aggregates are outside the PA12 profile";
+const GENERIC: &str = "generic aggregates are outside the layout profile";
 const TRANSPARENT_UNION: &str = "transparent union representation requires transparent_unions";
 const EMPTY_UNION: &str = "union requires at least one field";
 const UNION_CLONE: &str = "derived Clone for a union requires Copy";
@@ -76,7 +76,7 @@ pub struct Repr {
     pub c: bool,
     pub rust: bool,
     pub transparent: bool,
-    /// `repr(simd)` (PA32): a vector of its one array field's lanes.
+    /// `repr(simd)`: a vector of its one array field's lanes.
     pub simd: bool,
     /// The smallest packed alignment, or 0.
     pub packed: u32,
@@ -101,7 +101,7 @@ struct ReprAttrs {
     written: bool,
     /// Two packed hints disagree.
     packed_conflict: bool,
-    /// A valid `#[rustc_simd_monomorphize_lane_limit]` (PA42).
+    /// A valid `#[rustc_simd_monomorphize_lane_limit]`.
     lane_limit: Option<u64>,
     /// `#[non_exhaustive]`.
     non_exhaustive: bool,
@@ -112,7 +112,7 @@ struct ReprAttrs {
 pub struct Adt {
     pub ty: TyId,
     pub is_enum: bool,
-    /// A union (PA27): one record variant whose fields share offset zero.
+    /// A union: one record variant whose fields share offset zero.
     pub is_union: bool,
     /// Variants `first..first + count`.
     pub first: u32,
@@ -131,8 +131,7 @@ pub struct Adt {
     /// exhaustively, whose variant a pattern tests even when it is the
     /// only one.
     pub non_exhaustive: bool,
-    /// The custom destructor: its `Drop::drop` method, or [`NONE`]
-    /// (PA17).
+    /// The custom destructor: its `Drop::drop` method, or [`NONE`].
     pub drop: u32,
 }
 
@@ -176,12 +175,12 @@ pub struct Adts {
     names: Interner,
     /// `(variant, name)` to a record field.
     by_name: FxMap<u64, u32>,
-    /// Record fields a procedural macro named with def-site spans (PA38):
-    /// their expansion's context ([`super::Cx::hides_field`]).
+    /// Record fields a procedural macro named with def-site spans: their
+    /// expansion's context ([`super::Cx::hides_field`]).
     pub(super) def_site_fields: FxMap<u32, u32>,
     /// Each field's interned name, or [`NONE`] for a tuple field.
     pub(super) field_names: Vec<u32>,
-    /// The built-in bounds of each bounded type parameter (PA18).
+    /// The built-in bounds of each bounded type parameter.
     pub param_bounds: FxMap<u32, u8>,
     /// A concrete instantiated aggregate type to its instance record
     /// ([`super::instances`]).
@@ -200,9 +199,9 @@ pub struct Adts {
     /// bounds each parameter by the derived trait).
     assumed: std::cell::Cell<u8>,
     /// Each trait or impl member's built-in bounds on its owner's type
-    /// parameters from its own bounds and where-clauses (PA19: `fn
-    /// get(&self) -> T where T: Copy`): assumed only in that member's
-    /// body, not by its siblings.
+    /// parameters from its own bounds and where-clauses (`fn get(&self)
+    /// -> T where T: Copy`): assumed only in that member's body, not by
+    /// its siblings.
     pub member_bounds: FxMap<u32, Vec<(u32, u8)>>,
     /// The member whose body is being checked when it has
     /// [`Adts::member_bounds`], else [`NONE`].
@@ -215,14 +214,14 @@ pub struct Adts {
     /// The members with composite assumptions of their own.
     pub(super) scoped_members: FxMap<u32, ()>,
     /// Per template record with a generic Drop impl, the impl's argument
-    /// order: per impl parameter, the target ordinal it names (PA18).
+    /// order: per impl parameter, the target ordinal it names.
     pub drop_args: FxMap<u32, Vec<u32>>,
     /// Per record whose Drop impl marks type parameters `#[may_dangle]`,
-    /// their target ordinals (PA36): its destruction does not require
-    /// those arguments' regions.
+    /// their target ordinals: its destruction does not require those
+    /// arguments' regions.
     pub blind: FxMap<u32, Box<[u32]>>,
     /// Per struct record with a `#[rustc_simd_monomorphize_lane_limit]`,
-    /// its instances' largest lane count (PA42).
+    /// its instances' largest lane count.
     pub lane_limits: FxMap<u32, u64>,
     /// Built-in trait assumptions of composite subjects, by their erased
     /// subject's structural key ([`super::assume::erased_key`]).
@@ -233,7 +232,7 @@ pub struct Adts {
     pub assumption_nodes: u32,
     /// An associated type declaration's built-in result bounds
     /// ([`COPY`], [`CLONE`], `SIZED_BOUND`): what its rigid projections
-    /// implement (PA20).
+    /// implement.
     pub assoc_bits: FxMap<u32, u8>,
     /// An associated type declaration's built-in capabilities implied
     /// through the supertraits of its user-trait result bounds (`type
@@ -241,13 +240,13 @@ pub struct Adts {
     /// implement these, though an impl's definition is checked against
     /// the trait bound itself.
     pub assoc_supers: FxMap<u32, u8>,
-    /// Each opaque declaration's built-in Copy/Clone bits (PA21).
+    /// Each opaque declaration's built-in Copy/Clone bits.
     pub opaque_bits: Vec<u8>,
     /// Per function, its composite subjects' built-in trait bounds.
     pub fn_bounds: FxMap<u32, Vec<(TyId, u8)>>,
     /// Per function, its quantified built-in where-clauses' subjects
     /// (canonical: the binder's regions `bound(0, _)`) and bounds, owed
-    /// at its uses for any region (PA21).
+    /// at its uses for any region.
     pub quantified_bounds: FxMap<u32, Vec<(TyId, u8)>>,
     /// The impls whose composite built-in where-clauses are recorded
     /// ([`super::Cx::impl_assumptions`]: when an early evaluation
@@ -281,7 +280,7 @@ pub struct Adts {
     /// ([`Adts::tail_param`]).
     tails: std::cell::RefCell<FxMap<u32, Option<u32>>>,
     /// Per struct definition queried, how it unsizes
-    /// ([`Adts::unsizing`], PA22).
+    /// ([`Adts::unsizing`]).
     pub(super) unsizings: std::cell::RefCell<FxMap<u32, Option<super::unsize::Unsizing>>>,
     /// Per struct definition queried, whether its fields reach an
     /// explicitly aligned struct ([`Adts::reaches_aligned`]).
@@ -291,7 +290,7 @@ pub struct Adts {
     /// ([`crate::names::Crate::manually_drop_def`]), else [`NONE`].
     pub manually_drop: u32,
     /// A source core's `#[lang = "unsafe_cell"]` struct, whose values
-    /// are interior-mutable storage (PA32: a static of core's atomics is
+    /// are interior-mutable storage (a static of core's atomics is
     /// writable), else [`NONE`].
     pub unsafe_cell: u32,
     /// A source core's `#[lang = "phantom_data"]` struct, which stands
@@ -506,11 +505,11 @@ impl Adts {
     }
 
     /// The type-argument position of struct `def`'s unsizable tail
-    /// (rustc's struct `Unsize`, PA18 `factory-slice-context`): the
-    /// `?Sized` parameter its last field is ([`Types::tail_param`]) when
-    /// no other field names it, so `S<.., [T; N], ..>` unsizes to
-    /// `S<.., [T], ..>`. Memoized per definition: a coercion queries it at
-    /// each same-struct reborrow.
+    /// (rustc's struct `Unsize`, `factory-slice-context`): the `?Sized`
+    /// parameter its last field is ([`Types::tail_param`]) when no other
+    /// field names it, so `S<.., [T; N], ..>` unsizes to `S<.., [T], ..>`.
+    /// Memoized per definition: a coercion queries it at each same-struct
+    /// reborrow.
     pub fn tail_param(&self, types: &Types, def: u32) -> Option<u32> {
         if let Some(&known) = self.tails.borrow().get(&def) {
             return known;
@@ -549,7 +548,7 @@ impl Adts {
     }
 
     /// The declaration record of an aggregate type, never an instance's:
-    /// the numbering of PA9's field and variant facts.
+    /// the numbering of type checking's field and variant facts.
     pub fn template_of_ty(&self, types: &Types, ty: TyId) -> Option<u32> {
         match types.kind(ty) {
             TyKind::Adt { def, .. } => self.of_def.get(&def).copied(),
@@ -610,8 +609,8 @@ impl Adts {
         range
     }
 
-    /// The source enums' explicit discriminants as bodies (PA16): each is
-    /// an anonymous constant of its enum's discriminant type, typed by
+    /// The source enums' explicit discriminants as bodies: each is an
+    /// anonymous constant of its enum's discriminant type, typed by
     /// [`super::body::check_discriminants`].
     pub fn discriminant_bodies(&self, types: &Types) -> Vec<super::anon::AnonBody> {
         let mut out = Vec::new();
@@ -673,14 +672,14 @@ impl Adts {
 
     /// What a rigid projection of associated type declaration `def`
     /// implements: its built-in result bounds and those implied by its
-    /// user-trait result bounds' supertraits (PA20).
+    /// user-trait result bounds' supertraits.
     pub fn projection_bits(&self, def: u32) -> u8 {
         self.assoc_bits.get(&def).copied().unwrap_or(0)
             | self.assoc_supers.get(&def).copied().unwrap_or(0)
     }
 
     /// The built-in [`CLONE`] and [`COPY`] bounds declared on a type
-    /// parameter (PA18).
+    /// parameter.
     pub fn param_bound(&self, def: u32) -> u8 {
         let mut bound = self.param_bounds.get(&def).copied().unwrap_or(0) | self.assumed.get();
         let body = self.body.get();
@@ -741,7 +740,7 @@ impl Adts {
         while let Some(ty) = stack.pop() {
             match types.kind(ty) {
                 TyKind::Never | TyKind::Pointer { .. } | TyKind::Function { .. } => {}
-                // A pattern type implements no comparison (PA31).
+                // A pattern type implements no comparison.
                 TyKind::FnItem { .. }
                 | TyKind::Opaque { .. }
                 | TyKind::Closure { .. }
@@ -775,7 +774,7 @@ impl Adts {
                 }
                 TyKind::ConstParam { .. } | TyKind::ConstValue { .. } => {}
                 // A rigid projection meets no builtin bound without an
-                // assumption (PA20's associated bounds).
+                // assumption (the associated bounds).
                 TyKind::Projection { .. } => return false,
             }
         }
@@ -821,15 +820,14 @@ impl Adts {
 const RESERVE_DEPTH: u32 = 64;
 
 impl Cx<'_> {
-    /// A `no_core` crate's `impl Copy` of aggregate (PA31, rustc's E0204
+    /// A `no_core` crate's `impl Copy` of aggregate (rustc's E0204
     /// `visit_implementation_of_copy`, after the impl's own predicates
     /// and supertrait): each field of each variant, under the impl's
     /// arguments, bounds and assumptions, implements the actual `Copy`
     /// ([`super::adt::Adts::source_copy`]: a primitive, shared reference
     /// or raw pointer through its source impl). The error is at the
-    /// impl, as the reference's (probes `student.tests/pa31/audit183/
-    /// decl/c*.rs`, `f*.rs`; the reference also rejects arrays, which
-    /// rustc's builtin rule makes `Copy` over a `Copy` element).
+    /// impl, as the reference's (the reference also rejects arrays,
+    /// which rustc's builtin rule makes `Copy` over a `Copy` element).
     pub(super) fn check_source_copy(
         &mut self,
         at: u32,
@@ -909,17 +907,16 @@ impl Cx<'_> {
         Some(covered)
     }
 
-    /// A source core's `impl Copy` and `impl Clone` of an aggregate give
-    /// it the built-in bits a derive would (PA31 `const-trait-transport`:
-    /// `impl Copy for Fixed {}` copies `Fixed`), for its type arguments
-    /// that meet them in turn, or whatever its type arguments when no
-    /// such impl bounds its parameters by them ([`FREE_ARGS`]:
-    /// `impl<T: PointeeSized> Copy for NonNull<T>`). Only the positions
-    /// of parameters an impl bounds by them owe them ([`Adts::owed_masks`]:
-    /// core's `impl<T, P> Clone for Split<'_, T, P> where P: Clone +
-    /// FnMut(&T) -> bool` clones `Split<'_, T, P>` for any `T`, as the
-    /// reference, `loop177/clonebits/`); its other where-clauses are its
-    /// selection's ([`Body::select_goal`]).
+    /// A source core's `impl Copy` and `impl Clone` of an aggregate give it
+    /// the built-in bits a derive would (`const-trait-transport`: `impl
+    /// Copy for Fixed {}` copies `Fixed`), for its type arguments that meet
+    /// them in turn, or whatever its type arguments when no such impl
+    /// bounds its parameters by them ([`FREE_ARGS`]: `impl<T: PointeeSized>
+    /// Copy for NonNull<T>`). Only the positions of parameters an impl
+    /// bounds by them owe them ([`Adts::owed_masks`]: core's `impl<T, P>
+    /// Clone for Split<'_, T, P> where P: Clone + FnMut(&T) -> bool` clones
+    /// `Split<'_, T, P>` for any `T`, as the reference); its other
+    /// where-clauses are its selection's ([`Body::select_goal`]).
     pub fn source_copy_impls(&mut self) {
         use super::traits::Lang;
         let traits = &self.out.traits;
@@ -1119,13 +1116,13 @@ impl Cx<'_> {
     }
 
     /// Interns a generic aggregate's type parameters before its reserved
-    /// identity, which the type records print with them (PA18).
+    /// identity, which the type records print with them.
     ///
     /// A const parameter whose type names a sourced aggregate interns
-    /// that aggregate's identity first (the reference, PA25 probe
-    /// `l149/agg/r1.rs`: `struct A<T, const V: Flags, U>` interns `T`,
-    /// `Flags`, `U`, then `A`); interning again in definition order
-    /// finds it. `depth` bounds such chains.
+    /// that aggregate's identity first (the reference: `struct A<T,
+    /// const V: Flags, U>` interns `T`, `Flags`, `U`, then `A`);
+    /// interning again in definition order finds it. `depth` bounds
+    /// such chains.
     fn reserve_params(&mut self, file: u32, item: &crate::syntax::Item, depth: u32) {
         let source = &self.k.files[file as usize];
         let ast = &source.ast;
@@ -1204,10 +1201,11 @@ impl Cx<'_> {
                 lists.push(fields);
                 self.push_variant(at, def, ctor, shape, node.index(), NONE);
             }
-            // A union is one record variant (PA27). rustc's E0784 and the
+            // A union is one record variant. rustc's E0784 and the
             // `transparent_unions` gate are checked at the item; the
-            // reference honors the feature in a source core alone (PA32
-            // `MaybeUninit`; a plain crate declaring it is still denied).
+            // reference honors the feature in a source core alone
+            // (`MaybeUninit`; a plain crate declaring it is still
+            // denied).
             ItemKind::Union { fields } => {
                 if repr.transparent
                     && !(self.source_core() && self.feature(file, Feature::TransparentUnions))
@@ -1292,10 +1290,10 @@ impl Cx<'_> {
             let mut lower = Lower::new(file, Mode::Signature, None, &mut nodes);
             lower.declare(declared.clone());
             let predicates = self.item_predicates(&mut lower, item)?;
-            // Composite built-in bounds are the aggregate's assumptions
-            // and every use's obligations (PA18). The semantic view lowers
-            // path subjects (`<U as C>::Out: Copy`) after its bounds' types
-            // with the other bounds; bodies use them after that.
+            // Composite built-in bounds are the aggregate's assumptions and
+            // every use's obligations. The semantic view lowers path
+            // subjects (`<U as C>::Out: Copy`) after its bounds' types with
+            // the other bounds; bodies use them after that.
             if self.semantics && self.path_wheres(file, item)? {
                 self.late_wheres.insert(def, ());
             } else {
@@ -1438,7 +1436,7 @@ impl Cx<'_> {
         }
     }
 
-    /// A `repr(simd)` struct's field (PA32, rustc's `check_simd` with the
+    /// A `repr(simd)` struct's field (rustc's `check_simd` with the
     /// reference's messages, at the item): exactly one, an array of 1 to
     /// [`repr::MAX_LANES`] lanes (a const-parameter length is checked by
     /// an instance's layout), each an integer, float, raw pointer or type
@@ -1506,13 +1504,13 @@ impl Cx<'_> {
         kept
     }
 
-    /// The semantic and types views' field order (PA19, PA42): the
-    /// reference elaborates every aggregate's fields before any
-    /// constructor, each variant's fields last to first (variants in
-    /// order). A dry run interns them so; the checked elaboration then
-    /// finds them interned. It stops at the first field that does not
-    /// lower, which the checked pass reports. The field types in
-    /// declaration order, when all lower.
+    /// The semantic and types views' field order: the reference
+    /// elaborates every aggregate's fields before any constructor, each
+    /// variant's fields last to first (variants in order). A dry run
+    /// interns them so; the checked elaboration then finds them
+    /// interned. It stops at the first field that does not lower, which
+    /// the checked pass reports. The field types in declaration order,
+    /// when all lower.
     pub fn intern_fields_reversed(&mut self, def: u32) -> Option<Vec<TyId>> {
         let (at, lists) = self.pending_fields.get(&def).cloned()?;
         let a = self.out.records.adts[at as usize];
@@ -1551,7 +1549,7 @@ impl Cx<'_> {
     }
 
     /// The value constructor sharing the syntax of `def`, the next
-    /// definition (PA6 defines it right after the type).
+    /// definition (defines it right after the type).
     fn ctor_def(&self, def: u32, node: u32) -> u32 {
         let next = def + 1;
         match self.k.defs.get(next as usize) {
@@ -1606,14 +1604,14 @@ impl Cx<'_> {
     }
 
     /// Marks unsized the structs whose last field reaches an aggregate
-    /// that a later declaration made unsized ([`Self::variant_fields`]
-    /// saw it sized): `struct V<T: ?Sized>(u16, X<T>)`, `struct S { x: U
-    /// }`, `struct S { x: W<[u8]> }` or `struct S { x: (u8, U) }` before
-    /// `X`, `U` or `W` (PA22: a nominal type does not stay sized because
-    /// its identity was reserved before its fields completed). A worklist
-    /// from each unsized aggregate to the structs whose last field names
-    /// it; each recheck walks that field's tail ([`last_unsized`]), so the
-    /// work is linear in the definitions and their last fields' types.
+    /// that a later declaration made unsized ([`Self::variant_fields`] saw
+    /// it sized): `struct V<T: ?Sized>(u16, X<T>)`, `struct S { x: U }`,
+    /// `struct S { x: W<[u8]> }` or `struct S { x: (u8, U) }` before `X`,
+    /// `U` or `W` (a nominal type does not stay sized because its identity
+    /// was reserved before its fields completed). A worklist from each
+    /// unsized aggregate to the structs whose last field names it; each
+    /// recheck walks that field's tail ([`last_unsized`]), so the work is
+    /// linear in the definitions and their last fields' types.
     pub fn settle_unsized_tails(&mut self) {
         let mut dependents: FxMap<u32, Vec<u32>> = FxMap::default();
         let mut work = Vec::new();
@@ -1699,11 +1697,11 @@ impl Cx<'_> {
             let ty = t.as_canon().expect("field types are canonical");
             // The semantic view retains a field's normal form, its impls
             // readied as a signature's are (`erased-nominal-region-
-            // explicit`: `<u8 as Q<'a, 'b>>::Out` is `u8`).
-            // A field that is a projection of a closed `Self` (no
-            // lifetimes or parameters) normalizes under the aggregate's
-            // assumptions; another waits for its uses (PA20
-            // `field-normalization/lifetime-only` keeps `<&'b u8 as
+            // explicit`: `<u8 as Q<'a, 'b>>::Out` is `u8`). A field that
+            // is a projection of a closed `Self` (no lifetimes or
+            // parameters) normalizes under the aggregate's assumptions;
+            // another waits for its uses
+            // (`field-normalization/lifetime-only` keeps `<&'b u8 as
             // A<'a>>::Out`).
             let closed = match self.out.types.kind(ty) {
                 TyKind::Projection { targs, .. } => {
@@ -1788,7 +1786,8 @@ impl Cx<'_> {
     }
 
     /// The access of a struct field: private fields are restricted to the
-    /// declaring module, restricted ones to the module PA6 resolved.
+    /// declaring module, restricted ones to the module name resolution
+    /// resolved.
     fn field_access(&self, file: u32, field: NodeId, module: u32, vis: Vis) -> u32 {
         match vis.get() {
             None => module,
@@ -1896,8 +1895,8 @@ impl Cx<'_> {
             let a = &self.out.records.adts[at];
             // A library aggregate's derives hold by its declaration. A
             // `no_core` crate has no course derives: its bits are its
-            // source impls', whose rules are rustc's (PA31: a written
-            // `impl Clone` needs no Clone field, an `impl Copy` is
+            // source impls', whose rules are rustc's (a written `impl
+            // Clone` needs no Clone field, an `impl Copy` is
             // [`Cx::check_source_copy`]'s).
             if a.derives == 0 || a.file == NONE || self.k.no_core {
                 continue;
@@ -2110,7 +2109,7 @@ impl Cx<'_> {
             {
                 // A course crate has no library derive expansion: its
                 // derive lists name only the four builtin traits, each
-                // checked in list order (PA39).
+                // checked in list order.
                 let course = !self.expansion.config.no_prelude;
                 for (name, _) in list_items(forest, src, group) {
                     let flag = match name {

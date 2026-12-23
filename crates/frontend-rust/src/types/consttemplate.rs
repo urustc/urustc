@@ -1,7 +1,7 @@
-//! The typer's constant machine on imported `const fn` bodies (PA29): a
-//! client constant that calls a provider's `const fn` (`const COUNT:
-//! usize = base::lane_count();`, `[0; base::convert::<3>(5) as usize]`)
-//! runs the function's published BodyIR template, decoded at import
+//! The typer's constant machine on imported `const fn` bodies: a client
+//! constant that calls a provider's `const fn` (`const COUNT: usize =
+//! base::lane_count();`, `[0; base::convert::<3>(5) as usize]`) runs
+//! the function's published BodyIR template, decoded at import
 //! ([`super::imported`]), not its provider's source.
 //!
 //! A template runs as a call's activation ([`Eval::in_frame`]) under an
@@ -10,15 +10,15 @@
 //! values slots of the activation, its statements run in block order and
 //! its terminators select the next block, as the lowering machine runs a
 //! body ([`crate::lower`]'s `machine`). Its places are the machine's
-//! storage ([`super::constmem`]), as a source body's are (PA46): a
-//! mutable borrow or raw pointer names the storage, a store through it
-//! is a store there, a union's field reads its bytes. It calls
-//! constructors, declared intrinsics ([`super::constintrinsic`]; one the
-//! machine does not know runs its fallback body), other templates and
-//! the crate's own `const fn`s, and a trait's member by its impl. A form
-//! outside these (a `const` destructor to run, [`super::constdestroy`]; a
-//! slice's pointer arithmetic) stops the evaluation with
-//! [`IMPORTED_BODY`], as does a function without a template.
+//! storage ([`super::constmem`]), as a source body's are: a mutable
+//! borrow or raw pointer names the storage, a store through it is a store
+//! there, a union's field reads its bytes. It calls constructors,
+//! declared intrinsics ([`super::constintrinsic`]; one the machine does
+//! not know runs its fallback body), other templates and the crate's own
+//! `const fn`s, and a trait's member by its impl. A form outside these (a
+//! `const` destructor to run, [`super::constdestroy`]; a slice's pointer
+//! arithmetic) stops the evaluation with [`IMPORTED_BODY`], as does a
+//! function without a template.
 //!
 //! A fault in a template (an overflow, an index out of bounds, the step
 //! limit) is the reference's: at the template's provider body, `crate
@@ -706,7 +706,7 @@ impl Eval<'_, '_> {
             return self.slice_len(file, node, slice);
         }
         // A provider's `const_eval_select` runs its compile-time
-        // function on the tuple's elements (PA31).
+        // function on the tuple's elements.
         let (def, targs, values) = match (self.imported_eval_select(def), values.as_slice()) {
             (false, _) => (def, targs, values),
             (true, &[tuple, Value::Fn(in_const), _]) => {
@@ -746,7 +746,7 @@ impl Eval<'_, '_> {
         self.step()?;
         self.turn(a.site.0, a.site.1)?;
         let envs = self.env_mark();
-        // A trait's member is its impl's (`[const]` bounds, PA46).
+        // A trait's member is its impl's (`[const]` bounds).
         let (def, env) = match self.cx.out.traits.member_of.get(&def) {
             Some(&t) => {
                 let trait_def = self.cx.out.traits.decls[t as usize].def;

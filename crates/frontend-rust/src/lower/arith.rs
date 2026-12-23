@@ -1,17 +1,17 @@
 //! Scalar operators and casts with Rust's checked semantics.
 //!
 //! Integer `+ - *`, signed negation, `/ %` and shifts check at the operand
-//! width and branch to the function's panic block on failure: overflow,
-//! a zero divisor, signed minimum divided by -1, or a shift amount that is
-//! negative or at least the left width (the amount's own type is
-//! compared unsigned). A negated literal (PA9's literal selection) is not
-//! checked. In a unit without overflow checks (`--overflow-checks=no`,
-//! [`super::Unit::overflow_checks`]) `+ - *` and negation wrap and a
-//! shift amount wraps at the left width, as rustc compiles them when the
-//! checks are off; a zero divisor and the minimum divided by -1 still
-//! panic. Comparisons follow Rust signedness and materialize their
-//! `i64` truth value as an `i1` bool. Casts truncate or extend by the
-//! source signedness; float-to-integer casts saturate and map NaN to zero.
+//! width and branch to the function's panic block on failure: overflow, a
+//! zero divisor, signed minimum divided by -1, or a shift amount that is
+//! negative or at least the left width (the amount's own type is compared
+//! unsigned). A negated literal (the literal selection) is not checked. In
+//! a unit without overflow checks (`--overflow-checks=no`,
+//! [`super::Unit::overflow_checks`]) `+ - *` and negation wrap and a shift
+//! amount wraps at the left width, as rustc compiles them when the checks
+//! are off; a zero divisor and the minimum divided by -1 still panic.
+//! Comparisons follow Rust signedness and materialize their `i64` truth
+//! value as an `i1` bool. Casts truncate or extend by the source
+//! signedness; float-to-integer casts saturate and map NaN to zero.
 
 use super::func::Frame;
 use super::runtime::{Check, Panic};
@@ -423,7 +423,7 @@ impl Lower<'_> {
             return self.reify(frame, value, node).map(Some);
         }
         let (st, from, a) = self.input(frame, value, node)?;
-        // The same address (PA22's pointer casts).
+        // The same address (the pointer casts).
         if kind == CastKind::PointerToPointer {
             return Ok(Some(a));
         }

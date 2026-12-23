@@ -1,10 +1,8 @@
-//! A `let`'s generalized type (PA20, semantic view): the initializer's
-//! type with a fresh inference region for each free region, but an
+//! A `let`'s generalized type (semantic view): the initializer's type
+//! with a fresh inference region for each free region, but an
 //! aggregate's region arguments a projection in its fields names
-//! ([`Body::generalize`]).
-//! The rule comes from reduced probes diffed against the reference
-//! compiler (`student.tests/pa20/audit/review96/gen_*`). Moved from
-//! [`super::body`].
+//! ([`Body::generalize`]). The rule comes from reduced probes diffed
+//! against the reference compiler. Moved from [`super::body`].
 
 use super::RegionRecord;
 use super::body::Body;
@@ -57,10 +55,9 @@ impl Body<'_, '_> {
     /// The semantic view's `let` of a resolved tuple holding references
     /// (only references and tuples): a fresh inference region per
     /// reference in preorder now, the local's type interned as the
-    /// writeback walk reaches its pattern (probes
-    /// `/tmp/l130/C/probes/ec{2,4}.rs`: `(&'7 u8, &'8 u8)` for `let p =
-    /// f::<u8>(&n, &m)` after the use's equality proof, which the body's
-    /// end runs).
+    /// writeback walk reaches its pattern (`(&'7 u8, &'8 u8)` for `let p
+    /// = f::<u8>(&n, &m)` after the use's equality proof, which the
+    /// body's end runs).
     pub(super) fn lazy_tuple_let(&mut self, init: NodeId, actual: TyId) -> Option<T> {
         if !self.cx.semantics
             || !matches!(self.cx.out.types.kind(actual), TyKind::Tuple(_))
@@ -105,10 +102,9 @@ impl Body<'_, '_> {
     /// references (through pointers and tuples only): a fresh inference
     /// region per reference in preorder now, the local's type interned as
     /// the writeback walk reaches its pattern, the initializer's as it
-    /// leaves its node (`student.tests/pa28/l169/g1`: `let p = &raw const
-    /// r;` for `r: &'2 mut u32` is `*const &'3 mut u32`, interned before
-    /// the raw borrow's `*const &'2 mut u32`; `read(p)` is then over
-    /// `&'3 mut u32`).
+    /// leaves its node (`let p = &raw const r;` for `r: &'2 mut u32` is
+    /// `*const &'3 mut u32`, interned before the raw borrow's `*const &'2
+    /// mut u32`; `read(p)` is then over `&'3 mut u32`).
     pub(super) fn lazy_pointer_let(&mut self, init: NodeId, value: T) -> Option<T> {
         if !self.cx.semantics || !matches!(self.view(value), View::Pointer(..)) {
             return None;
@@ -150,9 +146,9 @@ impl Body<'_, '_> {
 
     /// Whether `t` is a generalized reference local's type not yet
     /// interned: a check-time coercion reborrows it as a lazy borrow, its
-    /// record patched as writeback interns it at its pattern
-    /// (`student.tests/pa28/l169/g6`: `f(s)` for `let s = p.r;` keeps
-    /// `s`'s `&'4 u32` after a preceding `read`'s item).
+    /// record patched as writeback interns it at its pattern (`f(s)` for
+    /// `let s = p.r;` keeps `s`'s `&'4 u32` after a preceding `read`'s
+    /// item).
     pub(super) fn uninterned_let(&mut self, t: T) -> bool {
         if !self.cx.semantics || self.sem.let_shapes.is_empty() {
             return false;
@@ -164,9 +160,8 @@ impl Body<'_, '_> {
     /// The semantic view's `let` of a reference not yet interned (a
     /// generalized local's part): a fresh inference region now, the
     /// local's type interned at its pattern and the initializer's where
-    /// writeback reaches it (`student.tests/pa28/l169/g1`: `let q =
-    /// read(p)` for `p: *const &'3 mut u32` interns `&'3 mut u32` with
-    /// `p`'s type).
+    /// writeback reaches it (`let q = read(p)` for `p: *const &'3 mut
+    /// u32` interns `&'3 mut u32` with `p`'s type).
     pub(super) fn uninterned_reference_let(&mut self, init: NodeId, value: T) -> Option<T> {
         if !self.cx.semantics || self.inf.resolved_ty(value).is_some() {
             return None;
@@ -382,8 +377,8 @@ impl Body<'_, '_> {
     /// a tuple element's deferred generalization, `aggr.rs::
     /// element_general`): like that element's, the local's general type
     /// waits for the writeback walk, which interns it at the pattern; the
-    /// same-shape record keeps its typing position
-    /// (`loop115/s5`: `let y = t0;` after `let t0 = (x, &0u8);`).
+    /// same-shape record keeps its typing position (`let y = t0;` after
+    /// `let t0 = (x, &0u8);`).
     pub(super) fn deferred_let(&mut self, init: NodeId, value: T) -> Option<T> {
         if !self.cx.semantics || !self.deferred_shape(value) {
             return None;
@@ -398,11 +393,10 @@ impl Body<'_, '_> {
     /// `a` and `b` of one known referent without regions, toward no
     /// expectation: a reference with a fresh inference region at `node`,
     /// uninterned until the walk reaches it, which each branch reaches by
-    /// a same-shape coercion at its own node, without a reborrow (probes
-    /// `/tmp/l130/A/probes3/i{1,2}.rs`, `review108/join_m01`: `let z = if
-    /// c { x } else { &5 };` records the blocks' coercions into `&'2 u8`
-    /// and interns `z`'s `&'3 u8` first; an expected reference, `let z:
-    /// &u8 = ..`, reborrows each branch as before).
+    /// a same-shape coercion at its own node, without a reborrow (`let z
+    /// = if c { x } else { &5 };` records the blocks' coercions into `&'2
+    /// u8` and interns `z`'s `&'3 u8` first; an expected reference, `let
+    /// z: &u8 = ..`, reborrows each branch as before).
     pub(super) fn deferred_join(
         &mut self,
         node: NodeId,
@@ -439,8 +433,8 @@ impl Body<'_, '_> {
     /// into a known reference `to` of its shape (a result a recursive
     /// branch decided during the join, [`Body::defining_branch`]): a
     /// same-shape coercion, its actual type interned as the body ends,
-    /// without a reborrow (`/tmp/l131/D/probes/r0.rs`: the body block's
-    /// `&'4 u8` as the hidden `&'a u8`).
+    /// without a reborrow (the body block's `&'4 u8` as the hidden `&'a
+    /// u8`).
     pub(super) fn join_into_known(&mut self, node: NodeId, from: T, to: T) -> super::TResult<bool> {
         if self.sem.deferred_joins.is_empty()
             || !self
@@ -477,7 +471,7 @@ impl Body<'_, '_> {
     /// general type `general`, whose types the writeback walk interns:
     /// `from`'s as it leaves `node` (unless known), `general` as it reaches
     /// the type holding it, both patched into the record then. A lazily
-    /// borrowed local's own `let` records first (`loop115/s2`).
+    /// borrowed local's own `let` records first.
     pub(super) fn deferred_record(&mut self, node: NodeId, from: T, general: T) {
         self.sem.deferred.insert(general, ());
         if let Some(at) = self.sem.let_borrows.remove(&self.inf.shallow(from)) {
@@ -498,16 +492,16 @@ impl Body<'_, '_> {
     }
 
     /// Whether value `init` builds its tuple, array or struct itself,
-    /// through parentheses and block tails: its elements generalized
-    /// where they meet the aggregate, so a fresh local or variable keeps
-    /// the built type (the reference: `let y = (x, 0u8);`, `let y = [x];`,
-    /// `let y = {(x, 0u8)};`, `let y = S { a: x };`, `id(S { a: x })` make
-    /// no region there, `let z = y;` and `let q = Q(x);` do, `loop115/t*`).
-    /// Outside the semantic view a tuple's elements freshen as a `let`'s
-    /// initializer would and a struct's region arguments are PA15's, so
-    /// neither freshens again (`elems` in `student.tests/tools/
-    /// pa16probes.py`: `let x = (&1u32, 2u32);` constrains `&1u32`, as
-    /// PA16's loan view shows); an array still does.
+    /// through parentheses and block tails: its elements generalized where
+    /// they meet the aggregate, so a fresh local or variable keeps the
+    /// built type (the reference: `let y = (x, 0u8);`, `let y = [x];`, `let
+    /// y = {(x, 0u8)};`, `let y = S { a: x };`, `id(S { a: x })` make no
+    /// region there, `let z = y;` and `let q = Q(x);` do). Outside the
+    /// semantic view a tuple's elements freshen as a `let`'s initializer
+    /// would and a struct's region arguments are the region check's, so
+    /// neither freshens again (`elems` in: `let x = (&1u32, 2u32);`
+    /// constrains `&1u32`, as the loan check's loan view shows); an array
+    /// still does.
     pub(super) fn built_aggregate(&self, mut init: NodeId) -> bool {
         loop {
             match self.ast.node(init).kind {
@@ -553,9 +547,9 @@ impl Body<'_, '_> {
 
     /// Whether `t` is a tuple or reference not yet interned that holds a
     /// deferred general type (its tuples are new, its references deferred).
-    /// A local tuple for another reason (an annotation's `_`, `let p:
-    /// P<'b, _, U> = (W(0), x); let _ = p;`) is not one: its `let`
-    /// generalizes at typing (`audit/review117/hole_*`).
+    /// A local tuple for another reason (an annotation's `_`, `let p: P<'b,
+    /// _, U> = (W(0), x); let _ = p;`) is not one: its `let` generalizes at
+    /// typing.
     pub(super) fn deferred_shape(&mut self, t: T) -> bool {
         let t = self.inf.shallow(t);
         match self.view(t) {
@@ -713,8 +707,7 @@ impl Body<'_, '_> {
     /// freshens every other region, under `&mut`, in invariant aggregate
     /// parameters (`M<'b>(&'b mut &'b u8)`, `C<'b>(fn(&'b u8) -> &'b
     /// u8)`) and in type arguments (`P<&'a u8>`) alike: the fifth audit's
-    /// probes, `student.tests/pa20/audit/review96/gen_*`, where rustc's
-    /// generalizer would keep invariant regions.
+    /// probes, where rustc's generalizer would keep invariant regions.
     pub(super) fn generalize(&mut self, node: NodeId, ty: TyId, depth: u32) -> TyId {
         if !self.cx.out.types.has_regions(ty) && !self.cx.out.types.names_lifetime(ty) {
             return ty;
@@ -785,8 +778,8 @@ impl Body<'_, '_> {
                     .types
                     .function_abi(binders as u32, &items, result, is_unsafe, c_abi)
             }
-            // An opaque application's lifetimes are fresh too (PA21
-            // reference probes: `let y = f(&x);` for `fn f(x: &u8) ->
+            // An opaque application's lifetimes are fresh too
+            // (reference probes: `let y = f(&x);` for `fn f(x: &u8) ->
             // impl V` is `opaque<'4>`).
             TyKind::Opaque { id, args, targs }
                 if self.cx.semantics && !self.cx.out.types.is_trait_result(id) =>
@@ -832,18 +825,17 @@ impl Body<'_, '_> {
     /// once an element met an expected type still open below its top
     /// ([`Pending::open_element`](super::semantic::Pending)): `t` with a
     /// fresh inference region at `node` per region, in preorder, left
-    /// uninterned until the writeback walk reaches `node` (before `t`'s
-    /// own type there). A `t` its pending projections leave open waits for
-    /// its coercion, which makes and interns the copy once they normalized,
+    /// uninterned until the writeback walk reaches `node` (before `t`'s own
+    /// type there). A `t` its pending projections leave open waits for its
+    /// coercion, which makes and interns the copy once they normalized,
     /// before `t` ([`Body::delayed_copy`]). The reference (export
-    /// `8f8cf4e9`, `student.tests/pa20/repair-probes/aggrcopy.txt`): `let
-    /// _: (fn(_), u8) = (g, 1)` for `g: fn(&'a u8)` interns `(fn(&'1 u8),
-    /// u8)` after the tuple's `(fn(&'a u8), u8)`; `let _: P<_> =
-    /// (take::<&'a u8>, x)` for `P<T> = (fn(<T as A>::Out), T)` interns
-    /// `(fn(&'3 u8), &'4 u8)` before the normalized `(fn(&'2 u8), &'2 u8)`
-    /// (`captured-input-established-by-callable`); an element meeting a
-    /// bare hole (`(_,)`) or its own expectation (`((_,),)` for `((x,),)`)
-    /// makes none.
+    /// `8f8cf4e9`): `let _: (fn(_), u8) = (g, 1)` for `g: fn(&'a u8)`
+    /// interns `(fn(&'1 u8), u8)` after the tuple's `(fn(&'a u8), u8)`;
+    /// `let _: P<_> = (take::<&'a u8>, x)` for `P<T> = (fn(<T as A>::Out),
+    /// T)` interns `(fn(&'3 u8), &'4 u8)` before the normalized `(fn(&'2
+    /// u8), &'2 u8)` (`captured-input-established-by-callable`); an element
+    /// meeting a bare hole (`(_,)`) or its own expectation (`((_,),)` for
+    /// `((x,),)`) makes none.
     pub(super) fn aggregate_copy(&mut self, node: NodeId, t: T) {
         // A probe's shapes roll back.
         if self.inf.probing() {
@@ -947,11 +939,11 @@ impl Body<'_, '_> {
 
     /// The semantic view's generalization at `node` of lazy borrow `from`
     /// whose referent is still a numeric variable: `&'r ?int` with a fresh
-    /// inference region `'r`, uninterned, its same-shape record patched
-    /// as the body ends; the writeback walk interns it with the type
-    /// holding it (PA21 `guarantees/type-capture`: `f(&a)` for `let a =
-    /// 1;` and `fn f<T>(_: T)` interns `&'2 i32` with `f::<&'2 i32>`,
-    /// before the borrow's `&'1 i32`; `/tmp/l134/F5/tc4.rs`).
+    /// inference region `'r`, uninterned, its same-shape record patched as
+    /// the body ends; the writeback walk interns it with the type holding
+    /// it (`guarantees/type-capture`: `f(&a)` for `let a = 1;` and `fn
+    /// f<T>(_: T)` interns `&'2 i32` with `f::<&'2 i32>`, before the
+    /// borrow's `&'1 i32`).
     pub(super) fn lazy_numeric(&mut self, node: NodeId, from: T) -> Option<T> {
         if !self.is_lazy(from) {
             return None;
@@ -981,10 +973,10 @@ impl Body<'_, '_> {
     /// `actual`: fresh inference regions for its lifetimes and its type
     /// arguments generalized, left uninterned ([`Shape::Opaque`]): the
     /// reference interns it as the writeback walk or a goal reaches it,
-    /// after earlier borrows (PA21 `guarantees/static-scalar`: `take(x)`
-    /// for `x: opaque<'4>` interns `opaque<'5>` after `&a`'s types;
-    /// `let y = x;` the same). Its same-shape record keeps its typing
-    /// position, its expected type patched.
+    /// after earlier borrows (`guarantees/static-scalar`: `take(x)` for
+    /// `x: opaque<'4>` interns `opaque<'5>` after `&a`'s types; `let y =
+    /// x;` the same). Its same-shape record keeps its typing position,
+    /// its expected type patched.
     pub(super) fn lazy_opaque(&mut self, node: NodeId, from: T) -> Option<T> {
         if !self.cx.semantics {
             return None;
@@ -1015,8 +1007,8 @@ impl Body<'_, '_> {
             }
             None => self.inf.local_opaque(from)?,
         };
-        // A trait's result keeps its regions (reference probes: `let _ =
-        // S.make();` for `fn make(&self) -> impl Value` makes no region).
+        // A trait's result keeps its regions (`let _ = S.make();` for `fn
+        // make(&self) -> impl Value` makes no region).
         if self.cx.out.types.is_trait_result(id) {
             return None;
         }
@@ -1095,13 +1087,12 @@ impl Body<'_, '_> {
         self.inf.opaque(id, args, &items)
     }
 
-    /// The semantic view's generalization of a function item `actual`
-    /// proves each distinct rigid projection among its type arguments
-    /// that its signature does not name (one it names generalizes there,
-    /// under the signature's binder, first): PA20 loop 120, `loop120/tf_c1`:
-    /// `let _f = id::<T::Out>;` for `fn id<X: ?Sized>()` proves `'2 =
-    /// '2`; `fn id<X>(_: X)` (`tf_d4`) and `fn id<X: ?Sized>(_: &X)`
-    /// (`tf_d10`) prove none.
+    /// The semantic view's generalization of a function item `actual` proves
+    /// each distinct rigid projection among its type arguments that its
+    /// signature does not name (one it names generalizes there, under the
+    /// signature's binder, first): projection: `let _f = id::<T::Out>;` for
+    /// `fn id<X: ?Sized>()` proves `'2 = '2`; `fn id<X>(_: X)` (`tf_d4`) and
+    /// `fn id<X: ?Sized>(_: &X)` (`tf_d10`) prove none.
     pub(super) fn item_argument_proofs(&mut self, actual: T) {
         if !self.cx.semantics {
             return;
@@ -1224,13 +1215,13 @@ impl Body<'_, '_> {
     /// same-shape record keeps its typing position, its expected type
     /// patched (`mixed-variance-still-infers-local-lifetime`: `let mut w
     /// = <u8 as Q>::C;` interns `W<'1, u8>` after a later statement's
-    /// field type; `loop116/a1`, `a4`). `None` when nothing generalizes.
+    /// field type). `None` when nothing generalizes.
     pub(super) fn deferred_aggregate(&mut self, node: NodeId, actual: TyId) -> Option<T> {
         let TyKind::Adt { def, args, targs } = self.cx.out.types.kind(actual) else {
             return None;
         };
         // A generic aggregate's constructor call does not generalize
-        // ([`Body::deferred_local`]; `loop116/c10`: `E::<u8>::X(4, &x)`).
+        // ([`Body::deferred_local`]: `E::<u8>::X(4, &x)`).
         if targs != super::ty::List::EMPTY && self.ctor_call(node) {
             return None;
         }
@@ -1244,14 +1235,14 @@ impl Body<'_, '_> {
     /// A `let`'s generalization of an aggregate `from` with local type
     /// arguments, all known: as [`Body::deferred_aggregate`]'s, its
     /// same-shape record's actual type patched as `from` is interned. A
-    /// call to a generic aggregate's constructor does not generalize
-    /// (the reference: `let w = mk(4u8, &x);`, `let w = v;` do, `let w =
-    /// W(4u8, &x);`, `W::<u16>(4, &x)` do not, `loop116/c*`;
-    /// `generic-lifetime-nested-context`: `let _w = make::<u8>(..);`).
-    /// A deferred local's aggregate generalizes the same way wherever it
+    /// call to a generic aggregate's constructor does not generalize (the
+    /// reference: `let w = mk(4u8, &x);`, `let w = v;` do, `let w =
+    /// W(4u8, &x);`, `W::<u16>(4, &x)` do not;
+    /// `generic-lifetime-nested-context`: `let _w = make::<u8>(..);`). A
+    /// deferred local's aggregate generalizes the same way wherever it
     /// meets a fresh type: a tuple element, an annotation's hole, another
     /// `let` (the reference: `let w = KV; let q = (w, 1);` makes `V<'2>`
-    /// at `w`, interned after `w`'s `V<'1>`, `audit/review117/defer_*`).
+    /// at `w`, interned after `w`'s `V<'1>`).
     pub(super) fn deferred_local(&mut self, node: NodeId, from: T) -> Option<T> {
         if !self.cx.semantics || self.ctor_call(node) {
             return None;
@@ -1280,11 +1271,10 @@ impl Body<'_, '_> {
 
     /// Interns resolved local value type `from` as it flows into a fresh
     /// variable when it holds an aggregate whose only regions are its fn
-    /// pointers' own (PA21 `split-pointer`: `let _ = split(predicate as
+    /// pointers' own (`split-pointer`: `let _ = split(predicate as
     /// fn(&u8) -> bool)` interns `Split<for<'a> fn(&'a u8) -> bool>`
     /// before the body's end proves `split`'s callable bound; so do a
-    /// `let`'s tuple or array of it and a tuple element, reference probes
-    /// `/tmp/l134/F4/p/m1`, `m7`, `w2`, `w3`, `k2`-`k4`; a tuple of the
+    /// `let`'s tuple or array of it and a tuple element,; a tuple of the
     /// pointer itself (`k1`, `k5`) or `Split<u32>` (`v1`) stays for
     /// writeback).
     pub(super) fn binder_regions_value(&mut self, from: T) {
@@ -1363,8 +1353,7 @@ impl Body<'_, '_> {
     /// with type or const parameters (`id::<u8>()`, `take(1u8)`,
     /// `Some(1u8)`, `cn::<3>()`). A unit variant (`None::<u8>`), a free
     /// constant or static, a non-generic free function or constructor and
-    /// one generic only in lifetimes are not (PA20 eleventh audit,
-    /// `review121/let_*`).
+    /// one generic only in lifetimes are not.
     pub(super) fn instantiating_use(&self, def: u32, prefixed: bool) -> bool {
         let d = &self.cx.k.defs[def as usize];
         match d.kind {

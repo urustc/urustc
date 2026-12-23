@@ -1,11 +1,11 @@
-//! The `#[coroutine]` marker's contracts (PA43): its empty input, its one
+//! The `#[coroutine]` marker's contracts: its empty input, its one
 //! closure owner, the features its owner needs and its duplicates, in
 //! source order. The closure's body is then a generated coroutine
 //! ([`crate::names::DefKind::GeneratorBlock`]).
 //!
-//! The order of one attribute's checks is the reference's (notes/pa43.md):
-//! the input, the owner, `coroutines`, a duplicate, then
-//! `stmt_expr_attributes`, which it requires of this marker alone.
+//! The order of one attribute's checks is the reference's: the input, the
+//! owner, `coroutines`, a duplicate, then `stmt_expr_attributes`, which it
+//! requires of this marker alone.
 
 use super::{LResult, LintError, Linter, docattrs};
 use crate::attr::{AttrInput, AttrKind};

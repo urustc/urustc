@@ -1,22 +1,22 @@
-//! Constant evaluation over BodyIR (PA12, PA16): the values of constant
-//! and static initializers and of promoted temporaries.
+//! Constant evaluation over BodyIR: the values of constant and static
+//! initializers and of promoted temporaries.
 //!
 //! A value is the list of its nonzero scalars and pointer relocations at
 //! byte offsets ([`Write`]). A place is storage with identity (a
 //! relocation [`super::data::Target`]: a static, a text, a promoted
 //! object), a temporary's value or a machine local's slot, at a byte
 //! offset; a slice or `str` place also carries its length. Reading a
-//! place slices its storage's value (a static's value is evaluated
-//! first, so reads through references see initializers, while borrowing
-//! a static only names it); a dereference reads the reference and
-//! follows its relocation; a borrow of a temporary promotes its value to
-//! a fresh object. Integer, `bool` and float arithmetic, comparisons and
-//! casts follow Rust's semantics; a NaN computed by float arithmetic or a
+//! place slices its storage's value (a static's value is evaluated first,
+//! so reads through references see initializers, while borrowing a static
+//! only names it); a dereference reads the reference and follows its
+//! relocation; a borrow of a temporary promotes its value to a fresh
+//! object. Integer, `bool` and float arithmetic, comparisons and casts
+//! follow Rust's semantics; a NaN computed by float arithmetic or a
 //! width-changing cast is the canonical positive quiet NaN, while
 //! negation only flips the sign. On the machine, integer arithmetic is
 //! checked: an overflow, a zero divisor, an out-of-range shift or an
 //! out-of-bounds index is a [`Stop::Fault`] with the reference's message;
-//! a promoted value's arithmetic wraps (its code checks it: PA16
+//! a promoted value's arithmetic wraps (its code checks it:
 //! `promotion-overflow`).
 //!
 //! An initializer runs on the constant machine ([`super::machine`]); a
@@ -55,14 +55,14 @@ pub(super) struct CPlace {
     pub offset: u64,
     pub len: u64,
     /// Whether the place is behind a pointer derived from a shared
-    /// reference (PA28: its relocation's immutable provenance).
+    /// reference (its relocation's immutable provenance).
     pub shared: bool,
     /// Whether the place is reached through a raw pointer's dereference,
     /// and that pointer's alignment ([`super::constplace`]).
     pub raw: Raw,
 }
 
-/// How a place is reached through a raw pointer's dereference (PA27).
+/// How a place is reached through a raw pointer's dereference.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Raw {
     /// Not through a raw pointer (or through a reference after one).
@@ -83,7 +83,7 @@ pub(super) enum Base {
     /// A local's slot ([`super::machine`]).
     Local(u32),
     /// An address without provenance (a raw pointer cast from an
-    /// integer, PA27): the place's offset is the address.
+    /// integer): the place's offset is the address.
     Address,
 }
 
@@ -97,8 +97,8 @@ pub(super) enum Stop {
     Fault(&'static str),
     /// A read only a static's own evaluation outside inline constants
     /// may do, with the fault a constant's reports: of a static with
-    /// interior mutability, or of a `static mut`'s initial value (PA28:
-    /// [`super::machine`] decides and runs the statement again).
+    /// interior mutability, or of a `static mut`'s initial value
+    /// ([`super::machine`] decides and runs the statement again).
     StaticOnly(&'static str),
 }
 
@@ -110,15 +110,15 @@ const REMAINDER: &str = "constant signed division overflows";
 const OUT_OF_BOUNDS: &str = "constant index is out of bounds";
 const TEXT_PATTERN: &str = "constant text pattern execution is not implemented";
 const MUTABLE_STATIC: &str = "constant execution cannot read mutable static storage";
-/// A constant's read of a static with interior mutability (PA28).
+/// A constant's read of a static with interior mutability.
 const INTERIOR: &str = "constant execution cannot read interior-mutable static storage";
-/// A read of a pointer to storage whose frame or block has ended (PA28).
+/// A read of a pointer to storage whose frame or block has ended.
 pub(super) const EXPIRED: &str = "constant pointer refers to expired storage";
 const UNINIT_READ: &str = "constant union scalar read uses uninitialized bytes";
 const INVALID_BOOL: &str = "constant union scalar read has invalid bool representation";
 const INVALID_CHAR: &str = "constant union scalar read has invalid char representation";
-/// A read of a pointer's bytes as a number, or of part of a pointer
-/// (PA27: a union field over a reference).
+/// A read of a pointer's bytes as a number, or of part of a pointer (a
+/// union field over a reference).
 pub(super) const POINTER_BYTES: &str =
     "constant scalar read cannot turn symbolic pointer bytes into a number";
 const PROVENANCE_WORD: &str = "symbolic pointer read requires one complete provenance word";
@@ -265,8 +265,8 @@ impl Lower<'_> {
 
     /// Pointer value `inner` of type `from` retyped as `to` at value `v`,
     /// with the metadata an unsizing retyping adds or an upcast replaces:
-    /// the array's length (PA22), or the object's vtable (PA23); `None`
-    /// when it keeps its own.
+    /// the array's length, or the object's vtable; `None` when it keeps
+    /// its own.
     fn ev_metadata(
         &mut self,
         e: &Eval,
@@ -291,8 +291,8 @@ impl Lower<'_> {
     }
 
     /// The value of a promoted call of a `#[rustc_promotable]` `const
-    /// fn` (PA31): its body (its instance's, for an imported or generic
-    /// one) run by the machine over the evaluated arguments.
+    /// fn`: its body (its instance's, for an imported or generic one)
+    /// run by the machine over the evaluated arguments.
     fn promoted_call(
         &mut self,
         e: &Eval,
@@ -375,7 +375,7 @@ impl Lower<'_> {
                         .map_or(0, |w| w.bits);
                     return Ok(Rc::new(write(len, 8)));
                 }
-                // A promotable `const fn`'s call (PA31) runs its body.
+                // A promotable `const fn`'s call runs its body.
                 if !self.is_ctor(def) && self.typed.is_promotable(self.k, def) {
                     return self.promoted_call(e, (callee, item), args);
                 }
@@ -427,7 +427,7 @@ impl Lower<'_> {
                 let from = (e.frame.values + o as usize, ty_of(o));
                 let out = self.ev_cast(kind, from, value.ty, &get(o)?)?;
                 match kind {
-                    // An unsizing raw pointer conversion (PA22, PA23).
+                    // An unsizing raw pointer conversion.
                     CastKind::PointerToPointer => self
                         .ev_metadata(e, v, (from.1, value.ty), &out)?
                         .unwrap_or(out),
@@ -437,7 +437,7 @@ impl Lower<'_> {
             Rvalue::Read(place) => {
                 let p = self.ev_place(e, place)?;
                 let size = self.typed.layouts.get(value.ty).size;
-                // A read through a raw pointer (PA27, PA28).
+                // A read through a raw pointer.
                 if p.raw != Raw::No {
                     self.check_raw_access(p, size, false)?;
                 }
@@ -454,13 +454,13 @@ impl Lower<'_> {
             Rvalue::Borrow(place) => {
                 let p = self.ev_place(e, place)?;
                 let place_ty = self.place_type(e.frame, place);
-                // A reference to a raw place (PA27).
+                // A reference to a raw place.
                 if p.raw != Raw::No
                     && let TyKind::Reference { mutable, .. } = self.typed.types.kind(value.ty)
                 {
                     self.check_raw_reference(p, place_ty, mutable)?;
                 }
-                // An object reference's vtable joins its address (PA23).
+                // An object reference's vtable joins its address.
                 match self.ev_table(e, v, value.ty, p.len)? {
                     Some(table) => {
                         let mut out = self.ev_borrow(e, p, ty::UNIT, place_ty)?;
@@ -471,7 +471,7 @@ impl Lower<'_> {
                 }
             }
             Rvalue::Text(lit) => self.ev_text(e.frame.file, lit, value.ty)?,
-            // Pattern tests (PA13, PA16) and an empty match's validation.
+            // Pattern tests and an empty match's validation.
             Rvalue::IsVariant { variant, place } => {
                 let p = self.ev_place(e, place)?;
                 let t = self.place_type(e.frame, place);
@@ -490,7 +490,7 @@ impl Lower<'_> {
                 let at = e.frame.values + item as usize;
                 match self.data_item_sym(at, ty_of(item)) {
                     // A whole graph's tracked procedure is named through
-                    // its reification shim (PA35, std's `EMPTY_PANIC`).
+                    // its reification shim (std's `EMPTY_PANIC`).
                     Some(sym) => match self.reified_shim(sym, ty_of(item)) {
                         Some(shim) => vec![Write::reloc(0, self.target(Target::Function(shim)), 0)],
                         None => vec![Write::reloc(0, self.function_target(sym)?, 0)],
@@ -512,8 +512,7 @@ impl Lower<'_> {
     }
 
     /// A target procedure: one with a body, a constructor, or one
-    /// declared by its symbol (a foreign function, or an imported one,
-    /// PA29).
+    /// declared by its symbol (a foreign function, or an imported one).
     fn function_target(&mut self, def: u32) -> EResult<u32> {
         if crate::lowir::is_instance(def)
             || crate::lowir::is_closure(def)
@@ -618,7 +617,7 @@ impl Lower<'_> {
                     NO_LEN
                 };
                 // A raw pointer's place records its alignment, or is an
-                // address without provenance (PA27); a reference read is
+                // address without provenance; a reference read is
                 // checked as a reference value.
                 let (raw_pointee, referent) = match self.typed.types.kind(base_ty) {
                     TyKind::Pointer { pointee, .. } if e.machine && !view => (Some(pointee), None),
@@ -634,7 +633,7 @@ impl Lower<'_> {
                     _ => (None, None),
                 };
                 let Some(pointer) = r.iter().find(|w| w.offset == 0 && w.target().is_some()) else {
-                    // A pointer of fragments (PA28).
+                    // A pointer of fragments.
                     if r.iter().any(|w| w.bytes == super::data::FRAGMENT) {
                         return Err(Stop::Fault(PROVENANCE_WORD));
                     }
@@ -662,7 +661,7 @@ impl Lower<'_> {
                     raw: Raw::No,
                 })
             }
-            // An unsized tail field keeps its struct's length (PA22).
+            // An unsized tail field keeps its struct's length.
             ProjKind::Field(ordinal) => {
                 let offset = base.offset + layouts.offset(base_ty, ordinal);
                 if base.raw != Raw::No {
@@ -679,7 +678,7 @@ impl Lower<'_> {
                 })
             }
             // A rest binding's subarray of an array (`[_, r @ ..]`): its
-            // elements from `index`, possibly none (PA25 `rest-views`).
+            // elements from `index`, possibly none (`rest-views`).
             ProjKind::Element(index) if self.subarray_of(base_ty, proj.ty) => {
                 let (stride, len) = sequence(base)?;
                 let count = array_len(self, proj.ty).unwrap_or(0);
@@ -703,7 +702,7 @@ impl Lower<'_> {
             }
             // `Index` is no `const` trait.
             ProjKind::Range { .. } => Err(Stop::Unsupported),
-            // Selected after a length test (PA16).
+            // Selected after a length test.
             ProjKind::FromEnd { offset, .. } => {
                 let (_, len) = sequence(base)?;
                 let index = len
@@ -757,7 +756,7 @@ impl Lower<'_> {
                 (value, sorted)
             }
             Base::Local(l) => return self.read_local(e, l, p.offset, size),
-            // An address has no bytes to read (PA27).
+            // An address has no bytes to read.
             Base::Address => return Err(Stop::Fault(super::constplace::NO_PROVENANCE)),
         };
         if p.offset == 0 && whole.iter().all(|w| w.offset + w.width() <= size) {
@@ -827,11 +826,11 @@ impl Lower<'_> {
     /// Rejects a scalar read of uninitialized bytes or of a pointer's
     /// bytes, or of a `bool` or `char` with an invalid representation:
     /// only a union's field read (directly or through a reference) can
-    /// hold one (PA27), or a raw transfer's bytes (PA28); and a pointer
-    /// read of pointer fragments.
+    /// hold one, or a raw transfer's bytes; and a pointer read of
+    /// pointer fragments.
     pub(super) fn check_scalar(&self, t: TyId, read: &[Write]) -> EResult<()> {
-        // A pointer read of fragments (PA28: bytes of different pointers,
-        // or a pointer's and an integer's).
+        // A pointer read of fragments (bytes of different pointers, or a
+        // pointer's and an integer's).
         if matches!(
             self.typed.types.kind(t),
             TyKind::Pointer { .. } | TyKind::Reference { .. } | TyKind::Function { .. }
@@ -863,7 +862,7 @@ impl Lower<'_> {
     /// The value held by target `t`.
     fn target_value(&self, t: u32) -> EResult<Value> {
         match &self.data.targets[t as usize] {
-            // A foreign static is external storage without a value (PA30).
+            // A foreign static is external storage without a value.
             Target::Static(def)
                 if self.k.foreign.contains_key(def) || self.k.imported.foreign_static(*def) =>
             {
@@ -872,7 +871,7 @@ impl Lower<'_> {
             // Constant execution never reads a mutable static: its value
             // is the program's (rustc's "constant accesses mutable global
             // memory"). A static's own run reads its initial value, as
-            // rustc's does (PA28 `static-mutable-snapshot`).
+            // rustc's does (`static-mutable-snapshot`).
             Target::Static(def) if !self.data.allow_static_only && self.static_mutable(*def) => {
                 Err(Stop::StaticOnly(MUTABLE_STATIC))
             }
@@ -899,7 +898,7 @@ impl Lower<'_> {
         let (target, addend) = match e.base(p.base) {
             Base::Target(target) => (target, p.offset),
             Base::Local(l) => (self.borrow_local(e, l, t)?, p.offset),
-            // An address keeps its bits (PA27).
+            // An address keeps its bits.
             Base::Address => {
                 let mut out = Vec::new();
                 if p.offset != 0 {
@@ -981,7 +980,7 @@ impl Lower<'_> {
         let source = &self.k.files[file as usize];
         let (text, nul) = match *source.ast.literal(LitId(lit)) {
             LitValue::Str(text) | LitValue::ByteStr(text) => (text, false),
-            // A C string's bytes include its terminator (PA31).
+            // A C string's bytes include its terminator.
             LitValue::CStr(text) => (text, true),
             _ => return Err(Stop::Unsupported),
         };
@@ -1000,7 +999,7 @@ impl Lower<'_> {
 
     /// An integer or `bool` type's width in bytes and signedness.
     pub(super) fn int_shape(&self, t: TyId) -> Option<(u32, bool)> {
-        // PA9's primitive type IDs: `i8`..`isize` are 5..=10.
+        // Type checking's primitive type IDs: `i8`..`isize` are 5..=10.
         let signed = (5..=10).contains(&t);
         let unsigned = (ty::U8..=ty::USIZE).contains(&t) || t == ty::BOOL || t == ty::CHAR;
         (signed || unsigned).then(|| (self.typed.layouts.get(t).size as u32, signed))
@@ -1233,7 +1232,7 @@ impl Lower<'_> {
             // A fieldless enum's discriminant: its tag's (or its one
             // variant's), as the runtime cast reads it ([`Lower::enum_cast`]).
             CastKind::EnumToInteger => self.ev_discriminant(from, x)? & mask(to_bytes),
-            // A function item's address (PA22: `g as *const u8`), not its
+            // A function item's address (`g as *const u8`), not its
             // zero-sized value.
             CastKind::PointerToPointer
                 if matches!(self.typed.types.kind(from), TyKind::FnItem { .. }) =>
@@ -1245,7 +1244,7 @@ impl Lower<'_> {
             // a reference cast is its operand's coercion and is never a
             // cast value.
             CastKind::PointerToPointer | CastKind::Coercion => return Ok(x.to_vec()),
-            // An address's bits (PA22): a pointer constant keeps them.
+            // An address's bits: a pointer constant keeps them.
             CastKind::IntegerToPointer => {
                 let (bytes, signed) = int(self, from)?;
                 let wide = if signed {
@@ -1260,7 +1259,7 @@ impl Lower<'_> {
                 return Ok(x.iter().filter(|w| w.offset < 8).copied().collect());
             }
             // The const checker rejects exposing an address; a constant
-            // struct unsizing is outside the evaluator (PA32).
+            // struct unsizing is outside the evaluator.
             CastKind::PointerToInteger | CastKind::Unsize => return Err(Stop::Unsupported),
         };
         Ok(write(out, to_bytes))

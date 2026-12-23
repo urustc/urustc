@@ -1,4 +1,4 @@
-//! Associated-value argument identities (PA25): the `ARGS` of
+//! Associated-value argument identities: the `ARGS` of
 //! `associated-value instance=D:ARGS`.
 //!
 //! The reference interns argument lists in two tables, each numbered from
@@ -8,8 +8,7 @@
 //! per body, so `'1` of two bodies is one item. A row's identity is thus
 //! the number of distinct lists of its table interned before it. This
 //! module replays those internings from the typed facts, in the
-//! reference's order (`student.tests/pa25/l213/`, reference traces as
-//! evidence only):
+//! reference's order (reference traces as evidence only):
 //!
 //! 1. declarations: each trait's own parameters, and each trait impl's
 //!    header path (its trait's lifetime arguments as `'static`, then its
@@ -143,7 +142,7 @@ pub fn number(typed: &Typed, facts: &AssocFacts, printed: &dyn Fn(TyId) -> u32) 
     // predicate as the use is typed, interning the trait's own type
     // arguments, and its use's arguments are interned once the body's
     // inference finishes (`<S as A<u16>>::C`: `[u16]`, then `[S, u16]`
-    // after every use of the body; probes `l214/binder/m*`).
+    // after every use of the body).
     let use_lists = |key: u64, body: (u32, u32)| -> (Vec<Vec<u64>>, Option<Vec<u64>>) {
         let Some(&(def, args)) = typed.const_uses.get(&key) else {
             return (Vec::new(), None);
@@ -159,7 +158,7 @@ pub fn number(typed: &Typed, facts: &AssocFacts, printed: &dyn Fn(TyId) -> u32) 
             lists.push(items(&[], &types[1..], None));
             // The search's shape key: the goal, its regions erased
             // (`for<'a> fn(&'a u8) -> &'a u8` as `fn(&'static u8) ->
-            // &'static u8`, PA20 `local-callable-binder`).
+            // &'static u8`, `local-callable-binder`).
             if let Some(&shape) = facts.shapes.get(&key) {
                 let shape = typed.types.list(shape);
                 if shape.len() == types.len() {
@@ -167,8 +166,7 @@ pub fn number(typed: &Typed, facts: &AssocFacts, printed: &dyn Fn(TyId) -> u32) 
                 }
             }
             // The selection's trial: the impl's arguments (`impl<T, U>
-            // A<(T, U)>` for `A<(u8, u16)>`: `[u8, u16]`, probe
-            // `l214/binder/b10`).
+            // A<(T, U)>` for `A<(u8, u16)>`: `[u8, u16]`).
             if let Some(trial) = facts.trials.get(&key) {
                 lists.push(items(&[], trial, None));
             }
@@ -379,11 +377,11 @@ fn proof_regions(typed: &Typed, bodies: &FxMap<(u32, u32), BodyRegions>, table: 
 /// Step 6 for an evaluation: the reference's protocol for a
 /// lifetime-generic instance whose declared type projects through its
 /// impl's bounds (`selected-scalar`, `selected-nested-pattern`,
-/// `constant-function`, probes `l213/v*`):
+/// `constant-function`):
 ///
 /// - the use's body (`F` regions) reserves the instance's `n` lifetimes
 ///   (`F+1..F+n`); an impl with bounds is then selected by a trial at
-///   `F+n+1`, one without needs no trial (probe `l213/x/regonly.rs`);
+///   `F+n+1`, one without needs no trial;
 /// - the source computation interns the impl's template over the
 ///   selected types, then the source instance, then each bound's premise
 ///   over the source lifetimes, and searches once per bound and once for

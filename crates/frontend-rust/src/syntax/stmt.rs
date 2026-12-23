@@ -231,7 +231,7 @@ impl Parser<'_> {
                     b"auto" => next.is_kw(Keyword::Trait),
                     b"macro_rules" => next.is(Punct::Not),
                     // A `safe` function or static, whose qualifier needs a
-                    // foreign declaration (PA30's item checks).
+                    // foreign declaration (the item checks).
                     b"safe" => next.is_kw(Keyword::Fn) || next.is_kw(Keyword::Static),
                     _ => false,
                 },
@@ -247,8 +247,8 @@ impl Parser<'_> {
                     | Keyword::Use
                     | Keyword::Extern
                     | Keyword::Final => true,
-                    // A `macro` item (PA31 `decl_macro`): the reserved
-                    // word starts no expression.
+                    // A `macro` item (`decl_macro`): the reserved word
+                    // starts no expression.
                     Keyword::Macro => next.is_name(),
                     Keyword::Static => !closure(&next),
                     Keyword::Const => {
@@ -275,8 +275,8 @@ impl Parser<'_> {
     }
 
     /// Whether the statement at `tok` is a `super let` (rustc's
-    /// `parse_stmt_without_recovery`: `super` before `let`; PA9 gates it
-    /// at the keyword).
+    /// `parse_stmt_without_recovery`: `super` before `let`; type
+    /// checking gates it at the keyword).
     pub(super) fn at_super_let(&mut self, tok: super::cursor::Tok) -> PResult<bool> {
         Ok(tok.is_kw(Keyword::Super) && self.peek(1)?.is_kw(Keyword::Let))
     }

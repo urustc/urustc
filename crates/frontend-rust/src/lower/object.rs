@@ -1,4 +1,4 @@
-//! Trait objects (PA23): object references, vtables and virtual calls.
+//! Trait objects: object references, vtables and virtual calls.
 //!
 //! An object reference is the course's 16-byte wide reference: the data
 //! address, then the vtable address at byte 8 ([`super::wide`]). A vtable
@@ -28,12 +28,12 @@
 //! global's in its data's order), placed when the relocation is resolved.
 //!
 //! A call through an object is a call of the shim `@rg.virtual.S.K` (`S`
-//! numbers the objects in first-call order, `K` is the slot): it loads
-//! the data address and the slot's procedure from the vtable and calls it
+//! numbers the objects in first-call order, `K` is the slot): it loads the
+//! data address and the slot's procedure from the vtable and calls it
 //! indirectly with the data address as the receiver. A method whose `self`
-//! is a struct (`Box<Self>`, `Pin<&mut Self>`, PA44) takes that struct
-//! over the data address alone: such a struct is its one pointer, so the
-//! call's holds the wide one at its start and the method's the thin one.
+//! is a struct (`Box<Self>`, `Pin<&mut Self>`) takes that struct over the
+//! data address alone: such a struct is its one pointer, so the call's
+//! holds the wide one at its start and the method's the thin one.
 
 use std::collections::VecDeque;
 
@@ -112,7 +112,7 @@ pub struct Objects {
     pub(super) signatures: Vec<(TyId, u32)>,
     /// Per shim, the references its receiver's pointer is loaded through
     /// to reach the object reference, for a callable object's shim (its
-    /// signature then has no receiver); [`NONE`] for a method's (PA24).
+    /// signature then has no receiver); [`NONE`] for a method's.
     pub(super) depths: Vec<u32>,
     /// A callable object's shims by object shape, arguments and depth,
     /// numbered in demand order.
@@ -122,8 +122,8 @@ pub struct Objects {
     /// concrete callable ([`super::callable`]).
     pub(super) targets: FxMap<TyId, Sym>,
     pub(super) target_of: FxMap<u32, TyId>,
-    /// The method shims of a source core's callable trait method (PA33):
-    /// each spreads its rust-call argument tuple into the slot's inputs.
+    /// The method shims of a source core's callable trait method: each
+    /// spreads its rust-call argument tuple into the slot's inputs.
     spread: crate::names::FxSet<u32>,
     /// Per shim of a method that takes `self` by a struct, that struct
     /// over a sized type ([`crate::mono::Mono::receivers`]).
@@ -132,7 +132,7 @@ pub struct Objects {
     /// caller location after its arguments and passes it on.
     pub(super) tracked: FxMap<u32, u32>,
     /// Per tracked procedure, its reification shim, and per shim its
-    /// target and signature (PA35, [`super::caller`]).
+    /// target and signature ([`super::caller`]).
     pub(super) reified: FxMap<Sym, Sym>,
     pub(super) reified_of: FxMap<u32, (Sym, TyId)>,
 }
@@ -174,8 +174,8 @@ impl Lower<'_> {
     }
 
     /// The object pointer an upcasting raw pointer conversion `value`
-    /// builds from the pair in slot `pair` (PA23 `upcast-raw`), if it
-    /// is one.
+    /// builds from the pair in slot `pair` (`upcast-raw`), if it is
+    /// one.
     pub(super) fn object_cast_upcast(
         &mut self,
         frame: Frame,
@@ -204,9 +204,9 @@ impl Lower<'_> {
     }
 
     /// The table an object pointer's struct unsizing `value` gives its
-    /// source's vtable `table` (PA33, alloc's `Box<dyn Error + Send +
-    /// Sync>` to `Box<dyn Error>`): its upcast table when `value` upcasts,
-    /// else `table` itself.
+    /// source's vtable `table` (alloc's `Box<dyn Error + Send + Sync>` to
+    /// `Box<dyn Error>`): its upcast table when `value` upcasts, else
+    /// `table` itself.
     pub(super) fn struct_upcast_table(
         &mut self,
         frame: Frame,
@@ -246,9 +246,9 @@ impl Lower<'_> {
     /// `base` when the field (of type `field`) is unsized with an object
     /// tail whose vtable is `table`: the end of the fields before it
     /// rounded up to the vtable's alignment, or to the field's own static
-    /// one when larger, recomputed at each projection (PA23
-    /// `storage/tails`). `None` for any other field; the base itself
-    /// when no field precedes it.
+    /// one when larger, recomputed at each projection (`storage/tails`).
+    /// `None` for any other field; the base itself when no field precedes
+    /// it.
     pub(super) fn object_field(
         &mut self,
         frame: Frame,
@@ -675,11 +675,11 @@ impl Lower<'_> {
         Some(sym)
     }
 
-    /// The shim of a call of callable object `object` (PA24) whose
-    /// receiver is `borrows` references to it: an object reference is
-    /// passed by address and a reference to one as itself, both reaching
-    /// the object reference; each further reference is loaded through.
-    /// The shim calls the slot of the object's strongest callable kind
+    /// The shim of a call of callable object `object` whose receiver is
+    /// `borrows` references to it: an object reference is passed by
+    /// address and a reference to one as itself, both reaching the
+    /// object reference; each further reference is loaded through. The
+    /// shim calls the slot of the object's strongest callable kind
     /// `kind`.
     pub(super) fn callable_virtual(
         &mut self,
@@ -719,7 +719,7 @@ impl Lower<'_> {
         signature: TyId,
     ) -> Option<Operand> {
         let sym = self.virtual_callee(frame, item, signature)?;
-        // A function pointer passes no location (PA35).
+        // A function pointer passes no location.
         let item = self.val(frame, item).0;
         let sym = self.reified_shim(sym, item).unwrap_or(sym);
         let dst = self.temp();
@@ -791,7 +791,7 @@ impl Lower<'_> {
                     self.p.data.push(DataItem::Zero(8));
                     continue;
                 }
-                // A callable object's target (PA24).
+                // A callable object's target.
                 let sym = match sym {
                     crate::mono::CALLABLE_SLOT => {
                         let at = match separate {
@@ -812,7 +812,7 @@ impl Lower<'_> {
                     sym if self.typed.callers.tracked.contains_key(&method) => sym,
                     sym => self.reified_slot(sym),
                 };
-                // (A provider-compiled method is its declaration, PA32.)
+                // (A provider-compiled method is its declaration, core.)
                 if (SYM_INST..crate::lowir::SYM_DROP).contains(&sym)
                     || crate::lowir::is_closure(sym)
                     || self.body_of.get(sym as usize).is_some_and(|&at| at != NONE)
@@ -862,8 +862,8 @@ impl Lower<'_> {
                 at => self.p.globals[at as usize] = global,
             }
             // A table's new callables (and theirs) are lowered before the
-            // next table is built (PA24 `captured-dispatch/generic-weaker`:
-            // each table's adapter, then its closure instance).
+            // next table is built (`captured-dispatch/generic-weaker`: each
+            // table's adapter, then its closure instance).
             if !self.demand.queue.is_empty() {
                 return;
             }
@@ -885,7 +885,7 @@ impl Lower<'_> {
         if depth != NONE {
             kinds.push(Some(Ty::Ptr));
         }
-        // A by-value object receiver is its wide pointer's address (PA33).
+        // A by-value object receiver is its wide pointer's address.
         for &p in self.typed.types.list(params) {
             kinds.push(match self.typed.types.kind(p) {
                 TyKind::Dynamic { .. } => Some(Ty::Ptr),

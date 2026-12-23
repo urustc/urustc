@@ -1,5 +1,5 @@
-//! Aggregate lowering (PA12): object slots, projections, transfers and
-//! the private aggregate calling convention.
+//! Aggregate lowering: object slots, projections, transfers and the
+//! private aggregate calling convention.
 //!
 //! A positive-sized tuple, array, struct or enum value lives in an
 //! `obj<SIZExALIGN>` slot: constructors, calls and by-value reads each
@@ -64,23 +64,22 @@ pub enum Addr {
     /// A zero-sized local; its slot is allocated when an address is needed.
     Local(u32),
     /// The referent of the pointer held in a slot, loaded again at each
-    /// use (PA13 guard views).
+    /// use (guard views).
     Deref(u32),
     /// Read-only data global `@rg.data.N` (a static).
     Global(u32),
     /// A zero-sized array or slice element, an index into
     /// [`super::func::Scratch::elements`]: its address is formed only when
     /// one is needed (a borrow), as the reference does; a read or write of
-    /// the element forms none (PA22 `integration/bounds-zst`).
+    /// the element forms none (`integration/bounds-zst`).
     Element(u32),
     /// A zero-sized field at a nonzero offset that the body never
     /// borrows, an index into [`super::func::Scratch::fields`] (its base
     /// and offset): a read of it forms no address, as the reference's
     /// (`let (n, marker) = t;` with `marker: ()`,
     /// `projection-casts/tuple-input`); a borrowed one's is formed at
-    /// its projection (a captured zero-sized closure called through
-    /// the environment, `match-captures/native-order`; probes
-    /// `/tmp/l142/tq/q*.rs`).
+    /// its projection (a captured zero-sized closure called through the
+    /// environment, `match-captures/native-order`).
     Field(u32),
 }
 
@@ -101,11 +100,11 @@ pub(super) fn align_at(align: u32, offset: u64) -> u32 {
 }
 
 impl Lower<'_> {
-    /// The representation of `t`, every object by its address but those
-    /// a scalar stands for in the taught convention ([`Lower::repr`] adds
-    /// a whole graph's), or `None` outside the profile. A type no
-    /// instance decided, or a generated body's whose frame none planned,
-    /// has no size to give (PA44).
+    /// The representation of `t`, every object by its address but those a
+    /// scalar stands for in the taught convention ([`Lower::repr`] adds a
+    /// whole graph's), or `None` outside the profile. A type no instance
+    /// decided, or a generated body's whose frame none planned, has no
+    /// size to give.
     pub(super) fn plain_repr(&self, t: TyId) -> Option<Repr> {
         let (types, layouts) = (&self.typed.types, &self.typed.layouts);
         let layout = layouts.get(t);
@@ -126,12 +125,12 @@ impl Lower<'_> {
         match self.typed.types.kind(t) {
             TyKind::Tuple(_) | TyKind::Array { .. } => {}
             TyKind::Adt { .. } => {}
-            // A wide float (`f16`, `f128`): a bit object (PA26).
+            // A wide float (`f16`, `f128`): a bit object.
             TyKind::Prim(_) if super::wide_float_ty(t).is_some() => {}
-            // A closure's environment (PA24).
+            // A closure's environment.
             TyKind::Closure { .. } => {}
-            // A slice or `str` reference (or raw pointer, PA22): the
-            // 16-byte pointer/length object (thin ones are scalars above).
+            // A slice or `str` reference (or raw pointer): the 16-byte
+            // pointer/length object (thin ones are scalars above).
             TyKind::Reference { .. } | TyKind::Pointer { .. } => {}
             _ => return None,
         }
@@ -149,10 +148,10 @@ impl Lower<'_> {
         let adts = &self.typed.adts;
         // Under the source model a transparent aggregate over a non-null
         // scalar (a reference, `NonNull`, `NonZero`) passes as that
-        // scalar, as the reference passes it (PA32: core's
-        // `fmt::rt::Argument` calls a `fn(&T)` as a `fn(NonNull<()>)`;
-        // a wrapper of `u8`, `bool` or a raw pointer stays an object,
-        // PA31 `derived-sizing-transport`).
+        // scalar, as the reference passes it (core's `fmt::rt::Argument`
+        // calls a `fn(&T)` as a `fn(NonNull<()>)`; a wrapper of `u8`,
+        // `bool` or a raw pointer stays an object,
+        // `derived-sizing-transport`).
         if self.typed.layouts.source
             && self
                 .typed
@@ -177,7 +176,7 @@ impl Lower<'_> {
                 (a.first..a.first + a.count).all(|v| adts.variants[v as usize].count == 0);
             // An explicit integer representation passes the tag itself;
             // a default-representation enum is an object like any other
-            // (PA12 `tag-i8`/`tag-fieldless`, PA13 `large-tags` and
+            // (`tag-i8`/`tag-fieldless`, `large-tags` and
             // `unit-variants`).
             (a.is_enum && a.repr.int.is_some() && layout.tag != NONE && fieldless)
                 .then(|| super::native(&self.typed.types, layout.tag))
@@ -314,7 +313,7 @@ impl Lower<'_> {
                 if ty == NONE {
                     return Err(self.error(frame, node, UNSUPPORTED));
                 }
-                // A foreign static takes its linker name here (PA30).
+                // A foreign static takes its linker name here.
                 if self.k.foreign.contains_key(&def) {
                     self.link_foreign_static(def)
                         .map_err(|message| self.error(frame, node, message))?;
@@ -339,7 +338,7 @@ impl Lower<'_> {
     /// Projection `id`'s subslice of the array at `base` with element
     /// type and length `array`, less `cuts` (prefix, suffix) elements:
     /// the address at the prefix's offset, its length the array's less
-    /// both cuts (PA26: an array's constant range index).
+    /// both cuts (an array's constant range index).
     fn array_subslice(
         &mut self,
         frame: Frame,
@@ -389,7 +388,7 @@ impl Lower<'_> {
             ProjKind::Deref { .. } => {
                 let layout = self.typed.layouts.get(proj.ty);
                 // A slice referent aligns as its element (the reference's
-                // `copyobj 16x8` of `s[i]`; PA32 core's `[MaybeUninit<Part>]`).
+                // `copyobj 16x8` of `s[i]`; core's `[MaybeUninit<Part>]`).
                 let align = match self.typed.types.kind(proj.ty) {
                     TyKind::Slice(elem) => self.typed.layouts.get(elem).align,
                     _ => layout.align,
@@ -402,9 +401,9 @@ impl Lower<'_> {
                 };
                 // A wide reference's length is loaded after its pointer
                 // (a guard view's pointer is loaded once here); a guard
-                // view's own dereference is the viewed reference.
-                // alloc's `Box` holds its pointer first (PA33: `Unique`'s
-                // `NonNull`, wide for an unsized pointee).
+                // view's own dereference is the viewed reference. alloc's
+                // `Box` holds its pointer first (`Unique`'s `NonNull`,
+                // wide for an unsized pointee).
                 let boxed = self.box_pointee(base_ty);
                 if boxed.is_some() && self.typed.layouts.offset(base_ty, 0) != 0 {
                     return Err(self.error(frame, node, UNSUPPORTED));
@@ -483,7 +482,7 @@ impl Lower<'_> {
                 let base = self.loaded(frame, base);
                 self.slice_select(frame, (id, proj.kind, proj.base), base, node)?
             }
-            // An array's constant range index (PA26): the subslice at the
+            // An array's constant range index: the subslice at the
             // prefix's offset, its length the array's less both cuts.
             ProjKind::Subslice { prefix, suffix }
                 if let TyKind::Array {
@@ -502,7 +501,7 @@ impl Lower<'_> {
                 let offset = self.typed.layouts.offset(base_ty, ordinal);
                 let align = align_at(base.align, offset);
                 // The unsized tail field of an unsized struct place has
-                // the place's length (PA18 struct unsizing).
+                // the place's length (struct unsizing).
                 if let Place::Projection(p) = proj.base
                     && !self.typed.layouts.get(proj.ty).is_sized()
                 {
@@ -510,7 +509,7 @@ impl Lower<'_> {
                 }
                 // A field of a referent loads the pointer once here.
                 let base = self.loaded(frame, base);
-                // An object-tailed field aligns by its vtable (PA23).
+                // An object-tailed field aligns by its vtable.
                 if let super::wide::Meta::Len(table) = self.f.proj_meta[id as usize]
                     && let Some(at) =
                         self.object_field(frame, base, (base_ty, ordinal, proj.ty), table)

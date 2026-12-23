@@ -1,27 +1,26 @@
-//! Overloaded operators (PA26): an operator whose operand is not a
-//! primitive is the call of its library trait's method, as rustc's
+//! Overloaded operators: an operator whose operand is not a primitive
+//! is the call of its library trait's method, as rustc's
 //! `check_overloaded_binop` makes it.
 //!
-//! The reference's rule (probes `/tmp/l151/p/e1.rs`–`e6.rs`): a binary
-//! operator is overloaded once its `ops` trait is published (an import
-//! or path names it) and its left operand's type is not a primitive or
-//! a numeric variable; otherwise it keeps PA10's builtin rules (`&a +
-//! 2u8` without `Add` named is a type mismatch, `a + &2u8` for `a: u8`
-//! too). An overloaded operator owes `L: Add<R>` at the operator, its
-//! value is `<L as Add<R>>::Output`, and it is recorded as a method call
-//! whose receiver is the left operand (by value) and whose argument is
-//! the right one: the call facts PA11 lowers, PA14 moves and PA15
-//! relates as any method call's.
+//! The reference's rule: a binary operator is overloaded once its `ops`
+//! trait is published (an import or path names it) and its left
+//! operand's type is not a primitive or a numeric variable; otherwise it
+//! keeps attribute checking's builtin rules (`&a + 2u8` without `Add`
+//! named is a type mismatch, `a + &2u8` for `a: u8` too). An overloaded
+//! operator owes `L: Add<R>` at the operator, its value is `<L as
+//! Add<R>>::Output`, and it is recorded as a method call whose receiver
+//! is the left operand (by value) and whose argument is the right one:
+//! the call facts body construction lowers, the ownership check moves
+//! and the region check relates as any method call's.
 //!
 //! A `no_core` crate's builtin operation owes its operator's language
-//! trait (PA31, [`SOURCE_LANGS`]), declared by the crate or a source core
-//! of its graph. The reference's order (probes
-//! `student.tests/pa31/audit183/ops`): an arithmetic, bitwise or shift
+//! trait ([`SOURCE_LANGS`]), declared by the crate or a source core of
+//! its graph. The reference's order: an arithmetic, bitwise or shift
 //! operator's after both operands are typed and before they meet (`a +
-//! true` is the operator's error); a comparison's once its operands
-//! meet (`a == true` is a type mismatch); a negation's (a negative
-//! literal pattern's too) after its operand; an index's after the index
-//! is typed, before the base's array test.
+//! true` is the operator's error); a comparison's once its operands meet
+//! (`a == true` is a type mismatch); a negation's (a negative literal
+//! pattern's too) after its operand; an index's after the index is typed,
+//! before the base's array test.
 
 use super::body::{Body, OpClass, PFact};
 use super::infer::{T, VarKind, View};
@@ -38,9 +37,9 @@ const LIBRARY_IMPL: &str = "operator requires its library trait implementation";
 const MUTABLE_INDEX: &str = "mutable indexing requires an IndexMut implementation";
 
 /// The language traits a `no_core` crate's builtin operations and
-/// statics owe (PA31), by [`super::traits::Traits::source_langs`] bit:
-/// each binary operator's in [`crate::names::library::op_index`] order,
-/// each compound assignment's from [`LANG_ASSIGN`], then `neg`, `not`,
+/// statics owe, by [`super::traits::Traits::source_langs`] bit: each
+/// binary operator's in [`crate::names::library::op_index`] order, each
+/// compound assignment's from [`LANG_ASSIGN`], then `neg`, `not`,
 /// `index`, `eq`, `partial_ord` and `sync` (a non-`mut` static's).
 pub(super) const SOURCE_LANGS: [&str; 26] = [
     "add",
@@ -124,7 +123,7 @@ pub(super) fn source_lang_bit(spelling: &str) -> u32 {
         .map_or(0, |at| 1 << at)
 }
 
-/// The [`SOURCE_LANGS`] bits of the operators file `ast` writes (PA32: a
+/// The [`SOURCE_LANGS`] bits of the operators file `ast` writes (a
 /// source client's operator traits, declared from its source core).
 pub(super) fn written_operators(ast: &crate::syntax::Ast) -> u32 {
     use crate::syntax::{BinOp, UnOp};
@@ -165,7 +164,7 @@ impl Cx<'_> {
     }
 
     /// A `no_core` crate's own [`SOURCE_LANGS`] trait `lang` and its
-    /// method `method` (PA32).
+    /// method `method`.
     pub(super) fn source_op_member(&self, lang: usize, method: &str) -> Option<(u32, u32)> {
         let def = *self.out.traits.source_defs.get(&(lang as u32))?;
         let name = self.k.names.find(method)?;
@@ -178,20 +177,17 @@ impl Cx<'_> {
 }
 
 impl Body<'_, '_> {
-    /// The source trait method (PA32) operator `lang` of [`SOURCE_LANGS`]
-    /// calls when one of its operands' types `operands` is not a
-    /// primitive or variable (rustc's `is_builtin_binop`: `a / b` for `T:
-    /// Div`, `a + b` for `b: &u32`), as the library's (PA26); primitive
-    /// operands keep the builtin operation. The reference owes the trait
-    /// for those too (`u32 / u32` without an impl fails; known
-    /// differences, `notes/pa32.md`; probes
-    /// `student.tests/pa32/loop177/ops`). An operand of unknown type is
-    /// decided by what is pending first, as rustc resolves it before the
-    /// test; one that stays unknown is no primitive either: `|a, b| a + b`
-    /// calls the trait of whatever the operands become
+    /// The source trait method operator `lang` of [`SOURCE_LANGS`] calls
+    /// when one of its operands' types `operands` is not a primitive or
+    /// variable (rustc's `is_builtin_binop`: `a / b` for `T: Div`, `a + b`
+    /// for `b: &u32`), as the library's; primitive operands keep the
+    /// builtin operation. The reference owes the trait for those too (`u32
+    /// / u32` without an impl fails; known differences). An operand of
+    /// unknown type is decided by what is pending first, as rustc resolves
+    /// it before the test; one that stays unknown is no primitive either:
+    /// `|a, b| a + b` calls the trait of whatever the operands become
     /// ([`Body::open_operators`]), and a pending projection is rigid
-    /// (`bits >> n` for `bits: <F as Float>::Int`, probes
-    /// `loop177/projops`).
+    /// (`bits >> n` for `bits: <F as Float>::Int`).
     pub(super) fn source_overload(
         &mut self,
         lang: usize,
@@ -245,7 +241,7 @@ impl Body<'_, '_> {
 
     /// The published operator trait overloading binary operator `op` of
     /// a primitive left operand for a right operand of type `tr` that is
-    /// not one (`1u32 << &3usize`, `2 * W(1)`: PA26 `borrowed-shifts`).
+    /// not one (`1u32 << &3usize`, `2 * W(1)`: `borrowed-shifts`).
     pub(super) fn overloaded_right(&mut self, op: crate::syntax::BinOp, tr: T) -> Option<LibTrait> {
         match self.view(tr) {
             View::Prim | View::Never | View::Var(_) => None,
@@ -285,14 +281,14 @@ impl Body<'_, '_> {
         (!primitive).then_some(lt)
     }
 
-    /// The compound assignment trait overloading compound assignment
-    /// `op` of a place of type `tp` by a value of type `tv`, if either is
-    /// not a primitive, a variable or (the value) a reference (those keep
-    /// PA10's and PA24's rules). The reference owes the trait then
-    /// whether or not an import or path names it (probes
-    /// `/tmp/l151/p/asg/a1.rs`, `a2.rs`, `a8.rs`, `a11.rs`: `c += 4u32`
-    /// for a struct, tuple or array `c`, `x += C(4)` for `x: u32`); one
-    /// no path names has no typed records, nor so any implementation.
+    /// The compound assignment trait overloading compound assignment `op`
+    /// of a place of type `tp` by a value of type `tv`, if either is not
+    /// a primitive, a variable or (the value) a reference (those keep
+    /// attribute checking's and closure typing's rules). The reference
+    /// owes the trait then whether or not an import or path names it (`c
+    /// += 4u32` for a struct, tuple or array `c`, `x += C(4)` for `x:
+    /// u32`); one no path names has no typed records, nor so any
+    /// implementation.
     pub(super) fn overloaded_assign(
         &mut self,
         node: NodeId,
@@ -336,9 +332,9 @@ impl Body<'_, '_> {
 
     /// Types index expression `node` on a value of type `base` (its
     /// references peeled `derefs` times) whose type the published `Index`
-    /// overloads (PA26): the index, then the call `Index::index(&base,
-    /// index)`, whose result's referent is the place's type. A mutable
-    /// use makes it `IndexMut::index_mut` ([`Body::index_mutably`]).
+    /// overloads: the index, then the call `Index::index(&base, index)`,
+    /// whose result's referent is the place's type. A mutable use makes
+    /// it `IndexMut::index_mut` ([`Body::index_mutably`]).
     pub(super) fn overloaded_index(
         &mut self,
         node: NodeId,
@@ -422,8 +418,7 @@ impl Body<'_, '_> {
     /// exception); one reached through a dereference or adjusted
     /// mutably (a method receiver's autoref or reborrow, a coercion to
     /// `&mut`) lacks the operator's implementation
-    /// (`reference-deref-missing`; probes `student.tests/pa26/l151/
-    /// index`, `l214/indexmut`).
+    /// (`reference-deref-missing`).
     pub(super) fn index_mutably_as(&mut self, place: NodeId, written: bool) -> TResult<()> {
         use crate::syntax::UnOp;
         let mut node = place;
@@ -431,7 +426,7 @@ impl Body<'_, '_> {
         loop {
             match self.ast.node(node).kind {
                 Kind::Group(inner) => node = inner,
-                // A source core's overloaded dereference (PA32) is its
+                // A source core's overloaded dereference is its
                 // `deref_mut` language trait's.
                 Kind::Field { value: operand, .. }
                 | Kind::Unary {
@@ -472,7 +467,7 @@ impl Body<'_, '_> {
                     node = operand;
                 }
                 Kind::Index { value, .. } => {
-                    // Its base's overloaded `Deref` steps (PA32) use
+                    // Its base's overloaded `Deref` steps use
                     // `deref_mut` too.
                     if let Some(steps) = self.index_steps.remove(&node.index()) {
                         self.mutable_steps(node, &steps)?;
@@ -491,7 +486,7 @@ impl Body<'_, '_> {
                             continue;
                         }
                         // A source core's is its `index_mut` language
-                        // trait's (PA32, [`super::indexsource`]).
+                        // trait's ([`super::indexsource`]).
                         let Some(member) = self.cx.index_mut_member() else {
                             let message = match through_deref {
                                 true => LIBRARY_IMPL,
@@ -514,8 +509,7 @@ impl Body<'_, '_> {
     /// receiver passed by value (`reborrow`; rustc's
     /// `pick_by_value_method` makes it `&mut *recv`) makes an overloaded
     /// index there use `IndexMut` (rustc's `apply_adjustments`
-    /// `autoborrow_mut`: `w[0].bump()` for `Output = &mut C`, probes
-    /// `student.tests/pa26/audit164/indexmut`).
+    /// `autoborrow_mut`: `w[0].bump()` for `Output = &mut C`).
     pub(super) fn method_fact(
         &mut self,
         node: NodeId,
@@ -586,10 +580,10 @@ impl Body<'_, '_> {
     }
 
     /// Rewrites overloaded index `node`'s facts and region use (from
-    /// positions `at`) to the call of `IndexMut` trait `member`'s
-    /// `index_mut` (its trait and method) over `targs`; an overloaded
-    /// dereference's to `DerefMut::deref_mut` (PA32). The shared call's records lie
-    /// at their positions, so a chain of n indexes is rewritten in O(n).
+    /// positions `at`) to the call of `IndexMut` trait `member`'s `index_mut`
+    /// (its trait and method) over `targs`; an overloaded dereference's to
+    /// `DerefMut::deref_mut`. The shared call's records lie at their
+    /// positions, so a chain of n indexes is rewritten in O(n).
     fn make_index_mut(
         &mut self,
         node: NodeId,
@@ -656,20 +650,19 @@ impl Body<'_, '_> {
     }
 
     /// Types comparison `node` (`==`, `!=`, `<`, `<=`, `>`, `>=`) of a
-    /// left operand of type `tl` (PA26): the right operand, then the
-    /// builtin comparison when both are primitives (or variables or `!`),
-    /// else the call of `PartialEq::eq(&left, &right)` (`ne`, or
+    /// left operand of type `tl`: the right operand, then the builtin
+    /// comparison when both are primitives (or variables or `!`), else
+    /// the call of `PartialEq::eq(&left, &right)` (`ne`, or
     /// `PartialOrd`'s `lt`, `le`, `gt`, `ge`), both operands borrowed
     /// (rustc's `check_overloaded_binop`; the reference overloads a
-    /// comparison either of whose operands is not a primitive, probes
-    /// `/tmp/l152/p/o1.rs`–`o10.rs`: `3u32 == S(1)` selects `impl
-    /// PartialEq<S> for u32`, `1u8 == &1u8` owes `u8: PartialEq<&u8>`,
-    /// `() == ()` owes `(): PartialEq`). An operand of unknown type (a
-    /// general inference variable, not `{integer}` or `{float}`) is not
-    /// a primitive either: `|a, b| a == b` calls `eq` whatever `a`
-    /// becomes (rustc's lookup of an unresolved operand; the reference's
-    /// call, audit probes `student.tests/pa26/audit154/varcmp`). The
-    /// trait is typed at its first such use ([`Cx::ensure_cmp_typed`]).
+    /// comparison either of whose operands is not a primitive,: `3u32 ==
+    /// S(1)` selects `impl PartialEq<S> for u32`, `1u8 == &1u8` owes `u8:
+    /// PartialEq<&u8>`, `() == ()` owes `(): PartialEq`). An operand of
+    /// unknown type (a general inference variable, not `{integer}` or
+    /// `{float}`) is not a primitive either: `|a, b| a == b` calls `eq`
+    /// whatever `a` becomes (rustc's lookup of an unresolved operand; the
+    /// reference's call). The trait is typed at its first such use
+    /// ([`Cx::ensure_cmp_typed`]).
     pub(super) fn comparison(
         &mut self,
         node: NodeId,
@@ -729,9 +722,9 @@ impl Body<'_, '_> {
             Gt => (CMP_PARTIAL_ORD, 3),
             _ => (CMP_PARTIAL_ORD, 4),
         };
-        // A source core's own `eq` or `partial_ord` trait's method (PA32;
-        // the library's comparison traits are declared in a `no_core`
-        // crate too).
+        // A source core's own `eq` or `partial_ord` trait's method (the
+        // library's comparison traits are declared in a `no_core` crate
+        // too).
         let member = match self.cx.source_op_member(lang, comparison_method(op).1) {
             Some(member) => Some(member),
             None => self
@@ -779,7 +772,7 @@ impl Body<'_, '_> {
     }
 
     /// A source core's overloaded binary operator or compound assignment
-    /// `node` of `member` over left operand type `tl` (PA33), in rustc's
+    /// `node` of `member` over left operand type `tl`, in rustc's
     /// `check_overloaded_binop` order: the goal over a fresh right
     /// operand type first, which the pending goals decide where they can
     /// (`String += &String` selects `impl AddAssign<&str> for String`),
@@ -1014,11 +1007,11 @@ impl Body<'_, '_> {
     /// (trait `trait_def`'s `method` over `targs`) at the loop `node`: its
     /// goal is owed at the loop, and its signature's projections are
     /// proved there under quantified proofs before the call's regions
-    /// (PA26 loop 159 reference fixtures, `student.tests/pa26/l159`:
-    /// `slice-iter-mut`'s `IM<'3, T>` and `&'4 mut u8` proofs, then
-    /// `next`'s `call-argument` region and the goals' `inference` regions,
-    /// all at the loop). Its facts are recorded at `facts` (`next`'s at
-    /// the pattern, as [`Self::trait_method_call_at`]'s).
+    /// (reference fixtures: `slice-iter-mut`'s `IM<'3, T>` and `&'4 mut
+    /// u8` proofs, then `next`'s `call-argument` region and the goals'
+    /// `inference` regions, all at the loop). Its facts are recorded at
+    /// `facts` (`next`'s at the pattern, as
+    /// [`Self::trait_method_call_at`]'s).
     pub(super) fn for_call(
         &mut self,
         (node, facts): (NodeId, NodeId),
@@ -1030,8 +1023,8 @@ impl Body<'_, '_> {
         let first = self.inf.projections.len();
         let item = self.cx.out.def_ty[method as usize];
         // A parameter's declared type names the function's binder: the
-        // signature takes it one binder in (`fn(&'b1 mut [u8]) ->
-        // <&'b1 mut [u8] as IntoIterator>::IntoIter`, PA26 loop 160).
+        // signature takes it one binder in (`fn(&'b1 mut [u8]) -> <&'b1
+        // mut [u8] as IntoIterator>::IntoIter`, operator typing).
         let known: Vec<T> = targs.iter().map(|&t| self.inf.shallow(t)).collect();
         let types = &self.cx.out.types;
         let shift = known
@@ -1067,8 +1060,8 @@ impl Body<'_, '_> {
                 });
             }
         }
-        // Each loop proves its own (PA26 loop 160 probe `l160/q/r3`: a
-        // second loop over a parameter of the same type proves again).
+        // Each loop proves its own (operator typing: a second loop over
+        // a parameter of the same type proves again).
         if !own.is_empty() && self.inf.has_projection_work() {
             let each = std::mem::replace(&mut self.sem.site_each, true);
             let proved = self.method_site_proofs(node, &own, false, callee);
@@ -1088,17 +1081,16 @@ impl Body<'_, '_> {
     }
 
     /// The semantic view's unsizing of a `for` loop's source `&'r [T; N]`
-    /// (either mutability) to `&'r [T]` (PA26 loop 159 reference probes
-    /// `student.tests/pa26/l159/u`: `for x in &mut a` interns `[u8]` and
-    /// `&'1 mut [u8]` as the body ends, a user trait's by-value array
-    /// receiver nothing).
+    /// (either mutability) to `&'r [T]` (operator typing: `for x in &mut
+    /// a` interns `[u8]` and `&'1 mut [u8]` as the body ends, a user
+    /// trait's by-value array receiver nothing).
     pub(super) fn for_source_unsize(&mut self, source: T) {
         let Some(mut src) = self.complete(source) else {
             return;
         };
         // A parameter's declared type unsizes as the body sees it, under
         // the universal aliases (`&'1 mut [u8]` for `a: &mut [u8; 2]`,
-        // PA26 loop 160 probe `l160/p/a1`).
+        // operator typing).
         if !self.aliases.is_empty() && self.cx.out.types.binds_within(src, 1) {
             let aliases = self.aliases.clone();
             src = self.cx.out.types.substitute(src, &aliases);
@@ -1146,8 +1138,8 @@ impl Body<'_, '_> {
 
 impl Cx<'_> {
     /// The `IndexMut` trait and its `index_mut` method: a source core's
-    /// language item (PA32, [`super::indexsource`]) or the published
-    /// library trait; `None` while neither exists.
+    /// language item ([`super::indexsource`]) or the published library
+    /// trait; `None` while neither exists.
     pub(super) fn index_mut_member(&self) -> Option<(u32, u32)> {
         match self.lang_member(super::traits::Lang::IndexMut, "index_mut") {
             Some(member) => Some(member),
