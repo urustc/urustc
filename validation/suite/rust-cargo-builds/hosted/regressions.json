@@ -20,6 +20,7 @@
     "pa22/tests/hosted-thin-data.json",
     "pa24/tests/hosted-input-lifetime-bounds.json",
     "pa25/tests/hosted-c-string-lengths.json",
+    "pa25/tests/hosted-nonzero-constant-patterns.json",
     "pa25/tests/hosted-null-check-undetermined.json",
     "pa25/tests/hosted-null-checks.json",
     "pa26/tests/hosted-alias-variant-pattern-arguments.json",

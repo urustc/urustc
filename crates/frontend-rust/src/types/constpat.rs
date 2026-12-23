@@ -389,6 +389,14 @@ impl Cx<'_> {
                         };
                         fty = self.out.types.subst(fty, s);
                     }
+                    // Its normal form (`NonZero<T>` stores a projection), and
+                    // the base of a type restricted to a range.
+                    if self.out.types.has_projections(fty) {
+                        fty = self.normalize_in(fty, None);
+                    }
+                    while let TyKind::Pattern { base, .. } = self.out.types.kind(fty) {
+                        fty = base;
+                    }
                     children.push((FieldSel::Nominal(field), values[(first + i) as usize], fty));
                 }
                 product(variant, self.expand_fields(e, &children, false)?)

@@ -45,7 +45,9 @@ evaluating checked constant bodies, and inspecting the resulting values.
   with the constant's value field by field through structs, enums, tuples,
   arrays and references, as the runtime match does. Evaluate the constant
   before testing it. Comparing `str` text needs a const `PartialEq`, so such
-  a pattern cannot contain a `str` value.
+  a pattern cannot contain a `str` value. Normalize each field's type first:
+  the storage of a [`NonZero<T>`](../../validation/suite/rust-constant-evaluation/tests/spec/hosted-nonzero-constant-patterns/main.rs)
+  is an associated type of `T`.
 - Evaluate closed required initializers and repeat counts. Preserve typed
   identity across selected calls and initializer dependencies. Diagnose
   dependency cycles. Defer undemanded generic and associated initializers
