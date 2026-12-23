@@ -155,8 +155,7 @@ pub fn write_view(k: &Crate, typed_crate: &Typed, out: &mut impl Write) -> io::R
         records.push(b" cleanup=pending");
         records.end()?;
     }
-    // Each function's `self` parameter, whose node a bodiless
-    // function's rows add.
+    // Each function's `self` parameter.
     let receivers = super::itemview::receivers(k, t, functions.iter().map(|f| (f.0, f.2)));
     for r in &receivers {
         pair(&mut records, b"receiver parameter=", (r.file, r.param));
@@ -172,10 +171,6 @@ pub fn write_view(k: &Crate, typed_crate: &Typed, out: &mut impl Write) -> io::R
     }
     let generic_rows = super::itemview::generic_nodes(k, t);
     let mut generics = generic_rows.iter().peekable();
-    let mut params = receivers
-        .iter()
-        .map(|r| (crate::names::node_key(r.file, r.param), r.ty))
-        .peekable();
     let mut initializers = t.initializers.clone();
     initializers.sort_by_key(|i| i.def);
     for i in &initializers {
@@ -206,12 +201,10 @@ pub fn write_view(k: &Crate, typed_crate: &Typed, out: &mut impl Write) -> io::R
             let key = crate::names::node_key(file, node);
             while items.next_if(|i| i.0 < key).is_some() {}
             let item = items.next_if(|i| i.0 == key).map(|i| i.1);
-            while params.next_if(|p| p.0 < key).is_some() {}
-            let param = params.next_if(|p| p.0 == key).map(|p| p.1);
             while generics.next_if(|g| g.0 < key).is_some() {}
             let generic = generics.next_if(|g| g.0 == key);
             let row = row_type(ast, types, (node, recorded, item), &shapes.counts);
-            let Some(mut ty) = row.or(param).or(generic.map(|g| g.1)) else {
+            let Some(mut ty) = row.or(generic.map(|g| g.1)) else {
                 continue;
             };
             let mut span = ast.nodes()[node as usize].span;

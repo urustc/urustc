@@ -3183,7 +3183,9 @@ fn finish_crate(cx: &mut Cx<'_>, semantics: bool) -> TResult<Typed> {
     let helper = cx.check_async_helper();
     if cx.types_view {
         let rows = itemview::self_rows(k, &cx.out, [&cx.out.inherent.selfs, &cx.drops.selfs]);
-        for (file, node, ty) in itemview::self_segments(cx, &rows) {
+        let mut nodes = itemview::self_segments(cx, &rows);
+        nodes.extend(itemview::declared_nodes(cx));
+        for (file, node, ty) in nodes {
             cx.set_node_type(file, node, ty);
         }
         cx.out.self_rows = rows;

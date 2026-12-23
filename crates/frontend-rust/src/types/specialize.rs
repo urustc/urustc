@@ -311,6 +311,16 @@ impl super::Typed {
     }
 }
 
+impl super::Typed {
+    /// Whether the crate is typed by a source core's rules: it declares
+    /// the `sized` language trait, or is a library over the core that
+    /// does.
+    pub(super) fn over_source_core(&self, k: &Crate) -> bool {
+        let sized = self.traits.lang_trait(super::traits::Lang::Sized);
+        k.source_library || sized.is_some_and(|d| k.defs[d as usize].file != NONE)
+    }
+}
+
 impl Cx<'_> {
     /// Whether impl `a`'s header is an instance of impl `b`'s: `b`'s
     /// parameters bound by matching, `a`'s rigid, and `b`'s projections
@@ -574,16 +584,9 @@ impl Cx<'_> {
             || (self.k.imported).trait_mark(def, crate::metadata::HEAD_SPECIALIZATION_MARKER)
     }
 
-    /// Whether the crate is typed by a source core's rules: it declares
-    /// the `sized` language trait, or is a library over the core that
-    /// does.
+    /// [`super::Typed::over_source_core`] of the crate being typed.
     pub(super) fn source_core(&self) -> bool {
-        self.k.source_library
-            || self
-                .out
-                .traits
-                .lang_trait(super::traits::Lang::Sized)
-                .is_some_and(|d| self.k.defs[d as usize].file != NONE)
+        self.out.over_source_core(self.k)
     }
 
     /// Impl `at`'s error for an omitted required item `message`: an

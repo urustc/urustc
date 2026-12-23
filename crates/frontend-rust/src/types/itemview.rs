@@ -1,7 +1,8 @@
 //! The `--emit-types` view's item rows: each source trait's and impl's
 //! `Self` definition with its type, and the item nodes of traits, impls
 //! and aggregates typed as their `Self`. A field declaration has no node
-//! row (the reference types the aggregate, not its fields).
+//! row (the reference types the aggregate, not its fields), and of a
+//! trait's items without a body only some nodes do ([`declared_nodes`]).
 //!
 //! The rows are gathered once from the typed declarations when the view
 //! is requested ([`super::Cx::types_view`]) and merged into the writer's
@@ -66,6 +67,57 @@ pub(super) fn self_segments(cx: &super::Cx<'_>, rows: &[(u32, TyId)]) -> Vec<(u3
         }
     }
     found
+}
+
+/// What the view types of a trait's items without a body, as `(file,
+/// node, type)`: each function's first parameter, `self` or not
+/// (`type-names/trait-parameters`: `value: input`, and no node for the
+/// second of `fn measure(&self, u8);`), and over a source core an
+/// associated type (`await-typing/body`: `type Output;`), which has no
+/// row otherwise (`type output;`).
+pub(super) fn declared_nodes(cx: &super::Cx<'_>) -> Vec<(u32, NodeId, TyId)> {
+    let mut found = Vec::new();
+    let over_core = cx.source_core();
+    for decl in &cx.out.traits.decls {
+        for &def in decl.assoc.iter().filter(|_| over_core) {
+            let (d, ty) = (&cx.k.defs[def as usize], cx.out.def_ty[def as usize]);
+            if ty != NONE && d.file != NONE {
+                found.push((d.file, NodeId::from_index(d.node), ty));
+            }
+        }
+        for &def in &decl.members {
+            let ty = cx.out.def_ty[def as usize];
+            if ty == NONE || !bodiless_trait_fn(cx.k, def) {
+                continue;
+            }
+            let super::ty::TyKind::FnItem { sig, .. } = cx.out.types.kind(ty) else {
+                continue;
+            };
+            let super::ty::TyKind::Function { params, .. } = cx.out.types.kind(sig) else {
+                continue;
+            };
+            if let Some((file, param)) = first_parameter(cx.k, def)
+                && let Some(&ty) = cx.out.types.list(params).first()
+            {
+                found.push((file, param, ty));
+            }
+        }
+    }
+    found
+}
+
+/// The file and node of source function `def`'s first parameter.
+fn first_parameter(k: &Crate, def: u32) -> Option<(u32, NodeId)> {
+    let d = &k.defs[def as usize];
+    let ast = &k.files.get(d.file as usize)?.ast;
+    let Kind::Item(id) = ast.node(NodeId::from_index(d.node)).kind else {
+        return None;
+    };
+    let ItemKind::Function(sig) = ast.item(id).kind else {
+        return None;
+    };
+    let &first = ast.list(sig.params).first()?;
+    Some((d.file, NodeId::from_index(first)))
 }
 
 /// A `--emit-types` destructor row: a Drop impl's aggregate `item`,
@@ -137,14 +189,17 @@ pub fn def_rows(k: &Crate, t: &Typed) -> Vec<(u32, TyId)> {
         .iter()
         .map(|p| (p.def, if p.is_const() { p.ty } else { p.term }))
         .filter(|&(def, ty)| def != NONE && ty != NONE);
-    // A library enum's variants' type definitions as the enum
-    // (`lint-expectations/atomic-order-*`: `Relaxed`, `Ok`).
+    // An enum's variants' type definitions as the enum
+    // (`type-names/repr-and-spelling`, and a library enum's in
+    // `lint-expectations/atomic-order-*`: `Relaxed`, `Ok`), but for a source
+    // core's (`await-typing/body`: `Poll`'s have their constructors' rows).
+    let over_core = t.over_source_core(k);
     let variants = t.adts.variant_of.iter().filter_map(|(&def, &v)| {
         let d = &k.defs[def as usize];
+        let listed = d.kind == DefKind::Variant && !(over_core && d.file != NONE);
         let typed = t.def_types.binary_search_by_key(&def, |r| r.0).is_ok();
         let adt = &t.adts.adts[t.adts.variants[v as usize].adt as usize];
-        (d.file == NONE && d.kind == DefKind::Variant && !typed && adt.is_enum)
-            .then_some((def, adt.ty))
+        (listed && !typed && adt.is_enum).then_some((def, adt.ty))
     });
     let mut rows = Vec::with_capacity(t.def_types.len() + t.self_rows.len() + t.params.len());
     rows.extend_from_slice(&t.def_types);
@@ -162,7 +217,7 @@ pub fn def_rows(k: &Crate, t: &Typed) -> Vec<(u32, TyId)> {
 /// The item node rows `(node key, type)` sorted by key: each `Self`
 /// row's trait or impl and each aggregate definition's item.
 pub fn item_nodes(k: &Crate, t: &Typed) -> Vec<(u64, TyId)> {
-    let itemized = |def: u32| aggregate(k, def) || associated_type(k, def);
+    let itemized = |def: u32| aggregate(k, def) || assigned_type(k, def);
     if t.self_rows.is_empty() && !t.def_types.iter().any(|&(def, _)| itemized(def)) {
         return Vec::new();
     }
@@ -178,17 +233,14 @@ pub fn item_nodes(k: &Crate, t: &Typed) -> Vec<(u64, TyId)> {
     rows
 }
 
-/// Whether `def` is a trait's or impl's associated type, whose item node
-/// the view types as the definition.
-fn associated_type(k: &Crate, def: u32) -> bool {
+/// Whether `def` is an associated type an impl assigns, whose item node
+/// the view types as its value (a trait's: [`declared_nodes`]).
+fn assigned_type(k: &Crate, def: u32) -> bool {
     let d = &k.defs[def as usize];
     d.kind == DefKind::Alias
         && d.file != NONE
         && d.scope != NONE
-        && matches!(
-            k.scopes[d.scope as usize].kind,
-            ScopeKind::Trait | ScopeKind::Impl
-        )
+        && k.scopes[d.scope as usize].kind == ScopeKind::Impl
 }
 
 /// The generic node rows `(node key, parameter type, definition)` of
@@ -260,21 +312,11 @@ pub fn receivers(
 ) -> Vec<Receiver> {
     let mut found = Vec::new();
     for (def, signature) in functions {
-        let d = k.defs[def as usize];
-        if d.file == NONE {
-            continue;
-        }
-        let ast = &k.files[d.file as usize].ast;
-        let Kind::Item(id) = ast.node(NodeId::from_index(d.node)).kind else {
+        let Some((file, first)) = first_parameter(k, def) else {
             continue;
         };
-        let ItemKind::Function(sig) = ast.item(id).kind else {
-            continue;
-        };
-        let Some(&first) = ast.list(sig.params).first() else {
-            continue;
-        };
-        let Kind::Parameter { pat, .. } = ast.node(NodeId::from_index(first)).kind else {
+        let ast = &k.files[file as usize].ast;
+        let Kind::Parameter { pat, .. } = ast.node(first).kind else {
             continue;
         };
         let (binding, mutable) = match ast.node(pat).kind {
@@ -290,8 +332,8 @@ pub fn receivers(
             continue;
         };
         found.push(Receiver {
-            file: d.file,
-            param: first,
+            file,
+            param: first.index(),
             binding: binding.index(),
             def: NONE,
             ty,
