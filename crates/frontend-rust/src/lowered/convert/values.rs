@@ -1,188 +1,118 @@
-//! The library's numbers for the LowIR vocabulary (`lowir_c_vocabulary.h`)
-//! and the encodings of types, object classes and literals.
+//! What the lowering's vocabulary is in the shared LowIR model: its
+//! operations, types, object classes and literals.
 //!
 //! A literal's record depends on where the text would print it, because
-//! the backend's reader decides a number's width and kind from the type
-//! it is parsed against ([`Ctx`]); the records here are what that reader
-//! makes of the text [`crate::lowered::text`] writes, so both transports
-//! compile one program.
+//! the LowIR reader decides a number's width and kind from the type it is
+//! parsed against ([`Ctx`]). The records here are what that reader makes
+//! of the text [`crate::lowered::text`] writes, so both ways compile one
+//! program.
 
-use super::records::Literal;
 use crate::lowered::{BinOp, Classes, ConvOp, Lit, LitKind, Pred, Ty, UnOp, VecOp};
+use urc_lowir::lowir_instruction_h::Literal;
+use urc_lowir::lowir_types_h::{
+    BinaryOp, ComparePredicate, ConvertOp, EB_INTEGER, EB_NONE, EB_SSE, EB_SSEUP, IF_EXACT,
+    OC_MEMORY, OC_SSE256, OC_SSE512, OC_STATED, Type, TypeKind, UnaryOp, ValueKind,
+};
 
-/// `CPPGM_VALUE_*`.
-pub const TEMP: u8 = 1;
-pub const SLOT: u8 = 2;
-pub const SYMBOL: u8 = 3;
-pub const BLOCK: u8 = 4;
-pub const INTEGER: u8 = 5;
-pub const FLOAT: u8 = 6;
-
-/// `CPPGM_OP_*`.
-pub mod op {
-    pub const COPY: u8 = 1;
-    pub const ADDR: u8 = 3;
-    pub const LOAD: u8 = 4;
-    pub const ATOMIC_LOAD: u8 = 5;
-    pub const INDEX: u8 = 6;
-    pub const UNARY: u8 = 7;
-    pub const BINARY: u8 = 8;
-    pub const COMPARE: u8 = 9;
-    pub const VECTOR: u8 = 12;
-    pub const CONVERT: u8 = 11;
-    pub const ATOMIC_ADD_FETCH: u8 = 13;
-    pub const ATOMIC_EXCHANGE: u8 = 14;
-    pub const ATOMIC_COMPARE_EXCHANGE: u8 = 15;
-    pub const VA_ARG: u8 = 16;
-    pub const CALL: u8 = 21;
-    pub const EXCEPTION: u8 = 22;
-    pub const ASM: u8 = 24;
-    pub const STORE: u8 = 25;
-    pub const ATOMIC_STORE: u8 = 26;
-    pub const VA_START: u8 = 29;
-    pub const COPY_OBJECT: u8 = 32;
-    pub const EH_TRY: u8 = 34;
-    pub const EH_CLEANUP: u8 = 35;
-    pub const EH_CATCH_ALL: u8 = 38;
-    pub const EH_END: u8 = 39;
-    pub const JUMP: u8 = 42;
-    pub const BRANCH: u8 = 43;
-    pub const RETURN: u8 = 46;
-    pub const UNREACHABLE: u8 = 47;
-}
-
-/// `CPPGM_FLAG_*`.
-pub const FLAG_VOLATILE: u8 = 1;
-pub const FLAG_SIGNATURE: u8 = 2;
-pub const FLAG_SELECTOR: u8 = 8;
-pub const FLAG_EXACT: u8 = 16;
-pub const FLAG_NONNULL: u8 = 128;
-
-/// `CPPGM_UNARY_*`.
 pub fn unary(op: UnOp) -> u8 {
-    match op {
-        UnOp::Neg => 0,
-        UnOp::Not => 1,
-        UnOp::BitNot => 2,
-        UnOp::Ctz => 4,
-        UnOp::Clz => 5,
-    }
+    let op = match op {
+        UnOp::Neg => UnaryOp::Neg,
+        UnOp::Not => UnaryOp::Not,
+        UnOp::BitNot => UnaryOp::BitNot,
+        UnOp::Ctz => UnaryOp::CountTrailingZeros,
+        UnOp::Clz => UnaryOp::CountLeadingZeros,
+    };
+    op.0
 }
 
-/// `CPPGM_BINARY_*`.
 pub fn binary(op: BinOp) -> u8 {
-    match op {
-        BinOp::Add => 0,
-        BinOp::Sub => 1,
-        BinOp::Mul => 2,
-        BinOp::Div => 3,
-        BinOp::Mod => 4,
-        BinOp::UDiv => 5,
-        BinOp::UMod => 6,
-        BinOp::And => 7,
-        BinOp::Or => 8,
-        BinOp::Xor => 9,
-        BinOp::Shl => 10,
-        BinOp::Shr => 11,
-        BinOp::UShr => 12,
-    }
+    let op = match op {
+        BinOp::Add => BinaryOp::Add,
+        BinOp::Sub => BinaryOp::Sub,
+        BinOp::Mul => BinaryOp::Mul,
+        BinOp::Div => BinaryOp::Div,
+        BinOp::Mod => BinaryOp::Mod,
+        BinOp::UDiv => BinaryOp::UDiv,
+        BinOp::UMod => BinaryOp::UMod,
+        BinOp::And => BinaryOp::And,
+        BinOp::Or => BinaryOp::Or,
+        BinOp::Xor => BinaryOp::Xor,
+        BinOp::Shl => BinaryOp::Shl,
+        BinOp::Shr => BinaryOp::Shr,
+        BinOp::UShr => BinaryOp::UShr,
+    };
+    op.0
 }
 
-/// `CPPGM_CMP_*`.
 pub fn compare(pred: Pred) -> u8 {
-    match pred {
-        Pred::Eq => 0,
-        Pred::Ne => 1,
-        Pred::Lt => 2,
-        Pred::Le => 3,
-        Pred::Gt => 4,
-        Pred::Ge => 5,
-        Pred::Ult => 6,
-        Pred::Ule => 7,
-        Pred::Ugt => 8,
-        Pred::Uge => 9,
-    }
+    let pred = match pred {
+        Pred::Eq => ComparePredicate::Eq,
+        Pred::Ne => ComparePredicate::Ne,
+        Pred::Lt => ComparePredicate::Lt,
+        Pred::Le => ComparePredicate::Le,
+        Pred::Gt => ComparePredicate::Gt,
+        Pred::Ge => ComparePredicate::Ge,
+        Pred::Ult => ComparePredicate::Ult,
+        Pred::Ule => ComparePredicate::Ule,
+        Pred::Ugt => ComparePredicate::Ugt,
+        Pred::Uge => ComparePredicate::Uge,
+    };
+    pred.0
 }
 
-/// `CPPGM_CONVERT_*` and the instruction's flags: `trunc exact` is a
-/// truncation flagged exact.
+/// A conversion's operation and the instruction's flags: `trunc exact`
+/// is a truncation flagged exact.
 pub fn convert(op: ConvOp) -> (u8, u8) {
-    match op {
-        ConvOp::Sext => (0, 0),
-        ConvOp::Zext => (1, 0),
-        ConvOp::Trunc => (2, 0),
-        ConvOp::SiToFp => (3, 0),
-        ConvOp::UiToFp => (4, 0),
-        ConvOp::FpToSi => (5, 0),
-        ConvOp::FpToUi => (6, 0),
-        ConvOp::FpExt => (7, 0),
-        ConvOp::FpTrunc => (8, 0),
-        ConvOp::TruncExact => (2, FLAG_EXACT),
-    }
+    let op = match op {
+        ConvOp::Sext => ConvertOp::SExt,
+        ConvOp::Zext => ConvertOp::ZExt,
+        ConvOp::Trunc => ConvertOp::Trunc,
+        ConvOp::SiToFp => ConvertOp::SIToFP,
+        ConvOp::UiToFp => ConvertOp::UIToFP,
+        ConvOp::FpToSi => ConvertOp::FPToSI,
+        ConvOp::FpToUi => ConvertOp::FPToUI,
+        ConvOp::FpExt => ConvertOp::FPExt,
+        ConvOp::FpTrunc => ConvertOp::FPTrunc,
+        ConvOp::TruncExact => return (ConvertOp::Trunc.0, IF_EXACT.0),
+    };
+    (op.0, 0)
 }
 
-/// `CPPGM_BINDING_*`.
-pub const BINDING_INTERNAL: u32 = 1;
-pub const BINDING_WEAK: u32 = 3;
-/// `CPPGM_STORAGE_READONLY`.
-pub const STORAGE_READONLY: u32 = 1;
-/// `CPPGM_KEY_*` and the values stated for them.
-pub const KEY_SECTION: u32 = 9;
-pub const KEY_ROLE: u32 = 10;
-pub const KEY_LINKAGE: u32 = 11;
-pub const KEY_OBJECT: u32 = 13;
-/// The yes-valued keys of what a definition's attributes ask.
-pub const KEY_FORCE_INLINE: u32 = 18;
-pub const KEY_INLINE_HINT: u32 = 19;
-pub const KEY_NO_INLINE: u32 = 20;
-pub const KEY_COLD: u32 = 22;
-pub const ROLE_ENTRY: u32 = 1;
-pub const LINKAGE_DEFAULT: u32 = 0;
-pub const LINKAGE_C: u32 = 1;
-/// `CPPGM_PASS_INDIRECT_RESULT`, `CPPGM_ALIAS_NOALIAS` and
-/// `CPPGM_ALIAS_EXCLUSIVE_RESULT`: what a pointer parameter points to.
-pub const PASS_RESULT: u8 = 1;
-pub const ALIAS_NONE: u8 = 1;
-pub const ALIAS_RESULT: u8 = 2;
-/// `CPPGM_ARITY_VARIADIC`, `CPPGM_UNWIND_NO`, `CPPGM_RETURN_NORETURN` and
-/// `CPPGM_RETURN_NONNULL`.
-pub const ARITY_VARIADIC: u8 = 1;
-pub const UNWIND_NO: u8 = 1;
-pub const RETURN_NORETURN: u8 = 1;
-pub const RETURN_NONNULL: u8 = 2;
-/// `CPPGM_DATA_*`.
-pub const DATA_SCALAR: u32 = 0;
-pub const DATA_ADDRESS: u32 = 1;
-pub const DATA_ZERO: u32 = 2;
-
-/// `ptr`'s type word: the kind alone (a native pointer states no size).
-pub const PTR: u64 = 13;
-/// `v128`'s type word.
-pub const V128: u64 = 14;
-
-/// The type word of scalar `ty`. An object's word needs its layout
-/// ([`object`]); the bare kind here is one the library rejects.
-pub fn scalar(ty: Ty) -> u64 {
+/// The kind of scalar `ty`. An object's type needs its layout
+/// ([`object`]). The verifier rejects the bare kind here.
+fn kind(ty: Ty) -> TypeKind {
     match ty {
-        Ty::Void => 0,
-        Ty::I1 => 1,
-        Ty::I8 => 2,
-        Ty::U8 => 3,
-        Ty::I16 => 4,
-        Ty::U16 => 5,
-        Ty::I32 => 6,
-        Ty::U32 => 7,
-        Ty::I64 => 8,
-        Ty::I128 => 9,
-        Ty::F32 => 10,
-        Ty::F64 => 11,
-        Ty::Ptr => PTR,
-        Ty::Obj => 15,
-        Ty::V128 => V128,
+        Ty::Void => TypeKind::Void,
+        Ty::I1 => TypeKind::I1,
+        Ty::I8 => TypeKind::I8,
+        Ty::U8 => TypeKind::U8,
+        Ty::I16 => TypeKind::I16,
+        Ty::U16 => TypeKind::U16,
+        Ty::I32 => TypeKind::I32,
+        Ty::U32 => TypeKind::U32,
+        Ty::I64 => TypeKind::I64,
+        Ty::I128 => TypeKind::I128,
+        Ty::F32 => TypeKind::F32,
+        Ty::F64 => TypeKind::F64,
+        Ty::Ptr => TypeKind::Ptr,
+        Ty::Obj => TypeKind::Obj,
+        Ty::V128 => TypeKind::V128,
     }
 }
 
-/// The library's number of vector operation `op` (its `VectorOp`).
+/// The type of scalar `ty`.
+#[inline]
+pub fn scalar(ty: Ty) -> Type {
+    Type(u64::from(kind(ty).0))
+}
+
+/// `obj<SIZExALIGN>`.
+#[inline]
+pub fn object((size, align): (u64, u32)) -> Type {
+    Type::object(size, align.trailing_zeros())
+}
+
+/// The number of vector operation `op`.
 pub fn vector(op: VecOp) -> u8 {
     match op {
         VecOp::Add(size) => 52 + size,
@@ -198,35 +128,27 @@ pub fn vector(op: VecOp) -> u8 {
     }
 }
 
-/// The type word of `obj<SIZExALIGN>`: the alignment's logarithm in its
-/// second byte, the size above.
-pub fn object((size, align): (u64, u32)) -> u64 {
-    15 | u64::from(align.trailing_zeros()) << 8 | size << 16
-}
-
-/// `CPPGM_CLASSES_MEMORY`.
-const MEMORY: u8 = 144;
-
 /// The `classes=` byte of a parameter's or result's `classes`: zero when
 /// none are stated.
 pub fn classes(classes: Classes) -> u8 {
     match classes {
         Classes::UNSTATED => 0,
         Classes::MEMORY => MEMORY,
-        Classes::SSE256 => 131,
-        Classes::SSE512 => 135,
+        Classes::SSE256 => OC_SSE256.0,
+        Classes::SSE512 => OC_SSE512.0,
         Classes(bits) => {
-            // An eightbyte's class: integer, SSE, none and SSEUP.
             let class = |nibble: u16| match (nibble & 0xf) as u8 {
-                Classes::INTEGER => 1,
-                Classes::SSE => 2,
-                Classes::SSEUP => 3,
-                _ => 0,
+                Classes::INTEGER => EB_INTEGER.0,
+                Classes::SSE => EB_SSE.0,
+                Classes::SSEUP => EB_SSEUP.0,
+                _ => EB_NONE.0,
             };
-            128 | class(bits) | class(bits >> Classes::SLOT) << 2
+            OC_STATED.0 | class(bits) | class(bits >> Classes::SLOT) << 2
         }
     }
 }
+
+const MEMORY: u8 = OC_STATED.0 | OC_MEMORY.0;
 
 /// The `classes=` byte of a variadic call's object argument, which
 /// states `memory` where a parameter states nothing.
@@ -262,10 +184,7 @@ impl Ctx {
 }
 
 /// A literal's record: its value kind, its float kind and its bits.
-pub type Encoded = (u8, u8, Literal);
-
-const F32_KIND: u8 = 10;
-const F64_KIND: u8 = 11;
+pub type Encoded = (ValueKind, TypeKind, Literal);
 
 /// The record of integer `bits` read against `ctx`.
 pub fn integer(bits: u128, ctx: Ctx) -> Encoded {
@@ -273,11 +192,11 @@ pub fn integer(bits: u128, ctx: Ctx) -> Encoded {
     match ctx {
         Ctx::Word => {
             let high = if low >> 63 != 0 { u64::MAX } else { 0 };
-            (INTEGER, 0, Literal { low, high })
+            (ValueKind::Integer, TypeKind::Void, Literal { low, high })
         }
         Ctx::Wide => {
             let high = (bits >> 64) as u64;
-            (INTEGER, 0, Literal { low, high })
+            (ValueKind::Integer, TypeKind::Void, Literal { low, high })
         }
         // An integer in a float's place is that float: the number as a
         // signed 128-bit value, rounded once.
@@ -288,12 +207,12 @@ pub fn integer(bits: u128, ctx: Ctx) -> Encoded {
 
 fn float32(value: f32) -> Encoded {
     let low = u64::from(value.to_bits());
-    (FLOAT, F32_KIND, Literal { low, high: 0 })
+    (ValueKind::Float, TypeKind::F32, Literal { low, high: 0 })
 }
 
 fn float64(value: f64) -> Encoded {
     let low = value.to_bits();
-    (FLOAT, F64_KIND, Literal { low, high: 0 })
+    (ValueKind::Float, TypeKind::F64, Literal { low, high: 0 })
 }
 
 /// The value the text spells for float literal `lit`: its `f64` value,
@@ -339,18 +258,18 @@ fn narrowed(lit: Lit, value: f64) -> f32 {
 /// reader converts the value it read (an `f64`, or a 128-bit integer).
 pub fn float_argument((kind, float_kind, bits): Encoded, ctx: Ctx) -> Encoded {
     let wanted = match ctx {
-        Ctx::F32 => F32_KIND,
-        Ctx::F64 => F64_KIND,
+        Ctx::F32 => TypeKind::F32,
+        Ctx::F64 => TypeKind::F64,
         _ => return (kind, float_kind, bits),
     };
-    if kind == INTEGER {
+    if kind == ValueKind::Integer {
         let value = (u128::from(bits.high) << 64 | u128::from(bits.low)) as i128;
         return match ctx {
             Ctx::F32 => float32(value as f32),
             _ => float64(value as f64),
         };
     }
-    if kind != FLOAT || float_kind == wanted {
+    if kind != ValueKind::Float || float_kind == wanted {
         return (kind, float_kind, bits);
     }
     match ctx {
@@ -361,17 +280,16 @@ pub fn float_argument((kind, float_kind, bits): Encoded, ctx: Ctx) -> Encoded {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        Ctx, FLOAT, INTEGER, classes, float_argument, integer, literal, object, tail_classes,
-    };
+    use super::{Ctx, classes, float_argument, integer, literal, object, tail_classes};
     use crate::lowered::{Classes, Lit, LitKind};
     use crate::types::Bits;
+    use urc_lowir::lowir_types_h::{TypeKind, ValueKind};
 
     #[test]
     fn object_words_store_the_alignment_logarithm() {
-        assert_eq!(object((16, 8)), 0x10_030f);
-        assert_eq!(object((32, 32)), 15 | 5 << 8 | 32 << 16);
-        assert_eq!(object((1, 1)), 15 | 1 << 16);
+        assert_eq!(object((16, 8)).0, 0x10_030f);
+        assert_eq!(object((32, 32)).0, 15 | 5 << 8 | 32 << 16);
+        assert_eq!(object((1, 1)).0, 15 | 1 << 16);
     }
 
     #[test]
@@ -391,16 +309,21 @@ mod tests {
         let all = u128::from(u64::MAX);
         assert_eq!(integer(all, Ctx::Word).2.high, u64::MAX);
         assert_eq!(integer(all, Ctx::Wide).2.high, 0);
-        assert_eq!(
-            integer(7, Ctx::Word),
-            (INTEGER, 0, super::Literal { low: 7, high: 0 })
-        );
+        let (kind, _, bits) = integer(7, Ctx::Word);
+        assert_eq!((kind, bits.low, bits.high), (ValueKind::Integer, 7, 0));
         let (kind, float_kind, bits) = integer(1, Ctx::F64);
-        assert_eq!((kind, float_kind, bits.low), (FLOAT, 11, 1.0f64.to_bits()));
+        assert_eq!(
+            (kind, float_kind, bits.low),
+            (ValueKind::Float, TypeKind::F64, 1.0f64.to_bits())
+        );
         let (kind, float_kind, bits) = integer(u128::MAX, Ctx::F32);
         assert_eq!(
             (kind, float_kind, bits.low),
-            (FLOAT, 10, u64::from((-1.0f32).to_bits()))
+            (
+                ValueKind::Float,
+                TypeKind::F32,
+                u64::from((-1.0f32).to_bits())
+            )
         );
     }
 
@@ -413,7 +336,7 @@ mod tests {
         let half = lit(u128::from(0.5f32.to_bits()), LitKind::F32);
         assert_eq!(literal(half, Ctx::F32).2.low, u64::from(0.5f32.to_bits()));
         assert_eq!(literal(half, Ctx::F64).2.low, 0.5f64.to_bits());
-        assert_eq!(literal(half, Ctx::Wide).1, 11);
+        assert_eq!(literal(half, Ctx::Wide).1, TypeKind::F64);
         // A NaN's sign and payload do not survive the text.
         let nan = lit(u128::from(0xffc0_1234u32), LitKind::F32);
         assert_eq!(literal(nan, Ctx::F32).2.low, 0x7fc0_0000);
@@ -439,6 +362,9 @@ mod tests {
             float_argument(integer(3, Ctx::Wide), Ctx::F64).2.low,
             3.0f64.to_bits()
         );
-        assert_eq!(float_argument(integer(3, Ctx::Wide), Ctx::Word).0, INTEGER);
+        assert_eq!(
+            float_argument(integer(3, Ctx::Wide), Ctx::Word).0,
+            ValueKind::Integer
+        );
     }
 }
