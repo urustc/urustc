@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-null-checks/main.rs",
+  "source_sha256": "a5d32ae1ec57253cf8e2646e65b09fd5f8e8e5e60dbf987f5abfe18a8fb47c59",
+  "stdout": "[true, false, false, false, false, false, false, false] Some([1, 2]) None\n[\"first\", \"second\"]\n"
+}

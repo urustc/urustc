@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-c-string-lengths/main.rs",
+  "source_sha256": "0b575155240dd5ad739a9dfc32366d2ba438e7eaa9663cc112f07c3dd935c4b7",
+  "stdout": "([1, 1], [2, 2, 2, 2, 2]) 3\n"
+}

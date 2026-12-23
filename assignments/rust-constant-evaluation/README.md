@@ -75,6 +75,14 @@ evaluating checked constant bodies, and inspecting the resulting values.
   of all retained values toward the storage limit
   ([independent writes](../../validation/suite/rust-constant-evaluation/tests/spec/constant-array-writes/independent.rs)).
 
+[Comparing an address with null](../../validation/suite/rust-constant-evaluation/tests/spec/hosted-null-checks/main.rs)
+runs in a constant through `guaranteed_eq`. An address inside its allocation
+or at its end is not null, and neither is one that the allocation's
+alignment rules out. The evaluation fails when
+[neither answer is certain](../../validation/suite/rust-constant-evaluation/tests/spec/hosted-null-check-undetermined/main.rs).
+A [C string's length](../../validation/suite/rust-constant-evaluation/tests/spec/hosted-c-string-lengths/main.rs) can
+also be the length of an array type.
+
 The [rust-constant-evaluation manifest](../../validation/suite/rust-constant-evaluation/tests/manifest.json) also covers constant memory, symbolic
 allocation graphs, slice and unsized constant values, and const callables
 (including closures and method/associated calls). rust-frontend-acceptance

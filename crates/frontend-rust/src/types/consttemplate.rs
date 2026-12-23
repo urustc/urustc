@@ -311,12 +311,12 @@ impl Eval<'_, '_> {
                 _ => return Err(self.unsupported(a)),
             },
             Rvalue::Text(text) => {
-                let bytes = match self.pointee_ty(self.under(a, value.ty)) {
-                    Some(m) if m.ty == ty::STR => false,
-                    Some(m) if self.is_array(m) => true,
-                    _ => return Err(self.unsupported(a)),
-                };
-                self.text_value(self.cx.out.patterns.text(text), bytes)
+                let data = self.cx.out.patterns.text(text);
+                match self.pointee_ty(self.under(a, value.ty)) {
+                    Some(m) if m.ty == ty::STR => self.text_value(data, false),
+                    Some(m) if self.is_array(m) => self.text_value(data, true),
+                    _ => (self.cstr_value(data)).ok_or_else(|| self.unsupported(a))?,
+                }
             }
             Rvalue::TextEq { place, text } => match self.template_read(a, place)? {
                 Value::Str(start, len) => {

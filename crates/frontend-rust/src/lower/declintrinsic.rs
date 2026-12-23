@@ -105,6 +105,13 @@ pub fn intrinsic_decl(k: &Crate, typed: &crate::types::Typed, def: u32) -> bool 
     typed.traits.fallback_intrinsics.contains_key(&def)
 }
 
+/// Whether `def` is the intrinsic `ptr_guaranteed_cmp`, whose fallback body
+/// compares addresses: the constant machine knows some of them only
+/// ([`super::constptr`]).
+pub(super) fn is_guaranteed_cmp(k: &Crate, typed: &crate::types::Typed, def: u32) -> bool {
+    k.name(k.defs[def as usize].name) == "ptr_guaranteed_cmp" && intrinsic_decl(k, typed, def)
+}
+
 /// Whether `def` is the intrinsic `overflow_checks`, whose fallback body
 /// answers for a core built without checks: its arithmetic checks
 /// overflow here as any does.

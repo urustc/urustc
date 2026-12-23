@@ -10,6 +10,7 @@
 use super::discr::{EResult, Eval, NOT_CONSTANT, Origin, Root, Value};
 use super::ty::{self, TyKind};
 use super::{Fact, UNSUPPORTED};
+use crate::literal::IntTy;
 use crate::names::{DefKind, Ns};
 use crate::syntax::{Kind, ListId, LitId, LitValue, NodeId, UnOp};
 
@@ -49,13 +50,20 @@ impl Eval<'_, '_> {
     }
 
     /// A string literal is a reference to its bytes; a byte string is a
-    /// reference to an array of bytes.
+    /// reference to an array of bytes, and a C string one to a `CStr`
+    /// ([`Self::cstr_value`]).
     pub fn text_literal(&self, file: u32, node: NodeId, lit: LitId) -> EResult<Value> {
         let source = &self.cx.k.files[file as usize];
         let ast = &source.ast;
         let (text, bytes) = match ast.literal(lit) {
             LitValue::Str(text) => (text, false),
             LitValue::ByteStr(text) => (text, true),
+            LitValue::CStr(text) => {
+                let mut data = ast.text(&source.text, *text).to_vec();
+                data.push(0);
+                return (self.cstr_value(&data))
+                    .ok_or_else(|| self.error(file, node, NOT_CONSTANT));
+            }
             _ => return Err(self.error(file, node, NOT_CONSTANT)),
         };
         let data = ast.text(&source.text, *text).to_vec();
@@ -68,7 +76,7 @@ impl Eval<'_, '_> {
         if bytes {
             let values: Vec<Value> = data
                 .iter()
-                .map(|&b| Value::Int(u128::from(b), crate::literal::IntTy::U8))
+                .map(|&b| Value::Int(u128::from(b), IntTy::U8))
                 .collect();
             let first = self.push_all(&values);
             let array = self.push(Value::Array(first, values.len() as u32));
@@ -82,6 +90,31 @@ impl Eval<'_, '_> {
             start
         };
         Value::Ref(self.push(Value::Str(start, data.len() as u32)))
+    }
+
+    /// A reference to the `CStr` of the characters `data`, its terminator
+    /// included: a struct over a slice of them. `None` without the actual
+    /// `CStr` of that form.
+    pub(super) fn cstr_value(&self, data: &[u8]) -> Option<Value> {
+        let typed = &self.cx.out;
+        let TyKind::Adt { def, .. } = typed.types.kind(self.cx.source_cstr().ok()?) else {
+            return None;
+        };
+        let variant = typed.records.adts[*typed.records.of_def.get(&def)? as usize].first;
+        let &[field] = typed.records.variant_fields(variant) else {
+            return None;
+        };
+        let TyKind::Slice(elem) = typed.types.kind(field.ty) else {
+            return None;
+        };
+        let character = |&b: &u8| match elem {
+            ty::U8 => Value::Int(u128::from(b), IntTy::U8),
+            _ => Value::Int(u128::from(b), IntTy::I8),
+        };
+        let values: Vec<Value> = data.iter().map(character).collect();
+        let first = self.push_all(&values);
+        let tail = self.push(Value::Array(first, values.len() as u32));
+        Some(Value::Ref(self.push(Value::Adt(variant, tail))))
     }
 
     /// `(a, b)` or `[a, b]`.

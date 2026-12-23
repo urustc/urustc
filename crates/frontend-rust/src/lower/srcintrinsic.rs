@@ -21,7 +21,8 @@
 //! [`super::floatintrinsic::const_float`]'s; `offset::<P, D>(ptr, count)` and
 //! `arith_offset::<T>(ptr, count)` (zmij's `POW10_MINOR.as_ptr().add(i)`
 //! tables) the pointer moved by `count` elements, its relocation's addend or
-//! its address (bounds are a read's to check); the `simd_*` lane kernels
+//! its address (bounds are a read's to check); `ptr_guaranteed_cmp` what is
+//! known of two addresses ([`super::constptr`]); the `simd_*` lane kernels
 //! [`super::constsimd`]'s. Any other intrinsic stops the evaluation as
 //! outside the profile.
 
@@ -84,6 +85,14 @@ impl Lower<'_> {
                     e.vals.get(&count).ok_or(Stop::Unsupported)?,
                 );
                 return self.ev_offset(pointee, ptr, bits_of(count) as u64);
+            }
+            ("ptr_guaranteed_cmp", &[a, b]) => {
+                let (a, b) = (
+                    e.vals.get(&a).ok_or(Stop::Unsupported)?,
+                    e.vals.get(&b).ok_or(Stop::Unsupported)?,
+                );
+                let known = self.guaranteed_cmp(a, b)?;
+                return Ok(Rc::new(write(u128::from(known), 1)));
             }
             // The enum behind the reference's tag (`mem::discriminant`).
             ("discriminant_value", &[p]) => {

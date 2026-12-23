@@ -20,6 +20,11 @@
 //!   objects of one local are one allocation), and the destination
 //!   writable.
 //!
+//! Two addresses compare as far as they are known before the program is
+//! linked (`ptr_guaranteed_cmp`, under `is_null` and `guaranteed_eq`): an
+//! object's address is none of the integers outside of it, and two statics
+//! are apart.
+//!
 //! Transfers move symbolic bytes: uninitialized runs and relocations
 //! travel unchecked ([`super::image`]); a counted fill writes its byte
 //! in sixteen-byte scalars. Each costs the writes it moves plus a binary
@@ -238,6 +243,61 @@ impl Lower<'_> {
     pub(super) fn address_align(&self, target: u32, addend: u64) -> u64 {
         self.object_shape(target)
             .map_or(1, |(_, align)| lowered(align, addend))
+    }
+
+    /// What is known of whether pointer values `a` and `b` are equal, as
+    /// `ptr_guaranteed_cmp` numbers it: 1 when they are, 0 when they are
+    /// not and 2 when only the linked program tells (rustc's
+    /// `guaranteed_cmp`).
+    pub(super) fn guaranteed_cmp(&self, a: &[Write], b: &[Write]) -> EResult<u8> {
+        const UNKNOWN: u8 = 2;
+        let (s, x, t, y) = match (pointer(a), pointer(b)) {
+            (Ptr::Address(a), Ptr::Address(b)) => return Ok(u8::from(a == b)),
+            // `object + addend == address` is `object + (addend - address)`
+            // being null, which nothing within the object is, nor what its
+            // alignment keeps from zero.
+            (Ptr::At { target, addend, .. }, Ptr::Address(address))
+            | (Ptr::Address(address), Ptr::At { target, addend, .. }) => {
+                let (size, align) = self.address_shape(target)?;
+                let offset = addend.wrapping_sub(address);
+                let apart = offset <= size || offset % align != 0;
+                return Ok(if apart { 0 } else { UNKNOWN });
+            }
+            (
+                Ptr::At {
+                    target: s,
+                    addend: x,
+                    ..
+                },
+                Ptr::At {
+                    target: t,
+                    addend: y,
+                    ..
+                },
+            ) => (s, x, t, y),
+        };
+        let (first, second) = (self.address_shape(s)?, self.address_shape(t)?);
+        let align = first.1.min(second.1);
+        if x % align != y % align {
+            return Ok(0);
+        }
+        let targets = &self.data.targets;
+        Ok(match (&targets[s as usize], &targets[t as usize]) {
+            // (A static is never merged with another; anything else may be.)
+            (Target::Static(a), Target::Static(b)) if a == b => u8::from(x == y),
+            (Target::Static(_), Target::Static(_)) if x < first.0 && y < second.0 => 0,
+            _ => UNKNOWN,
+        })
+    }
+
+    /// The size and alignment of what target `t`'s address names, a
+    /// function or a method table included.
+    fn address_shape(&self, t: u32) -> EResult<(u64, u64)> {
+        match &self.data.targets[t as usize] {
+            Target::Function(_) => Ok((0, 1)),
+            Target::Table(..) => Ok((24, 8)),
+            _ => self.object_shape(t),
+        }
     }
 
     /// The size and alignment of object `t`.

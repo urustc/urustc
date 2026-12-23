@@ -666,6 +666,7 @@ impl Lower<'_> {
         // A declared intrinsic, imported or the crate's own.
         if body == NONE && super::declared_intrinsic(self.k, def)
             || super::declintrinsic::is_overflow_checks(self.k, self.typed, def)
+            || super::declintrinsic::is_guaranteed_cmp(self.k, self.typed, def)
         {
             return Ok(Some(Callee::Intrinsic(item)));
         }

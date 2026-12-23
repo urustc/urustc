@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-null-check-undetermined/main.rs",
+  "source_sha256": "3e4a8b931a9223ac8276e7530f29fd68b354762f9026abdd4ff0384d2fc2df5b",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "constant evaluation panicked"
+  }
+}
