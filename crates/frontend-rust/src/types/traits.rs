@@ -424,8 +424,14 @@ pub struct Traits {
     /// The [`Traits::by_head`] impls again, by the head of their `Self`'s
     /// first type argument ([`first_child`]); those whose first argument
     /// has none (a parameter) are in [`Traits::open_head`]. 2000 impls
-    /// `H for W<Si>` matched each goal `W<Sj>` against all 2000.
+    /// `H for W<Si>` matched each goal `W<Sj>` against all 2000. Those of a
+    /// settled `Self` ([`Types::is_settled`]), which no other settled type
+    /// matches, are apart: all in [`Traits::settled_arg`], and by the type
+    /// in [`Traits::by_self`]. `typenum`'s integers are `UInt<..>` all of
+    /// them.
     pub by_arg: FxMap<(u32, u64, u64), Vec<u32>>,
+    pub settled_arg: FxMap<(u32, u64, u64), Vec<u32>>,
+    pub by_self: FxMap<(u32, TyId), Vec<u32>>,
     pub open_head: FxMap<(u32, u64), Vec<u32>>,
     pub blanket: FxMap<u32, Vec<u32>>,
     /// The negative impls (`impl !Trait for T`, `negative_impls`): never
@@ -2895,6 +2901,11 @@ impl Traits {
         };
         insert_sorted(self.by_head.entry((trait_def, key)).or_default(), at);
         match first_child(types, self_ty).and_then(|c| head_key(types, c)) {
+            Some(sub) if types.is_settled(self_ty) => {
+                let list = self.settled_arg.entry((trait_def, key, sub));
+                insert_sorted(list.or_default(), at);
+                insert_sorted(self.by_self.entry((trait_def, self_ty)).or_default(), at);
+            }
             Some(sub) => insert_sorted(self.by_arg.entry((trait_def, key, sub)).or_default(), at),
             None => insert_sorted(self.open_head.entry((trait_def, key)).or_default(), at),
         }
@@ -2979,11 +2990,14 @@ impl Traits {
                 0,
             );
         };
-        self.candidates_by(
-            trait_def,
-            key,
-            first_child(types, self_ty).and_then(|c| head_key(types, c)),
-        )
+        let sub = first_child(types, self_ty).and_then(|c| head_key(types, c));
+        match sub {
+            Some(sub) if types.is_settled(self_ty) => {
+                let own = self.by_self.get(&(trait_def, self_ty));
+                self.narrowed((trait_def, key, sub), listed(own))
+            }
+            _ => self.candidates_by(trait_def, key, sub),
+        }
     }
 
     /// [`Traits::candidates`] for a `Self` of head `key` whose first
@@ -2994,84 +3008,55 @@ impl Traits {
         key: u64,
         sub: Option<u64>,
     ) -> crate::short::Short<u32, 8> {
-        let blanket = self.blanket.get(&trait_def).map_or(&[][..], Vec::as_slice);
-        // A first argument with a head narrows the head's impls to those
-        // of that argument head and the open ones.
-        if let Some(sub) = sub {
-            let open = self
-                .open_head
-                .get(&(trait_def, key))
-                .map_or(&[][..], Vec::as_slice);
-            let exact = self
-                .by_arg
-                .get(&(trait_def, key, sub))
-                .map_or(&[][..], Vec::as_slice);
-            // Fast paths when 1 or 2 buckets are empty.
-            match (blanket.is_empty(), open.is_empty(), exact.is_empty()) {
-                (true, true, true) => return crate::short::Short::new(0),
-                (false, true, true) => return crate::short::Short::of(blanket, 0),
-                (true, false, true) => return crate::short::Short::of(open, 0),
-                (true, true, false) => return crate::short::Short::of(exact, 0),
-                (true, false, false) => return merge_two_short(open, exact),
-                (false, true, false) => return merge_two_short(blanket, exact),
-                (false, false, true) => return merge_two_short(blanket, open),
-                (false, false, false) => {}
+        match sub {
+            Some(sub) => {
+                let settled = self.settled_arg.get(&(trait_def, key, sub));
+                self.narrowed((trait_def, key, sub), listed(settled))
             }
-            let total = blanket.len() + open.len() + exact.len();
-            let mut out = if total <= 8 {
-                crate::short::Short::new(0)
-            } else {
-                crate::short::Short::Spilled(Vec::with_capacity(total))
-            };
-            let (mut i, mut j, mut k) = (0, 0, 0);
-            while i < blanket.len() || j < open.len() || k < exact.len() {
-                let a = blanket.get(i).copied().unwrap_or(u32::MAX);
-                let b = open.get(j).copied().unwrap_or(u32::MAX);
-                let c = exact.get(k).copied().unwrap_or(u32::MAX);
-                if a <= b && a <= c {
-                    out.push(a);
-                    i += 1;
-                } else if b <= c {
-                    out.push(b);
-                    j += 1;
-                } else {
-                    out.push(c);
-                    k += 1;
-                }
-            }
-            return out;
+            None => merged(&[
+                listed(self.blanket.get(&trait_def)),
+                listed(self.by_head.get(&(trait_def, key))),
+            ]),
         }
-        let headed = self
-            .by_head
-            .get(&(trait_def, key))
-            .map_or(&[][..], Vec::as_slice);
-        merge_two_short(blanket, headed)
+    }
+
+    /// The impls of a trait that may match a `Self` of a head and a first
+    /// argument's head, those of a settled `Self` being `settled`.
+    fn narrowed(
+        &self,
+        (trait_def, key, sub): (u32, u64, u64),
+        settled: &[u32],
+    ) -> crate::short::Short<u32, 8> {
+        merged(&[
+            listed(self.blanket.get(&trait_def)),
+            listed(self.open_head.get(&(trait_def, key))),
+            listed(self.by_arg.get(&(trait_def, key, sub))),
+            settled,
+        ])
     }
 }
 
-#[inline]
-fn merge_two_short(a: &[u32], b: &[u32]) -> crate::short::Short<u32, 8> {
-    if a.is_empty() {
-        return crate::short::Short::of(b, 0);
+fn listed(list: Option<&Vec<u32>>) -> &[u32] {
+    list.map_or(&[], Vec::as_slice)
+}
+
+/// The members of up to four ascending `lists`, which share none, in order.
+fn merged(lists: &[&[u32]]) -> crate::short::Short<u32, 8> {
+    let total: usize = lists.iter().map(|l| l.len()).sum();
+    if let Some(all) = lists.iter().find(|l| l.len() == total) {
+        return crate::short::Short::of(all, 0);
     }
-    if b.is_empty() {
-        return crate::short::Short::of(a, 0);
-    }
-    let total = a.len() + b.len();
-    let mut out = if total <= 8 {
-        crate::short::Short::new(0)
-    } else {
-        crate::short::Short::Spilled(Vec::with_capacity(total))
+    let mut out = match total <= 8 {
+        true => crate::short::Short::new(0),
+        false => crate::short::Short::Spilled(Vec::with_capacity(total)),
     };
-    let (mut i, mut j) = (0, 0);
-    while i < a.len() || j < b.len() {
-        if j == b.len() || (i < a.len() && a[i] < b[j]) {
-            out.push(a[i]);
-            i += 1;
-        } else {
-            out.push(b[j]);
-            j += 1;
-        }
+    let mut at = [0; 4];
+    for _ in 0..total {
+        let rest = lists.iter().zip(&at).enumerate();
+        let first = rest.filter_map(|(i, (l, &k))| l.get(k).map(|&imp| (imp, i)));
+        let (imp, i) = first.min().expect("a member is left");
+        out.push(imp);
+        at[i] += 1;
     }
     out
 }

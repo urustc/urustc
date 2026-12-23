@@ -118,6 +118,8 @@ impl Cx<'_> {
             self.out.traits.by_trait.clear();
             self.out.traits.by_head.clear();
             self.out.traits.by_arg.clear();
+            self.out.traits.settled_arg.clear();
+            self.out.traits.by_self.clear();
             self.out.traits.open_head.clear();
             self.out.traits.blanket.clear();
             self.out.traits.negative_head.clear();
