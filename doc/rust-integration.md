@@ -52,7 +52,11 @@ Add a maintainer check alongside the direct v1opus backend as soon as it lands. 
 
 ### First failing case
 
-The v1opus pilot passed a small C-callable arithmetic example at all four levels. For core, both text routes matched the direct object at `-O0` and differed at `-O1`, `-O2` and `-O3`. This reduction reproduces the same pattern on Linux x86-64. Save it as `repeated.rs`.
+The v1opus pilot passed a small C-callable arithmetic example at all four levels. For core, both text routes matched the direct object at `-O0` and differed at `-O1`, `-O2` and `-O3`.
+
+At `-O0` three alternating pairs on the same host measured 15.976 billion user instructions for the direct core build and 17.069 billion for public object-view emission plus standalone compilation, **6.84% more**. Median elapsed times were 5.33 s and 6.05 s. The object, crate metadata and native link manifest matched in every pair. Remeasure optimized builds once they pass the equality check.
+
+Both the rustc-built and self-built drivers reproduce the mismatch with the following input on Linux x86-64. Save it as `repeated.rs`. Changing one byte of the used string in the emitted LowIR also made the comparison fail at `-O0`, confirming that the check catches changed data.
 
 ~~~rust
 #[unsafe(no_mangle)]
