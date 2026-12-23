@@ -6,14 +6,16 @@ from pathlib import Path
 import re
 import tempfile
 
+from bootstrap import self_hosting
 from cargo_suite import cargo
 from graphs import UPSTREAM, Graph, lesson_folder
 from installed import (Failure, clean_environment, compile_program, execute, hosted, install,
                        installed_files, run_program, rust_library, shown, work_folder)
 from native import expect, link, run
 
-# The compiler, the urustc stage tools or None, the lesson's folder and a scratch folder.
-Lesson = namedtuple('Lesson', 'compiler tools group root')
+# The compiler, the urustc stage tools or None, the lesson's folder, a scratch folder, and how
+# many checks run at once.
+Lesson = namedtuple('Lesson', 'compiler tools group root jobs')
 
 # The last library that each strategy of a consumer suite needs.
 LAST = {'standalone-core': 'compiler_builtins', 'whole-graph-alloc': 'alloc'}
@@ -54,7 +56,7 @@ def lint_case(driver, group, manifest, case):
 
 def consumers(lesson):
     """The checks of original libraries and the programs that use them."""
-    compiler, _, group, root = lesson
+    compiler, _, group, root, _ = lesson
     suite = json.loads((group / 'tests/suite.json').read_bytes())
     for part in suite.get('groups', [suite]):
         last = LAST.get(part['strategy'])
@@ -198,7 +200,7 @@ def scaling(graph, rule, folder):
 
 def host_tools(lesson):
     """The checks of build scripts, macro crates, expansions and programs."""
-    compiler, _, group, root = lesson
+    compiler, _, group, root, _ = lesson
     suite = json.loads((group / 'tests/suite.json').read_bytes())
     declared = json.loads((group / suite['outcomes']).read_bytes())
     driver = install(compiler)
@@ -403,6 +405,7 @@ CHECKS = {
     'hosted execution': programs,
     'target capabilities': capabilities,
     'source transport': transport,
+    'self-hosting': self_hosting,
 }
 
 

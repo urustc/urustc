@@ -148,8 +148,9 @@ def course_index(rows):
              'compiler and `BIN_DIR` to the directory containing `urc`, `lowir` and `lowir2native`.',
              '', 'Run `make -C DIRECTORY test` from here. Use `test-manifest` to run just the '
              'manifest in a lesson with additional checks, and `test-hosted` for its programs over '
-             'the original standard library. The self-hosting contract requires its own '
-             'runner. The original RustGM host tools and compiler are outside this export. '
+             'the original standard library. The last lesson builds your compiler with itself, '
+             'so set `RUST_COMPILER_SOURCE` to its Cargo workspace. '
+             'The original RustGM host tools and compiler are outside this export. '
              '[Get the original sources](#original-sources) before `rust-core-bootstrap`.',
              '', 'The [unit graph](rust-course/catalog.json) describes prerequisites and exit checks. '
              'The [Rust Reference](rust-course/reference/src/SUMMARY.md) is available offline. '
@@ -171,6 +172,7 @@ def export_text(row, directories):
     text = text.replace('../../validation/suite/host-objects/tests/lowir-library/client.c',
                         '../rust-course/lowir-client.c')
     text = text.replace('../../validation/suite/rust-course/', '../rust-course/')
+    text = text.replace('target/rust-suites', 'work')
     for name, folder in directories.items():
         text = text.replace(f'../{rust_handout(name)}', f'../{folder}/README.md')
         text = text.replace(f'../../validation/suite/{name}/', f'../{folder}/')

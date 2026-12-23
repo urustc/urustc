@@ -250,7 +250,7 @@ def grade_suites(group, lesson, args, groups):
     work.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix='run-', dir=work))
     try:
-        found = suites.checks(suites.Lesson(args.compiler, args.bin_dir, group, root), groups)
+        found = suites.checks(suites.Lesson(args.compiler, args.bin_dir, group, root, args.jobs), groups)
         found = [(name, check) for name, check in found if not args.case or name == args.case]
 
         def outcome(item):
@@ -284,13 +284,15 @@ def arguments_of_command():
                         help="run only the lesson's programs over the original std")
     parser.add_argument('--exact', action='store_true', help='compare stored LowIR text for every case')
     parser.add_argument('--all-manifests', action='store_true')
+    parser.add_argument('--all-lessons', action='store_true',
+                        help='run every check of every lesson but the self-hosting')
     args = parser.parse_args()
     args.compiler = args.compiler.resolve()
     if not args.compiler.is_file() or not os.access(args.compiler, os.X_OK):
         parser.error('set RUST_COMPILER to an executable Rust driver')
     if args.bin_dir:
         args.bin_dir = args.bin_dir.resolve()
-    if args.all_manifests and args.case:
+    if (args.all_manifests or args.all_lessons) and args.case:
         parser.error('--case needs a single lesson')
     return parser, args
 
@@ -299,8 +301,8 @@ def main():
     parser, args = arguments_of_command()
     rows = json.loads((HERE / 'catalog.json').read_bytes())['lessons']
     here = Path.cwd().name
-    selected = [r for r in rows if (r['cases'] if args.all_manifests
-                                    else r.get('directory', r['feature']) == here)]
+    selected = [r for r in rows if args.all_lessons or (
+        r['cases'] if args.all_manifests else r.get('directory', r['feature']) == here)]
     if not selected:
         parser.error('run from a Rust lesson directory or use --all-manifests')
     ran = failed = 0
@@ -311,6 +313,8 @@ def main():
             counts.append(grade(group, row, args))
         if not (args.manifest_only or args.all_manifests):
             groups = ['hosted execution'] if args.hosted_only else suites.selected(row, rows)
+            if args.all_lessons:
+                groups = [name for name in groups if name != 'self-hosting']
             try:
                 counts.append(grade_suites(group, row, args, groups))
             except Failure as error:

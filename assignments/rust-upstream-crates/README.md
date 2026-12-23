@@ -74,10 +74,11 @@ fresh empty directory, plus one reproducibility check per group:
 
 ## Optional compiler bootstrap
 
-Once your compiler can build its own dependencies, `make bootstrap` at
-the root tries the rust-tokens–rust-closures suites with the first self-built compiler
-and compares the two self-built generations. This can expose failures
-in the compiler's own source. It is separate from the rust-upstream-crates grade.
+Once your compiler can build its own dependencies, try the
+[first stage](../rust-frontend-acceptance/README.md#reproducible-builds) of the
+self-hosting check with `CASE=stage1`, and run earlier lessons with the result.
+This can expose failures in the compiler's own source. It is separate from the
+rust-upstream-crates grade.
 [rust-frontend-acceptance](../rust-frontend-acceptance/README.md) runs the complete self-hosting grade after
 the Cargo and language work.
 

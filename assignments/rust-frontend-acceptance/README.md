@@ -53,96 +53,82 @@ links objects and supplies the C runtime, as CPPGM's host does.
   hosts, hosted runtime checks, [Cargo builds](../rust-cargo-builds/README.md) and
   this assignment's own ordinary suite. Never start another self-hosting
   run inside this ladder.
-- Stage 2 must match stage 1 byte for byte (`MATCH rustgm`), and the negative
-  controls (a perturbed stage 2 executable and a nonzero bring-up record) must
-  be rejected.
+- Stage 2 must match stage 1 byte for byte. The negative controls, a perturbed
+  stage 2 executable and a nonzero bring-up record, must be rejected.
 
 ## Check your implementation
 
-From the repository root (after `make setup-backend` and `make setup-rust-src`),
-run the frontend-acceptance text suite and hosted `std` checks:
+[Set up the original sources](../rustgm.md#original-sources), then run the
+whole lesson from the repository root:
 
 ```sh
 make validation FEATURES=rust-frontend-acceptance
 ```
 
-This runs the 10 cross-feature fixtures in `validation/suite/rust-frontend-acceptance/tests/manifest.json` (covering
-const memory/callables, derives/operators, unsafe unions/raw slices, C ABI
-interop, generics/traits/GATs, closures/trait objects, macros/editions,
-pinning/async/drop, and cross-feature diagnostics) and then runs
-`make -C pa46 test-hosted` for both `panic=abort` (`validation/suite/rust-frontend-acceptance/tests/hosted-abort.json`)
-and `panic=unwind` (`validation/suite/rust-frontend-acceptance/tests/hosted-unwind.json`) over the original `std`
-sources.
+This runs the 10 cases of the
+[manifest](../../validation/suite/rust-frontend-acceptance/tests/manifest.json),
+the programs over the original `std` with `panic=abort` and `panic=unwind`, and
+the self-hosting check. The manifest covers const memory and callables, derives
+and operators, unsafe unions and raw slices, C ABI interoperation, generics,
+traits and GATs, closures and trait objects, macros and editions, pinning, async
+and drop, and diagnostics across these features.
 
-For quick feedback, `make -C pa46 test-text` runs the ten text cases
-independently. The ordinary grade above and the self-hosting gate below
-are both required for rust-frontend-acceptance.
-
-Before a full run, try the [rust-proc-macro-host token checks](../rust-proc-macro-host/README.md#check-token-origins)
-with the stage 1 executable. A checked arithmetic error in expansion can
-abort the host before it returns a diagnostic. Compare the first failing
-invocation under both compilers.
-
-Run the complete rust-frontend-acceptance self-hosting gate (`validation/suite/rust-frontend-acceptance/tests/suite.json` and
-`validation/suite/rust-frontend-acceptance/configuration.json`) with:
+For quick feedback, run one part from the lesson's folder. Set
+`RUST_COMPILER` and `BIN_DIR` as in the
+[course guide](../rustgm.md#running-tests).
 
 ```sh
-make -C pa46 test-self-hosting
+make -C validation/suite/rust-frontend-acceptance test-manifest
+make -C validation/suite/rust-frontend-acceptance test-hosted
+make -C validation/suite/rust-frontend-acceptance test CASE=stage1
 ```
 
-When a group fails, inspect its first failing case. A negative host-tool
-case must reject with its declared diagnostic. An abort is a different
-outcome. Check the failing invocation under both compilers.
+Try the [token checks](../rust-proc-macro-host/README.md#check-token-origins)
+of the macro host with your stage 1 before a full run. A checked arithmetic
+error in expansion can abort the host before it returns a diagnostic.
 
 ## Reproducible builds
 
-Use a release seed built with the pinned Rust 1.98.0 toolchain and the
-locked dependencies. Freeze the original source tree, selected features,
-recorded sysroot configuration, build settings and linker identities.
-Stage 0 compiles stage 1, then stage 1 compiles the same sources into
-stage 2. Require zero bring-up records, unproven obligations, waivers
-and trapping stubs. Compare the native objects and linked executables
-of stages 1 and 2. The seed is outside this comparison.
+Your compiler, built by the pinned Rust 1.98.0 toolchain, is the seed. The
+[runner](../../validation/suite/rust-course/bootstrap.py) gives it to Cargo as
+`RUSTC` and builds your compiler's own workspace, offline and with the
+`release` profile. These are its checks, by their names for `CASE`:
 
-The default transport sends typed LowIR to the pinned library. Support
-`--emit-object --object-opt-level=3` with `-o` and
-`--native-links-output`. Run `make backend-example` for the library API.
-For serialized LowIR use `make -C pa46 test-self-hosting PA46_ARTIFACT=lowir`.
-The same native comparison applies. Both routes require CPPGM `-O3`.
+| Check | Requirement |
+| --- | --- |
+| `stage1` | The seed builds every package of the workspace, with its build scripts and macro crates. No other compiler runs, and no unit leaves a bring-up record. |
+| `stage1/libraries` | Stage 1 builds the same standard library as the seed, byte for byte. |
+| `stage1/ordinary-checks` | Stage 1 passes every other check of the course, with the tools it built. |
+| `stage2` | Stage 1 builds the same sources again. All executables, libraries and macro crates match stage 1's. The comparison rejects a stage 2 executable with one changed bit and a log with a bring-up record. |
 
-## Repeat a full check
+A bring-up record is a line of diagnostics that starts with `bringup-` and
+stands for an obligation your compiler waived or a function it gave a trapping
+stub. Print one wherever it does so during development. A finished compiler has
+none.
 
-From the root, `make inception` runs the complete self-hosting gate.
-For a full assignment grade including the ordinary checks use
-`python3 scripts/verify_assignment.py pa46 --mode full` in the student
-checkout. Inspect `accepted` in its report. A passing short bootstrap
-cannot satisfy this grade.
+The workspace is the repository. Outside of it, as in the exported course, set
+`RUST_COMPILER_SOURCE` to the folder with the `Cargo.toml` and `Cargo.lock` of
+your compiler. It must build an executable with the name of `RUST_COMPILER`.
+Fetch its locked dependencies first with `cargo fetch --locked`. Keep the
+sources unchanged during the check.
 
-For diagnosis try the following commands in sequence.
+The runner keeps stage 1 in `target/rust-suites/stages/*/stage1/release` and
+reuses it until your compiler or its sources change. Run any lesson with
+`RUST_COMPILER` set to the compiler in that folder.
 
-```sh
-make -C pa46 stage1
-make -C pa46 test-pa12
-make -C pa46 test-through-pa24
-make -C pa46 stage2
-make -C pa46 compare
-make -C pa46 negative-controls
-```
+## Find a difference
 
-The individual and cumulative ladder targets cover rust-tokens through rust-ffi.
-`make bootstrap` runs the short rust-tokens–rust-closures ladder between the two builds.
-The full ladder includes these suites once. Both paths cache verified
-generations under `obj/pa46` and keep distinct ladder evidence. A change
-to compiler sources, dependencies, configuration, tools or artifacts
-invalidates the affected work. Comparison and negative controls always
-run. Use `PA46_ARGS=--force-rebuild` for a fresh build.
+Each build takes several minutes. Reduce a failure before you repeat one:
 
-Student builds discover the packages in `Cargo.toml` and `Cargo.lock`.
-For a custom graph put the guest list in `pa46/student-configuration.json`.
-Keep source paths, features, editions and dependency identities stable.
-When diagnosing a mismatch, save the failing command, compiler hashes
-and first diagnostic. Replay the input under the seed and stage 1.
-Comparing a saved LowIR module at levels 0 and 3 can separate a lowering
-failure from native optimization. Recheck the fix at the required level.
+- When stage 1 does not build, build the failing package alone with
+  `RUSTC=… cargo build -vv --release -p NAME`. Reduce its source to one function
+  that rustc accepts and your compiler does not.
+- When stage 1 builds but fails an ordinary check, replay that check's
+  input with the seed. Compare the two programs' LowIR to find the function
+  that your compiler miscompiled, then compile it at `-O0`. A difference that
+  goes away belongs to the optimizer.
+- When only stage 2 differs, compare the LowIR of one crate from the seed and
+  from stage 1. Look for an order that depends on addresses or on a
+  hash table's seed.
 
 Adapted from the RustGM handout under Apache-2.0. Copyright 2026 The RustGM Authors.
