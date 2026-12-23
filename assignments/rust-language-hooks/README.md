@@ -684,6 +684,11 @@ Its arguments then live as long as the binding, as with `super let` in
 the original macro. In any other expression they live to the end of the
 statement.
 
+[`pin!` in an argument](../../validation/suite/rust-language-hooks/tests/spec/hosted-pinned-temporary/main.rs)
+leaves a labeled block by a `break` whose value borrows a `super let`
+binding. That binding belongs to the statement around the block, so the
+`break` neither ends its storage nor drops its value.
+
 Use a cast in an [optional pointer](../../validation/suite/rust-language-hooks/tests/spec/hosted-pointer-result/main.rs)
 to resolve the pointee before checking `ptr::null()`. An
 [`Arc` cast](../../validation/suite/rust-language-hooks/tests/spec/hosted-arc-object-arguments/main.rs) to a trait

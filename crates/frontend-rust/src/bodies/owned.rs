@@ -396,8 +396,9 @@ impl Builder<'_> {
     }
 
     /// The pending owning temporaries a break to `frame` keeps: those of
-    /// the scopes outside it, and a pre-2024 labeled block's tail's, below
-    /// the first scope opened inside it ([`Frame::kept`]).
+    /// the scopes outside it, with what a labeled block adds to the
+    /// enclosing one, below the first scope opened inside it
+    /// ([`Frame::kept`]).
     pub(super) fn transfer_floor(&self, frame: &Frame) -> u32 {
         match frame.kept {
             NONE => frame.owned,

@@ -643,9 +643,10 @@ impl Builder<'_> {
         };
         let depth = self.depth();
         let owned = self.owned_floor();
-        // Before edition 2024 its tail's temporaries belong to the
-        // enclosing scope, so a break leaves them pending.
-        let kept = match self.drops && !self.at_least_2024(node) {
+        // Its `super let` bindings belong to the enclosing scope, and so do
+        // its tail's temporaries before edition 2024: a break leaves them
+        // pending.
+        let kept = match self.drops {
             true => self.open_owned_scopes(),
             false => NONE,
         };

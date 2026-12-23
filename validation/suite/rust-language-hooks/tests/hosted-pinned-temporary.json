@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-pinned-temporary/main.rs",
+  "source_sha256": "29b24c0dd02c87f9299ac817db48cb612b890ebce198d3b01d465855bb92be70",
+  "stdout": "Some(\"moved\") [\"called\", \"moved\", \"next\"]\n[\"looped\", \"called\", \"looped\"]\n6 [\"called\", \"arm\", \"tested\"]\nkept [\"before\", \"called\"]\n"
+}

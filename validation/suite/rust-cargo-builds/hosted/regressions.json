@@ -598,6 +598,7 @@
     "pa26/tests/hosted-pending-view.json",
     "pa26/tests/hosted-pinned-box-marker.json",
     "pa26/tests/hosted-pinned-box.json",
+    "pa26/tests/hosted-pinned-temporary.json",
     "pa26/tests/hosted-pointer-branches.json",
     "pa26/tests/hosted-pointer-result.json",
     "pa26/tests/hosted-predicate-inputs-find-ambiguous-reject.json",

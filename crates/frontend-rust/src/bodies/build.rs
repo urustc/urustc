@@ -285,11 +285,11 @@ pub(super) struct Frame {
     /// The owning temporaries pending at the target's entry: a transfer
     /// destroys only those evaluated inside it.
     pub owned: u32,
-    /// For a labeled block before edition 2024, the open temporaries'
-    /// scopes at its entry, else [`NONE`]: its tail's temporaries belong
-    /// to the enclosing scope (rustc's tail expression scope by
-    /// edition), so a break destroys only those of the scopes opened
-    /// since; once a statement ends, its own are gone.
+    /// For a labeled block, the open temporaries' scopes at its entry,
+    /// else [`NONE`]: its `super let` bindings, and before edition 2024 its
+    /// tail's temporaries, belong to the enclosing scope (rustc's tail
+    /// expression scope by edition), so a break destroys only those of the
+    /// scopes opened since; once a statement ends, its own are gone.
     pub kept: u32,
     /// The temporaries' and `super let` scopes at its entry: a transfer
     /// ends those opened since.
