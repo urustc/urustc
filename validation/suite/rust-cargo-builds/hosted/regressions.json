@@ -18,6 +18,7 @@
     "pa18/tests/hosted-shared-borrows.json",
     "pa18/tests/hosted-shared-leaf.json",
     "pa18/tests/hosted-wrong-borrow.json",
+    "pa20/tests/hosted-decided-result-bounds.json",
     "pa20/tests/hosted-item-conditions-select.json",
     "pa20/tests/hosted-supertrait-item-before-declaration.json",
     "pa22/tests/hosted-sized-self-in-bodies.json",

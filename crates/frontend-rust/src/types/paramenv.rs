@@ -45,6 +45,81 @@ pub(super) struct EnvCache {
     raw_args: Vec<u32>,
 }
 
+/// The equalities of an environment by the projection each one decides: a
+/// trait such as ndarray's `Dimension`, whose supertraits and associated
+/// types name each other, assumes thousands, too many to search for each
+/// type they name.
+struct Decisions {
+    /// The value by associated type and its lifetime and type arguments,
+    /// the first equality's.
+    values: FxMap<(u32, List, List), TyId>,
+    /// The associated types some equality is about.
+    members: FxMap<u32, ()>,
+    /// Whether a type names a decided projection, for the types asked.
+    named: FxMap<TyId, bool>,
+}
+
+impl Decisions {
+    fn new<'a>(types: &mut Types, equalities: impl Iterator<Item = &'a TraitRef>) -> Self {
+        let mut out = Self {
+            values: FxMap::default(),
+            members: FxMap::default(),
+            named: FxMap::default(),
+        };
+        let mut inputs = Vec::new();
+        for e in equalities {
+            out.add(types, e, &mut inputs);
+        }
+        out
+    }
+
+    /// Adds equality `e` (`inputs` is scratch).
+    fn add(&mut self, types: &mut Types, e: &TraitRef, inputs: &mut Vec<TyId>) {
+        let Some((&value, own)) = types.list(e.targs).split_last() else {
+            return;
+        };
+        inputs.clear();
+        inputs.extend_from_slice(own);
+        let own = types.intern_list(inputs);
+        self.values.entry((e.def, e.args, own)).or_insert(value);
+        self.members.insert(e.def, ());
+    }
+
+    /// The value of projection `ty`, if it is one an equality decides.
+    fn value(&self, types: &Types, ty: TyId) -> Option<TyId> {
+        match types.kind(ty) {
+            TyKind::Projection {
+                def, args, targs, ..
+            } => self.values.get(&(def, args, targs)).copied(),
+            _ => None,
+        }
+    }
+
+    /// Whether `ty` names a decided projection.
+    fn names(&mut self, types: &Types, ty: TyId) -> bool {
+        if !types.has_projections(ty) {
+            return false;
+        }
+        if let Some(&named) = self.named.get(&ty) {
+            return named;
+        }
+        let mut stack = vec![ty];
+        let mut named = false;
+        while let Some(t) = stack.pop() {
+            if !types.has_projections(t) {
+                continue;
+            }
+            if self.value(types, t).is_some() {
+                named = true;
+                break;
+            }
+            types.parts(t, &mut stack);
+        }
+        self.named.insert(ty, named);
+        named
+    }
+}
+
 impl Cx<'_> {
     fn env_epoch(&self) -> EnvEpoch {
         let tr = &self.out.traits;
@@ -444,6 +519,8 @@ impl Cx<'_> {
         let mut depth: Vec<u32> = vec![0; out.len()];
         let mut at = 0;
         let before = out.len();
+        let mut decisions: Option<Decisions> = None;
+        let mut inputs = Vec::new();
         while at < out.len() {
             let (r, level) = (out[at], depth[at]);
             at += 1;
@@ -501,6 +578,21 @@ impl Cx<'_> {
                 .collect();
             for s in implied {
                 let goal = self.instantiate_pred(s, &targs, Some(&regions));
+                // An associated type that an equality decides is its value,
+                // which has its own bounds: `D: DimMax<Ix0, Output = D>`
+                // assumes nothing of `<D as DimMax<Ix0>>::Output`. (The
+                // semantic view lists what the declaration states.)
+                if !self.semantics
+                    && let Some(&own) = goal.first()
+                    && let decisions = decisions.get_or_insert_with(|| {
+                        let traits = &self.out.traits;
+                        let known = out.iter().filter(|r| traits.is_equality(r.def));
+                        Decisions::new(&mut self.out.types, known)
+                    })
+                    && (decisions.value(&self.out.types, own)).is_some_and(|value| value != own)
+                {
+                    continue;
+                }
                 let args: Vec<u32> = self
                     .instantiate_regions(s.args, Some(&regions))
                     .iter()
@@ -516,6 +608,11 @@ impl Cx<'_> {
                         seen.insert(new, out.len());
                         out.push(new);
                         depth.push(level + 1);
+                        if let Some(decisions) = &mut decisions
+                            && self.out.traits.is_equality(new.def)
+                        {
+                            decisions.add(&mut self.out.types, &new, &mut inputs);
+                        }
                     }
                     Some(&j) if bump && j >= at && depth[j] <= level => depth[j] = level + 1,
                     Some(_) => {}
@@ -549,13 +646,11 @@ impl Cx<'_> {
     /// `A: Clone` (rustc normalizes the environment under its item bounds).
     fn decide_written(&mut self, out: &mut Vec<TraitRef>, written: usize, equalities: &[TraitRef]) {
         let mut normal = Vec::new();
+        let mut decisions = Decisions::new(&mut self.out.types, equalities.iter());
         for r in &out[..written] {
             let items = self.out.types.list(r.targs);
-            if !items.iter().any(|&t| self.names_decided(t, equalities)) {
-                continue;
-            }
             let inputs = items.len() - usize::from(self.out.traits.is_equality(r.def));
-            if (items[..inputs].iter()).any(|&t| self.names_decided(t, equalities)) {
+            if (items[..inputs].iter()).any(|&t| decisions.names(&self.out.types, t)) {
                 normal.push((*r, inputs));
             }
         }
@@ -591,20 +686,29 @@ impl Cx<'_> {
         if equalities.is_empty() {
             return None;
         }
+        let mut decisions = Decisions::new(&mut self.out.types, equalities.iter());
         let mut env: Option<Vec<TraitRef>> = None;
+        let mut normals: FxMap<TyId, TyId> = FxMap::default();
         for at in first..out.len() {
             let r = out[at];
             let items = self.out.types.list(r.targs);
-            if !(items.iter().skip(1)).any(|&t| self.names_decided(t, &equalities)) {
+            if !(items.iter().skip(1)).any(|&t| decisions.names(&self.out.types, t)) {
                 continue;
             }
             let mut items: Vec<TyId> = items.to_vec();
             let inputs = items.len() - usize::from(self.out.traits.is_equality(r.def));
             let mut changed = false;
             for t in items[..inputs].iter_mut().skip(1) {
-                if self.names_decided(*t, &equalities) {
-                    let env = env.get_or_insert_with(|| out.to_vec());
-                    let normal = self.normalize_keeping(*t, env);
+                if decisions.names(&self.out.types, *t) {
+                    let normal = match normals.get(t) {
+                        Some(&normal) => normal,
+                        None => {
+                            let env = env.get_or_insert_with(|| out.to_vec());
+                            let normal = self.normalize_keeping(*t, env);
+                            normals.insert(*t, normal);
+                            normal
+                        }
+                    };
                     changed |= normal != *t;
                     *t = normal;
                 }
@@ -802,6 +906,7 @@ impl Cx<'_> {
         let mut items = std::mem::take(&mut self.env_cache.items);
         let mut subst = std::mem::take(&mut self.env_cache.subst);
         let mut raw_args = std::mem::take(&mut self.env_cache.raw_args);
+        let decisions = (!eqs.is_empty()).then(|| Decisions::new(&mut self.out.types, eqs.iter()));
         seen.clear();
         for &r in &out {
             seen.insert(r, ());
@@ -840,7 +945,7 @@ impl Cx<'_> {
                     types: &targs,
                 };
                 for &t in &items {
-                    match self.decided_argument(t, sub, eqs) {
+                    match self.decided_argument(t, sub, decisions.as_ref()) {
                         Some(v) => subst.push(v),
                         None => subst.push(self.out.types.subst(t, sub)),
                     }
@@ -887,20 +992,22 @@ impl Cx<'_> {
         out
     }
 
-    /// The value one of `eqs` gives template projection `t` under `sub`
-    /// (its lifetime and type arguments substituted, nothing interned
-    /// but their lists).
-    fn decided_argument(&mut self, t: TyId, sub: Subst<'_>, eqs: &[TraitRef]) -> Option<TyId> {
-        if eqs.is_empty() {
-            return None;
-        }
+    /// The value `decisions` give template projection `t` under `sub`
+    /// (its lifetime and type arguments substituted, nothing interned).
+    fn decided_argument(
+        &mut self,
+        t: TyId,
+        sub: Subst<'_>,
+        decisions: Option<&Decisions>,
+    ) -> Option<TyId> {
+        let decisions = decisions?;
         let TyKind::Projection {
             def, args, targs, ..
         } = self.out.types.kind(t)
         else {
             return None;
         };
-        if !eqs.iter().any(|e| e.def == def) {
+        if !decisions.members.contains_key(&def) {
             return None;
         }
         let items: Vec<TyId> = self.out.types.list(targs).to_vec();
@@ -913,15 +1020,10 @@ impl Cx<'_> {
             .iter()
             .map(|r| r.raw())
             .collect();
+        // (A list no equality has is not interned.)
         let types = &self.out.types;
-        eqs.iter().find_map(|e| {
-            let x = types.list(e.targs);
-            (e.def == def
-                && types.list(e.args) == raws.as_slice()
-                && x.len() == items.len() + 1
-                && x[..items.len()] == *items)
-                .then(|| x[items.len()])
-        })
+        let key = (def, types.find_list(&raws)?, types.find_list(&items)?);
+        decisions.values.get(&key).copied()
     }
 
     /// [`Cx::use_preds`] of a function's, constructor's or variant's use,

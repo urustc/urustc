@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-decided-result-bounds/main.rs",
+  "source_sha256": "60d7e0961dff7e37f679a60182004ebe14be9df05b145be4dfba9c421919672a",
+  "stdout": "Shape { dim: Line([3]), reversed: true }\nShape { dim: Plane([4, 5]), reversed: false }\nLine([7])\n(1, 7)\n"
+}
