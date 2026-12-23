@@ -155,9 +155,10 @@ impl Body<'_, '_> {
             (TyKind::FnItem { .. } | TyKind::Closure { .. }, TyKind::Function { .. }) => {
                 return Ok(CastKind::FunctionPointer);
             }
-            // The typer selected and proved a reference cast as its
-            // operand's coercion ([`super::refcast`]).
-            (TyKind::Reference { .. }, TyKind::Reference { .. }) => return Ok(CastKind::Coercion),
+            // The typer selected and proved a reference or function pointer
+            // cast as its operand's coercion ([`super::refcast`]).
+            (TyKind::Reference { .. }, TyKind::Reference { .. })
+            | (TyKind::Function { .. }, TyKind::Function { .. }) => return Ok(CastKind::Coercion),
             // So is an array's cast to its own type.
             (
                 TyKind::Array { .. } | TyKind::ArrayN { .. },

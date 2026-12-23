@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-function-pointer-casts/main.rs",
+  "source_sha256": "728ead957a43252b8368636aa161dacbb3ee3c4e5b3d819bd44677e6fbe16ce5",
+  "stdout": "1 3\n1 3\n9\n8 10\ntrue\n"
+}

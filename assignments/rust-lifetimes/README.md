@@ -108,6 +108,11 @@ target binders with fresh placeholders. Reject a placeholder that escapes into
 an older universe. Retain constraints from unused calls, casts and function
 items as well as demanded return values.
 
+A [function pointer can be cast](../../validation/suite/rust-lifetimes/tests/spec/hosted-function-pointer-casts/main.rs)
+to a function pointer type with the same signature. Check the cast as this
+coercion. It can rename a binder, choose a lifetime, or make a safe pointer
+`unsafe`.
+
 Use typed borrow-place provenance to bound references into local storage.
 References into parameters' referents differ from references into the parameter
 variables themselves. Static storage and eligible promoted constants have

@@ -3,6 +3,8 @@
   "fixtures": [
     "pa9/tests/hosted-open-reference-coercions.json",
     "pa15/tests/hosted-empty-array-branches.json",
+    "pa15/tests/hosted-function-pointer-cast-reject.json",
+    "pa15/tests/hosted-function-pointer-casts.json",
     "pa17/tests/hosted-borrowed-variant-plans.json",
     "pa17/tests/hosted-variant-plans.json",
     "pa18/tests/hosted-direct-and-pointer.json",

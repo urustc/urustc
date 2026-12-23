@@ -2427,6 +2427,20 @@ impl Body<'_, '_> {
         {
             self.closure_pointer(value, (id, tv), target, is_unsafe)?;
         }
+        // A function pointer as another is the operand's coercion: the same
+        // signature, by subtyping, or a safe pointer as an `unsafe` one.
+        if let (View::Function { .. }, View::Function { is_unsafe, .. }) =
+            (self.view(tv), self.view(target))
+        {
+            let from = match is_unsafe {
+                true => self.inf.as_unsafe(tv, &mut self.cx.out.types),
+                false => tv,
+            };
+            if !self.referents_unify(from, target) {
+                return Err(self.error(node, super::body::CAST));
+            }
+            return self.coerce(super::refcast::cast_operand(self.ast, value), tv, target);
+        }
         // An array as its own type is the coercion of the operand
         // (`arrays/array-identity-cast`).
         let array = |view| matches!(view, View::Array(..) | View::ArrayN(..));
