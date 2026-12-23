@@ -631,8 +631,8 @@ pub struct Head {
     pub kind: DeclKind,
     /// An opaque or hidden declaration's definition kind: its index in
     /// [`OPAQUE_KINDS`] or [`HIDDEN_KINDS`]; a function's
-    /// [`HEAD_WAS_SAFE`], [`HEAD_INHERITS`], [`HEAD_HINTS`] and
-    /// [`HEAD_COPIED`].
+    /// [`HEAD_WAS_SAFE`], [`HEAD_INHERITS`], [`HEAD_HINTS`],
+    /// [`HEAD_COPIED`] and [`HEAD_FOLLOWS`].
     pub sub: u8,
     /// [`HEAD_VALUE`], [`HEAD_PRIVATE`], [`HEAD_UNIT`], [`HEAD_TUPLE`].
     pub flags: u8,
@@ -698,6 +698,10 @@ pub const HEAD_HINTS: u32 = 2;
 /// them: one marked `#[inline]`, or a small one without a hint
 /// ([`copied`]). Its address is still its provider's.
 pub const HEAD_COPIED: u8 = 64;
+/// A provided `#[inline]` function that calls one whose arithmetic does
+/// ([`HEAD_INHERITS`]), which its provider compiled with its own checks
+/// (version 45).
+pub const HEAD_FOLLOWS: u8 = 128;
 /// A constant that is an inline constant of a published body (`const {
 /// .. }`, version 41), in its head's `sub`: a nameless declaration after
 /// the crate's own, which only templates name. An instance of its body

@@ -933,6 +933,7 @@
     "pa40/tests/hosted-conditional-move.json",
     "pa40/tests/hosted-copy-cleanup.json",
     "pa40/tests/hosted-enum-drop-unwind.json",
+    "pa40/tests/hosted-inherited-overflow-checks.json",
     "pa40/tests/hosted-library-checks.json",
     "pa40/tests/hosted-many-conditional-moves.json",
     "pa40/tests/hosted-many-moved-fields.json",

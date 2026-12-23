@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "unwind",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-inherited-overflow-checks/main.rs",
+  "source_sha256": "72c9775a9bca4a30a8dd35737417c12db5fe5765f1bf4c7430e7bfddf4f62c51",
+  "stdout": "sum: Some(255)\n  attempt to add with overflow\nsum: None\n  attempt to add with overflow\nsum of values: None\n  attempt to multiply with overflow\nproduct: None\n  attempt to add with overflow\nsigned sum: None\n  attempt to add with overflow\nadd: None\n  attempt to add with overflow\nadd references: None\n  attempt to add with overflow\nadd assign: None\n  attempt to negate with overflow\nnegate a reference: None\n  attempt to shift left with overflow\nshift by a reference: None\n  attempt to exponentiate with overflow\npower: None\nwrapping: Some(0)\n"
+}

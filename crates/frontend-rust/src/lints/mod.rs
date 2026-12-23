@@ -493,10 +493,10 @@ const LINT_TOOLS: [&str; 7] = [
 
 /// Whether body construction records one level of attributes, `first..end`
 /// of an attributed node, as a lint scope: a lint-level, `inline`,
-/// `must_use`, `repr`, `cfg_attr`, trait-diagnostic or `target_feature`
-/// (no function owns it) attribute, or, on a macro `invocation`, any
-/// builtin attribute but `cfg`. It is decided from the validated tokens,
-/// without parsing the attributes again.
+/// `must_use`, `repr`, `cfg_attr`, trait-diagnostic, overflow-check or
+/// `target_feature` (no function owns it) attribute, or, on a macro
+/// `invocation`, any builtin attribute but `cfg`. It is decided from the
+/// validated tokens, without parsing the attributes again.
 pub fn is_scope(
     ast: &crate::syntax::Ast,
     src: &str,
@@ -522,6 +522,7 @@ pub fn is_scope(
                         | "must_use"
                         | "repr"
                         | "cfg_attr"
+                        | "rustc_inherit_overflow_checks"
                         | "rustc_on_unimplemented"
                         | "target_feature"
                 ),

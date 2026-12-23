@@ -138,6 +138,12 @@ checked arithmetic, indexing or division: they must report through the
 runtime's panic functions and unwind into the caller. Observe the
 destructor sequence in the running program as well as its termination.
 
+Library arithmetic marked `#[rustc_inherit_overflow_checks]`, on a function or
+on a closure, checks for overflow when the crate that uses it does. The
+library's own setting does not decide this. Compile such a function in the
+client when the settings differ, and any `#[inline]` library function that
+calls it: `&a + &b` calls the implementation of `a + b`.
+
 Run `make validation FEATURES=rust-panic-unwinding` from the repository root.
 The [hosted workload manifest](../../validation/suite/rust-panic-unwinding/tests/spec/native-unwind/stdlib-unwind.json)
 lists the expected output, status and signals.

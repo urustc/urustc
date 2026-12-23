@@ -20,6 +20,7 @@
 //! function's checked body as a template ([`super::template`]) that its
 //! clients instantiate.
 
+mod checks;
 mod closures;
 mod discovery;
 mod inlineconsts;
@@ -338,6 +339,8 @@ fn encoded(
         inheriting: lowered.inheriting,
         marks: lowered.coherence,
         overflows: lowered.link.checks,
+        hints: &lowered.linkage.hints,
+        following: Default::default(),
         inline_refused: FxMap::default(),
         memo: FxMap::default(),
         erase: false,
@@ -1286,6 +1289,9 @@ struct Encoder<'a> {
     marks: Option<&'a FxMap<u32, u8>>,
     /// Whether the crate checks integer operations for overflow.
     overflows: bool,
+    /// The functions' hints for their generated code.
+    hints: &'a FxMap<u32, u8>,
+    following: checks::Following,
     /// The encoded types, by type and whether body regions were erased.
     memo: FxMap<(TyId, bool), u32>,
     /// Whether a template's types are encoded: its body's own regions
@@ -1673,7 +1679,10 @@ impl Encoder<'_> {
                         .is_some_and(|(&at, t)| {
                             super::copied::copied(&self.typed.types, t.bodies, at as usize, hints)
                         });
-                let inherits = marks & super::HEAD_INHERITS != 0;
+                if provided && self.follows(def) {
+                    marks |= super::HEAD_FOLLOWS;
+                }
+                let follows = marks & (super::HEAD_INHERITS | super::HEAD_FOLLOWS) != 0;
                 if let Some(f) = features {
                     w.u64(f.set.0 as u64);
                     w.u64((f.set.0 >> 64) as u64);
@@ -1684,10 +1693,10 @@ impl Encoder<'_> {
                 // function is its procedure, and so is a provided one
                 // but to the constant evaluator (version 38), to a client
                 // that copies it and to one with other overflow checks
-                // than those it inherited (version 41).
+                // than those it or what it calls inherited (version 41).
                 let at = (self.body_of.get(&def))
                     .filter(|_| !k.foreign.contains_key(&def) && !lowered.linkage.is_exported(def))
-                    .filter(|_| !provided || evaluated || copied || inherits)
+                    .filter(|_| !provided || evaluated || copied || follows)
                     .filter(|_| self.whole);
                 match (at, &lowered.templates) {
                     (Some(&at), Some(templates)) => {
@@ -1939,10 +1948,7 @@ impl Encoder<'_> {
         let file = record.source.0;
         let promoted = |node: u32| t.promoted.contains_key(&crate::names::node_key(file, node));
         let (inherits, ended) = match record.closure {
-            NONE => {
-                let marks = self.marks.and_then(|marks| marks.get(&record.def));
-                (marks.is_some_and(|m| m & super::HEAD_INHERITS != 0), NONE)
-            }
+            NONE => (self.inherits_checks(record.def), NONE),
             closure => {
                 let rec = &self.typed.closures.recs[closure as usize];
                 let generated = self.typed.types.closures[closure as usize].generated;

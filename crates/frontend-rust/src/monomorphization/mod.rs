@@ -1701,7 +1701,7 @@ impl Walk<'_> {
         let imported = &self.k.imported;
         if !self.konst
             && imported.provided(def)
-            && !(imported.inherits_checks(def) && imported.checks_overflow(def) != self.checks)
+            && !(imported.follows_checks(def) && imported.checks_overflow(def) != self.checks)
         {
             self.declare_provided(def);
             return Ok(NONE);

@@ -249,6 +249,12 @@ impl Imported {
         self.function_marks(def) & super::HEAD_INHERITS != 0
     }
 
+    /// Whether imported function `def` or what it calls does, so that a
+    /// client with other checks than its provider's compiles it.
+    pub fn follows_checks(&self, def: u32) -> bool {
+        self.function_marks(def) & (super::HEAD_INHERITS | super::HEAD_FOLLOWS) != 0
+    }
+
     /// What imported function `def`'s attributes ask of its generated
     /// code ([`crate::lints::linkage::Linkage::hints`]).
     pub fn hints(&self, def: u32) -> u8 {
