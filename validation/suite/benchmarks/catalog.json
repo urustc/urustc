@@ -303,6 +303,26 @@
           }
         }
       ]
+    },
+    {
+      "id": "rust-cargo",
+      "name": "Cost of compiling a Cargo workspace",
+      "kind": "build",
+      "documentation": "benchmarks/rust-cargo/README.md",
+      "configurations": [
+        {
+          "id": "default",
+          "name": "Every unit against rustc 1.98.0",
+          "optimizations": [
+            "O0",
+            "O3"
+          ],
+          "parameters": {
+            "target": "x86_64-unknown-linux-gnu",
+            "codegen_units": 1
+          }
+        }
+      ]
     }
   ]
 }
