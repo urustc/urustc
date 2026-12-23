@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-constant-patterns/kinds.rs": "505e160ce08f405efb45b6ecd08b769d2c917cb1fde925e4faed7de14e059090",
+    "spec/hosted-constant-patterns/main.rs": "a2060573ae322b09355f9c267d557375c2a4319b2e7d00bf26e73fcd512f62ca"
+  },
+  "guests": [
+    {
+      "name": "kinds",
+      "edition": "2024",
+      "source": "spec/hosted-constant-patterns/kinds.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-constant-patterns/main.rs"
+    }
+  ],
+  "stdout": "[1, 2, 9, 0]\nempty less other\n"
+}

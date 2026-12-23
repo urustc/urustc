@@ -2074,6 +2074,29 @@ impl Cx<'_> {
             .k
             .imported
             .source_role(crate::metadata::LANG_ROLE, spelling)?;
+        self.demand_trait(def);
+        self.out.traits.lang_trait(lang)
+    }
+
+    /// The source core's operator trait `lang` of
+    /// [`super::opcall::SOURCE_LANGS`], declared on first need where the
+    /// crate writes no such operator, as [`Cx::demand_lang_trait`]'s are.
+    pub(super) fn demand_operator_trait(&mut self, lang: usize) -> Option<u32> {
+        if let Some(&def) = self.out.traits.source_defs.get(&(lang as u32)) {
+            return Some(def);
+        }
+        if !self.k.no_core {
+            return None;
+        }
+        let spelling = super::opcall::SOURCE_LANGS[lang];
+        let role = (self.k.imported).source_role(crate::metadata::LANG_ROLE, spelling)?;
+        self.out.traits.source_defs.insert(lang as u32, role);
+        self.demand_trait(role);
+        Some(role)
+    }
+
+    /// Declares and settles trait `def` of the source core, with its impls.
+    fn demand_trait(&mut self, def: u32) {
         let from_impls = self.out.traits.impls.len();
         let from_fields = self.out.records.fields.len();
         self.out.decoding.named.insert(def, ());
@@ -2102,7 +2125,6 @@ impl Cx<'_> {
         }
         self.auto_frontiers = Default::default();
         self.proofs = Default::default();
-        self.out.traits.lang_trait(lang)
     }
 
     /// Decodes the body of imported `def` that a constant evaluation

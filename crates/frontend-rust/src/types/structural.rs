@@ -38,7 +38,7 @@ impl Body<'_, '_> {
                 false => Err(self.error(pat, super::pattern::NOT_STRUCTURAL)),
             };
         }
-        let marker = self.cx.out.traits.lang_trait(Lang::StructuralPeq);
+        let marker = (self.cx).demand_lang_trait(Lang::StructuralPeq, "structural_peq");
         let mut stack = vec![ty];
         let mut seen = FxMap::default();
         while let Some(t) = stack.pop() {
@@ -77,17 +77,11 @@ impl Body<'_, '_> {
                 _ => {}
             }
         }
-        let eq = self
-            .cx
-            .out
-            .traits
-            .source_defs
-            .get(&(LANG_EQ as u32))
-            .copied();
-        if !matches!(self.cx.out.types.kind(ty), TyKind::Prim(_))
-            && !self.implements(eq, &[ty, ty])?
-        {
-            return Err(self.error(pat, NOT_PARTIAL_EQ));
+        if !matches!(self.cx.out.types.kind(ty), TyKind::Prim(_)) {
+            let eq = self.cx.demand_operator_trait(LANG_EQ);
+            if !self.implements(eq, &[ty, ty])? {
+                return Err(self.error(pat, NOT_PARTIAL_EQ));
+            }
         }
         Ok(())
     }
