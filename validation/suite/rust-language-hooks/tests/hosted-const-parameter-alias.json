@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-const-parameter-alias/main.rs",
+  "source_sha256": "f93619f44efc8ce351ad9c960ca160f41b86867c22671e98a0aca9f23beda492",
+  "stdout": "7 x\n-3 4\n18\n"
+}

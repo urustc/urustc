@@ -241,6 +241,7 @@
     "pa26/tests/hosted-const-inferred-comparison-explicit.json",
     "pa26/tests/hosted-const-inferred-comparison.json",
     "pa26/tests/hosted-const-panic-fault.json",
+    "pa26/tests/hosted-const-parameter-alias.json",
     "pa26/tests/hosted-copied-filter.json",
     "pa26/tests/hosted-copied-items-array.json",
     "pa26/tests/hosted-copied-items-borrow.json",

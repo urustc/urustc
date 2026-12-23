@@ -2418,6 +2418,14 @@ impl Cx<'_> {
                 let (file, node, _) = self.item_of(def);
                 return Err(self.error(file, node, CYCLE));
             }
+            // Another crate's alias has no source: its record states its
+            // target. A const parameter's type can name one before the
+            // imported declarations are stated (`struct Op<const C:
+            // Code>;` with `type Code = std::ffi::c_uint;`).
+            NONE if self.k.imported.contains(def) => {
+                self.declare_import(def)?;
+                return Ok(self.out.def_ty[def as usize]);
+            }
             NONE => {}
             ty => return Ok(ty),
         }
