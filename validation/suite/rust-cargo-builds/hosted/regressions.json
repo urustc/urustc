@@ -256,6 +256,7 @@
     "pa26/tests/hosted-collected-fields.json",
     "pa26/tests/hosted-collected-member.json",
     "pa26/tests/hosted-collected-mismatch.json",
+    "pa26/tests/hosted-compared-temporaries.json",
     "pa26/tests/hosted-conditional-copy-short.json",
     "pa26/tests/hosted-conditional-copy.json",
     "pa26/tests/hosted-conditional-cursor-branch.json",

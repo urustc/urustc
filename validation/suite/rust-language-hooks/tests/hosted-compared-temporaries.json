@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-compared-temporaries/main.rs",
+  "source_sha256": "8d074cbfcc6e21436f0ab4af6894b788e9d4f086768778efe1a564aac00c184e",
+  "stdout": "true\ndrop 7\nfalse\ndrop 8\nfalse\ndrop 7\ntrue\ndrop 2\ndrop 1\ntrue\ndrop 6\ntrue\ntrue\nend\ndrop 7\n"
+}

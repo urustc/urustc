@@ -1240,7 +1240,7 @@ impl<'a> Builder<'a> {
             self.extend(t);
         }
         if let Some(t) = self.temp_root(place) {
-            if self.promoted.is_some_and(|p| p.contains_key(&key)) {
+            if self.promoted_at(source) {
                 self.consume(t);
             }
             if !self.temp_scopes.is_empty() && !self.extended_at.contains_key(&t) {
@@ -1248,6 +1248,12 @@ impl<'a> Builder<'a> {
                 self.temp_borrows.push((t, source.index(), depth));
             }
         }
+    }
+
+    /// Whether the region check promoted the borrow at `node`.
+    pub(super) fn promoted_at(&self, node: NodeId) -> bool {
+        let key = crate::names::node_key(self.file, node.index());
+        self.promoted.is_some_and(|p| p.contains_key(&key))
     }
 
     /// Ends the storage of the temporary that `place`, a guarded match's

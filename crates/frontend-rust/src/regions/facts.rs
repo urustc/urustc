@@ -13,6 +13,7 @@
 use super::graph::{Graph, Rg};
 use super::rty::{RTy, RTypes};
 use crate::names::{FxMap, NONE};
+use crate::syntax::{Ast, Kind, NodeId, UnOp};
 use crate::types::AdjustKind;
 use crate::types::ty::Region;
 
@@ -22,6 +23,33 @@ pub const FLAG_PROMOTED: u8 = 1 << 2;
 pub const FLAG_EXTENDED: u8 = 1 << 3;
 pub const FLAG_CONST_REF: u8 = 1 << 4;
 pub const FLAG_MOVED: u8 = 1 << 5;
+
+/// The node that records the borrow an overloaded comparison makes of its
+/// right operand: the operand's own, unless a promoted borrow the operand
+/// makes itself has it (`s == 1.name()` borrows `1`). What the operand gives
+/// is a temporary that ends with the comparison then, so its borrow is
+/// recorded at the first node inside that has no promoted borrow.
+pub fn operand_node(
+    ast: &Ast,
+    operand: NodeId,
+    mut promoted: impl FnMut(NodeId) -> bool,
+) -> NodeId {
+    let mut node = operand;
+    while promoted(node) {
+        node = match ast.node(node).kind {
+            Kind::MethodCall(id) => ast.method(id).receiver,
+            Kind::GenericMethodCall { receiver, .. } => receiver,
+            Kind::Call { callee, .. } => callee,
+            Kind::Index { value, .. } | Kind::Field { value, .. } => value,
+            Kind::Unary {
+                op: UnOp::Deref,
+                operand,
+            } => operand,
+            _ => break,
+        };
+    }
+    node
+}
 
 /// The region facts of one expression node (20 bytes).
 #[derive(Clone, Copy, Debug)]

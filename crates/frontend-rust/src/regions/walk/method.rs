@@ -46,7 +46,10 @@ impl Walk<'_, '_> {
             self.reachable = false;
         }
         let pa9 = self.rx.typed.node_types[self.file as usize][right.index() as usize];
-        let arg = self.autoref(right, (pa9, Some(right)), r, (false, true));
+        let at = crate::regions::facts::operand_node(self.ast, right, |node| {
+            self.note(node).is_some_and(|n| n.promoted())
+        });
+        let arg = self.autoref(at, (pa9, Some(right)), r, (false, true));
         self.sig_node = node.index();
         self.autoref_arg = Some(arg);
         let (ty, _) = self.call_with(node, c, &[], false, Some((left, v, direct)), None);
