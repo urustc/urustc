@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-first-recursion-limit/main.rs",
+  "source_sha256": "b7a57a3a3f3e8c89db18f1e25cc2e941b2c076b264c9ebb334fb689b3d17a67e",
+  "stdout": "26\n"
+}

@@ -41,7 +41,8 @@ pub(super) fn root_attributes(
         }
     })?;
     let forest = root.ast.attr_forest();
-    let mut limit = RECURSION_LIMIT;
+    // Of repeated attributes, the first one counts.
+    let mut limit = None;
     let mut name = None;
     for effect in &attrs {
         let AttrKind::Normal(item) = effect.attr.kind else {
@@ -71,9 +72,7 @@ pub(super) fn root_attributes(
             }
         };
         if item.path.is_word(forest, &root.text, "recursion_limit") {
-            if let Some(parsed) = value(item).and_then(|v| v.parse::<u32>().ok()) {
-                limit = parsed;
-            }
+            limit = limit.or_else(|| value(item)?.parse::<u32>().ok());
         } else if item.path.is_word(forest, &root.text, "crate_name") {
             let offset = effect.attr.span.lo;
             match value(item) {
@@ -102,6 +101,7 @@ pub(super) fn root_attributes(
         "deprecated_suggestion",
     );
     let decl_macro = walk::lists_word(&root.ast, &root.text, &attrs, "feature", "decl_macro");
+    let limit = limit.unwrap_or(RECURSION_LIMIT);
     Ok((limit, name, (staged, suggestion, decl_macro)))
 }
 
