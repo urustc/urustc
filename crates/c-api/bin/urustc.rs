@@ -28,7 +28,7 @@ fn main() -> ExitCode {
 
 #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
 fn compile(args: &[std::ffi::OsString]) -> ExitCode {
-    urc_host::thread_arena::on(STACK, || urc_driver::rust::main(args))
+    urc_host::thread_arena::on(|| urc_driver::rust::main(args))
 }
 
 #[cfg(not(all(target_os = "linux", target_pointer_width = "64")))]
