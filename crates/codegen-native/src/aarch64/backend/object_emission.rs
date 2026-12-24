@@ -21,7 +21,7 @@ use super::lowir_program_h::{
 use super::lowir_startup_sections_h::{finalizer_section, initializer_section};
 use super::lowir_types_h::Opcode;
 use super::machine_global_data_h::{
-    global_has_addresses, global_is_zero, global_size, object_identities, write_global,
+    extend_data, global_has_addresses, global_is_zero, global_size, object_identities, write_global,
 };
 use super::machine_wide_helpers_h::legalize_wide_helpers;
 use super::native_asm_environment_h::{AssemblyEnvironment, EnvironmentError};
@@ -124,7 +124,7 @@ fn define_global(
     symbol.size = size;
     section.size = symbol.value.wrapping_add(size);
     if !bss {
-        vector::resize(&mut section.bytes, section.size as usize, 0)?;
+        extend_data(&mut section.bytes, section.size)?;
         let mut addresses = Vec::new();
         write_global(
             program,

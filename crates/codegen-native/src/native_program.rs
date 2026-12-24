@@ -5,7 +5,7 @@ use crate::compat::{
     decimal,
 };
 use crate::*;
-use codegen_error::Error;
+use codegen_error::{Error, ErrorKind};
 use lowir_instruction_h::kNoId;
 use lowir_program_h::Program;
 use target_model_h::{is_aarch64, is_darwin, is_wasm};
@@ -96,10 +96,10 @@ pub fn compile_placed_object(
         Ok(Some(message)) => Err(std::io::Error::other(
             String::from_utf8_lossy(message.as_bytes()).into_owned(),
         )),
-        Err(error) => Err(std::io::Error::other(format!(
-            "native compilation failed: {:?}",
-            error.into_kind()
-        ))),
+        Err(error) => Err(std::io::Error::other(match error.into_kind() {
+            ErrorKind::Allocation(_) => "the compiler is out of memory".into(),
+            kind => format!("native compilation failed: {kind:?}"),
+        })),
     }
 }
 

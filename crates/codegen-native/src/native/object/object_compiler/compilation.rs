@@ -1696,7 +1696,7 @@ impl<'a> ObjectCompiler<'a> {
                 i += 1;
                 continue;
             }
-            crate::compat::cpp_try!(vector::resize(&mut section.bytes, section.size as usize, 0,));
+            crate::compat::cpp_try!(extend_data(&mut section.bytes, section.size));
             addresses.clear();
             crate::compat::cpp_try!(write_global(
                 p,

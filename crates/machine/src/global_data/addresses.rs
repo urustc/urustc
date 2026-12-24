@@ -173,6 +173,12 @@ pub fn global_size(program: &Program, g: &Global, align: &mut u32) -> u64 {
     if size == 0 { 1 } else { size }
 }
 
+/// Extends a section's data with zeros to `size` bytes. A compiler with 32-bit
+/// addresses can be asked for more than it can hold.
+pub fn extend_data(data: &mut Vec<u8>, size: u64) -> Result<(), BadAlloc> {
+    vector::resize(data, usize::try_from(size).map_err(|_| BadAlloc)?, 0)
+}
+
 pub fn write_global(
     program: &Program,
     g: &Global,

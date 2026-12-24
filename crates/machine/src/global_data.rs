@@ -1,7 +1,7 @@
 use crate::lowir_instruction_h::SymbolId;
 
 pub use super::global_data_cpp::{
-    global_has_addresses, global_is_zero, global_size, object_identities, write_global,
+    extend_data, global_has_addresses, global_is_zero, global_size, object_identities, write_global,
 };
 
 /// An address item stored at target pointer width, with an offset relative to the global's base.
