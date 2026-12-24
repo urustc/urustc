@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-library-self-clauses/main.rs": "979147be29b3c45a393627af882b03b746c568f10239832afc772b0588d137d4",
+    "spec/hosted-library-self-clauses/sources.rs": "382b3b2503426ab30c71e1b4df6bff522aee121e890ae3875b35454a62fcf234"
+  },
+  "guests": [
+    {
+      "name": "sources",
+      "edition": "2024",
+      "source": "spec/hosted-library-self-clauses/sources.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-library-self-clauses/main.rs"
+    }
+  ],
+  "stdout": "11\nOk(7)\nSome(1) 5\n"
+}

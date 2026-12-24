@@ -2196,11 +2196,11 @@ impl Encoder<'_> {
 
     fn pred_records(
         &mut self,
-        range: std::ops::Range<u32>,
+        preds: impl Iterator<Item = u32>,
         lowered: &Lowered<'_>,
     ) -> Result<Vec<super::PredRecord>, Refused> {
         let mut out = Vec::new();
-        for at in range {
+        for at in preds {
             let tref = self.typed.traits.preds[at as usize].tref;
             if !self.is_sizing(lowered, tref.def) {
                 let mut record = self.pred_record(tref)?;
@@ -2322,7 +2322,10 @@ impl Encoder<'_> {
             .get(&def)
             .copied()
             .unwrap_or((0, 0));
-        let supers = self.pred_records(a..b, lowered)?;
+        // A `where Self: B` states a supertrait too.
+        let wheres = self.typed.traits.where_supers.get(&def);
+        let wheres = wheres.into_iter().flatten().copied();
+        let supers = self.pred_records((a..b).chain(wheres), lowered)?;
         let outlives = self.header_outlives(def)?;
         let k = self.k;
         let members = members
