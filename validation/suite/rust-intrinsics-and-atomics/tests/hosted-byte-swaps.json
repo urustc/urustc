@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-byte-swaps/main.rs",
+  "source_sha256": "4e28c02f3e6725458d9c9758b001f6aebd3944b2c1fdfed0cc2b57bea242bb58",
+  "rustc_bootstrap": true,
+  "stdout": "byte swaps: checksum d432c0886ff91367, 0 wrong\n",
+  "lowir_checks": [
+    "@swap8 lacks unary bswap",
+    "@swap16 has unary bswap u16",
+    "@swap32 has unary bswap u32",
+    "@swap64 has unary bswap i64",
+    "@signed16 has unary bswap i16",
+    "@signed32 has unary bswap i32",
+    "@swap128 has unary bswap i64",
+    "@swap128 lacks unary bswap i128",
+    "@swap32 lacks binary",
+    "@swap64 lacks binary",
+    "@signed128 has unary bswap i64"
+  ]
+}

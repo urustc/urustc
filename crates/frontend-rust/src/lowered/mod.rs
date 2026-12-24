@@ -527,6 +527,8 @@ pub enum UnOp {
     Ctz,
     /// The zero bits above the highest set bit, as [`UnOp::Ctz`].
     Clz,
+    /// The bytes of a 16-, 32- or 64-bit integer in reverse order.
+    Bswap,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1064,7 +1064,7 @@ Required PA8 unary operators:
 - `neg`
 - `not`
 - `bitnot`
-- `bswap` for `i16`, `i32`, and `i64`
+- `bswap` for `i16`, `u16`, `i32`, `u32`, and `i64`
 - `ctz` and `clz` for `i32`, `u32`, and `i64`
 
 Required PA8 binary operators:

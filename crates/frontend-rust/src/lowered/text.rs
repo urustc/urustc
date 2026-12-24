@@ -824,6 +824,7 @@ impl<W: Write> Writer<'_, '_, W> {
                     UnOp::BitNot => "unary bitnot ",
                     UnOp::Ctz => "unary ctz ",
                     UnOp::Clz => "unary clz ",
+                    UnOp::Bswap => "unary bswap ",
                 });
                 self.push(ty.name());
                 self.push(" ");

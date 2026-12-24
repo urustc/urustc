@@ -944,6 +944,7 @@
     "pa28/tests/hosted-algebraic-floats.json",
     "pa28/tests/hosted-aliased-parameters.json",
     "pa28/tests/hosted-bit-scans.json",
+    "pa28/tests/hosted-byte-swaps.json",
     "pa28/tests/hosted-compact-bytes.json",
     "pa28/tests/hosted-direct-transmute.json",
     "pa28/tests/hosted-element-addresses.json",

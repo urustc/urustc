@@ -86,6 +86,10 @@ The zero result must be the operand's original width. Use the nonzero
 intrinsic's precondition only where it holds. A 128-bit input can be
 split at the word boundary.
 
+Lower [byte swaps](../../validation/suite/rust-intrinsics-and-atomics/tests/spec/hosted-byte-swaps/main.rs) to `unary bswap`,
+not to shifts and masks: the processor has an instruction for it, and the
+optimizer sees one operation. Swap a 128-bit integer as two halves.
+
 The [algebraic float methods](../../validation/suite/rust-intrinsics-and-atomics/tests/spec/hosted-algebraic-floats/main.rs)
 allow a compiler to regroup operations. Performing each one as written is
 always correct, at runtime and in a constant.

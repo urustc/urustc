@@ -26,9 +26,10 @@
 //!   checked);
 //! - `saturating_add`/`saturating_sub::<T>`: the wrapped value, or the
 //!   bound in the overflow's direction, selected by masks;
-//! - `bswap::<T>` and `bitreverse::<T>`: shifts and masks (bit pairs,
-//!   nibbles, then bytes); `three_way_compare` of `char` and `bool` as of
-//!   their unsigned bits;
+//! - `bswap::<T>`: the byte swap operation, of 128 bits one for each half;
+//!   `bitreverse::<T>`: shifts and masks (bit pairs, then nibbles), then a
+//!   byte swap; `three_way_compare` of `char` and `bool` as of their
+//!   unsigned bits;
 //! - `fabs::<F>`, `copysignf32`/`copysignf64`: the float's bits through
 //!   a slot, the sign bit cleared or taken;
 //! - `slice_get_unchecked::<P, S, T>(s, i)`: the slice pointer's data
@@ -40,7 +41,7 @@ use super::aggr::Repr;
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::lowered::{
-    BinOp, ConvOp, Inst, MEMCMP, MEMCPY, MEMMOVE, MEMSET, Operand, Pred, SYM_MEMORY, Term, Ty,
+    BinOp, ConvOp, Inst, MEMCMP, MEMCPY, MEMMOVE, MEMSET, Operand, Pred, SYM_MEMORY, Term, Ty, UnOp,
 };
 use crate::names::NONE;
 use crate::types::layout::INHABITED;
@@ -764,7 +765,7 @@ impl Lower<'_> {
             let one = self.p.int(1);
             let less = self.bin(BinOp::Sub, Ty::I64, align, one);
             let up = self.bin(BinOp::Add, Ty::I64, end, less);
-            let mask = self.unary_op(crate::lowered::UnOp::Neg, Ty::I64, align);
+            let mask = self.unary_op(UnOp::Neg, Ty::I64, align);
             bytes = self.bin(BinOp::And, Ty::I64, up, mask);
         }
         Ok((bytes, align))
@@ -793,8 +794,8 @@ impl Lower<'_> {
         let bound = self.p.int(u128::from(bound));
         let past = self.cmp(past, Ty::I64, align, bound);
         let flag = self.resize(Ty::I1, false, Ty::I64, past);
-        let mask = self.unary_op(crate::lowered::UnOp::Neg, Ty::I64, flag);
-        let keep = self.unary_op(crate::lowered::UnOp::BitNot, Ty::I64, mask);
+        let mask = self.unary_op(UnOp::Neg, Ty::I64, flag);
+        let keep = self.unary_op(UnOp::BitNot, Ty::I64, mask);
         let a = self.bin(BinOp::And, Ty::I64, bound, mask);
         let b = self.bin(BinOp::And, Ty::I64, align, keep);
         self.bin(BinOp::Or, Ty::I64, a, b)
@@ -843,8 +844,8 @@ impl Lower<'_> {
             }
         };
         let flag = self.resize(Ty::I64, false, ty, overflow);
-        let mask = self.unary_op(crate::lowered::UnOp::Neg, ty, flag);
-        let keep = self.unary_op(crate::lowered::UnOp::BitNot, ty, mask);
+        let mask = self.unary_op(UnOp::Neg, ty, flag);
+        let keep = self.unary_op(UnOp::BitNot, ty, mask);
         let a = self.bin(BinOp::And, ty, bound, mask);
         let b = self.bin(BinOp::And, ty, value, keep);
         Some(self.bin(BinOp::Or, ty, a, b))
@@ -852,25 +853,19 @@ impl Lower<'_> {
 
     /// `x` (LowIR type `ty`, `width` bits) with its bytes reversed.
     pub(super) fn swap_bytes(&mut self, ty: Ty, width: u32, x: Operand) -> Operand {
-        let bytes = width / 8;
-        let mut out = None;
-        for i in 0..bytes {
-            let byte = match i {
-                0 => x,
-                _ => self.bin(BinOp::UShr, ty, x, Operand::Int(8 * i)),
-            };
-            let byte = self.bin(BinOp::And, ty, byte, Operand::Int(0xff));
-            let shift = 8 * (bytes - 1 - i);
-            let placed = match shift {
-                0 => byte,
-                s => self.bin(BinOp::Shl, ty, byte, Operand::Int(s)),
-            };
-            out = Some(match out {
-                None => placed,
-                Some(acc) => self.bin(BinOp::Or, ty, acc, placed),
-            });
+        match width {
+            8 => x,
+            128 => {
+                let [low, high] = self.halves(x);
+                let high = self.unary_op(UnOp::Bswap, Ty::I64, high);
+                let low = self.unary_op(UnOp::Bswap, Ty::I64, low);
+                let below = self.convert(ConvOp::Zext, ty, Ty::I64, high);
+                let above = self.convert(ConvOp::Zext, ty, Ty::I64, low);
+                let above = self.bin(BinOp::Shl, ty, above, Operand::Int(64));
+                self.bin(BinOp::Or, ty, below, above)
+            }
+            _ => self.unary_op(UnOp::Bswap, ty, x),
         }
-        out.unwrap_or(x)
     }
 
     /// `x` with the bits of each byte reversed (adjacent bits, pairs,

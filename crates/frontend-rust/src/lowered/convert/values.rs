@@ -21,6 +21,7 @@ pub fn unary(op: UnOp) -> u8 {
         UnOp::BitNot => UnaryOp::BitNot,
         UnOp::Ctz => UnaryOp::CountTrailingZeros,
         UnOp::Clz => UnaryOp::CountLeadingZeros,
+        UnOp::Bswap => UnaryOp::ByteSwap,
     };
     op.0
 }
