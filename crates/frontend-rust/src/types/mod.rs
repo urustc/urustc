@@ -132,6 +132,7 @@ mod elab;
 mod eqconflict;
 mod eqproof;
 mod eqshape;
+mod expected;
 pub mod facts;
 pub mod finals;
 pub mod foreign;
