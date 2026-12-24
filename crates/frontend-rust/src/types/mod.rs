@@ -2660,6 +2660,7 @@ pub fn check_crate(
         &[TyId],
         &dyn Fn(u32, NodeId, Ns) -> Option<u32>,
         &dyn Fn(u32) -> bool,
+        &dyn Fn(u32) -> Option<TyId>,
     ) -> TResult<()>,
     unsafe_lints: &mut dyn FnMut(foreign::BodyLint, &foreign::UnsafeLint) -> TResult<()>,
     deprecated: Option<&mut DeprecatedUses<'_>>,
@@ -2823,6 +2824,7 @@ pub fn check_crate(
         &cx.out.def_ty,
         &|file, node, ns| cx.reference(file, node, ns),
         &|def| cx.out.fn_features.contains_key(&def),
+        &|self_def| cx.self_info(self_def).map(|info| info.template),
     )?;
     cx.normalize_selfs();
     if !cx.semantics {

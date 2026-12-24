@@ -168,10 +168,15 @@ pub(super) fn type_crate(
             view == View::Patterns,
             view == View::GenericSemantics,
         ),
-        |types, def_ty, resolve, target_features| {
+        |types, def_ty, resolve, target_features, self_ty| {
             if let Some(linter) = shared.borrow_mut().as_mut() {
                 lints::naming::check(linter).map_err(static_type_error)?;
-                lints::interface::check_interface(linter, resolve).map_err(static_type_error)?;
+                let declared = lints::interface::Declared {
+                    types,
+                    self_ty,
+                    resolve,
+                };
+                lints::interface::check_interface(linter, declared).map_err(static_type_error)?;
             }
             // A `#![no_main]` crate has no entry (the consumers export
             // their C `main`).

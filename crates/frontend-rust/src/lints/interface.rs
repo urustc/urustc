@@ -11,8 +11,13 @@
 //! union, the field types of a reachable enum, the bounds of a reachable
 //! trait (and its members), the type of a reachable constant or static,
 //! and the aliased type of a reachable alias, again of a reachable type's
-//! `pub` inherent members. A type alias a signature names is expanded,
-//! so it is not reached itself (rustc's `EmbargoVisitor`).
+//! `pub` inherent members. So does an impl whose trait and self type are
+//! reachable: its header (generics, bounds, trait and self type with
+//! their arguments) and a trait impl's members. The arguments do not
+//! count for that, since inference can use the impl without naming them,
+//! and neither does what a reference, a tuple or the like is made of. A
+//! type alias is expanded wherever it is named, so it is not reached
+//! itself (rustc's `EmbargoVisitor`).
 //!
 //! `unreachable_pub` reports each bare-`pub` item that is not reachable
 //! (fields, trait members, trait impl members and macros aside), in
@@ -31,9 +36,19 @@
 use super::{LResult, Lint, LintError, Linter};
 use crate::names::{Crate, DefKind, FxMap, NONE, Ns, PUBLIC, ScopeKind, node_key, walk};
 use crate::syntax::{ItemKind, Kind, NodeId, Shape};
+use crate::types::ty::{TyId, TyKind, Types};
 
 /// The definition a node references in a namespace (typing's table).
 pub type Resolve<'r> = &'r dyn Fn(u32, NodeId, Ns) -> Option<u32>;
+
+/// What typing knows of the declarations.
+#[derive(Clone, Copy)]
+pub struct Declared<'r> {
+    pub types: &'r Types,
+    /// The self type of an impl, by its `Self` definition.
+    pub self_ty: &'r dyn Fn(u32) -> Option<TyId>,
+    pub resolve: Resolve<'r>,
+}
 
 const UNREACHABLE: &str = "public item is unreachable from the crate root";
 const MISSING: &str = "exported declaration is missing documentation";
@@ -42,7 +57,7 @@ const REACHABLE: u8 = 1;
 const EXPORTED: u8 = 2;
 
 /// Reports both lints over the declared crate.
-pub fn check_interface(linter: &mut Linter<'_>, resolve: Resolve<'_>) -> LResult<()> {
+pub fn check_interface(linter: &mut Linter<'_>, typed: Declared<'_>) -> LResult<()> {
     let k = linter.k;
     let (mut unreachable, mut docs) = (false, false);
     for def in std::iter::once(k.root_def).chain(k.own_defs().filter(|&def| item_kind(k, def))) {
@@ -54,7 +69,7 @@ pub fn check_interface(linter: &mut Linter<'_>, resolve: Resolve<'_>) -> LResult
     if !unreachable && !docs {
         return Ok(());
     }
-    let interface = Interface::compute(linter, resolve);
+    let interface = Interface::compute(linter, typed);
     if unreachable {
         report_unreachable(linter, &interface)?;
     }
@@ -94,18 +109,32 @@ enum Block {
     Trait(u32),
     /// An inherent impl and its self type's definition (or [`NONE`]).
     Inherent(u32),
-    /// A trait impl's scope.
+    /// A trait impl, by its place in [`Impls`].
     TraitImpl(u32),
 }
 
-/// The trait impls: each one's trait and self type definitions ([`NONE`]
-/// when not a crate aggregate or trait) and members, and the impls each
-/// definition may open.
+/// An impl: its `Self` definition, its trait and self type's definitions
+/// ([`NONE`] when not a crate aggregate or trait) and, for a trait's, its
+/// members.
+struct Impl {
+    self_def: u32,
+    heads: [u32; 2],
+    members: Vec<u32>,
+}
+
+/// The impls, and those each definition may open.
 #[derive(Default)]
-struct TraitImpls {
-    heads: FxMap<u32, (u32, u32)>,
-    members: FxMap<u32, Vec<u32>>,
+struct Impls {
+    list: Vec<Impl>,
     by_def: FxMap<u32, Vec<u32>>,
+}
+
+impl Impls {
+    /// Whether the impl's trait and self type are reachable.
+    fn opens(&self, at: u32, level: &[u8]) -> bool {
+        let heads = self.list[at as usize].heads;
+        (heads.iter()).all(|&def| def == NONE || level[def as usize] >= REACHABLE)
+    }
 }
 
 struct Interface {
@@ -118,8 +147,8 @@ struct Interface {
 }
 
 impl Interface {
-    fn compute(linter: &Linter<'_>, resolve: Resolve<'_>) -> Interface {
-        let k = linter.k;
+    fn compute(linter: &Linter<'_>, typed: Declared<'_>) -> Interface {
+        let (k, resolve) = (linter.k, typed.resolve);
         let mut level = vec![0u8; k.defs.len()];
         let exported_modules = exported(k, &mut level);
         // The members each definition carries to its level: an enum's
@@ -127,7 +156,7 @@ impl Interface {
         let mut members: FxMap<u32, Vec<u32>> = FxMap::default();
         let mut blocks = FxMap::default();
         let mut scopes: FxMap<u32, Block> = FxMap::default();
-        let mut impls = TraitImpls::default();
+        let mut impls = Impls::default();
         let mut item_at: FxMap<u64, u32> = FxMap::default();
         for (def, d) in k
             .own_defs()
@@ -150,21 +179,22 @@ impl Interface {
                 members.entry(scope.owner).or_default().push(def);
                 continue;
             }
-            if !matches!(scope.kind, ScopeKind::Impl | ScopeKind::Trait)
-                || d.kind == DefKind::SelfType
-            {
+            if !matches!(scope.kind, ScopeKind::Impl | ScopeKind::Trait) {
                 continue;
             }
             let block = *scopes
                 .entry(d.scope)
-                .or_insert_with(|| block_of(linter, resolve, &item_at, &mut impls, d.scope));
+                .or_insert_with(|| block_of(linter, typed, &item_at, &mut impls, d.scope));
+            if d.kind == DefKind::SelfType {
+                continue;
+            }
             blocks.insert(def, block);
             match block {
                 Block::Trait(owner) => members.entry(owner).or_default().push(def),
                 Block::Inherent(owner) if owner != NONE && d.access == PUBLIC => {
                     members.entry(owner).or_default().push(def);
                 }
-                Block::TraitImpl(scope) => impls.members.entry(scope).or_default().push(def),
+                Block::TraitImpl(at) => impls.list[at as usize].members.push(def),
                 _ => {}
             }
         }
@@ -175,34 +205,26 @@ impl Interface {
         };
         interface.propagate(&members, EXPORTED, |_, _, _| {});
         let mut aliases = FxMap::default();
-        let mut opened: FxMap<u32, ()> = FxMap::default();
-        // A trait impl whose trait and self type are reachable reaches its
-        // members' interfaces (its associated types' values among them).
-        let open = |level: &[u8], scope: u32| {
-            let (t, o) = impls.heads[&scope];
-            [t, o]
-                .iter()
-                .all(|&def| def == NONE || level[def as usize] >= REACHABLE)
+        let mut opened = vec![false; impls.list.len()];
+        let mut open = |level: &[u8], at: u32, out: &mut Vec<u32>, aliases: &mut _| {
+            if !opened[at as usize] && impls.opens(at, level) {
+                opened[at as usize] = true;
+                let Impl {
+                    self_def, members, ..
+                } = &impls.list[at as usize];
+                out.extend_from_slice(members);
+                reach(k, resolve, *self_def, out, aliases);
+            }
         };
-        let mut start: Vec<u32> = impls
-            .heads
-            .keys()
-            .copied()
-            .filter(|&scope| open(&interface.level, scope))
-            .collect();
-        start.sort_unstable();
-        let seeds: Vec<u32> = start
-            .iter()
-            .flat_map(|scope| impls.members.get(scope).into_iter().flatten().copied())
-            .collect();
-        opened.extend(start.into_iter().map(|scope| (scope, ())));
+        let mut seeds = Vec::new();
+        for at in 0..impls.list.len() as u32 {
+            open(&interface.level, at, &mut seeds, &mut aliases);
+        }
         interface.raise(&seeds, REACHABLE);
         interface.propagate(&members, REACHABLE, |level, def, out| {
             reach(k, resolve, def, out, &mut aliases);
-            for &scope in impls.by_def.get(&def).into_iter().flatten() {
-                if open(level, scope) && opened.insert(scope, ()).is_none() {
-                    out.extend(impls.members.get(&scope).into_iter().flatten().copied());
-                }
+            for &at in impls.by_def.get(&def).into_iter().flatten() {
+                open(level, at, out, &mut aliases);
             }
         });
         interface
@@ -275,9 +297,9 @@ pub(super) fn exported(k: &Crate, level: &mut [u8]) -> Vec<bool> {
 /// The block of an impl or trait scope's members.
 fn block_of(
     linter: &Linter<'_>,
-    resolve: Resolve<'_>,
+    typed: Declared<'_>,
     item_at: &FxMap<u64, u32>,
-    impls: &mut TraitImpls,
+    impls: &mut Impls,
     scope: u32,
 ) -> Block {
     let k = linter.k;
@@ -294,57 +316,58 @@ fn block_of(
             Some(&owner) => Block::Trait(owner),
             None => Block::None,
         },
-        ItemKind::Impl {
-            trait_path: None,
-            ty,
-            ..
-        } => Block::Inherent(named(k, resolve, b.file, ty)),
-        ItemKind::Impl {
-            trait_path: Some(path),
-            ty,
-            ..
-        } => {
-            let local = |def: u32| {
+        ItemKind::Impl { trait_path, .. } => {
+            let local = |&def: &u32| {
                 def != NONE && k.defs[def as usize].file != NONE && !k.imported.contains(def)
             };
-            let trait_def = resolve(b.file, path, Ns::Type)
-                .filter(|&def| local(def))
-                .unwrap_or(NONE);
-            let owner = Some(named(k, resolve, b.file, ty))
-                .filter(|&def| local(def))
-                .unwrap_or(NONE);
-            impls.heads.insert(scope, (trait_def, owner));
-            for def in [trait_def, owner] {
-                if def != NONE {
-                    impls.by_def.entry(def).or_default().push(scope);
-                }
+            let owner = (typed.self_ty)(self_def).map_or(NONE, |ty| head(typed.types, ty));
+            let heads = [
+                trait_path.and_then(|path| (typed.resolve)(b.file, path, Ns::Type)),
+                Some(owner),
+            ];
+            let heads = heads.map(|def| def.filter(local).unwrap_or(NONE));
+            let at = impls.list.len() as u32;
+            for &def in heads.iter().filter(|&&def| def != NONE) {
+                impls.by_def.entry(def).or_default().push(at);
             }
-            Block::TraitImpl(scope)
+            impls.list.push(Impl {
+                self_def,
+                heads,
+                members: Vec::new(),
+            });
+            match trait_path {
+                Some(_) => Block::TraitImpl(at),
+                None => Block::Inherent(owner),
+            }
         }
         _ => Block::None,
     }
 }
 
-/// A self type's first named aggregate, trait (`impl dyn T`) or foreign
-/// type, or [`NONE`].
-fn named(k: &Crate, resolve: Resolve<'_>, file: u32, ty: NodeId) -> u32 {
-    let ast = &k.files[file as usize].ast;
-    let mut stack = vec![ty];
-    let mut kids = Vec::new();
-    while let Some(node) = stack.pop() {
-        if let Some(def) = resolve(file, node, Ns::Type)
-            && matches!(
-                k.defs[def as usize].kind,
-                DefKind::Struct | DefKind::Enum | DefKind::Trait | DefKind::ForeignType
-            )
-        {
-            return def;
-        }
-        kids.clear();
-        walk::children(ast, node, &mut kids);
-        stack.extend(kids.iter().rev());
+/// The aggregate, foreign type or trait (`dyn T`) that `ty` is, or
+/// [`NONE`]: a reference, a tuple and the like have no definition.
+fn head(types: &Types, ty: TyId) -> u32 {
+    match types.kind(ty) {
+        TyKind::Adt { def, .. } | TyKind::Foreign { def } => def,
+        TyKind::Dynamic { shape, .. } => types.dyn_shape(shape).principal,
+        _ => NONE,
     }
-    NONE
+}
+
+/// The type a crate's alias stands for.
+fn aliased(k: &Crate, def: u32) -> Option<(u32, NodeId)> {
+    let d = k.defs[def as usize];
+    if d.file == NONE || k.imported.contains(def) {
+        return None;
+    }
+    let ast = &k.files[d.file as usize].ast;
+    let Kind::Item(id) = ast.node(NodeId::from_index(d.node)).kind else {
+        return None;
+    };
+    match ast.item(id).kind {
+        ItemKind::TypeAlias { ty: Some(ty), .. } => Some((d.file, ty)),
+        _ => None,
+    }
 }
 
 /// Pushes the aggregates, traits and foreign types `def`'s interface
@@ -401,6 +424,10 @@ fn reach(
             }
         }
         ItemKind::Trait { bounds, .. } => list(bounds, &mut roots),
+        ItemKind::Impl { trait_path, ty, .. } => {
+            roots.extend(trait_path);
+            roots.push(ty);
+        }
         ItemKind::TypeAlias { bounds, ty } => {
             list(bounds, &mut roots);
             roots.extend(ty);
@@ -438,12 +465,7 @@ fn reach_types(
                     out.push(def)
                 }
                 DefKind::Alias if local && aliases.insert(def, ()).is_none() => {
-                    let alias = &k.files[d.file as usize].ast;
-                    if let Kind::Item(id) = alias.node(NodeId::from_index(d.node)).kind
-                        && let ItemKind::TypeAlias { ty: Some(ty), .. } = alias.item(id).kind
-                    {
-                        stack.push((d.file, ty));
-                    }
+                    stack.extend(aliased(k, def));
                 }
                 _ => {}
             }

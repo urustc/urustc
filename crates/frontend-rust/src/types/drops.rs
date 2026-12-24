@@ -794,14 +794,17 @@ impl Cx<'_> {
     /// The `Self` type of a checked Drop or inherent impl in a lowering
     /// whose outermost frame is its method's binder.
     pub fn drop_self_type(&mut self, depth: u32, self_def: u32) -> Option<TyId> {
-        let info = *self
-            .drops
-            .selfs
-            .get(&self_def)
-            .or_else(|| self.out.inherent.selfs.get(&self_def))
-            .or_else(|| self.out.traits.selfs.get(&self_def))?;
+        let info = self.self_info(self_def)?;
         let args: Vec<Region> = (0..info.count).map(|i| Region::bound(depth, i)).collect();
         Some(self.out.types.substitute(info.template, &args))
+    }
+
+    /// What typing knows of the `Self` of an impl.
+    pub(super) fn self_info(&self, self_def: u32) -> Option<SelfInfo> {
+        let own = self.drops.selfs.get(&self_def);
+        own.or_else(|| self.out.inherent.selfs.get(&self_def))
+            .or_else(|| self.out.traits.selfs.get(&self_def))
+            .copied()
     }
 
     /// Normalizes the `Self` types of the impls written over projections

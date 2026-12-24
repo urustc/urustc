@@ -63,6 +63,9 @@ the source bodies that use those declarations.
 - Compute which public declarations a fresh crate can reach. Follow public
   re-exports and the types exposed by public signatures, then apply scoped
   `unreachable_pub` settings to public declarations outside that reach.
+  An impl whose trait and self type can be reached also exposes the
+  [types and traits its header names](../../validation/suite/rust-library-bindings/tests/spec/hosted-reach-through-impls/main.rs),
+  such as a bound or a type argument.
   Include types exposed by checked associated-type implementations and use
   the actual `Debug` trait identity for `missing_debug_implementations`.
   Use the exported names and retained documentation attributes for

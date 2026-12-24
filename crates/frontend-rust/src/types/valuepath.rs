@@ -507,15 +507,7 @@ impl<'c, 'a> Body<'c, 'a> {
     /// The type an impl's `Self` (`self_def`) denotes; `None` for a
     /// trait's.
     fn impl_self(&self, self_def: u32) -> Option<TyId> {
-        let found = self
-            .cx
-            .out
-            .inherent
-            .selfs
-            .get(&self_def)
-            .or_else(|| self.cx.out.traits.selfs.get(&self_def))
-            .or_else(|| self.cx.drops.selfs.get(&self_def));
-        found
+        (self.cx.self_info(self_def))
             .map(|info| info.template)
             .filter(|_| !self.cx.out.traits.of_self(self_def))
     }

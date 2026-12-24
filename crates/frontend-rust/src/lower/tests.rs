@@ -40,7 +40,7 @@ fn lower_unit(source: &str, library: Option<(&str, &str)>) -> Result<String, Str
         false,
         true,
         (false, false, false, false),
-        |types, def_ty, _, target_features| {
+        |types, def_ty, _, target_features, _| {
             if library.is_none() {
                 entry = Some(super::entry(
                     k,

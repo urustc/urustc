@@ -981,6 +981,7 @@
     "pa31/tests/hosted-offset-slice-field-dynamic.json",
     "pa31/tests/hosted-offset-slice-field-ungated.json",
     "pa31/tests/hosted-offset-slice-field.json",
+    "pa31/tests/hosted-reach-through-impls.json",
     "pa31/tests/hosted-record-tail-drop.json",
     "pa31/tests/hosted-shared-pointer-metadata.json",
     "pa31/tests/hosted-sized-slice.json",
