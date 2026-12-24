@@ -40,11 +40,20 @@ def work_folder():
     return root / 'target/rust-suites' if (root / 'Cargo.toml').is_file() else HERE.parent / 'work'
 
 
+def pinned_rustc():
+    """The rustc of the pinned toolchain, whatever toolchain is the default here."""
+    path = ''
+    if rustup := shutil.which('rustup'):
+        path = subprocess.run([rustup, 'which', '--toolchain', RUST, 'rustc'],
+                              capture_output=True, text=True).stdout.strip()
+    return path or shutil.which('rustc') or 'rustc'
+
+
 def rust_library():
     """The `library` folder of the pinned rust-src component."""
     folder = os.environ.get('RUST_SRC')
     if folder is None:
-        root = subprocess.run(['rustc', '--print', 'sysroot'], capture_output=True, text=True)
+        root = subprocess.run([pinned_rustc(), '--print', 'sysroot'], capture_output=True, text=True)
         folder = Path(root.stdout.strip() or '/') / 'lib/rustlib/src/rust'
     library = Path(folder).resolve() / 'library'
     if not (library / 'core/src/lib.rs').is_file() or not (library / 'vendor').is_dir():

@@ -10,7 +10,8 @@ from bootstrap import self_hosting
 from cargo_suite import cargo
 from graphs import UPSTREAM, Graph, lesson_folder
 from installed import (Failure, clean_environment, compile_program, execute, hosted, install,
-                       installed_files, run_program, rust_library, shown, work_folder)
+                       installed_files, pinned_rustc, run_program, rust_library, shown,
+                       work_folder)
 from native import expect, link, run
 
 # The compiler, the urustc stage tools or None, the lesson's folder, a scratch folder, and how
@@ -246,7 +247,7 @@ def generated_crate(lesson, folder):
     script, out = folder / 'build', folder / 'out'
     out.mkdir()
     # A compiler has no std of its own to run a script with yet.
-    run(['rustc', '--edition=2024', source / 'gen_lib/build.rs', '-o', script], folder,
+    run([pinned_rustc(), '--edition=2024', source / 'gen_lib/build.rs', '-o', script], folder,
         clean_environment(), timeout=60)
     ran = run([script], source / 'gen_lib', {'OUT_DIR': str(out)})
     directives = [line.removeprefix('cargo::') for line in ran.stdout.decode().splitlines()]

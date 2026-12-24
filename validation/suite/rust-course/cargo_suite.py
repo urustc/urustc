@@ -15,8 +15,8 @@ import time
 import tomllib
 
 from graphs import crate_source
-from installed import (RUST, TARGET, Failure, clean_environment, execute, install, shown,
-                       work_folder)
+from installed import (RUST, TARGET, Failure, clean_environment, execute, install, pinned_rustc,
+                       shown, work_folder)
 
 NOTE = 'note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n'
 RESULT = re.compile(r'test result: (?:ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored;')
@@ -51,10 +51,8 @@ class Pinned:
     """The pinned rustc and Cargo, and what they did before."""
 
     def __init__(self):
-        found = subprocess.run(['rustup', 'which', '--toolchain', RUST, 'rustc'],
-                               capture_output=True, text=True)
-        path = found.stdout.strip() or shutil.which('rustc') or 'rustc'
-        self.rustc, self.cargo = Path(path), Path(path).with_name('cargo')
+        self.rustc = Path(pinned_rustc())
+        self.cargo = self.rustc.with_name('cargo')
         versions = [subprocess.run([tool, '-vV'], capture_output=True).stdout
                     for tool in (self.rustc, self.cargo)]
         if not versions[0].startswith(f'rustc {RUST} '.encode()):
