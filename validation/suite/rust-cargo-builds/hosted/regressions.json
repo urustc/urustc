@@ -1063,6 +1063,7 @@
     "pa21/tests/hosted-opaque-array-lifetime-reject.json",
     "pa21/tests/hosted-opaque-arrays.json",
     "pa21/tests/hosted-projected-output-reject.json",
+    "pa23/tests/hosted-unwind-safe-pointee-reject.json",
     "pa24/tests/hosted-trait-result-inputs.json",
     "pa29/tests/hosted-shared-opaque-results.json",
     "pa29/tests/hosted-shared-type-identities.json",

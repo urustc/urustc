@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-unwind-safe-pointee-reject/main.rs",
+  "source_sha256": "025f1edce252f2a855245cb9b0994f6750a1bd26dba2fcb5b184561bfd721912",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "the type `Queue` may not be safely transferred across an unwind boundary"
+  }
+}

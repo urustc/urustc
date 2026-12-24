@@ -615,9 +615,10 @@ impl Body<'_, '_> {
             let types = &self.cx.out.types;
             match types.kind(c) {
                 TyKind::Tuple(list) => kids.extend(types.list(list).iter().map(|&x| T::canon(x))),
-                TyKind::Array { elem, .. } | TyKind::ArrayN { elem, .. } | TyKind::Slice(elem) => {
-                    kids.push(T::canon(elem))
-                }
+                TyKind::Array { elem, .. }
+                | TyKind::ArrayN { elem, .. }
+                | TyKind::Slice(elem)
+                | TyKind::Pattern { base: elem, .. } => kids.push(T::canon(elem)),
                 TyKind::Pointer { pointee, .. } => kids.push(T::canon(pointee)),
                 TyKind::Reference { referent, .. } => kids.push(T::canon(referent)),
                 TyKind::Adt { def, targs, .. } if def == self.cx.out.records.phantom_data => {
