@@ -40,6 +40,8 @@ const INVALID_RANGE: &str = "constant is outside the valid range of its type";
 const INVALID_FUNCTION: &str = "constant function pointer does not address a function";
 const INVALID_TABLE: &str = "constant object pointer has no vtable";
 const INVALID_TEXT: &str = "constant string is not valid UTF-8";
+/// Only of a compiler with less memory than the target.
+const LONG_TEXT: &str = "constant string is too long for this compiler to check";
 const UNINIT: &str = "constant uses uninitialized bytes";
 const CYCLIC_UNINIT: &str = "cyclic reference uses uninitialized bytes";
 const CYCLIC_POINTER: &str = "cyclic numeric reference uses symbolic pointer bytes";
@@ -694,7 +696,8 @@ impl Lower<'_> {
         if writes.iter().all(|w| w.bytes == 1 && w.bits < 0x80) {
             return Ok(());
         }
-        let mut bytes = vec![0u8; len as usize];
+        let len = usize::try_from(len).map_err(|_| LONG_TEXT)?;
+        let mut bytes = vec![0u8; len];
         for w in writes {
             for i in 0..w.width() {
                 if let Some(byte) = (w.offset + i)

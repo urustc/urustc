@@ -458,10 +458,10 @@ fn pointer(value: &[Write]) -> Ptr {
 }
 
 /// The bytes `count` elements of `size` bytes span, unless they exceed
-/// an allocation's largest size (`isize::MAX`).
+/// an allocation's largest size (the target's `isize::MAX`).
 fn byte_count(count: u128, size: u64) -> Option<u64> {
     let bytes = count.checked_mul(u128::from(size))?;
-    (bytes <= isize::MAX as u128).then_some(bytes as u64)
+    (bytes <= i64::MAX as u128).then_some(bytes as u64)
 }
 
 impl Lower<'_> {

@@ -69,7 +69,8 @@ impl Lower<'_> {
         let Target::Text(bytes) = &self.data.targets[target as usize] else {
             return None;
         };
-        let bytes = bytes.get(addend as usize..addend.checked_add(len)? as usize)?;
+        let at = |offset: u64| usize::try_from(offset).ok();
+        let bytes = bytes.get(at(addend)?..at(addend.checked_add(len)?)?)?;
         Some(String::from_utf8_lossy(bytes).into_owned())
     }
 }
