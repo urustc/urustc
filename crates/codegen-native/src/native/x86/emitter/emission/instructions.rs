@@ -1148,7 +1148,10 @@ impl<'q> Emitting<'q> {
                     crate::compat::cpp_try!(self.emit_inline_assembly(function, inst, a, b));
                 }
                 Op::Mov => {
-                    crate::compat::cpp_try!(self.mov(a, b, flags_read_after(function, index),))
+                    // Only a zero has a form that sets the flags.
+                    let zero = b.kind == OperandKind::Imm && b.imm == 0;
+                    let keep_flags = zero && self.flags_read_after(function, index);
+                    crate::compat::cpp_try!(self.mov(a, b, keep_flags));
                 }
                 Op::Load => {
                     let loc = crate::compat::cpp_try!(self.rm(b));
@@ -1171,12 +1174,12 @@ impl<'q> Emitting<'q> {
                         && b.kind == OperandKind::Imm
                         && b.imm == 0
                         && self.operand_bytes(inst.r#type) == 8
-                        && !flags_read_after(function, index)
+                        && !self.flags_read_after(function, index)
                     {
                         // Identity 64-bit add/sub by 0 when flags are dead.
                     } else if b.kind == OperandKind::Imm
                         && (b.imm == 1 || b.imm == -1)
-                        && !flags_read_after(function, index)
+                        && !self.flags_read_after(function, index)
                     {
                         let location = crate::compat::cpp_try!(self.rm(a));
                         let bytes = self.operand_bytes(inst.r#type);
@@ -1197,7 +1200,7 @@ impl<'q> Emitting<'q> {
                         && b.kind == OperandKind::Imm
                         && b.imm == 0
                         && self.operand_bytes(inst.r#type) == 8
-                        && !flags_read_after(function, index))
+                        && !self.flags_read_after(function, index))
                     {
                         crate::compat::cpp_try!(self.alu(1, inst));
                     }
@@ -1210,7 +1213,7 @@ impl<'q> Emitting<'q> {
                         && b.kind == OperandKind::Imm
                         && b.imm == 0
                         && self.operand_bytes(inst.r#type) == 8
-                        && !flags_read_after(function, index))
+                        && !self.flags_read_after(function, index))
                     {
                         crate::compat::cpp_try!(self.alu(6, inst));
                     }
@@ -1598,7 +1601,7 @@ impl<'q> Emitting<'q> {
             && (address.disp == 1 || address.disp == -1)
             && address.symbol == u32::MAX
             && address.label == u32::MAX
-            && !flags_read_after(function, index)
+            && !self.flags_read_after(function, index)
         {
             crate::compat::cpp_try!(self.asm_.step(
                 &RM::r(a.reg),

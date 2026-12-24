@@ -11,7 +11,7 @@ use crate::compat::indexed::IndexSpace;
 use crate::compat::node::Must as _;
 use crate::compat::{algorithm, sort, vector};
 use crate::emitter_h::{
-    EmitStats, Emitting, FunctionEmitter, IndirectBranch, RuntimeSymbols, UnwindFacts,
+    EmitStats, Emitting, FlagsRun, FunctionEmitter, IndirectBranch, RuntimeSymbols, UnwindFacts,
     X86CodeOptions,
     function_emitter::{Carry, PendingTable},
     unwind_facts,
@@ -275,6 +275,7 @@ impl<'q> Emitting<'q> {
             record_strings_: emitter.asm_.record_strings_,
             word_mode_: emitter.asm_.word_mode_,
         };
+        emitter.flags_run_ = FlagsRun::default();
         Self {
             asm_,
             emitter_: emitter,
@@ -384,6 +385,7 @@ impl FunctionEmitter {
             omit_fp_: false,
             v128_int_domain_: false,
             calls_out_: false,
+            flags_run_: FlagsRun::default(),
             save_shift_: 0,
             frame_top_: 0,
             rsp_shift_: 0,
@@ -1070,34 +1072,41 @@ impl<'q> Emitting<'q> {
 
 const kCarryWindow: u32 = 64;
 
-pub(crate) fn flags_read_after(function: &Function, index: u32) -> bool {
-    let start = index.wrapping_add(1) as usize;
-    let Some(rest) = function.insts.get(start..) else {
-        return false;
-    };
-    for inst in rest {
-        match inst.opcode() {
-            Op::Mov | Op::Load | Op::Store | Op::Lea | Op::Movzx | Op::Sext | Op::Nop => {}
-            Op::Zext => {
-                if inst.r#type == TypeKind::I1 {
-                    return false;
-                }
-            }
-            Op::Asm => {
-                let sub = inst.sub;
-                if sub & 1 != 0 {
-                    return true;
-                }
-                if sub & 2 != 0 {
-                    return false;
-                }
-            }
-            Op::Cmov | Op::Setcc | Op::Jcc | Op::Adc | Op::Sbb => return true,
-            _ => return false,
+impl Emitting<'_> {
+    /// Whether an instruction behind `index` reads the flags before one sets
+    /// them. The instructions of a function ask in turn, so a long run that
+    /// leaves the flags alone is looked through once.
+    pub(crate) fn flags_read_after(&mut self, function: &Function, index: u32) -> bool {
+        let start = index.wrapping_add(1) as usize;
+        let known = self.emitter_.flags_run_;
+        if (known.from..known.to).contains(&start) {
+            return known.read;
         }
+        let rest = function.insts.get(start..).unwrap_or_default();
+        let decides = |inst: &Inst| flags_decided(inst).is_some();
+        let run = rest.iter().position(decides).unwrap_or(rest.len());
+        let read = rest.get(run).and_then(flags_decided).unwrap_or(false);
+        self.emitter_.flags_run_ = FlagsRun {
+            from: start,
+            to: start + run + 1,
+            read,
+        };
+        read
     }
-    false
 }
+
+/// Whether `inst` reads the flags, or `None` where it leaves them alone.
+fn flags_decided(inst: &Inst) -> Option<bool> {
+    match inst.opcode() {
+        Op::Mov | Op::Load | Op::Store | Op::Lea | Op::Movzx | Op::Sext | Op::Nop => None,
+        Op::Zext => (inst.r#type == TypeKind::I1).then_some(false),
+        Op::Asm if inst.sub & 1 != 0 => Some(true),
+        Op::Asm => (inst.sub & 2 != 0).then_some(false),
+        Op::Cmov | Op::Setcc | Op::Jcc | Op::Adc | Op::Sbb => Some(true),
+        _ => Some(false),
+    }
+}
+
 #[inline(always)]
 pub(crate) fn plain_inst(inst: &Inst) -> bool {
     match inst.opcode() {

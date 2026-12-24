@@ -216,10 +216,11 @@ pub struct FunctionEmitter {
     pub(crate) omit_fp_: bool,         // false
     pub(crate) v128_int_domain_: bool, // false
     pub(crate) calls_out_: bool,       // false
-    pub(crate) save_shift_: i32,       // 0
-    pub(crate) frame_top_: i32,        // 0
-    pub(crate) rsp_shift_: i32,        // 0
-    pub(crate) terminal_used_: bool,   // false
+    pub(crate) flags_run_: FlagsRun,
+    pub(crate) save_shift_: i32,     // 0
+    pub(crate) frame_top_: i32,      // 0
+    pub(crate) rsp_shift_: i32,      // 0
+    pub(crate) terminal_used_: bool, // false
     pub(crate) short_: Vec<u8>,
     pub(crate) branch_offset_: Vec<i32>,
     pub(crate) branch_label_: Vec<u32>,
@@ -268,6 +269,15 @@ pub struct FunctionEmitter {
     pub(crate) table_cursor_: usize,
     pub(crate) rodata_tables_: Vec<function_emitter::PendingTable>,
     pub(crate) label_block_: Vec<u32>,
+}
+
+/// The answer of the last [`Emitting::flags_read_after`]: it holds for each
+/// instruction from `from` to `to`, the one that decided it.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct FlagsRun {
+    pub(crate) from: usize,
+    pub(crate) to: usize,
+    pub(crate) read: bool,
 }
 
 /// The FunctionEmitter while it emits one Function for `'q`. `begin` moves
