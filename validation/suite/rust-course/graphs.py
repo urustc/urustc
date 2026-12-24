@@ -186,7 +186,8 @@ class Graph:
         source, env = package(item, self.group)
         output = self.output(host) / f"lib{name}.{'so' if crate_type == 'proc-macro' else 'rlib'}"
         script = self.run_script(item['script'], item) if 'script' in item else None
-        extra = []
+        # A named linker is the system's, also on a machine with LLVM's. Both have to leave a library its metadata.
+        extra = ['-Clinker=cc'] if crate_type == 'proc-macro' else []
         if script:
             env['OUT_DIR'] = script['out_dir']
             for line in script['stdout'].splitlines():

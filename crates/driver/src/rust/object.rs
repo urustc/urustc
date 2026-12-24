@@ -63,6 +63,7 @@ pub fn around(metadata: &[u8], kept: bool) -> (Vec<u8>, Vec<u8>) {
     const STRTAB: u32 = 3;
     const EXCLUDE: u64 = 1 << 31;
     const RETAIN: u64 = 1 << 21;
+    const GNU: u8 = 3;
     let mut names = vec![0];
     names.extend_from_slice(SECTION.as_bytes());
     names.push(0);
@@ -72,8 +73,10 @@ pub fn around(metadata: &[u8], kept: bool) -> (Vec<u8>, Vec<u8>) {
     let table = (at + names.len()).next_multiple_of(8);
     let mut out = Vec::with_capacity(HEADER);
     out.extend_from_slice(OBJECT);
-    // The version, no ABI and no padding.
-    out.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    // The version, the ABI and no padding. The flag that keeps a section is
+    // an extension of the GNU ABI, and GNU ld heeds it in such an object
+    // alone.
+    out.extend_from_slice(&[1, if kept { GNU } else { 0 }, 0, 0, 0, 0, 0, 0, 0, 0]);
     // A relocatable object without an entry or segments.
     for half in [1, X86_64, 1, 0] {
         out.extend_from_slice(&half.to_le_bytes());
