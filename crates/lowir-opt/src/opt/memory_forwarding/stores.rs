@@ -1,4 +1,16 @@
 use super::*;
+
+/// Sets the bits `start..end`.
+fn cover(bits: &mut [u64], start: usize, end: usize) {
+    for (w, word) in bits.iter_mut().enumerate() {
+        let from = start.max(w * 64);
+        let to = end.min(w * 64 + 64);
+        if from < to {
+            *word |= (u64::MAX >> (64 - (to - from))) << (from - w * 64);
+        }
+    }
+}
+
 impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
     #[inline(never)]
     pub(super) fn absorb_zero_store(
@@ -73,10 +85,8 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             {
                 return Ok(kNoId);
             }
-            let mut covered = Vec::new();
-            crate::compat::cpp_try!(vector::assign(&mut covered, bytes as usize, 0u8));
-            let mut image = Vec::new();
-            crate::compat::cpp_try!(vector::assign(&mut image, bytes as usize, 0u8));
+            // Which bytes are known, by bit. Most copies are not known whole.
+            let mut covered = [0u64; (kKnownCopyBytes / 64) as usize];
             for r in &self.zeros {
                 if r.base.base == src.base && r.base.index == src.index {
                     let start = r.start.max(src.offset);
@@ -84,21 +94,20 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                     if start < end {
                         let lo = start.wrapping_sub(src.offset) as usize;
                         let hi = end.wrapping_sub(src.offset) as usize;
-                        if let Some(slice) = covered.get_mut(lo..hi) {
-                            slice.fill(1);
-                        }
+                        cover(&mut covered, lo, hi);
                     }
                 }
             }
             let b = self.body();
-            for entry in self.store.live_values() {
-                let found = entry.known;
+            // The bytes of the source that a store of a literal left, and the
+            // literal's low half.
+            let stored = |found: &Known| {
                 if found.generation != self.generation
                     || !found.value.is(ValueKind::Integer)
                     || !(found.r#type.is_pointer()
                         || (found.r#type.is_integer() && found.r#type.kind() != TypeKind::I128))
                 {
-                    continue;
+                    return None;
                 }
                 let at = found.at;
                 let offset = at.offset.wrapping_sub(src.offset);
@@ -108,24 +117,29 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                     || offset < 0
                     || offset.wrapping_add(size) > bytes as i64
                 {
-                    continue;
+                    return None;
                 }
-                let Some(&lit) = b.literals.get(found.value.index as usize) else {
-                    continue;
-                };
-                let low = lit.low;
-                let off = offset as usize;
-                let end = off.wrapping_add(size as usize);
-                if let (Some(cov), Some(img)) = (covered.get_mut(off..end), image.get_mut(off..end))
-                {
-                    for (x, (c_slot, i_slot)) in cov.iter_mut().zip(img.iter_mut()).enumerate() {
-                        *c_slot = 1;
-                        *i_slot = (low >> (8 * x)) as u8;
-                    }
+                let lit = b.literals.get(found.value.index as usize)?;
+                Some((offset as usize, (offset + size) as usize, lit.low))
+            };
+            for entry in self.store.live_values() {
+                if let Some((start, end, _)) = stored(&entry.known) {
+                    cover(&mut covered, start, end);
                 }
             }
-            if covered.contains(&0) {
+            let mut all = [0u64; (kKnownCopyBytes / 64) as usize];
+            cover(&mut all, 0, bytes as usize);
+            if covered != all {
                 return Ok(kNoId);
+            }
+            let mut image = Vec::new();
+            crate::compat::cpp_try!(vector::assign(&mut image, bytes as usize, 0u8));
+            for entry in self.store.live_values() {
+                if let Some((start, end, low)) = stored(&entry.known) {
+                    for (x, byte) in image[start..end].iter_mut().enumerate() {
+                        *byte = (low >> (8 * x)) as u8;
+                    }
+                }
             }
             let mut narrow = Vec::new();
             let mut whole = Vec::new();
@@ -253,7 +267,6 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             drop(whole);
             drop(narrow);
             drop(image);
-            drop(covered);
             Ok(first)
         }
     }

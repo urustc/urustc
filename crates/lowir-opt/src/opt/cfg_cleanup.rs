@@ -641,16 +641,10 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
         Ok(changed)
     }
 
-    fn remove_block_from_layout(&mut self, dead: &[u8]) -> Result<(), BadAlloc> {
-        let mut layout = Vec::new();
-        let body = self.body_mut();
-        for &b in &body.layout {
-            if dead.get(b as usize).copied().unwrap_or(0) == 0 {
-                crate::compat::cpp_try!(vector::push(&mut layout, b));
-            }
-        }
-        std::mem::swap(&mut body.layout, &mut layout);
-        Ok(())
+    fn remove_block_from_layout(&mut self, dead: &[u8]) {
+        self.body_mut()
+            .layout
+            .retain(|&b| dead.get(b as usize).copied().unwrap_or(0) == 0);
     }
 
     #[inline]
@@ -947,7 +941,7 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
                 }
             }
         });
-        crate::compat::cpp_try!(self.remove_block_from_layout(dead));
+        self.remove_block_from_layout(dead);
         crate::compat::cpp_try!(self.drop_blocks(dead));
         Ok(true)
     }
@@ -1366,10 +1360,8 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
         let mut state = Vec::new();
         crate::compat::cpp_try!(vector::assign(&mut state, n, 0u8));
         let mut handlers = HandlerRows::default();
-        let mut repl = Vec::new();
         let temps_len = self.body().temps.len();
-        crate::compat::cpp_try!(vector::assign(&mut repl, temps_len, Value::none()));
-        let mut replaced = false;
+        let mut replaced = Vec::new();
         let inst_len = self.body().instructions.len();
         let joined = IndexSpace::with3(n, inst_len, temps_len, |blks, insts, temps| {
             let cfg = &self.c.cfg;
@@ -1377,7 +1369,6 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
             let flags = blks.slice(&cfg.flags);
             let preds = cfg.pred.bind(blks, blks);
             let mut state_d = blks.slice_mut(&mut state);
-            let mut repl_d = temps.slice_mut(&mut repl);
             let entry = body.layout.first().copied().unwrap_or(kNoId);
             let layout_len = body.layout.len();
             let mut k = 0;
@@ -1435,7 +1426,7 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
                                 break;
                             }
                             if let Some(res) = temps.get(phi.result) {
-                                repl_d[res] = if phi.extra_count >= 2 {
+                                let value = if phi.extra_count >= 2 {
                                     body.operands
                                         .get(phi.extra_first as usize + 1)
                                         .copied()
@@ -1443,8 +1434,11 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
                                 } else {
                                     Value::none()
                                 };
+                                crate::compat::cpp_try!(vector::push(
+                                    &mut replaced,
+                                    (res.raw(), value)
+                                ));
                             }
-                            replaced = true;
                             first = phi.next;
                         }
                         let prev = if before_known {
@@ -1541,7 +1535,12 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
             return Ok(false);
         }
         crate::compat::cpp_try!(self.take_out(&state, &handlers));
-        if replaced {
+        if !replaced.is_empty() {
+            let mut repl = Vec::new();
+            crate::compat::cpp_try!(vector::assign(&mut repl, temps_len, Value::none()));
+            for (temp, value) in replaced {
+                repl[temp as usize] = value;
+            }
             apply_merge_replacements(&mut self.c.body, &mut repl);
         }
         Ok(true)

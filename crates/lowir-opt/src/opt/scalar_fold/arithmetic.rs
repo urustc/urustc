@@ -740,17 +740,19 @@ pub fn same_constant(r#type: Type, a: &Constant, b: &Constant) -> bool {
 pub fn integer_bits(r#type: Type, c: &Constant, bits: &mut Literal) -> bool {
     !r#type.is_float() && width_of(r#type) != 0 && integer_of(r#type, c, bits)
 }
+#[inline]
 pub fn is_integer(r#type: Type, c: &Constant, value: i64) -> bool {
-    let mut bits = Literal { low: 0, high: 0 };
-    if !integer_bits(r#type, c, &mut bits) {
+    let width = width_of(r#type);
+    if c.kind != ValueKind::Integer || width == 0 {
         return false;
     }
-    let mut want = Literal {
-        low: value as u64,
-        high: if value < 0 { !0 } else { 0 },
-    };
-    want = normalize_integer(r#type, want);
-    bits.low == want.low && bits.high == want.high
+    // Two values are equal in a type when the bits that it keeps are.
+    let differing = c.bits.low ^ value as u64;
+    if width <= 64 {
+        differing << (64 - width) == 0
+    } else {
+        differing == 0 && c.bits.high == (value >> 63) as u64
+    }
 }
 pub fn is_all_ones(r#type: Type, c: &Constant) -> bool {
     let width = width_of(r#type);

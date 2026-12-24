@@ -1694,20 +1694,47 @@ struct JumpThreading<'a, 'ctx> {
     // inputs alone.
     literal_only: bool,
 }
+/// The working vectors of a run, empty. A thread keeps them from one function
+/// to the next.
+#[derive(Default)]
+struct Buffers {
+    scratch: Vec<Value>,
+    local: Vec<u32>,
+    local_stamp: Vec<u32>,
+    slot_of: Vec<u32>,
+    inputs: Vec<Value>,
+    mark: Vec<u32>,
+    phi_pos: Vec<u32>,
+    use_dom: Vec<BlockId>,
+    read_past: Vec<u8>,
+    accessed: Vec<(BlockId, TempId)>,
+    loop_mark: Vec<u32>,
+    loop_work: Vec<BlockId>,
+}
+thread_local! {
+    static BUFFERS: RefCell<Buffers> = RefCell::default();
+}
 impl Drop for JumpThreading<'_, '_> {
     fn drop(&mut self) {
-        drop(mem::take(&mut self.loop_work));
-        drop(mem::take(&mut self.loop_mark));
-        drop(mem::take(&mut self.accessed));
-        drop(mem::take(&mut self.read_past));
-        drop(mem::take(&mut self.use_dom));
-        drop(mem::take(&mut self.phi_pos));
-        drop(mem::take(&mut self.mark));
-        drop(mem::take(&mut self.inputs));
-        drop(mem::take(&mut self.slot_of));
-        drop(mem::take(&mut self.local_stamp));
-        drop(mem::take(&mut self.local));
-        drop(mem::take(&mut self.scratch));
+        fn emptied<T>(from: &mut Vec<T>) -> Vec<T> {
+            from.clear();
+            mem::take(from)
+        }
+        let buffers = Buffers {
+            scratch: emptied(&mut self.scratch),
+            local: emptied(&mut self.local),
+            local_stamp: emptied(&mut self.local_stamp),
+            slot_of: emptied(&mut self.slot_of),
+            inputs: emptied(&mut self.inputs),
+            mark: emptied(&mut self.mark),
+            phi_pos: emptied(&mut self.phi_pos),
+            use_dom: emptied(&mut self.use_dom),
+            read_past: emptied(&mut self.read_past),
+            accessed: emptied(&mut self.accessed),
+            loop_mark: emptied(&mut self.loop_mark),
+            loop_work: emptied(&mut self.loop_work),
+        };
+        BUFFERS.with(|kept| kept.replace(buffers));
     }
 }
 impl HeldBody for JumpThreading<'_, '_> {
