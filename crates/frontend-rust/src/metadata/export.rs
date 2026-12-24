@@ -113,6 +113,8 @@ pub struct Templates<'a> {
     /// The statics with symbols that every client can link
     /// ([`crate::lowered::Program::statics`]), which templates may read.
     pub statics: &'a FxMap<u32, ()>,
+    /// What the names of the nested ones are numbered by.
+    pub unnumbered: &'a Unnumbered,
 }
 
 impl<'a> Templates<'a> {
@@ -121,7 +123,7 @@ impl<'a> Templates<'a> {
         count: usize,
         promoted: &'a FxMap<u64, ()>,
         instances: &'a [(u32, crate::types::ty::List)],
-        statics: &'a FxMap<u32, ()>,
+        (statics, unnumbered): (&'a FxMap<u32, ()>, &'a Unnumbered),
     ) -> Templates<'a> {
         Templates {
             bodies,
@@ -130,6 +132,7 @@ impl<'a> Templates<'a> {
             instances,
             expanded,
             statics,
+            unnumbered,
         }
     }
 }
@@ -804,20 +807,36 @@ fn is_variant_value(k: &Crate, def: u32) -> bool {
     d.kind == DefKind::Variant && d.ns == Ns::Value && def > 0 && twin(&k.defs[def as usize - 1])
 }
 
-/// The reference's number of a source core's definition `def`
-/// ([`Published::number`]), computed alone: its own, less the variant
-/// value, macro and `extern crate self` definitions before it.
-pub fn source_number(k: &Crate, def: u32) -> u32 {
-    let skipped = (0..def)
-        .filter(|&d| {
+/// The definitions that have no number of their own, up to the last one a
+/// number was asked of: each number needs those before it, so they are
+/// listed once for a unit and its metadata.
+#[derive(Default)]
+pub struct Unnumbered {
+    listed: std::cell::RefCell<Vec<u32>>,
+    end: std::cell::Cell<u32>,
+}
+
+impl Unnumbered {
+    /// The reference's number of a source core's definition `def`
+    /// ([`Published::number`]), computed alone: its own, less the variant
+    /// value, macro and `extern crate self` definitions before it.
+    pub fn number(&self, k: &Crate, def: u32) -> u32 {
+        let mut listed = self.listed.borrow_mut();
+        for d in self.end.get()..def {
             let x = &k.defs[d as usize];
-            is_variant_value(k, d)
-                || x.file != NONE
-                    && (x.kind == DefKind::Macro
-                        || (x.kind == DefKind::ExternCrate && x.members == 0))
-        })
-        .count();
-    def - skipped as u32
+            let unnumbered = match x.kind {
+                DefKind::Variant => is_variant_value(k, d),
+                DefKind::Macro => x.file != NONE,
+                DefKind::ExternCrate => x.file != NONE && x.members == 0,
+                _ => false,
+            };
+            if unnumbered {
+                listed.push(d);
+            }
+        }
+        self.end.set(self.end.get().max(def));
+        def - listed.partition_point(|&d| d < def) as u32
+    }
 }
 
 /// Whether ordinary library `k` publishes a generic function or a `const
@@ -1820,22 +1839,21 @@ impl Encoder<'_> {
                 // A source core's nested static is its number's, when
                 // its unit defines it.
                 let path = crate::lower::defining_path(k, def);
-                let nested = self.source && self.statics.is_some_and(|s| s.contains_key(&def));
-                if path.is_none() && !nested {
-                    return Err("published nested statics in crate metadata");
-                }
-                let t = self.encode(ty)?;
-                let mutable = crate::lower::static_is_mut(k, def);
+                let nested = (lowered.templates.as_ref())
+                    .filter(|t| self.source && t.statics.contains_key(&def));
                 // An exported or foreign static is its exact linker
                 // name, as a function is.
-                let symbol = match (
-                    k.foreign.contains_key(&def) || lowered.linkage.is_exported(def),
-                    path,
-                ) {
-                    (true, _) => lowered.linkage.symbol(k, def).to_owned(),
-                    (false, Some(path)) => format!("{prefix}s${path}"),
-                    (false, None) => crate::lower::nested_static_symbol(k, prefix, def),
+                let exact = k.foreign.contains_key(&def) || lowered.linkage.is_exported(def);
+                let symbol = match (path, nested) {
+                    (None, None) => return Err("published nested statics in crate metadata"),
+                    _ if exact => lowered.linkage.symbol(k, def).to_owned(),
+                    (Some(path), _) => format!("{prefix}s${path}"),
+                    (None, Some(t)) => {
+                        crate::lower::nested_static_symbol(k, prefix, t.unnumbered, def)
+                    }
                 };
+                let t = self.encode(ty)?;
+                let mutable = crate::lower::static_is_mut(k, def);
                 self.note_symbol(def, &symbol);
                 w.str(&symbol);
                 w.u32(t);

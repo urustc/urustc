@@ -279,7 +279,8 @@ pub(super) fn library_artifact(
         templates: kept.as_ref().map(|kept| {
             let (bodies, constants) = (&kept.bodies, &kept.constants);
             let bodies = (bodies, &kept.expanded);
-            export::Templates::new(bodies, kept.own, promoted, constants, &program.statics)
+            let statics = (&program.statics, &program.unnumbered);
+            export::Templates::new(bodies, kept.own, promoted, constants, statics)
         }),
         shared: kept.as_ref().map_or(&[], |kept| &kept.shared),
         expansion: &expanded.state,
@@ -351,6 +352,7 @@ pub(super) fn link_contract(
     let kept = linkage.used.iter().filter(own);
     let object = request.object.as_ref();
     let identity = (request.library()).or(object.map(|(name, d)| (name.as_str(), d.as_str())));
+    let unnumbered = crate::metadata::export::Unnumbered::default();
     Ok(Link {
         unwind: expanded.state.config.unwind,
         checks: !request.wrapping,
@@ -360,7 +362,7 @@ pub(super) fn link_contract(
             .collect(),
         uses: k.imported.named(),
         kept: kept
-            .map(|&def| lower::kept_symbol(k, identity, linkage, def))
+            .map(|&def| lower::kept_symbol(k, identity, linkage, &unnumbered, def))
             .collect(),
     })
 }

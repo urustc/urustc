@@ -1131,6 +1131,8 @@ pub struct Program {
     /// A library's statics its body templates may read: those its unit
     /// defines under their path names, and foreign ones; not printed.
     pub statics: crate::names::FxMap<u32, ()>,
+    /// What the names of the nested ones are numbered by; not printed.
+    pub unnumbered: crate::metadata::export::Unnumbered,
     /// A source core's concrete functions its unit defines under their
     /// symbols for its clients to call; not printed.
     pub provided: crate::names::FxMap<u32, ()>,

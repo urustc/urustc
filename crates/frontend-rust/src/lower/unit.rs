@@ -17,6 +17,7 @@ use std::fmt::Write;
 
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::lowered::{Function, Ty};
+use crate::metadata::export::Unnumbered;
 use crate::names::{Crate, DefKind, NONE, PUBLIC, ScopeKind};
 use crate::types::ty::{self, TyKind};
 
@@ -130,6 +131,7 @@ pub fn kept_symbol(
     k: &Crate,
     identity: Option<(&str, &str)>,
     linkage: &crate::lints::linkage::Linkage,
+    unnumbered: &Unnumbered,
     def: u32,
 ) -> String {
     if linkage.is_exported(def) {
@@ -138,7 +140,7 @@ pub fn kept_symbol(
     let id = identity.map_or_else(String::new, |(name, d)| symbol_prefix(name, d));
     match defining_path(k, def) {
         Some(path) => format!("{id}s${path}"),
-        None => nested_static_symbol(k, &id, def),
+        None => nested_static_symbol(k, &id, unnumbered, def),
     }
 }
 
@@ -369,7 +371,7 @@ impl Lower<'_> {
         let identity = unit.library.or(unit.object);
         for &def in &unit.linkage.used {
             if self.init_of[def as usize] != NONE && !self.data.static_names.contains_key(&def) {
-                let name = kept_symbol(k, identity, unit.linkage, def);
+                let name = kept_symbol(k, identity, unit.linkage, &self.p.unnumbered, def);
                 self.data.static_names.insert(def, name);
                 self.published_statics.push(def);
             }
@@ -388,7 +390,7 @@ impl Lower<'_> {
                 {
                     let name = match defining_path(k, def) {
                         Some(path) => format!("{id}s${path}"),
-                        None => nested_static_symbol(k, &id, def),
+                        None => nested_static_symbol(k, &id, &self.p.unnumbered, def),
                     };
                     self.data.static_names.insert(def, name);
                     self.source_statics.push(def);
@@ -698,9 +700,11 @@ impl Lower<'_> {
 /// A source core's nested static `def`'s linker name under symbol prefix
 /// `id`: `static$N` of its reference number, as its metadata publishes
 /// it.
-pub fn nested_static_symbol(k: &crate::names::Crate, id: &str, def: u32) -> String {
-    format!(
-        "{id}static${}",
-        crate::metadata::export::source_number(k, def)
-    )
+pub fn nested_static_symbol(
+    k: &crate::names::Crate,
+    id: &str,
+    unnumbered: &Unnumbered,
+    def: u32,
+) -> String {
+    format!("{id}static${}", unnumbered.number(k, def))
 }
