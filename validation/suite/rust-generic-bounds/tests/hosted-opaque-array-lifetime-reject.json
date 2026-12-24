@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-opaque-array-lifetime-reject/main.rs",
+  "source_sha256": "03fff20bd0a15ba59705aa962ff64fe889647e3c1f0749a8c6247a6d6688c14d",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "required lifetime does not outlive its target"
+  }
+}

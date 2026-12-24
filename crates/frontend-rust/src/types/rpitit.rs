@@ -15,7 +15,7 @@ use super::body::Body;
 use super::infer::T;
 use super::opaque::Implementation;
 use super::traits::TraitRef;
-use super::ty::{Subst, TyId, TyKind};
+use super::ty::{List, Subst, TyId, TyKind};
 use super::variance::push_children;
 use super::{Cx, TResult, Typed};
 use crate::names::{FxMap, NONE};
@@ -53,85 +53,134 @@ impl Cx<'_> {
             return theirs;
         }
         let types = &self.out.types;
-        match (types.kind(theirs), types.kind(mine)) {
-            (TyKind::Opaque { id, .. }, _) if ids.contains(&id) => {
-                found.push((id, mine));
-                mine
-            }
-            (
-                TyKind::Function {
-                    binders,
-                    is_unsafe,
-                    c_abi,
-                    params,
-                    result,
-                },
-                TyKind::Function {
-                    params: q,
-                    result: r,
-                    ..
-                },
-            ) if types.list(params).len() == types.list(q).len() => {
-                let (p, q): (Vec<TyId>, Vec<TyId>) =
-                    (types.list(params).to_vec(), types.list(q).to_vec());
-                let items: Vec<TyId> = p
-                    .into_iter()
-                    .zip(q)
-                    .map(|(a, b)| self.refine_trait_results(a, b, ids, found, depth + 1))
-                    .collect();
-                let result = self.refine_trait_results(result, r, ids, found, depth + 1);
-                self.out
-                    .types
-                    .function_abi(u32::from(binders), &items, result, is_unsafe, c_abi)
-            }
-            (TyKind::Tuple(x), TyKind::Tuple(y)) if types.list(x).len() == types.list(y).len() => {
-                let (x, y): (Vec<TyId>, Vec<TyId>) =
-                    (types.list(x).to_vec(), types.list(y).to_vec());
-                let items: Vec<TyId> = x
-                    .into_iter()
-                    .zip(y)
-                    .map(|(a, b)| self.refine_trait_results(a, b, ids, found, depth + 1))
-                    .collect();
-                let list = self.out.types.intern_list(&items);
-                self.out.types.intern(TyKind::Tuple(list))
-            }
-            (
-                TyKind::Reference {
+        let kind =
+            match (types.kind(theirs), types.kind(mine)) {
+                (TyKind::Opaque { id, .. }, _) if ids.contains(&id) => {
+                    found.push((id, mine));
+                    return mine;
+                }
+                (
+                    TyKind::Function {
+                        binders,
+                        is_unsafe,
+                        c_abi,
+                        params,
+                        result,
+                    },
+                    TyKind::Function {
+                        params: q,
+                        result: r,
+                        ..
+                    },
+                ) => {
+                    let Some(params) = self.refine_lists(params, q, ids, found, depth) else {
+                        return theirs;
+                    };
+                    let params = self.out.types.list(params).to_vec();
+                    let result = self.refine_trait_results(result, r, ids, found, depth + 1);
+                    let binders = u32::from(binders);
+                    let types = &mut self.out.types;
+                    return types.function_abi(binders, &params, result, is_unsafe, c_abi);
+                }
+                (TyKind::Tuple(x), TyKind::Tuple(y)) => {
+                    (self.refine_lists(x, y, ids, found, depth)).map(TyKind::Tuple)
+                }
+                (
+                    TyKind::Adt { def, args, targs },
+                    TyKind::Adt {
+                        def: d, targs: y, ..
+                    },
+                ) if def == d => (self.refine_lists(targs, y, ids, found, depth))
+                    .map(|targs| TyKind::Adt { def, args, targs }),
+                (
+                    TyKind::Dynamic {
+                        shape,
+                        args,
+                        targs,
+                        region,
+                    },
+                    TyKind::Dynamic {
+                        shape: s, targs: y, ..
+                    },
+                ) if shape == s => {
+                    (self.refine_lists(targs, y, ids, found, depth)).map(|targs| TyKind::Dynamic {
+                        shape,
+                        args,
+                        targs,
+                        region,
+                    })
+                }
+                (
+                    TyKind::Reference {
+                        mutable,
+                        region,
+                        referent,
+                    },
+                    TyKind::Reference {
+                        mutable: m,
+                        referent: r,
+                        ..
+                    },
+                ) if mutable == m => Some(TyKind::Reference {
                     mutable,
                     region,
-                    referent,
-                },
-                TyKind::Reference {
-                    mutable: m,
-                    referent: r,
-                    ..
-                },
-            ) if mutable == m => {
-                let referent = self.refine_trait_results(referent, r, ids, found, depth + 1);
-                self.out.types.intern(TyKind::Reference {
+                    referent: self.refine_trait_results(referent, r, ids, found, depth + 1),
+                }),
+                (
+                    TyKind::Pointer { mutable, pointee },
+                    TyKind::Pointer {
+                        mutable: m,
+                        pointee: p,
+                    },
+                ) if mutable == m => Some(TyKind::Pointer {
                     mutable,
-                    region,
-                    referent,
-                })
-            }
-            (
-                TyKind::Adt { def, args, targs },
-                TyKind::Adt {
-                    def: d, targs: y, ..
-                },
-            ) if def == d && types.list(targs).len() == types.list(y).len() => {
-                let (x, y): (Vec<TyId>, Vec<TyId>) =
-                    (types.list(targs).to_vec(), types.list(y).to_vec());
-                let items: Vec<TyId> = x
-                    .into_iter()
-                    .zip(y)
-                    .map(|(a, b)| self.refine_trait_results(a, b, ids, found, depth + 1))
-                    .collect();
-                let targs = self.out.types.intern_list(&items);
-                self.out.types.intern(TyKind::Adt { def, args, targs })
-            }
-            _ => theirs,
-        }
+                    pointee: self.refine_trait_results(pointee, p, ids, found, depth + 1),
+                }),
+                (TyKind::Slice(x), TyKind::Slice(y)) => Some(TyKind::Slice(
+                    self.refine_trait_results(x, y, ids, found, depth + 1),
+                )),
+                (
+                    TyKind::Array {
+                        elem,
+                        len_lo,
+                        len_hi,
+                    },
+                    TyKind::Array { elem: y, .. } | TyKind::ArrayN { elem: y, .. },
+                ) => Some(TyKind::Array {
+                    elem: self.refine_trait_results(elem, y, ids, found, depth + 1),
+                    len_lo,
+                    len_hi,
+                }),
+                (
+                    TyKind::ArrayN { elem, len },
+                    TyKind::Array { elem: y, .. } | TyKind::ArrayN { elem: y, .. },
+                ) => Some(TyKind::ArrayN {
+                    elem: self.refine_trait_results(elem, y, ids, found, depth + 1),
+                    len,
+                }),
+                _ => None,
+            };
+        kind.map_or(theirs, |kind| self.out.types.intern(kind))
+    }
+
+    /// [`Self::refine_trait_results`] of each type of `theirs` by the one of
+    /// `mine` in its place, `None` when they are not as many.
+    fn refine_lists(
+        &mut self,
+        theirs: List,
+        mine: List,
+        ids: &[u32],
+        found: &mut Vec<(u32, TyId)>,
+        depth: u32,
+    ) -> Option<List> {
+        let types = &self.out.types;
+        let (x, y) = (types.list(theirs).to_vec(), types.list(mine).to_vec());
+        (x.len() == y.len()).then(|| {
+            let items = (x.into_iter().zip(y))
+                .map(|(a, b)| self.refine_trait_results(a, b, ids, found, depth + 1));
+            let items: Vec<TyId> = items.collect();
+            self.out.types.intern_list(&items)
+        })
     }
 
     /// Records impl method `own`'s implementations of trait method

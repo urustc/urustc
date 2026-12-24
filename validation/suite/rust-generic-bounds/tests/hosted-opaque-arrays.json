@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-opaque-arrays/main.rs",
+  "source_sha256": "176af94edf84c2e13ba38707c4dd502babccd38cb4dd3b1711ecdcefbe97b124",
+  "stdout": "Some(7) None [Some(7), Some(7)]\nSome([('a', 2), ('a', 2)]) None\ntext\n[\"square\"] [(0, 4), (0, 4)] [4, 4]\n['.'] [(), ()] [1, 1]\n"
+}

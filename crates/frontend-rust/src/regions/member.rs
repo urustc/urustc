@@ -37,18 +37,19 @@ impl Rx<'_> {
     /// type is a fresh variable.
     pub(super) fn defining_result(&mut self, f: &FnRecord) -> RTy {
         match self.declared_result(f) {
-            Some((declared, view)) => self.defining_part(declared, view),
+            Some((declared, view)) => self.defining_part(declared, view, 0),
             None => self.rt.hole,
         }
     }
 
     /// [`Self::defining_result`] of the part `view` of the body's view
     /// `declared` declares, through the types
-    /// [`crate::types::Body::open_opaques`] opens.
-    fn defining_part(&mut self, declared: TyId, view: TyId) -> RTy {
+    /// [`crate::types::Body::open_opaques`] opens, `within` binders of
+    /// objects.
+    fn defining_part(&mut self, declared: TyId, view: TyId, within: u32) -> RTy {
         let types = &self.typed.types;
         let mut universal = |r: Region, depth: u32| match r.as_bound() {
-            Some((d, index)) if d == depth => rty::region(graph::universal(index)),
+            Some((d, index)) if d == depth + within => rty::region(graph::universal(index)),
             _ => r,
         };
         let kind = match (types.kind(declared), types.kind(view)) {
@@ -59,7 +60,13 @@ impl Rx<'_> {
             (TyKind::Opaque { id, .. }, TyKind::Opaque { id: same, .. }) if id == same => {
                 return self.rt.import(types, view, &mut universal);
             }
-            (TyKind::Tuple(ds), TyKind::Tuple(vs)) => TyKind::Tuple(self.defining_parts(ds, vs)),
+            // (An object's view holds it as if outside the object's binder.)
+            (TyKind::Opaque { id, .. }, _) if within > 0 => {
+                return self.hidden_view(self.typed.opaques.decls[id as usize].bound_hidden);
+            }
+            (TyKind::Tuple(ds), TyKind::Tuple(vs)) => {
+                TyKind::Tuple(self.defining_parts(ds, vs, within))
+            }
             (TyKind::Adt { targs: ds, .. }, TyKind::Adt { def, args, targs }) => {
                 let args: Vec<u32> = (types.list(args).iter())
                     .map(|&raw| universal(Region::from_raw(raw), 0).raw())
@@ -67,7 +74,28 @@ impl Rx<'_> {
                 TyKind::Adt {
                     def,
                     args: self.rt.t.intern_list(&args),
-                    targs: self.defining_parts(ds, targs),
+                    targs: self.defining_parts(ds, targs, within),
+                }
+            }
+            (
+                TyKind::Dynamic { targs: ds, .. },
+                TyKind::Dynamic {
+                    shape,
+                    args,
+                    targs,
+                    region,
+                },
+            ) => {
+                let shape = types.list(shape);
+                let level = types.object_level(shape);
+                let args: Vec<u32> = (types.list(args).iter())
+                    .map(|&raw| universal(Region::from_raw(raw), level).raw())
+                    .collect();
+                TyKind::Dynamic {
+                    shape: self.rt.t.intern_list(shape),
+                    args: self.rt.t.intern_list(&args),
+                    targs: self.defining_parts(ds, targs, within + level),
+                    region: universal(region, 0),
                 }
             }
             (
@@ -80,15 +108,32 @@ impl Rx<'_> {
             ) => TyKind::Reference {
                 mutable,
                 region: universal(region, 0),
-                referent: self.defining_part(d, referent),
+                referent: self.defining_part(d, referent, within),
             },
             (TyKind::Pointer { pointee: d, .. }, TyKind::Pointer { mutable, pointee }) => {
                 TyKind::Pointer {
                     mutable,
-                    pointee: self.defining_part(d, pointee),
+                    pointee: self.defining_part(d, pointee, within),
                 }
             }
-            (TyKind::Slice(d), TyKind::Slice(v)) => TyKind::Slice(self.defining_part(d, v)),
+            (TyKind::Slice(d), TyKind::Slice(v)) => TyKind::Slice(self.defining_part(d, v, within)),
+            (
+                TyKind::Array { elem: d, .. } | TyKind::ArrayN { elem: d, .. },
+                TyKind::Array {
+                    elem,
+                    len_lo,
+                    len_hi,
+                },
+            ) => TyKind::Array {
+                elem: self.defining_part(d, elem, within),
+                len_lo,
+                len_hi,
+            },
+            (TyKind::ArrayN { elem: d, .. }, TyKind::ArrayN { elem, len }) => {
+                let len = self.rt.import(types, len, &mut universal);
+                let elem = self.defining_part(d, elem, within);
+                return self.rt.t.array_of(elem, len);
+            }
             _ => return self.hidden_view(view),
         };
         self.rt.t.intern(kind)
@@ -114,10 +159,12 @@ impl Rx<'_> {
         hidden
     }
 
-    fn defining_parts(&mut self, declared: List, view: List) -> List {
+    fn defining_parts(&mut self, declared: List, view: List, within: u32) -> List {
         let types = &self.typed.types;
         let pairs = types.list(declared).iter().zip(types.list(view));
-        let parts: Vec<RTy> = pairs.map(|(&d, &v)| self.defining_part(d, v)).collect();
+        let parts: Vec<RTy> = pairs
+            .map(|(&d, &v)| self.defining_part(d, v, within))
+            .collect();
         self.rt.t.intern_list(&parts)
     }
 
@@ -196,13 +243,18 @@ impl Rx<'_> {
                 (TyKind::Opaque { id, .. }, TyKind::Opaque { id: same, .. }) if id == same => {}
                 (TyKind::Opaque { id, .. }, _) => out.push((Some(id), r)),
                 (TyKind::Tuple(ds), TyKind::Tuple(rs))
-                | (TyKind::Adt { targs: ds, .. }, TyKind::Adt { targs: rs, .. }) => {
+                | (TyKind::Adt { targs: ds, .. }, TyKind::Adt { targs: rs, .. })
+                | (TyKind::Dynamic { targs: ds, .. }, TyKind::Dynamic { targs: rs, .. }) => {
                     let (ds, rs) = (types.list(ds).iter(), self.rt.list(rs).iter());
                     stack.extend(ds.copied().zip(rs.copied()).rev());
                 }
                 (TyKind::Reference { referent: d, .. }, TyKind::Reference { referent: r, .. })
                 | (TyKind::Pointer { pointee: d, .. }, TyKind::Pointer { pointee: r, .. })
-                | (TyKind::Slice(d), TyKind::Slice(r)) => stack.push((d, r)),
+                | (TyKind::Slice(d), TyKind::Slice(r))
+                | (
+                    TyKind::Array { elem: d, .. } | TyKind::ArrayN { elem: d, .. },
+                    TyKind::Array { elem: r, .. } | TyKind::ArrayN { elem: r, .. },
+                ) => stack.push((d, r)),
                 _ => {}
             }
         }

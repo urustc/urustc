@@ -462,6 +462,7 @@ impl Typed {
                 }
                 TyKind::Tuple(l)
                 | TyKind::Adt { targs: l, .. }
+                | TyKind::Dynamic { targs: l, .. }
                 | TyKind::Projection { targs: l, .. } => stack.extend_from_slice(types.list(l)),
                 // A function item is no storage of its signature's
                 // (`fn f() -> impl Copy { f }`).
@@ -734,9 +735,37 @@ impl Cx<'_> {
         bounds: ListId,
     ) -> TResult<T> {
         let file = lower.file;
+        // A parenthesized signature (`Fn() -> impl Debug`) holds none (rustc
+        // E0562).
+        if lower.sugar.is_some() {
+            return Err(self.error(file, node, super::generics::TYPE_KIND));
+        }
+        // An object's associated type (`dyn Iterator<Item = impl Debug>`) is
+        // the owner's as any: its declaration knows nothing of the object's
+        // binder, only the use lies within.
+        let within = lower.item_depth();
+        let (outer, quantifier, canonical) = (
+            std::mem::take(&mut lower.outer),
+            lower.quantifier.take(),
+            lower.canonical,
+        );
+        let app = self.lower_owned_opaque(lower, node, bounds);
+        (lower.outer, lower.quantifier, lower.canonical) = (outer, quantifier, canonical);
+        Ok(T::canon(self.out.types.shift(app?, within)))
+    }
+
+    /// The application of `impl Bounds` type `node` at its owner's level,
+    /// which the first call declares.
+    fn lower_owned_opaque(
+        &mut self,
+        lower: &mut Lower<'_>,
+        node: NodeId,
+        bounds: ListId,
+    ) -> TResult<TyId> {
+        let file = lower.file;
         let key = crate::names::node_key(file, node.index());
         if let Some(&id) = self.out.opaques.at.get(&key) {
-            return Ok(T::canon(self.out.opaques.decls[id as usize].app));
+            return Ok(self.out.opaques.decls[id as usize].app);
         }
         // A type alias's `impl Trait` is its defining function's
         // ([`super::tait`]), over the alias's lifetimes only.
@@ -790,7 +819,7 @@ impl Cx<'_> {
                 self.declare_opaque(lower, (node, key, owner), &regions, &bounds, (None, None))?;
             let named = self.bound_lifetimes(id);
             if regions.iter().all(|r| named.contains(r)) {
-                return Ok(T::canon(self.out.opaques.decls[id as usize].app));
+                return Ok(self.out.opaques.decls[id as usize].app);
             }
             self.withdraw_opaques(id);
             self.out.types.rollback_grown(mark);
@@ -803,7 +832,7 @@ impl Cx<'_> {
             &bounds,
             (capture, precise),
         )?;
-        Ok(T::canon(self.out.opaques.decls[id as usize].app))
+        Ok(self.out.opaques.decls[id as usize].app)
     }
 
     /// Declares opaque type `node` (`key`) of `owner`'s result over the
@@ -1402,6 +1431,35 @@ impl Body<'_, '_> {
             TyKind::Slice(elem) => {
                 let elem = self.open_in(elem, vars)?;
                 Ok(self.inf.shape(super::infer::Shape::Slice(elem)))
+            }
+            TyKind::Array {
+                elem,
+                len_lo,
+                len_hi,
+            } => {
+                let len = u64::from(len_lo) | u64::from(len_hi) << 32;
+                let elem = self.open_in(elem, vars)?;
+                Ok(self.inf.shape(super::infer::Shape::Array(elem, len)))
+            }
+            TyKind::ArrayN { elem, len } => {
+                let elem = self.open_in(elem, vars)?;
+                let shape = super::infer::Shape::ArrayN(elem, T::canon(len));
+                Ok(self.inf.shape(shape))
+            }
+            // What an object's associated types equal (`dyn Iterator<Item =
+            // impl Debug>`).
+            TyKind::Dynamic {
+                shape,
+                args,
+                targs,
+                region,
+            } => {
+                let items: Vec<TyId> = self.cx.out.types.list(targs).to_vec();
+                let mut out = Vec::with_capacity(items.len());
+                for t in items {
+                    out.push(self.open_in(t, vars)?);
+                }
+                Ok(self.inf.dynamic((shape, args, region), &out))
             }
             _ => {
                 let (file, node) = (self.file, self.root);

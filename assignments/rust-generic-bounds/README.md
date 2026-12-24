@@ -218,6 +218,8 @@ own identity and checked hidden concrete type; callers use the published bounds.
 A matching hidden representation does not make two opaque declarations equal.
 Return values must establish one compatible hidden type and satisfy its declared
 bounds through ordinary body typing.
+An opaque type can be any part of the result, as the
+[element of an array](../../validation/suite/rust-generic-bounds/tests/spec/hosted-opaque-arrays/main.rs).
 
 Use the [public bound](../../validation/suite/rust-generic-bounds/tests/spec/opaque/bound-inputs/element.rs)
 of an opaque receiver to determine the argument coercion, even for a

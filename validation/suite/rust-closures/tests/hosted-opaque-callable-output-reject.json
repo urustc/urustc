@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-opaque-callable-output-reject/main.rs",
+  "source_sha256": "5335f77bcc5e3be320039246627a4c23c7e8d1d4341e6f35ee9be218f6eea9b9",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "unsupported type annotation"
+  }
+}

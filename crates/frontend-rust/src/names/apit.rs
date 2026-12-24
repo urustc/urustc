@@ -116,6 +116,11 @@ fn walk(ast: &Ast, mut stack: Vec<(NodeId, bool)>, visit: &mut dyn FnMut(NodeId,
                 }
                 continue;
             }
+            // An object's associated types (`dyn Iterator<Item = impl Debug>`).
+            Kind::TraitType { bounds, .. } => {
+                let values = bound_values(ast, bounds).into_iter().rev();
+                stack.extend(values.map(|(value, _)| (value, within)));
+            }
             Kind::Type { flavor, children } => {
                 for (at, &raw) in ast.list(children).iter().enumerate() {
                     if flavor != TyFlavor::Array || at == 0 {

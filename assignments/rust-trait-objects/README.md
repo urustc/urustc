@@ -35,6 +35,10 @@ existing LowIR backend contract.
   as `dyn for<'a> Sink<S::View<'a>>` does. The lifetime stays the object's when
   the type is normalized or inferred, and [each method call](../../validation/suite/rust-trait-objects/tests/spec/hosted-family-objects/main.rs)
   chooses it anew.
+- An object's associated type can equal an opaque type, as in
+  [`dyn Iterator<Item = impl Debug>`](../../validation/suite/rust-trait-objects/tests/spec/hosted-opaque-object-items/main.rs).
+  The opaque type is the function's, or its anonymous parameter. It cannot
+  capture a lifetime that the object's `for` binds.
 - A [conversion to `Holder<dyn View + 'a>`](../../validation/suite/rust-trait-objects/tests/spec/lifetimes/wrapped-result/)
   can select a producer of `Holder<dyn View + 'static>` when the
   wrapper is covariant. Determine the producer's type first and
