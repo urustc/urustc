@@ -107,6 +107,10 @@ fn rooted_dense<'i, 't, 'l>(
     }
     None
 }
+// An object that a few stores can fill whole.
+fn small_object(slot: &Slot) -> bool {
+    slot.r#type.is_object() && storage_bytes(slot.r#type) <= 64
+}
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct Pending {
@@ -149,7 +153,6 @@ struct CopyCoalescing<'a, 'ctx> {
     escaped: Vec<u8>,
     dead: Vec<u8>,
     // What the body held on entry: a store, a block copy.
-    stores: bool,
     copies: bool,
     pending: Vec<Pending>,
     merges: u32,
@@ -176,7 +179,6 @@ impl<'a, 'ctx> CopyCoalescing<'a, 'ctx> {
             escaped: Vec::new(),
             dead: Vec::new(),
             pending: Vec::new(),
-            stores: false,
             copies: false,
             merges: 0,
             changed: false,
@@ -645,21 +647,45 @@ impl<'a, 'ctx> CopyCoalescing<'a, 'ctx> {
     }
 
     #[inline(never)]
+    // The small objects that a zero is stored into: only such a store becomes
+    // a fill. Empty if there is none.
+    fn zeroed_slots(&self) -> Result<Vec<u8>, BadAlloc> {
+        let b = &*self.c.body;
+        let mut zeroed = Vec::new();
+        if !b.slots.iter().any(small_object) {
+            return Ok(zeroed);
+        }
+        for &block in &b.layout {
+            let mut i = b.blocks[block as usize].first;
+            while let Some(inst) = b.instructions.get(i as usize) {
+                i = inst.next;
+                if inst.op != Opcode::Store || !inst.ops[0].is(ValueKind::Integer) {
+                    continue;
+                }
+                let value = b.literals[inst.ops[0].index as usize];
+                if value.low == 0
+                    && value.high == 0
+                    && let Some(r) = rooted(b, inst.ops[1])
+                    && r.root.is(ValueKind::Slot)
+                    && small_object(&b.slots[r.root.index as usize])
+                {
+                    if zeroed.is_empty() {
+                        vector::assign(&mut zeroed, b.slots.len(), 0u8)?;
+                    }
+                    zeroed[r.root.index as usize] = 1;
+                }
+            }
+        }
+        Ok(zeroed)
+    }
     fn zero_fill_slots(&mut self) -> Result<bool, BadAlloc> {
+        let mut ok = self.zeroed_slots()?;
+        if ok.is_empty() {
+            return Ok(false);
+        }
         let b = &*self.c.body;
         let uses_vec = &self.uses;
         let n = b.slots.len();
-        let mut ok = Vec::new();
-        crate::compat::cpp_try!(vector::assign(&mut ok, n, 1u8));
-        for (s, valid_entry) in ok[..n].iter_mut().enumerate() {
-            *valid_entry =
-                u8::from(b.slots[s].r#type.is_object() && storage_bytes(b.slots[s].r#type) <= 64);
-        }
-        if !(self.stores || self.copies) || !ok.contains(&1) {
-            // Only a store into such a slot becomes a fill, and only a store
-            // or a block copy the body had can have left one.
-            return Ok(false);
-        }
         IndexSpace::with5(
             b.blocks.len(),
             b.instructions.len(),
@@ -1250,7 +1276,6 @@ impl<'a, 'ctx> CopyCoalescing<'a, 'ctx> {
         if !stores && !copies && self.body().slots.is_empty() {
             return Ok(false);
         }
-        self.stores = stores;
         self.copies = copies;
         let arm = is_aarch64(self.c.program().target);
         crate::compat::cpp_try!(vector::insert_copy(

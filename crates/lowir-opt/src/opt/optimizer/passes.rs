@@ -760,27 +760,47 @@ fn run_pass(context: &mut FunctionContext, pass: Pass, name: &CStr) -> Result<bo
         if context.verify {
             crate::compat::cpp_try!(verify_kept_analyses(context, name));
         }
+        if std::ptr::eq(pass, &REMOVE_DEAD_CODE) {
+            // One run removes all that nothing needs.
+            settle(context, pass, false)?;
+            if context.dead_values_only {
+                let version = context.version;
+                for s in &mut context.settled {
+                    if s.pass.is_some_and(|p| std::ptr::eq(p, &FORWARD_MEMORY))
+                        && s.version.wrapping_add(1) == version
+                        && !s.reported
+                    {
+                        s.version = version;
+                    }
+                }
+            }
+        }
         return Ok(true);
     }
     if context.verify {
         crate::compat::cpp_try!(verify_kept_analyses(context, name));
     }
-    for s in &mut context.settled {
-        if s.pass.is_some_and(|p| std::ptr::eq(p, pass)) {
-            s.version = context.version;
-            s.reported = changed;
-            return Ok(changed);
-        }
+    settle(context, pass, changed)?;
+    Ok(changed)
+}
+
+// Another run of `pass` on the body as it is now would only report `reported`.
+fn settle(context: &mut FunctionContext, pass: Pass, reported: bool) -> Result<(), StringError> {
+    let version = context.version;
+    let mut settled = context.settled.iter_mut();
+    if let Some(s) = settled.find(|s| s.pass.is_some_and(|p| std::ptr::eq(p, pass))) {
+        (s.version, s.reported) = (version, reported);
+        return Ok(());
     }
     crate::compat::cpp_try!(vector::push(
         &mut context.settled,
         Settled {
             pass: Some(pass),
-            version: context.version,
-            reported: changed,
+            version,
+            reported,
         },
     ));
-    Ok(changed)
+    Ok(())
 }
 
 // Fields through their own bytes, and what the narrower values simplify to.

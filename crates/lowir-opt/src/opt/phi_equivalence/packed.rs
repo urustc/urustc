@@ -401,23 +401,66 @@ fn has_packed_incoming(body: &FunctionBody, phi: &Instruction, width: u32) -> bo
     saw_packed || literals
 }
 
+// An instruction that can read a part of its first operand.
+fn narrows(inst: &Instruction) -> bool {
+    match inst.op {
+        Opcode::Convert => ConvertOp(inst.sub) == ConvertOp::Trunc,
+        Opcode::Binary => matches!(BinaryOp(inst.sub), BinaryOp::And | BinaryOp::UShr),
+        _ => false,
+    }
+}
+
+// Rule out the phis that no instruction reads a part of, and count the others.
+// Few bodies have one, so ask that before looking at any other use.
+fn narrowed_candidates(
+    body: &FunctionBody,
+    cands: &mut [Candidate],
+    cand_of: &mut Vec<u32>,
+) -> Result<usize, BadAlloc> {
+    let mut open = 0;
+    for &b in &body.layout {
+        let mut i = body.blocks[b as usize].first;
+        while i != kNoId {
+            let inst = &body.instructions[i as usize];
+            i = inst.next;
+            if !narrows(inst)
+                || !producer_inst(body, inst.ops[0]).is_some_and(|def| def.op == Opcode::Phi)
+            {
+                continue;
+            }
+            if cand_of.is_empty() {
+                vector::assign(cand_of, body.temps.len(), kNoId)?;
+                for (ci, cand) in cands.iter_mut().enumerate() {
+                    cand_of[cand.result as usize] = ci as u32;
+                    cand.disqualified = true;
+                }
+            }
+            if let Some(cand) = cands.get_mut(cand_of[inst.ops[0].index as usize] as usize)
+                && cand.disqualified
+            {
+                cand.disqualified = false;
+                open += 1;
+            }
+        }
+    }
+    Ok(open)
+}
+
 fn classify_packed_uses(
     body: &FunctionBody,
     cands: &mut [Candidate],
     shifts: &mut Vec<ShiftUse>,
 ) -> Result<bool, BadAlloc> {
     let mut cand_of = Vec::new();
-    vector::assign(&mut cand_of, body.temps.len(), kNoId)?;
-    for (ci, cand) in cands.iter().enumerate() {
-        cand_of[cand.result as usize] = ci as u32;
-    }
-
     // Candidates no use has ruled out yet.
-    let mut open = cands.len();
+    let mut open = narrowed_candidates(body, cands, &mut cand_of)?;
+    if open == 0 {
+        return Ok(false);
+    }
     for &b in &body.layout {
         let mut i = body.blocks[b as usize].first;
         while i != kNoId {
-            let inst = body.instructions[i as usize];
+            let inst = &body.instructions[i as usize];
             let mut classify = |v: Value| -> Result<(), BadAlloc> {
                 if !v.is(ValueKind::Temp) {
                     return Ok(());
@@ -529,7 +572,7 @@ fn classify_packed_uses(
             for &b in &body.layout {
                 let mut i = body.blocks[b as usize].first;
                 while i != kNoId {
-                    let inst = body.instructions[i as usize];
+                    let inst = &body.instructions[i as usize];
                     let mut check_consumer = |v: Value| -> Result<(), BadAlloc> {
                         if !v.is(ValueKind::Temp) {
                             return Ok(());
@@ -613,7 +656,7 @@ fn packed_candidates(body: &FunctionBody) -> Result<Vec<Candidate>, BadAlloc> {
     for &b in &body.layout {
         let mut i = body.blocks[b as usize].first;
         while i != kNoId {
-            let inst = body.instructions[i as usize];
+            let inst = &body.instructions[i as usize];
             if inst.op != Opcode::Phi {
                 break;
             }
@@ -621,7 +664,7 @@ fn packed_candidates(body: &FunctionBody) -> Result<Vec<Candidate>, BadAlloc> {
                 && inst.extra_count >= 4
                 && inst.extra_count <= MAX_CANDIDATE_EDGES
                 && let Some(width) = packed_word_bits(inst.r#type)
-                && has_packed_incoming(body, &inst, width)
+                && has_packed_incoming(body, inst, width)
             {
                 vector::push(
                     &mut cands,

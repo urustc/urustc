@@ -340,6 +340,8 @@ pub struct FunctionContext<'a> {
     pub block_of_size: usize,
     pub uses_size: usize,
     pub left_ordered: bool,
+    /// The last dead code removal took nothing that memory forwarding reads.
+    pub dead_values_only: bool,
 }
 
 /// The original loop trial's program and statistics. The only demand it lends
@@ -608,6 +610,7 @@ impl<'a> FunctionContext<'a> {
             block_of_size: 0,
             uses_size: 0,
             left_ordered: false,
+            dead_values_only: false,
         }
     }
 

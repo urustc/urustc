@@ -35,6 +35,37 @@ fn removable(program: &Program, inst: &Instruction) -> bool {
     }
 }
 
+// Whether memory forwarding would have seen the dead instruction. It reads
+// loads and calls, where a pointer goes other than into a step to a field, and
+// how often the result of a load is used, which `loaded` tells.
+fn seen_by_memory_passes(
+    body: &FunctionBody,
+    inst: &Instruction,
+    loaded: impl Fn(InstId) -> bool,
+) -> bool {
+    let pointers = match inst.op {
+        Opcode::Addr => true,
+        Opcode::Copy => inst.r#type.is_pointer(),
+        Opcode::Index => inst.ops[1].is(ValueKind::Integer),
+        _ if !is_pure(inst) => return true,
+        _ => false,
+    };
+    let mut seen = false;
+    let Ok(()) = for_each_operand_const(body, inst, |v| {
+        seen |= match v.kind {
+            ValueKind::Temp => {
+                let temp = &body.temps[v.index as usize];
+                (temp.r#type.is_pointer() && !pointers)
+                    || (temp.def != kNoId && v.index >= body.parameter_count && loaded(temp.def))
+            }
+            ValueKind::Slot | ValueKind::Symbol => !pointers,
+            _ => false,
+        };
+        Ok::<(), std::convert::Infallible>(())
+    });
+    seen
+}
+
 // Two independent function-local C++ static owners stored in a single
 // non-dropping thread-local cell to avoid atomic mutex barriers and TLS
 // destructor allocations while preserving exact __cxa_atexit teardown order.
@@ -159,6 +190,15 @@ pub fn remove_dead_code(context: &mut FunctionContext) -> Result<bool, BadAlloc>
         if unknown == 0 {
             return Ok(false);
         }
+        context.dead_values_only = {
+            let body = &*context.body;
+            let loaded = |id: InstId| {
+                live[id as usize] == 1 && body.instructions[id as usize].op == Opcode::Load
+            };
+            live.iter()
+                .zip(&body.instructions)
+                .all(|(&mark, inst)| mark != 2 || !seen_by_memory_passes(body, inst, loaded))
+        };
         let body = &mut *context.body;
         let mapped = context.block_of_version == context.version
             && context.block_of_size == body.instructions.len();

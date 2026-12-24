@@ -117,6 +117,76 @@ impl<'a, 'ctx> Propagator<'a, 'ctx> {
     }
 }
 
+// The source leaves `out` indeterminate on failure: write it
+// only then, and return that borrow to prove the result is initialized.
+fn readonly_global<'out>(
+    c: &FunctionContext,
+    inst: &Instruction,
+    out: &'out mut MaybeUninit<Constant>,
+) -> Option<&'out Constant> {
+    if inst.flags & IF_VOLATILE.0 != 0 || !inst.ops[0].is(ValueKind::Symbol) {
+        return None;
+    }
+    let program = c.program();
+    let symbol = &program.symbols[inst.ops[0].index as usize];
+    let unwritten = c.unwritten().map(|v| v.as_slice());
+    if !constant_contents(program, inst.ops[0].index, unwritten)
+        || symbol.metadata.facts.binding != SBM_INTERNAL
+    {
+        return None;
+    }
+    let global = &program.globals[symbol.detail as usize];
+    if !global.typed
+        || global.r#type != inst.r#type
+        || !inst.r#type.is_integer()
+        || inst.r#type.kind() == TypeKind::I128
+    {
+        return None;
+    }
+    if global.init == GlobalInit::Zero {
+        let zero = Literal { low: 0, high: 0 };
+        return Some(out.write(integer_constant(inst.r#type, zero)));
+    }
+    if global.init != GlobalInit::Constant || global.constant.kind != ValueKind::Integer {
+        return None;
+    }
+    Some(out.write(integer_constant(inst.r#type, global.constant.bits)))
+}
+
+// Whether a value of the body can be constant at all. The solver derives every
+// constant from others. So the first one needs an operation on literals alone,
+// a constant global or a phi that a literal enters. Other bodies need no solver.
+fn has_constant_seed(c: &FunctionContext) -> bool {
+    let body = &*c.body;
+    let mut global = MaybeUninit::<Constant>::uninit();
+    body.layout.iter().any(|&b| {
+        let mut i = body.blocks[b as usize].first;
+        while let Some(inst) = body.instructions.get(i as usize) {
+            let [x, y, z] = inst.ops;
+            let seed = match inst.op {
+                Opcode::Const | Opcode::Copy | Opcode::Unary | Opcode::Convert => x.is_literal(),
+                Opcode::Binary | Opcode::Compare => x.is_literal() && y.is_literal(),
+                Opcode::Select => x.is_literal() && (y.is_literal() || z.is_literal()),
+                Opcode::Load => readonly_global(c, inst, &mut global).is_some(),
+                Opcode::Phi => {
+                    let first = inst.extra_first as usize;
+                    body.operands[first..first + inst.extra_count as usize]
+                        .iter()
+                        .skip(1)
+                        .step_by(2)
+                        .any(|v| v.is_literal())
+                }
+                _ => false,
+            };
+            if seed {
+                return true;
+            }
+            i = inst.next;
+        }
+        false
+    })
+}
+
 // The worklists may change the lattice, edge marks and scratch queues,
 // but cannot edit or move the graph. A demanded instruction can stay
 // borrowed while its solver work runs, through its original successor read.
@@ -203,41 +273,6 @@ impl<'solve, 'b, 'i, 't, 'se, 'pe, 'ue> Solve<'solve, '_, 'b, 'i, 't, 'se, 'pe, 
         }
         crate::compat::cpp_try!(self.temp_work.push(temp));
         Ok(())
-    }
-    // The source leaves `out` indeterminate on failure: write it
-    // only then, and return that borrow to prove the result is initialized.
-    fn readonly_global<'out>(
-        &self,
-        inst: &Instruction,
-        out: &'out mut MaybeUninit<Constant>,
-    ) -> Option<&'out Constant> {
-        if inst.flags & IF_VOLATILE.0 != 0 || !inst.ops[0].is(ValueKind::Symbol) {
-            return None;
-        }
-        let program = self.c.program();
-        let symbol = &program.symbols[inst.ops[0].index as usize];
-        let unwritten = self.c.unwritten().map(|v| v.as_slice());
-        if !constant_contents(program, inst.ops[0].index, unwritten)
-            || symbol.metadata.facts.binding != SBM_INTERNAL
-        {
-            return None;
-        }
-        let global = &program.globals[symbol.detail as usize];
-        if !global.typed
-            || global.r#type != inst.r#type
-            || !inst.r#type.is_integer()
-            || inst.r#type.kind() == TypeKind::I128
-        {
-            return None;
-        }
-        if global.init == GlobalInit::Zero {
-            let zero = Literal { low: 0, high: 0 };
-            return Some(out.write(integer_constant(inst.r#type, zero)));
-        }
-        if global.init != GlobalInit::Constant || global.constant.kind != ValueKind::Integer {
-            return None;
-        }
-        Some(out.write(integer_constant(inst.r#type, global.constant.bits)))
     }
     fn evaluate(&mut self, id: ValidIdx<'i>, inst: &Instruction) -> Result<(), BadAlloc> {
         if inst.op == Opcode::Phi {
@@ -357,7 +392,7 @@ impl<'solve, 'b, 'i, 't, 'se, 'pe, 'ue> Solve<'solve, '_, 'b, 'i, 't, 'se, 'pe, 
                 }
             }
             Opcode::Load => {
-                let result = self.readonly_global(inst, &mut r);
+                let result = readonly_global(self.c, inst, &mut r);
                 la = if result.is_some() {
                     L_CONSTANT
                 } else {
@@ -857,7 +892,7 @@ impl<'a, 'ctx> Propagator<'a, 'ctx> {
     }
     fn run(&mut self) -> Result<bool, BadAlloc> {
         crate::compat::cpp_try!(self.c.ensure_cfg_light());
-        if self.c.cfg.rpo.is_empty() {
+        if self.c.cfg.rpo.is_empty() || !has_constant_seed(self.c) {
             return Ok(false);
         }
         let temps = self.body().temps.len();
