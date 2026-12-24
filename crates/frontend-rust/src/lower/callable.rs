@@ -145,7 +145,12 @@ impl Lower<'_> {
     /// The direct callee of concrete callable `concrete`'s target: its
     /// item's or closure body's procedure, demanded.
     fn target_callee(&mut self, concrete: TyId) -> Option<Sym> {
+        let instance = self.mono.of_type.get(&concrete).copied();
         let sym = match self.typed.types.kind(concrete) {
+            // One the walk made an instance of is that one: of an imported
+            // definition without type arguments this unit has nothing else
+            // to call.
+            TyKind::FnItem { .. } if let Some(i) = instance => crate::lowered::SYM_INST + i,
             TyKind::FnItem { def, targs, .. }
                 if targs == crate::types::ty::List::EMPTY && !self.typed.reveals_result(def) =>
             {
@@ -163,9 +168,7 @@ impl Lower<'_> {
             {
                 crate::lowered::SYM_CLOSURE + id
             }
-            TyKind::FnItem { .. } | TyKind::Closure { .. } => {
-                crate::lowered::SYM_INST + *self.mono.of_type.get(&concrete)?
-            }
+            TyKind::FnItem { .. } | TyKind::Closure { .. } => crate::lowered::SYM_INST + instance?,
             _ => return None,
         };
         self.demand_proc(sym);

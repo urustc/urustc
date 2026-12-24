@@ -910,6 +910,7 @@
     "pa28/tests/hosted-row-sizes.json",
     "pa29/tests/hosted-const-defaults.json",
     "pa29/tests/hosted-constant-storage.json",
+    "pa29/tests/hosted-constructor-objects.json",
     "pa29/tests/hosted-imported-object-outputs.json",
     "pa29/tests/hosted-library-must-use-trait-reject.json",
     "pa29/tests/hosted-library-opaque-loan-reject.json",

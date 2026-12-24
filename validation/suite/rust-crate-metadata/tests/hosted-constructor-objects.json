@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-constructor-objects/main.rs": "69000b92682c5c093ee7651185525218b59f8f41ae25e2cc7cffadd2aa00370d",
+    "spec/hosted-constructor-objects/shapes.rs": "1971385fe2e656ee1e6fba4c4e286edd0ae0468099d09e7b4d2af943f259cac7"
+  },
+  "guests": [
+    {
+      "name": "shapes",
+      "edition": "2024",
+      "source": "spec/hosted-constructor-objects/shapes.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-constructor-objects/main.rs"
+    }
+  ],
+  "stdout": "Line([Meters(1), Meters(2)])\nBox(Meters(1), Meters(2))\nBox(Meters(5), Meters(6))\nMeters(7) Some(Meters(8))\n"
+}
