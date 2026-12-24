@@ -588,7 +588,9 @@ impl super::Typed {
     /// Whether `ty` may meet a source core's `Copy`, `Clone` or
     /// `TrivialClone` (`def`) by rustc's built-in rule: a function item or
     /// pointer always, a tuple as each element may (by the rule or an
-    /// impl). `None` for another trait or type.
+    /// impl), a closure as each capture may (`vec![c].clone()` selects
+    /// among alloc's specialized impls by it), before they are known too.
+    /// `None` for another trait or type.
     fn builtin_clone_may_hold(
         &mut self,
         def: u32,
@@ -605,6 +607,13 @@ impl super::Typed {
         let items: Vec<TyId> = match self.types.kind(ty) {
             TyKind::Tuple(items) => self.types.list(items).to_vec(),
             TyKind::FnItem { .. } | TyKind::Function { .. } => Vec::new(),
+            TyKind::Closure { id, targs, .. } if self.types.generated(ty).is_none() => {
+                if !self.types.closures[id as usize].copy_fields {
+                    return Some(true);
+                }
+                let captures = self.types.closure_fields(id, targs);
+                self.types.list(captures).to_vec()
+            }
             _ => return None,
         };
         for t in items {

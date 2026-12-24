@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-cloned-closures/main.rs",
+  "source_sha256": "ceac619c63bed7ace309e37d58ded7d4d83ee00ed635ff6c019879b51d2c8bc7",
+  "stdout": "5\n10\nab abab\n2\n7 1\n"
+}
