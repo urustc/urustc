@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-forwarded-deref-target/main.rs",
+  "source_sha256": "2b9c131c23334bbac8420f254ae4a00f17839ea6d0e1d7e9f36d4da6c4e3c8d2",
+  "stdout": "3\n4\ntrue Some(6)\n2 Some(9)\n"
+}

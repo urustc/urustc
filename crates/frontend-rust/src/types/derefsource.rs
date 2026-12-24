@@ -779,7 +779,9 @@ impl Body<'_, '_> {
     }
 
     /// `<t as Deref>::Target` of a type that implements a source core's
-    /// `Deref`.
+    /// `Deref`, looked up in a probe. The target may be another
+    /// projection (`type Target = T::Target`), which no pass settles
+    /// before the probe ends: its value is looked up here.
     fn deref_referent(&mut self, t: T) -> TResult<Option<T>> {
         if !self.derefs_overloaded(t) || !self.implements_deref(t)? {
             return Ok(None);
@@ -818,7 +820,24 @@ impl Body<'_, '_> {
             pointers: 0,
             scope: 0,
         };
-        Ok(self.normalize_one(&p))
+        let mark = self.inf.projections.len();
+        let mut target = self.normalize_one(&p);
+        for _ in 0..MAX_DEREFS {
+            let Some(t) = target else { break };
+            let at = self.inf.shallow(t);
+            if !matches!(self.view(at), View::Var(_)) {
+                break;
+            }
+            let own = (mark..self.inf.projections.len())
+                .find(|&k| self.inf.shallow(self.inf.projections[k].var) == at);
+            let Some(k) = own else { break };
+            let p = self.inf.projections[k].clone();
+            match self.normalize_one(&p) {
+                Some(value) if self.inf.shallow(value) != at => target = Some(value),
+                _ => break,
+            }
+        }
+        Ok(target)
     }
 
     /// Whether a reference coercion between referents `x` and `y` may take
