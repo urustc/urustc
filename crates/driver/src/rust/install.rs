@@ -11,6 +11,7 @@ use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::rc::Rc;
 
+use urc_codegen_native::native_program::Placement;
 use urc_frontend_rust::compile::{Request, Until, View, Wants};
 use urc_frontend_rust::diagnostics;
 use urc_frontend_rust::lints::Level;
@@ -146,7 +147,10 @@ pub fn one(sysroot: &Sysroot, named: &str) -> Result<bool, String> {
     let code = Code {
         level: LEVEL,
         sections: true,
-        shared: false,
+        placement: Placement {
+            pic: false,
+            loaded: true,
+        },
         threads: super::inspect::threads(),
     };
     let built = unit::build(

@@ -991,6 +991,8 @@ pub struct Global {
     /// Whether the entry stores into it (a relocation at an unaligned
     /// offset); other globals are read-only.
     pub writable: bool,
+    /// Whether every thread has its own (a `#[thread_local]` static).
+    pub thread_local: bool,
     /// The vtable it is (`@rg.vtable.N`), or `u32::MAX` for a data
     /// global, numbered among the data globals.
     pub table: u32,

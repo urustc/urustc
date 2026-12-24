@@ -475,8 +475,9 @@ impl<W: Write> Writer<'_, '_, W> {
         }
     }
 
-    /// `global @rg.data.N : obj<SIZExALIGN> [storage=readonly] = { ITEMS }`;
-    /// a writable global omits the storage attribute.
+    /// `global @rg.data.N : obj<SIZExALIGN> [storage=readonly] = { ITEMS }`,
+    /// or `storage=thread_local`; another writable global omits the storage
+    /// attribute.
     fn global(&mut self, id: u32, g: &Global) -> io::Result<()> {
         self.push(if g.declare {
             "declare global "
@@ -486,17 +487,6 @@ impl<W: Write> Writer<'_, '_, W> {
         self.data(id);
         self.push(" : obj<");
         self.obj((g.size, g.align));
-        // Another crate's global has no contents.
-        if g.declare {
-            self.push(match (g.weak, g.writable) {
-                (false, true) => ">",
-                (false, false) => "> [storage=readonly]",
-                (true, true) => "> [binding=weak]",
-                (true, false) => "> [binding=weak, storage=readonly]",
-            });
-            self.global_object(id, g);
-            return self.line();
-        }
         self.push(">");
         let mut before = " [";
         if let Some(section) = self.p.global_sections.get(&id) {
@@ -506,8 +496,10 @@ impl<W: Write> Writer<'_, '_, W> {
             before = ", ";
         }
         for (stated, spelled) in [
+            (g.weak, "binding=weak"),
             (self.p.private_global(g), "binding=internal"),
-            (!g.writable, "storage=readonly"),
+            (g.thread_local, "storage=thread_local"),
+            (!g.writable && !g.thread_local, "storage=readonly"),
         ] {
             if stated {
                 self.push(before);
@@ -519,6 +511,10 @@ impl<W: Write> Writer<'_, '_, W> {
             self.push("]");
         }
         self.global_object(id, g);
+        // Another crate's global has no contents.
+        if g.declare {
+            return self.line();
+        }
         self.push(" = {");
         self.line()?;
         for item in &self.p.data[g.items as usize..g.items_end as usize] {

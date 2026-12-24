@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-thread-local-across-await/main.rs",
+  "source_sha256": "feaff79c28bd93ef28298f577ea5e7a00fe4bbbd6d58d42e107dfce964c3e820",
+  "rustc_bootstrap": true,
+  "stdout": "406 after 4 polls\n[(1, 1), (100, 10), (100, 11), (3, 10), (3, 11), (100, 21)]\n"
+}

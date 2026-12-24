@@ -176,6 +176,10 @@ fn frameless_inst(inst: &Inst) -> bool {
         if op.kind == OperandKind::Reg && (op.reg >= 32 || op.reg == RSP) {
             return false;
         }
+        // Its resolver is called with an aligned stack.
+        if op.kind == OperandKind::Symbol && op.access == SymbolAccess::TlsDescriptor {
+            return false;
+        }
         if op.kind == OperandKind::Mem
             && (op.reg == kFrame
                 || op.reg == RSP
@@ -263,6 +267,7 @@ fn needs_call_alignment(f: &Function) -> bool {
     for inst in &f.insts {
         let op = inst.opcode();
         if op == Op::Call
+            || (op == Op::Mov && inst.ops[1].access == SymbolAccess::TlsDescriptor)
             || op == Op::EhCatch
             || op == Op::Resume
             || op == Op::Throw

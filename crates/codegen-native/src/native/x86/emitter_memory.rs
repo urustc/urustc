@@ -363,12 +363,7 @@ impl<'q> Emitting<'q> {
                     if o3
                         && !prior.ops[..prior.nops as usize].iter().any(|op| {
                             (op.kind == OperandKind::Reg && is_xmm(op.reg))
-                                || (op.kind == OperandKind::Symbol
-                                    && matches!(
-                                        op.access,
-                                        crate::mir_h::SymbolAccess::TlsLocal
-                                            | crate::mir_h::SymbolAccess::TlsInitial
-                                    ))
+                                || (op.kind == OperandKind::Symbol && op.access.is_thread_local())
                         }) => {}
                 _ => break,
             }

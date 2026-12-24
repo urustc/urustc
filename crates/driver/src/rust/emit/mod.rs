@@ -20,6 +20,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use urc_codegen_native::native_program::Placement;
 use urc_frontend_rust::compile::{self, Products, Source, Stopped, View};
 use urc_frontend_rust::diagnostics;
 use urc_frontend_rust::metadata::Graph;
@@ -123,7 +124,7 @@ fn run(invocation: Invocation, mut output: Output) -> Result<(), Failure> {
         let code = Code {
             level: request.level,
             sections: false,
-            shared: false,
+            placement: Placement::default(),
             threads: super::inspect::threads(),
         };
         let object = object::compile(program, code)?;

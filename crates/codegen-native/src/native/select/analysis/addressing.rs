@@ -506,6 +506,15 @@ impl<'q> Selecting<'q> {
                         if (t.flags & TF_VALUE_USE != 0 && !remat) || t.uses == 0 {
                             return Ok(());
                         }
+                        // The address of a thread's own storage takes a few
+                        // instructions: one register serves every use.
+                        if this.state_.level_ >= 1
+                            && t.uses > 1
+                            && expr.kind == AddrKind::Symbol
+                            && this.symbol_access(expr.base).is_thread_local()
+                        {
+                            return Ok(());
+                        }
                         let registers = expr.kind == AddrKind::Temp || expr.index != kNoId;
                         let global_part = |part: u32| {
                             part == kNoId

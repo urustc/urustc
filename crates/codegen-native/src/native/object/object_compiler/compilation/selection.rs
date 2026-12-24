@@ -36,6 +36,7 @@ impl Selection {
         selector.set_sse2(options.sse2 && !i386);
         selector.set_jump_tables(options.jump_tables && !i386);
         selector.set_kernel_model(options.kernel_model);
+        selector.set_tls_descriptors(options.tls_descriptors && !i386);
         Ok(selector)
     }
 }

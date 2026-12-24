@@ -27,6 +27,16 @@ impl SectionOptions {
     }
 }
 
+/// What an object's code allows for of where it is linked.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Placement {
+    /// It is in a shared object, which another may replace symbols of.
+    pub pic: bool,
+    /// It may be in a library loaded while the program runs: thread-local
+    /// storage is reached by descriptors ([`emitter_h::X86CodeOptions`]).
+    pub loaded: bool,
+}
+
 /// Compile a constructed graph once. Its ownership ends after object emission.
 pub fn compile_object(program: Program, level: u32, pic: bool) -> std::io::Result<Vec<u8>> {
     compile_object_with_sections(program, level, pic, SectionOptions::default())
@@ -45,9 +55,21 @@ pub fn compile_object_with_sections(
 /// Compile on as many of `threads` as the program has work for. The object is
 /// the same whatever their number.
 pub fn compile_object_on_threads(
-    mut program: Program,
+    program: Program,
     level: u32,
     pic: bool,
+    sections: SectionOptions,
+    threads: Threads,
+) -> std::io::Result<Vec<u8>> {
+    let placement = Placement { pic, loaded: false };
+    compile_placed_object(program, level, placement, sections, threads)
+}
+
+/// [`compile_object_on_threads`] for what `placement` says of the object.
+pub fn compile_placed_object(
+    mut program: Program,
+    level: u32,
+    placement: Placement,
     sections: SectionOptions,
     threads: Threads,
 ) -> std::io::Result<Vec<u8>> {
@@ -60,7 +82,14 @@ pub fn compile_object_on_threads(
             return Ok(Some(message));
         }
         let _lock = lock();
-        emit_validated(&mut program, &mut output, level, pic, sections, threads)
+        emit_validated(
+            &mut program,
+            &mut output,
+            level,
+            placement,
+            sections,
+            threads,
+        )
     })();
     match result {
         Ok(None) => Ok(output),
@@ -176,7 +205,7 @@ impl<'a> LibraryNative<'a> {
         output: &mut object_file_h::ObjectFile,
         error: &mut ByteString,
         level: i32,
-        position_independent: bool,
+        placement: Placement,
         sections: SectionOptions,
         threads: Threads,
     ) -> Result<bool, codegen_error::Error> {
@@ -185,10 +214,11 @@ impl<'a> LibraryNative<'a> {
             output,
             error,
             None,
-            (mir_h::EhModel::Host, level, position_independent),
+            (mir_h::EhModel::Host, level, placement.pic),
             (self.0.target, true, sections.function_sections),
             emitter_h::X86CodeOptions {
                 data_sections: sections.data_sections,
+                tls_descriptors: placement.loaded,
                 threads,
                 ..Default::default()
             },
@@ -201,7 +231,7 @@ pub fn emit_validated(
     program: &mut Program,
     output: &mut Vec<u8>,
     level: u32,
-    pic: bool,
+    placement: Placement,
     sections: SectionOptions,
     threads: Threads,
 ) -> Result<Option<ByteString>, Error> {
@@ -231,7 +261,7 @@ pub fn emit_validated(
         super::aarch64_backend_h::compile_object(
             program.into_program(),
             &mut result,
-            (level as i32, pic || is_darwin(target)),
+            (level as i32, placement.pic || is_darwin(target)),
             None,
             super::aarch64_backend_h::ObjectOptions {
                 // AArch64 already places ordinary globals in individual sections.
@@ -248,7 +278,7 @@ pub fn emit_validated(
         &mut result,
         &mut message,
         level as i32,
-        pic,
+        placement,
         sections,
         threads,
     )? {

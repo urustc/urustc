@@ -11,6 +11,8 @@ pub enum FixupKind {
     Got,
     TpOff,
     GotTpOff,
+    TlsDesc,
+    TlsDescCall,
     Tlv,
     I386Got,
     I386GotPc,

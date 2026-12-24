@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-thread-local-statics/main.rs": "2c6a517f4edf4bf7a21cff05483436460eb1b6896edfe6ecf96c9f575f9aa8dc",
+    "spec/hosted-thread-local-statics/shared.rs": "448a33c198c39b8509cf2f4d96b3a7b5172d2c528a791d0558bd71c4f8338f31"
+  },
+  "guests": [
+    {
+      "name": "shared",
+      "edition": "2024",
+      "source": "spec/hosted-thread-local-statics/shared.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-thread-local-statics/main.rs"
+    }
+  ],
+  "rustc_bootstrap": true,
+  "stdout": "main: [\"main\"] [1, 6, 3, 8] 7 -3 3\n  (11, 11) true 0101/101 102/203\n  \"abcd<\" true\nsecond: [\"second\"] [1, 8, 3, 8] 7 -3 3\n  (11, 11) true 0101/101 102/203\n  \"abcd<\" true\nagain: [\"second\", \"again\"] [1, 13, 3, 16] 7 -9 7\n  (12, 12) true 0103/306 104/410\n  \"bcdey\" true\n  61 122\nlast: [\"main\", \"last\"] [1, 10, 3, 16] 7 -9 7\n  (12, 12) true 0103/306 104/410\n  \"bcdey\" true\n"
+}

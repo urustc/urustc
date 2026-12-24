@@ -101,6 +101,10 @@ impl FunctionSelector {
         self.state_.kernel_model_ = enabled;
     }
 
+    pub fn set_tls_descriptors(&mut self, enabled: bool) {
+        self.state_.tls_descriptors_ = enabled;
+    }
+
     pub fn set_optimization_level(&mut self, level: i32) {
         self.state_.level_ = level;
     }

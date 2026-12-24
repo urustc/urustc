@@ -70,8 +70,10 @@ impl<'q> Selecting<'q> {
             self.state_.position_independent_,
             self.state_.kernel_model_,
         );
-        if !self.state_.i386_ || host == SymbolAccess::TlsLocal || host == SymbolAccess::TlsInitial
-        {
+        if self.state_.tls_descriptors_ && host.is_thread_local() {
+            return SymbolAccess::TlsDescriptor;
+        }
+        if !self.state_.i386_ || host.is_thread_local() {
             return host;
         }
         if !self.state_.position_independent_ {

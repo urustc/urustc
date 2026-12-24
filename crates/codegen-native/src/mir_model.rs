@@ -313,13 +313,22 @@ impl SymbolAccess {
     pub const TlsLocal: Self = Self(2);
     pub const TlsInitial: Self = Self(3);
     pub const PcRelative: Self = Self(4);
+    pub const TlsDescriptor: Self = Self(5);
+
+    /// Whether it computes the address in the thread's own storage.
+    pub fn is_thread_local(self) -> bool {
+        matches!(
+            self,
+            Self::TlsLocal | Self::TlsInitial | Self::TlsDescriptor
+        )
+    }
 }
 
-pub const kSymbolAccessCount: u32 = SymbolAccess::PcRelative.0 as u32 + 1;
+pub const kSymbolAccessCount: u32 = SymbolAccess::TlsDescriptor.0 as u32 + 1;
 
 pub fn spelling_SymbolAccess(op: SymbolAccess) -> &'static CStr {
     static kAccesses: [&CStr; kSymbolAccessCount as usize] =
-        [c"", c"got", c"tpoff", c"gottpoff", c"pcrel"];
+        [c"", c"got", c"tpoff", c"gottpoff", c"pcrel", c"tlsdesc"];
     kAccesses[op.0 as usize]
 }
 

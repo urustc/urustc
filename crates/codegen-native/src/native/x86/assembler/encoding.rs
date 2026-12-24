@@ -861,6 +861,28 @@ impl<S: CodeSink> AssemblerCore<S> {
             (false, 0),
         )
     }
+    /// `dst` becomes `symbol`'s address in the thread. The descriptor's
+    /// resolver takes it and answers in `rax`, and keeps every other
+    /// register; a linker that knows the distance from the thread pointer
+    /// writes it over the first two instructions, which it finds by their
+    /// relocations.
+    pub fn tls_descriptor(&mut self, dst: Reg, symbol: u32) -> Result<(), Error> {
+        self.mov_rr(dst, RAX)?;
+        let descriptor = RM::rip(symbol, 0);
+        self.op(0, true, (0x8d, 1), RAX as u32, &descriptor, (false, 0))?;
+        self.fixups_.last_mut().unwrap().kind = FixupKind::TlsDesc;
+        let mut call = *self.fixups_.last().unwrap();
+        (call.offset, call.end, call.kind) = (self.size(), 0, FixupKind::TlsDescCall);
+        vector::push(&mut self.fixups_, call)?;
+        let resolver = RM::m(RAX, 0, kNoReg, 1);
+        self.op(0, false, (0xff, 1), 2, &resolver, (false, 0))?;
+        let thread = RM::m(kNoReg, 0, kNoReg, 1);
+        self.op(0x64, true, (0x03, 1), RAX as u32, &thread, (false, 0))?;
+        if dst != RAX {
+            self.op(0, true, (0x87, 1), dst as u32, &RM::r(RAX), (false, 0))?;
+        }
+        Ok(())
+    }
     pub fn mov_tlv(&mut self, dst: Reg, symbol: u32) -> Result<(), Error> {
         crate::compat::cpp_try!(self.op(
             0,

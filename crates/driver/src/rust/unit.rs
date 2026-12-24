@@ -10,6 +10,7 @@
 use std::path::PathBuf;
 use std::rc::Rc;
 
+use urc_codegen_native::native_program::Placement;
 use urc_frontend_rust::compile::{self, Products, Request, Source, Stopped, Until, View};
 use urc_frontend_rust::configuration::CfgOption;
 use urc_frontend_rust::diagnostics;
@@ -35,8 +36,8 @@ use super::{inspect, outputs, report};
 pub struct Wants {
     /// Its native code, for a link or an archive.
     pub object: bool,
-    /// Whether that may be in a shared object.
-    pub shared: bool,
+    /// Where that may be linked.
+    pub placement: Placement,
     /// Its lowered program's text.
     pub text: bool,
     /// Its checked metadata: it is a library.
@@ -176,7 +177,7 @@ pub fn compile(unit: &Unit, set: &Set) -> Outcome {
     let code = Code {
         level: unit.opt_level,
         sections: true,
-        shared: unit.wants.shared,
+        placement: unit.wants.placement,
         threads: super::inspect::threads(),
     };
     let compiled = build((&request, graph), &sources, &mut files, (code, &mut text));

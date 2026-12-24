@@ -1108,9 +1108,7 @@ impl<'q> Emitting<'q> {
             crate::compat::cpp_try!(self.asm_.i386_address(a.reg, b.symbol, b.disp, got));
         } else if b.access == SymbolAccess::Direct {
             crate::compat::cpp_try!(self.asm_.lea(a.reg, &RM::rip(b.symbol, b.disp)));
-        } else if self.image().target == Target::MacOS
-            && (b.access == SymbolAccess::TlsLocal || b.access == SymbolAccess::TlsInitial)
-        {
+        } else if self.image().target == Target::MacOS && b.access.is_thread_local() {
             crate::compat::cpp_try!(self.asm_.mov_tlv(R11, b.symbol));
             self.loop_barrier()?;
             let symbol = self.runtime().tlv_lookup;
@@ -1121,6 +1119,12 @@ impl<'q> Emitting<'q> {
             }
         } else if b.access == SymbolAccess::TlsLocal {
             crate::compat::cpp_try!(self.asm_.tls_local_exec(a.reg, b.symbol, b.disp));
+        } else if b.access == SymbolAccess::TlsDescriptor {
+            self.loop_barrier()?;
+            self.asm_.tls_descriptor(a.reg, b.symbol)?;
+            if b.disp != 0 {
+                self.asm_.lea(a.reg, &RM::m(a.reg, b.disp, kNoReg, 1))?;
+            }
         } else {
             if b.access == SymbolAccess::Got {
                 crate::compat::cpp_try!(self.asm_.mov_got(a.reg, b.symbol));

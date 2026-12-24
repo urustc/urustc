@@ -190,9 +190,10 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
             (false, _) if p.private_global(g) => ir::SBM_INTERNAL,
             _ => ir::SBM_DEFAULT,
         };
-        facts.storage = match g.writable {
-            true => ir::GSM_DEFAULT,
-            false => ir::GSM_READONLY,
+        facts.storage = match (g.thread_local, g.writable) {
+            (true, _) => ir::GSM_THREAD_LOCAL,
+            (false, true) => ir::GSM_DEFAULT,
+            (false, false) => ir::GSM_READONLY,
         };
         if let Some(section) = p.global_sections.get(&id) {
             let name = self.program.intern_name(section.as_bytes());

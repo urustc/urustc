@@ -374,13 +374,12 @@ impl CppgmLowir {
             // successful commit ends all foreign writes through the reserved
             // body pointers.
             let threads = super::compat::threads::Threads::ONE;
+            let placement = native_program::Placement {
+                pic: pic != 0,
+                loaded: false,
+            };
             match native_program::emit_validated(
-                program,
-                output,
-                level,
-                pic != 0,
-                sections,
-                threads,
+                program, output, level, placement, sections, threads,
             )? {
                 Some(message) => Ok(Self::fail(error, message.as_bytes())),
                 None => Ok(true),

@@ -32,6 +32,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use urc_codegen_native::native_program::Placement;
 use urc_frontend_rust::configuration::{CfgOption, Config};
 use urc_frontend_rust::diagnostics;
 use urc_frontend_rust::expand::allocator;
@@ -212,7 +213,13 @@ fn build(
         words: options.codegen.metadata.clone(),
         wants: Wants {
             object: outputs.wants(Emit::Link),
-            shared: types.contains(&CrateType::Cdylib),
+            placement: Placement {
+                pic: types.contains(&CrateType::Cdylib),
+                // A library's archive may be linked in one, too.
+                loaded: types
+                    .iter()
+                    .any(|kind| !matches!(kind, CrateType::Bin | CrateType::ProcMacro)),
+            },
             text: outputs.wants(Emit::Ir),
             library,
         },

@@ -157,6 +157,11 @@ pub struct X86CodeOptions {
     pub x87_return: bool,
     pub jump_tables: bool,
     pub kernel_model: bool,
+    /// The object may be in a library loaded while the program runs, whose
+    /// thread-local storage has no fixed distance from the thread pointer:
+    /// reach every thread-local global by its descriptor. A linker makes
+    /// the access of a program's own storage direct again.
+    pub tls_descriptors: bool,
     pub unwind_tables: bool,
     pub indirect_branch: IndirectBranch,
     pub indirect_register_only: bool,
@@ -180,6 +185,7 @@ impl Default for X86CodeOptions {
             x87_return: true,
             jump_tables: true,
             kernel_model: false,
+            tls_descriptors: false,
             unwind_tables: true,
             indirect_branch: IndirectBranch::Keep,
             indirect_register_only: false,

@@ -755,6 +755,8 @@ fn assembly_relocation(r#type: u32) -> Option<&'static [u8]> {
         R_X86_64_GOTOFF64 => b"R_X86_64_GOTOFF64",
         R_X86_64_GOTPC32 => b"R_X86_64_GOTPC32",
         R_X86_64_GOTPC64 => b"R_X86_64_GOTPC64",
+        R_X86_64_GOTPC32_TLSDESC => b"R_X86_64_GOTPC32_TLSDESC",
+        R_X86_64_TLSDESC_CALL => b"R_X86_64_TLSDESC_CALL",
         R_X86_64_GOTPCRELX => b"R_X86_64_GOTPCRELX",
         R_X86_64_REX_GOTPCRELX => b"R_X86_64_REX_GOTPCRELX",
         _ => return None,

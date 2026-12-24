@@ -1118,9 +1118,11 @@
     "pa35/tests/hosted-thread-local-borrow-reject.json",
     "pa35/tests/hosted-thread-local-constant-reject.json",
     "pa35/tests/hosted-thread-local-owner-reject.json",
+    "pa35/tests/hosted-thread-local-statics.json",
     "pa42/tests/hosted-wide-float-predicates.json",
     "pa42/tests/hosted-wide-register-blocks.json",
     "pa43/tests/hosted-shared-future-frames.json",
+    "pa43/tests/hosted-thread-local-across-await.json",
     "pa45/tests/hosted-library-inline-functions.json"
   ]
 }

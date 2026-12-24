@@ -2746,3 +2746,84 @@ function @total(%from : ptr, %count : i64, %limit : i64) -> {ty} [no_inline=yes]
         assert_eq!(first, second, "{operation}: the sum is copied in the loop");
     }
 }
+
+/// The code of `.text` and its relocations' types and offsets, for a
+/// function that adds to its thread's `@total` around a call.
+fn thread_storage(tls_descriptors: bool) -> (Vec<u8>, Vec<(object::RelocationType, u64)>) {
+    let source = r#"
+global @total : i64 [storage=thread_local, section=.tdata.total] = 1
+declare function @next(%x : i64) -> i64
+function @add(%x : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %place = addr @total
+    %old = load i64 %place
+    %new = binary add i64 %old, %x
+    store i64 %new, %place
+    %more = cmp ugt i64 %new, 100
+    branch %more, ^call, ^done
+  block ^call:
+    %other = call i64 @next(%new)
+    %sum = binary add i64 %other, %new
+    return i64 %sum
+  block ^done:
+    return i64 %new
+}
+"#;
+    let mut program = Program::new().unwrap();
+    let mut error = ByteString::new();
+    let text = ByteString::from_bytes(source.as_bytes()).unwrap();
+    let name = ByteString::from_bytes(b"thread.lowir").unwrap();
+    assert!(matches!(
+        read_program_text(&mut program, &text, &name, &mut error),
+        Ok(true)
+    ));
+    let mut out = ObjectFile::new().unwrap();
+    let ok = compile_object(
+        &mut program,
+        &mut out,
+        &mut error,
+        None,
+        (EhModel::Host, 3, false),
+        (Target::Linux, true, false),
+        X86CodeOptions {
+            tls_descriptors,
+            ..Default::default()
+        },
+    );
+    assert!(ok.unwrap(), "{}", String::from_utf8_lossy(error.as_bytes()));
+    let named = |kind| out.sections.iter().find(|s| s.kind == kind);
+    let data = named(SectionKind::TlsData).expect("the global's own section");
+    assert_eq!(&data.bytes[..], 1u64.to_le_bytes());
+    let code = named(SectionKind::Text).unwrap();
+    let relocations = code.relocations.iter().map(|r| (r.r#type, r.offset));
+    (code.bytes.to_vec(), relocations.collect())
+}
+
+#[test]
+fn a_program_reaches_its_thread_storage_from_the_thread_pointer() {
+    let (_, relocations) = thread_storage(false);
+    // One address serves the load and the store.
+    assert_eq!(relocations[0].0, object::R_X86_64_TPOFF32);
+    assert_eq!(relocations[1].0, object::R_X86_64_PLT32);
+    assert_eq!(relocations.len(), 2);
+}
+
+#[test]
+fn a_loaded_library_asks_for_the_address_by_its_descriptor() {
+    let (code, relocations) = thread_storage(true);
+    let kinds: Vec<_> = relocations.iter().map(|r| r.0).collect();
+    let wanted = [
+        object::R_X86_64_GOTPC32_TLSDESC,
+        object::R_X86_64_TLSDESC_CALL,
+        object::R_X86_64_PLT32,
+    ];
+    assert_eq!(kinds, wanted);
+    // The instructions a linker writes over: `lea x(%rip), %rax` and
+    // `call *(%rax)`.
+    let (lea, call) = (relocations[0].1 as usize, relocations[1].1 as usize);
+    assert_eq!(code[lea - 3..lea], [0x48, 0x8d, 0x05]);
+    assert_eq!(code[call..call + 2], [0xff, 0x10]);
+    assert_eq!(call, lea + 4);
+    // The resolver is called with an aligned stack, so behind `push`.
+    assert!(matches!(code[0], 0x50..=0x57), "{:x?}", &code[..4]);
+}

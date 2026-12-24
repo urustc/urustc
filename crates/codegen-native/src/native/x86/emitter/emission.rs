@@ -1182,15 +1182,13 @@ pub(crate) fn calls_out(function: &Function, target: Target) -> bool {
         {
             return true;
         }
-        if target == Target::MacOS {
-            for op in &inst.ops[..usize::from(inst.nops).min(3)] {
-                if op.kind == OperandKind::Symbol
-                    && (op.access == SymbolAccess::TlsLocal
-                        || op.access == SymbolAccess::TlsInitial)
-                {
-                    return true;
-                }
-            }
+        let calls = |op: &Operand| match target {
+            Target::MacOS => op.access.is_thread_local(),
+            _ => op.access == SymbolAccess::TlsDescriptor,
+        };
+        let operands = &inst.ops[..usize::from(inst.nops).min(3)];
+        if (operands.iter()).any(|op| op.kind == OperandKind::Symbol && calls(op)) {
+            return true;
         }
     }
     false

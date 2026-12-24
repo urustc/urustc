@@ -476,6 +476,7 @@ impl Lower<'_> {
                 items: self.p.data.len() as u32,
                 items_end: self.p.data.len() as u32,
                 writable: mutable || layout.interior_mutable(),
+                thread_local: self.k.is_thread_local(def),
                 table: u32::MAX,
                 name,
                 declare: true,
@@ -505,6 +506,18 @@ impl Lower<'_> {
         // (`generic-captures/cleanup`).
         if self.static_mutable(def) {
             self.p.globals[id as usize].writable = true;
+        }
+        if self.k.is_thread_local(def) {
+            // The entry's stores reach the main thread's copy only.
+            if self
+                .data
+                .runtime
+                .last()
+                .is_some_and(|&(global, ..)| global == id)
+            {
+                return Err(self.def_error(def, UNSUPPORTED));
+            }
+            self.p.globals[id as usize].thread_local = true;
         }
         // An empty static adds nothing to the section it names, where the
         // byte that gives it an address would.
@@ -556,6 +569,7 @@ impl Lower<'_> {
             items: self.p.data.len() as u32,
             items_end: self.p.data.len() as u32,
             writable: self.static_mutable(def) || layout.interior_mutable(),
+            thread_local: self.k.is_thread_local(def),
             table: u32::MAX,
             name: symbol,
             declare: true,
@@ -597,6 +611,7 @@ impl Lower<'_> {
             items,
             items_end: items + 1,
             writable: false,
+            thread_local: false,
             table: u32::MAX,
             name: u32::MAX,
             declare: false,
@@ -644,6 +659,7 @@ impl Lower<'_> {
             items: self.p.data.len() as u32,
             items_end: self.p.data.len() as u32,
             writable: self.static_mutable(owner) || layout.interior_mutable(),
+            thread_local: self.k.is_thread_local(owner),
             table: u32::MAX,
             name: symbol,
             declare: true,
@@ -1135,6 +1151,7 @@ impl Lower<'_> {
             items,
             items_end: self.p.data.len() as u32,
             writable,
+            thread_local: false,
             table: u32::MAX,
             name: u32::MAX,
             declare: false,

@@ -58,6 +58,16 @@ constant and the [initial value of a static](../../validation/suite/rust-std-boo
 are the same in every thread and cannot name such a static. The attribute
 belongs on [nothing but a static](../../validation/suite/rust-std-bootstrap/tests/spec/hosted-thread-local-owner-reject/main.rs).
 
+A thread's address of such a static is a value of the running program. Compute
+it where the source uses the static: no promoted constant, table or initial
+value holds it, and a future that another thread resumes
+[computes it again](../../validation/suite/rust-async-lowering/tests/spec/hosted-thread-local-across-await/main.rs)
+after the `.await`. [The program](../../validation/suite/rust-std-bootstrap/tests/spec/hosted-thread-local-statics/main.rs)
+uses statics of its own and of a library, whose inline and generic functions
+name them too. An executable knows the distance of its statics from the
+thread's pointer. The code of a library may end up in a shared object that a
+running program loads, so it must ask for the address in a way that holds there.
+
 ## Tool surface
 
 Build the original Rust sources and all selected target Rust dependencies

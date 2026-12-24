@@ -497,14 +497,16 @@ impl<'a> ObjectCompiler<'a> {
                 crate::compat::cpp_try!((*out).add_section_name(p.spelling_cstr(name), kind, 1,));
         } else {
             let old = (&out.sections)[*index as usize].kind;
-            if kind != old
-                && (kind == SectionKind::Text
-                    || old == SectionKind::Text
-                    || kind == SectionKind::Metadata
-                    || kind == SectionKind::MetadataStrings
-                    || old == SectionKind::Metadata
-                    || old == SectionKind::MetadataStrings)
-            {
+            let apart = |kind| {
+                matches!(
+                    kind,
+                    SectionKind::Text
+                        | SectionKind::TlsData
+                        | SectionKind::Metadata
+                        | SectionKind::MetadataStrings
+                )
+            };
+            if kind != old && (apart(kind) || apart(old)) {
                 return Err(crate::compat::cpp_try!(BackendError::from_cstr(
                     c"incompatible properties for a named section",
                 ))
@@ -1640,6 +1642,8 @@ impl<'a> ObjectCompiler<'a> {
                     symbol.metadata.section,
                     if metadata {
                         kind
+                    } else if matches!(kind, SectionKind::TlsBss | SectionKind::TlsData) {
+                        SectionKind::TlsData
                     } else if readonly && !relro {
                         SectionKind::Rodata
                     } else {
@@ -2430,6 +2434,11 @@ impl<'a> ObjectCompiler<'a> {
             } else if fixup.kind == FixupKind::GotTpOff {
                 relocation.r#type = object::R_X86_64_GOTTPOFF;
                 relocation.addend = fixup.addend.wrapping_sub(fixup.end as i64);
+            } else if fixup.kind == FixupKind::TlsDesc {
+                relocation.r#type = object::R_X86_64_GOTPC32_TLSDESC;
+                relocation.addend = fixup.addend.wrapping_sub(fixup.end as i64);
+            } else if fixup.kind == FixupKind::TlsDescCall {
+                relocation.r#type = object::R_X86_64_TLSDESC_CALL;
             } else {
                 relocation.r#type = if fixup.branch {
                     object::R_X86_64_PLT32
