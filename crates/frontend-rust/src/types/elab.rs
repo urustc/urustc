@@ -106,9 +106,15 @@ enum Elision {
 /// A signature's output elision carried into a declaration frame: an
 /// opaque result's bound constraints (`impl Get<Item = &u8>`) lower their
 /// values apart, the elided lifetime the signature's (rustc's
-/// return-position elision covers the whole `impl` type).
+/// return-position elision covers the whole `impl` type). A value's own
+/// opaque type (`impl Get<Item = impl Debug>`) captures the signature's
+/// input lifetimes, the elided ones too.
 #[derive(Clone, Copy, Debug)]
-pub struct CarriedElision(RegionAt);
+pub struct CarriedElision {
+    region: Option<RegionAt>,
+    /// The signature frame's [`Frame::input_count`].
+    inputs: u32,
+}
 
 /// A region relative to the frames: `'static` or `(frame, index)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -576,35 +582,40 @@ impl<'l> Lower<'l> {
         (frame.lifetimes, frame.count)
     }
 
-    /// The innermost frame's output elision, when it is `'static` or one
-    /// of that frame's own regions.
+    /// The innermost frame's input lifetimes and its output elision, when
+    /// that is `'static` or one of the frame's own regions.
     pub fn carried_elision(&self) -> Option<CarriedElision> {
-        let last = self.frames.len().checked_sub(1)? as u32;
-        match self.frames[last as usize].elision {
+        let last = self.frames.len().checked_sub(1)?;
+        let frame = &self.frames[last];
+        let region = match frame.elision {
             Elision::Region(at) | Elision::Receiver(at) => match at {
-                RegionAt::Static => Some(CarriedElision(at)),
-                RegionAt::Bound(frame, index) if frame == last => {
-                    Some(CarriedElision(RegionAt::Bound(0, index)))
+                RegionAt::Static => Some(at),
+                RegionAt::Bound(own, index) if own as usize == last => {
+                    Some(RegionAt::Bound(0, index))
                 }
                 RegionAt::Bound(..) => None,
             },
             Elision::None | Elision::Error => None,
-        }
+        };
+        Some(CarriedElision {
+            region,
+            inputs: frame.input_count,
+        })
     }
 
-    /// Makes `carried` the innermost (declaration) frame's elision.
+    /// Makes `carried` the innermost (declaration) frame's elision and
+    /// input lifetimes.
     pub fn carry_elision(&mut self, carried: Option<CarriedElision>) {
-        let Some(CarriedElision(at)) = carried else {
+        let (Some(carried), Some(last)) = (carried, self.frames.len().checked_sub(1)) else {
             return;
         };
-        let Some(last) = self.frames.len().checked_sub(1) else {
-            return;
+        let frame = &mut self.frames[last];
+        frame.input_count = carried.inputs;
+        frame.elision = match carried.region {
+            Some(RegionAt::Bound(_, index)) => Elision::Region(RegionAt::Bound(last as u32, index)),
+            Some(RegionAt::Static) => Elision::Region(RegionAt::Static),
+            None => return,
         };
-        let at = match at {
-            RegionAt::Bound(_, index) => RegionAt::Bound(last as u32, index),
-            RegionAt::Static => RegionAt::Static,
-        };
-        self.frames[last].elision = Elision::Region(at);
     }
 
     /// Makes the innermost (declaration) frame's elided lifetimes

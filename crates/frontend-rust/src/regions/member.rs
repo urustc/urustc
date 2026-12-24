@@ -89,22 +89,29 @@ impl Rx<'_> {
                 }
             }
             (TyKind::Slice(d), TyKind::Slice(v)) => TyKind::Slice(self.defining_part(d, v)),
-            // Erasure dropped the lifetime arguments of a hidden type's
-            // nominal types and items (`W<'x>` is recorded as `W`).
-            _ => {
-                let g = &mut self.g;
-                (self.rt.fill, self.rt.fill_adts) = (true, true);
-                let hidden = self
-                    .rt
-                    .import(types, view, &mut |r, depth| match r.as_bound() {
-                        Some(_) => universal(r, depth),
-                        None => rty::region(g.var()),
-                    });
-                (self.rt.fill, self.rt.fill_adts) = (false, false);
-                return hidden;
-            }
+            _ => return self.hidden_view(view),
         };
         self.rt.t.intern(kind)
+    }
+
+    /// Hidden type `view` at its defining body: the signature's lifetimes
+    /// are its universals, any other region a fresh variable.
+    fn hidden_view(&mut self, view: TyId) -> RTy {
+        let g = &mut self.g;
+        // Erasure dropped the lifetime arguments of a hidden type's
+        // nominal types and items (`W<'x>` is recorded as `W`).
+        (self.rt.fill, self.rt.fill_adts) = (true, true);
+        let hidden = (self.rt).import(
+            &self.typed.types,
+            view,
+            &mut |r, depth| match r.as_bound() {
+                Some((d, index)) if d == depth => rty::region(graph::universal(index)),
+                Some(_) => r,
+                None => rty::region(g.var()),
+            },
+        );
+        (self.rt.fill, self.rt.fill_adts) = (false, false);
+        hidden
     }
 
     fn defining_parts(&mut self, declared: List, view: List) -> List {
@@ -121,6 +128,22 @@ impl Rx<'_> {
     pub(super) fn hidden_members(&mut self, f: &FnRecord, result: RTy) {
         let future = self.typed.async_fns.get(&f.def).map(|f| f.opaque);
         self.defined.extend(future);
+        // The bounds that name a nested one equate its regions with their
+        // own type's ([`Self::hidden_bound_needs`]).
+        let typed = self.typed;
+        let mut open: Vec<u32> = (self.opaque_results(f, result).iter())
+            .map(|r| r.0)
+            .collect();
+        while let Some(id) = open.pop() {
+            for id in typed.nested_opaques(id) {
+                let hidden = typed.opaques.decls[id as usize].bound_hidden;
+                if hidden != crate::names::NONE && !self.nested.iter().any(|n| n.0 == id) {
+                    let hidden = self.hidden_view(hidden);
+                    self.nested.push((id, hidden));
+                    open.push(id);
+                }
+            }
+        }
         for (id, hidden) in self.opaque_results(f, result) {
             self.defined.push(id);
             let mut slots = Vec::new();
@@ -144,10 +167,12 @@ impl Rx<'_> {
     }
 
     /// The opaque types of `f`'s declared result, left to right, each with
-    /// its hidden type there in `result`, the defining body's view.
+    /// its hidden type there in `result`, the defining body's view; then
+    /// the ones nested in their bounds.
     pub(super) fn opaque_results(&self, f: &FnRecord, result: RTy) -> Vec<(u32, RTy)> {
         let parts = self.result_parts(f, result).into_iter();
-        parts.filter_map(|(id, r)| Some((id?, r))).collect()
+        let results = parts.filter_map(|(id, r)| Some((id?, r)));
+        results.chain(self.nested.iter().copied()).collect()
     }
 
     /// The parts of `result`, `f`'s view of its declared result, left to
@@ -187,7 +212,8 @@ impl Rx<'_> {
     /// Requires at `f`'s body what its opaque results' trait bounds need
     /// of their hidden types' regions ([`Typed::hidden_needs`]): slot `k`
     /// is the `k`-th region of the hidden type `result` holds there not
-    /// bound inside it, in preorder; `bound(0, j)` the universal `j`.
+    /// bound inside it, in preorder, then those of its nested ones;
+    /// `bound(0, j)` the universal `j`.
     pub(super) fn hidden_bound_needs(&mut self, f: &FnRecord, result: RTy) {
         let typed = self.typed;
         if typed.hidden_needs.is_empty() {
@@ -198,11 +224,16 @@ impl Rx<'_> {
                 continue;
             };
             let mut slots: Vec<Rg> = Vec::new();
-            self.rt
-                .visit_labeled(hidden, 0, &mut |region, depth| match region.as_bound() {
-                    Some((d, _)) if d < depth => {}
-                    _ => slots.push(rty::rg(region).unwrap_or(STATIC)),
-                });
+            let nested = (typed.nested_opaques(id).into_iter())
+                .filter_map(|id| self.nested.iter().find(|n| n.0 == id))
+                .map(|&(_, hidden)| hidden);
+            for hidden in std::iter::once(hidden).chain(nested) {
+                self.rt
+                    .visit_labeled(hidden, 0, &mut |region, depth| match region.as_bound() {
+                        Some((d, _)) if d < depth => {}
+                        _ => slots.push(rty::rg(region).unwrap_or(STATIC)),
+                    });
+            }
             if slots.len() != *count as usize {
                 continue;
             }

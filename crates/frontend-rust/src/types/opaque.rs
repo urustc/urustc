@@ -407,6 +407,25 @@ impl Typed {
         Ok(())
     }
 
+    /// The opaque types its owner defines that opaque declaration `id`'s
+    /// bounds equate to an associated type (`impl Iterator<Item = impl
+    /// Debug>`): the defining body gives their hidden types through that
+    /// of `id`.
+    pub fn nested_opaques(&self, id: u32) -> Vec<u32> {
+        let decl = &self.opaques.decls[id as usize];
+        let mut out = Vec::new();
+        for r in decl.refs.iter().filter(|r| self.traits.is_equality(r.def)) {
+            let value = self.types.list(r.targs).last().copied().unwrap_or(NONE);
+            for nested in self.opaques_in(value) {
+                let owner = self.opaques.decls[nested as usize].owner;
+                if nested != id && owner == decl.owner && !out.contains(&nested) {
+                    out.push(nested);
+                }
+            }
+        }
+        out
+    }
+
     /// The opaque declarations type `ty` names.
     fn opaques_in(&self, ty: TyId) -> Vec<u32> {
         let mut out = Vec::new();
@@ -1253,7 +1272,8 @@ impl Body<'_, '_> {
 
     /// The expected result of `def`'s body: `result` with each opaque
     /// application `def` defines replaced by a fresh variable, and those
-    /// variables by declaration. `None` when `result` names none.
+    /// variables by declaration, with the types nested in an opened one's
+    /// bounds ([`Typed::nested_opaques`]). `None` when `result` names none.
     pub(super) fn open_opaques(&mut self, def: u32, result: TyId) -> TResult<Option<OpenedResult>> {
         let owned = self.cx.owned_opaques(def);
         if owned.is_empty() || !self.cx.out.types.has_opaques(result) {
@@ -1261,6 +1281,14 @@ impl Body<'_, '_> {
         }
         let mut vars = Vec::new();
         let opened = self.open_in(result, &mut vars)?;
+        let mut next = 0;
+        while let Some(&(id, _)) = vars.get(next) {
+            next += 1;
+            for nested in self.cx.out.nested_opaques(id) {
+                let app = self.cx.out.opaques.decls[nested as usize].app;
+                self.open_in(app, &mut vars)?;
+            }
+        }
         Ok(Some((opened, vars)))
     }
 
@@ -2086,8 +2114,11 @@ impl Body<'_, '_> {
             decl.bound_hidden = bound;
             decl.view_hidden = view;
             found.push(hidden);
-            if !self.cx.semantics {
-                let env = self.env();
+        }
+        // (A bound may name another's hidden type.)
+        if !self.cx.semantics {
+            let env = self.env();
+            for &(id, _) in vars {
                 self.cx.record_hidden_needs(&env, id)?;
             }
         }

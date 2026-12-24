@@ -251,6 +251,12 @@ hide a chain of pairs. The public item bound still checks the lifetimes
 of both inputs at each step. An unrelated shorter input cannot supply
 the advertised borrow, and a generic input cannot become static.
 
+A bound of an opaque result can name [another opaque type](../../validation/suite/rust-generic-bounds/tests/spec/hosted-nested-opaque-results/main.rs),
+as in `impl Iterator<Item = impl Debug>`. The one body defines both, and each
+has its own captures. Find the inner hidden type by normalizing the associated
+type of the outer one, and prove the bounds of both. For a trait method, each
+implementation supplies both types.
+
 A [generic constructor](../../validation/suite/rust-generic-bounds/tests/spec/opaque/adapter-inputs/value.rs)
 can supply the hidden type. Use the declared trait bound to infer its
 remaining arguments. For example, `impl Value<u8>` constrains `T` in

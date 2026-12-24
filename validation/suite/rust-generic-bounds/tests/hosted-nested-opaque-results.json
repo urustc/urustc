@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-nested-opaque-results/main.rs",
+  "source_sha256": "1e9f56c4fd6e27b1006abf8f4e021701dead84e056880a19eba1a53483e6b497",
+  "stdout": "[0, 2, 4] [0, 2, 4]\n0 one\n1 three\n[1, 2]\n[3]\n[6, 15]\n4\nusr-lib 4-0-7\n"
+}

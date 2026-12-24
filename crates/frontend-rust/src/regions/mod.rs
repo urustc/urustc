@@ -193,6 +193,8 @@ pub struct Rx<'a> {
     members: Vec<(Rg, u32)>,
     /// The opaque declarations the current body defines.
     defined: Vec<u32>,
+    /// The hidden types of the ones nested in another's bounds.
+    nested: Vec<(u32, RTy)>,
     /// Each one's hidden regions in preorder, and the checked bodies'
     /// with their choices ([`published`]).
     slots: Vec<(u32, Vec<Rg>)>,
@@ -431,6 +433,7 @@ impl<'a> Rx<'a> {
             walk_locals: facts::EpochMap::default(),
             members: Vec::new(),
             defined: Vec::new(),
+            nested: Vec::new(),
             slots: Vec::new(),
             chosen: Vec::new(),
             values: generated::Values::default(),
@@ -474,6 +477,7 @@ impl Rx<'_> {
         self.rt.closure_args.clear();
         self.members.clear();
         self.defined.clear();
+        self.nested.clear();
         self.slots.clear();
         self.reset_values();
         self.proj_env.clear();

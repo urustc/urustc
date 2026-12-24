@@ -1115,7 +1115,8 @@ pub struct Typed {
     pub local_needs: FxMap<u64, Vec<(u32, RNode, RNode)>>,
     /// Per opaque declaration, what its unquantified trait bounds'
     /// proofs on its hidden type require of that type's regions
-    /// ([`hiddenneeds`]): the slot count, then the pairs; the region
+    /// ([`hiddenneeds`]): the slot count (its hidden type's, then those of
+    /// each of its [`Typed::nested_opaques`]), then the pairs; the region
     /// check requires them in the defining body.
     pub hidden_needs: FxMap<u32, (u32, Vec<(RNode, RNode)>)>,
     /// Per call use whose callee's signature names projections (by

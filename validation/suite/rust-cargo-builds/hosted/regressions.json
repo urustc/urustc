@@ -995,6 +995,8 @@
     "pa6/tests/hosted-crate-or-glob-reject.json",
     "pa9/tests/hosted-stored-collection-element.json",
     "pa13/tests/hosted-byte-string-element.json",
+    "pa21/tests/hosted-nested-opaque-capture-reject.json",
+    "pa21/tests/hosted-nested-opaque-results.json",
     "pa24/tests/hosted-trait-result-inputs.json"
   ]
 }

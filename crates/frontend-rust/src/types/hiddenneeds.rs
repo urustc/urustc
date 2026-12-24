@@ -26,7 +26,7 @@
 use super::Cx;
 use super::declregions::RNode;
 use super::traits::TraitRef;
-use super::ty::{Region, TyId};
+use super::ty::{Region, TyId, Types};
 use super::useneeds::Labels;
 use crate::names::NONE;
 use crate::syntax::NodeId;
@@ -51,6 +51,17 @@ impl Cx<'_> {
         let mark = self.out.types.mark();
         let mut next = 1;
         let labeled = self.label_with(hidden, 0, &mut next, Labels::ALL);
+        // The hidden types its equalities name, their regions labeled on.
+        let mut nested: Vec<(u32, TyId)> = Vec::new();
+        for id in self.out.nested_opaques(id) {
+            let hidden = self.out.opaques.decls[id as usize].bound_hidden;
+            if hidden != NONE {
+                nested.push((id, self.label_with(hidden, 0, &mut next, Labels::ALL)));
+            }
+        }
+        let labels = |_: &mut Types, id: u32, _: TyId, _: &[TyId]| {
+            (nested.iter().find(|n| n.0 == id)).map(|&(_, labeled)| labeled)
+        };
         let saved = (
             self.proofs.needs.replace(Vec::new()),
             self.proofs.site,
@@ -60,12 +71,13 @@ impl Cx<'_> {
         self.proofs.use_site = true;
         self.out.marks_values = true;
         for r in refs {
-            let goal: Vec<TyId> = self
-                .out
-                .types
-                .list(r.targs)
-                .iter()
-                .map(|&t| if t == app { labeled } else { t })
+            let goal: Vec<TyId> = self.out.types.list(r.targs).to_vec();
+            let goal: Vec<TyId> = (goal.into_iter())
+                .map(|t| match t == app {
+                    true => labeled,
+                    false if nested.is_empty() => t,
+                    false => self.out.types.map_opaques(t, &labels, 1),
+                })
                 .collect();
             let regions: Vec<Region> = self
                 .out

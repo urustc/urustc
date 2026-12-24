@@ -162,6 +162,7 @@ impl Cx<'_> {
         self.refine_trait_results(theirs, mine, &ids, &mut found, 0);
         self.out.types.rollback(mark);
         let at = self.out.traits.impl_member[&own];
+        self.refine_nested_results(&args, at, &mut found);
         // The trait's lifetimes are the implementation's parent regions
         // (`impl-parent-lifetime`: none for `impl<'a> Make for S<'a>`).
         let self_def = self.out.traits.impls[at as usize].self_def;
@@ -221,6 +222,57 @@ impl Cx<'_> {
         if self.semantics {
             self.conformance_instances(&quantified, tref, &regions);
         }
+    }
+
+    /// Adds to `found` the implementations of the trait results nested in
+    /// the bounds of those there: for `impl Iterator<Item = impl Debug>`
+    /// implemented by `Iter<'_, u8>` the inner one's is that iterator's
+    /// `Item`. `args` are impl `at`'s types for the trait method's.
+    fn refine_nested_results(&mut self, args: &[TyId], at: u32, found: &mut Vec<(u32, TyId)>) {
+        let mut next = 0;
+        while let Some(&(id, part)) = found.get(next) {
+            next += 1;
+            let nested = self.out.nested_opaques(id);
+            if nested.is_empty() {
+                continue;
+            }
+            let decl = &self.out.opaques.decls[id as usize];
+            let (app, refs) = (decl.app, decl.refs.clone());
+            let app = self.out.types.subst(
+                app,
+                Subst {
+                    regions: None,
+                    types: args,
+                },
+            );
+            for r in refs {
+                let Some((projection, value)) =
+                    self.equality_instance_types(r, (args, app, part), &[])
+                else {
+                    continue;
+                };
+                if self.out.types.has_opaques(value) {
+                    self.ready_projections(projection);
+                    self.map_selected(projection);
+                    let mine = self.with_records(|out| out.normalize_kept(projection, Some(at)));
+                    self.refine_trait_results(value, mine, &nested, found, 0);
+                }
+            }
+        }
+    }
+
+    /// Goal type `ty` of a trait result's bound with the trait results it
+    /// names (an associated type's value) as impl `self_def` implements
+    /// them.
+    fn implemented_values(&mut self, self_def: u32, ty: TyId) -> TyId {
+        if !self.out.types.has_trait_results(ty) {
+            return ty;
+        }
+        let opaques = &self.out.opaques;
+        let f = |_: &mut super::ty::Types, id: u32, _: TyId, _: &[TyId]| {
+            opaques.implementation(self_def, id).map(|m| m.template)
+        };
+        self.out.types.map_opaques(ty, &f, 1)
     }
 
     /// The semantic view's quantifier instances of the trait results'
@@ -858,15 +910,18 @@ impl Cx<'_> {
                 let goal: Vec<TyId> = goal
                     .into_iter()
                     .map(|t| {
-                        self.out.types.subst(
+                        let t = self.out.types.subst(
                             t,
                             Subst {
                                 regions: None,
                                 types: &args,
                             },
-                        )
+                        );
+                        match t == app {
+                            true => template,
+                            false => self.implemented_values(self_def, t),
+                        }
                     })
-                    .map(|t| if t == app { template } else { t })
                     .collect();
                 // An equality's projection normalizes to its value (rustc's
                 // `check_type_bounds`: `impl G<V = u16>` or `u8` with `type
