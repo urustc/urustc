@@ -50,7 +50,7 @@ pub(crate) mod tests;
 use std::borrow::Cow;
 use std::cell::RefCell;
 
-use crate::configuration::Config;
+use crate::configuration::{Config, Effect};
 use crate::diagnostics::SourceError;
 use crate::lexer::{Span, TokenKind};
 use crate::macros::{self, Engine, Piece, Spelling};
@@ -1710,8 +1710,22 @@ pub fn expand_crate(
     config.gate_cfgs = true;
     let source_core = graph.crates.iter().any(|a| a.is_source_core());
     let links_std = source_core && graph.crates.iter().any(|a| a.name == "std");
-    let again = source_core.then(|| (root.text.clone(), root.path.clone(), root.identity.clone()));
+    let mut again =
+        source_core.then(|| (root.text.clone(), root.path.clone(), root.identity.clone()));
     let mut loaded = names::load::load(root, provider, &config, true).map_err(plain)?;
+    // A crate its own `#![cfg]` removes is an empty one: neither its items
+    // nor its attributes count, and the injection is any crate's.
+    if let Some((text, path, identity)) = &mut again
+        && names::load::root_items(&loaded.files[0]).is_none()
+    {
+        text.clear();
+        let root = names::RootSource {
+            text: String::new(),
+            path: path.clone(),
+            identity: identity.clone(),
+        };
+        loaded = names::load::load(root, provider, &config, true).map_err(plain)?;
+    }
     // A `no_std` client of a source core (the consumers) gets rustc's
     // injection (`rustc_builtin_macros::standard_library_imports`): the
     // core's `macro_use`, its edition prelude as `#[prelude_import]` and
@@ -2122,8 +2136,10 @@ impl Session<'_> {
             // The guest root's errors are at the unit it would take (a
             // parse error keeps its offset, as the reference's).
             let unit = self.c.krate.files.len() as u32;
-            let ast = crate::syntax::parse_crate_with_docs(&text, guest.edition, config.skip_docs)
-                .map_err(|e| {
+            let parse = |text: &str| {
+                let ast =
+                    crate::syntax::parse_crate_with_docs(text, guest.edition, config.skip_docs);
+                ast.map_err(|e| {
                     let e: crate::diagnostics::SourceError = e.into();
                     ExpandError {
                         file: unit,
@@ -2131,9 +2147,18 @@ impl Session<'_> {
                         message: e.message.into(),
                         notes: Vec::new(),
                     }
-                })?;
-            let attrs = walk::effective_attrs(&ast, &text, &config, ast.root())
+                })
+            };
+            let mut ast = parse(&text)?;
+            let mut attrs = walk::attr_effects_with(&ast, &text, &config, ast.root(), None)
                 .map_err(|e| error(e.message.into()))?;
+            // A crate its own `#![cfg]` removes is an empty one.
+            if attrs.iter().any(|a| a.effect == Effect::Cfg(false)) {
+                text.clear();
+                attrs.clear();
+                ast = parse(&text)?;
+            }
+            attrs.retain(|a| a.effect == Effect::Keep);
             if guest.stable
                 && let Some(span) = walk::named_attrs(&ast, &text, &attrs, "feature").next()
             {

@@ -1725,6 +1725,80 @@
       ]
     },
     {
+      "name": "test-harness-configured-out",
+      "files": [
+        "configured_out_harness.rs"
+      ],
+      "args": [
+        "--edition",
+        "2024",
+        "--test",
+        "configured_out_harness.rs"
+      ],
+      "status": 0,
+      "runs": [
+        {
+          "program": "configured_out_harness",
+          "args": [
+            "--test-threads=1"
+          ],
+          "status": 0,
+          "results": [
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "program": "configured_out_harness",
+          "args": [
+            "--list"
+          ],
+          "status": 0,
+          "results": []
+        }
+      ]
+    },
+    {
+      "name": "test-harness-repeated",
+      "files": [
+        "repeated_harness.rs"
+      ],
+      "args": [
+        "--edition",
+        "2024",
+        "--test",
+        "repeated_harness.rs"
+      ],
+      "status": 0,
+      "runs": [
+        {
+          "program": "repeated_harness",
+          "args": [
+            "--test-threads=1"
+          ],
+          "status": 0,
+          "results": [
+            [
+              1,
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "program": "repeated_harness",
+          "args": [
+            "--list"
+          ],
+          "status": 0,
+          "results": []
+        }
+      ]
+    },
+    {
       "name": "test-dependency-overflow",
       "files": [
         "double.rs",

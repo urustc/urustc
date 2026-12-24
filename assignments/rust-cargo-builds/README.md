@@ -245,7 +245,9 @@ because Cargo and build scripts parse them.
   its `#[ignore]` and `#[should_panic]` settings and its source span. Each
   test executable must accept libtest's options and print libtest's
   output. Even a crate with [only documentation](../../validation/suite/rust-cargo-builds/tests/direct/documented_harness.rs)
-  or no active items must run an empty test list successfully.
+  or no active items must run an empty test list successfully, and so must one
+  that its own [`#![cfg]` removes](../../validation/suite/rust-cargo-builds/tests/direct/configured_out_harness.rs).
+  If a test repeats `#[ignore]` or `#[should_panic]`, the [first one counts](../../validation/suite/rust-cargo-builds/tests/direct/repeated_harness.rs).
   `cargo test --lib --bins --tests` must report rustc's results.
   `-C panic=abort` with `--test` is an error, as on stable rustc.
 - **Build-script environment.** A unit's environment, `OUT_DIR` and its build

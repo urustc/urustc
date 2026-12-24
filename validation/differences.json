@@ -887,5 +887,19 @@
     "before": "4d4eab8e36724918cde9841af316e1570dc44662",
     "after": "3f40bab3405fba62193310c25232beba7e92de30",
     "reason": "Adds the entries `located_block` and `resolved_block`, which bind a name and read it through a span of another location. The other entries are the same."
+  },
+  {
+    "test": "rust-cargo-builds/tests/direct/configured_out_harness.rs",
+    "path": "rust-cargo-builds/tests/README.md",
+    "before": "786224a6e863e2bb3750aafb316d3ba145c22c44",
+    "after": "3473b9e35b726cf56080da45329930a8e16c8da5",
+    "reason": "Describes the added harness cases."
+  },
+  {
+    "test": "rust-cargo-builds/tests/direct/configured_out_harness.rs",
+    "path": "rust-cargo-builds/tests/outcomes.json",
+    "before": "345570bf45bf4b89558ac364be78e3ef73d707ce",
+    "after": "2dce30700a29da20249de34996578798631c9ef0",
+    "reason": "Declares the added cases `test-harness-configured-out` and `test-harness-repeated`. The other cases are the same."
   }
 ]

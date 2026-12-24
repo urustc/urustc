@@ -115,7 +115,7 @@ impl Session<'_> {
         let (forest, src) = (source.ast.attr_forest(), source.text.as_str());
         let string = |first, after| crate::lints::attrs::string_value(forest, src, first, after);
         let (mut ignore, mut reason) = (false, None);
-        let mut panics = String::from("No");
+        let mut panics = None;
         let attrs = state.effective_attrs(&source.ast, src, file, w.outer);
         for effect in attrs.iter().flat_map(|attrs| attrs.iter()) {
             let AttrKind::Normal(item) = effect.attr.kind else {
@@ -130,15 +130,17 @@ impl Session<'_> {
                 }
                 AttrInput::Word => None,
             };
-            if item.path.is_word(forest, src, "ignore") {
+            // Of two of a kind the first counts.
+            if item.path.is_word(forest, src, "ignore") && !ignore {
                 (ignore, reason) = (true, value);
-            } else if item.path.is_word(forest, src, "should_panic") {
-                panics = match value {
+            } else if item.path.is_word(forest, src, "should_panic") && panics.is_none() {
+                panics = Some(match value {
                     Some(message) => format!("YesWithMessage({message:?})"),
                     None => String::from("Yes"),
-                };
+                });
             }
         }
+        let panics = panics.unwrap_or_else(|| String::from("No"));
         let (physical, offset) = state.physical(file, lo);
         let (line, column) = state.position(k, physical, offset, &mut self.harness.lines);
         let end = column + name.chars().count() as u32;
