@@ -42,6 +42,7 @@
     "pa24/tests/hosted-closure-object-output-reject.json",
     "pa24/tests/hosted-expected-input-lifetimes.json",
     "pa24/tests/hosted-input-lifetime-bounds.json",
+    "pa24/tests/hosted-object-field-with-associated-input.json",
     "pa24/tests/hosted-parameter-object-output-reject.json",
     "pa24/tests/hosted-returned-callable-lifetimes.json",
     "pa25/tests/hosted-borrowed-table-fill.json",

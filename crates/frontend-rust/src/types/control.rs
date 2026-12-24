@@ -2576,10 +2576,21 @@ impl Body<'_, '_> {
     fn settle_callee(&mut self, node: NodeId, callee: T) -> TResult<()> {
         // A callee of a pending projection type (a field `T::Out` that is
         // a function pointer) normalizes first (`function-pointer`). So
-        // does one behind references (`let f = &t.g(); f(2)`).
-        let behind = self.behind_callee(callee).map_or(callee, |(t, _)| t);
-        if matches!(self.view(behind), View::Var(_)) && self.inf.has_projection_work() {
-            self.normalize_projections()?;
+        // does one behind references (`let f = &t.g(); f(2)`), and an
+        // object whose signature has one (a field `Box<dyn Fn(&u8,
+        // T::Out)>`).
+        if self.inf.has_projection_work() {
+            let behind = self.behind_callee(callee).map_or(callee, |(t, _)| t);
+            let open = match self.view(behind) {
+                View::Var(_) => true,
+                _ => {
+                    let behind = self.inf.shallow(behind);
+                    matches!(self.inf.local_shape(behind), Some(Shape::Dynamic { .. }))
+                }
+            };
+            if open {
+                self.normalize_projections()?;
+            }
         }
         // A callee still unknown progresses the pending goals and
         // where-clause picks, as a structural base does (rustc resolves
