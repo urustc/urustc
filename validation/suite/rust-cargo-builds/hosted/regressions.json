@@ -220,6 +220,7 @@
     "pa26/tests/hosted-chain-wrong-item.json",
     "pa26/tests/hosted-chunk-mask-noncopy.json",
     "pa26/tests/hosted-chunk-mask.json",
+    "pa26/tests/hosted-cloned-generic-objects.json",
     "pa26/tests/hosted-cloned-segments-wrong.json",
     "pa26/tests/hosted-cloned-segments.json",
     "pa26/tests/hosted-closure-calls.json",

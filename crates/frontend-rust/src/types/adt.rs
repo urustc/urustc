@@ -2426,6 +2426,42 @@ fn match_template(types: &Types, tpl: TyId, ty: TyId, binds: &mut Vec<(u32, TyId
         (TyKind::ArrayN { elem: x, len: a }, TyKind::ArrayN { elem: y, len: b }) => {
             match_template(types, a, b, binds) && match_template(types, x, y, binds)
         }
+        // An object's arguments (`impl<T> Clone for Box<dyn Tr<T>>`) and a
+        // function pointer's types, as [`super::traits::match_deferring`]
+        // pairs them.
+        (
+            TyKind::Dynamic {
+                shape: s, targs: x, ..
+            },
+            TyKind::Dynamic {
+                shape: t, targs: y, ..
+            },
+        ) if s == t && (types.keeps_binders() || types.dyn_shape(s).binders == 0) => {
+            let (x, y) = (types.list(x), types.list(y));
+            x.len() == y.len()
+                && (x.iter().zip(y)).all(|(&p, &q)| match_template(types, p, q, binds))
+        }
+        (
+            TyKind::Function {
+                binders: h,
+                is_unsafe: u,
+                c_abi: c,
+                params: x,
+                result: r,
+            },
+            TyKind::Function {
+                binders: k,
+                is_unsafe: v,
+                c_abi: d,
+                params: y,
+                result: q,
+            },
+        ) if (u, c) == (v, d) && (h == k || !types.keeps_binders()) => {
+            let (x, y) = (types.list(x), types.list(y));
+            x.len() == y.len()
+                && (x.iter().zip(y)).all(|(&p, &q)| match_template(types, p, q, binds))
+                && match_template(types, r, q, binds)
+        }
         _ => super::assoc::same_erased(types, tpl, ty),
     }
 }
