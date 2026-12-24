@@ -185,6 +185,13 @@ impl Imported {
         }
     }
 
+    /// Whether imported `def` is a `const fn`.
+    pub fn is_const_fn(&self, def: u32) -> bool {
+        let of = |(c, ordinal): (u32, u32)| self.artifact(c).function_body(ordinal);
+        let origin = self.origin(def).filter(|&(_, ordinal)| ordinal != ROOT);
+        origin.and_then(of).is_some_and(|(_, is_const)| is_const)
+    }
+
     /// Imported function or static `def`'s linker symbol's bytes, read
     /// without the rest of its payload.
     pub fn symbol(&self, def: u32) -> Option<&[u8]> {

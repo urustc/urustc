@@ -74,11 +74,7 @@ impl Eval<'_, '_> {
 
     /// Whether `def` is an imported `const fn` with a decoded template.
     pub(super) fn has_template(&self, def: u32) -> bool {
-        self.cx.out.template_of.contains_key(&def)
-            && matches!(
-                self.cx.k.imported.decl(def),
-                Some((_, crate::metadata::Decl::Function { is_const: true, .. }))
-            )
+        self.cx.out.template_of.contains_key(&def) && self.cx.k.imported.is_const_fn(def)
     }
 
     /// A call at `node` of imported `const fn` `def` with type arguments

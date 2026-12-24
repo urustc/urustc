@@ -184,7 +184,7 @@ impl Cx<'_> {
         // An imported trait a `use` binds is in scope for method calls
         // (`use dep::Score;` then `0u8.fixed()`); one its provider could
         // not transport stops the client only when named.
-        let transported = |def: u32| matches!(k.imported.decl(def), Some((_, Decl::Trait { .. })));
+        let transported = |def: u32| k.imported.kind(def) == Some(DeclKind::Trait);
         demanded.extend(
             k.import_bindings
                 .iter()

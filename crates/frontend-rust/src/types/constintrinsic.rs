@@ -139,16 +139,16 @@ impl Eval<'_, '_> {
         if !k.no_core || k.defs[def as usize].kind != crate::names::DefKind::Function {
             return false;
         }
-        // An imported core's, as its provider declared it.
-        if k.imported.contains(def) {
-            return self.imported_intrinsic(def);
-        }
         if let Some(&known) = self.machine.borrow().intrinsics.get(&def) {
             return known;
         }
-        let declared = crate::sysroot::intrinsics::is_declared(k, def, |name| {
-            self.cx.has_attr_word(def, name)
-        });
+        // An imported core's, as its provider declared it.
+        let declared = match k.imported.contains(def) {
+            true => self.imported_intrinsic(def),
+            false => crate::sysroot::intrinsics::is_declared(k, def, |name| {
+                self.cx.has_attr_word(def, name)
+            }),
+        };
         self.machine.borrow_mut().intrinsics.insert(def, declared);
         declared
     }
