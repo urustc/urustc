@@ -1,0 +1,3 @@
+# explicit-outcomes
+none(/^\s*(test|cmp)/) in @copied
+count(/^\s*(test|cmp)/) == 1 in @ordered

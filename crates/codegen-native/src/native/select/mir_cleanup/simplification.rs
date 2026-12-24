@@ -918,6 +918,15 @@ impl Drop for HomeForwarding<'_> {
     }
 }
 
+/// The register that the instruction compares with zero.
+fn tested_register(test: &Inst) -> Option<Reg> {
+    let zero = match opcode(test) {
+        Op::Test => plain_gpr(&test.ops[1]) && test.ops[1].reg == test.ops[0].reg,
+        Op::Cmp => test.ops[1].kind == OperandKind::Imm && test.ops[1].imm == 0,
+        _ => false,
+    };
+    (zero && plain_gpr(&test.ops[0])).then_some(test.ops[0].reg)
+}
 pub fn drop_redundant_tests(function: &mut Function, signed_zero: bool) -> u32 {
     let insts = &mut function.insts;
     let alu_width = |inst: &Inst| {
@@ -934,16 +943,9 @@ pub fn drop_redundant_tests(function: &mut Function, signed_zero: bool) -> u32 {
         let mut known_at = block.first;
         for i in block.first + 1..end {
             let test = insts[i as usize];
-            let self_test = opcode(&test) == Op::Test
-                && plain_gpr(&test.ops[1])
-                && test.ops[1].reg == test.ops[0].reg;
-            let zero_compare = opcode(&test) == Op::Cmp
-                && test.ops[1].kind == OperandKind::Imm
-                && test.ops[1].imm == 0;
-            if !(self_test || zero_compare) || !plain_gpr(&test.ops[0]) {
+            let Some(r) = tested_register(&test) else {
                 continue;
-            }
-            let r = test.ops[0].reg;
+            };
             let mut at = i - 1;
             while at > block.first
                 && simple_inst(&insts[at as usize])
@@ -2948,6 +2950,9 @@ pub fn hoist_zeroes(function: &mut Function) -> u32 {
     moved
 }
 
+#[path = "simplification/counting_steps.rs"]
+mod counting_steps;
+pub use counting_steps::move_steps_to_tests;
 #[path = "simplification/frame_copies.rs"]
 mod frame_copies;
 pub use frame_copies::{forward_float_homes, forward_frame_copies, forward_home_reloads};

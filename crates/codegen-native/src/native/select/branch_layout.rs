@@ -996,6 +996,9 @@ impl<'q> Selecting<'q> {
         {
             crate::compat::cpp_try!(forward_home_reloads(self.out()));
         }
+        if self.state_.level_ >= 2 {
+            move_steps_to_tests(self.out());
+        }
         drop_redundant_tests(self.out(), true);
         if !addressed {
             crate::compat::cpp_try!(drop_guarded_integer_extensions(self.out()));

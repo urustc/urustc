@@ -4,7 +4,7 @@ pub use super::mir_cleanup_cpp::{
     drop_redundant_copies, drop_redundant_tests, drop_repeated_compares, drop_unused_frame,
     duplicate_short_tails, fold_call_targets, forward_float_homes, forward_frame_copies,
     forward_home_reloads, forward_return_slots, fuse_adds_and_extensions, fuse_copies_into_lea,
-    hoist_zeroes, thread_decided_tests,
+    hoist_zeroes, move_steps_to_tests, thread_decided_tests,
 };
 
 pub use super::division_width_cpp::narrow_variable_divides;

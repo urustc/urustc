@@ -166,6 +166,13 @@ with 1 and use the overflow flag, for a jump, a kept answer and a conditional
 move, and also where the value is in memory. The constant then needs neither
 a register nor its ten bytes of code. An order still needs it (`order`).
 
+In `519-several-counters-one-test` at O3, a loop steps three values and tests
+whether one of them is zero. The step of that value sets the flags the test
+needs, but the steps behind it set them too. Put it last: then `copied` needs
+no comparison. In `shown` the new value is used in the middle, so the step
+stays where it is, and in `ordered` the flags of the step and the sign of the
+result differ when the step overflows.
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;
