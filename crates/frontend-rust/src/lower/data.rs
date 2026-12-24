@@ -1028,6 +1028,29 @@ impl Lower<'_> {
         DataItem::Addr { global, addend }
     }
 
+    /// `w`, or the number that relocation `w` to an object without bytes
+    /// comes to: over the original std nothing backs one, and its alignment
+    /// is its address, as with rustc. (A table of empty slices would have a
+    /// relocation for each.)
+    fn settled(&self, w: Write) -> Write {
+        let Some((target, addend)) = w.target().filter(|_| self.k.hosted) else {
+            return w;
+        };
+        let align = match &self.data.targets[target as usize] {
+            Target::Text(bytes) if bytes.is_empty() => 1,
+            Target::Object(_, ty) => match self.typed.layouts.get(*ty) {
+                layout if layout.is_sized() && layout.size == 0 => layout.align,
+                _ => return w,
+            },
+            _ => return w,
+        };
+        Write {
+            offset: w.offset,
+            bytes: 8,
+            bits: u128::from(u64::from(align).wrapping_add(addend)),
+        }
+    }
+
     /// A new read-only data global of `size` bytes at `align`. A scalar
     /// at an offset its width does not divide (a packed field) is written
     /// byte by byte; `words` raises the alignment to eight and writes
@@ -1046,7 +1069,7 @@ impl Lower<'_> {
         let mut at = 0u64;
         let mut next = 0;
         while next < writes.len() {
-            let w = writes[next];
+            let w = self.settled(writes[next]);
             if words && w.offset / 8 < size / 8 {
                 // The whole unit's bytes, little-endian.
                 let unit = w.offset / 8 * 8;
