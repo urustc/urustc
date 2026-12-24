@@ -2906,7 +2906,8 @@ impl<'a> Builder<'a> {
     /// whose only adjustments are region equalities (the same-shape
     /// coercion, the region check's fresh relation): a rooted pattern
     /// binds in place, a wildcard reads nothing (rustc's `PlaceMention`
-    /// of `let _ = *r` neither reads nor moves `*r`).
+    /// of `let _ = *r` neither reads nor moves `*r`). So is a static no
+    /// read may move; one of a `Copy` type is read.
     pub(super) fn equality_place(&self, init: NodeId) -> Option<bool> {
         let equality = self.facts(init).iter().all(|(_, fact)| match fact {
             Fact::Adjust { kind, .. } => *kind == AdjustKind::Equality,
@@ -2921,13 +2922,13 @@ impl<'a> Builder<'a> {
         }
         match self.ast.node(node).kind {
             Kind::Name | Kind::Path { .. } => {
-                let local = self.typed.value_ref(self.file, node).is_some_and(|def| {
-                    matches!(
-                        self.k.defs[def as usize].kind,
-                        DefKind::Local | DefKind::Parameter
-                    )
-                });
-                local.then_some(false)
+                let def = self.typed.value_ref(self.file, node)?;
+                let stored = match self.k.defs[def as usize].kind {
+                    DefKind::Local | DefKind::Parameter => true,
+                    DefKind::Static => !(self.typed.adts).is_copy(&self.typed.types, self.ty(node)),
+                    _ => false,
+                };
+                stored.then_some(false)
             }
             Kind::Field { .. }
             | Kind::Index { .. }

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-discarded-statics/main.rs",
+  "source_sha256": "1df4f11c2dba651bfe3a436c73c6b3155f7cdf079e0bd677d5fa998f18742e31",
+  "stdout": "label 7 right\n"
+}
