@@ -306,7 +306,7 @@ impl Body<'_, '_> {
                         let mut items: Vec<T> = (0..count)
                             .map(|at| self.inf.child(params, types, at))
                             .collect();
-                        if own && !self.cx.semantics {
+                        if !self.cx.semantics {
                             for item in &mut items {
                                 *item = self.unquantified(*item);
                             }
@@ -446,6 +446,10 @@ impl Body<'_, '_> {
             self.bind_pattern(pat, inputs[at], true, None)?;
             self.record(param, inputs[at]);
         }
+        let result = match self.cx.semantics {
+            true => result,
+            false => self.unquantified(result),
+        };
         self.closure_body(body, node, result)?;
         Ok(self.closure_value(id, node))
     }
@@ -993,9 +997,11 @@ impl Body<'_, '_> {
         Some(self.inf.function(count.get(), params, result, false))
     }
 
-    /// Expected input `t` of an annotated closure with the lifetimes of a
-    /// quantified bound still in its environment form (its result open)
-    /// as unrecorded regions.
+    /// Expected input or result `t` of a closure, as its body sees it, with
+    /// the lifetimes of a quantified bound still in its environment form (a
+    /// part of the signature is open) as unrecorded regions. The body gives
+    /// its types to closures of its own, whose signatures would take such a
+    /// lifetime for one of theirs.
     fn unquantified(&mut self, t: T) -> T {
         let count = self.own_lifetimes(t);
         if count == 0 {

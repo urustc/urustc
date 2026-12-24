@@ -83,6 +83,8 @@ LowIR instances.
   calls a method on the result. Preserve the borrow from the input.
   A mapper may return a field with a [shorter lifetime](../../validation/suite/rust-closures/tests/spec/callback-results/shorter.rs)
   if the original borrow outlives it. Reject an unrelated lifetime.
+  The result's type may be known only [after the closure is checked](../../validation/suite/rust-closures/tests/spec/hosted-late-decided-results/main.rs).
+  Its lifetimes are then inferred like those of a known type.
   When a callback returns [an opaque reader](../../validation/suite/rust-closures/tests/spec/callback-results/token.rs)
   or [a choice of readers](../../validation/suite/rust-closures/tests/spec/callback-results/choice.rs), use
   the caller's input type to check the reader's result. Keep the

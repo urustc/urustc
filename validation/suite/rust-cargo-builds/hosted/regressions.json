@@ -60,6 +60,7 @@
     "pa24/tests/hosted-family-callbacks.json",
     "pa24/tests/hosted-imported-callable-objects.json",
     "pa24/tests/hosted-input-lifetime-bounds.json",
+    "pa24/tests/hosted-late-decided-results.json",
     "pa24/tests/hosted-object-field-with-associated-input.json",
     "pa24/tests/hosted-opaque-callable-output-reject.json",
     "pa24/tests/hosted-parameter-object-output-reject.json",

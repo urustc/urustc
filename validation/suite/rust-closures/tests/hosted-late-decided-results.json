@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-late-decided-results/main.rs",
+  "source_sha256": "9c70776b37647922443ad58256d4f615c48fa8fc1dd1fd0cad3430dfa2414f96",
+  "opponents": [
+    {
+      "cfg": "swapped_results",
+      "oracle": "required lifetime does not outlive its target"
+    },
+    {
+      "cfg": "escaping_result",
+      "oracle": "required lifetime does not outlive its target"
+    }
+  ],
+  "stdout": "1\n2\n20\n[1, 2] [3]\n"
+}
