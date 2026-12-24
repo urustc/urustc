@@ -385,6 +385,7 @@ impl Adts {
             return;
         };
         self.assumption_nodes = self.assumption_nodes.max(nodes);
+        self.assumption_roots |= root_bit(types, assumption.subject);
         if assumption.member != NONE {
             self.scoped_members.insert(assumption.member, ());
         }
@@ -394,15 +395,37 @@ impl Adts {
     /// The assumptions whose subject could be `ty` up to regions. Every
     /// subject names a parameter and has at most
     /// [`Adts::assumption_nodes`] nodes, so a type without parameters or
-    /// a larger one is rejected without hashing it all (a type walk asks
-    /// this of every part).
+    /// a larger one is rejected without hashing it all, and one whose root
+    /// no subject has without hashing any (a type walk asks this of every
+    /// part).
     fn assumptions_of(&self, types: &Types, ty: TyId) -> Option<&Vec<Assumption>> {
-        if self.assumptions.is_empty() || !types.has_params(ty) {
+        if self.assumptions.is_empty()
+            || !types.has_params(ty)
+            || self.assumption_roots & root_bit(types, ty) == 0
+        {
             return None;
         }
         let (key, _) = erased_key(types, ty, self.assumption_nodes)?;
         self.assumptions.get(&key)
     }
+}
+
+/// The bit of `ty`'s root in [`Adts::assumption_roots`]: its declaration
+/// or its form. Types with equal [`erased_key`]s have equal roots.
+fn root_bit(types: &Types, ty: TyId) -> u64 {
+    let root = match types.kind(ty) {
+        TyKind::Tuple(_) => 0,
+        TyKind::Array { .. } => 1,
+        TyKind::ArrayN { .. } => 2,
+        TyKind::Slice(_) => 3,
+        TyKind::Pointer { .. } => 4,
+        TyKind::Reference { .. } => 5,
+        TyKind::Function { .. } => 6,
+        TyKind::FnItem { .. } => 7,
+        TyKind::Adt { def, .. } | TyKind::Projection { def, .. } => 9 + def % 55,
+        _ => 8,
+    };
+    1 << root
 }
 
 /// A structural hash of `ty` with its regions and function binders

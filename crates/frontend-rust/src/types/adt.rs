@@ -250,6 +250,10 @@ pub struct Adts {
     /// visits) of an assumption's subject: a larger type matches none,
     /// so a key walk stops there.
     pub assumption_nodes: u32,
+    /// The roots of the assumptions' subjects, a bit each
+    /// ([`super::assume::root_bit`]): a type with another root matches
+    /// none.
+    pub assumption_roots: u64,
     /// An associated type declaration's built-in result bounds
     /// ([`COPY`], [`CLONE`], `SIZED_BOUND`): what its rigid projections
     /// implement.
@@ -414,6 +418,7 @@ impl Adts {
             lane_limits: FxMap::default(),
             assumptions: FxMap::default(),
             assumption_nodes: 0,
+            assumption_roots: 0,
             assoc_bits: FxMap::default(),
             assoc_supers: FxMap::default(),
             opaque_bits: Vec::new(),
