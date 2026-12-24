@@ -827,7 +827,9 @@ impl<'q> Selecting<'q> {
                 store.flags |= MF_VOLATILE.0;
             }
         }
-        let mut mask = plan.writes;
+        // A function-wide register belongs to its values in the whole block:
+        // none is live here, and one defined below still expects it.
+        let mut mask = plan.writes & !self.state_.pinned_;
         while mask != 0 {
             self.release(mask.trailing_zeros() as Reg);
             mask &= mask - 1;
