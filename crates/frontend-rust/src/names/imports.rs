@@ -314,8 +314,8 @@ pub fn resolve_imports_in(
         }
     }
     for &(id, key) in &w.taken {
-        let at = k.binding_index.get(&key);
-        let ambiguous = at.is_some_and(|&at| k.bindings[at as usize].ambiguous);
+        let at = k.binding_index.get(&k.bindings, key);
+        let ambiguous = at.is_some_and(|at| k.bindings[at as usize].ambiguous);
         if ambiguous && w.errors[id as usize].is_none() {
             let import = k.imports[id as usize];
             w.errors[id as usize] = Some(NameError::new(import.file, import.offset, AMBIGUOUS));

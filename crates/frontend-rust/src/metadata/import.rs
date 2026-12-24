@@ -13,8 +13,9 @@
 //! prelude; a crate the graph only reaches through another provider has
 //! no name in the client.
 
-use super::{Artifact, Decl, DeclKind, Graph, Head, ROOT};
-use crate::names::{Binding, Crate, DefKind, NONE, Ns, Origin, PUBLIC, ScopeKind};
+use super::{Artifact, Decl, DeclKind, Graph, ROOT};
+use crate::names::intern::NameId;
+use crate::names::{Binding, Crate, Def, DefKind, NONE, Ns, Origin, PUBLIC, Scope, ScopeKind};
 
 /// A record naming a declaration or crate its graph lacks, met when it
 /// is decoded (admission checked the artifact's framing).
@@ -512,35 +513,315 @@ impl Imported {
     }
 }
 
-/// The namespace and definition kind of the declaration of head `head`:
-/// an opaque or hidden declaration's are its head's.
-#[inline]
-fn def_kind(head: &Head) -> (Ns, DefKind) {
-    let ns = if head.value_ns { Ns::Value } else { Ns::Type };
-    let listed = |kinds: &[DefKind]| match kinds.get(usize::from(head.sub)) {
-        Some(&kind) => kind,
-        None => super::refuse(super::wire::Malformed("invalid hidden declaration kind")),
-    };
-    match head.kind {
-        DeclKind::Module => (Ns::Type, DefKind::Module),
-        DeclKind::Foreign => (Ns::Type, DefKind::ForeignType),
-        DeclKind::Function => (Ns::Value, DefKind::Function),
-        DeclKind::Struct => (Ns::Type, DefKind::Struct),
-        DeclKind::Const => (Ns::Value, DefKind::Const),
-        DeclKind::Static => (Ns::Value, DefKind::Static),
-        DeclKind::Constructor => (Ns::Value, DefKind::Constructor),
+/// How a kind of declaration is published beside its definition.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shape {
+    Plain,
+    /// Its members have a scope.
+    Module,
+    /// So have these, whose owner it is.
+    Owner,
+    /// It is its enum's member, in both namespaces.
+    Variant,
+    /// Its head names its namespace and which of these kinds it is.
+    Listed(&'static [DefKind]),
+}
+
+/// The namespace, definition kind and shape of each kind of declaration, by
+/// its tag.
+const KINDS: [(Ns, DefKind, Shape); DeclKind::COUNT] = {
+    let mut kinds = [(Ns::Type, DefKind::Module, Shape::Module); DeclKind::COUNT];
+    let others = [
+        (DeclKind::Foreign, Ns::Type, DefKind::ForeignType),
+        (DeclKind::Function, Ns::Value, DefKind::Function),
+        (DeclKind::Struct, Ns::Type, DefKind::Struct),
+        (DeclKind::Const, Ns::Value, DefKind::Const),
+        (DeclKind::Static, Ns::Value, DefKind::Static),
+        (DeclKind::Constructor, Ns::Value, DefKind::Constructor),
         // A source core's trait, and a trait impl at its `Self`.
-        DeclKind::Trait => (Ns::Type, DefKind::Trait),
-        DeclKind::TraitAlias => (Ns::Type, DefKind::TraitAlias),
-        DeclKind::Impl | DeclKind::Inherent => (Ns::Type, DefKind::SelfType),
+        (DeclKind::Trait, Ns::Type, DefKind::Trait),
+        (DeclKind::TraitAlias, Ns::Type, DefKind::TraitAlias),
+        (DeclKind::Impl, Ns::Type, DefKind::SelfType),
+        (DeclKind::Inherent, Ns::Type, DefKind::SelfType),
         // A source core's enum and its variants (version 11).
-        DeclKind::Enum => (Ns::Type, DefKind::Enum),
-        DeclKind::Variant => (Ns::Type, DefKind::Variant),
+        (DeclKind::Enum, Ns::Type, DefKind::Enum),
+        (DeclKind::Variant, Ns::Type, DefKind::Variant),
         // A trait's associated type (version 12).
-        DeclKind::AssocType => (Ns::Type, DefKind::Alias),
-        DeclKind::Alias => (Ns::Type, DefKind::Alias),
-        DeclKind::Opaque => (ns, listed(&super::OPAQUE_KINDS)),
-        DeclKind::Hidden => (ns, listed(&super::HIDDEN_KINDS)),
+        (DeclKind::AssocType, Ns::Type, DefKind::Alias),
+        (DeclKind::Alias, Ns::Type, DefKind::Alias),
+        (DeclKind::Opaque, Ns::Type, DefKind::Module),
+        (DeclKind::Hidden, Ns::Type, DefKind::Module),
+    ];
+    let mut at = 0;
+    while at < others.len() {
+        let (tag, ns, kind) = others[at];
+        let shape = match tag {
+            DeclKind::Trait | DeclKind::Enum => Shape::Owner,
+            DeclKind::Variant => Shape::Variant,
+            DeclKind::Opaque => Shape::Listed(&super::OPAQUE_KINDS),
+            DeclKind::Hidden => Shape::Listed(&super::HIDDEN_KINDS),
+            _ => Shape::Plain,
+        };
+        kinds[tag as usize] = (ns, kind, shape);
+        at += 1;
+    }
+    kinds
+};
+
+/// A published crate's scopes: its modules', enums' and traits' by ordinal
+/// (else [`NONE`]), its root's last; and its variants' ordinals.
+struct Scopes {
+    own: Vec<u32>,
+    variants: Vec<u32>,
+}
+
+impl Scopes {
+    /// The scope of declaration `ordinal`'s members.
+    #[inline]
+    fn of(&self, ordinal: u32) -> u32 {
+        // (The root's ordinal is past every declaration's.)
+        let at = match ordinal {
+            ROOT => self.own.len() - 1,
+            o => o as usize,
+        };
+        match self.own.get(at) {
+            Some(&scope) if scope != NONE => scope,
+            _ => super::refuse(super::wire::Malformed("invalid declaration parent")),
+        }
+    }
+}
+
+/// Defines `artifact`'s declarations, whose names are `named`, below its root
+/// module's scope `root_scope`.
+fn define(k: &mut Crate, artifact: &Artifact, root_scope: u32, named: &[NameId]) -> Scopes {
+    // A source core's private inherent members are accessible from no
+    // client module.
+    let private = match artifact.source {
+        Some(_) => crate::types::library::LIBRARY_PRIVATE,
+        None => PUBLIC,
+    };
+    let decls = artifact.decl_count() as usize;
+    let mut out = Scopes {
+        own: vec![NONE; decls + 1],
+        variants: Vec::new(),
+    };
+    out.own[decls] = root_scope;
+    let Crate { defs, scopes, .. } = k;
+    let first = defs.len() as u32;
+    let heads = artifact
+        .heads_bytes()
+        .as_chunks::<{ super::HEAD_BYTES }>()
+        .0;
+    defs.extend(heads.iter().enumerate().map(|(ordinal, head)| {
+        let word =
+            |at: usize| u32::from_le_bytes([head[at], head[at + 1], head[at + 2], head[at + 3]]);
+        let flags = head[2];
+        let Some(&(mut ns, mut kind, shape)) = KINDS.get(usize::from(head[0])) else {
+            super::refuse(super::wire::Malformed("invalid declaration kind"))
+        };
+        let Some(&name) = named.get(word(4) as usize) else {
+            super::refuse(super::wire::Malformed("invalid metadata string"))
+        };
+        // A scope's declarations follow it: a later or missing one's is
+        // no scope.
+        let mut scope = match word(8) {
+            ROOT => root_scope,
+            parent => out.of(parent),
+        };
+        let mut access = match flags & super::HEAD_PRIVATE {
+            0 => PUBLIC,
+            _ => private,
+        };
+        let (mut def_flags, mut members) = (0, NONE);
+        match shape {
+            Shape::Plain => {}
+            Shape::Listed(kinds) => {
+                if flags & super::HEAD_VALUE != 0 {
+                    ns = Ns::Value;
+                }
+                kind = match kinds.get(usize::from(head[1])) {
+                    Some(&kind) => kind,
+                    None => {
+                        super::refuse(super::wire::Malformed("invalid hidden declaration kind"))
+                    }
+                };
+            }
+            // A module's, an enum's and a trait's members have a scope; a
+            // variant is its enum's member, bound by name there (version
+            // 11), a trait's member function its trait's.
+            Shape::Module | Shape::Owner => {
+                members = scopes.len() as u32;
+                out.own[ordinal] = members;
+                scopes.push(Scope {
+                    module: 0,
+                    parent: NONE,
+                    owner: match shape {
+                        Shape::Owner => first + ordinal as u32,
+                        _ => NONE,
+                    },
+                    kind: ScopeKind::Library,
+                    barrier: true,
+                    pending: false,
+                    ns_mask: 0,
+                });
+            }
+            // A variant is one definition in both namespaces (a tuple or
+            // unit variant's value is its constructor).
+            Shape::Variant => {
+                scope = out.of(word(16));
+                access = PUBLIC;
+                out.variants.push(ordinal as u32);
+                def_flags = match flags & (super::HEAD_UNIT | super::HEAD_TUPLE) {
+                    super::HEAD_UNIT => crate::names::DEF_UNIT,
+                    super::HEAD_TUPLE => crate::names::DEF_TUPLE,
+                    _ => 0,
+                };
+            }
+        }
+        let nominal = matches!(
+            DeclKind::of(head[0]),
+            Ok(DeclKind::Struct | DeclKind::Enum | DeclKind::Variant)
+        );
+        if nominal && flags & super::HEAD_OPEN != 0 {
+            def_flags |= crate::names::DEF_OPEN;
+        }
+        Def {
+            ns,
+            kind,
+            flags: def_flags,
+            name,
+            scope,
+            access,
+            file: NONE,
+            node: NONE,
+            members,
+        }
+    }));
+    out
+}
+
+/// Binds by name the members of `artifact`'s enums and traits, whose first
+/// declaration is definition `first`.
+fn bind_members(k: &mut Crate, artifact: &Artifact, first: u32, scopes: &Scopes) {
+    let member = |k: &mut Crate, scope: u32, def: u32, ns: Ns| {
+        let Def { name, access, .. } = k.defs[def as usize];
+        k.bind(Binding {
+            scope,
+            name,
+            def,
+            access,
+            import: NONE,
+            ns,
+            origin: Origin::Direct,
+            ambiguous: false,
+            member: true,
+        });
+    };
+    for &ordinal in &scopes.variants {
+        let def = first + ordinal;
+        let Def { scope, flags, .. } = k.defs[def as usize];
+        member(k, scope, def, Ns::Type);
+        // A `#[non_exhaustive]` one's constructor is its crate's.
+        if flags != 0 && flags & crate::names::DEF_OPEN == 0 {
+            member(k, scope, def, Ns::Value);
+        }
+    }
+    // A trait's functions and constants are its members by name
+    // (`Trait::f`, `Trait::C`).
+    for (owner, ordinal) in artifact.trait_members() {
+        if matches!(
+            artifact.head(ordinal).kind,
+            DeclKind::Function | DeclKind::Const | DeclKind::Opaque
+        ) {
+            let def = first + ordinal;
+            member(k, scopes.of(owner), def, k.defs[def as usize].ns);
+        }
+    }
+}
+
+/// The crates whose modules a path of the client can enter: those it may
+/// name, and those whose declarations and macros such a crate's modules
+/// bind. (libc's 7,000 names are bound in no module that std publishes.)
+fn enterable(imported: &Imported) -> Vec<bool> {
+    let mut reached = vec![false; imported.graph.crates.len()];
+    let mut queue: Vec<u32> = (imported.graph.externs.iter()).map(|e| e.1).collect();
+    while let Some(c) = queue.pop() {
+        if std::mem::replace(&mut reached[c as usize], true) {
+            continue;
+        }
+        let artifact = &imported.graph.crates[c as usize];
+        let mut bound = vec![false; artifact.deps.len() + 1];
+        let crates = (artifact.bindings().map(|b| b.krate))
+            .chain(artifact.macro_bindings.iter().map(|b| b.krate));
+        for krate in crates {
+            if let Some(bound) = bound.get_mut(krate as usize) {
+                *bound = true;
+            }
+        }
+        let deps = artifact.deps.iter().zip(&bound[1..]);
+        queue.extend(deps.filter(|(_, bound)| **bound).map(|(&dep, _)| dep));
+    }
+    reached
+}
+
+/// Binds in graph crate `c`'s modules, whose scopes are `scopes`, the names
+/// they publish; `names` are its name table's.
+fn bind_names(
+    k: &mut Crate,
+    imported: &Imported,
+    primitives: &mut Vec<(u32, NameId, bool, u32)>,
+    c: u32,
+    (scopes, names): (&Scopes, &[NameId]),
+) {
+    let artifact = imported.artifact(c);
+    for b in artifact.bindings() {
+        let scope = scopes.of(b.module);
+        if b.unnamed {
+            let def = imported.def_in(c, b.krate, b.ordinal);
+            k.underscore_imports.push((scope, def, PUBLIC));
+            continue;
+        }
+        let Some(&name) = names.get(b.name as usize) else {
+            super::refuse(super::wire::Malformed("invalid metadata binding"));
+        };
+        if b.krate == super::PRIMITIVE {
+            if b.ordinal as usize >= crate::names::PRIMITIVES.len() {
+                super::refuse(super::wire::Malformed("invalid metadata binding"));
+            }
+            primitives.push((scope, name, b.private, b.ordinal));
+            continue;
+        }
+        let def = imported.def_in(c, b.krate, b.ordinal);
+        k.bind(Binding {
+            scope,
+            name,
+            def,
+            access: if b.private {
+                crate::types::library::LIBRARY_PRIVATE
+            } else {
+                PUBLIC
+            },
+            import: NONE,
+            ns: if b.value_ns { Ns::Value } else { Ns::Type },
+            origin: Origin::Direct,
+            ambiguous: false,
+            member: false,
+        });
+    }
+    for b in &artifact.macro_bindings {
+        let scope = scopes.of(b.module);
+        let name = k.names.intern(&b.name);
+        k.bind(Binding {
+            scope,
+            name,
+            def: imported.macro_in(c, b.krate, b.index),
+            access: PUBLIC,
+            import: NONE,
+            ns: Ns::Macro,
+            origin: Origin::Direct,
+            ambiguous: false,
+            member: false,
+        });
     }
 }
 
@@ -555,22 +836,14 @@ pub fn publish(k: &mut Crate, graph: Graph) {
         ..Imported::default()
     };
     // Each table grows once.
-    let bindings = (graph.crates.iter()).map(|artifact| {
-        let variants = (artifact
-            .heads_bytes()
-            .as_chunks::<{ super::HEAD_BYTES }>()
-            .0
-            .iter())
-        .filter(|head| head[0] == DeclKind::Variant as u8);
-        artifact.binding_count()
-            + artifact.trait_member_count()
-            + artifact.macro_bindings.len()
-            + 2 * variants.count()
-    });
-    k.reserve_bindings(bindings.sum());
-    // Each crate's module scopes, by ordinal (root last), and its names.
-    let mut scopes: Vec<Vec<u32>> = Vec::with_capacity(graph.crates.len());
-    let mut names: Vec<Vec<crate::names::intern::NameId>> = Vec::with_capacity(graph.crates.len());
+    let sizes = graph.crates.iter().map(Artifact::name_sizes);
+    let (count, bytes) = sizes.fold((0, 0), |sum, size| (sum.0 + size.0, sum.1 + size.1));
+    k.names.reserve_with_bytes(count, bytes);
+    let decls = (graph.crates.iter()).map(|a| a.decl_count() as usize + 1 + a.macros.len());
+    k.defs.reserve(decls.sum());
+    // Each crate's scopes and its names.
+    let mut scopes: Vec<Scopes> = Vec::with_capacity(graph.crates.len());
+    let mut names: Vec<Vec<NameId>> = Vec::with_capacity(graph.crates.len());
     for artifact in &graph.crates {
         let root_scope = k.new_scope(0, NONE, ScopeKind::Library, true);
         let name = k.names.intern(&artifact.name);
@@ -578,211 +851,43 @@ pub fn publish(k: &mut Crate, graph: Graph) {
         imported.roots.push(root);
         // Each name is interned once, whatever declarations share it.
         let named = artifact.intern_names(&mut k.names);
-        let name_of = |id: u32| match named.get(id as usize) {
-            Some(&name) => name,
-            None => super::refuse(super::wire::Malformed("invalid metadata string")),
-        };
-        // A source core's private inherent members are accessible from no
-        // client module.
-        let private = match artifact.source {
-            Some(_) => crate::types::library::LIBRARY_PRIVATE,
-            None => PUBLIC,
-        };
-        let decls = artifact.decl_count() as usize;
-        let mut own = vec![NONE; decls + 1];
-        own[decls] = root_scope;
-        // A scope's declarations follow it: a later or missing one's is
-        // no scope.
-        let scope_of = |own: &[u32], o: u32| match own.get(o as usize) {
-            Some(&scope) if scope != NONE => scope,
-            _ => super::refuse(super::wire::Malformed("invalid declaration parent")),
-        };
-        k.defs.reserve(decls + artifact.macros.len());
-        k.scopes.reserve(decls / 16 + 16);
-        for (ordinal, b) in artifact
-            .heads_bytes()
-            .as_chunks::<{ super::HEAD_BYTES }>()
-            .0
-            .iter()
-            .enumerate()
-        {
-            let kind_tag = match DeclKind::of(b[0]) {
-                Ok(kind) => kind,
-                Err(error) => super::refuse(error),
-            };
-            let sub = b[1];
-            let flags = b[2];
-            let name_id = u32::from_le_bytes([b[4], b[5], b[6], b[7]]);
-            let parent_ord = u32::from_le_bytes([b[8], b[9], b[10], b[11]]);
-            let link = u32::from_le_bytes([b[16], b[17], b[18], b[19]]);
-            let parent = match parent_ord {
-                ROOT => root_scope,
-                p => scope_of(&own, p),
-            };
-            // A module's, an enum's and a trait's members have a scope; a
-            // variant is its enum's member, bound by name there (version
-            // 11), a trait's member function its trait's.
-            let members = match kind_tag {
-                DeclKind::Module | DeclKind::Enum | DeclKind::Trait => {
-                    k.new_scope(0, NONE, ScopeKind::Library, true)
-                }
-                _ => NONE,
-            };
-            let head = Head {
-                kind: kind_tag,
-                sub,
-                flags,
-                value_ns: flags & super::HEAD_VALUE != 0,
-                name: name_id,
-                parent: parent_ord,
-                payload: 0,
-                link,
-            };
-            let (ns, kind) = def_kind(&head);
-            let name = name_of(name_id);
-            // A variant is one definition in both namespaces (a tuple or
-            // unit variant's value is its constructor).
-            if kind_tag == DeclKind::Variant {
-                let scope = scope_of(&own, link);
-                let def = k.new_def(ns, kind, name, scope, PUBLIC, None, NONE);
-                k.bind_direct(scope, def, true);
-                let vflags = match flags & (super::HEAD_UNIT | super::HEAD_TUPLE) {
-                    super::HEAD_UNIT => crate::names::DEF_UNIT,
-                    super::HEAD_TUPLE => crate::names::DEF_TUPLE,
-                    _ => 0,
-                };
-                let open = flags & super::HEAD_OPEN != 0;
-                let marked = if open { crate::names::DEF_OPEN } else { 0 };
-                k.defs[def as usize].flags = vflags | marked;
-                // A `#[non_exhaustive]` one's constructor is its crate's.
-                if vflags != 0 && !open {
-                    k.bind(Binding {
-                        scope,
-                        name,
-                        def,
-                        access: PUBLIC,
-                        import: NONE,
-                        ns: Ns::Value,
-                        origin: Origin::Direct,
-                        ambiguous: false,
-                        member: true,
-                    });
-                }
-                continue;
-            }
-            own[ordinal] = members;
-            let access = match flags & super::HEAD_PRIVATE {
-                0 => PUBLIC,
-                _ => private,
-            };
-            let def = k.new_def(ns, kind, name, parent, access, None, members);
-            if matches!(kind_tag, DeclKind::Enum | DeclKind::Trait) {
-                k.scopes[members as usize].owner = def;
-            }
-            if matches!(kind_tag, DeclKind::Struct | DeclKind::Enum)
-                && flags & super::HEAD_OPEN != 0
-            {
-                k.defs[def as usize].flags |= crate::names::DEF_OPEN;
-            }
-        }
-        // Pre-size `scope_bindings` for the scopes created above so `k.bind`
-        // does not repeatedly resize per scope.
-        if k.scope_bindings.len() < k.scopes.len() {
-            k.scope_bindings.resize(k.scopes.len(), (NONE, NONE));
-        }
-        // A trait's functions and constants are its members by name
-        // (`Trait::f`, `Trait::C`).
-        for (t, m) in artifact.trait_members() {
-            if matches!(
-                artifact.head(m).kind,
-                DeclKind::Function | DeclKind::Const | DeclKind::Opaque
-            ) {
-                k.bind_direct(scope_of(&own, t), root + 1 + m, true);
-            }
-        }
+        scopes.push(define(k, artifact, root_scope, &named));
+        names.push(named);
         // Its exported macros follow its declarations (version 17).
         imported.macro_starts.push(k.defs.len() as u32);
         for m in &artifact.macros {
             let name = k.names.intern(&m.name);
-            k.new_def(
-                Ns::Macro,
-                DefKind::Macro,
-                name,
-                own[decls],
-                PUBLIC,
-                None,
-                NONE,
-            );
+            let kind = DefKind::Macro;
+            k.new_def(Ns::Macro, kind, name, root_scope, PUBLIC, None, NONE);
         }
-        scopes.push(own);
-        names.push(named);
     }
     imported.end = k.defs.len() as u32;
     imported.graph = graph;
     imported.index_roles();
     imported.index_extensions();
-    for (c, artifact) in imported.graph.crates.iter().enumerate() {
-        let own = &scopes[c];
-        let decls = artifact.decl_count() as usize;
-        let scope_of = |o: u32| match o {
-            ROOT => own[decls],
-            m => match own.get(m as usize) {
-                Some(&scope) if scope != NONE => scope,
-                _ => super::refuse(super::wire::Malformed("invalid published module")),
-            },
-        };
-        for b in artifact.bindings() {
-            let scope = scope_of(b.module);
-            if b.unnamed {
-                let def = imported.def_in(c as u32, b.krate, b.ordinal);
-                k.underscore_imports.push((scope, def, PUBLIC));
-                continue;
-            }
-            let Some(&name) = names[c].get(b.name as usize) else {
-                super::refuse(super::wire::Malformed("invalid metadata binding"));
+    let entered = enterable(&imported);
+    let bindings = (imported.graph.crates.iter().zip(&entered).zip(&scopes)).map(
+        |((artifact, &entered), scopes)| {
+            let named = match entered {
+                true => artifact.binding_count() + artifact.macro_bindings.len(),
+                false => 0,
             };
-            if b.krate == super::PRIMITIVE {
-                if b.ordinal as usize >= crate::names::PRIMITIVES.len() {
-                    super::refuse(super::wire::Malformed("invalid metadata binding"));
-                }
-                imported
-                    .primitive_bindings
-                    .push((scope, name, b.private, b.ordinal));
-                continue;
-            }
-            let def = imported.def_in(c as u32, b.krate, b.ordinal);
-            k.bind_imported(Binding {
-                scope,
-                name,
-                def,
-                access: if b.private {
-                    crate::types::library::LIBRARY_PRIVATE
-                } else {
-                    PUBLIC
-                },
-                import: NONE,
-                ns: if b.value_ns { Ns::Value } else { Ns::Type },
-                origin: Origin::Direct,
-                ambiguous: false,
-                member: false,
-            });
-        }
-        for b in &artifact.macro_bindings {
-            let scope = scope_of(b.module);
-            let name = k.names.intern(&b.name);
-            k.bind_imported(Binding {
-                scope,
-                name,
-                def: imported.macro_in(c as u32, b.krate, b.index),
-                access: PUBLIC,
-                import: NONE,
-                ns: Ns::Macro,
-                origin: Origin::Direct,
-                ambiguous: false,
-                member: false,
-            });
+            named + artifact.trait_member_count() + 2 * scopes.variants.len()
+        },
+    );
+    k.reserve_bindings(bindings.sum());
+    if k.scope_bindings.len() < k.scopes.len() {
+        k.scope_bindings.resize(k.scopes.len(), (NONE, NONE));
+    }
+    let mut primitives = Vec::new();
+    for (c, artifact) in imported.graph.crates.iter().enumerate() {
+        bind_members(k, artifact, imported.roots[c] + 1, &scopes[c]);
+        if entered[c] {
+            let tables = (&scopes[c], &*names[c]);
+            bind_names(k, &imported, &mut primitives, c as u32, tables);
         }
     }
+    imported.primitive_bindings = primitives;
     imported.unnamed = k.underscore_imports.len();
     imported.named = vec![false; imported.roots.len()];
     for (alias, c, _) in imported.graph.externs.iter().filter(|e| e.2) {

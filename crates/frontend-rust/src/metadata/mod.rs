@@ -401,6 +401,9 @@ pub enum DeclKind {
 }
 
 impl DeclKind {
+    /// How many there are.
+    const COUNT: usize = 17;
+
     fn of(tag: u8) -> WResult<DeclKind> {
         Ok(match tag {
             0 => DeclKind::Module,
@@ -1730,6 +1733,11 @@ impl Artifact {
         self.section(section::TRAIT_MEMBERS).len() / 8
     }
 
+    /// How many names it has, and the bytes of their text at most.
+    pub fn name_sizes(&self) -> (usize, usize) {
+        (self.names as usize, self.section(section::NAMES).len())
+    }
+
     /// The namespace's bindings, each module's together.
     #[inline]
     pub fn bindings(&self) -> impl Iterator<Item = Binding> + '_ {
@@ -2400,19 +2408,11 @@ impl Artifact {
         let Ok(text) = std::str::from_utf8(text_bytes) else {
             refuse(BAD_NAME);
         };
-        interner.reserve_with_bytes(n, text.len());
-        let mut out = Vec::with_capacity(n);
-        let offsets = &s[4..text_at];
-        let mut at = u32::from_le_bytes([offsets[0], offsets[1], offsets[2], offsets[3]]) as usize;
-        for &end in offsets[4..].as_chunks::<4>().0 {
-            let end = u32::from_le_bytes(end) as usize;
-            let Some(name) = text.get(at..end) else {
-                refuse(BAD_NAME);
-            };
-            out.push(interner.intern(name));
-            at = end;
+        let (first, ends) = s[4..text_at].as_chunks::<4>().0.split_at(1);
+        match interner.intern_table(text, u32::from_le_bytes(first[0]), ends) {
+            Some(names) => names,
+            None => refuse(BAD_NAME),
         }
-        out
     }
 
     /// Name `id`: a head's or a binding's.

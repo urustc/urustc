@@ -193,9 +193,8 @@ impl Interner {
         NameId(id)
     }
 
-    /// Makes room for `names` more names (and optionally `bytes` of text) in
-    /// one allocation (a provider's name table arrives at once:
-    /// [`crate::metadata::import::publish`]).
+    /// Makes room for `names` more names of `bytes` bytes in all, in one
+    /// allocation.
     pub fn reserve_with_bytes(&mut self, names: usize, bytes: usize) {
         self.offsets.reserve(names);
         self.text.reserve(bytes);
@@ -203,6 +202,73 @@ impl Interner {
         if size > self.table.len() {
             self.rehash(size);
         }
+    }
+
+    /// Interns the names a provider's table holds end to end in `text`,
+    /// each up to its end in `ends`: `None` if an end is none. New names
+    /// that follow each other are copied together.
+    pub fn intern_table(
+        &mut self,
+        text: &str,
+        first: u32,
+        ends: &[[u8; 4]],
+    ) -> Option<Vec<NameId>> {
+        let mut out = Vec::with_capacity(ends.len());
+        let mut at = first as usize;
+        if !text.is_ascii() {
+            for &end in ends {
+                let end = u32::from_le_bytes(end) as usize;
+                out.push(self.intern(text.get(at..end)?));
+                at = end;
+            }
+            return Some(out);
+        }
+        self.reserve_with_bytes(ends.len(), text.len());
+        let bytes = text.as_bytes();
+        let mask = self.table.len() - 1;
+        // The new names' text from here on is not in the arena yet.
+        let mut copied = at;
+        for &end in ends {
+            let end = u32::from_le_bytes(end) as usize;
+            let name = bytes.get(at..end)?;
+            let h = hash(name);
+            let tag = h << 32;
+            let mut slot = h as usize & mask;
+            let known = loop {
+                let entry = self.table[slot];
+                if entry == 0 {
+                    break None;
+                }
+                if (entry & 0xffff_ffff_0000_0000) == tag {
+                    self.text.push_str(&text[copied..at]);
+                    copied = at;
+                    let id = NameId((entry as u32) - 1);
+                    if self.is(id, name) {
+                        break Some(id);
+                    }
+                }
+                slot = (slot + 1) & mask;
+            };
+            out.push(known.unwrap_or_else(|| {
+                let id = self.count() as u32;
+                (self.offsets).push((self.text.len() + end - copied) as u32);
+                self.table[slot] = tag | u64::from(id + 1);
+                NameId(id)
+            }));
+            if known.is_some() {
+                copied = end;
+            }
+            at = end;
+        }
+        self.text.push_str(&text[copied..at]);
+        Some(out)
+    }
+
+    /// Whether `id`'s text is `name` (out of line for the loop that rarely
+    /// asks).
+    #[inline(never)]
+    fn is(&self, id: NameId, name: &[u8]) -> bool {
+        eq_bytes(self.bytes(id), name)
     }
 
     #[cold]

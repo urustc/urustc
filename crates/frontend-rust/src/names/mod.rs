@@ -19,6 +19,7 @@ pub(crate) mod apit;
 pub(crate) mod collect;
 mod hygiene;
 pub(crate) mod imports;
+pub mod index;
 pub mod intern;
 pub(crate) mod legacy;
 pub(crate) mod library;
@@ -463,7 +464,7 @@ pub struct Crate {
     pub defs: Vec<Def>,
     pub bindings: Vec<Binding>,
     /// `(scope, namespace, name)` to the binding's index.
-    pub binding_index: FxMap<u64, u32>,
+    pub binding_index: index::BindingIndex,
     /// Indices into [`Crate::bindings`] of bindings created by `use` imports
     /// (`binding.import != NONE`), so passes checking imports skip thousands
     /// of imported library bindings.
@@ -666,7 +667,7 @@ impl Crate {
             scopes: Vec::new(),
             defs: Vec::new(),
             bindings: Vec::new(),
-            binding_index: FxMap::default(),
+            binding_index: index::BindingIndex::default(),
             import_bindings: Vec::new(),
             rebound: 0,
             binding_next: Vec::new(),
@@ -809,85 +810,41 @@ impl Crate {
             return None;
         }
         self.binding_index
-            .get(&binding_key(scope, ns, name))
-            .map(|&at| &self.bindings[at as usize])
+            .get(&self.bindings, binding_key(scope, ns, name))
+            .map(|at| &self.bindings[at as usize])
     }
 
     /// Adds or replaces a binding, keeping its first insertion position.
     pub fn bind(&mut self, binding: Binding) -> u32 {
-        use std::collections::hash_map::Entry;
         let key = binding_key(binding.scope, binding.ns, binding.name);
-        match self.binding_index.entry(key) {
-            Entry::Occupied(occ) => {
-                let at = *occ.get();
-                let had_import = self.bindings[at as usize].import != NONE;
-                let has_import = binding.import != NONE;
-                self.bindings[at as usize] = binding;
-                self.rebound += 1;
-                if !had_import && has_import {
-                    self.import_bindings.push(at);
-                }
-                at
+        let imports = binding.import != NONE;
+        if let Some(at) = self.binding_index.get_or_next(&self.bindings, key) {
+            let old = std::mem::replace(&mut self.bindings[at as usize], binding);
+            self.rebound += 1;
+            if old.import == NONE && imports {
+                self.import_bindings.push(at);
             }
-            Entry::Vacant(vac) => {
-                let at = self.bindings.len() as u32;
-                let has_import = binding.import != NONE;
-                let s = binding.scope as usize;
-                let ns_bit = 1u8 << (binding.ns as u8);
-                self.bindings.push(binding);
-                self.binding_next.push(NONE);
-                vac.insert(at);
-                if has_import {
-                    self.import_bindings.push(at);
-                }
-                self.scopes[s].ns_mask |= ns_bit;
-                if s >= self.scope_bindings.len() {
-                    self.scope_bindings.resize(s + 1, (NONE, NONE));
-                }
-                let entry = &mut self.scope_bindings[s];
-                if entry.0 != NONE {
-                    self.binding_next[entry.1 as usize] = at;
-                    entry.1 = at;
-                } else {
-                    *entry = (at, at);
-                }
-                at
-            }
+            return at;
         }
-    }
-
-    /// Fast path for [`Crate::bind`] used by metadata import when
-    /// `scope_bindings` is already pre-sized and `binding.import == NONE`.
-    #[inline]
-    pub fn bind_imported(&mut self, binding: Binding) -> u32 {
-        use std::collections::hash_map::Entry;
-        debug_assert!(binding.import == NONE);
-        let key = binding_key(binding.scope, binding.ns, binding.name);
-        match self.binding_index.entry(key) {
-            Entry::Occupied(occ) => {
-                let at = *occ.get();
-                self.bindings[at as usize] = binding;
-                self.rebound += 1;
-                at
-            }
-            Entry::Vacant(vac) => {
-                let at = self.bindings.len() as u32;
-                let s = binding.scope as usize;
-                let ns_bit = 1u8 << (binding.ns as u8);
-                self.bindings.push(binding);
-                self.binding_next.push(NONE);
-                vac.insert(at);
-                self.scopes[s].ns_mask |= ns_bit;
-                let entry = &mut self.scope_bindings[s];
-                if entry.0 != NONE {
-                    self.binding_next[entry.1 as usize] = at;
-                    entry.1 = at;
-                } else {
-                    *entry = (at, at);
-                }
-                at
-            }
+        let at = self.bindings.len() as u32;
+        let s = binding.scope as usize;
+        self.scopes[s].ns_mask |= 1u8 << (binding.ns as u8);
+        self.bindings.push(binding);
+        self.binding_next.push(NONE);
+        if imports {
+            self.import_bindings.push(at);
         }
+        if s >= self.scope_bindings.len() {
+            self.scope_bindings.resize(s + 1, (NONE, NONE));
+        }
+        let entry = &mut self.scope_bindings[s];
+        if entry.0 != NONE {
+            self.binding_next[entry.1 as usize] = at;
+            entry.1 = at;
+        } else {
+            *entry = (at, at);
+        }
+        at
     }
 
     /// Makes room for `more` bindings.
