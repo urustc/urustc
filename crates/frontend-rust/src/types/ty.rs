@@ -2564,6 +2564,10 @@ impl Types {
     }
 
     fn shift_at(&mut self, ty: TyId, amount: i64, cutoff: u32) -> TyId {
+        // A walk that changes nothing still lists the hidden types it meets.
+        if !self.has_regions(ty) && self.hidden.is_empty() {
+            return ty;
+        }
         let region = |r: Region| match r.as_bound() {
             Some((d, index)) if d >= cutoff => Region::bound((d as i64 + amount) as u32, index),
             _ => r,
