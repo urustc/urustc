@@ -64,6 +64,9 @@ pub struct Parser<'src> {
     /// Whether `src` may contain a bare `\r` byte (when `false`, skipped doc
     /// comments need no per-comment CR scan).
     pub(super) has_cr: bool,
+    /// The whole text `src` is the start of, with its edition, when a
+    /// crate's root goes on in it ([`super::parse_crate_appended`]).
+    pub(super) appended: Option<(&'src str, crate::edition::Edition)>,
 }
 
 impl<'src> Parser<'src> {
@@ -86,6 +89,7 @@ impl<'src> Parser<'src> {
             foreign_type: None,
             skip_docs: false,
             has_cr: true,
+            appended: None,
         }
     }
 
@@ -131,6 +135,7 @@ impl<'src> Parser<'src> {
             foreign_type: None,
             skip_docs: false,
             has_cr: true,
+            appended: None,
         }
     }
 
@@ -161,6 +166,7 @@ impl<'src> Parser<'src> {
             foreign_type: None,
             skip_docs: false,
             has_cr: true,
+            appended: None,
         }
     }
 

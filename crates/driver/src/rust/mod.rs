@@ -125,12 +125,19 @@ fn run(options: &Options, empty: bool) -> Result<bool, String> {
         Ok(text) => text,
         Err(message) => return fail(message),
     };
-    let attributes = Attributes::read(&text, &config);
-    let name = match root::crate_name(options, &attributes, &root) {
+    let mut attributes = Attributes::read(&text, &config);
+    let mut name = root::crate_name(options, &attributes, &root);
+    let mut types = root::crate_types(options, &attributes);
+    // An error in the root's syntax comes before what its head is refused for.
+    if name.is_err() || types.iter().any(CrateType::is_refused) {
+        attributes = attributes.of_whole(&text, &config);
+        name = root::crate_name(options, &attributes, &root);
+        types = root::crate_types(options, &attributes);
+    }
+    let name = match name {
         Ok(name) => name,
         Err(message) => return fail(message),
     };
-    let types = root::crate_types(options, &attributes);
     let outputs = Outputs::new(options, &name, &types);
     let bootstrap = unstable(Some(&name));
     if !options.print.is_empty() {
@@ -140,11 +147,13 @@ fn run(options: &Options, empty: bool) -> Result<bool, String> {
         return say(&answers);
     }
     build(options, &sysroot, (root, &name, &types), &outputs, |root| {
-        if !bootstrap {
-            stable(root, &attributes)
-        } else {
-            true
+        if bootstrap {
+            return true;
         }
+        if !attributes.features.is_empty() {
+            attributes = attributes.of_whole(&text, &config);
+        }
+        stable(root, &attributes)
     })
 }
 
@@ -158,7 +167,7 @@ fn build(
     gates: impl FnOnce(&Root) -> bool,
 ) -> Result<bool, String> {
     for kind in types {
-        if matches!(kind, CrateType::Dylib | CrateType::Staticlib) {
+        if kind.is_refused() {
             return Err(format!(
                 "`--crate-type {}` is not supported by urustc",
                 kind.name()

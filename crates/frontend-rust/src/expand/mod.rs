@@ -72,7 +72,9 @@ pub use builtins::Builtin;
 use attrs::AttrWork;
 use crateroot::{file_name_stem, resolve_crate_name, root_attributes};
 pub use inject::injected_prelude;
-use inject::{NO_STD_BUILTINS, declares_prelude_import, no_std_injection, std_injection};
+use inject::{
+    NO_STD_BUILTINS, declares_prelude_import, imports_prelude, no_std_injection, std_injection,
+};
 use search::Asked;
 
 /// `OriginRec::context` of syntax that keeps its parent's context.
@@ -1674,7 +1676,7 @@ pub struct Guest {
 
 /// Expands and resolves the crate rooted at `root`.
 pub fn expand_crate(
-    root: names::RootSource,
+    mut root: names::RootSource,
     file_name: String,
     provider: &mut dyn ExpandProvider,
     config: &Config,
@@ -1687,21 +1689,21 @@ pub fn expand_crate(
     config.gate_cfgs = true;
     let source_core = graph.crates.iter().any(|a| a.is_source_core());
     let links_std = source_core && graph.crates.iter().any(|a| a.name == "std");
-    let mut again =
-        source_core.then(|| (root.text.clone(), root.path.clone(), root.identity.clone()));
-    let mut loaded = names::load::load(root, provider, &config, true).map_err(plain)?;
+    let mut head = match source_core {
+        true => names::load::RootHead::read(&root.text, &config),
+        false => None,
+    };
     // A crate its own `#![cfg]` removes is an empty one: neither its items
-    // nor its attributes count, and the injection is any crate's.
-    if let Some((text, path, identity)) = &mut again
-        && names::load::root_items(&loaded.files[0]).is_none()
-    {
-        text.clear();
-        let root = names::RootSource {
-            text: String::new(),
-            path: path.clone(),
-            identity: identity.clone(),
+    // nor its attributes count, and the injection is any crate's. Its
+    // syntax is checked all the same.
+    if head.as_ref().is_some_and(|head| head.removed) {
+        let removed = names::RootSource {
+            text: std::mem::take(&mut root.text),
+            path: root.path.clone(),
+            identity: root.identity.clone(),
         };
-        loaded = names::load::load(root, provider, &config, true).map_err(plain)?;
+        names::load::load(removed, None, provider, &config, true).map_err(plain)?;
+        head = Some(names::load::RootHead::default());
     }
     // A `no_std` client of a source core (the consumers) gets rustc's
     // injection (`rustc_builtin_macros::standard_library_imports`): the
@@ -1710,29 +1712,27 @@ pub fn expand_crate(
     // a `no_core` source client with that source prelude. A root that
     // links std gets its prelude and `macro_use`; one that declares its
     // own `#[prelude_import]`, std, keeps it.
-    if let Some((text, path, identity)) = again
-        && (loaded.no_std || links_std)
-        && !loaded.no_core
+    let mut own = None;
+    if let Some(head) = head
+        && (head.no_std || links_std)
+        && !head.no_core
     {
-        let inject = !declares_prelude_import(&loaded.files[0].ast, &text, &config);
-        let mut injection = match loaded.no_std {
-            true if loaded.compiler_builtins => no_std_injection(config.edition, inject),
+        let inject = !imports_prelude(&root.text, &config);
+        let mut injection = match head.no_std {
+            true if head.compiler_builtins => no_std_injection(config.edition, inject),
             true => no_std_injection(config.edition, inject) + NO_STD_BUILTINS,
             false => std_injection(config.edition, inject),
         };
         if harness::entrance(&config, 0) != Entrance::Main {
-            let library = if loaded.no_std { "core" } else { "std" };
+            let library = if head.no_std { "core" } else { "std" };
             injection.push_str(&harness::injection(library));
         }
-        let root = names::RootSource {
-            text: text + &injection,
-            path,
-            identity,
-        };
+        own = Some(root.text.len());
+        root.text.push_str(&injection);
         config.no_prelude = true;
-        loaded = names::load::load(root, provider, &config, true).map_err(plain)?;
-        loaded.no_core = true;
     }
+    let mut loaded = names::load::load(root, own, provider, &config, true).map_err(plain)?;
+    loaded.no_core |= own.is_some();
     config.atomic_feature = loaded.atomic_feature;
     config.reliable_floats_feature = loaded.reliable_floats_feature;
     config.no_prelude = loaded.no_core;

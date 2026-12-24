@@ -413,3 +413,25 @@ fn removed_subtrees_merge_the_ranges_they_contain() {
         vec![0..2, 2..3, 4..10, 10..11, 12..14, 15..16]
     );
 }
+
+#[test]
+fn appended_items_complete_nothing() {
+    let edition = crate::edition::Edition::default();
+    let appended = |own: &str| {
+        let text = format!("{own}\n#[macro_use]\nextern crate std;\n");
+        let ast = parse_crate_appended(&text, own.len(), edition, false);
+        (text, ast)
+    };
+    // After a whole crate they are items as any others.
+    for own in ["", "#![no_std] struct S;", "mod a; // end", "/* a */"] {
+        let (text, ast) = appended(own);
+        let whole = parse_crate(&text).expect("a crate");
+        assert_eq!(format!("{:?}", ast.expect(own)), format!("{whole:?}"));
+    }
+    // What the source leaves open is its own error, though the text as a
+    // whole is a crate for some.
+    for own in ["pub", "#[inline]", "/// doc", "mod", "fn f() {", "/* a"] {
+        let error = appended(own).1.expect_err(own);
+        assert_eq!((error.offset, error.kind), reject(own), "{own:?}");
+    }
+}

@@ -47,9 +47,6 @@ pub struct Loaded {
     /// `(parent module, name)` to child modules, for visibility paths.
     pub children: FxMap<(u32, NameId), u32>,
     pub no_std: bool,
-    /// `#![compiler_builtins]`: rustc's `no_std` injection then names no
-    /// `compiler_builtins` crate.
-    pub compiler_builtins: bool,
     /// `#![no_core]`: the crate has no library, preludes or builtin
     /// macros (source cores).
     pub no_core: bool,
@@ -252,9 +249,71 @@ struct Loader<'p> {
     owners: Vec<(NodeId, Option<bool>)>,
 }
 
-/// `expanding`: loading for expansion.
+/// What the inner attributes of a crate's root say of the crate.
+#[derive(Default)]
+pub struct RootHead {
+    /// Its own `#![cfg]` removes it.
+    pub removed: bool,
+    pub no_std: bool,
+    pub no_core: bool,
+    /// rustc's `no_std` injection then names no `compiler_builtins` crate.
+    pub compiler_builtins: bool,
+}
+
+impl RootHead {
+    /// Reads the head of root `text`, not its items; `None` for one with an
+    /// error, which loading the root reports.
+    pub fn read(text: &str, config: &Config) -> Option<RootHead> {
+        let mut ast = syntax::parse_crate_head(text, config.edition).ok()?;
+        let mut config = std::borrow::Cow::Borrowed(config);
+        authorize_predicates(&mut config, &ast, text).ok()?;
+        let configured = syntax::config::configure(&mut ast, text, &config).ok()?;
+        if walk::active(&ast, &configured, ast.root()).is_none() {
+            return Some(RootHead {
+                removed: true,
+                ..RootHead::default()
+            });
+        }
+        let attrs = walk::effective_attrs(&ast, text, &config, ast.root()).ok()?;
+        let has = |word| walk::has_word_attr(&ast, text, &attrs, word);
+        Some(RootHead {
+            removed: false,
+            no_std: has("no_std"),
+            no_core: has("no_core"),
+            compiler_builtins: has("compiler_builtins"),
+        })
+    }
+}
+
+/// Lets `config` answer the predicates that the features of crate root `ast`
+/// authorize, everywhere in the crate.
+fn authorize_predicates(
+    config: &mut std::borrow::Cow<'_, Config>,
+    ast: &syntax::Ast,
+    text: &str,
+) -> Result<(), crate::diagnostics::SourceError> {
+    if !config.gate_cfgs {
+        return Ok(());
+    }
+    let attrs = walk::effective_attrs(ast, text, config, ast.root())?;
+    let enables = |feature| walk::lists_word(ast, text, &attrs, "feature", feature);
+    let (atomic, floats) = (
+        enables("cfg_target_has_atomic"),
+        enables("cfg_target_has_reliable_f16_f128"),
+    );
+    if (atomic, floats) != (config.atomic_feature, config.reliable_floats_feature) {
+        let config = config.to_mut();
+        config.atomic_feature = atomic;
+        config.reliable_floats_feature = floats;
+    }
+    Ok(())
+}
+
+/// Loads the crate of `root`, whose text is its own up to byte `own` and
+/// has appended items after it. `expanding`: loading for expansion.
 pub fn load(
     root: RootSource,
+    own: Option<usize>,
     provider: &mut dyn SourceProvider,
     config: &Config,
     expanding: bool,
@@ -278,7 +337,7 @@ pub fn load(
         owners: Vec::new(),
     };
     let krate = loader.names.intern("crate");
-    loader.parse_file(root.text)?;
+    loader.parse_file(root.text, own)?;
     if let Some(identity) = &root.identity {
         loader.identities.insert(identity.clone(), 0);
     }
@@ -300,12 +359,6 @@ pub fn load(
         &loader.files[0].text,
         &root_attrs,
         "no_core",
-    );
-    let compiler_builtins = walk::has_word_attr(
-        &loader.files[0].ast,
-        &loader.files[0].text,
-        &root_attrs,
-        "compiler_builtins",
     );
     let feature = walk::lists_word(
         &loader.files[0].ast,
@@ -360,7 +413,6 @@ pub fn load(
         children: loader.children,
         no_std,
         no_core,
-        compiler_builtins,
         atomic_feature: loader.config.atomic_feature,
         reliable_floats_feature: loader.config.reliable_floats_feature,
         edition: config.edition,
@@ -378,7 +430,7 @@ pub fn root_items(file: &SourceFile) -> Option<NodeId> {
 impl Loader<'_> {
     /// Plans a guest root module for `root` and walks its module tree.
     fn guest_root(&mut self, root: RootSource) -> Result<u32, NameError> {
-        let file = self.parse_file(root.text)?;
+        let file = self.parse_file(root.text, None)?;
         if let Some(identity) = &root.identity {
             self.identities.insert(identity.clone(), file);
         }
@@ -421,30 +473,23 @@ impl Loader<'_> {
         Ok(plan)
     }
 
-    /// Parses and configures a new file and interns its parse names.
-    fn parse_file(&mut self, text: String) -> Result<u32, NameError> {
+    /// Parses and configures a new file, with items appended to it at byte
+    /// `own`, and interns its parse names.
+    fn parse_file(&mut self, text: String, own: Option<usize>) -> Result<u32, NameError> {
         let id = self.files.len() as u32;
+        let own = own.unwrap_or(text.len());
+        let (edition, skip_docs) = (self.config.edition, self.config.skip_docs);
         let mut ast =
-            syntax::parse_crate_with_docs(&text, self.config.edition, self.config.skip_docs)
-                .map_err(|error| {
-                    let error: crate::diagnostics::SourceError = error.into();
-                    NameError::new(id, error.offset, error.message)
-                })?;
+            syntax::parse_crate_appended(&text, own, edition, skip_docs).map_err(|error| {
+                let error: crate::diagnostics::SourceError = error.into();
+                NameError::new(id, error.offset, error.message)
+            })?;
         if !self.defer_names {
             intern_parse_names(&mut self.names, &ast, &text);
         }
-        if id == 0 && self.config.gate_cfgs {
-            // The crate's features authorize gated predicates everywhere.
-            let attrs = walk::effective_attrs(&ast, &text, &self.config, ast.root())
+        if id == 0 {
+            authorize_predicates(&mut self.config, &ast, &text)
                 .map_err(|error| NameError::new(id, error.offset, error.message))?;
-            let enables = |feature| walk::lists_word(&ast, &text, &attrs, "feature", feature);
-            let (atomic, floats) = (
-                enables("cfg_target_has_atomic"),
-                enables("cfg_target_has_reliable_f16_f128"),
-            );
-            let config = self.config.to_mut();
-            config.atomic_feature = atomic;
-            config.reliable_floats_feature = floats;
         }
         let configured = syntax::config::configure(&mut ast, &text, &self.config)
             .map_err(|error| NameError::new(id, error.offset, error.message))?;
@@ -741,7 +786,7 @@ impl Loader<'_> {
             None => {
                 let text = crate::source::normalize(provided.bytes)
                     .map_err(|_| error("module source file is not UTF-8"))?;
-                let file = self.parse_file(text)?;
+                let file = self.parse_file(text, None)?;
                 self.identities.insert(provided.identity.clone(), file);
                 self.paths.resize(self.files.len() - 1, PathBuf::new());
                 self.paths.push(file_path.clone());

@@ -90,5 +90,13 @@ pub(super) fn declares_prelude_import(
     })
 }
 
+/// [`declares_prelude_import`] of a root that is not parsed yet: only one
+/// that has the word is parsed for it.
+pub(super) fn imports_prelude(text: &str, config: &Config) -> bool {
+    text.contains("prelude_import")
+        && crate::syntax::parse_crate_in(text, config.edition)
+            .is_ok_and(|ast| declares_prelude_import(&ast, text, config))
+}
+
 /// And its `compiler_builtins`, unless the crate is that crate.
 pub(super) const NO_STD_BUILTINS: &str = "extern crate compiler_builtins as _;\n";

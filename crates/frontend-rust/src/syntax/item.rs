@@ -12,7 +12,7 @@
 //! only where configuration keeps the item ([`Unfit`]).
 
 use super::attrs::Attrs;
-use super::cursor::Tok;
+use super::cursor::{Cursor, Tok};
 use super::error::{ErrorKind, ParseError};
 use super::expr::Outer;
 use super::parser::{PResult, Parser};
@@ -60,6 +60,25 @@ struct FnFront {
 }
 
 impl<'src> Parser<'src> {
+    /// The crate of the input's inner attributes alone, without an item.
+    pub(super) fn crate_head(mut self) -> PResult<Ast> {
+        let inner = self.inner_attributes()?;
+        let mark = self.mark();
+        Ok(self.finish_crate(inner, mark))
+    }
+
+    /// Goes on in the text that was appended to the input, if any: whether
+    /// there is some.
+    fn next_part(&mut self) -> bool {
+        let Some((whole, edition)) = self.appended.take() else {
+            return false;
+        };
+        self.cursor = Cursor::at(whole, self.src.len());
+        self.cursor.set_edition(edition);
+        self.src = whole;
+        true
+    }
+
     /// Parses the whole input as a crate: inner attributes, then items.
     pub fn crate_root(mut self) -> PResult<Ast> {
         let inner = self.inner_attributes()?;
@@ -71,18 +90,26 @@ impl<'src> Parser<'src> {
                 if !attrs.is_empty() {
                     return Err(self.error_at(tok, ErrorKind::ExpectedItem));
                 }
+                if self.next_part() {
+                    continue;
+                }
                 break;
             }
             let item = self.item(ItemOwner::Module, attrs)?;
             self.push_item(item);
         }
+        Ok(self.finish_crate(inner, mark))
+    }
+
+    /// The crate of inner attributes `inner` and the items since `mark`.
+    fn finish_crate(mut self, inner: Attrs, mark: usize) -> Ast {
         let items = self.finish_list(mark);
         let hi = self.prev_hi();
         let krate = self.node_span(Span { lo: 0, hi }, Kind::Crate(items));
         let root = self.attributed(inner, 0, krate);
         self.finish_attributes();
         self.ast.root = Some(root);
-        Ok(self.ast)
+        self.ast
     }
 
     /// The items of a `{ ... }` body after its inner attributes, through

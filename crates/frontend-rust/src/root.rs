@@ -15,11 +15,21 @@ pub struct Attributes {
 }
 
 impl Attributes {
-    /// Reads them from a root's source `text` under `config`. A root that
-    /// does not parse has none: compiling it reports why.
+    /// These, or none for a root `text` that does not parse as a whole:
+    /// an error in its syntax comes before one in what they say.
+    pub fn of_whole(self, text: &str, config: &Config) -> Attributes {
+        match crate::syntax::parse_crate_in(text, config.edition) {
+            Ok(_) => self,
+            Err(_) => Attributes::default(),
+        }
+    }
+
+    /// Reads them from the head of a root's source `text` under `config`,
+    /// not its items. One with an error has none: compiling the root
+    /// reports it.
     pub fn read(text: &str, config: &Config) -> Attributes {
         let mut found = Attributes::default();
-        let Ok(ast) = crate::syntax::parse_crate_in(text, config.edition) else {
+        let Ok(ast) = crate::syntax::parse_crate_head(text, config.edition) else {
             return found;
         };
         let Ok(attrs) = walk::effective_attrs(&ast, text, config, ast.root()) else {

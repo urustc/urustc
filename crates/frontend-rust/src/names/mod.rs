@@ -1057,7 +1057,7 @@ pub fn resolve_crate(
     provider: &mut dyn SourceProvider,
     config: &Config,
 ) -> Result<Crate, NameError> {
-    let loaded = load::load(root, provider, config, false)?;
+    let loaded = load::load(root, None, provider, config, false)?;
     let mut krate = collect::collect(loaded)?;
     imports::resolve_imports(&mut krate)?;
     resolve::resolve_bodies(&mut krate)?;
