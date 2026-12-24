@@ -662,6 +662,7 @@ impl Body<'_, '_> {
             binder: 0,
             pointers: 0,
             scope: 0,
+            placed: 0,
         });
         let _ = self.inf.unify(var, value, &self.cx.out.types);
     }
@@ -3001,6 +3002,7 @@ impl Body<'_, '_> {
                 binder: 0,
                 pointers: 0,
                 scope: 0,
+                placed: 0,
             };
             // An equality whose projection is already being bound up the
             // stack (`impl<I, U> It for Flat<I> where Flat<I>: It<Item =
@@ -3102,6 +3104,7 @@ impl Body<'_, '_> {
             binder: 0,
             pointers: 0,
             scope: 0,
+            placed: 0,
         };
         let outer = self.projection_pick.take();
         let normal = self.normalize_one(&p);

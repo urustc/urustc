@@ -150,6 +150,10 @@ struct Var {
     /// The root's class met an operator's other operand while unknown: that
     /// it is a number is a guess ([`Infer::guess`]).
     guessed: bool,
+    /// The binders its value stands under, at most 255: a placed
+    /// projection's own variable, whose normal form names a lifetime of
+    /// one ([`Projection::placed`]). Another's value is the body's.
+    placed: u8,
 }
 
 /// Set in [`Var::decided`]'s node when it is a closure's, whose body gave
@@ -561,6 +565,12 @@ pub struct Infer {
     /// signature's own function type is not one (its lifetimes are the
     /// item's, `bound(0, i)` in its parameters).
     pointer_depth: u32,
+    /// Those and the binders of objects.
+    place: u32,
+    /// [`Self::instantiate`] is in a projection that names a lifetime of a
+    /// binder around it: the arguments it is given move under
+    /// [`Self::place`] ([`Projection::placed`]).
+    placing: bool,
     /// The binder region count of the innermost fn pointer instantiated.
     pointer_scope: u32,
     /// An instantiation interning no closed projection application (a
@@ -688,6 +698,11 @@ pub struct Projection {
     /// (0 outside one): the semantic view's proof scope of its pointer
     /// (`nested-callable-projection`).
     pub scope: u32,
+    /// The binders around it in the type that names it, function pointers'
+    /// and objects', when it names a lifetime of one (`T::I<'_>` in `dyn
+    /// Fn(T::I<'_>)`), else 0: its arguments stand under them, and so does
+    /// a normal form that names such a lifetime ([`Infer::place`]).
+    pub placed: u32,
 }
 
 /// The arena lengths and undo depth when a probe opened.
@@ -943,6 +958,7 @@ impl Infer {
             opaque_watch: false,
             decided: NONE,
             guessed: false,
+            placed: 0,
         });
         self.var_shape.push(self.shapes.len() as u32);
         self.push_shape(Shape::Var(id))
@@ -1104,8 +1120,8 @@ impl Infer {
                 regions: None,
                 types: &items,
             };
-            if self.shift_args && self.binder > 0 {
-                return T::canon(types.subst_below(template, s, self.binder));
+            if let below @ 1.. = self.argument_shift() {
+                return T::canon(types.subst_below(template, s, below));
             }
             return T::canon(types.subst(template, s));
         }
@@ -1120,10 +1136,10 @@ impl Infer {
         match types.kind(template) {
             TyKind::Param { index, .. } | TyKind::ConstParam { index, .. } => {
                 match args.get(index as usize) {
-                    Some(&arg) if self.shift_args && self.binder > 0 => arg
-                        .as_canon()
-                        .map_or(arg, |c| T::canon(types.shift(c, self.binder))),
-                    Some(&arg) => arg,
+                    Some(&arg) => match (arg.as_canon(), self.argument_shift()) {
+                        (Some(c), below @ 1..) => T::canon(types.shift(c, below)),
+                        _ => arg,
+                    },
                     None => T::canon(template),
                 }
             }
@@ -1181,6 +1197,7 @@ impl Infer {
                 let quiet = std::mem::take(&mut self.quiet_result);
                 self.binder += 1;
                 self.pointer_depth += pointer;
+                self.place += pointer;
                 let scope = self.pointer_scope;
                 if pointer > 0 {
                     self.pointer_scope = u32::from(binders);
@@ -1190,6 +1207,7 @@ impl Infer {
                 let result = self.instantiate(types, result, args);
                 self.binder -= 1;
                 self.pointer_depth -= pointer;
+                self.place -= pointer;
                 self.pointer_scope = scope;
                 if params.iter().all(|t| t.as_canon().is_some()) && result.as_canon().is_some() {
                     let items = canon_items(&params);
@@ -1317,9 +1335,12 @@ impl Infer {
                 targs,
                 region,
             } => {
+                let level = types.object_level(types.list(shape));
                 self.binder += 1;
+                self.place += level;
                 let targs = list(self, types, targs);
                 self.binder -= 1;
+                self.place -= level;
                 if targs.iter().all(|t| t.as_canon().is_some()) {
                     let items = canon_items(&targs);
                     let targs = types.intern_list(&items);
@@ -1340,7 +1361,13 @@ impl Infer {
             } => {
                 let template_targs = targs;
                 let quiet = std::mem::take(&mut self.quiet_result);
+                let placed = match self.place {
+                    place @ 1.. if types.binds_within(template, place) => place,
+                    _ => 0,
+                };
+                let placing = std::mem::replace(&mut self.placing, placed > 0);
                 let targs = list(self, types, targs);
+                self.placing = placing;
                 // A closed application is interned before its normal form
                 // (the semantic view's type order).
                 if self.quiet_closed || quiet {
@@ -1397,6 +1424,7 @@ impl Infer {
                     binder: self.binder,
                     pointers: self.pointer_depth,
                     scope: self.pointer_scope,
+                    placed,
                 });
                 var
             }
@@ -2903,8 +2931,8 @@ impl Infer {
     /// `t` resolved where it sits `depth` function binders below the
     /// body: each variable's value, a body-level type, shifted under them
     /// (`captured-outer-input`: `W<_>` under `fn(..)`, `_` bound to `&'b
-    /// u8`, is `W<&^1:0 u8>`); written parts as they are. `None` while a
-    /// variable is unbound.
+    /// u8`, is `W<&^1:0 u8>`) unless it stands there ([`Self::place`]);
+    /// written parts as they are. `None` while a variable is unbound.
     pub fn resolve_shifted(&mut self, t: T, depth: u32, types: &mut Types) -> Option<TyId> {
         self.shifted_at(t, depth, types, 256)
     }
@@ -2936,7 +2964,7 @@ impl Infer {
                     return None;
                 }
                 let value = self.resolve(value, types)?;
-                types.shift(value, depth)
+                types.shift(value, depth.saturating_sub(self.placed(t)))
             }
             Shape::Tuple(start, end) => {
                 let items = list(self, (start, end), depth, types)?;
@@ -3492,7 +3520,8 @@ impl Infer {
                 let mut items = self.resolved_list(targs);
                 // Its arguments sit under its own binder, which no
                 // variable's value names (`&dyn A<?T>` of a source whose
-                // impl `A<&'a u8> for S<'a>` decides `?T`).
+                // impl `A<&'a u8> for S<'a>` decides `?T`) but a
+                // projection's that stands there.
                 let level = types.object_level(types.list(shape));
                 if level > 0 && items.iter().any(|&t| types.has_regions(t)) {
                     let children = self.local_children(targs);

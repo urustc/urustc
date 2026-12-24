@@ -1,8 +1,9 @@
 //! The projections an inference table holds pending: recording one on its
-//! variable's class, and finding a class's.
+//! variable's class, finding a class's, and the binders one is placed under
+//! ([`Projection::placed`]).
 
 use super::{Infer, Known, MANY_PROJECTIONS, NO_PROJECTION, Projection, Shape, T};
-use crate::types::ty::{Region, Types};
+use crate::types::ty::{List, Region, Types};
 
 impl Infer {
     /// Pushes pending projection `p`, recording it on its variable's
@@ -127,5 +128,64 @@ impl Infer {
             }
         }
         false
+    }
+
+    /// How many binders a canonical argument moves under where
+    /// [`Self::instantiate`] inserts it.
+    pub(super) fn argument_shift(&self) -> u32 {
+        match (self.shift_args, self.placing) {
+            (true, _) => self.binder,
+            (false, true) => self.place,
+            _ => 0,
+        }
+    }
+
+    /// The binders around a projection written with lifetime arguments
+    /// `args` and type arguments `targs` under `binders` of them, if it is
+    /// placed there ([`Projection::placed`]): it names a bound lifetime.
+    pub fn placement(&mut self, args: List, targs: &[T], binders: u32, types: &Types) -> u32 {
+        if binders == 0 {
+            return 0;
+        }
+        let mut regions = types
+            .list(args)
+            .iter()
+            .map(|&r| Region::from_raw(r))
+            .collect();
+        for &t in targs {
+            self.regions_in(t, types, &mut regions);
+        }
+        match regions.iter().any(|r| r.as_bound().is_some()) || self.names_placed(targs) {
+            true => binders,
+            false => 0,
+        }
+    }
+
+    /// Whether one of `targs` is itself the variable of a placed projection.
+    fn names_placed(&self, targs: &[T]) -> bool {
+        targs.iter().any(|&t| {
+            let Some(Shape::Var(var)) = self.local_shape(t) else {
+                return false;
+            };
+            let var = &self.vars[var as usize];
+            let own = self.projections.get(var.projection as usize);
+            var.own_projection && own.is_some_and(|p| p.placed > 0)
+        })
+    }
+
+    /// Notes that the value of placed projection's variable `t` stands under
+    /// `binders` binders.
+    pub fn place(&mut self, t: T, binders: u32) {
+        if let Some(Shape::Var(var)) = self.local_shape(t) {
+            self.vars[var as usize].placed = binders.min(255) as u8;
+        }
+    }
+
+    /// The binders variable `t`'s value stands under ([`Self::place`]).
+    pub fn placed(&self, t: T) -> u32 {
+        match self.local_shape(t) {
+            Some(Shape::Var(var)) => u32::from(self.vars[var as usize].placed),
+            _ => 0,
+        }
     }
 }

@@ -242,6 +242,44 @@ impl Body<'_, '_> {
         }
     }
 
+    /// Placed projection `p` ([`Projection::placed`]) with each argument
+    /// inferred for the body under the binders around it, once all are
+    /// known, and whether some argument moved there: one of these, or one
+    /// an instantiation gave. Another as it is.
+    fn settled_place(&mut self, mut p: Projection) -> (Projection, bool) {
+        let mut moved = p.placed > 0 && p.node == NONE;
+        if p.placed > 0 && p.targs.iter().any(|t| t.as_canon().is_none()) {
+            let types = &mut self.cx.out.types;
+            let under: Option<Vec<T>> = (p.targs.iter())
+                .map(|&t| self.inf.resolve_shifted(t, p.placed, types).map(T::canon))
+                .collect();
+            if let Some(targs) = under {
+                (p.targs, moved) = (targs, true);
+            }
+        }
+        (p, moved)
+    }
+
+    /// Normal form `t` of projection `p` where its variable's value stands
+    /// ([`super::infer::Infer::place`]): a placed projection's under the
+    /// binders around it. One of `moved` arguments that names no lifetime of
+    /// those binders is the body's own (`T` of `<Borrow<&'_ mut T> as
+    /// Raw>::Elem`) and moves out again.
+    fn placed_normal(&mut self, p: &Projection, moved: bool, t: T) -> T {
+        if p.placed == 0 {
+            return t;
+        }
+        let Some(c) = self.complete(t) else {
+            return t;
+        };
+        let types = &mut self.cx.out.types;
+        if moved && !types.binds_within(c, p.placed) {
+            return T::canon(types.unshift(c, p.placed));
+        }
+        self.inf.place(p.var, p.placed);
+        t
+    }
+
     /// [`Body::settle_projection`] of any projection.
     pub(super) fn settle_one(&mut self, at: u32, watch: bool) -> TResult<bool> {
         let p = match self.inf.projections.get(at as usize) {
@@ -252,6 +290,7 @@ impl Body<'_, '_> {
             }
             None => return Ok(false),
         };
+        let (p, moved) = self.settled_place(p);
         // A quantified goal's subject is normalized by its proof.
         if self.sem.proofs.subjects.contains_key(&p.var) && !self.inf.probing() {
             return Ok(false);
@@ -289,7 +328,11 @@ impl Body<'_, '_> {
         // A goal subject is proved for its goal alone (a where-clause
         // written twice proves its subject twice).
         if let Some(targs) = resolved.filter(|_| p.goal_at == NONE) {
-            let binder = if self.cx.semantics { p.binder } else { 0 };
+            // (So is one placed as it is, [`Projection::placed`].)
+            let binder = match self.cx.semantics {
+                true => p.binder,
+                false => p.placed,
+            };
             let first = *self
                 .inf
                 .closed
@@ -305,6 +348,7 @@ impl Body<'_, '_> {
                     self.inf.same_class.insert(root, class);
                 }
                 self.inf.projections[at as usize].done = true;
+                self.inf.place(p.var, self.inf.placed(var));
                 let imp = self.inf.closed_picks.get(&first).copied();
                 if !self.equality_binders((&p, at), imp) {
                     self.differing(&p)?;
@@ -365,7 +409,9 @@ impl Body<'_, '_> {
         let proof = self
             .projection_due(&p)
             .then(|| self.open_projection_proof(&p));
-        let normal = self.normalize_one(&p);
+        let normal = self
+            .normalize_one(&p)
+            .map(|t| self.placed_normal(&p, moved, t));
         if let Some(open) = proof {
             let settled = normal.is_some() || self.rigid_pending(&p);
             self.close_projection_proof(at, &p, open, settled);

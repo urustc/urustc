@@ -344,6 +344,7 @@ impl Body<'_, '_> {
                     binder: 0,
                     pointers: 0,
                     scope: 0,
+                    placed: 0,
                 };
                 self.sem.proof_site = Some(self.root);
                 self.sem.site_only = true;

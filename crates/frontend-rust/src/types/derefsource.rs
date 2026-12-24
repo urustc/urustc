@@ -819,6 +819,7 @@ impl Body<'_, '_> {
             binder: 0,
             pointers: 0,
             scope: 0,
+            placed: 0,
         };
         let mark = self.inf.projections.len();
         let mut target = self.normalize_one(&p);

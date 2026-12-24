@@ -1499,11 +1499,12 @@ impl Cx<'_> {
                 .sites
                 .push((node.index(), original, infer.projections.len() as u32));
         }
-        let pointers = lower.pointer_binders();
+        let (pointers, binders) = (lower.pointer_binders(), lower.use_binders());
         let infer = lower
             .infer
             .as_mut()
             .expect("local arguments come from a body");
+        let placed = infer.placement(args, &targs, binders, &self.out.types);
         let var = infer.new_var(VarKind::General);
         infer.push_projection(Projection {
             var,
@@ -1530,6 +1531,7 @@ impl Cx<'_> {
             binder: 0,
             pointers,
             scope: 0,
+            placed,
         });
         var
     }
