@@ -134,8 +134,9 @@ fn shadowed(k: &Crate) -> Vec<(Binding, u32)> {
 
 /// The imports one of whose bindings a public path from a crate root
 /// names, directly or through a chain of public imports (each binding on
-/// a chain followed once, whatever its import's mark).
-fn exported_imports(k: &Crate) -> Vec<bool> {
+/// a chain followed once, whatever its import's mark). `unreachable_pub`
+/// asks the same of each `pub use`.
+pub(super) fn exported_imports(k: &Crate) -> Vec<bool> {
     let module_of: FxMap<u32, u32> = (0..k.modules.len() as u32)
         .map(|m| (k.modules[m as usize].def, m))
         .collect();

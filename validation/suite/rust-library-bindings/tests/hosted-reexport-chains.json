@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-reexport-chains/main.rs",
+  "source_sha256": "73f56f4167c297817f0b4a2c98d78e9e19c807e72fda82b3d207290225013eb7",
+  "opponents": [
+    {
+      "cfg": "unused_reexport",
+      "oracle": "public item is unreachable from the crate root"
+    },
+    {
+      "cfg": "private_import",
+      "oracle": "public item is unreachable from the crate root"
+    }
+  ],
+  "stdout": "3 8\nRed Blue 7\n"
+}

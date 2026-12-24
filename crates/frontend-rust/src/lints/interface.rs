@@ -9,9 +9,10 @@
 //! interface reaches it: the generics, bounds, parameters and result of
 //! a reachable function, the `pub` field types of a reachable struct or
 //! union, the field types of a reachable enum, the bounds of a reachable
-//! trait (and its members), the type of a reachable constant or static,
-//! and the aliased type of a reachable alias, again of a reachable type's
-//! `pub` inherent members. So does an impl whose trait and self type are
+//! trait (and its members), the enum of an exported variant, the type of a
+//! reachable constant or static, and the aliased type of a reachable
+//! alias, again of a reachable type's `pub` inherent members. So does an
+//! impl whose trait and self type are
 //! reachable: its header (generics, bounds, trait and self type with
 //! their arguments) and a trait impl's members. The arguments do not
 //! count for that, since inference can use the impl without naming them,
@@ -21,11 +22,13 @@
 //!
 //! `unreachable_pub` reports each bare-`pub` item that is not reachable
 //! (fields, trait members, trait impl members and macros aside), in
-//! definition order at its start, then each `pub use` outside an exported
-//! module at its leaf. `missing_docs` reports the crate root (at offset
-//! 0) and then each exported item, `pub` named field of an exported
-//! struct or union and named field of an exported variant without
-//! documentation, in definition order, each field after its owner.
+//! definition order at its start, then each `pub use` that is no link of a
+//! public path to an item (a glob that gives nothing is none, nor is an
+//! import that a private one names) at its leaf. `missing_docs` reports
+//! the crate root (at offset 0) and then each exported item, `pub` named
+//! field of an exported struct or union and named field of an exported
+//! variant without documentation, in definition order, each field after
+//! its owner.
 //!
 //! The reference runs them after the declaration checks, before the entry
 //! check and the bodies ([`crate::cli`]). A crate with both lints allowed
@@ -140,8 +143,6 @@ impl Impls {
 struct Interface {
     /// Each definition's level: 0, [`REACHABLE`] or [`EXPORTED`].
     level: Vec<u8>,
-    /// The modules a public path from the root names.
-    exported_modules: Vec<bool>,
     /// Each associated item's block, by definition.
     blocks: FxMap<u32, Block>,
 }
@@ -150,11 +151,12 @@ impl Interface {
     fn compute(linter: &Linter<'_>, typed: Declared<'_>) -> Interface {
         let (k, resolve) = (linter.k, typed.resolve);
         let mut level = vec![0u8; k.defs.len()];
-        let exported_modules = exported(k, &mut level);
+        exported(k, &mut level);
         // The members each definition carries to its level: an enum's
         // variants, a trait's members, a type's `pub` inherent members.
         let mut members: FxMap<u32, Vec<u32>> = FxMap::default();
         let mut blocks = FxMap::default();
+        let mut enums: Vec<(u32, u32)> = Vec::new();
         let mut scopes: FxMap<u32, Block> = FxMap::default();
         let mut impls = Impls::default();
         let mut item_at: FxMap<u64, u32> = FxMap::default();
@@ -177,6 +179,7 @@ impl Interface {
             let scope = k.scopes[d.scope as usize];
             if d.kind == DefKind::Variant && scope.kind == ScopeKind::Adt && scope.owner != NONE {
                 members.entry(scope.owner).or_default().push(def);
+                enums.push((def, scope.owner));
                 continue;
             }
             if !matches!(scope.kind, ScopeKind::Impl | ScopeKind::Trait) {
@@ -198,12 +201,14 @@ impl Interface {
                 _ => {}
             }
         }
-        let mut interface = Interface {
-            level,
-            exported_modules,
-            blocks,
-        };
+        let mut interface = Interface { level, blocks };
         interface.propagate(&members, EXPORTED, |_, _, _| {});
+        // A public path to a variant alone reaches its enum.
+        for (variant, owner) in enums {
+            if interface.level[variant as usize] == EXPORTED {
+                interface.raise(&[owner], REACHABLE);
+            }
+        }
         let mut aliases = FxMap::default();
         let mut opened = vec![false; impls.list.len()];
         let mut open = |level: &[u8], at: u32, out: &mut Vec<u32>, aliases: &mut _| {
@@ -264,9 +269,8 @@ impl Interface {
     }
 }
 
-/// Marks the definitions public paths from the root name as exported;
-/// returns the exported modules.
-pub(super) fn exported(k: &Crate, level: &mut [u8]) -> Vec<bool> {
+/// Marks the definitions public paths from the root name as exported.
+pub(super) fn exported(k: &Crate, level: &mut [u8]) {
     let module_of: FxMap<u32, u32> = (0..k.modules.len() as u32)
         .map(|m| (k.modules[m as usize].def, m))
         .collect();
@@ -291,7 +295,6 @@ pub(super) fn exported(k: &Crate, level: &mut [u8]) -> Vec<bool> {
             }
         }
     }
-    seen
 }
 
 /// The block of an impl or trait scope's members.
@@ -509,14 +512,12 @@ fn report_unreachable(linter: &mut Linter<'_>, interface: &Interface) -> LResult
             LintError::new(d.file, span.lo, UNREACHABLE),
         )?;
     }
-    for import in &k.imports {
-        if import.access != PUBLIC || import.scope == NONE {
+    let exported = super::globs::exported_imports(k);
+    for (import, exported) in k.imports.iter().zip(exported) {
+        if import.access != PUBLIC || import.scope == NONE || exported {
             continue;
         }
         let scope = k.scopes[import.scope as usize];
-        if scope.kind == ScopeKind::Module && interface.exported_modules[scope.module as usize] {
-            continue;
-        }
         let levels = linter.levels(k.modules[scope.module as usize].def)?;
         linter.report(
             &levels,

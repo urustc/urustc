@@ -66,6 +66,8 @@ the source bodies that use those declarations.
   An impl whose trait and self type can be reached also exposes the
   [types and traits its header names](../../validation/suite/rust-library-bindings/tests/spec/hosted-reach-through-impls/main.rs),
   such as a bound or a type argument.
+  A path may pass [several re-exports](../../validation/suite/rust-library-bindings/tests/spec/hosted-reexport-chains/main.rs):
+  each one that it needs is in use, and a reachable variant reaches its enum.
   Include types exposed by checked associated-type implementations and use
   the actual `Debug` trait identity for `missing_debug_implementations`.
   Use the exported names and retained documentation attributes for
