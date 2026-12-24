@@ -1100,6 +1100,7 @@
     "pa6/tests/hosted-undeclared-std-in-no-std-reject.json",
     "pa8/tests/hosted-first-recursion-limit.json",
     "pa8/tests/hosted-macro-through-globs.json",
+    "pa8/tests/hosted-macros-from-a-file.json",
     "pa8/tests/hosted-raw-module-paths.json",
     "pa9/tests/hosted-stored-collection-element.json",
     "pa10/tests/hosted-module-in-attributed-item.json",

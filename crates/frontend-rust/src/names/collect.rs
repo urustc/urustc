@@ -1730,7 +1730,14 @@ impl Collector {
         if self.pa8.is_some() {
             let textual = self.textual;
             let (k, state) = self.state();
-            if state.macro_use(k, ctx.file, outer) {
+            // A file module's inner attributes are at its file's root.
+            let own = match plan.body {
+                Body::FileRoot => {
+                    state.macro_use(k, plan.file, k.files[plan.file as usize].ast.root())
+                }
+                Body::Inline(_) => false,
+            };
+            if own || state.macro_use(k, ctx.file, outer) {
                 state.open_modules.push(module);
             } else {
                 self.push(Task::Leave(textual));

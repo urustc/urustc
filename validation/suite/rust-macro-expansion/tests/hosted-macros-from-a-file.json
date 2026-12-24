@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-macros-from-a-file/main.rs": "f0dc9438888f7c5fe3837caae3897b13245352c272bcd9949ed5229b4c3bc041",
+    "spec/hosted-macros-from-a-file/shapes.rs": "e371def325bb363f1b46fe5bee366f5239e36499e73e4e0be9404a1a3fb66102"
+  },
+  "guests": [
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-macros-from-a-file/main.rs"
+    }
+  ],
+  "stdout": "13 40\n5\n"
+}
