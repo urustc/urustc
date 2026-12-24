@@ -1084,6 +1084,7 @@
     "pa21/tests/hosted-projected-output-reject.json",
     "pa23/tests/hosted-unwind-safe-pointee-reject.json",
     "pa24/tests/hosted-trait-result-inputs.json",
+    "pa25/tests/hosted-unreached-calls.json",
     "pa29/tests/hosted-several-implementation-types-reject.json",
     "pa29/tests/hosted-shared-opaque-results.json",
     "pa29/tests/hosted-shared-type-identities.json",

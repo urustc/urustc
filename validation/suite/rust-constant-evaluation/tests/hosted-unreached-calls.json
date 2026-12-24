@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-unreached-calls/main.rs",
+  "source_sha256": "f2790dfce199d1a43b7fca73b2d664850249760663c3d5526cd59ad3aef18029",
+  "opponents": [
+    {
+      "cfg": "branch_not_taken",
+      "oracle": "non-const calls are not allowed in constant initializers"
+    },
+    {
+      "cfg": "after_other_loop",
+      "oracle": "non-const calls are not allowed in constant initializers"
+    }
+  ],
+  "stdout": "300 [5, 5, 5] 11 y\n8 c\n"
+}

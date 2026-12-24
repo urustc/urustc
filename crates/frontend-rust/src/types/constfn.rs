@@ -17,7 +17,7 @@
 
 use super::ty::{self, TyId, TyKind};
 use super::{Fact, TypeError, Typed};
-use crate::names::{Crate, DefKind, FxMap, NONE, node_key, walk};
+use crate::names::{Crate, DefKind, FxMap, NONE, SourceFile, node_key, walk};
 use crate::syntax::{ItemKind, Kind, NodeId};
 
 const CALL: &str = "non-const calls are not allowed in const functions";
@@ -202,6 +202,47 @@ struct Check<'a> {
 /// (else the body's root).
 type Violation = (&'static str, Option<NodeId>);
 
+impl Typed {
+    /// Whether the expression at `node` has type `!`.
+    pub(super) fn diverges(&self, file: u32, node: NodeId) -> bool {
+        self.node_types[file as usize].get(node.index() as usize) == Some(&ty::NEVER)
+    }
+
+    /// Appends the statements of the block at `block` and its tail to
+    /// `out`, up to the first statement that diverges, whose expression or
+    /// `let` initializer has type `!`: MIR has no reachable block for the
+    /// code after it.
+    pub(super) fn reached_statements(
+        &self,
+        source: &SourceFile,
+        file: u32,
+        block: NodeId,
+        out: &mut Vec<NodeId>,
+    ) {
+        let ast = &source.ast;
+        let Kind::Block { stmts, tail, .. } = ast.node(block).kind else {
+            return;
+        };
+        for &raw in ast.list(stmts) {
+            let stmt = walk::node_id(raw);
+            out.push(stmt);
+            let Some(stmt) = walk::active(ast, &source.configured, stmt) else {
+                continue;
+            };
+            let value = match ast.node(stmt).kind {
+                Kind::Statement { expr, .. } => Some(expr),
+                Kind::Let(id) => ast.let_stmt(id).init,
+                Kind::Item(_) | Kind::EmptyStatement => None,
+                _ => Some(stmt),
+            };
+            if value.is_some_and(|value| self.diverges(file, value)) {
+                return;
+            }
+        }
+        out.extend(tail);
+    }
+}
+
 impl Check<'_> {
     fn ty(&self, node: NodeId) -> TyId {
         self.typed.node_types[self.file as usize]
@@ -211,25 +252,7 @@ impl Check<'_> {
     }
 
     fn diverges(&self, node: NodeId) -> bool {
-        self.ty(node) == ty::NEVER
-    }
-
-    /// Whether statement `stmt` diverges: its expression, or its `let`
-    /// initializer, has type `!`.
-    fn stmt_diverges(&self, stmt: NodeId) -> bool {
-        let source = &self.k.files[self.file as usize];
-        let Some(stmt) = walk::active(&source.ast, &source.configured, stmt) else {
-            return false;
-        };
-        match source.ast.node(stmt).kind {
-            Kind::Statement { expr, .. } => self.diverges(expr),
-            Kind::Let(id) => {
-                let init = source.ast.let_stmt(id).init;
-                init.is_some_and(|init| self.diverges(init))
-            }
-            Kind::Item(_) | Kind::EmptyStatement => false,
-            _ => self.diverges(stmt),
-        }
+        self.typed.diverges(self.file, node)
     }
 
     /// The first call in the runtime body at `root` whose callee's `const`
@@ -329,19 +352,8 @@ impl Check<'_> {
                     stack.push(value);
                     continue;
                 }
-                Kind::Block { stmts, tail, .. } => {
-                    let mut diverged = false;
-                    for &raw in ast.list(stmts) {
-                        let stmt = walk::node_id(raw);
-                        children.push(stmt);
-                        if self.stmt_diverges(stmt) {
-                            diverged = true;
-                            break;
-                        }
-                    }
-                    if !diverged && let Some(tail) = tail {
-                        children.push(tail);
-                    }
+                Kind::Block { .. } => {
+                    (self.typed).reached_statements(source, self.file, node, children);
                     stack.extend(children.iter().rev());
                     continue;
                 }

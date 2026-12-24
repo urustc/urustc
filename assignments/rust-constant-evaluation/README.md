@@ -14,7 +14,9 @@ Implement the typed constant machine exercised by
 evaluating checked constant bodies, and inspecting the resulting values.
 
 - Check every const body, including unused ones. Reject calls that are invalid
-  in const contexts, including when a branch would skip them. Support
+  in const contexts, including when a branch would skip them. Code that
+  [control never reaches](../../validation/suite/rust-constant-evaluation/tests/spec/hosted-unreached-calls/main.rs),
+  such as a statement after `loop {}`, is not checked for this. Support
   direct const calls, selected inherent calls, eligible constructors and
   recursion with determined arguments. Support ordinary runtime calls to
   const functions through the existing lowering pipeline.

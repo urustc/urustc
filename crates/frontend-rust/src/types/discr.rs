@@ -806,7 +806,23 @@ impl Cx<'_> {
         let mut stack = vec![root];
         let mut children = Vec::new();
         while let Some(node) = stack.pop() {
+            children.clear();
+            if let Kind::Block { .. } = ast.node(node).kind {
+                let source = &self.k.files[file as usize];
+                (self.out).reached_statements(source, file, node, &mut children);
+                stack.extend(children.iter().rev());
+                continue;
+            }
+            walk::children(ast, node, &mut children);
             match ast.node(node).kind {
+                // No call runs one of whose operands diverges.
+                Kind::Call { .. }
+                | Kind::MethodCall(_)
+                | Kind::Binary { .. }
+                | Kind::Unary { .. }
+                | Kind::Index { .. }
+                    if (children.iter()).any(|&operand| self.out.diverges(file, operand)) => {}
+                Kind::For { iter, .. } if self.out.diverges(file, iter) => {}
                 Kind::Call { callee, .. } => {
                     // A typed `const fn` callee is allowed in every scan: a
                     // value the typer cannot compute is the constant
@@ -882,8 +898,6 @@ impl Cx<'_> {
                     if let Some(v) = self.cast_variant(file, value) {
                         deps.push(Dep::Variant(v));
                         // The variant path itself is not read.
-                        children.clear();
-                        walk::children(ast, node, &mut children);
                         stack.extend(children.iter().rev().filter(|&&c| c != value));
                         continue;
                     }
@@ -920,8 +934,6 @@ impl Cx<'_> {
                 }
                 _ => {}
             }
-            children.clear();
-            walk::children(ast, node, &mut children);
             stack.extend(children.iter().rev());
         }
         Ok(())
@@ -1077,8 +1089,6 @@ impl Cx<'_> {
     /// `after-return-cast`): its nested items and closures are their own.
     pub(super) fn body_cast_variants(&self, file: u32, body: NodeId) -> Vec<u32> {
         let ast = &self.k.files[file as usize].ast;
-        let types = &self.out.node_types[file as usize];
-        let never = |n: NodeId| types.get(n.index() as usize) == Some(&ty::NEVER);
         let mut out = Vec::new();
         let mut stack = vec![body];
         let mut children = Vec::new();
@@ -1087,19 +1097,9 @@ impl Cx<'_> {
             match ast.node(node).kind {
                 Kind::Item(_) | Kind::Closure { .. } => continue,
                 Kind::Cast { value, .. } => out.extend(self.cast_variant(file, value)),
-                Kind::Block { stmts, tail, .. } => {
-                    let mut live = true;
-                    for &raw in ast.list(stmts) {
-                        let stmt = NodeId::from_index(raw);
-                        children.push(stmt);
-                        if let Kind::Statement { expr, .. } = ast.node(stmt).kind
-                            && never(expr)
-                        {
-                            live = false;
-                            break;
-                        }
-                    }
-                    children.extend(tail.filter(|_| live));
+                Kind::Block { .. } => {
+                    let source = &self.k.files[file as usize];
+                    (self.out).reached_statements(source, file, node, &mut children);
                     stack.extend(children.iter().rev());
                     continue;
                 }
