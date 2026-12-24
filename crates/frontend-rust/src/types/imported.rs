@@ -1421,6 +1421,15 @@ impl Cx<'_> {
         }
     }
 
+    /// The list of crate `c`'s types `items`.
+    pub(super) fn import_types(&mut self, c: u32, items: &[u32]) -> TResult<List> {
+        let mut types = crate::short::Short::<TyId, 8>::new(NONE);
+        for &item in items {
+            types.push(self.import_type(c, item)?);
+        }
+        Ok(self.out.types.intern_list(&types))
+    }
+
     /// The canonical type of crate `c`'s type record `index`.
     pub(super) fn import_type(&mut self, c: u32, index: u32) -> TResult<TyId> {
         if let Some(&t) = self.out.decoding.types.get(&(c, index)) {
@@ -1436,11 +1445,7 @@ impl Cx<'_> {
             TypeRecord::Never => ty::NEVER,
             TypeRecord::Prim(p) => ty::prim(u32::from(p)),
             TypeRecord::Tuple(items) => {
-                let items = items
-                    .into_iter()
-                    .map(|i| self.import_type(c, i))
-                    .collect::<TResult<Vec<_>>>()?;
-                let list = self.out.types.intern_list(&items);
+                let list = self.import_types(c, &items)?;
                 self.out.types.intern(TyKind::Tuple(list))
             }
             TypeRecord::Array(elem, len) => {
@@ -1482,12 +1487,8 @@ impl Cx<'_> {
                 params,
                 result,
             } => {
-                let params = params
-                    .into_iter()
-                    .map(|i| self.import_type(c, i))
-                    .collect::<TResult<Vec<_>>>()?;
+                let params = self.import_types(c, &params)?;
                 let result = self.import_type(c, result)?;
-                let params = self.out.types.intern_list(&params);
                 self.out.types.intern(TyKind::Function {
                     binders,
                     is_unsafe,
@@ -1513,11 +1514,7 @@ impl Cx<'_> {
                 } else {
                     // A generic nominal type's instance, its lifetime
                     // arguments raw regions (version 12).
-                    let targs = targs
-                        .into_iter()
-                        .map(|i| self.import_type(c, i))
-                        .collect::<TResult<Vec<_>>>()?;
-                    let targs = self.out.types.intern_list(&targs);
+                    let targs = self.import_types(c, &targs)?;
                     let args = self.out.types.intern_list(&args);
                     self.out.types.intern(TyKind::Adt { def, args, targs })
                 }
@@ -1588,11 +1585,7 @@ impl Cx<'_> {
                 );
                 let (tc, _) = imported.origin(owner).ok_or_else(bad_import)?;
                 self.declare_imported_trait(tc, owner)?;
-                let targs = targs
-                    .into_iter()
-                    .map(|i| self.import_type(c, i))
-                    .collect::<TResult<Vec<_>>>()?;
-                let targs = self.out.types.intern_list(&targs);
+                let targs = self.import_types(c, &targs)?;
                 let args = self.out.types.intern_list(&args);
                 self.out.types.intern(TyKind::Projection {
                     def,
@@ -1612,11 +1605,7 @@ impl Cx<'_> {
             } => {
                 let from = self.k.imported.crate_named(c, krate);
                 let id = self.import_closure(from, entry)?;
-                let targs = targs
-                    .into_iter()
-                    .map(|i| self.import_type(c, i))
-                    .collect::<TResult<Vec<_>>>()?;
-                let targs = self.out.types.intern_list(&targs);
+                let targs = self.import_types(c, &targs)?;
                 let args = self.out.types.intern_list(&args);
                 // An application states its environment, as each other maker
                 // of one does; the closure's own type is met before its
@@ -1634,11 +1623,7 @@ impl Cx<'_> {
                 targs,
             } => {
                 let id = self.imported_result(c, (krate, ordinal), index)?;
-                let targs = targs
-                    .into_iter()
-                    .map(|i| self.import_type(c, i))
-                    .collect::<TResult<Vec<_>>>()?;
-                let targs = self.out.types.intern_list(&targs);
+                let targs = self.import_types(c, &targs)?;
                 let args = self.out.types.intern_list(&args);
                 self.out.types.intern(TyKind::Opaque { id, args, targs })
             }
@@ -1650,11 +1635,7 @@ impl Cx<'_> {
             } => {
                 let def = self.k.imported.def_in(c, krate, ordinal);
                 let sig = self.import_type(c, sig)?;
-                let targs = targs
-                    .into_iter()
-                    .map(|i| self.import_type(c, i))
-                    .collect::<TResult<Vec<_>>>()?;
-                let targs = self.out.types.intern_list(&targs);
+                let targs = self.import_types(c, &targs)?;
                 self.out.decoding.callees.push(def);
                 self.out.types.intern(TyKind::FnItem {
                     def,
@@ -2004,8 +1985,12 @@ impl Cx<'_> {
     /// constant its provider did not evaluate (version 24) or of a static
     /// whose value is not packed (version 41).
     fn body_of_import(&self, def: u32) -> Option<(u32, crate::metadata::BodyRef<'_>, bool)> {
-        match self.k.imported.decl(def)? {
-            (c, Decl::Function { body, is_const, .. }) => Some((c, body, is_const)),
+        let imported = &self.k.imported;
+        let (c, ordinal) = imported.origin(def)?;
+        if let Some((body, is_const)) = imported.artifact(c).function_body(ordinal) {
+            return Some((c, body, is_const));
+        }
+        match imported.decl(def)? {
             (
                 c,
                 Decl::Const {

@@ -1544,7 +1544,7 @@ impl Artifact {
     fn decode_site_files(&self) -> WResult<&Vec<Box<str>>> {
         self.decoded(&self.site_files, section::FILES, |r| {
             let n = r.count(4)?;
-            (0..n).map(|_| r.str().map(Box::from)).collect()
+            r.list(n, |r| r.str().map(Box::from))
         })
     }
 
@@ -2104,42 +2104,37 @@ impl Artifact {
             .ok()
     }
 
+    /// Function `ordinal`'s body and whether it is a `const fn`, read
+    /// without its signature.
+    pub fn function_body(&self, ordinal: u32) -> Option<(BodyRef<'_>, bool)> {
+        let head = self.head_at(ordinal)?;
+        if head.kind != DeclKind::Function {
+            return None;
+        }
+        let mut r = Reader::new(self.section(section::PAYLOADS), head.payload as usize);
+        match read_front(&mut r) {
+            Ok(front) => Some((front.body, front.is_const())),
+            Err(error) => refuse(error),
+        }
+    }
+
     fn decode(&self, head: &Head) -> WResult<Decl<'_>> {
         let mut r = Reader::new(self.section(section::PAYLOADS), head.payload as usize);
         Ok(match head.kind {
             DeclKind::Module => Decl::Module,
             DeclKind::Foreign => Decl::Foreign,
             DeclKind::Function => {
-                let symbol = r.str()?;
-                let sig = r.u32()?;
-                let mode = r.u8()?;
-                let tracked = mode & TRACKED != 0;
-                let site = match mode & SITED {
-                    0 => None,
-                    _ => Some((r.u32()?, r.u32()?, r.u32()?)),
-                };
-                let features = match mode & TARGET_FEATURES {
-                    0 => None,
-                    _ => {
-                        let (lo, hi) = (r.u64()?, r.u64()?);
-                        let set =
-                            crate::isa::features::Features(u128::from(lo) | u128::from(hi) << 64);
-                        let safe = r.bool()?;
-                        Some(crate::isa::features::FnFeatures { set, safe })
-                    }
-                };
-                let opaque = mode & RESULTS != 0;
-                let mode = mode & !(TRACKED | TARGET_FEATURES | SITED | RESULTS);
-                if mode > 3 {
-                    return Err(Malformed("invalid metadata flag"));
-                }
-                let must_use = read_must_use(&mut r)?;
-                let body = match r.u8()? {
-                    0 => BodyRef::None,
-                    1 => BodyRef::Template(r.u32()?),
-                    2 => BodyRef::Refused(r.str()?),
-                    _ => return Err(Malformed("invalid metadata flag")),
-                };
+                let Front {
+                    symbol,
+                    sig,
+                    mode,
+                    tracked,
+                    site,
+                    features,
+                    opaque,
+                    must_use,
+                    body,
+                } = read_front(&mut r)?;
                 let params = read_params(&mut r)?;
                 let (intrinsic, fallback_intrinsic) = match r.u8()? {
                     0 => (false, false),
@@ -2242,22 +2237,18 @@ impl Artifact {
                 let supers = read_preds(&mut r)?;
                 let outlives = nominal::read_outlives(&mut r)?;
                 let n = r.count(5)?;
-                let members = (0..n)
-                    .map(|_| Ok((r.u32()?, r.u8()?)))
-                    .collect::<WResult<_>>()?;
+                let members = r.list(n, |r| Ok((r.u32()?, r.u8()?)))?;
                 let n = r.count(4)?;
-                let assoc = (0..n).map(|_| r.u32()).collect::<WResult<_>>()?;
+                let assoc = r.list(n, |r| r.u32())?;
                 let n = r.count(4)?;
-                let consts = (0..n).map(|_| r.u32()).collect::<WResult<_>>()?;
+                let consts = r.list(n, |r| r.u32())?;
                 let inherent = nominal::read_members(&mut r)?;
                 let verdict = match r.bool()? {
                     true => Some(((r.u32()?, r.u32()?), r.u8()?)),
                     false => None,
                 };
                 let n = if flags & 4 != 0 { r.count(5)? } else { 0 };
-                let directives = (0..n)
-                    .map(|_| Ok((r.bool()?, r.str()?.to_owned())))
-                    .collect::<WResult<_>>()?;
+                let directives = r.list(n, |r| Ok((r.bool()?, r.str()?.to_owned())))?;
                 let must_use = match flags & 8 != 0 {
                     true => read_must_use(&mut r)?,
                     false => None,
@@ -2298,19 +2289,13 @@ impl Artifact {
                 let preds = read_preds(&mut r)?;
                 let outlives = nominal::read_outlives(&mut r)?;
                 let n = r.count(4)?;
-                let blind = (0..n).map(|_| r.u32()).collect::<WResult<_>>()?;
+                let blind = r.list(n, |r| r.u32())?;
                 let n = r.count(8)?;
-                let members = (0..n)
-                    .map(|_| Ok((r.u32()?, r.u32()?)))
-                    .collect::<WResult<_>>()?;
+                let members = r.list(n, |r| Ok((r.u32()?, r.u32()?)))?;
                 let n = r.count(16)?;
-                let assoc = (0..n)
-                    .map(|_| Ok((r.u32()?, r.u32()?, r.u32()?, read_params(&mut r)?)))
-                    .collect::<WResult<_>>()?;
+                let assoc = r.list(n, |r| Ok((r.u32()?, r.u32()?, r.u32()?, read_params(r)?)))?;
                 let n = r.count(8)?;
-                let consts = (0..n)
-                    .map(|_| Ok((r.u32()?, r.u32()?)))
-                    .collect::<WResult<_>>()?;
+                let consts = r.list(n, |r| Ok((r.u32()?, r.u32()?)))?;
                 let parent = match (r.u32()?, r.u32()?) {
                     (u32::MAX, _) => None,
                     parent => Some(parent),
@@ -2451,6 +2436,70 @@ const BAD_TYPE: Malformed = Malformed("invalid metadata type reference");
 const BAD_NAME: Malformed = Malformed("invalid metadata string");
 const TRUNCATED_PAYLOAD: Malformed = Malformed("truncated metadata payload");
 
+/// What a function's payload starts with: all of it before its parameters.
+struct Front<'a> {
+    symbol: &'a str,
+    sig: u32,
+    /// Whether it is `const`, compile-time only or promotable.
+    mode: u8,
+    tracked: bool,
+    site: Option<(u32, u32, u32)>,
+    features: Option<crate::isa::features::FnFeatures>,
+    /// Whether opaque results follow.
+    opaque: bool,
+    must_use: MustUse<'a>,
+    body: BodyRef<'a>,
+}
+
+impl Front<'_> {
+    fn is_const(&self) -> bool {
+        self.mode == 1 || self.mode == 3
+    }
+}
+
+fn read_front<'a>(r: &mut Reader<'a>) -> WResult<Front<'a>> {
+    let symbol = r.str()?;
+    let sig = r.u32()?;
+    let mode = r.u8()?;
+    let tracked = mode & TRACKED != 0;
+    let site = match mode & SITED {
+        0 => None,
+        _ => Some((r.u32()?, r.u32()?, r.u32()?)),
+    };
+    let features = match mode & TARGET_FEATURES {
+        0 => None,
+        _ => {
+            let (lo, hi) = (r.u64()?, r.u64()?);
+            let set = crate::isa::features::Features(u128::from(lo) | u128::from(hi) << 64);
+            let safe = r.bool()?;
+            Some(crate::isa::features::FnFeatures { set, safe })
+        }
+    };
+    let opaque = mode & RESULTS != 0;
+    let mode = mode & !(TRACKED | TARGET_FEATURES | SITED | RESULTS);
+    if mode > 3 {
+        return Err(Malformed("invalid metadata flag"));
+    }
+    let must_use = read_must_use(r)?;
+    let body = match r.u8()? {
+        0 => BodyRef::None,
+        1 => BodyRef::Template(r.u32()?),
+        2 => BodyRef::Refused(r.str()?),
+        _ => return Err(Malformed("invalid metadata flag")),
+    };
+    Ok(Front {
+        symbol,
+        sig,
+        mode,
+        tracked,
+        site,
+        features,
+        opaque,
+        must_use,
+        body,
+    })
+}
+
 /// A `#[must_use]` contract: tag 0 (none), 1 (no message) or 2 and the
 /// message.
 fn read_must_use<'a>(r: &mut Reader<'a>) -> WResult<MustUse<'a>> {
@@ -2465,33 +2514,31 @@ fn read_must_use<'a>(r: &mut Reader<'a>) -> WResult<MustUse<'a>> {
 /// A generic declaration's type parameters ([`ParamRecord`]).
 fn read_params(r: &mut Reader<'_>) -> WResult<Vec<ParamRecord>> {
     let n = r.count(15)?;
-    (0..n)
-        .map(|_| {
-            let (ordinal, kind, bits, const_prim, const_ty, default) =
-                (r.u32()?, r.u8()?, r.u8()?, r.u8()?, r.u32()?, r.u32()?);
-            if kind >= 1 << 2 {
-                return Err(Malformed("invalid metadata parameter"));
-            }
-            let typed = const_prim == CONST_TYPED;
-            if !matches!(const_prim, NOT_CONST | CONST_TYPED)
-                && const_prim as usize >= crate::names::PRIMITIVES.len()
-            {
-                return Err(Malformed("invalid metadata parameter"));
-            }
-            if typed == (const_ty == NO_DEFAULT) {
-                return Err(Malformed("invalid metadata parameter"));
-            }
-            Ok(ParamRecord {
-                ordinal,
-                sized: kind & 1 != 0,
-                synthetic: kind & 2 != 0,
-                bits,
-                const_prim,
-                const_ty,
-                default,
-            })
+    r.list(n, |r| {
+        let (ordinal, kind, bits, const_prim, const_ty, default) =
+            (r.u32()?, r.u8()?, r.u8()?, r.u8()?, r.u32()?, r.u32()?);
+        if kind >= 1 << 2 {
+            return Err(Malformed("invalid metadata parameter"));
+        }
+        let typed = const_prim == CONST_TYPED;
+        if !matches!(const_prim, NOT_CONST | CONST_TYPED)
+            && const_prim as usize >= crate::names::PRIMITIVES.len()
+        {
+            return Err(Malformed("invalid metadata parameter"));
+        }
+        if typed == (const_ty == NO_DEFAULT) {
+            return Err(Malformed("invalid metadata parameter"));
+        }
+        Ok(ParamRecord {
+            ordinal,
+            sized: kind & 1 != 0,
+            synthetic: kind & 2 != 0,
+            bits,
+            const_prim,
+            const_ty,
+            default,
         })
-        .collect()
+    })
 }
 
 /// Writes type parameters as [`read_params`] reads them.
@@ -2511,7 +2558,7 @@ fn read_pred(r: &mut Reader<'_>) -> WResult<PredRecord> {
     let (krate, ordinal) = (r.u32()?, r.u32()?);
     let args = read_regions(r)?;
     let n = r.count(4)?;
-    let targs = (0..n).map(|_| r.u32()).collect::<WResult<_>>()?;
+    let targs = r.list(n, |r| r.u32())?;
     let constness = r.u8()?;
     if constness > crate::syntax::BOUND_CONST {
         return Err(Malformed("invalid metadata predicate constness"));
@@ -2529,7 +2576,7 @@ fn read_pred(r: &mut Reader<'_>) -> WResult<PredRecord> {
 /// `'static` or bound ([`region_ok`]).
 fn read_regions(r: &mut Reader<'_>) -> WResult<Vec<u32>> {
     let n = r.vcount(1)?;
-    let args = (0..n).map(|_| r.vregion()).collect::<WResult<Vec<_>>>()?;
+    let args = r.list(n, |r| r.vregion())?;
     match args.iter().all(|&a| region_ok(a)) {
         true => Ok(args),
         false => Err(Malformed("invalid metadata region")),
@@ -2543,7 +2590,7 @@ fn write_regions(w: &mut wire::Writer, args: &[u32]) {
 
 fn read_preds(r: &mut Reader<'_>) -> WResult<Vec<PredRecord>> {
     let n = r.count(5)?;
-    (0..n).map(|_| read_pred(r)).collect()
+    r.list(n, |r| read_pred(r))
 }
 
 /// Writes trait predicates as [`read_preds`] reads them.
@@ -2595,7 +2642,7 @@ fn read_type(r: &mut Reader<'_>) -> WResult<TypeRecord> {
         tag::PRIM => TypeRecord::Prim(r.u8()?),
         tag::TUPLE => {
             let n = r.vcount(1)?;
-            TypeRecord::Tuple((0..n).map(|_| r.vu32()).collect::<WResult<_>>()?)
+            TypeRecord::Tuple(r.list(n, |r| r.vu32())?)
         }
         tag::ARRAY => TypeRecord::Array(r.vu32()?, r.vu64()?),
         tag::SLICE => TypeRecord::Slice(r.vu32()?),
@@ -2607,7 +2654,7 @@ fn read_type(r: &mut Reader<'_>) -> WResult<TypeRecord> {
             let (krate, entry) = (r.vu32()?, r.vu32()?);
             let args = read_regions(r)?;
             let n = r.vcount(1)?;
-            let targs = (0..n).map(|_| r.vu32()).collect::<WResult<_>>()?;
+            let targs = r.list(n, |r| r.vu32())?;
             TypeRecord::Closure {
                 krate,
                 entry,
@@ -2619,7 +2666,7 @@ fn read_type(r: &mut Reader<'_>) -> WResult<TypeRecord> {
             let (krate, ordinal, index) = (r.vu32()?, r.vu32()?, r.vu32()?);
             let args = read_regions(r)?;
             let n = r.vcount(1)?;
-            let targs = (0..n).map(|_| r.vu32()).collect::<WResult<_>>()?;
+            let targs = r.list(n, |r| r.vu32())?;
             TypeRecord::Opaque {
                 krate,
                 ordinal,
@@ -2631,12 +2678,7 @@ fn read_type(r: &mut Reader<'_>) -> WResult<TypeRecord> {
         tag::PATTERN => {
             let base = r.vu32()?;
             let n = r.vcount(2)?;
-            TypeRecord::Pattern(
-                base,
-                (0..n)
-                    .map(|_| Ok((r.vbits()?, r.vbits()?)))
-                    .collect::<WResult<_>>()?,
-            )
+            TypeRecord::Pattern(base, r.list(n, |r| Ok((r.vbits()?, r.vbits()?)))?)
         }
         tag::POINTER => TypeRecord::Pointer(r.bool()?, r.vu32()?),
         tag::REFERENCE => TypeRecord::Reference(r.bool()?, r.vregion()?, r.vu32()?),
@@ -2647,7 +2689,7 @@ fn read_type(r: &mut Reader<'_>) -> WResult<TypeRecord> {
             let c_abi =
                 crate::types::ty::Conv::ALL[conv.min(crate::types::ty::Conv::ALL.len() - 1)];
             let n = r.vcount(1)?;
-            let params = (0..n).map(|_| r.vu32()).collect::<WResult<_>>()?;
+            let params = r.list(n, |r| r.vu32())?;
             TypeRecord::Function {
                 binders,
                 is_unsafe,
@@ -2660,7 +2702,7 @@ fn read_type(r: &mut Reader<'_>) -> WResult<TypeRecord> {
             let (krate, ordinal) = (r.vu32()?, r.vu32()?);
             let args = read_regions(r)?;
             let n = r.vcount(1)?;
-            let targs = (0..n).map(|_| r.vu32()).collect::<WResult<_>>()?;
+            let targs = r.list(n, |r| r.vu32())?;
             TypeRecord::Adt {
                 krate,
                 ordinal,
@@ -2671,7 +2713,7 @@ fn read_type(r: &mut Reader<'_>) -> WResult<TypeRecord> {
         tag::FN_ITEM => {
             let (krate, ordinal, sig) = (r.vu32()?, r.vu32()?, r.vu32()?);
             let n = r.vcount(1)?;
-            let targs = (0..n).map(|_| r.vu32()).collect::<WResult<_>>()?;
+            let targs = r.list(n, |r| r.vu32())?;
             TypeRecord::FnItem {
                 krate,
                 ordinal,
@@ -2709,7 +2751,7 @@ fn read_type(r: &mut Reader<'_>) -> WResult<TypeRecord> {
             let owner = (r.vu32()?, r.vu32()?);
             let args = read_regions(r)?;
             let n = r.vcount(1)?;
-            let targs = (0..n).map(|_| r.vu32()).collect::<WResult<_>>()?;
+            let targs = r.list(n, |r| r.vu32())?;
             TypeRecord::Projection {
                 assoc,
                 owner,
@@ -2725,13 +2767,13 @@ fn read_type(r: &mut Reader<'_>) -> WResult<TypeRecord> {
             let binders = r.vu32()?;
             let idents = |r: &mut Reader<'_>| -> WResult<Vec<(u32, u32)>> {
                 let n = r.vcount(2)?;
-                (0..n).map(|_| Ok((r.vu32()?, r.vu32()?))).collect()
+                r.list(n, |r| Ok((r.vu32()?, r.vu32()?)))
             };
             let assoc = idents(r)?;
             let autos = idents(r)?;
             let args = read_regions(r)?;
             let n = r.vcount(1)?;
-            let targs = (0..n).map(|_| r.vu32()).collect::<WResult<_>>()?;
+            let targs = r.list(n, |r| r.vu32())?;
             TypeRecord::Dyn {
                 principal,
                 binders,

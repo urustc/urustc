@@ -91,7 +91,7 @@ impl Stability {
         let features = (0..n).map(|_| r.str().map(str::to_owned));
         let features = features.collect::<WResult<_>>()?;
         let n = r.count(6)?;
-        let policies = (0..n).map(|_| read_policy(r)).collect::<WResult<_>>()?;
+        let policies = r.list(n, |r| read_policy(r))?;
         let mut rows = || -> WResult<Rows> {
             let rows = read_rows(r)?;
             match rows.iter().all(|&(ordinal, at)| ordinal < decls && at < n) {
@@ -182,7 +182,7 @@ impl Legacy {
     pub fn read(r: &mut Reader<'_>, artifact: &Artifact) -> WResult<Legacy> {
         let ends = read_rows(r)?;
         let n = r.count(4)?;
-        let positions = (0..n).map(|_| r.u32()).collect::<WResult<_>>()?;
+        let positions = r.list(n, |r| r.u32())?;
         let mut start = 0;
         for &(ordinal, end) in &ends {
             let head = artifact.head_at(ordinal);

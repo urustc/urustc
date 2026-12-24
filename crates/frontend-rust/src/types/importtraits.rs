@@ -358,7 +358,6 @@ impl Cx<'_> {
         }
         // A declaration of its trait, of the trait's crate.
         let of_trait = tref.krate;
-        let args = tref.args.clone();
         if let Some((krate, parent)) = parent {
             let parent = imported.def_in(c, krate, parent);
             self.out.decoding.spec_parents.push((self_def, parent));
@@ -384,24 +383,21 @@ impl Cx<'_> {
         let lazy = imported.artifact(c).provides() && self.drop_role() != trait_def;
         self.import_params(c, self_def, &params)?;
         self.param_bits(c, &params);
-        let targs = self.import_targs(c, &tref.targs)?;
+        let targs = self.import_types(c, &tref.targs)?;
         let self_ty = self.out.types.list(targs)[0];
         let at = self.out.traits.impls.len() as u32;
         self.out.traits.impls.push(ImplDecl {
             self_def,
             tref: TraitRef {
                 def: trait_def,
-                args: self.out.types.intern_list(&args),
+                args: self.out.types.intern_list(&tref.args),
                 targs,
             },
-            members: members.clone(),
-            defined: members
-                .iter()
-                .map(|&(_, i)| i)
-                .filter(|&i| i != NONE)
-                .collect(),
-            assoc_defined: Vec::new(),
-            assoc: Vec::new(),
+            members,
+            // (Only the checks of a source impl read these.)
+            defined: Vec::new(),
+            assoc_defined: Vec::with_capacity(assoc.len()),
+            assoc: Vec::with_capacity(assoc.len()),
             consts_defined: Vec::new(),
             consts: Vec::new(),
             lifetimes,
@@ -459,15 +455,9 @@ impl Cx<'_> {
             let (decl, own) = (imported.def_in(c, of_trait, decl), imported.def_of(c, own));
             // A family's definition is over the impl's lifetimes, then the
             // family's own (version 27).
-            if let Some((
-                _,
-                Decl::AssocType {
-                    family: Some(f), ..
-                },
-            )) = imported.decl(decl)
-            {
+            if let Some(regions) = self.out.traits.families.get(&decl).map(|f| f.regions) {
                 let parent = (self_def, lifetimes, params.len() as u32);
-                self.import_family(c, own, parent, (f.regions, &own_params))?;
+                self.import_family(c, own, parent, (regions, &own_params))?;
             }
             let ty = self.import_type(c, ty)?;
             self.out.def_ty[own as usize] = ty;
@@ -477,7 +467,8 @@ impl Cx<'_> {
             traits.impls[at as usize].assoc_defined.push(own);
             traits.impls[at as usize].assoc.push((decl, own));
         }
-        for &(declared, i) in &members {
+        for member in 0..self.out.traits.impls[at as usize].members.len() {
+            let (declared, i) = self.out.traits.impls[at as usize].members[member];
             if i != NONE {
                 self.out.traits.impl_member.insert(i, at);
                 // A use of the trait's opaque result asks the impl for its
@@ -608,19 +599,11 @@ impl Cx<'_> {
                 _ => def,
             };
             self.declare_imported_trait(tc, owner)?;
-            let targs = self.import_targs(c, &p.targs)?;
+            let targs = self.import_types(c, &p.targs)?;
             let args = self.out.types.intern_list(&p.args);
             trefs.push((TraitRef { def, args, targs }, p.constness));
         }
         Ok(trefs)
-    }
-
-    fn import_targs(&mut self, c: u32, targs: &[u32]) -> TResult<List> {
-        let items = targs
-            .iter()
-            .map(|&t| self.import_type(c, t))
-            .collect::<TResult<Vec<_>>>()?;
-        Ok(self.out.types.intern_list(&items))
     }
 
     /// Records imported parameters' built-in bounds.

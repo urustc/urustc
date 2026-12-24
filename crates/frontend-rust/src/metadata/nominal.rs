@@ -129,7 +129,7 @@ pub(super) fn read_item_regions(r: &mut Reader<'_>) -> WResult<ItemRegions> {
     let mut order = Vec::new();
     if count & REORDERED != 0 {
         let own = (flags.iter()).filter(|&&f| f == 1).count();
-        order = (0..own).map(|_| r.u32()).collect::<WResult<Vec<_>>>()?;
+        order = r.list(own as u32, |r| r.u32())?;
         let early = |&i: &u32| flags.get(i as usize) == Some(&1);
         if !order.iter().all(early) {
             return Err(Malformed("invalid lifetime order"));
@@ -158,9 +158,7 @@ pub fn write_item_regions(w: &mut Writer, regions: &ItemRegions) {
 
 fn read_region_generics(r: &mut Reader<'_>) -> WResult<RegionGenerics> {
     let n = r.count(1)?;
-    let variances = (0..n)
-        .map(|_| read_variance(r))
-        .collect::<WResult<Vec<_>>>()?;
+    let variances = r.list(n, read_variance)?;
     Ok(RegionGenerics {
         variances,
         outlives: read_outlives(r)?,
@@ -319,15 +317,13 @@ pub fn write_repr(w: &mut Writer, repr: &Repr, int: bool) {
 
 fn read_fields<'a>(r: &mut Reader<'a>) -> WResult<Vec<FieldRecord<'a>>> {
     let n = r.count(9)?;
-    (0..n)
-        .map(|_| {
-            Ok(FieldRecord {
-                name: r.str()?,
-                ty: r.u32()?,
-                public: r.bool()?,
-            })
+    r.list(n, |r| {
+        Ok(FieldRecord {
+            name: r.str()?,
+            ty: r.u32()?,
+            public: r.bool()?,
         })
-        .collect()
+    })
 }
 
 pub fn write_fields(w: &mut Writer, fields: &[(String, u32, bool)]) {
@@ -341,16 +337,14 @@ pub fn write_fields(w: &mut Writer, fields: &[(String, u32, bool)]) {
 
 pub(super) fn read_members(r: &mut Reader<'_>) -> WResult<Vec<MemberRecord>> {
     let n = r.count(10)?;
-    (0..n)
-        .map(|_| {
-            Ok(MemberRecord {
-                ordinal: r.u32()?,
-                receiver: r.bool()?,
-                public: r.bool()?,
-                owner: r.u32()?,
-            })
+    r.list(n, |r| {
+        Ok(MemberRecord {
+            ordinal: r.u32()?,
+            receiver: r.bool()?,
+            public: r.bool()?,
+            owner: r.u32()?,
         })
-        .collect()
+    })
 }
 
 pub fn write_members(w: &mut Writer, members: &[MemberRecord]) {

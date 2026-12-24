@@ -39,9 +39,7 @@ pub(super) fn read(r: &mut Reader<'_>) -> WResult<Vec<ResultRecord>> {
         let (app, bits) = (r.u32()?, r.u8()?);
         let preds = super::read_preds(r)?;
         let count = r.count(12)?;
-        let quantified = (0..count)
-            .map(|_| Ok((r.u32()?, r.u32()?, r.u32()?)))
-            .collect::<WResult<Vec<_>>>()?;
+        let quantified = r.list(count, |r| Ok((r.u32()?, r.u32()?, r.u32()?)))?;
         let within = |&(_, from, to): &(u32, u32, u32)| from <= to && to as usize <= preds.len();
         if !quantified.iter().all(within) {
             return Err(Malformed("invalid metadata opaque result"));
@@ -55,7 +53,7 @@ pub(super) fn read(r: &mut Reader<'_>) -> WResult<Vec<ResultRecord>> {
             hidden: if r.bool()? { Some(r.u32()?) } else { None },
         })
     };
-    (0..n).map(|_| result(r)).collect()
+    r.list(n, result)
 }
 
 /// Writes a function's opaque results as [`read`] reads them.

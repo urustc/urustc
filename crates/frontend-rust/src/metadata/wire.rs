@@ -328,6 +328,20 @@ impl<'a> Reader<'a> {
         Ok(n)
     }
 
+    /// `n` items, each as `read` reads it (`n` checked, [`Self::count`]).
+    #[inline]
+    pub fn list<T>(
+        &mut self,
+        n: u32,
+        mut read: impl FnMut(&mut Self) -> WResult<T>,
+    ) -> WResult<Vec<T>> {
+        let mut out = Vec::with_capacity(n as usize);
+        for _ in 0..n {
+            out.push(read(self)?);
+        }
+        Ok(out)
+    }
+
     #[inline]
     pub fn bytes(&mut self) -> WResult<&'a [u8]> {
         let len = self.u32()? as usize;

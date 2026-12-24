@@ -1193,7 +1193,7 @@ pub fn read(r: &mut Reader<'_>, def: u32, d: &mut dyn Decode) -> WResult<Templat
         t.projections.push(Projection { ty, base, kind });
     }
     let n = r.vcount(1)?;
-    t.promoted = (0..n).map(|_| r.vu32()).collect::<WResult<_>>()?;
+    t.promoted = r.list(n, |r| r.vu32())?;
     let n = r.vcount(4)?;
     t.sites.reserve(n as usize);
     for _ in 0..n {
@@ -1360,9 +1360,7 @@ fn read_rvalue(
             let (krate, ordinal) = (r.vu32()?, r.vu32()?);
             let def = d.constant(krate, ordinal)?;
             let n = r.vcount(1)?;
-            let items = (0..n)
-                .map(|_| d.ty(r.vu32()?))
-                .collect::<WResult<Vec<TyId>>>()?;
+            let items = r.list(n, |r| d.ty(r.vu32()?))?;
             Rvalue::Assoc {
                 def,
                 args: d.list(&items),

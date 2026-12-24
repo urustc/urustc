@@ -88,7 +88,7 @@ impl Link {
         let exports = (0..n).map(|_| r.str().map(str::to_owned));
         let exports = exports.collect::<WResult<_>>()?;
         let n = r.count(4)?;
-        let uses = (0..n).map(|_| r.u32()).collect::<WResult<_>>()?;
+        let uses = r.list(n, |r| r.u32())?;
         let n = r.count(4)?;
         let kept = (0..n).map(|_| r.str().map(str::to_owned));
         Ok(Link {
