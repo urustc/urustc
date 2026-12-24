@@ -303,7 +303,7 @@ impl Body<'_, '_> {
         if principal == NONE || shape == object_shape(types, xc) {
             return Ok(false);
         }
-        let refs = self.cx.out.object_refs(xc);
+        let refs = self.object_bounds(xc, false);
         let mut found = refs.iter().filter(|r| r.def == principal);
         let app = match (found.next(), found.next()) {
             (Some(app), None) => app,

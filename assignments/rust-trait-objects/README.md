@@ -29,6 +29,8 @@ existing LowIR backend contract.
   required where its type is written and implied by a signature that names it.
   The trait's own where-clauses are neither; see
   `tests/spec/lifetimes/supertrait-bindings/`.
+- Normalize the [arguments of an object's supertraits](../../validation/suite/rust-trait-objects/tests/spec/hosted-projected-supertrait-objects/main.rs)
+  before looking up its methods, laying out its method table or upcasting it.
 - A [conversion to `Holder<dyn View + 'a>`](../../validation/suite/rust-trait-objects/tests/spec/lifetimes/wrapped-result/)
   can select a producer of `Holder<dyn View + 'static>` when the
   wrapper is covariant. Determine the producer's type first and

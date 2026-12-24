@@ -224,14 +224,19 @@ impl Cx<'_> {
         if out.is_empty() {
             return out;
         }
-        let out = self.normal_assumptions(out);
+        let out = self.normal_assumptions(out, 0);
         // `T: A<Out = u32>` with `trait A: B<<Self as A>::Out>` assumes
         // `T: B<u32>`; the semantic view prints the written form.
         let equalities = self.decided(&out);
         let written = out.len();
         let mut out = self.close_supers_deciding(out, &equalities);
         self.decide_results(&mut out, written);
-        out
+        // `T: B<K>` with `trait B<X: Own>: A<X::In>` assumes `T: A<u32>` for
+        // `<K as Own>::In = u32`; the semantic view prints the written form.
+        match self.semantics || out.len() == written {
+            true => out,
+            false => self.normal_assumptions(out, written),
+        }
     }
 
     /// The associated equalities among `out`, which decide the projections
@@ -306,8 +311,9 @@ impl Cx<'_> {
         false
     }
 
-    /// `out` with each projection that names no type parameter or that an
-    /// equality of `out` decides (`I: Int<T = J>` makes `<I as Int>::T:
+    /// `out` with each projection of its applications from `first` on that
+    /// names no type parameter or that an equality of `out` decides (`I:
+    /// Int<T = J>` makes `<I as Int>::T:
     /// NonZero` assume `J: NonZero`) in a trait application normalized, as
     /// rustc normalizes the parameter environment (`where <Known as
     /// Family>::Of<'a>: Marker` assumes `u32: Marker` for `type Of<'x> =
@@ -320,13 +326,17 @@ impl Cx<'_> {
     /// `F: FnMut(B, Self::Item) -> R` assumes `F: FnMut<(B, usize)>` with
     /// `Output = R` for `Self::Item = usize` (core's
     /// `IndexRange::try_rfold`; `Types::closed_projections`).
-    fn normal_assumptions(&mut self, out: Vec<TraitRef>) -> Vec<TraitRef> {
+    fn normal_assumptions(&mut self, out: Vec<TraitRef>, first: usize) -> Vec<TraitRef> {
         // An equality's value keeps its written form.
         let inputs = |types: &Types, traits: &super::traits::Traits, r: &TraitRef| {
             let n = types.list(r.targs).len();
             n - usize::from(traits.is_equality(r.def) && n > 0)
         };
-        let equalities = self.decided(&out);
+        // Those of supertraits are decided ([`Cx::decide_results`]).
+        let equalities = match first {
+            0 => self.decided(&out),
+            _ => Vec::new(),
+        };
         let closed = |cx: &Self, t: TyId| {
             let types = &cx.out.types;
             types.has_projections(t)
@@ -335,7 +345,7 @@ impl Cx<'_> {
                     || !equalities.is_empty() && cx.names_decided(t, &equalities))
         };
         let types = &self.out.types;
-        if !out.iter().any(|r| {
+        if !out[first..].iter().any(|r| {
             types.list(r.targs)[..inputs(types, &self.out.traits, r)]
                 .iter()
                 .any(|&t| closed(self, t))
@@ -349,9 +359,15 @@ impl Cx<'_> {
         // environment under its elaboration: core's `iterator!`
         // `rposition` keeps `<Iter<'a, T> as Iterator>::Item` rigid under
         // `Self: DoubleEndedIterator`).
-        let env = self.close_supers(out.clone());
-        for mut r in out {
-            let n = inputs(&self.out.types, &self.out.traits, &r);
+        let env = match first {
+            0 => self.close_supers(out.clone()),
+            _ => out.clone(),
+        };
+        for (at, mut r) in out.into_iter().enumerate() {
+            let n = match at < first {
+                true => 0,
+                false => inputs(&self.out.types, &self.out.traits, &r),
+            };
             let mut items: Vec<TyId> = self.out.types.list(r.targs).to_vec();
             let mut changed = false;
             for t in &mut items[..n] {

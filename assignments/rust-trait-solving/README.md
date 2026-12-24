@@ -308,6 +308,12 @@ blanket impl. A different member, an unprovable condition, or a premise
 naming the wrapper's parent, which keeps the projection rigid, rejects
 (`tests/spec/projections/nominal-normalization/`).
 
+The premises that a bound gives by its supertraits are normalized as the
+written ones are. With `trait Reader<F: Format>: Parse<F::Input>`, a bound
+`T: Reader<Text>` supplies
+[`T: Parse<String>`](../../validation/suite/rust-trait-solving/tests/spec/hosted-projected-supertrait-arguments/main.rs)
+once an impl gives `<Text as Format>::Input = String`.
+
 The receiver can also be an array, tuple or reference. For example,
 if `impl<T: Element> Element for [T; 2]` defines `Word = T::Word`, a
 function taking `&[Cell<<[T; 2] as Element>::Word>]` can return that

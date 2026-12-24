@@ -2409,7 +2409,8 @@ impl super::Typed {
         }
         // An opaque `Self` normalizes through its published equalities
         // alone; an object `Self` through its equalities.
-        if let Some(value) = self.self_equality_value((def, owner), (args, targs)) {
+        let normal = &mut |this: &mut Self, t| this.normalize_at(t, nx, w, depth + 1);
+        if let Some(value) = self.self_equality_value((def, owner), (args, targs), normal) {
             return value;
         }
         // A family's own arguments follow the trait application; the
@@ -2755,11 +2756,14 @@ impl super::Typed {
     /// `owner` gives through its own published equalities, `Some(None)`
     /// when an opaque one whose bounds name the trait has none (the
     /// projection stays rigid); `None` for any other `Self`, which impl
-    /// selection decides.
+    /// selection decides. An object's equality has its arguments `normal`:
+    /// `dyn B<X>` with `trait B<X: Own>: A<X::In>` is an `A<u16>` where `X:
+    /// Own<In = u16>`.
     fn self_equality_value(
         &mut self,
         (def, owner): (u32, u32),
         (args, targs): (List, List),
+        normal: &mut dyn FnMut(&mut Self, TyId) -> TyId,
     ) -> Option<Option<TyId>> {
         // An opaque `Self` normalizes through its published equalities;
         // without one the projection stays rigid. A trait they do not
@@ -2807,11 +2811,17 @@ impl super::Typed {
             // type arguments (`<dyn Fn(&str) -> &str as FnOnce<(&'1
             // str,)>>::Output` is `&'1 str`).
             let quantified = self.types.dyn_quantifies(s);
-            for a in self
-                .object_refs_in(s, quantified)
-                .iter()
-                .filter(|a| a.def == def)
-            {
+            let refs = self.object_refs_in(s, quantified);
+            for a in refs.iter().filter(|a| a.def == def) {
+                let mut a = *a;
+                let items = self.types.list(a.targs);
+                if items.iter().any(|&t| self.types.has_projections(t)) {
+                    let mut items = items.to_vec();
+                    for t in items.iter_mut().skip(1) {
+                        *t = normal(self, *t);
+                    }
+                    a.targs = self.types.intern_list(&items);
+                }
                 let (x, y) = (self.types.list(a.targs), self.types.list(targs));
                 if x.len() == n + 1
                     && x[..n]
@@ -2819,7 +2829,7 @@ impl super::Typed {
                         .zip(y)
                         .all(|(&p, &q)| same_erased(&self.types, p, q))
                 {
-                    if quantified && super::quantified::ref_has_local(&self.types, a) {
+                    if quantified && super::quantified::ref_has_local(&self.types, &a) {
                         let goal: Vec<TyId> = y.to_vec();
                         let regions: Vec<Region> = self
                             .types
@@ -2828,7 +2838,7 @@ impl super::Typed {
                             .map(|&r| Region::from_raw(r))
                             .collect();
                         let inst =
-                            super::quantified::instantiate_in(&mut self.types, *a, &goal, &regions);
+                            super::quantified::instantiate_in(&mut self.types, a, &goal, &regions);
                         return Some(self.types.list(inst.targs).last().copied());
                     }
                     return Some(Some(x[n]));

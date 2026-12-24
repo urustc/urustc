@@ -124,6 +124,55 @@ pub fn open_object_in(types: &mut Types, ty: TyId, local: bool) -> Option<Opened
     })
 }
 
+/// The types that one [`moved`] gave.
+type Moved = crate::names::FxMap<(TyId, u32), TyId>;
+
+/// A quantified supertrait's own region after `shift` of an enclosing
+/// binder's; another as it is.
+fn moved(shift: u32) -> impl Fn(Region, u32) -> Region {
+    use super::quantified::{QDEPTH, local_slot};
+    move |r, depth| match local_slot(r, depth) {
+        Some(j) => Region::bound(QDEPTH + depth, j + shift),
+        None => r,
+    }
+}
+
+/// Whether an argument after the `Self` of one of `refs` names a projection.
+fn names_projection(types: &Types, refs: &[TraitRef]) -> bool {
+    let named = |r: &TraitRef| {
+        let mut items = types.list(r.targs).iter().skip(1);
+        items.any(|&t| types.has_projections(t))
+    };
+    refs.iter().any(named)
+}
+
+impl super::Cx<'_> {
+    /// The bounds of object `ty` ([`Typed::object_refs_in`]) with the
+    /// projections in their arguments normalized under the assumptions
+    /// `env`: `&dyn B<X>` is an `A<u16>` for `X: Own<In = u16>`, and `where
+    /// Vec<X>: Own` keeps `<Vec<X> as Own>::In` what it is.
+    pub(super) fn object_bounds(
+        &mut self,
+        ty: TyId,
+        local: bool,
+        env: &[TraitRef],
+    ) -> Rc<[TraitRef]> {
+        let refs = self.out.object_refs_in(ty, local);
+        if self.semantics || !names_projection(&self.out.types, &refs) {
+            return refs;
+        }
+        let mut refs = refs.to_vec();
+        for r in &mut refs {
+            let mut items = self.out.types.list(r.targs).to_vec();
+            for t in items.iter_mut().skip(1) {
+                *t = self.normalize_keeping(*t, env);
+            }
+            r.targs = self.out.types.intern_list(&items);
+        }
+        refs.into()
+    }
+}
+
 impl Typed {
     /// Closure `c`'s applications at lifetime arguments `regions` and type
     /// arguments `targs` (`Self` first).
@@ -136,12 +185,7 @@ impl Typed {
         targs: &[TyId],
         shift: u32,
     ) -> Vec<TraitRef> {
-        use super::quantified::{QDEPTH, local_slot};
         let mut out = Vec::with_capacity(c.apps.len());
-        let moved = |r: Region, depth: u32| match local_slot(r, depth) {
-            Some(j) => Region::bound(QDEPTH + depth, j + shift),
-            None => r,
-        };
         let mut memo = crate::names::FxMap::default();
         for a in &c.apps {
             let args: Vec<u32> = self
@@ -154,35 +198,13 @@ impl Typed {
                         .copied()
                         .unwrap_or(Region::STATIC)
                         .raw(),
-                    _ => moved(Region::from_raw(raw), 0).raw(),
+                    _ => moved(shift)(Region::from_raw(raw), 0).raw(),
                 })
                 .collect();
-            let mut items: Vec<TyId> = self.types.list(a.targs).to_vec();
-            if shift > 0 {
-                items = items
-                    .into_iter()
-                    .map(|t| {
-                        super::declproof::map_outer::<true, true>(
-                            &mut self.types,
-                            t,
-                            0,
-                            &moved,
-                            &mut memo,
-                        )
-                    })
-                    .collect();
-            }
+            let items: Vec<TyId> = self.types.list(a.targs).to_vec();
             let items: Vec<TyId> = items
                 .into_iter()
-                .map(|t| {
-                    self.types.subst(
-                        t,
-                        Subst {
-                            regions: Some(regions),
-                            types: targs,
-                        },
-                    )
-                })
+                .map(|t| self.placed(t, regions, targs, (shift, &mut memo)))
                 .collect();
             out.push(TraitRef {
                 def: a.def,
@@ -190,7 +212,57 @@ impl Typed {
                 targs: self.types.intern_list(&items),
             });
         }
+        self.normal_refs(&mut out);
         out
+    }
+
+    /// Normalizes the projections among the arguments of a trait's or
+    /// object's supertraits `refs`: `dyn B<K>` with `trait B<X: Own>:
+    /// A<X::In>` is an `A<u32>` for `<K as Own>::In = u32`. One that names
+    /// a parameter is what the assumptions of the code that asks make it
+    /// ([`Body::object_bounds`]). Whether no other is left: an impl may not
+    /// be indexed yet.
+    fn normal_refs(&mut self, refs: &mut [TraitRef]) -> bool {
+        let mut normal = true;
+        for r in refs {
+            let closed = |types: &Types, t| types.has_projections(t) && !types.has_params(t);
+            let items = self.types.list(r.targs);
+            if !(items.iter().skip(1)).any(|&t| closed(&self.types, t)) {
+                continue;
+            }
+            let mut items = items.to_vec();
+            for t in items.iter_mut().skip(1) {
+                if closed(&self.types, *t) {
+                    *t = self.normalize(*t);
+                    normal &= !closed(&self.types, *t);
+                }
+            }
+            r.targs = self.types.intern_list(&items);
+        }
+        normal
+    }
+
+    /// Type `t` of a closure's application at lifetime arguments `regions`
+    /// and type arguments `targs`, its own regions moved by a `shift`
+    /// ([`Typed::closure_apps_of`]) that `memo` is for.
+    fn placed(
+        &mut self,
+        mut t: TyId,
+        regions: &[Region],
+        targs: &[TyId],
+        (shift, memo): (u32, &mut Moved),
+    ) -> TyId {
+        if shift > 0 {
+            let types = &mut self.types;
+            t = super::declproof::map_outer::<true, true>(types, t, 0, &moved(shift), memo);
+        }
+        self.types.subst(
+            t,
+            Subst {
+                regions: Some(regions),
+                types: targs,
+            },
+        )
     }
 
     /// Whether object type `ty` meets auto trait `def`: it lists it or
@@ -254,15 +326,10 @@ impl Typed {
                 values.push((decl, k as u32, value));
             }
         }
+        let mut memo = Moved::default();
         for &(decl, k, t) in &c.fixed {
             if !values.iter().any(|&(d, j, _)| d == decl && j == k) {
-                let v = self.types.subst(
-                    t,
-                    Subst {
-                        regions: Some(&o.regions),
-                        types: &targs,
-                    },
-                );
+                let v = self.placed(t, &o.regions, &targs, (shift, &mut memo));
                 values.push((decl, k, v));
             }
         }
@@ -279,10 +346,11 @@ impl Typed {
                 targs,
             });
         }
+        let normal = self.normal_refs(&mut out);
         let out: Rc<[TraitRef]> = out.into();
         // Interning may itself have rolled nothing back; the generation
         // is the one read above.
-        if self.types.rollbacks() == generation {
+        if normal && self.types.rollbacks() == generation {
             self.object_refs.0.insert((ty, local), out.clone());
         }
         out
@@ -803,7 +871,7 @@ impl Body<'_, '_> {
             return Ok(None);
         }
         let x = super::quantified::fill_static(&mut self.cx.out, x);
-        let refs = self.cx.out.object_refs_in(y, true);
+        let refs = self.object_bounds(y, true);
         let types = &self.cx.out.types;
         let mut goals: Vec<(u32, Vec<TyId>, Vec<Region>)> = Vec::new();
         for (at, r) in refs.iter().enumerate() {
@@ -1056,7 +1124,7 @@ impl Body<'_, '_> {
             return Ok(());
         };
         let none = crate::names::NONE;
-        let refs = self.cx.out.object_refs(x);
+        let refs = self.object_bounds(x, false);
         for auto in &b.autos {
             if !a.autos.contains(auto) && !refs.iter().any(|r| r.def == *auto) {
                 return Err(self.error(node, super::solve::UNPROVED));
@@ -1140,7 +1208,7 @@ impl Body<'_, '_> {
         if o.autos.contains(&trait_def) {
             return Some(Outcome::Proved);
         }
-        let refs = self.cx.out.object_refs(s);
+        let refs = self.object_bounds(s, false);
         let mut hit: Option<usize> = None;
         for (at, r) in refs.iter().enumerate().filter(|(_, r)| r.def == trait_def) {
             self.inf.probe();
@@ -1184,6 +1252,16 @@ impl Body<'_, '_> {
             }
         }
         Some(Outcome::Proved)
+    }
+
+    /// [`Cx::object_bounds`] under the body's assumptions.
+    pub(super) fn object_bounds(&mut self, ty: TyId, local: bool) -> Rc<[TraitRef]> {
+        let refs = self.cx.out.object_refs_in(ty, local);
+        if self.cx.semantics || !names_projection(&self.cx.out.types, &refs) {
+            return refs;
+        }
+        let env = self.env();
+        self.cx.object_bounds(ty, local, &env)
     }
 
     /// The semantic view of committed goal `c` over `targs` met by an

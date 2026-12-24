@@ -1968,8 +1968,7 @@ impl Cx<'_> {
             && matches!(self.out.types.kind(s), TyKind::Dynamic { .. })
         {
             for a in self
-                .out
-                .object_refs_in(s, true)
+                .object_bounds(s, true, env)
                 .iter()
                 .copied()
                 .filter(|a| a.def == trait_def)

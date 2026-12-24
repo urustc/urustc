@@ -915,9 +915,7 @@ impl Body<'_, '_> {
         // So does an object `Self` its own equalities.
         if let Some(c) = self.known_object(self_ty)
             && self
-                .cx
-                .out
-                .object_refs(c)
+                .object_bounds(c, false)
                 .iter()
                 .any(|a| a.def == p.def || a.def == p.owner)
         {
@@ -1481,7 +1479,7 @@ impl Body<'_, '_> {
         // known type arguments, as the typed normalizer's: the binder's
         // regions follow the goal's inputs, not `'static`.
         let quantified = self.cx.out.types.dyn_quantifies(c);
-        let refs = self.cx.out.object_refs_in(c, quantified);
+        let refs = self.object_bounds(c, quantified);
         let mut hit: Option<&TraitRef> = None;
         for a in refs.iter().filter(|a| a.def == p.def) {
             let items: Vec<TyId> = self.cx.out.types.list(a.targs).to_vec();

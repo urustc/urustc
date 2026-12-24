@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-projected-supertrait-arguments/main.rs",
+  "source_sha256": "c0e205cc670be3a9af1ff67bac238fb0cbbb6714574403e65bfcccc669585841",
+  "stdout": "70\n14\n"
+}
