@@ -162,7 +162,8 @@ An empty crate produces a footer with zero bodies and zero counts.
 The normal course invocation builds without test configuration. Apply
 configuration first, then process active attributes in source order.
 `#[test]` removes a free function before its signature or body needs
-checking. A definition in an `extern "C"` ABI can still be a free function.
+checking, and [the modules inside it](../../validation/suite/rust-typed-bodies/tests/spec/hosted-module-in-attributed-item/main.rs)
+with it. A definition in an `extern "C"` ABI can still be a free function.
 A method in an impl or trait cannot. Reject list, name-value and unsafe
 spellings of the attribute. A test attribute on a macro invocation leaves
 the invocation to expand.

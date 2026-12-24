@@ -1748,6 +1748,7 @@ pub fn expand_crate(
             path,
             identity,
         };
+        config.no_prelude = true;
         loaded = names::load::load(root, provider, &config, true).map_err(plain)?;
         loaded.no_core = true;
     }

@@ -134,6 +134,7 @@ pub fn load_generated(
         defer_names: true,
         generated: Some((at.file, ext)),
         expanding: true,
+        owners: Vec::new(),
     };
     let ctx = Ctx {
         module: at.module,
@@ -183,6 +184,7 @@ pub fn load_guest(
         defer_names: true,
         generated: None,
         expanding: true,
+        owners: Vec::new(),
     };
     let result = loader.guest_root(root);
     *parts.names = loader.names;
@@ -208,11 +210,13 @@ struct Ctx {
     in_block: bool,
 }
 
-/// A step of the loading traversal: a node to visit, or the end of a file
-/// inclusion, which leaves the inclusion path.
+/// A step of the loading traversal: a node to visit, the end of a file
+/// inclusion, which leaves the inclusion path, or the end of the innermost
+/// of [`Loader::owners`].
 enum Step {
     Node(NodeId, u32),
     Leave(u32),
+    LeaveOwner,
 }
 
 struct Loader<'p> {
@@ -242,6 +246,10 @@ struct Loader<'p> {
     /// Loading for expansion, whose collection removes an item an
     /// attribute macro applies to.
     expanding: bool,
+    /// While expanding: the attributed syntax around the current node, `mod`
+    /// items aside, and whether an attribute macro takes it or something
+    /// around it, once a module in it asked.
+    owners: Vec<(NodeId, Option<bool>)>,
 }
 
 /// `expanding`: loading for expansion.
@@ -267,6 +275,7 @@ pub fn load(
         defer_names: false,
         generated: None,
         expanding,
+        owners: Vec::new(),
     };
     let krate = loader.names.intern("crate");
     loader.parse_file(root.text)?;
@@ -308,6 +317,9 @@ pub fn load(
     (config.source_gate)
         .check(no_core, no_std, feature)
         .map_err(|message| NameError::new(0, 0, message))?;
+    if no_core {
+        loader.config.to_mut().no_prelude = true;
+    }
     loader.plans.push(ModPlan {
         name: krate,
         file: 0,
@@ -472,6 +484,10 @@ impl Loader<'_> {
                     self.active[file as usize] -= 1;
                     continue;
                 }
+                Step::LeaveOwner => {
+                    self.owners.pop();
+                    continue;
+                }
             };
             let file_id = contexts[at as usize].file;
             let source = &self.files[file_id as usize];
@@ -517,12 +533,67 @@ impl Loader<'_> {
                 }
                 _ => {}
             }
+            if let Some(attributed) = attributed
+                && self.expanding
+                && next == at
+            {
+                self.owners.push((attributed, None));
+                stack.push(Step::LeaveOwner);
+            }
             let source = &self.files[file_id as usize];
             scratch.clear();
             walk::children(&source.ast, owned, &mut scratch);
             stack.extend(scratch.iter().rev().map(|&child| Step::Node(child, next)));
         }
         Ok(())
+    }
+
+    /// The configured attributes of `node` in file `file`.
+    fn attrs_of(
+        &self,
+        file: u32,
+        node: NodeId,
+    ) -> Result<Vec<crate::configuration::AttrEffect>, NameError> {
+        let source = &self.files[file as usize];
+        let ast = &source.ast;
+        let ext = match self.generated {
+            Some((generated, ext)) if generated == file => {
+                // A fresh copy, whose unit borrows this file's syntax (a
+                // pattern's binding keeps the generated unit's lifetime).
+                let mut ext: crate::configuration::Ext<'_> = ext;
+                if let Some(captured) = &mut ext.captured {
+                    captured.unit = Some(ast);
+                }
+                Some(ext)
+            }
+            _ => None,
+        };
+        walk::effective_attrs_with(ast, &source.text, &self.config, node, ext)
+            .map_err(|error| NameError::new(file, error.offset, error.message))
+    }
+
+    /// Whether collection removes one of the owners around a module in file
+    /// `file`, and the module with it. The owners not asked yet are of that
+    /// file: a file's own module asked for those around it.
+    fn in_removed(&mut self, file: u32) -> Result<bool, NameError> {
+        let mut removed = false;
+        let mut at = self.owners.len();
+        while at > 0 && !removed {
+            let (node, known) = self.owners[at - 1];
+            if let Some(known) = known {
+                removed = known;
+                break;
+            }
+            let attrs = self.attrs_of(file, node)?;
+            let source = &self.files[file as usize];
+            let (forest, no_prelude) = (source.ast.attr_forest(), self.config.no_prelude);
+            removed = crate::expand::attrs::has_candidate(forest, &source.text, &attrs, no_prelude);
+            at -= 1;
+        }
+        for (_, known) in &mut self.owners[at..] {
+            *known = Some(removed);
+        }
+        Ok(removed)
     }
 
     /// Declares the module of one `mod` item and returns the context of
@@ -536,6 +607,9 @@ impl Loader<'_> {
     ) -> Result<Option<Child>, NameError> {
         let ctx = &contexts[at as usize];
         let file_id = ctx.file;
+        if !self.owners.is_empty() && self.in_removed(file_id)? {
+            return Ok(None);
+        }
         let source = &self.files[file_id as usize];
         let ast = &source.ast;
         let Kind::Item(item_id) = ast.node(item_node).kind else {
@@ -547,21 +621,8 @@ impl Loader<'_> {
         };
         let name_span = item.name.get().expect("a module has a name");
         let spelling = &source.text[name_span.lo as usize..name_span.hi as usize];
-        let ext = match self.generated {
-            Some((file, ext)) if file == file_id => {
-                // A fresh copy, whose unit borrows this file's syntax (a
-                // pattern's binding keeps the generated unit's lifetime).
-                let mut ext: crate::configuration::Ext<'_> = ext;
-                if let Some(captured) = &mut ext.captured {
-                    captured.unit = Some(ast);
-                }
-                Some(ext)
-            }
-            _ => None,
-        };
         let attrs = match attributed {
-            Some(node) => walk::effective_attrs_with(ast, &source.text, &self.config, node, ext)
-                .map_err(|error| NameError::new(file_id, error.offset, error.message))?,
+            Some(node) => self.attrs_of(file_id, node)?,
             None => Vec::new(),
         };
         // Collection removes an attribute macro's item, and its output
