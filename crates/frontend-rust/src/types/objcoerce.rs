@@ -265,6 +265,32 @@ impl Typed {
         )
     }
 
+    /// The value that the supertraits of closure `c`'s trait give the
+    /// `Output` of its callable supertrait, with that one's inputs' tuple,
+    /// at `regions` and `targs` as [`Typed::closure_apps_of`]'s: a source
+    /// core's; an async one's with `is_async`.
+    pub(super) fn callable_super(
+        &mut self,
+        c: &ObjectClosure,
+        regions: &[Region],
+        targs: &[TyId],
+        (shift, is_async): (u32, bool),
+    ) -> Option<(TyId, TyId)> {
+        let traits = &self.traits;
+        let &(_, app, output) = c.fixed.iter().find(|&&(decl, _, _)| {
+            (traits.assoc_of.get(&decl))
+                .and_then(|&at| traits.lang_of(traits.decls[at as usize].def))
+                .is_some_and(|lang| match is_async {
+                    true => lang.async_callable_kind().is_some(),
+                    false => lang.callable_kind().is_some(),
+                })
+        })?;
+        let &inputs = self.types.list(c.apps[app as usize].targs).get(1)?;
+        let mut memo = Moved::default();
+        let mut place = |t| self.placed(t, regions, targs, (shift, &mut memo));
+        Some((place(inputs), place(output)))
+    }
+
     /// Whether object type `ty` meets auto trait `def`: it lists it or
     /// its principal's closure names it (rustc's object candidate; no
     /// object meets an auto trait structurally).

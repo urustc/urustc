@@ -20,6 +20,7 @@
 use super::body::{Body, Expect};
 use super::infer::{CLOSURE, T, VarKind, View};
 use super::solve::Outcome;
+use super::traits::TraitRef;
 use super::ty::{ClosureShape, List, Region, TyId, TyKind};
 use super::{TResult, UNSUPPORTED};
 use crate::names::{FxMap, NONE, node_key};
@@ -659,16 +660,25 @@ impl Body<'_, '_> {
             ),
             View::Var(_) => {
                 let e = self.inf.shallow(e);
-                let mut found = None;
+                let mut found: Option<(u32, T, usize, u32)> = None;
+                // The closure's bounds by other traits, whose supertraits
+                // may be callable.
+                let mut others: Vec<(usize, u32)> = Vec::new();
                 for (at, g) in self.goals.iter().enumerate().rev() {
-                    if self.any_callable_kind(g.def, is_async).is_none() || g.targs.len() < 2 {
-                        continue;
-                    }
-                    if self.inf.shallow(g.targs[0]) == e {
-                        found = Some((g.def, g.targs[1], at, g.binder));
+                    // A use's goals are pushed together.
+                    if found.is_some_and(|(_, _, at, _)| self.goals[at].node != g.node) {
                         break;
                     }
+                    if g.targs.first().is_none_or(|&t| self.inf.shallow(t) != e) {
+                        continue;
+                    }
+                    if self.any_callable_kind(g.def, is_async).is_none() {
+                        others.push((at, g.def));
+                    } else if g.targs.len() > 1 && found.is_none() {
+                        found = Some((g.def, g.targs[1], at, g.binder));
+                    }
                 }
+                others.retain(|&(_, def)| self.cx.callable_super_kind(def, is_async).is_some());
                 // A source callable bound's signature: its inputs' tuple,
                 // then the `Output` its equality projects, under the
                 // bound's binder.
@@ -678,6 +688,10 @@ impl Body<'_, '_> {
                         .map(|sig| (sig, at)),
                     other => other.map(|(_, sig, at, _)| (sig, at)),
                 };
+                let found = found.or_else(|| {
+                    let mut supers = others.iter().map(|&(at, _)| at);
+                    supers.find_map(|at| Some((self.supertrait_goal_sig(at, is_async)?, at)))
+                });
                 let Some((sig, at)) = found else {
                     return match self.defining_callable_sig(e).filter(|_| !is_async) {
                         Some((sig, kind)) => (Some(sig), Some(kind), NONE),
@@ -697,6 +711,12 @@ impl Body<'_, '_> {
                         && g.targs.first().is_some_and(|&t| self.inf.shallow(t) == e)
                     {
                         kind = Some(kind.map_or(k, |m| m.min(k)));
+                    }
+                }
+                for (at, def) in others {
+                    if self.goals[at].node == node {
+                        let given = self.cx.callable_super_kind(def, is_async);
+                        kind = super::callable::least(kind, given);
                     }
                 }
                 (Some(sig), kind, node.index())
@@ -723,9 +743,8 @@ impl Body<'_, '_> {
                     .object_callable(ty)
                     .or_else(|| self.cx.source_object_sig(ty))
                 else {
-                    let sig = self
-                        .supertrait_object_sig(ty, arity)
-                        .map(|sig| self.expected_body(sig, is_async));
+                    let sig = self.supertrait_object_sig(ty).filter(|s| s.1 == arity);
+                    let sig = sig.map(|(sig, _)| self.expected_body(sig, is_async));
                     return (sig, None, NONE);
                 };
                 let TyKind::Function { params, .. } = self.cx.out.types.kind(sig) else {
@@ -738,12 +757,13 @@ impl Body<'_, '_> {
         }
     }
 
-    /// The signature over `arity` inputs that object `ty` of a trait with
-    /// a source core's callable supertrait expects of a closure: the
-    /// `Output` equality that bound fixes (rustc's object types carry
-    /// their supertraits' projections), which gives no callable kind.
-    fn supertrait_object_sig(&mut self, ty: TyId, arity: usize) -> Option<T> {
-        let refs = self.cx.out.object_refs(ty);
+    /// The signature of object `ty` of a trait with a source core's
+    /// callable supertrait, and its number of inputs: the `Output` equality
+    /// that bound fixes (rustc's object types carry their supertraits'
+    /// projections). A closure that the object expects takes it, without a
+    /// callable kind.
+    pub(super) fn supertrait_object_sig(&mut self, ty: TyId) -> Option<(T, usize)> {
+        let refs = self.object_bounds(ty, true);
         let traits = &self.cx.out.traits;
         let equality = refs.iter().find(|r| {
             let owner = traits.assoc_of.get(&r.def);
@@ -759,12 +779,80 @@ impl Body<'_, '_> {
             return None;
         };
         let params: Vec<T> = types.list(inputs).iter().map(|&t| T::canon(t)).collect();
-        if params.len() != arity {
-            return None;
-        }
         let output = T::canon(output);
-        let quantified = self.quantified_sig(&params, output);
-        quantified.or_else(|| Some(self.inf.function(0, &params, output, false)))
+        let sig = match self.quantified_sig(&params, output) {
+            Some(sig) => sig,
+            None => self.inf.function(0, &params, output, false),
+        };
+        Some((sig, params.len()))
+    }
+
+    /// The signature that goal `at`'s trait expects of a closure by its
+    /// callable supertrait.
+    fn supertrait_goal_sig(&mut self, at: usize, is_async: bool) -> Option<T> {
+        let goal = self.goals[at].clone();
+        let args = (goal.regions).or_else(|| self.quantified_args.get(&goal.serial).copied());
+        let bound = (goal.def, args.unwrap_or(List::EMPTY));
+        self.supertrait_sig(bound, &goal.targs, is_async)
+    }
+
+    /// The signature that a bound by trait `def` at lifetime arguments
+    /// `args` and type arguments `targs` expects of a closure by its
+    /// callable supertrait: `fn(u32) -> bool` for `F: Rule` with `trait
+    /// Rule: Fn(u32) -> bool` (rustc's `deduce_closure_signature` reads the
+    /// elaborated bounds).
+    pub(super) fn supertrait_sig(
+        &mut self,
+        (def, args): (u32, List),
+        targs: &[T],
+        is_async: bool,
+    ) -> Option<T> {
+        let args = self.cx.out.types.list(args);
+        let regions: Vec<Region> = args.iter().map(|&raw| Region::from_raw(raw)).collect();
+        // The bound's own lifetimes precede the supertrait's.
+        let slots = regions
+            .iter()
+            .filter_map(|&r| super::quantified::local_slot(r, 0));
+        let mut own = slots.max().map_or(0, |slot| slot + 1);
+        for &t in targs {
+            own = own.max(self.own_lifetimes(t));
+        }
+        let closure = self.cx.object_closure(def);
+        let identity = self.cx.identity_targs(def);
+        let identity: Vec<TyId> = self.cx.out.types.list(identity).to_vec();
+        let library = |a: &TraitRef| self.cx.k.callable_kind(a.def).is_some();
+        if closure.apps.iter().any(library) {
+            let apps = (self.cx.out).closure_apps_of(&closure, &regions, &identity, own);
+            let app = apps.iter().find(|a| library(a))?;
+            let &sig = self.cx.out.types.list(app.targs).get(1)?;
+            return Some(self.inf.instantiate(&mut self.cx.out.types, sig, targs));
+        }
+        let form = (own, is_async);
+        let given = (self.cx.out).callable_super(&closure, &regions, &identity, form);
+        // An ordinary callable's output is an async closure's future.
+        let future = is_async && given.is_none();
+        let (inputs, output) = given.or_else(|| {
+            let form = (own, false);
+            is_async.then(|| (self.cx.out).callable_super(&closure, &regions, &identity, form))?
+        })?;
+        let types = &mut self.cx.out.types;
+        let inputs = self.inf.instantiate(types, inputs, targs);
+        let output = self.inf.instantiate(types, output, targs);
+        let View::Tuple(inputs) = self.view(inputs) else {
+            return None;
+        };
+        let types = &self.cx.out.types;
+        let params: Vec<T> = (0..self.inf.child_count(inputs, types))
+            .map(|at| self.inf.child(inputs, types, at))
+            .collect();
+        let sig = match self.quantified_sig(&params, output) {
+            Some(sig) => sig,
+            None => self.outer_sig(&params, output),
+        };
+        Some(match future {
+            true => self.expected_body(sig, true),
+            false => sig,
+        })
     }
 
     /// The callable kind, signature and arity of a source core's callable
@@ -858,6 +946,18 @@ impl Body<'_, '_> {
         Some(self.inf.function(binder, &params, result, false))
     }
 
+    /// `fn(params..) -> result` of types whose lifetimes lie outside the
+    /// signature's binder (`F: Fn(&'x u8) -> &'x u8`).
+    pub(super) fn outer_sig(&mut self, params: &[T], result: T) -> T {
+        let mut below = |t: T| match self.resolve(t) {
+            Some(c) => T::canon(self.cx.out.types.shift(c, 1)),
+            None => t,
+        };
+        let params: Vec<T> = params.iter().map(|&t| below(t)).collect();
+        let result = below(result);
+        self.inf.function(0, &params, result, false)
+    }
+
     /// `for<..> fn(params..) -> result` when complete `params` and `result`
     /// name a quantified bound's own regions ([`super::quantified::QDEPTH`]
     /// form), rebound by the signature in canonical form.
@@ -896,7 +996,19 @@ impl Body<'_, '_> {
     /// quantified bound still in its environment form (its result open)
     /// as unrecorded regions.
     fn unquantified(&mut self, t: T) -> T {
-        use super::quantified::{QDEPTH, is_local, slot_count};
+        let count = self.own_lifetimes(t);
+        if count == 0 {
+            return t;
+        }
+        let opened = vec![Region::AUTOREF; count as usize];
+        let types = &mut self.cx.out.types;
+        (self.inf).instantiate_bound(types, t, &opened, super::quantified::QDEPTH)
+    }
+
+    /// The number of a quantified bound's own lifetimes up to the last that
+    /// `t` names.
+    fn own_lifetimes(&mut self, t: T) -> u32 {
+        use super::quantified::{is_local, slot_count};
         let mut count = 0;
         let mut note = |r: Region| {
             if let Some((_, i)) = r.as_bound().filter(|_| is_local(r)) {
@@ -937,13 +1049,7 @@ impl Body<'_, '_> {
                 }
             }
         }
-        let count = known.max(count);
-        if count == 0 {
-            return t;
-        }
-        let opened = vec![Region::AUTOREF; count as usize];
-        let types = &mut self.cx.out.types;
-        self.inf.instantiate_bound(types, t, &opened, QDEPTH)
+        known.max(count)
     }
 
     /// The closure a callee of type `callee` calls, its signature and the

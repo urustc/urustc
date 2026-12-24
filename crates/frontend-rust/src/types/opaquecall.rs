@@ -368,19 +368,28 @@ impl Body<'_, '_> {
 
     /// The signature a closure expected as opened opaque result `e` (a
     /// defining body's hidden variable) takes from its first callable
-    /// bound, and the least kind of its callable bounds.
+    /// bound or a bound's callable supertrait, and the least kind of them.
     pub(super) fn defining_callable_sig(&mut self, e: T) -> Option<(T, u8)> {
         use super::traits::Lang;
         let e = self.inf.shallow(e);
         let defining: Vec<(u32, T)> = self.inf.defining.iter().map(|d| (d.0, d.1)).collect();
         let id = defining.into_iter().find(|d| self.inf.shallow(d.1) == e)?.0;
         let refs = self.cx.out.opaques.decls[id as usize].refs.clone();
+        let supers: Vec<(TraitRef, u8)> = (refs.iter())
+            .filter_map(|r| Some((*r, self.cx.callable_super_kind(r.def, false)?)))
+            .collect();
+        let kind = supers.iter().map(|s| s.1).min()?;
         let traits = &self.cx.out.traits;
         let source = |def: u32| traits.lang_of(def).and_then(Lang::callable_kind);
-        let kind = refs
-            .iter()
-            .filter_map(|r| self.cx.k.callable_kind(r.def).or_else(|| source(r.def)))
-            .min()?;
+        let direct = |def: u32| self.cx.k.callable_kind(def).or_else(|| source(def));
+        if !supers.iter().any(|(r, _)| direct(r.def).is_some()) {
+            return supers.into_iter().find_map(|(r, _)| {
+                let targs: Vec<T> = (self.cx.out.types.list(r.targs).iter())
+                    .map(|&t| T::canon(t))
+                    .collect();
+                Some((self.supertrait_sig((r.def, r.args), &targs, false)?, kind))
+            });
+        }
         let library = refs.iter().find_map(|r| {
             self.cx.k.callable_kind(r.def)?;
             let targs = self.cx.out.types.list(r.targs);

@@ -20,7 +20,7 @@ use super::body::Body;
 use super::elab::{Lower, Mode};
 use super::infer::{T, View};
 use super::solve::Outcome;
-use super::traits::TraitRef;
+use super::traits::{Lang, TraitRef};
 use super::ty::{List, Region, Subst, TyId, TyKind, Types};
 use super::{Cx, TResult, UNSUPPORTED};
 use crate::names::{DefKind, FxMap, NONE, Ns, node_key};
@@ -40,6 +40,11 @@ pub struct Callable {
     pub bound: u64,
 }
 
+/// The lesser of two callable kinds that may be missing.
+pub(super) fn least(a: Option<u8>, b: Option<u8>) -> Option<u8> {
+    a.into_iter().chain(b).min()
+}
+
 /// The crate's callable bounds by function.
 pub type Callables = FxMap<u32, Vec<Callable>>;
 
@@ -54,6 +59,9 @@ pub struct CallableSupers {
     /// What each body's owner assumes through both, at the type table's
     /// rollback count it was interned under.
     given: FxMap<u32, (u32, std::rc::Rc<[Callable]>)>,
+    /// The least callable kinds among each trait's supertraits, ordinary
+    /// and async ([`Cx::callable_super_kind`]).
+    kinds: FxMap<u32, [Option<u8>; 2]>,
     /// What each body assumes whose signatures name projections
     /// ([`Cx::decided_callables`]), alike.
     decided: FxMap<u32, (u32, std::rc::Rc<[Callable]>)>,
@@ -487,6 +495,56 @@ impl Cx<'_> {
             return own.any(|p| self.k.callable_kind(p.tref.def).is_some());
         }
         (self.self_bounds(def).iter()).any(|&(file, b)| self.callable_trait_of(file, b).is_some())
+    }
+
+    /// The least callable kind among trait `def` and its supertraits, an
+    /// ordinary one, or for an async closure an async one if there is any:
+    /// what a bound by it asks of a closure. Computed once per trait.
+    pub(super) fn callable_super_kind(&mut self, def: u32, is_async: bool) -> Option<u8> {
+        let kinds = match self.callable_supers.kinds.get(&def) {
+            Some(&found) => found,
+            None => {
+                let mut kinds = [None::<u8>; 2];
+                let mut seen: FxMap<u32, ()> = FxMap::default();
+                let mut stack = vec![def];
+                while let Some(t) = stack.pop() {
+                    if seen.insert(t, ()).is_some() {
+                        continue;
+                    }
+                    let lang = self.out.traits.lang_of(t);
+                    let library = match self.callable_supers.traits.contains(&t) {
+                        true => self.library_super_kind(t),
+                        false => None,
+                    };
+                    let library = self.k.callable_kind(t).or(library);
+                    let found = [
+                        lang.and_then(Lang::callable_kind).or(library),
+                        lang.and_then(Lang::async_callable_kind),
+                    ];
+                    for (kind, found) in kinds.iter_mut().zip(found) {
+                        *kind = least(*kind, found);
+                    }
+                    stack.extend(self.self_supertraits(t).iter().copied());
+                }
+                self.callable_supers.kinds.insert(def, kinds);
+                kinds
+            }
+        };
+        kinds[1].filter(|_| is_async).or(kinds[0])
+    }
+
+    /// The least kind of the library's callable traits that bound trait
+    /// `def` itself.
+    fn library_super_kind(&self, def: u32) -> Option<u8> {
+        if self.k.imported.contains(def) {
+            let own = self.out.traits.supers_of(def);
+            return own.filter_map(|p| self.k.callable_kind(p.tref.def)).min();
+        }
+        let bounds = self.self_bounds(def);
+        let kinds = bounds
+            .iter()
+            .filter_map(|&(file, b)| self.callable_trait_of(file, b));
+        kinds.min()
     }
 
     /// The callable bounds the traits function `def` assumes have as

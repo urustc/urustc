@@ -108,17 +108,7 @@ impl Body<'_, '_> {
             }
             let sig = match self.quantified_sig(&inputs, result) {
                 Some(sig) => sig,
-                None => {
-                    // The caller's lifetimes lie outside the signature's
-                    // binder (`F: Fn(&'x u8) -> &'x u8`).
-                    let mut below = |t: T| match self.resolve(t) {
-                        Some(c) => T::canon(self.cx.out.types.shift(c, 1)),
-                        None => t,
-                    };
-                    let inputs: Vec<T> = inputs.iter().map(|&t| below(t)).collect();
-                    let result = below(result);
-                    self.inf.function(0, &inputs, result, false)
-                }
+                None => self.outer_sig(&inputs, result),
             };
             return Ok(Some((sig, (kind as u8, derefs, subject))));
         }
@@ -126,8 +116,8 @@ impl Body<'_, '_> {
     }
 
     /// The signature of call `node` of kind `kind` on object `subject`
-    /// whose own binder has lifetimes: its callable principal's, under
-    /// that binder ([`Cx::source_object_sig`](super::Cx)), which the
+    /// whose own binder has lifetimes: its callable principal's or
+    /// principal's supertrait's, under that binder ([`Cx::source_object_sig`](super::Cx)), which the
     /// goal's inputs `args` and the method's output `result` meet (their
     /// regions are the region checker's); `None` for another subject.
     fn object_binder_sig(
@@ -147,12 +137,18 @@ impl Body<'_, '_> {
         if binders == 0 {
             return Ok(None);
         }
-        let Some((_, sig)) = self
-            .cx
-            .source_object_sig(subject)
-            .filter(|&(own, _)| own == kind)
-        else {
-            return Ok(None);
+        let sig = match self.cx.source_object_sig(subject) {
+            Some((own, sig)) if own == kind => sig,
+            Some(_) => return Ok(None),
+            // A callable supertrait's (`dyn for<'a> Rule<'a>` with `trait
+            // Rule<'a>: Fn(&'a str) -> &'a str`).
+            None => {
+                let sig = self.supertrait_object_sig(subject);
+                let Some(sig) = sig.and_then(|(sig, _)| self.resolve(sig)) else {
+                    return Ok(None);
+                };
+                sig
+            }
         };
         let TyKind::Function {
             params,

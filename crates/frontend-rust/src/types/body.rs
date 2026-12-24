@@ -569,6 +569,11 @@ pub struct Body<'c, 'a> {
     pub env_traits: bool,
     /// The semantic view's selections (only for that view).
     pub sem: super::semantic::Pending,
+    /// The lifetime arguments of the goals of quantified bounds outside the
+    /// semantic view, by [`super::solve::Goal::serial`]: what a closure
+    /// expects from such a bound's callable supertrait names them
+    /// ([`Body::closure_expectation`]).
+    pub(super) quantified_args: FxMap<u32, super::ty::List>,
 }
 
 pub fn check_function(cx: &mut Cx<'_>, scratch: &mut Scratch, def: u32) -> TResult<()> {
@@ -987,6 +992,7 @@ impl<'c, 'a> Body<'c, 'a> {
             called_member: None,
             env_traits: false,
             sem: Default::default(),
+            quantified_args: FxMap::default(),
         }
     }
 

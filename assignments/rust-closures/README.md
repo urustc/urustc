@@ -215,6 +215,8 @@ LowIR instances.
   `trait Rule: Fn(&u32) -> bool`. Each elided lifetime in that bound is the
   signature's own, chosen by each call
   ([example](../../validation/suite/rust-closures/tests/spec/hosted-callable-supertrait-objects/main.rs)).
+  A closure passed where a [bound by such a trait](../../validation/suite/rust-closures/tests/spec/hosted-callable-supertrait-bounds/main.rs)
+  is expected takes its parameter types, result and kind from the supertrait.
   An [inferred collection](../../validation/suite/rust-closures/tests/spec/pending-callback-inputs/collections/)
   may obtain its type from two branches. The empty branch determines
   the container and the other branch supplies the item through a trait

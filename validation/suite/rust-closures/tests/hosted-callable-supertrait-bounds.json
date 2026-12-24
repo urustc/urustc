@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-callable-supertrait-bounds/main.rs",
+  "source_sha256": "b3741eae56e11a459f40c16fcb7ec1b1a2c5ad3a954c3dc144a1c3f185525398",
+  "stdout": "5 5\ntrue\n6 in 4\n5\n5\n left\n"
+}

@@ -488,6 +488,13 @@ impl Body<'_, '_> {
                 },
                 false => (0, false),
             };
+            if !self.cx.semantics
+                && p.args != List::EMPTY
+                && (self.cx.out.types.list(p.args).iter())
+                    .any(|&r| super::quantified::is_local(Region::from_raw(r)))
+            {
+                self.quantified_args.insert(self.inf.goal_serial, p.args);
+            }
             if binder > 0 {
                 self.note_goal_template(node, p, early, targs);
                 self.note_quantified_subjects(first, &goal);
