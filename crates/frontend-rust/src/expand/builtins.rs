@@ -279,18 +279,14 @@ impl Session<'_> {
                 }
                 // A whole-graph guest's root module is named after its
                 // crate.
-                let mut parts = Vec::new();
-                let mut module = p.ctx.module;
-                while module != NONE {
-                    let m = &self.c.krate.modules[module as usize];
-                    parts.push(match module {
-                        0 => self.crate_name.clone(),
-                        _ => self.c.krate.name(m.name).to_owned(),
-                    });
-                    module = m.parent;
-                }
-                parts.reverse();
-                (string_literal(&parts.join("::")), TokenKind::Str)
+                let (root, inner) = self.module_names(p.ctx.module);
+                let k = &self.c.krate;
+                let root = match root {
+                    0 => self.crate_name.as_str(),
+                    _ => k.name(k.modules[root as usize].name),
+                };
+                let path = [&[root.to_owned()], &inner[..]].concat();
+                (string_literal(&path.join("::")), TokenKind::Str)
             }
             Builtin::Stringify => {
                 let state = self.c.pa8.as_deref().expect("expansion state");

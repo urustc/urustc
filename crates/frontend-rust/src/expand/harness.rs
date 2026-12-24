@@ -92,13 +92,8 @@ impl Session<'_> {
         if entrance != Entrance::Tests {
             return Ok(());
         }
-        let mut path = vec![name.clone()];
-        let mut at = module;
-        while at.parent != NONE {
-            path.push(self.c.krate.name(at.name).to_owned());
-            at = self.c.krate.modules[at.parent as usize];
-        }
-        path.reverse();
+        let (_, mut path) = self.module_names(w.ctx.module);
+        path.push(self.shown_name(&name, (file, span.lo)));
         let path = path.join("::");
         let case = self.case(w, (&name, span.lo), &path);
         self.harness.names.push(path);

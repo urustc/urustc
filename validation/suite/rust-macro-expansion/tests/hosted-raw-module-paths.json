@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-raw-module-paths/main.rs",
+  "source_sha256": "8197067623533c1bf3b0e47cb77cd70bdfc455277c0ea65cb1a3c3a201e3ff12",
+  "stdout": "<main::r#type> main::r#type::r#match\nmain::r#type::plain main::raw::union\n"
+}

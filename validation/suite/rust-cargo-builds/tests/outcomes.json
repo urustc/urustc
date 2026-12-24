@@ -1825,6 +1825,43 @@
       ]
     },
     {
+      "name": "test-harness-raw-names",
+      "files": [
+        "raw_names_harness.rs"
+      ],
+      "args": [
+        "--edition",
+        "2024",
+        "--test",
+        "raw_names_harness.rs"
+      ],
+      "status": 0,
+      "runs": [
+        {
+          "program": "raw_names_harness",
+          "args": [
+            "--test-threads=1"
+          ],
+          "status": 0,
+          "results": [
+            [
+              3,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "program": "raw_names_harness",
+          "args": [
+            "--list"
+          ],
+          "status": 0,
+          "results": []
+        }
+      ]
+    },
+    {
       "name": "test-dependency-overflow",
       "files": [
         "double.rs",

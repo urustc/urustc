@@ -10,9 +10,11 @@
 //! - Any other is source text of the crate it stands in: an invocation's
 //!   input, or an `include!`d file, whose cached text several crates share.
 
-use super::{FileInfo, INHERIT, MacroKind, State, find_origin};
+use super::{FileInfo, INHERIT, MacroKind, Session, State, find_origin};
 use crate::edition::Edition;
+use crate::lexer::keyword;
 use crate::names::{Crate, NONE};
+use crate::syntax::NodeId;
 
 /// Where a token's edition comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,6 +102,41 @@ impl State {
             let mac = &self.macros[inv.mac as usize];
             matches!(mac.kind, MacroKind::Procedural { .. })
         })
+    }
+}
+
+impl Session<'_> {
+    /// Name `name`, written at `offset` of unit `file`, as a path in a
+    /// string shows it: one that is a keyword in the edition there with its
+    /// `r#` (rustc's `Ident::guess_print_mode`).
+    pub(super) fn shown_name(&self, name: &str, (file, offset): (u32, u32)) -> String {
+        let name = name.strip_prefix("r#").unwrap_or(name);
+        let state = self.c.pa8.as_deref().expect("expansion state");
+        let raw = keyword(name.as_bytes()).is_some_and(|kw| {
+            kw.can_be_raw() && kw.reserved_in(state.edition_at(&self.c.krate, file, offset))
+        });
+        format!("{}{name}", if raw { "r#" } else { "" })
+    }
+
+    /// The root of module `module`'s crate, and the names from there to the
+    /// module, outermost first ([`Self::shown_name`]).
+    pub(super) fn module_names(&self, module: u32) -> (u32, Vec<String>) {
+        let k = &self.c.krate;
+        let mut names = Vec::new();
+        let mut at = module;
+        loop {
+            let m = &k.modules[at as usize];
+            if m.parent == NONE {
+                break;
+            }
+            let d = &k.defs[m.def as usize];
+            let ast = &k.files[d.file as usize].ast;
+            let place = ast.node(NodeId::from_index(d.node)).span.lo;
+            names.push(self.shown_name(k.name(m.name), (d.file, place)));
+            at = m.parent;
+        }
+        names.reverse();
+        (at, names)
     }
 }
 

@@ -829,7 +829,7 @@
     "test": "rust-library-bindings/tests/spec/hosted-destructuring-order/main.rs",
     "path": "rust-cargo-builds/hosted/regressions.json",
     "before": "f0559303d2d6668854e8f4e2830d9b5209a93470",
-    "after": "181c8c611d18869c964514226de3e758e9f1f392",
+    "after": "7426c078b87104799697e3ba31ee01d004796774",
     "reason": "Lists the programs over the standard library that urustc adds to earlier lessons. None of RustGM's is removed."
   },
   {
@@ -892,15 +892,15 @@
     "test": "rust-cargo-builds/tests/direct/configured_out_harness.rs",
     "path": "rust-cargo-builds/tests/README.md",
     "before": "786224a6e863e2bb3750aafb316d3ba145c22c44",
-    "after": "2b069011d58980a7dd4dde7de956e9cc3e7fa0f1",
+    "after": "a837bccc216fe92c82ff4342ac2e4f07d000e5f4",
     "reason": "Describes the added harness cases and the cases on lints in macro output."
   },
   {
     "test": "rust-cargo-builds/tests/direct/configured_out_harness.rs",
     "path": "rust-cargo-builds/tests/outcomes.json",
     "before": "345570bf45bf4b89558ac364be78e3ef73d707ce",
-    "after": "ae6cfbcbf994c4f6be9b48c76ff38613839d9282",
-    "reason": "Declares the added cases `test-harness-configured-out`, `test-harness-repeated`, `macro-item-lints` and `macro-item-lints-own`. The other cases are the same."
+    "after": "aa8d69eca75f8383a2e96c1d0b0d42c4f6849559",
+    "reason": "Declares the added cases `test-harness-configured-out`, `test-harness-repeated`, `test-harness-raw-names`, `macro-item-lints` and `macro-item-lints-own`. The other cases are the same."
   },
   {
     "test": "rust-intrinsics-and-atomics/tests/spec/hosted-large-moves/main.rs",
