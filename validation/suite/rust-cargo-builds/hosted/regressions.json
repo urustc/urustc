@@ -31,6 +31,7 @@
     "pa20/tests/hosted-clauses-as-written.json",
     "pa20/tests/hosted-conditions-ask-again.json",
     "pa20/tests/hosted-conditions-on-generic-types.json",
+    "pa20/tests/hosted-constant-type-lifetimes.json",
     "pa20/tests/hosted-copy-under-composite-bounds-reject.json",
     "pa20/tests/hosted-copy-under-composite-bounds.json",
     "pa20/tests/hosted-decided-result-bounds.json",

@@ -492,8 +492,6 @@ impl Cx<'_> {
         };
         let want = self.out.types.subst(declared, s);
         let written = (want, have);
-        // Normalization erases regions: a projected declaration is
-        // compared up to them.
         let projected =
             self.out.types.has_projections(want) || self.out.types.has_projections(have);
         // The definitions keep the goals' regions (the semantic view
@@ -513,18 +511,28 @@ impl Cx<'_> {
         if differ && !(projected && self.const_types_agree_assuming(at, written)) {
             return Err(self.error(file, node, super::INCOMPATIBLE));
         }
-        if projected || !lifetimes {
+        if !lifetimes {
             return Ok(());
         }
-        let mut pairs = Vec::new();
-        self.sub_pairs(have, want, Variance::Co, &mut pairs);
-        if !pairs.is_empty() {
-            let mut env = self.region_env(own);
-            if pairs.iter().any(|&(long, short)| !env.holds(long, short)) {
-                return Err(self.error(file, node, IMPL_LIFETIME));
-            }
+        // The impl's own definitions and assumptions give a projection its
+        // lifetimes.
+        let mark = self.out.types.mark();
+        let mut compared = [have, want];
+        if projected {
+            compared = [written.1, written.0];
+            self.as_impl_defines(own, compared.iter_mut());
         }
-        Ok(())
+        let mut pairs = Vec::new();
+        self.sub_pairs(compared[0], compared[1], Variance::Co, &mut pairs);
+        let held = pairs.is_empty() || {
+            let mut env = self.region_env(own);
+            pairs.iter().all(|&(long, short)| env.holds(long, short))
+        };
+        self.out.types.rollback(mark);
+        match held {
+            true => Ok(()),
+            false => Err(self.error(file, node, IMPL_LIFETIME)),
+        }
     }
 
     /// Whether impl `at`'s constant type and its declaration's (`written`:
@@ -664,22 +672,17 @@ impl Cx<'_> {
                         args: s, targs: y, ..
                     },
                 ) => {
-                    let variances = self.out.variances_of(def);
-                    let rs = types.list(r);
-                    let ss = types.list(s);
-                    let at = |i: usize| variances.get(i).copied().unwrap_or(Variance::Inv);
-                    for (i, (&p, &q)) in rs.iter().zip(ss).enumerate() {
-                        region(
-                            Region::from_raw(p),
-                            Region::from_raw(q),
-                            v.xform(at(i)),
-                            depth,
-                            out,
-                        );
+                    let at = |own: &[Variance], i: usize| {
+                        v.xform(own.get(i).copied().unwrap_or(Variance::Inv))
+                    };
+                    let own = self.out.variances_of(def);
+                    for (i, (&p, &q)) in types.list(r).iter().zip(types.list(s)).enumerate() {
+                        let (p, q) = (Region::from_raw(p), Region::from_raw(q));
+                        region(p, q, at(own, i), depth, out);
                     }
-                    let n = rs.len();
+                    let own = self.out.type_variances_of(def);
                     for (i, (&p, &q)) in types.list(x).iter().zip(types.list(y)).enumerate() {
-                        stack.push((p, q, v.xform(at(n + i)), depth));
+                        stack.push((p, q, at(own, i), depth));
                     }
                 }
                 (TyKind::Tuple(x), TyKind::Tuple(y)) => {

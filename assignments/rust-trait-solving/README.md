@@ -444,6 +444,8 @@ and a [receiver with no implementation](../../validation/suite/rust-trait-solvin
 As in a free constant, an elided reference lifetime in an associated constant's
 type is `'static` when its trait or impl has no lifetime in scope
 (`tests/spec/constants/constant/lowir/elided-static.rs`).
+The type that an implementation gives a constant may be
+[a subtype](../../validation/suite/rust-trait-solving/tests/spec/hosted-constant-type-lifetimes/main.rs) of the declared one.
 
 A [static slice constant](../../validation/suite/rust-trait-solving/tests/spec/constants/projected-slices/) of
 type `&'static [<Self::Input as Source>::Item]` needs a static item type.
