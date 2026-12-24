@@ -181,10 +181,8 @@ pub(super) fn shape_of<const SOURCE_REQUIRED: bool>(
     let mut shape = Shape::default();
     let component = graph.map_or(kNoId, |g| g.component[g.function_of(symbol) as usize]);
     let function = &program.functions[program.symbols[symbol as usize].detail as usize];
-    let body = function
-        .body
-        .get()
-        .expect("an inline shape has a live body");
+    let body = program.body_of(symbol);
+    let body = &*body.expect("an inline shape has a live body");
     let sig = &program.signatures[function.signature as usize];
     shape.r#unsafe = body.layout.is_empty() || !body.code_labels.is_empty();
     shape.constant_body = !SOURCE_REQUIRED && body.layout.len() == 1 && body.parameter_count <= 64;

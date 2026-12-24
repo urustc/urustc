@@ -21,6 +21,7 @@ use crate::compat::owned::Owned;
 use crate::compat::{BadAlloc, vector};
 use std::cell::RefCell;
 use std::mem::{self, ManuallyDrop};
+use std::sync::Arc;
 
 // Ordinary wave: the per-caller growth budget and the trivial leaf every
 // budget admits (a callee's own charge is priced in admit).
@@ -923,7 +924,19 @@ impl Drop for PartialCut {
     }
 }
 
-struct InlineWaveRunner<'a, F> {
+/// Simplifies a function the wave has changed. It also gets the live
+/// unrolled sizes and the functions that never unwind.
+pub type Simplify<'a> = dyn FnMut(
+        &mut Program,
+        &mut OptimizerStats,
+        &mut Vec<u32>,
+        &mut Vec<u8>,
+        SymbolId,
+    ) -> Result<(), BadAlloc>
+    + Send
+    + 'a;
+
+struct InlineWaveRunner<'a> {
     program_: &'a mut Program,
     options_: &'a OptimizerOptions,
     stats_: &'a mut OptimizerStats,
@@ -932,10 +945,12 @@ struct InlineWaveRunner<'a, F> {
     original_size_: &'a [u32],
     unrolled_size_: &'a mut Vec<u32>,
     nounwind_: &'a mut Vec<u8>,
-    simplify_: F,
+    simplify_: &'a mut Simplify<'a>,
     source_required_: bool,
     caller_cfg_changed_: bool,
-    graph_: CallGraph,
+    /// All of the graph but the calls that are left, which the wave counts.
+    graph_: Arc<CallGraph>,
+    calls_in_: Vec<u32>,
     shapes_: Vec<Shape>,
     caller_: u32,
     caller_loop_: bool,
@@ -976,7 +991,7 @@ struct FoldedEntry {
     size: u32,
     unwinds: bool,
 }
-impl<F> Drop for InlineWaveRunner<'_, F> {
+impl Drop for InlineWaveRunner<'_> {
     fn drop(&mut self) {
         self.original_.reset(None);
         drop(mem::take(&mut self.folded_constants_));
@@ -984,15 +999,14 @@ impl<F> Drop for InlineWaveRunner<'_, F> {
         drop(mem::take(&mut self.folded_first_));
         drop(mem::take(&mut self.folded_failures_));
         drop(mem::take(&mut self.shapes_));
-        drop(mem::take(&mut self.graph_));
     }
 }
-struct RestoreRunnerBody<'r, 'a, F> {
-    runner: &'r mut InlineWaveRunner<'a, F>,
+struct RestoreRunnerBody<'r, 'a> {
+    runner: &'r mut InlineWaveRunner<'a>,
     detail: usize,
     owner: NullableOwned<FunctionBody>,
 }
-impl<F> Drop for RestoreRunnerBody<'_, '_, F> {
+impl Drop for RestoreRunnerBody<'_, '_> {
     fn drop(&mut self) {
         if !self.owner.is_null() {
             self.runner.program_.functions[self.detail].body = mem::take(&mut self.owner);
@@ -1053,17 +1067,7 @@ struct InlineSite {
     b_depth: u8,
     nests: bool,
 }
-impl<
-    'a,
-    F: FnMut(
-        &mut Program,
-        &mut OptimizerStats,
-        &mut Vec<u32>,
-        &mut Vec<u8>,
-        SymbolId,
-    ) -> Result<(), BadAlloc>,
-> InlineWaveRunner<'a, F>
-{
+impl<'a> InlineWaveRunner<'a> {
     fn new(
         program: &'a mut Program,
         options: &'a OptimizerOptions,
@@ -1071,7 +1075,7 @@ impl<
         wave: InlineWave,
         budgets: &'a mut InlineBudgets,
         (original_size, unrolled_size): (&'a [u32], &'a mut Vec<u32>),
-        (nounwind, simplify, source_required): (&'a mut Vec<u8>, F, bool),
+        (nounwind, simplify, source_required): (&'a mut Vec<u8>, &'a mut Simplify<'a>, bool),
     ) -> Self {
         Self {
             program_: program,
@@ -1085,7 +1089,8 @@ impl<
             simplify_: simplify,
             source_required_: source_required,
             caller_cfg_changed_: false,
-            graph_: CallGraph::default(),
+            graph_: Arc::default(),
+            calls_in_: Vec::new(),
             shapes_: Vec::new(),
             caller_: kNoId,
             caller_loop_: false,
@@ -1418,7 +1423,7 @@ impl<
     ) -> Result<bool, BadAlloc> {
         let callee = self.graph_.functions[g as usize];
         let m = &self.program_.symbols[callee as usize].metadata.facts;
-        let shape = &self.shapes_[g as usize];
+        let shape = self.shape(g);
         *once = false;
         if self.source_required_ && (m.flags & SF_FORCE_INLINE.0) == 0 {
             return Ok(false);
@@ -1537,12 +1542,8 @@ impl<
             *charge = hot.saturating_sub(removed);
             let past_budget = self.options_.level >= 2
                 && *charge <= kSpentBudgetCharge
-                && self.shapes_[self.caller_ as usize].size <= kSpentBudgetCaller;
-            let added = if (callee as usize) < self.unrolled_size_.len() {
-                self.unrolled_size_[callee as usize]
-            } else {
-                0
-            };
+                && self.shape(self.caller_).size <= kSpentBudgetCaller;
+            let added = self.unrolled(callee);
             let judged = (*charge).saturating_sub(added).max(*charge / 8);
             if unpriced == 0 && (u64::from(*charge) <= self.budget_ || past_budget) {
                 if judged <= limit {
@@ -1561,10 +1562,8 @@ impl<
                     && shape.size <= kSettledSize
                     && !is_wasm(self.program_.target)
                 {
-                    let function = &self.program_.functions
-                        [self.program_.symbols[callee as usize].detail as usize];
-                    if let Some(body) = function.body.get()
-                        && slot_cost::covers(caller_body, call, body, judged - limit)
+                    if let Some(body) = self.program_.body_of(callee)
+                        && slot_cost::covers(caller_body, call, &body, judged - limit)
                     {
                         return Ok(true);
                     }
@@ -1576,8 +1575,8 @@ impl<
         }
         let size = shape.hot;
         let single = discardable(self.program_, callee)
-            && self.graph_.calls_in[g as usize] == 1
-            && self.graph_.observed[g as usize] == 0;
+            && self.graph_.observed[g as usize] == 0
+            && self.calls_left(g, Left::One);
         if self.budgets_.absorb_single {
             // The closing wave: a private body with one call left moves
             // into it whatever the two sizes are, within the unit's budget
@@ -1585,7 +1584,7 @@ impl<
             if !single
                 || m.binding != SBM_INTERNAL
                 || self.graph_.recursive[g as usize] != 0
-                || u64::from(size) > self.budgets_.once_unit
+                || !self.covers(Unit::Once, u64::from(size))
                 || (caller_body.instructions.len() as u64).saturating_add(u64::from(size))
                     > u64::from(kAbsorbedCaller)
             {
@@ -1614,9 +1613,15 @@ impl<
             && self.graph_.callers_in[g as usize] == 1
             && self.graph_.observed[g as usize] == 0
             && discardable(self.program_, callee)
-            && size.wrapping_mul(self.graph_.calls_in[g as usize]) <= once_cap;
+            && self.calls_left(
+                g,
+                Left::Within {
+                    each: size,
+                    cap: once_cap,
+                },
+            );
         if !(single || (sole && !self.options_.minimize_size))
-            || u64::from(size) > self.budgets_.once_unit
+            || !self.covers(Unit::Once, u64::from(size))
         {
             return Ok(false);
         }
@@ -1654,7 +1659,7 @@ impl<
     ) -> Result<bool, BadAlloc> {
         let callee = self.graph_.functions[g as usize];
         let m = &self.program_.symbols[callee as usize].metadata.facts;
-        let shape = &self.shapes_[g as usize];
+        let shape = self.shape(g);
         let cycle = self.graph_.recursive[g as usize] != 0 && g != self.caller_;
         if self.options_.level < 2
             || self.options_.minimize_size
@@ -1679,7 +1684,7 @@ impl<
         let ordinary_cap = if cycle {
             kPartialRecursiveCap
         } else {
-            (if self.graph_.calls_in[g as usize] <= 2 {
+            (if self.calls_left(g, Left::AtMostTwo) {
                 kPartialFewCap
             } else if hint {
                 kPartialHintCap
@@ -1702,11 +1707,12 @@ impl<
         } else {
             ordinary_cap
         };
+        let theirs;
         let body = match source {
-            None => function
-                .body
-                .get()
-                .expect("a call graph function has a body"),
+            None => {
+                theirs = (self.program_.body_of(callee)).expect("a call graph function has a body");
+                &theirs
+            }
             Some(source) => source,
         };
         if !crate::compat::cpp_try!(partial_cut(
@@ -1724,243 +1730,6 @@ impl<
         *charge = partial.size;
         Ok(u64::from(*charge) <= self.budget_)
     }
-    fn release(&mut self, copy: SymbolId) {
-        let symbol = &mut self.program_.symbols[copy as usize];
-        self.program_.functions[symbol.detail as usize]
-            .body
-            .reset(None);
-        symbol.kind = SymbolKind::FunctionDeclaration;
-    }
-    fn folded_copy(
-        &mut self,
-        caller_symbol: SymbolId,
-        call: &Instruction,
-        g: u32,
-        handler_code: bool,
-    ) -> Result<SymbolId, BadAlloc> {
-        let callee = self.graph_.functions[g as usize];
-        let metadata = self.program_.symbols[callee as usize].metadata;
-        let detail = self.program_.symbols[callee as usize].detail;
-        let caller_detail = self.program_.symbols[caller_symbol as usize].detail as usize;
-        let shape = &self.shapes_[g as usize];
-        let hint = (metadata.facts.flags & (SF_INLINE_HINT.0 | SF_FORCE_INLINE.0)) != 0;
-        if (!shape.eh && self.options_.level < 2)
-            || shape.size > kFoldedCalleeCap
-            || self.graph_.recursive[g as usize] != 0
-            || shape.r#unsafe
-            || (metadata.facts.flags & (SF_NO_INLINE.0 | SF_REPLACEABLE.0)) != 0
-            || (shape.r#loop && (!hint || !self.loop_welcome(shape)))
-            || self.folded_failures_[g as usize] >= kFoldedFailures
-            || self.folded_budget_ == 0
-        {
-            return Ok(kNoId);
-        }
-        let mut constants = Vec::new();
-        let parameters = self.program_.signatures
-            [self.program_.functions[detail as usize].signature as usize]
-            .parameter_count;
-        {
-            let caller = self.program_.functions[caller_detail]
-                .body
-                .get()
-                .expect("a call graph function has a body");
-            for k in 0..parameters {
-                let mut c = Value::none();
-                if constant_argument(
-                    self.program_,
-                    caller,
-                    caller.operands[call.extra_first.wrapping_add(k) as usize],
-                    &mut c,
-                ) {
-                    crate::compat::cpp_try!(vector::push(&mut constants, (k, c)));
-                }
-            }
-        }
-        if constants.is_empty() {
-            return Ok(kNoId);
-        }
-        let first = self.folded_constants_.len();
-        {
-            let caller = self.program_.functions[caller_detail]
-                .body
-                .get()
-                .expect("a call graph function has a body");
-            for c in &constants {
-                let constant = if c.1.is(ValueKind::Integer) {
-                    let bits = caller.literals[c.1.index as usize];
-                    FoldedConstant {
-                        parameter: c.0,
-                        global: kNoId,
-                        low: bits.low,
-                        high: bits.high,
-                    }
-                } else {
-                    FoldedConstant {
-                        parameter: c.0,
-                        global: c.1.index,
-                        low: 0,
-                        high: 0,
-                    }
-                };
-                crate::compat::cpp_try!(vector::push(&mut self.folded_constants_, constant));
-            }
-        }
-        let cap = if hint { kFoldedHintCap } else { kFoldedCap };
-        match fold_cache::lookup(
-            &self.folded_entries_,
-            self.folded_first_[g as usize],
-            &self.folded_constants_,
-            first,
-            cap,
-            self.options_.level,
-        ) {
-            fold_cache::Lookup::Hit(entry) => {
-                self.folded_constants_.truncate(first);
-                if entry.copy == kNoId
-                    || u64::from(entry.size) > self.folded_budget_
-                    || (handler_code && entry.unwinds)
-                {
-                    return Ok(kNoId);
-                }
-                self.folded_budget_ = self.folded_budget_.wrapping_sub(u64::from(entry.size));
-                return Ok(entry.copy);
-            }
-            fold_cache::Lookup::Skip => {
-                // Charge each distinct skipped key once against the existing
-                // limit, without cloning and simplifying the body again.
-                self.remember_fold(g, first, kNoId, 0, false)?;
-                return Ok(kNoId);
-            }
-            fold_cache::Lookup::Miss => {}
-        }
-        // std::to_string on uint32 and string concatenation use the existing
-        // byte-string small-string storage; the decimal buffer is stack-only.
-        let mut name;
-        loop {
-            let number = self.folded_names_;
-            self.folded_names_ = self.folded_names_.wrapping_add(1);
-            let mut digits = [0u8; 10];
-            let mut at = digits.len();
-            let mut n = number;
-            loop {
-                at -= 1;
-                digits[at] = b'0' + (n % 10) as u8;
-                n /= 10;
-                if n == 0 {
-                    break;
-                }
-            }
-            let mut made = crate::compat::cpp_try!(
-                crate::compat::byte_string::ByteString::from_bytes(b"__folded_copy")
-                    .map_err(|_| BadAlloc)
-            );
-            crate::compat::cpp_try!(made.append(&digits[at..]).map_err(|_| BadAlloc));
-            name = made;
-            let id = self.program_.names().find_bytes(name.as_bytes());
-            if id == 0 || self.program_.find_symbol(id) == kNoId {
-                break;
-            }
-        }
-        let name_id = crate::compat::cpp_try!(self.program_.intern_name(name.as_bytes()));
-        let copy = crate::compat::cpp_try!(self.program_.symbol_for(name_id));
-        let source = &self.program_.functions[detail as usize];
-        let mut function = Function {
-            signature: source.signature,
-            location: source.location,
-            body: NullableOwned::default(),
-        };
-        function.body.reset(Some(crate::compat::cpp_try!(copy_body(
-            source.body.get().expect("a call graph function has a body"),
-        ))));
-        self.program_.symbols[copy as usize].kind = SymbolKind::FunctionDefinition;
-        self.program_.symbols[copy as usize].detail = self.program_.functions.len() as u32;
-        self.program_.symbols[copy as usize].metadata = metadata;
-        self.program_.symbols[copy as usize].metadata.facts.binding = SBM_INTERNAL;
-        self.program_.symbols[copy as usize].metadata.object = 0;
-        self.program_.symbols[copy as usize].metadata.facts.flags &= !SF_OBJECT_ROOT.0;
-        crate::compat::cpp_try!(vector::push(&mut self.program_.functions, function));
-        let copy_detail = self.program_.symbols[copy as usize].detail as usize;
-        // copy_detail was just pushed at the end, strictly after caller_detail.
-        let (head, tail) = self.program_.functions.split_at_mut(copy_detail);
-        let caller = head[caller_detail]
-            .body
-            .get()
-            .expect("a call graph function has a body");
-        let body = tail[0].body.get_mut().expect("a folded copy has a body");
-        for c in &constants {
-            let value = if c.1.is(ValueKind::Integer) {
-                crate::compat::cpp_try!(integer_value(body, caller.literals[c.1.index as usize]))
-            } else {
-                c.1
-            };
-            for k in 0..body.layout.len() {
-                let b = body.layout[k];
-                let mut i = body.blocks[b as usize].first;
-                while i != kNoId {
-                    let inst = &mut body.instructions[i as usize];
-                    let op = inst.op;
-                    let mut position = 0u32;
-                    let called = for_each_operand_mut(&mut body.operands, inst, |v| {
-                        let callee_slot = op == Opcode::Call && {
-                            let old = position;
-                            position = position.wrapping_add(1);
-                            old == 0
-                        };
-                        if v.is(ValueKind::Temp)
-                            && v.index == c.0
-                            && !(callee_slot && value.is_literal())
-                        {
-                            *v = value;
-                        }
-                        Ok::<(), BadAlloc>(())
-                    });
-                    crate::compat::cpp_try!(called);
-                    i = body.instructions[i as usize].next;
-                }
-            }
-        }
-        crate::compat::cpp_try!((self.simplify_)(
-            self.program_,
-            self.stats_,
-            self.unrolled_size_,
-            self.nounwind_,
-            copy,
-        ));
-        let folded = shape_of::<false>(self.program_, copy, self.nounwind_, None);
-        let folded = crate::compat::cpp_try!(folded);
-        let usable = !folded.eh && !folded.r#unsafe && folded.size <= cap;
-        if !usable {
-            self.release(copy);
-        }
-        self.remember_fold(
-            g,
-            first,
-            if usable { copy } else { kNoId },
-            folded.size,
-            folded.unwinds,
-        )?;
-        if !usable
-            || u64::from(folded.size) > self.folded_budget_
-            || (handler_code && folded.unwinds)
-        {
-            return Ok(kNoId);
-        }
-        self.folded_budget_ = self.folded_budget_.wrapping_sub(u64::from(folded.size));
-        Ok(copy)
-    }
-    // The wave is over: its folded copies have gone inline wherever a call
-    // took one, and none is called.
-    fn release_folded_copies(&mut self) {
-        for k in 0..self.folded_entries_.len() {
-            let copy = self.folded_entries_[k].copy;
-            if copy != kNoId {
-                self.release(copy);
-            }
-        }
-        self.folded_entries_.clear();
-        self.folded_constants_.clear();
-    }
-    // Classify terminal paths and predicted rare edges in the frozen order.
     fn cold_paths(
         &self,
         body: &FunctionBody,
@@ -2049,7 +1818,7 @@ impl<
         self.original_count_ = 0;
         self.recursive_budget_ = 0;
         self.recursive_depth_ = 0;
-        let shape = &self.shapes_[self.caller_ as usize];
+        let shape = *self.shape(self.caller_);
         if self.wave_ != InlineWave::Late
             || self.options_.level < 2
             || self.options_.minimize_size
@@ -2118,7 +1887,7 @@ impl<
                 return Ok(false);
             }
         }
-        self.caller_loop_ = self.shapes_[self.caller_ as usize].r#loop;
+        self.caller_loop_ = self.shape(self.caller_).r#loop;
         let default_budget = if self.options_.limits.caller_budget != 0 {
             self.options_.limits.caller_budget
         } else {
@@ -2320,7 +2089,7 @@ impl<
     }
 
     fn finish_inline(
-        guard: &mut RestoreRunnerBody<'_, 'a, F>,
+        guard: &mut RestoreRunnerBody<'_, 'a>,
         site: InlineSite,
         state: InlineWork<'_>,
         plan: &InlinePlan,
@@ -2389,11 +2158,7 @@ impl<
         }
         if once {
             guard.runner.once_budget_ = guard.runner.once_budget_.saturating_sub(u64::from(charge));
-            guard.runner.budgets_.once_unit = guard
-                .runner
-                .budgets_
-                .once_unit
-                .wrapping_sub(u64::from(charge));
+            guard.runner.spend(Unit::Once, u64::from(charge));
         } else {
             guard.runner.budget_ = if guard.runner.budget_ >= u64::from(charge) {
                 guard.runner.budget_ - u64::from(charge)
@@ -2407,14 +2172,13 @@ impl<
                 .recursive_budget_
                 .wrapping_sub(guard.runner.original_count_);
         } else if !partly && !copied_site {
-            guard.runner.graph_.calls_in[g as usize] =
-                guard.runner.graph_.calls_in[g as usize].wrapping_sub(1);
+            guard.runner.remove_call(g);
         }
         guard.runner.caller_loop_ = guard.runner.caller_loop_ || r#loop;
         if !partly
             && copy == kNoId
-            && (callee as usize) < guard.runner.unrolled_size_.len()
-            && guard.runner.unrolled_size_[callee as usize] != 0
+            && let added = guard.runner.unrolled(callee)
+            && added != 0
         {
             let into = guard.runner.graph_.functions[guard.runner.caller_ as usize];
             if guard.runner.unrolled_size_.len() <= into as usize {
@@ -2424,8 +2188,8 @@ impl<
                     0
                 ));
             }
-            guard.runner.unrolled_size_[into as usize] = guard.runner.unrolled_size_[into as usize]
-                .wrapping_add(guard.runner.unrolled_size_[callee as usize]);
+            guard.runner.unrolled_size_[into as usize] =
+                guard.runner.unrolled_size_[into as usize].wrapping_add(added);
         }
         #[cfg(not(feature = "telemetry-off"))]
         {
@@ -2462,7 +2226,7 @@ impl<
     }
 
     fn inline_site(
-        guard: &mut RestoreRunnerBody<'_, 'a, F>,
+        guard: &mut RestoreRunnerBody<'_, 'a>,
         site: InlineSite,
         state: InlineWork<'_>,
         before_call: InstId,
@@ -2494,7 +2258,7 @@ impl<
             ..
         } = plan;
         let source = if copy != kNoId { copy } else { callee };
-        let callee_shape = &guard.runner.shapes_[g as usize];
+        let callee_shape = &{ *guard.runner.shape(g) };
         let mut snapshot = NullableOwned::default();
         let (before, held, free_leaf, folds_result, devirt) = {
             let body = guard.owner.get().expect("a call graph function has a body");
@@ -2521,7 +2285,7 @@ impl<
             )
         };
         let size = if copy != kNoId {
-            let kb = guard.runner.inline_source(g, source, &snapshot);
+            let kb = &guard.runner.inline_source(g, source, &snapshot);
             instruction_count(kb)
         } else {
             u64::from(if partly {
@@ -2544,25 +2308,25 @@ impl<
             && !guard.runner.arm_fast_return(callee, callee_shape)
             && callee_shape.size > kWrapperCap
             && callee_shape.hot_call
-            && guard.runner.shapes_[guard.runner.caller_ as usize].size >= kSettledSize
+            && guard.runner.shape(guard.runner.caller_).size >= kSettledSize
             && b_in_loop == 0
             && b_handler == 0;
         if outside_loop && size > guard.runner.outside_loop_budget_ {
             return Ok(false);
         }
         let callee_loop = callee_shape.r#loop;
-        let unit = if forced {
-            &mut guard.runner.budgets_.force_unit
-        } else if copied_site {
-            &mut guard.runner.budgets_.nest_unit
-        } else {
-            &mut guard.runner.budgets_.growth_unit
-        };
-        if !once && !free_leaf && size > *unit {
-            return Ok(false);
-        }
         if !once && !free_leaf {
-            *unit = unit.wrapping_sub(size);
+            let unit = if forced {
+                Unit::Force
+            } else if copied_site {
+                Unit::Nest
+            } else {
+                Unit::Growth
+            };
+            if !guard.runner.covers(unit, size) {
+                return Ok(false);
+            }
+            guard.runner.spend(unit, size);
         }
         if outside_loop {
             guard.runner.outside_loop_budget_ =
@@ -2591,7 +2355,7 @@ impl<
                 .owner
                 .get_mut()
                 .expect("a call graph function has a body");
-            let kb = guard.runner.inline_source(g, source, &snapshot);
+            let kb = &guard.runner.inline_source(g, source, &snapshot);
             if !guard.runner.source_required_
                 || !crate::compat::cpp_try!(inline_return(body, b, before_call, i, kb, &mut tail,))
             {
@@ -2634,21 +2398,18 @@ impl<
         g: u32,
         source: SymbolId,
         snapshot: &'s NullableOwned<FunctionBody>,
-    ) -> &'s FunctionBody {
+    ) -> BodyRef<'s> {
         if g == self.caller_ && !self.original_.is_null() {
-            self.original_.get().expect("original snapshot")
+            BodyRef::Here(self.original_.get().expect("original snapshot"))
         } else if !snapshot.is_null() {
-            snapshot.get().expect("partial snapshot")
+            BodyRef::Here(snapshot.get().expect("partial snapshot"))
         } else {
-            self.program_.functions[self.program_.symbols[source as usize].detail as usize]
-                .body
-                .get()
-                .expect("a callee has a body")
+            (self.program_.body_of(source)).expect("a callee has a body")
         }
     }
 
     fn plan_inline(
-        guard: &mut RestoreRunnerBody<'_, 'a, F>,
+        guard: &mut RestoreRunnerBody<'_, 'a>,
         site: InlineSite,
         state: &InlineWork<'_>,
         mut before_call: InstId,
@@ -2711,7 +2472,7 @@ impl<
         if g == kNoId {
             return Ok(None);
         }
-        let callee_shape = &guard.runner.shapes_[g as usize];
+        let callee_shape = &{ *guard.runner.shape(g) };
         let mut charge = 0;
         let mut once = false;
         let (cold_site, nest_site, level, copied_site, admitted) = {
@@ -2911,17 +2672,21 @@ impl<
         if f < self.folded_first_.len() {
             self.folded_first_[f] = kNoId;
         }
-        self.shapes_[f] = if self.source_required_ {
+        let shape = if self.source_required_ {
             shape_of::<true>(self.program_, symbol, self.nounwind_, None)?
         } else {
             // An isolated body cannot be a caller or a callee in this wave.
             // Keep address-taken targets because an indirect call may fold.
-            if self.graph_.calls_in[f] == 0 && self.graph_.observed[f] == 0 && !self.has_sites(f) {
+            if self.graph_.observed[f] == 0
+                && !self.has_sites(f)
+                && self.calls_left(f as u32, Left::None)
+            {
                 return Ok(());
             }
-            let graph = (self.graph_.recursive[f] != 0).then_some(&self.graph_);
+            let graph = (self.graph_.recursive[f] != 0).then_some(&*self.graph_);
             shape_of::<false>(self.program_, symbol, self.nounwind_, graph)?
         };
+        self.shapes_[f] = shape;
         Ok(())
     }
 
@@ -2944,11 +2709,10 @@ impl<
                 }
             }
         }
-        crate::compat::cpp_try!(build_call_graph(
-            self.program_,
-            &mut self.graph_,
-            self.source_required_
-        ));
+        let mut graph = CallGraph::default();
+        build_call_graph(self.program_, &mut graph, self.source_required_)?;
+        self.calls_in_ = mem::take(&mut graph.calls_in);
+        self.graph_ = Arc::new(graph);
         crate::compat::cpp_try!(vector::resize(
             &mut self.shapes_,
             self.graph_.functions.len(),
@@ -2967,55 +2731,66 @@ impl<
             ));
         }
         for f in 0..self.graph_.functions.len() {
-            if !self.source_required_ || self.graph_.calls_in[f] != 0 {
+            if !self.source_required_ || self.calls_in_[f] != 0 {
                 self.refresh_shape(f)?;
             }
         }
-        let ordinary = !self.source_required_ && self.wave_ == InlineWave::Ordinary;
         for at in 0..self.graph_.bottom_up.len() {
             let f = self.graph_.bottom_up[at] as usize;
-            let caller = self.graph_.functions[f];
-            let sites = self.has_sites(f);
-            if !sites && !ordinary {
-                continue;
-            }
-            if this_adjusting_thunk(self.program_, caller)
-                && (!self.options_.inline_thunk_targets
-                    || self.program_.signatures[self.program_.functions
-                        [self.program_.symbols[caller as usize].detail as usize]
-                        .signature as usize]
-                        .boundary
-                        .arity
-                        == CAM_VARIADIC)
-            {
-                continue;
-            }
-            // Only callers with direct targets need a CFG and loop analysis.
-            // The ordinary wave still simplifies leaves and infers readonly.
-            let changed = sites && self.process(caller)?;
-            if changed || ordinary {
-                if !self.source_required_ || self.caller_cfg_changed_ {
-                    crate::compat::cpp_try!((self.simplify_)(
-                        self.program_,
-                        self.stats_,
-                        self.unrolled_size_,
-                        self.nounwind_,
-                        caller
-                    ));
-                }
-                if !self.source_required_
-                    || (self.program_.symbols[caller as usize].metadata.facts.flags
-                        & SF_FORCE_INLINE.0)
-                        != 0
-                {
-                    self.refresh_shape(f)?;
-                }
-                if !self.source_required_ {
-                    crate::compat::cpp_try!(infer_optimized_readonly(self.program_, caller));
-                }
+            if self.is_visited(f) {
+                self.visit(f)?;
             }
         }
         self.release_folded_copies();
+        Ok(())
+    }
+
+    fn is_ordinary(&self) -> bool {
+        !self.source_required_ && self.wave_ == InlineWave::Ordinary
+    }
+
+    /// Whether the wave has anything to do for this caller.
+    fn is_visited(&self, f: usize) -> bool {
+        if !self.has_sites(f) && !self.is_ordinary() {
+            return false;
+        }
+        let caller = self.graph_.functions[f];
+        !this_adjusting_thunk(self.program_, caller)
+            || (self.options_.inline_thunk_targets
+                && self.program_.signatures[self.program_.functions
+                    [self.program_.symbols[caller as usize].detail as usize]
+                    .signature as usize]
+                    .boundary
+                    .arity
+                    != CAM_VARIADIC)
+    }
+
+    fn visit(&mut self, f: usize) -> Result<(), BadAlloc> {
+        let caller = self.graph_.functions[f];
+        // Only callers with direct targets need a CFG and loop analysis.
+        // The ordinary wave still simplifies leaves and infers readonly.
+        let changed = self.has_sites(f) && self.process(caller)?;
+        if !changed && !self.is_ordinary() {
+            return Ok(());
+        }
+        if !self.source_required_ || self.caller_cfg_changed_ {
+            crate::compat::cpp_try!((self.simplify_)(
+                self.program_,
+                self.stats_,
+                self.unrolled_size_,
+                self.nounwind_,
+                caller
+            ));
+        }
+        if !self.source_required_
+            || (self.program_.symbols[caller as usize].metadata.facts.flags & SF_FORCE_INLINE.0)
+                != 0
+        {
+            self.refresh_shape(f)?;
+        }
+        if !self.source_required_ {
+            crate::compat::cpp_try!(infer_optimized_readonly(self.program_, caller));
+        }
         Ok(())
     }
 }
@@ -3076,16 +2851,7 @@ pub fn run_inline_wave(
     wave: InlineWave,
     budgets: &mut InlineBudgets,
     (original_size, unrolled_size): (&[u32], &mut Vec<u32>),
-    (nounwind, simplify): (
-        &mut Vec<u8>,
-        impl FnMut(
-            &mut Program,
-            &mut OptimizerStats,
-            &mut Vec<u32>,
-            &mut Vec<u8>,
-            SymbolId,
-        ) -> Result<(), BadAlloc>,
-    ),
+    (nounwind, simplify): (&mut Vec<u8>, &mut Simplify<'_>),
 ) -> Result<(), BadAlloc> {
     let mut runner = InlineWaveRunner::new(
         program,
@@ -3101,13 +2867,7 @@ pub fn run_inline_wave(
 
 pub fn run_source_inline_wave(
     program: &mut Program,
-    simplify: impl FnMut(
-        &mut Program,
-        &mut OptimizerStats,
-        &mut Vec<u32>,
-        &mut Vec<u8>,
-        SymbolId,
-    ) -> Result<(), BadAlloc>,
+    simplify: &mut Simplify<'_>,
 ) -> Result<(), BadAlloc> {
     let defaults = OptimizerOptions::default();
     let options = OptimizerOptions {
@@ -3138,6 +2898,8 @@ pub fn run_source_inline_wave(
 
 #[path = "expansion/call_expansion.rs"]
 mod call_expansion;
+#[path = "expansion/counts.rs"]
+mod counts;
 #[path = "expansion/fold_cache.rs"]
 mod fold_cache;
 #[path = "expansion/slot_cost.rs"]
@@ -3146,3 +2908,4 @@ use call_expansion::{
     clone_call, handler_paths, inline_return, partial_cut, predict_cold_calls,
     read_only_recursive_chain, shape_of,
 };
+use counts::{Left, Unit};

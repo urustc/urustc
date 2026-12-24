@@ -299,11 +299,11 @@ pub fn inline_source_required(program: &mut Program) -> Result<(), BadAlloc> {
             }
         }
     }
-    let simplify = |program: &mut Program,
-                    _: &mut OptimizerStats,
-                    _: &mut Vec<u32>,
-                    _: &mut Vec<u8>,
-                    symbol: SymbolId|
+    let mut simplify = |program: &mut Program,
+                        _: &mut OptimizerStats,
+                        _: &mut Vec<u32>,
+                        _: &mut Vec<u8>,
+                        symbol: SymbolId|
      -> Result<(), BadAlloc> {
         if !program.functions[program.symbols[symbol as usize].detail as usize]
             .body
@@ -358,7 +358,7 @@ pub fn inline_source_required(program: &mut Program) -> Result<(), BadAlloc> {
             },
         )
     };
-    super::inliner_cpp::run_source_inline_wave(program, simplify)
+    super::inliner_cpp::run_source_inline_wave(program, &mut simplify)
 }
 
 use super::optimizer_h::{InlineLimits, OptimizerOptions, OptimizerStats};
@@ -2285,7 +2285,6 @@ fn inline_program(
         unwritten,
         sealed,
         return_table_names,
-        callback_error,
     } = facts;
     if level >= 3 {
         crate::compat::cpp_try!(super::interprocedural_cpp::propagate_cold_functions(
@@ -2341,7 +2340,6 @@ fn inline_program(
             unwritten,
             sealed,
             return_table_names,
-            callback_error,
         },
     )?;
     prune_unreachable(program, stats, false, true)?;
@@ -2369,7 +2367,6 @@ fn inline_program(
             unwritten,
             sealed,
             return_table_names,
-            callback_error,
         },
     )?;
     prune_unreachable(program, stats, false, true)?;
@@ -2402,7 +2399,6 @@ fn inline_program(
             unwritten,
             sealed,
             return_table_names,
-            callback_error,
         },
     )?;
     if level >= 3 && !options.minimize_size && !super::target_model_h::is_wasm(program.target) {
@@ -2424,7 +2420,6 @@ fn inline_program(
                 unwritten,
                 sealed,
                 return_table_names,
-                callback_error,
             },
         )?;
     }
@@ -2473,10 +2468,6 @@ pub fn optimize_program(
                 Ok::<_, BadAlloc>(SimplifyCaptures([0; 8]))
             }));
             let mut budgets = initial_inline_budgets(input_size);
-            // The existing wave's callback channel carries BadAlloc. Preserve
-            // a possible diagnostic string exception separately while the wave
-            // unwinds, then propagate the original typed exception unchanged.
-            let mut callback_error = None;
             inline_program(
                 program,
                 options,
@@ -2488,9 +2479,10 @@ pub fn optimize_program(
                     unwritten: &mut unwritten,
                     sealed: &sealed,
                     return_table_names: &mut return_table_names,
-                    callback_error: &mut callback_error,
                 },
             )?;
+            // The callbacks carry BadAlloc. Another error is kept beside it.
+            let mut callback_error = None;
             if level >= 2 {
                 let elide = |p: &mut Program,
                              st: &mut OptimizerStats,
@@ -2655,7 +2647,6 @@ struct InlineFacts<'a> {
     unwritten: &'a mut Vec<u8>,
     sealed: &'a Vec<u8>,
     return_table_names: &'a mut u32,
-    callback_error: &'a mut Option<StringError>,
 }
 fn simplify_inline_wave(
     program: &mut Program,
@@ -2666,23 +2657,28 @@ fn simplify_inline_wave(
     (original, unrolled): (&[u32], &mut Vec<u32>),
     facts: InlineFacts<'_>,
 ) -> Result<(), StringError> {
-    let wave = |p: &mut Program,
-                st: &mut OptimizerStats,
-                ur: &mut Vec<u32>,
-                nw: &mut Vec<u8>,
-                s: SymbolId|
+    let sealed = facts.sealed;
+    // An error's message, which can go from thread to thread.
+    let mut message = None;
+    let mut wave = |p: &mut Program,
+                    st: &mut OptimizerStats,
+                    ur: &mut Vec<u32>,
+                    nw: &mut Vec<u8>,
+                    s: SymbolId|
      -> Result<(), BadAlloc> {
         simplify_function(
             p,
             s,
             st,
             options,
-            (nw, facts.unwritten, facts.sealed),
+            (nw, facts.unwritten, sealed),
             facts.return_table_names,
             ur,
         )
         .map_err(|e| {
-            *facts.callback_error = Some(e);
+            if let StringError::Length(e) = e {
+                message = Some(e.what().to_bytes().to_vec());
+            }
             BadAlloc
         })
     };
@@ -2693,13 +2689,15 @@ fn simplify_inline_wave(
         stage,
         budgets,
         (original, unrolled),
-        (facts.nounwind, wave),
+        (facts.nounwind, &mut wave),
     );
-    if let Err(e) = result {
-        return Err(facts.callback_error.take().unwrap_or_else(|| e.into()));
+    match (result, message) {
+        (Ok(()), _) => Ok(()),
+        (Err(_), Some(message)) => Err(StringError::Length(crate::compat::RuntimeError::new(
+            &message,
+        )?)),
+        (Err(e), None) => Err(e.into()),
     }
-
-    Ok(())
 }
 
 fn prepare_program_optimization(
