@@ -3098,11 +3098,13 @@ impl Walk<'_> {
 /// constant arguments, projections and each body's result and signature;
 /// the new types are laid out. Identities keep them unrevealed.
 pub fn reveal_crate(k: &Crate, typed: &mut Typed, b: &mut Bodies) -> LResult<()> {
-    if typed.opaques.decls.is_empty() {
-        return Ok(());
-    }
     if typed.finish_hidden().is_err() {
         return Err(LowerError::new(0, 0, RECURSIVE_OPAQUE));
+    }
+    // The instances of a crate that names no opaque type may still call
+    // functions with one: those are revealed as they are imported.
+    if typed.opaques.decls.is_empty() {
+        return Ok(());
     }
     typed.publish_hidden();
     typed.reveal_imported();

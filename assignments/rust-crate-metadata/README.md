@@ -178,6 +178,9 @@ and the result [keeps every captured loan](../../validation/suite/rust-crate-met
 Read the hidden type for auto traits such as `Send`, and again for layout,
 drop glue and calls once the client's bodies are checked. It may name a type
 that the client cannot, or the result of another library's function.
+An instance of a library's generic function
+[needs it too](../../validation/suite/rust-crate-metadata/tests/spec/hosted-opaque-results-in-templates/main.rs),
+even if the client's own code names no opaque type.
 
 Publish `#[must_use]` and its message for a trait too, not only for functions,
 structs and enums. A client that [discards](../../validation/suite/rust-crate-metadata/tests/spec/hosted-library-must-use-trait-reject/main.rs)

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-opaque-results-in-templates/main.rs": "270c50277ff1e08c1ed95ae1108f3c3bb512021332ca00ae73c0cfcfa998ac02",
+    "spec/hosted-opaque-results-in-templates/series.rs": "90d21c6927e48ae79d8823f82cf6e45dbd1a205f2d50734829816407fac9ef9e"
+  },
+  "guests": [
+    {
+      "name": "series",
+      "edition": "2024",
+      "source": "spec/hosted-opaque-results-in-templates/series.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-opaque-results-in-templates/main.rs"
+    }
+  ],
+  "stdout": "6\n70005\n9\n3 0:0 1:2 2:4 0\n"
+}
