@@ -124,6 +124,7 @@ struct Cell {
 // other members.
 pub(super) struct ObjectCompiler<'a> {
     stats_: &'a mut ObjectStats,
+    selection_: Selection,
     debug_: NullableOwned<DwarfLines>,
     image_: Image,
     runtime_: RuntimeSymbols,
@@ -209,11 +210,19 @@ impl<'a> ObjectCompiler<'a> {
         let debug = NullableOwned::default();
         let image = Image::new();
         let runtime = RuntimeSymbols::default();
-        let selector = crate::compat::cpp_try!(Selector::create());
+        let selection = Selection {
+            target,
+            eh_model,
+            position_independent,
+            optimization_level,
+            code_options,
+        };
+        let selector = crate::compat::cpp_try!(selection.selector());
         let emitter = FunctionEmitter::new();
         let i386 = target_model_h::is_i386(target);
         let mut this = Self {
             stats_: stats,
+            selection_: selection,
             debug_: debug,
             image_: image,
             runtime_: runtime,
@@ -302,18 +311,6 @@ impl<'a> ObjectCompiler<'a> {
         code_options: X86CodeOptions,
     ) -> Result<(), Error> {
         self.image_.target = target;
-        let selector = self.selector_.as_mut().unwrap();
-        selector.set_target(target);
-        if i386 {
-            selector.set_i386_abi(
-                code_options.regparm,
-                code_options.stack_alignment,
-                code_options.code16gcc,
-            );
-        }
-        selector.set_eh_model(eh_model);
-        selector.set_position_independent(position_independent);
-        selector.set_optimization_level(optimization_level);
         self.emitter_.set_eh_model(eh_model);
         self.emitter_.set_red_zone(red_zone);
         let mut emit_options = code_options;
@@ -328,9 +325,6 @@ impl<'a> ObjectCompiler<'a> {
             emit_options.rodata_jump_tables = true;
         }
         self.emitter_.set_code_options(&self.image_, emit_options);
-        selector.set_sse2(code_options.sse2 && !i386);
-        selector.set_jump_tables(code_options.jump_tables && !i386);
-        selector.set_kernel_model(code_options.kernel_model);
         for k in 0..kHostBuiltinCount {
             self.host_builtins_[k] = (0, 0);
         }
@@ -707,27 +701,9 @@ impl<'a> ObjectCompiler<'a> {
     }
 
     fn function(&mut self, program: &mut Program, symbol: u32) -> Result<(), Error> {
-        if target_model_h::is_i386(self.image_.target) {
-            crate::compat::cpp_try!(legalize_i386_word_pairs(program, symbol));
-            crate::compat::cpp_try!(self.check_i386_function(program, symbol));
-        }
-        if self.library_copies_ {
-            crate::compat::cpp_try!(call_library_for_long_copies(
-                program,
-                symbol,
-                kLibraryCopyBytes,
-                kLoopCopyBytes,
-            ));
-        }
+        crate::compat::cpp_try!(self.legalize(program, symbol));
         let p: &Program = program;
-        let extra_preserved = if self.image_.target == Target::MacOS
-            && self.eh_model_ == EhModel::Host
-            && p.symbols[symbol as usize].metadata.tls_for != kNoId
-        {
-            kCallerSavedGprs & !((1u32 << RAX) | (1u32 << RDI))
-        } else {
-            0
-        };
+        let extra_preserved = self.extra_preserved(p, symbol);
         let thunk = if extra_preserved == 0 {
             crate::compat::cpp_try!(self.jump_thunk(p, symbol))
         } else {
@@ -736,92 +712,94 @@ impl<'a> ObjectCompiler<'a> {
         if let Some((thunk, shared)) = thunk {
             return self.emit_thunk(symbol, thunk, shared);
         }
-        let is_i386 = target_model_h::is_i386(self.image_.target);
+        if self.stats_.clocks || self.stats_.census {
+            return self.function_with_statistics(p, symbol, extra_preserved);
+        }
+        crate::compat::cpp_try!(self.selector_.as_mut().unwrap().select(
+            p,
+            symbol,
+            &mut self.mir_,
+            extra_preserved,
+        ));
+        crate::compat::cpp_try!(self.encode(p, symbol));
+        self.record_function(p, symbol)
+    }
+    fn function_with_statistics(
+        &mut self,
+        p: &Program,
+        symbol: u32,
+        extra_preserved: u32,
+    ) -> Result<(), Error> {
+        let before = *self.selector_.as_ref().unwrap().stats();
+        let mut phase = host_metrics::steady_now();
+        crate::compat::cpp_try!(self.selector_.as_mut().unwrap().select(
+            p,
+            symbol,
+            &mut self.mir_,
+            extra_preserved,
+        ));
+        #[cfg(not(feature = "telemetry-off"))]
+        {
+            self.stats_.select_ms += milliseconds_since(phase);
+        }
+        #[cfg(feature = "telemetry-off")]
+        {
+            self.stats_.select_ms.add_value(milliseconds_since(phase));
+        }
+        if self.stats_.census {
+            #[cfg(not(feature = "telemetry-off"))]
+            crate::compat::cpp_try!(super::function_census_cpp::append_function_census(
+                p,
+                &self.mir_,
+                &before,
+                self.selector_.as_ref().unwrap().stats(),
+                &mut self.stats_.census_lines,
+            ));
+            #[cfg(feature = "telemetry-off")]
+            crate::compat::cpp_try!(super::function_census_cpp::append_function_census_disabled(
+                p,
+                &self.mir_,
+                &before,
+                self.selector_.as_ref().unwrap().stats(),
+                &mut self.stats_.census_lines,
+            ));
+        }
+        phase = host_metrics::steady_now();
+        crate::compat::cpp_try!(self.encode(p, symbol));
+        #[cfg(not(feature = "telemetry-off"))]
+        {
+            self.stats_.encode_ms += milliseconds_since(phase);
+        }
+        #[cfg(feature = "telemetry-off")]
+        {
+            self.stats_.encode_ms.add_value(milliseconds_since(phase));
+        }
+        self.record_function(p, symbol)
+    }
+    /// Encodes the selected function at the end of the image's text.
+    fn encode(&mut self, p: &Program, symbol: u32) -> Result<(), Error> {
         let comdat = self.comdat_definition(p, symbol);
-        let explicit_section = p.symbols[symbol as usize].metadata.section;
         self.emitter_.set_split_cold_for_fn(
             self.cold_sections_
-                && !is_i386
+                && !target_model_h::is_i386(self.image_.target)
                 && !self.kernel_model_
                 && !self.function_sections_
                 && !self.assembly_text_
                 && !comdat
-                && explicit_section == 0,
+                && p.symbols[symbol as usize].metadata.section == 0,
         );
-        if !self.stats_.clocks && !self.stats_.census {
-            crate::compat::cpp_try!(self.selector_.as_mut().unwrap().select(
-                p,
-                symbol,
-                &mut self.mir_,
-                extra_preserved,
-            ));
-            {
-                let mut view = Emitting::begin(
-                    &mut self.emitter_,
-                    &self.mir_,
-                    &mut self.image_,
-                    &self.runtime_,
-                    &mut self.stats_.emit,
-                );
-                crate::compat::cpp_try!(view.emit(&self.mir_));
-            }
-        } else {
-            let before = *self.selector_.as_ref().unwrap().stats();
-            let mut phase = host_metrics::steady_now();
-            crate::compat::cpp_try!(self.selector_.as_mut().unwrap().select(
-                p,
-                symbol,
-                &mut self.mir_,
-                extra_preserved,
-            ));
-            #[cfg(not(feature = "telemetry-off"))]
-            {
-                self.stats_.select_ms += milliseconds_since(phase);
-            }
-            #[cfg(feature = "telemetry-off")]
-            {
-                self.stats_.select_ms.add_value(milliseconds_since(phase));
-            }
-            if self.stats_.census {
-                #[cfg(not(feature = "telemetry-off"))]
-                crate::compat::cpp_try!(super::function_census_cpp::append_function_census(
-                    p,
-                    &self.mir_,
-                    &before,
-                    self.selector_.as_ref().unwrap().stats(),
-                    &mut self.stats_.census_lines,
-                ));
-                #[cfg(feature = "telemetry-off")]
-                crate::compat::cpp_try!(
-                    super::function_census_cpp::append_function_census_disabled(
-                        p,
-                        &self.mir_,
-                        &before,
-                        self.selector_.as_ref().unwrap().stats(),
-                        &mut self.stats_.census_lines,
-                    )
-                );
-            }
-            phase = host_metrics::steady_now();
-            {
-                let mut view = Emitting::begin(
-                    &mut self.emitter_,
-                    &self.mir_,
-                    &mut self.image_,
-                    &self.runtime_,
-                    &mut self.stats_.emit,
-                );
-                crate::compat::cpp_try!(view.emit(&self.mir_));
-            }
-            #[cfg(not(feature = "telemetry-off"))]
-            {
-                self.stats_.encode_ms += milliseconds_since(phase);
-            }
-            #[cfg(feature = "telemetry-off")]
-            {
-                self.stats_.encode_ms.add_value(milliseconds_since(phase));
-            }
-        }
+        let mut view = Emitting::begin(
+            &mut self.emitter_,
+            &self.mir_,
+            &mut self.image_,
+            &self.runtime_,
+            &mut self.stats_.emit,
+        );
+        crate::compat::cpp_try!(view.emit(&self.mir_));
+        Ok(())
+    }
+    /// Records what the object says about the function just encoded.
+    fn record_function(&mut self, p: &Program, symbol: u32) -> Result<(), Error> {
         // Pack a straight-line leaf into one 32-byte instruction window.
         // The object writer places each range independently, so use its
         // exact encoded length without a second encoding pass.
@@ -1069,6 +1047,10 @@ impl<'a> ObjectCompiler<'a> {
             program.functions[detail as usize].body.reset(None);
             i += 1;
         }
+        self.emit_supplied(program)
+    }
+    /// Emits the functions the backend itself supplies.
+    fn emit_supplied(&mut self, program: &mut Program) -> Result<(), Error> {
         self.stats_.select = *self.selector_.as_ref().unwrap().stats();
         let p: &Program = program;
         let mut s = 0u32;
@@ -3041,6 +3023,10 @@ pub fn compile_program(
         stats_line,
     )
 }
+
+#[path = "compilation/selection.rs"]
+mod selection;
+use selection::Selection;
 
 #[cfg(test)]
 #[path = "compilation/tests.rs"]
