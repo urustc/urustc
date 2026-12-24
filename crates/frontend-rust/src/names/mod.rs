@@ -1058,6 +1058,15 @@ impl Crate {
         access == PUBLIC || self.is_within(module, access)
     }
 
+    /// The innermost module that holds both `a` and `b`: a name visible
+    /// from it is visible from both.
+    pub fn enclosing_both(&self, mut a: u32, b: u32) -> u32 {
+        while !self.is_within(b, a) {
+            a = self.modules[a as usize].parent;
+        }
+        a
+    }
+
     /// The narrower of two accesses that are both visible from one module.
     pub fn narrower(&self, a: u32, b: u32) -> u32 {
         if a == PUBLIC {

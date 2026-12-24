@@ -774,7 +774,9 @@ impl Session<'_> {
             return None;
         }
         let mut blocked = false;
-        let (mac, _) = self.glob_import(id, name, &mut blocked)?;
+        let viewer = self.c.krate.imports[id as usize].module;
+        self.macro_search.begin();
+        let (mac, _) = self.glob_import(id, name, viewer, &mut blocked)?;
         self.kind_fits(mac).then_some(mac)
     }
 

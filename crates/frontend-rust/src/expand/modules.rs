@@ -151,8 +151,9 @@ impl Session<'_> {
             let source = self.import_module(id, blocked);
             let found = match source {
                 Some((source, _)) if source != scope => {
-                    let importer = self.c.krate.imports[id as usize].module;
-                    self.scope_module(source, name, importer, blocked)
+                    let k = &self.c.krate;
+                    let viewer = k.enclosing_both(user, k.imports[id as usize].module);
+                    self.scope_module(source, name, viewer, blocked)
                 }
                 _ => None,
             };
@@ -353,7 +354,7 @@ impl Session<'_> {
     }
 
     /// Whether module `user` can see what `use` leaf `id` names.
-    fn imports_for(&self, id: u32, user: u32) -> bool {
+    pub(super) fn imports_for(&self, id: u32, user: u32) -> bool {
         let access = self.c.krate.imports[id as usize].access;
         self.c.krate.accessible(access, user)
     }

@@ -39,6 +39,7 @@ mod numbering;
 pub mod order;
 pub mod procedural;
 pub mod reads;
+mod search;
 pub mod text;
 pub mod unexpected;
 mod unmatched;
@@ -72,6 +73,7 @@ use attrs::AttrWork;
 use crateroot::{file_name_stem, resolve_crate_name, root_attributes};
 pub use inject::injected_prelude;
 use inject::{NO_STD_BUILTINS, declares_prelude_import, no_std_injection, std_injection};
+use search::Asked;
 
 /// `OriginRec::context` of syntax that keeps its parent's context.
 pub const INHERIT: u32 = u32::MAX;
@@ -1624,13 +1626,7 @@ struct Session<'p> {
     build_meta_new: Vec<(Span, TokenKind)>,
     /// The `use` leaves being resolved for a macro lookup.
     importing: Vec<u32>,
-    /// Dense epoch-stamped set of scopes visited for the outermost lookup's
-    /// primary `glob_name`, plus a rare fallback set for nested lookups of a
-    /// different name during cyclic/diamond glob walks (stdarch `use super::*`).
-    glob_visit: Vec<u32>,
-    glob_epoch: u32,
-    glob_name: NameId,
-    glob_seen_other: crate::names::FxSet<(u32, NameId)>,
+    macro_search: search::MacroSearch,
     module_search: modules::ModuleSearch,
     /// The module each `use` leaf's whole path names, when every
     /// segment named it through a binding of the scope searched first
@@ -1892,10 +1888,7 @@ pub fn expand_crate(
         opaque_refs: Vec::new(),
         build_meta_new: Vec::new(),
         importing: Vec::new(),
-        glob_visit: Vec::new(),
-        glob_epoch: 0,
-        glob_name: NameId(NONE),
-        glob_seen_other: Default::default(),
+        macro_search: Default::default(),
         module_search: Default::default(),
         import_modules: FxMap::default(),
         import_modules_at: 0,
@@ -2475,7 +2468,7 @@ impl Session<'_> {
             };
             let found = match local_inner {
                 Some(scope) => self
-                    .scope_macro(scope, name, &mut blocked)
+                    .scope_macro(scope, name, p.ctx.module, &mut blocked)
                     .map(|(mac, _)| mac),
                 None => self.textual_lookup(p.textual, name),
             };
@@ -2656,7 +2649,7 @@ impl Session<'_> {
     ) -> Option<(u32, u32)> {
         loop {
             let s = self.c.krate.scopes[scope as usize];
-            if let Some(found) = self.scope_macro(scope, name, blocked) {
+            if let Some(found) = self.scope_macro(scope, name, s.module, blocked) {
                 return Some(found);
             }
             if s.kind == names::ScopeKind::Module {
@@ -2669,25 +2662,41 @@ impl Session<'_> {
         }
     }
 
-    /// The macro and access `name` has in `scope` itself: its binding,
-    /// else a `use` leaf of the scope that names a macro, resolved on
-    /// demand.
-    fn scope_macro(&mut self, scope: u32, name: NameId, blocked: &mut bool) -> Option<(u32, u32)> {
+    /// The macro and access `name` has in `scope` itself for module
+    /// `viewer`: its binding, else a `use` leaf of the scope that names a
+    /// macro, resolved on demand. A binding or a single leaf hides what
+    /// the scope's globs give, also where `viewer` may not use it.
+    fn scope_macro(
+        &mut self,
+        scope: u32,
+        name: NameId,
+        viewer: u32,
+        blocked: &mut bool,
+    ) -> Option<(u32, u32)> {
         if let Some(binding) = self.c.krate.binding(scope, Ns::Macro, name) {
             let (def, access) = (binding.def, binding.access);
             if let Some(mac) = self.macro_of_def(def)
                 && self.kind_fits(mac)
             {
-                return Some((mac, access));
+                let visible = self.c.krate.accessible(access, viewer);
+                return visible.then_some((mac, access));
             }
+        }
+        if self.importing.is_empty() {
+            self.macro_search.begin();
         }
         let mut at = self.state().single_import_head(scope, name);
         while at != NONE {
             let id = at;
             at = self.state().import_next[id as usize];
+            let mark = self.macro_search.mark();
             if let Some(mac) = self.single_import(id, blocked)
                 && self.kind_fits(mac)
             {
+                if !self.imports_for(id, viewer) {
+                    self.macro_search.forget_partial(mark);
+                    return None;
+                }
                 let access = self.c.krate.imports[id as usize].access;
                 return Some((mac, access));
             }
@@ -2697,48 +2706,14 @@ impl Session<'_> {
             let id = at;
             at = self.state().import_next[id as usize];
             // The `#[prelude_import]` binds nothing in its scope.
-            if id == self.c.krate.prelude_import {
+            if id == self.c.krate.prelude_import || !self.imports_for(id, viewer) {
                 continue;
             }
-            if let Some(found) = self.glob_import(id, name, blocked) {
+            if let Some(found) = self.glob_import(id, name, viewer, blocked) {
                 return Some(found);
             }
         }
         None
-    }
-
-    #[inline]
-    pub(super) fn reset_glob_seen(&mut self) {
-        if self.glob_epoch == u32::MAX {
-            self.glob_visit.fill(0);
-            self.glob_epoch = 1;
-        } else {
-            self.glob_epoch += 1;
-        }
-        self.glob_name = NameId(NONE);
-        if !self.glob_seen_other.is_empty() {
-            self.glob_seen_other.clear();
-        }
-    }
-
-    #[inline]
-    pub(super) fn visit_glob(&mut self, scope: u32, name: NameId) -> bool {
-        if self.glob_name.0 == NONE {
-            self.glob_name = name;
-        }
-        if name == self.glob_name {
-            let s = scope as usize;
-            if s >= self.glob_visit.len() {
-                self.glob_visit.resize(s + 1, 0);
-            }
-            if self.glob_visit[s] == self.glob_epoch {
-                return false;
-            }
-            self.glob_visit[s] = self.glob_epoch;
-            true
-        } else {
-            self.glob_seen_other.insert((scope, name))
-        }
     }
 
     /// The macro single `use` leaf `id` imports. A one-segment path names
@@ -2747,16 +2722,15 @@ impl Session<'_> {
     /// import already being resolved is a cycle and names nothing.
     fn single_import(&mut self, id: u32, blocked: &mut bool) -> Option<u32> {
         // A `self` leaf names a module, never a macro.
-        if self.importing.contains(&id)
-            || self.c.krate.imports[id as usize].kind == names::imports::ImportKind::SelfImport
-        {
+        if self.c.krate.imports[id as usize].kind == names::imports::ImportKind::SelfImport {
+            return None;
+        }
+        if self.importing.contains(&id) {
+            self.macro_search.meet_open();
             return None;
         }
         let import = self.c.krate.imports[id as usize];
         let segments = self.import_segments(id);
-        if self.importing.is_empty() {
-            self.reset_glob_seen();
-        }
         self.importing.push(id);
         let textual = self.state().import_textual.get(&id).copied();
         let found = match textual {
@@ -2787,15 +2761,18 @@ impl Session<'_> {
         found
     }
 
-    /// The macro and access `name` has through glob `use` leaf `id`: the
-    /// name in the glob's module when the importing module can see it.
+    /// The macro and access `name` has through glob `use` leaf `id` for
+    /// module `viewer`: the name in the glob's module when the importing
+    /// module can see it too ([`search`]).
     pub(super) fn glob_import(
         &mut self,
         id: u32,
         name: NameId,
+        viewer: u32,
         blocked: &mut bool,
     ) -> Option<(u32, u32)> {
         if self.importing.contains(&id) {
+            self.macro_search.meet_open();
             return None;
         }
         let import = self.c.krate.imports[id as usize];
@@ -2803,27 +2780,21 @@ impl Session<'_> {
         if scope == import.scope {
             return None;
         }
-        if self.importing.is_empty() {
-            self.reset_glob_seen();
-        }
-        if !self.visit_glob(scope, name) {
-            return None;
-        }
-        self.importing.push(id);
-        let found = self.scope_macro(scope, name, blocked);
-        self.importing.pop();
-        match found {
-            Some((mac, access)) if self.c.krate.accessible(access, import.module) => {
-                Some((mac, self.c.krate.narrower(import.access, access)))
-            }
-            Some(_) => None,
-            None => {
-                if target != NONE && self.module_blocked(target) {
+        let viewer = self.c.krate.enclosing_both(viewer, import.module);
+        let found = match self.macro_search.ask(&self.c.krate, scope, name, viewer) {
+            Asked::Known(found) => found,
+            Asked::New(ticket) => {
+                self.importing.push(id);
+                let found = self.scope_macro(scope, name, viewer, blocked);
+                self.importing.pop();
+                self.macro_search.answer(ticket, viewer, found);
+                if found.is_none() && target != NONE && self.module_blocked(target) {
                     *blocked = true;
                 }
-                None
+                found
             }
-        }
+        };
+        found.map(|(mac, access)| (mac, self.c.krate.narrower(import.access, access)))
     }
 
     /// Resolves `segments` (all but the last a module) from `module` and
@@ -2861,13 +2832,17 @@ impl Session<'_> {
         }
         let (scope, target) = self.rooted_path_module(file, start, absolute, prefix, blocked)?;
         let name = self.intern_span(file, last.0);
-        if let Some(found) = self.scope_macro(scope, name, blocked) {
+        if let Some(found) = self.scope_macro(scope, name, module, blocked) {
             return Some(found);
         }
         if target != NONE && self.module_blocked(target) {
             *blocked = true;
         }
-        None
+        // The import of a macro that is private there says so.
+        if *blocked || target == NONE || self.importing.is_empty() {
+            return None;
+        }
+        self.scope_macro(scope, name, target, blocked)
     }
 
     /// The core library macro a two-segment path through an extern

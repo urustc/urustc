@@ -28,6 +28,11 @@ crate identity. Honor macro exports, aliases, `macro_use`, local-inner rewriting
 shadowing and scope restoration. Diagnose unresolved calls, ambiguity, invalid
 output syntax and recursion limits without repeatedly scanning the whole crate.
 
+A glob import passes a macro on only to the modules that may see that import.
+[Several globs](../../validation/suite/rust-macro-expansion/tests/spec/hosted-macro-through-globs/main.rs)
+can lead to one module. A private import on one way neither gives the macro to
+another module nor hides an open way to it. Globs can also form a cycle.
+
 When one macro defines another, keep the context in which each
 [captured identifier](../../validation/suite/rust-macro-expansion/tests/spec/hygiene/nested-captured.rs) entered the
 outer invocation. A local introduced by the inner macro can have the
