@@ -139,7 +139,7 @@ def build_program(compiler, oracle, folder, level, crates, stated):
         pathlib.Path(folder, f"{name}.rs").write_text(text)
         output = {"lib": f"lib{name}.rlib", "proc-macro": f"lib{name}.so"}.get(kind, name)
         shape = "--test" if kind == "test" else f"--crate-type={kind}"
-        base = [f"{name}.rs", "--crate-name", name, shape, "-o", output, "-L", ".", f"-Copt-level={level}", "--cap-lints=allow"]
+        base = [f"{name}.rs", "--crate-name", name, shape, "-o", output, "-L", "dependency=.", f"-Copt-level={level}", "--cap-lints=allow"]
         done = compile_crate(compiler, folder, *base, *arguments, *externs)
         externs += ["--extern", f"{name}={output}"]
         if at + 1 == len(crates) and "output" not in stated:
