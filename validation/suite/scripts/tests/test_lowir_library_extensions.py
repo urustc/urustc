@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """The LowIR library's ABI version 3 additions: metadata, argument facts, assembly templates and debug information.
+One case covers the fused multiply-add for x86-64 of version 7.
 
 The client builds one module through the C interface. The library's object must equal the object that cppgm
 makes from the text the library writes, and the program linked from it must run.
@@ -19,7 +20,7 @@ LIBRARY = DEV / 'libcppgm_lowir.a'
 COMPILER = DEV / 'cppgm'
 CLIENT = ROOT / 'scripts/tests/lowir_library_extensions.c'
 HOST = ROOT / 'scripts/tests/lowir_library_extensions_host.c'
-LINUX, MACOS = 0, 1
+LINUX, MACOS, AARCH64_LINUX = 0, 1, 5
 # What the written text states for each addition.
 TEXT = (
     'classes=sse_integer', 'return=noreturn', 'unwind=no', 'arity=variadic', 'object=pair_sum', 'cold=yes',
@@ -120,6 +121,22 @@ class LibraryExtensionsTest(unittest.TestCase):
     def test_a_version_2_client_creates_a_module(self):
         result = self.client_run('version-2', 0, 'version-2', self.host_target)
         self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_fused_multiply_add(self):
+        for level in range(4):
+            name = 'fused-%d' % level
+            result = self.client_run(name, level, 'fused', LINUX)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            text, replayed = self.out / (name + '.lowir'), self.out / (name + '.replayed.o')
+            for words in ('fma f64', 'vector fmaddps', 'vector fmaddpd'):
+                self.assertIn(words, text.read_text())
+            compiled = run([COMPILER, '--target=x86_64-linux-gnu', '-O%d' % level, '-c', text, '-o', replayed])
+            self.assertEqual(compiled.returncode, 0, compiled.stdout)
+            self.assertEqual((self.out / (name + '.o')).read_bytes(), replayed.read_bytes())
+        # The vector operations have no form for AArch64.
+        result = self.client_run('fused-arm', 0, 'fused', AARCH64_LINUX)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn('fused vector operations require an x86-64 target', result.stdout)
 
     def test_wide_vector_boundary_records(self):
         for level in (0, 3):

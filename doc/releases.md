@@ -66,12 +66,19 @@ Provide headers under a directory the module can read. See the
 
 ## LowIR library and linker garbage collection
 
-Starting with v0.15.0, the library reports ABI 6. It accepts modules created
-for ABI levels 2 through 6 with their existing target restrictions. Clients
-that check for exactly 5 need to update that check and their library pin
-together. The original `cppgm_lowir_compile` call still works on every target.
+Starting with v0.16.0, the library reports ABI 7. It accepts modules created
+for ABI levels 2 through 7 with their existing target restrictions. Clients
+that check for exactly 6 need to update that check and their library pin
+together.
 
-For Linux x86-64 and AArch64, use the new entry point in `lowir_interface.h`
+ABI 7 adds fused multiply-add for x86-64: the vector operations
+`CPPGM_VECTOR_FMADDPS` and `CPPGM_VECTOR_FMADDPD`, and the scalar operation that
+AArch64 already had. Test the processor for FMA3 before the program reaches
+one. An older library rejects these instructions, so a client that uses them
+checks that `cppgm_lowir_abi_version` returns at least 7.
+
+ABI 6 came with v0.15.0. The original `cppgm_lowir_compile` call still works on
+every target. For Linux x86-64 and AArch64, use the new entry point in `lowir_interface.h`
 to give the linker separate input sections for functions and globals.
 
 ```c

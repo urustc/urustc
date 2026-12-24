@@ -3,7 +3,7 @@
 /* urustc retains the complete ABI 2–5 construction and compilation API. */
 #include "lowir_abi5.h"
 #undef CPPGM_LOWIR_ABI_VERSION
-#define CPPGM_LOWIR_ABI_VERSION 6u
+#define CPPGM_LOWIR_ABI_VERSION 7u
 
 #ifdef __cplusplus
 extern "C" {
@@ -13,6 +13,20 @@ enum CppgmCompileFlags
 {
 	CPPGM_COMPILE_FUNCTION_SECTIONS = 1,
 	CPPGM_COMPILE_DATA_SECTIONS = 2
+};
+
+/* Since ABI 7, for x86-64 targets. CPPGM_OP_VECTOR takes these operations with
+ * three v128 operands and gives a * b + c in each lane, rounded once. The
+ * scalar CPPGM_OP_FUSED_MULTIPLY_ADD, which ABI 5 has for AArch64, takes x86-64
+ * targets too.
+ *
+ * Not every x86-64 processor has FMA3. Reach such an instruction only after a
+ * test for it. The optimizer does not move it ahead of a branch. */
+enum
+{
+	CPPGM_SHAPE_FUSED = 10,
+	CPPGM_VECTOR_FMADDPS = 214,
+	CPPGM_VECTOR_FMADDPD = 215
 };
 
 /* Since ABI 6. Same ownership, error and single-use rules as cppgm_lowir_compile.

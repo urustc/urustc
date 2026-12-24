@@ -3,7 +3,7 @@ pub use super::lowir_c_vocabulary_h::*;
 use super::lowir_records_h::*;
 use crate::compat::BadAlloc;
 use std::ffi::CStr;
-pub const CPPGM_LOWIR_ABI_VERSION: u32 = 6;
+pub const CPPGM_LOWIR_ABI_VERSION: u32 = 7;
 pub const CPPGM_LOWIR_ABI_VERSION_MIN: u32 = 2;
 pub const CPPGM_NO_ID: u32 = u32::MAX;
 #[repr(C)]

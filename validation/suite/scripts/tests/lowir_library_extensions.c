@@ -1,5 +1,6 @@
 /* Client of the LowIR library's ABI version 3 additions: boundary and symbol
- * metadata, argument facts, assembly templates and debug information.
+ * metadata, argument facts, assembly templates and debug information. The case
+ * "fused" builds ABI version 7's fused multiply-add for x86-64 instead.
  * scripts/tests/test_lowir_library_extensions.py builds and runs it.
  *
  *   client <object> <text> <level> <case> <target> <release>
@@ -378,6 +379,37 @@ static void wide_identity(const char* name, uint8_t classes, CppgmType type)
 	check(cppgm_lowir_body_commit(module, symbol, &counts, 1));
 }
 
+/* function @name(%a : type, %b : type, %c : type) -> type: a * b + c, rounded once */
+static void fused(const char* name, CppgmType type, uint8_t op, uint8_t sub)
+{
+	CppgmType parameters[3] = { type, type, type };
+	uint32_t signature = id(cppgm_lowir_signature(module, type, parameters, 3, CPPGM_ARITY_FIXED));
+	uint32_t symbol = id(cppgm_lowir_symbol(module, name, (uint32_t)strlen(name)));
+	check(cppgm_lowir_function(module, symbol, signature, CPPGM_BINDING_STRONG, CPPGM_FUNCTION_DEFINITION));
+	LowirBodyCounts counts = { 2, 0, 0, 0, 1 };
+	LowirInstruction* code = reserve(symbol, counts).instructions;
+	code[0] = instruction(op, 3, type);
+	code[0].sub = sub;
+	for (uint32_t i = 0; i < 3; ++i)
+		code[0].ops[i] = value(CPPGM_VALUE_TEMP, i);
+	code[1] = instruction(CPPGM_OP_RETURN, CPPGM_NO_ID, type);
+	code[1].ops[0] = value(CPPGM_VALUE_TEMP, 3);
+	check(cppgm_lowir_body_commit(module, symbol, &counts, 4));
+}
+
+/* Writes the module's text and object. */
+static int finish(char** argv)
+{
+	check(cppgm_lowir_write(module, argv[2]));
+	check(cppgm_lowir_compile(module, (uint32_t)atoi(argv[3]), CPPGM_CODE_FIXED));
+	FILE* out = fopen(argv[1], "wb");
+	uint64_t size = cppgm_lowir_object_size(module);
+	if (out == NULL || size == 0 || fwrite(cppgm_lowir_object_data(module), 1, size, out) != size || fclose(out))
+		return 6;
+	cppgm_lowir_destroy(module);
+	return 0;
+}
+
 int main(int argc, char** argv)
 {
 	if (argc != 7)
@@ -396,6 +428,13 @@ int main(int argc, char** argv)
 	bad = strncmp(argv[4], "bad-", 4) == 0 ? argv[4] : NULL;
 	module = cppgm_lowir_create(CPPGM_LOWIR_ABI_VERSION, (uint32_t)atoi(argv[5]));
 	check(module != NULL);
+	if (strcmp(argv[4], "fused") == 0)
+	{
+		fused("ext_fma", CPPGM_TYPE_F64, CPPGM_OP_FUSED_MULTIPLY_ADD, 0);
+		fused("ext_fmaddps", CPPGM_TYPE_V128, CPPGM_OP_VECTOR, CPPGM_VECTOR_FMADDPS);
+		fused("ext_fmaddpd", CPPGM_TYPE_V128, CPPGM_OP_VECTOR, CPPGM_VECTOR_FMADDPD);
+		return finish(argv);
+	}
 	file = cppgm_lowir_debug_file(module, NAME("ext.c"));
 	check(file != CPPGM_NO_ID && file != 0 && cppgm_lowir_debug_file(module, NAME("ext.c")) == file);
 	if (is("bad-file"))
@@ -425,12 +464,5 @@ int main(int argc, char** argv)
 		cppgm_lowir_destroy(module);
 		return 0;
 	}
-	check(cppgm_lowir_write(module, argv[2]));
-	check(cppgm_lowir_compile(module, (uint32_t)atoi(argv[3]), CPPGM_CODE_FIXED));
-	FILE* out = fopen(argv[1], "wb");
-	uint64_t size = cppgm_lowir_object_size(module);
-	if (out == NULL || size == 0 || fwrite(cppgm_lowir_object_data(module), 1, size, out) != size || fclose(out))
-		return 6;
-	cppgm_lowir_destroy(module);
-	return 0;
+	return finish(argv);
 }
