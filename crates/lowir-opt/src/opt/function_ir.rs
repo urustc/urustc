@@ -471,19 +471,17 @@ pub fn is_pure(inst: &Instruction) -> bool {
 }
 #[inline(always)]
 pub fn is_eh_instruction(op: Opcode) -> bool {
-    matches!(
-        op,
-        Opcode::EhTry
-            | Opcode::EhCleanup
-            | Opcode::EhCatch
-            | Opcode::EhFilter
-            | Opcode::EhCatchAll
-            | Opcode::EhEnd
-            | Opcode::Throw
-            | Opcode::Resume
-            | Opcode::Exception
-            | Opcode::ExceptionSelector
-    )
+    const OPS: u64 = 1 << Opcode::EhTry.0
+        | 1 << Opcode::EhCleanup.0
+        | 1 << Opcode::EhCatch.0
+        | 1 << Opcode::EhFilter.0
+        | 1 << Opcode::EhCatchAll.0
+        | 1 << Opcode::EhEnd.0
+        | 1 << Opcode::Throw.0
+        | 1 << Opcode::Resume.0
+        | 1 << Opcode::Exception.0
+        | 1 << Opcode::ExceptionSelector.0;
+    op.0 < 64 && OPS >> op.0 & 1 != 0
 }
 #[inline(always)]
 pub fn may_write_memory(program: &Program, inst: &Instruction) -> bool {

@@ -1026,8 +1026,11 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
         let generation = self.generation;
         let mut kept = 0;
         let count = self.store.live_len();
+        let object = |base: ValueKind| matches!(base, ValueKind::Slot | ValueKind::Symbol);
+        let known = w.base != ValueKind::None;
         let local =
             w.base == ValueKind::Slot && self.escaped.get(w.index as usize).copied() == Some(0);
+        let noalias = known && self.noalias_params.any();
         for k in 0..count {
             let found = &self.store.live_entry(k).known;
             if found.generation != generation {
@@ -1038,17 +1041,18 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             // For a known common base neither types nor noalias can
             // distinguish the accesses. A nonescaping slot can only
             // overlap an access whose base is that very slot.
-            let kill = if w.base != ValueKind::None && w.base == f.base && w.index == f.index {
+            let kill = if known && w.index == f.index && w.base == f.base {
                 Self::same_base_overlap(&w, bytes, &f, found_bytes)
-            } else if local
-                || (matches!(w.base, ValueKind::Slot | ValueKind::Symbol)
-                    && matches!(f.base, ValueKind::Slot | ValueKind::Symbol))
-            {
+            } else if local || (object(w.base) && object(f.base)) {
                 false
             } else {
                 !typed.is_some_and(|t| typed_apart(true, t, found.typed, found.r#type))
-                    && !self.noalias_write_apart(&w, &f, false)
-                    && self.may_alias(&w, bytes, &f, found_bytes)?
+                    && !(noalias && self.noalias_write_apart(&w, &f, false))
+                    && if known && f.base != ValueKind::None {
+                        self.pointer_may_alias(&w, bytes, &f, found_bytes)?
+                    } else {
+                        self.may_alias(&w, bytes, &f, found_bytes)?
+                    }
             };
             if kill {
                 crate::compat::cpp_try!(self.store.drop_live_entry_with(

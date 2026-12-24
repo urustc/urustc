@@ -467,13 +467,13 @@ fn build_edges(
                             let inst = &instructions[id];
                             if is_eh_instruction(inst.op) {
                                 *bf |= BF_EH;
-                            }
-                            if (inst.op == Opcode::EhTry || inst.op == Opcode::EhCleanup)
-                                && inst.ops[0].is(ValueKind::Block)
-                            {
-                                crate::compat::cpp_try!(
-                                    handlers.push(blks.expect(inst.ops[0].index))
-                                );
+                                if matches!(inst.op, Opcode::EhTry | Opcode::EhCleanup)
+                                    && inst.ops[0].is(ValueKind::Block)
+                                {
+                                    crate::compat::cpp_try!(
+                                        handlers.push(blks.expect(inst.ops[0].index))
+                                    );
+                                }
                             }
                             i = inst.next;
                         }

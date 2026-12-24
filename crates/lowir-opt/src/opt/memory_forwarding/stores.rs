@@ -269,12 +269,18 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             let body = self.body();
             let mut count = 0;
             for entry in self.store.live_values() {
-                let found = entry.known;
+                let found = &entry.known;
+                // Most values that are known belong to another object.
+                if found.at.index != at.index
+                    || found.at.base != at.base
+                    || found.generation != self.generation
+                {
+                    continue;
+                }
                 let real = floats && matches!(found.r#type.kind(), TypeKind::F32 | TypeKind::F64);
-                if found.generation != self.generation
-                    || !(found.value.is(ValueKind::Integer)
-                        || found.value.is(ValueKind::Temp)
-                        || (real && found.value.is(ValueKind::Float)))
+                if !(found.value.is(ValueKind::Integer)
+                    || found.value.is(ValueKind::Temp)
+                    || (real && found.value.is(ValueKind::Float)))
                     || !(real
                         || found.r#type.is_pointer()
                         || found.r#type.is_vector()
@@ -288,11 +294,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                     continue;
                 }
                 let offset = found.at.offset.wrapping_sub(at.offset);
-                if found.at.base != at.base
-                    || found.at.index != at.index
-                    || offset < 0
-                    || offset.wrapping_add(found.bytes as i64) > bytes as i64
-                {
+                if offset < 0 || offset.wrapping_add(found.bytes as i64) > bytes as i64 {
                     continue;
                 }
                 if count >= kWholeCopyStores {
