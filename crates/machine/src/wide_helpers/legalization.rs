@@ -122,14 +122,11 @@ fn declare_helper(
     };
     signature.boundary.unwind = CUM_NO;
     for _ in 0..helper.count {
-        vector::push(
-            &mut program.parameters,
-            Parameter {
-                r#type: helper.argument,
-                name: 0,
-                metadata: Default::default(),
-            },
-        )?;
+        program.parameters.add(Parameter {
+            r#type: helper.argument,
+            name: 0,
+            metadata: Default::default(),
+        })?;
     }
     let signature = program.add_signature(&signature)?;
     program.declare_function(symbol, SymbolKind::FunctionDeclaration, signature)?;

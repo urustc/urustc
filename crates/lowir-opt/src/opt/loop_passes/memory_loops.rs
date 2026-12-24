@@ -65,7 +65,7 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
                 p.r#type = types[k as usize];
                 p.metadata.pass = ir_model::PPM_DIRECT;
                 p.metadata.object_bytes = 0;
-                crate::compat::cpp_try!(vector::push(&mut program.parameters, p));
+                crate::compat::cpp_try!(program.parameters.add(p));
             }
             let signature = crate::compat::cpp_try!(program.add_signature(&sig));
             crate::compat::cpp_try!(program.declare_function(

@@ -254,7 +254,10 @@ impl<'a> Specializer<'a> {
         }
         sig.first_parameter = self.program.parameters.len() as u32;
         sig.parameter_count = kept.len() as u32;
-        crate::compat::cpp_try!(vector::insert_copy(&mut self.program.parameters, &kept));
+        crate::compat::cpp_try!(vector::insert_copy(
+            self.program.parameters.as_mut_vec(),
+            &kept
+        ));
         self.program.functions[detail].signature =
             crate::compat::cpp_try!(self.program.add_signature(&sig));
         let body = self.program.functions[detail]

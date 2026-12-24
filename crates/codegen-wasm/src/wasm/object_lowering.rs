@@ -219,12 +219,7 @@ fn mark_body_symbols(
                         block,
                         inst: i,
                         function: callee.detail as usize,
-                        // The C++ subtracts the array base.
-                        signature: program
-                            .signatures
-                            .element_offset(boundary)
-                            .expect("call signature of this program")
-                            as u32,
+                        signature: program.signatures.place_of(boundary) as u32,
                     });
                 }
             }

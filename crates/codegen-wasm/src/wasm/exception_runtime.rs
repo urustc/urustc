@@ -7,7 +7,6 @@ use super::{
     wasm_mir_h::{Error, WasmError},
     wasm_module_h::Module,
 };
-use crate::compat::vector;
 
 fn needs_regions(program: &Program) -> bool {
     for &id in &program.order {
@@ -62,7 +61,7 @@ pub fn prepare_exception_runtime(program: &mut Program, module: &mut Module) -> 
         name: 0,
         metadata: Default::default(),
     };
-    vector::push(&mut program.parameters, argument)?;
+    program.parameters.add(argument)?;
     module.personality_symbol = runtime_symbol(
         program,
         b"__cppgm_wasm_personality",

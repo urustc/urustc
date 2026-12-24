@@ -617,7 +617,7 @@ impl<F: FnMut(&mut Program, &mut OptimizerStats, SymbolId) -> Result<(), BadAllo
         parameters[parameter as usize].metadata.object_bytes = 0;
         parameters[parameter as usize].metadata.alias = PALM_DEFAULT;
         signature.first_parameter = self.program.parameters.len() as u32;
-        sequence::insert(&mut self.program.parameters, &parameters)?;
+        sequence::insert(self.program.parameters.as_mut_vec(), &parameters)?;
         function.signature = self.program.add_signature(&signature)?;
         let id = self.program.intern_name(name.as_bytes())?;
         let copy = self.program.symbol_for(id)?;

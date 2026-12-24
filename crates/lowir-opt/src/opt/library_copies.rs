@@ -55,7 +55,7 @@ fn copy_builtin(program: &mut Program, pointer: Type, slots: bool) -> Result<Sym
         };
         parameter.metadata.pass = ir_model::PPM_DIRECT;
         parameter.metadata.object_bytes = 0;
-        crate::compat::cpp_try!(vector::push(&mut program.parameters, parameter));
+        crate::compat::cpp_try!(program.parameters.add(parameter));
     }
     let signature = crate::compat::cpp_try!(program.add_signature(&sig));
     crate::compat::cpp_try!(program.declare_function(

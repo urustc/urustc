@@ -424,7 +424,7 @@ impl<'a> ProgramHandle<'a> {
     }
     #[inline]
     pub fn with_parameters_mut<R>(&self, f: impl FnOnce(&mut Vec<Parameter>) -> R) -> R {
-        self.with_program_mut(|p| f(&mut p.parameters))
+        self.with_program_mut(|p| f(p.parameters.as_mut_vec()))
     }
     #[inline(never)]
     pub(crate) fn fill_lifetime_parameters(
@@ -434,12 +434,12 @@ impl<'a> ProgramHandle<'a> {
         parameter: Parameter,
     ) -> Result<(), BadAlloc> {
         self.with_program_mut(|p| {
-            crate::compat::vector::insert_fill(&mut p.parameters, end, count, parameter)
+            crate::compat::vector::insert_fill(p.parameters.as_mut_vec(), end, count, parameter)
         })
     }
     #[inline(never)]
     pub fn push_parameter(&self, parameter: Parameter) -> Result<(), BadAlloc> {
-        self.with_program_mut(|p| crate::compat::vector::push(&mut p.parameters, parameter))
+        self.with_program_mut(|p| p.parameters.add(parameter))
     }
     #[inline]
     pub fn set_parameter_name(&self, index: usize, name: u32) {
@@ -451,7 +451,7 @@ impl<'a> ProgramHandle<'a> {
     }
     #[inline]
     pub fn set_last_parameter_name(&self, name: u32) {
-        self.with_program_mut(|p| p.parameters.last_mut().must().name = name)
+        self.with_program_mut(|p| p.parameters.as_mut_vec().last_mut().must().name = name)
     }
 
     #[inline]
@@ -464,15 +464,17 @@ impl<'a> ProgramHandle<'a> {
     }
     #[inline]
     pub fn with_data_items_mut<R>(&self, f: impl FnOnce(&mut Vec<DataItem>) -> R) -> R {
-        self.with_program_mut(|p| f(&mut p.data_items))
+        self.with_program_mut(|p| f(p.data_items.as_mut_vec()))
     }
     #[inline(never)]
     pub fn push_data_item(&self, item: DataItem) -> Result<(), BadAlloc> {
-        self.with_program_mut(|p| crate::compat::vector::push(&mut p.data_items, item))
+        self.with_program_mut(|p| p.data_items.add(item))
     }
     #[inline(never)]
     pub fn insert_data_items(&self, items: &[DataItem]) -> Result<(), BadAlloc> {
-        self.with_program_mut(|p| crate::compat::vector::insert_copy(&mut p.data_items, items))
+        self.with_program_mut(|p| {
+            crate::compat::vector::insert_copy(p.data_items.as_mut_vec(), items)
+        })
     }
 
     #[inline]
@@ -514,7 +516,7 @@ impl<'a> ProgramHandle<'a> {
         self.with_program_mut(|program| {
             crate::debug_lexical_scopes_cpp::append_lexical_scope(
                 &mut program.debug,
-                &program.symbols,
+                program.symbols.as_vec(),
                 debug_function,
                 parent,
             )

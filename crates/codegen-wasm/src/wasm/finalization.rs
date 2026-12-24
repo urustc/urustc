@@ -8,7 +8,6 @@ use super::{
     wasm_mir_h::{Error, WasmError},
 };
 use crate::body_loan::DetachedFunctionBody;
-use crate::compat::vector;
 
 fn require_void_entry(program: &Program, id: SymbolId) -> Result<(), Error> {
     let ty = &program.signatures
@@ -58,7 +57,7 @@ fn registrar(program: &mut Program) -> Result<SymbolId, Error> {
         name: 0,
         metadata: Default::default(),
     };
-    vector::push(&mut program.parameters, argument)?;
+    program.parameters.add(argument)?;
     let name = program.intern_name(b"__cppgm_wasm_atexit")?;
     let id = program.symbol_for(name)?;
     if program.symbols[id as usize].kind != SymbolKind::Unresolved {

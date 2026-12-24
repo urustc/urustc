@@ -11,6 +11,13 @@ use std::collections::BTreeMap;
 use std::convert::Infallible;
 use std::sync::Mutex;
 
+#[path = "program/side_by_side.rs"]
+mod side_by_side;
+#[path = "program/table.rs"]
+mod table;
+pub use side_by_side::{BodyRef, Facts, Phase};
+pub use table::{Part, Table};
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Temp {
@@ -374,16 +381,16 @@ pub struct Program {
     pub exception_abi: ExceptionAbi,
     // Its backing arena may neither be replaced nor rewound independently.
     pub(super) names: NameTable,
-    pub symbols: Vec<Symbol>,
+    pub symbols: Table<Symbol>,
     pub symbol_by_name: Vec<SymbolId>,
     pub order: Vec<SymbolId>,
-    pub globals: Vec<Global>,
-    pub data_items: Vec<DataItem>,
+    pub globals: Table<Global>,
+    pub data_items: Table<DataItem>,
     // Lazy sparse byte offsets for an immutable initializer range.
     pub data_item_offsets: Mutex<BTreeMap<u64, Vec<u64>>>,
     pub functions: Vec<Function>,
-    pub signatures: Vec<Signature>,
-    pub parameters: Vec<Parameter>,
+    pub signatures: Table<Signature>,
+    pub parameters: Table<Parameter>,
     pub aliases: Vec<ObjectAlias>,
     pub function_bindings: Vec<FunctionBinding>,
     pub equivalent_entries: Vec<EquivalentEntry>,
@@ -393,18 +400,23 @@ pub struct Program {
     // The destructor first empties the dependent vectors. Automatic field
     // drops then release names, its arena, assembly, debug and the remaining
     // vectors in C++ reverse declaration order.
-    pub assembly: NullableOwned<super::lowir_assembly_h::AssemblyModule>,
+    pub assembly: Part<super::lowir_assembly_h::AssemblyModule>,
     pub debug: NullableOwned<super::lowir_debug_info_h::DebugInfo>,
     pub allocation_functions: Vec<u8>,
     pub unkept_parameters: Vec<u64>,
     pub function_writes: Vec<FunctionWrites>,
     pub read_only_functions: Vec<u8>,
+    /// Where the other functions are while several threads rewrite them.
+    pub(crate) view: Option<Box<side_by_side::View>>,
 }
 
 impl Program {
     /// Keep the arena owned by the program, even when passes intern new names.
     #[inline]
     pub fn intern_name(&mut self, text: &[u8]) -> Result<NameId, crate::compat::BadAlloc> {
+        if self.view.is_some() {
+            self.may_name(text)?;
+        }
         self.names.intern_bytes(text)
     }
 
@@ -417,7 +429,7 @@ impl Program {
     /// remain borrowed from this program. The name arena stays in its owner.
     #[inline]
     pub fn ordered_symbols_mut(&mut self) -> (&[SymbolId], &NameTable, &mut [Symbol]) {
-        (&self.order, &self.names, &mut self.symbols)
+        (&self.order, &self.names, self.symbols.as_mut_vec())
     }
 
     pub fn pointer_type(&self) -> Type {
@@ -446,13 +458,7 @@ impl Program {
     /// Test the source's parameter address without lending a raw pointer.
     /// An allocated but empty table still has a nonnull storage address.
     pub fn parameter_address_is_null(&self, signature: &Signature) -> bool {
-        let data = if self.parameters.capacity() == 0 {
-            std::ptr::null()
-        } else {
-            self.parameters.as_ptr()
-        };
-        data.wrapping_add(signature.first_parameter as usize)
-            .is_null()
+        signature.first_parameter == 0 && !self.parameters.has_storage()
     }
     /// The counted parameter records belonging to this signature.
     #[inline]

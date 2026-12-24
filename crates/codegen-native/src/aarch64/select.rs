@@ -408,6 +408,7 @@ impl Selector<'_> {
         let Some(params) = self
             .program_
             .parameters
+            .as_vec()
             .get(first..=first + param.index as usize)
         else {
             return Ok(kNoId);
@@ -706,6 +707,7 @@ impl Selector<'_> {
         if let Some(params) = self
             .program_
             .parameters
+            .as_vec()
             .get(first_param..first_param + body.parameter_count as usize)
         {
             for (i, param) in params.iter().enumerate() {

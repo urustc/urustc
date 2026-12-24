@@ -2,7 +2,7 @@ pub use super::lowir_body_construction_cpp::BodyParts;
 use super::lowir_builder_cpp::integer_literal;
 use super::lowir_instruction_h::*;
 use super::lowir_name_table_h::{NameId, NameTable};
-use super::lowir_program_h::{FunctionBody, Parameter, Program, Signature};
+use super::lowir_program_h::{FunctionBody, Parameter, Program, Signature, Table};
 use super::lowir_types_h::{TypeKind, ValueKind};
 use crate::compat::{
     BadAlloc, lent::Lent, node::Must as _, nullable_owned::NullableOwned, owned::Owned, vector,
@@ -124,7 +124,7 @@ impl<'a> FunctionBuilder<'a> {
     /// owner or the enclosing program.
     pub(super) fn signature_tables(
         &mut self,
-    ) -> (&mut NameTable, &mut Vec<Parameter>, &mut Vec<Signature>) {
+    ) -> (&mut NameTable, &mut Table<Parameter>, &mut Table<Signature>) {
         let program = &mut *self.program_;
         (
             &mut program.names,

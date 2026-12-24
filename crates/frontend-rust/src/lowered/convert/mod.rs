@@ -156,7 +156,7 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
             false => &p.data[g.items as usize..g.items_end as usize],
         };
         let first_item = self.program.data_items.len() as u32;
-        self.program.data_items.reserve(stated.len());
+        self.program.data_items.as_mut_vec().reserve(stated.len());
         for &item in stated {
             let item = self.item(item)?;
             self.program.data_items.push(item);
@@ -255,7 +255,7 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
     /// boundary from [`Program::abi_objs`]`[objs]`. Returns the first's place.
     fn parameters(&mut self, params: &[Ty], mut objs: u32) -> Result<u32, String> {
         let first = self.program.parameters.len() as u32;
-        self.program.parameters.reserve(params.len());
+        self.program.parameters.as_mut_vec().reserve(params.len());
         for &ty in params {
             let mut metadata = ir::ParameterMetadata::default();
             let ty = if ty == Ty::Obj {

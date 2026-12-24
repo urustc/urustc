@@ -2,11 +2,11 @@ use super::lowir_builder_h::FunctionBuilder;
 use super::lowir_instruction_h::*;
 use super::lowir_local_kinds_h::BlockKind;
 use super::lowir_name_table_h::{NameId, NameTable};
-use super::lowir_program_h::{Parameter, Program, Signature, SymbolKind};
+use super::lowir_program_h::{Parameter, Program, Signature, SymbolKind, Table};
 use super::lowir_types_h::{BinaryOp, Type, TypeKind};
 use crate::body_loan::DetachedFunctionBody;
+use crate::compat::BadAlloc;
 use crate::compat::byte_string::ByteString;
-use crate::compat::{BadAlloc, vector};
 use std::ffi::CStr;
 
 // Type::scalar has no side effects: its pinned bitfield representation has
@@ -28,8 +28,8 @@ fn intern(names: &mut NameTable, text: &CStr) -> Result<NameId, BadAlloc> {
 
 fn add_signature(
     names: &mut NameTable,
-    output_parameters: &mut Vec<Parameter>,
-    signatures: &mut Vec<Signature>,
+    output_parameters: &mut Table<Parameter>,
+    signatures: &mut Table<Signature>,
     parameters: &[ParameterSpec],
     count: u32,
     result: Type,
@@ -46,7 +46,7 @@ fn add_signature(
             name: crate::compat::cpp_try!(intern(names, parameters[i as usize].name,)),
             r#type: parameters[i as usize].r#type,
         };
-        crate::compat::cpp_try!(vector::push(output_parameters, parameter));
+        crate::compat::cpp_try!(output_parameters.add(parameter));
     }
     Program::append_signature(signatures, &signature)
 }

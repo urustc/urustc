@@ -1700,12 +1700,8 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             self.call_next = 0;
             return false;
         }
-        // call_signature returns an element of signatures; its index is the
-        // source's pointer difference.
-        let signature = (std::ptr::from_ref(boundary)
-            .addr()
-            .wrapping_sub(program.signatures.as_ptr().addr())
-            / mem::size_of::<Signature>()) as SignatureId;
+        // call_signature returns an element of signatures.
+        let signature = program.signatures.place_of(boundary) as SignatureId;
         self.reuse_repeatable_call(call, signature)
     }
     #[inline(never)]

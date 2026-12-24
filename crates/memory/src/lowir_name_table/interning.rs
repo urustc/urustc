@@ -1,5 +1,5 @@
 use super::arena_h::Arena;
-use super::lowir_name_table_h::{Entry, NameId, NameTable};
+use super::lowir_name_table_h::{Entry, Layers, NameId, NameTable};
 use super::{BadAlloc, owned::Owned, vector};
 use std::{mem, slice};
 
@@ -63,6 +63,7 @@ impl<A: NameArena> NameTable<A> {
         let mut result = Self {
             entries_: Vec::new(),
             index_: Vec::new(),
+            layers_: None,
             arena_: arena,
         };
         cpp_try!(
@@ -128,6 +129,12 @@ impl<A: NameArena> NameTable<A> {
             return 0;
         }
         let text = &text[..length as usize];
+        if let Some(layers) = &self.layers_ {
+            return match layers.below.find_bytes(text) {
+                0 => layers.identity(layers.added.find_bytes(text)),
+                known => known,
+            };
+        }
         self.index_[self.position_of(text, length, Self::hash_of(text, length)) as usize]
     }
 
@@ -152,6 +159,15 @@ impl<A: NameArena> NameTable<A> {
             return Ok(0);
         }
         let bytes = &text[..length as usize];
+        if let Some(layers) = &mut self.layers_ {
+            return match layers.below.find_bytes(bytes) {
+                0 => {
+                    let added = cpp_try!(layers.added.intern_bytes(bytes));
+                    Ok(layers.identity(added))
+                }
+                known => Ok(known),
+            };
+        }
         let hash = Self::hash_of(bytes, length);
         let position = self.position_of(bytes, length, hash);
         if self.index_[position as usize] != 0 {
@@ -194,9 +210,43 @@ impl<A: NameArena> NameTable<A> {
     }
 }
 
+impl Layers {
+    /// The identity in the whole table of a name of `added`.
+    fn identity(&self, added: NameId) -> NameId {
+        if added == 0 {
+            0
+        } else {
+            self.below.size() + added - 1
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tables_share_names_and_keep_their_identities() {
+        let mut names = NameTable::new_owned().unwrap();
+        let first = names.intern_bytes(b"first").unwrap();
+        names.share().unwrap();
+        let mut other = names.over().unwrap();
+        let mut ids = Vec::new();
+        for table in [&mut names, &mut other] {
+            assert_eq!(table.intern_bytes(b"first").unwrap(), first);
+            assert_eq!(table.find_bytes(b"second"), 0);
+            let second = table.intern_bytes(b"second").unwrap();
+            assert_eq!((table.find_bytes(b"second"), table.size()), (second, 3));
+            assert_eq!(table.spelling_bytes(first), b"first");
+            assert_eq!(table.spelling_bytes(second), b"second");
+            ids.push(second);
+        }
+        assert_eq!(ids[0], ids[1]);
+        drop(other);
+        names.settle().unwrap();
+        assert_eq!(names.find_bytes(b"second"), ids[0]);
+        assert_eq!(names.intern_bytes(b"third").unwrap(), ids[0] + 1);
+    }
 
     #[test]
     fn name_table_keeps_spellings_live_in_both_backings() {

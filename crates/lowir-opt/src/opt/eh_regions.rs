@@ -375,10 +375,7 @@ pub fn record_nounwind_calls(
                     if boundary.boundary.unwind == CUM_NO {
                         continue;
                     }
-                    let index = program
-                        .signatures
-                        .element_offset(boundary)
-                        .expect("a call boundary is an element of signatures");
+                    let index = program.signatures.place_of(boundary);
                     let signature = &mut clean[index];
                     if *signature == kNoId {
                         let mut copy = *boundary;

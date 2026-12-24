@@ -14,7 +14,6 @@ use super::lowir_types_h::*;
 use super::lowir_validator_h::{Diagnostic, apply_legacy_roles, describe, validate_program};
 use crate::compat::bit_vector::BitVector;
 use crate::compat::byte_string::{ByteString, StringError};
-use crate::compat::nullable_owned::NullableOwned;
 use crate::compat::owned::Owned;
 use crate::compat::{BadAlloc, RuntimeError, vector};
 use std::ffi::CStr;
@@ -837,7 +836,7 @@ impl Parse<'_> {
                         crate::compat::cpp_try!(self.parse_constant(item.r#type.kind()));
                 }
             }
-            crate::compat::cpp_try!(vector::push(&mut self.program.data_items, item,));
+            crate::compat::cpp_try!(self.program.data_items.add(item));
         }
         global.item_count = (self.program.data_items.len() as u32).wrapping_sub(global.first_item);
         Ok(())
@@ -1755,7 +1754,7 @@ impl Parse<'_> {
         if self.at(TokenKind::LBracket) {
             crate::compat::cpp_try!(self.parse_parameter_metadata(&mut parameter));
         }
-        crate::compat::cpp_try!(vector::push(&mut self.program.parameters, parameter,));
+        crate::compat::cpp_try!(self.program.parameters.add(parameter));
         signature.parameter_count = signature.parameter_count.wrapping_add(1);
         Ok(())
     }
@@ -1950,7 +1949,7 @@ impl Parser {
     fn literal_call_body<'p>(
         symbols: &[Symbol],
         functions: &'p mut [Function],
-        assembly: &'p mut NullableOwned<AssemblyModule>,
+        assembly: &'p mut Part<AssemblyModule>,
         function: SymbolId,
     ) -> &'p mut FunctionBody {
         match functions[symbols[function as usize].detail as usize]
@@ -1979,7 +1978,7 @@ impl Parser {
             // for its boundary, and the body is borrowed again beside the
             // parameters; nothing between the two writes the Program.
             let call = Self::literal_call_body(
-                &program.symbols,
+                program.symbols.as_vec(),
                 &mut program.functions,
                 &mut program.assembly,
                 pending.0,
@@ -1989,9 +1988,9 @@ impl Parser {
                 continue;
             };
             let parameter_count = signature.parameter_count;
-            let parameters = &program.parameters[signature.first_parameter as usize..];
+            let parameters = &program.parameters.as_vec()[signature.first_parameter as usize..];
             let body = Self::literal_call_body(
-                &program.symbols,
+                program.symbols.as_vec(),
                 &mut program.functions,
                 &mut program.assembly,
                 pending.0,

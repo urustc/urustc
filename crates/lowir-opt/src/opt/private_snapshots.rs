@@ -324,7 +324,10 @@ fn rewrite_snapshot(
     }
     signature.first_parameter = program.parameters.len() as u32;
     signature.parameter_count = parameters.len() as u32;
-    crate::compat::cpp_try!(vector::insert_copy(&mut program.parameters, &parameters));
+    crate::compat::cpp_try!(vector::insert_copy(
+        program.parameters.as_mut_vec(),
+        &parameters
+    ));
     program.functions[function].signature =
         crate::compat::cpp_try!(program.add_signature(&signature));
     let body = program.functions[function]

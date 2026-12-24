@@ -51,7 +51,7 @@ impl RuntimeProgram<'_> {
                     ..ParameterMetadata::default()
                 },
             };
-            crate::compat::cpp_try!(vector::push(&mut program.parameters, parameter));
+            crate::compat::cpp_try!(program.parameters.add(parameter));
         }
         program.add_signature(&signature)
     }
@@ -105,10 +105,10 @@ impl RuntimeProgram<'_> {
             rest.amount = bytes.saturating_sub(8) as i64;
             global.init = GlobalInit::Data;
             global.first_item = program.data_items.len() as u32;
-            crate::compat::cpp_try!(vector::push(&mut program.data_items, first));
+            crate::compat::cpp_try!(program.data_items.add(first));
             global.item_count = 1;
             if rest.amount != 0 {
-                crate::compat::cpp_try!(vector::push(&mut program.data_items, rest));
+                crate::compat::cpp_try!(program.data_items.add(rest));
                 global.item_count = 2;
             }
             crate::compat::cpp_try!(program.declare_global(
@@ -143,7 +143,7 @@ impl RuntimeProgram<'_> {
                 item.constant.kind = ValueKind::Integer;
                 item.constant.bits = integer_literal(word.value);
             }
-            crate::compat::cpp_try!(vector::push(&mut program.data_items, item));
+            crate::compat::cpp_try!(program.data_items.add(item));
         }
         crate::compat::cpp_try!(program.declare_global(
             symbol,
@@ -172,7 +172,7 @@ impl RuntimeProgram<'_> {
             item.r#type = Type::scalar(TypeKind::I8);
             item.constant.kind = ValueKind::Integer;
             item.constant.bits = integer_literal(i64::from(byte));
-            crate::compat::cpp_try!(vector::push(&mut program.data_items, item));
+            crate::compat::cpp_try!(program.data_items.add(item));
         }
         crate::compat::cpp_try!(program.declare_global(
             symbol,

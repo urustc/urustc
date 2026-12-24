@@ -9,7 +9,6 @@ use super::target_model_h as target_model;
 use crate::compat::owned::Owned;
 use crate::compat::{BadAlloc, vector};
 use std::ffi::CStr;
-use std::ptr;
 
 pub fn order_as_written(program: &mut Program) -> Result<(), BadAlloc> {
     let mut written = Vec::new();
@@ -132,19 +131,20 @@ impl Program {
             unkept_parameters: Vec::new(),
             function_bindings: Vec::new(),
             read_only_functions: Vec::new(),
+            view: None,
             allocation_functions: Vec::new(),
             debug: Default::default(),
             assembly: Default::default(),
             names,
-            symbols: Vec::new(),
+            symbols: Table::new(),
             symbol_by_name: Vec::new(),
             order: Vec::new(),
-            globals: Vec::new(),
-            data_items: Vec::new(),
+            globals: Table::new(),
+            data_items: Table::new(),
             data_item_offsets: Default::default(),
             functions: Vec::new(),
-            signatures: Vec::new(),
-            parameters: Vec::new(),
+            signatures: Table::new(),
+            parameters: Table::new(),
             aliases: Vec::new(),
             equivalent_entries: Vec::new(),
             forward_boundaries: Vec::new(),
@@ -206,6 +206,9 @@ impl Program {
                 kNoId,
             ));
         }
+        if self.symbol_by_name[name as usize] == kNoId && self.waits_for_turn() {
+            return Err(BadAlloc);
+        }
         let entry = &mut self.symbol_by_name[name as usize];
         if *entry == kNoId {
             *entry = self.symbols.len() as SymbolId;
@@ -215,7 +218,7 @@ impl Program {
                 detail: kNoId,
                 metadata: SymbolMetadata::default(),
             };
-            crate::compat::cpp_try!(vector::push(&mut self.symbols, symbol));
+            crate::compat::cpp_try!(self.symbols.add(symbol));
         }
         Ok(*entry)
     }
@@ -226,10 +229,13 @@ impl Program {
         kind: SymbolKind,
         global: &Global,
     ) -> Result<(), BadAlloc> {
+        if self.waits_for_turn() {
+            return Err(BadAlloc);
+        }
         let symbol = &mut self.symbols[id as usize];
         symbol.kind = kind;
         symbol.detail = self.globals.len() as u32;
-        crate::compat::cpp_try!(vector::push(&mut self.globals, *global));
+        crate::compat::cpp_try!(self.globals.add(*global));
         crate::compat::cpp_try!(vector::push(&mut self.order, id));
         Ok(())
     }
@@ -240,6 +246,9 @@ impl Program {
         kind: SymbolKind,
         signature: SignatureId,
     ) -> Result<(), BadAlloc> {
+        if self.waits_for_turn() {
+            return Err(BadAlloc);
+        }
         let symbol = &mut self.symbols[id as usize];
         symbol.kind = kind;
         symbol.detail = self.functions.len() as u32;
@@ -305,13 +314,8 @@ impl Program {
     #[inline]
     pub fn indexed_call_signature(&self, call: &Instruction) -> Option<(usize, &Signature)> {
         self.call_signature(call).map(|signature| {
-            // call_signature chose an element of this table. The address
-            // difference is its index and does not form another pointer.
-            let index = ptr::from_ref(signature)
-                .addr()
-                .wrapping_sub(self.signatures.as_ptr().addr())
-                / std::mem::size_of::<Signature>();
-            (index, signature)
+            // call_signature chose an element of this table.
+            (self.signatures.place_of(signature), signature)
         })
     }
 
@@ -587,10 +591,10 @@ impl Program {
 
     #[inline]
     pub(super) fn append_signature(
-        signatures: &mut Vec<Signature>,
+        signatures: &mut Table<Signature>,
         signature: &Signature,
     ) -> Result<SignatureId, BadAlloc> {
-        crate::compat::cpp_try!(vector::push(signatures, *signature));
+        crate::compat::cpp_try!(signatures.add(*signature));
         Ok((signatures.len() - 1) as SignatureId)
     }
 }

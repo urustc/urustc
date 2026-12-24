@@ -192,7 +192,7 @@ impl CppgmLowir {
                 };
                 let index = self.program.parameters.len() as u32;
                 Self::note_parameter_record(&mut self.parameter_records, index, record)?;
-                vector::push(&mut self.program.parameters, parameter)?;
+                self.program.parameters.add(parameter)?;
             }
             if !valid_this_return(&self.program, &signature) {
                 Self::fail(error, b"this_return requires a void boundary with a first pointer parameter on a supporting target");

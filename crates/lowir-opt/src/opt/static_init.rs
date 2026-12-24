@@ -363,7 +363,7 @@ impl<'a> StaticInit<'a> {
             let mut at = 0u64;
             // Explicit mutable parameters are the C++ lambda's captures;
             // each call ends the borrow before the next data-item append.
-            let zero = |to: u64, at: &mut u64, data_items: &mut Vec<DataItem>| {
+            let zero = |to: u64, at: &mut u64, data_items: &mut Table<DataItem>| {
                 if to <= *at {
                     return Ok(());
                 }
@@ -374,7 +374,7 @@ impl<'a> StaticInit<'a> {
                     address: kNoId,
                     amount: to.wrapping_sub(*at) as i64,
                 };
-                crate::compat::cpp_try!(vector::push(data_items, item));
+                crate::compat::cpp_try!(data_items.add(item));
                 *at = to;
                 Ok::<(), BadAlloc>(())
             };
@@ -398,7 +398,7 @@ impl<'a> StaticInit<'a> {
                     item.kind = DataItemKind::Scalar;
                     item.constant = st.value.c;
                 }
-                crate::compat::cpp_try!(vector::push(&mut program.data_items, item,));
+                crate::compat::cpp_try!(program.data_items.add(item));
                 at = at.wrapping_add(storage_bytes(st.r#type));
             }
             crate::compat::cpp_try!(zero(bytes, &mut at, &mut program.data_items,));

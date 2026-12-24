@@ -67,12 +67,12 @@ impl<'a> CallBoundaryTables<'a> {
 
     #[inline(always)]
     pub fn parameters(&self) -> &'a [Parameter] {
-        &self.0.parameters
+        self.0.parameters.as_vec()
     }
 
     #[inline(always)]
     pub fn signatures(&self) -> &'a [Signature] {
-        &self.0.signatures
+        self.0.signatures.as_vec()
     }
 }
 

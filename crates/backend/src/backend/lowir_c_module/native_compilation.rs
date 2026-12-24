@@ -6,7 +6,7 @@ use super::lowir_interface_h::*;
 use super::lowir_program_h::*;
 use super::lowir_types_h::{DataItemKind, GlobalInit, Type, TypeKind, ValueKind};
 use super::target_model_h::{Target, data_layout, is_wasm};
-use crate::compat::{byte_string::ByteString, owned::Owned, vector};
+use crate::compat::{byte_string::ByteString, owned::Owned};
 use crate::library_program::build_library_wasm_object;
 use urc_codegen_native::native_program;
 
@@ -93,7 +93,7 @@ impl CppgmLowir {
             };
             let index = self.program.parameters.len() as u32;
             Self::note_parameter_record(&mut self.parameter_records, index, record)?;
-            vector::push(&mut self.program.parameters, parameter)?;
+            self.program.parameters.add(parameter)?;
         }
         Ok(self.program.add_signature(&signature)?)
     }
@@ -237,7 +237,7 @@ impl CppgmLowir {
             };
             item.address = input.symbol;
             item.amount = input.amount;
-            vector::push(&mut self.program.data_items, item)?;
+            self.program.data_items.add(item)?;
         }
         self.program.declare_global(
             id,

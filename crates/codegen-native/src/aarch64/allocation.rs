@@ -690,7 +690,11 @@ fn incoming_registers(
     vector::resize(&mut incoming, count, kNoId)?;
     let mut args = Arguments::new(darwin);
     let first_param = signature.first_parameter as usize;
-    if let Some(params) = program.parameters.get(first_param..first_param + count) {
+    if let Some(params) = program
+        .parameters
+        .as_vec()
+        .get(first_param..first_param + count)
+    {
         for (slot, param) in incoming.iter_mut().zip(params) {
             if param.metadata.pass == PPM_INDIRECT_RESULT {
                 *free_x8 = false;

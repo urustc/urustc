@@ -230,7 +230,7 @@ impl<'a> GlobalDataEdit<'a> {
     }
 
     pub(super) fn push_data(&mut self, item: DataItem) -> Result<(), BadAlloc> {
-        crate::compat::vector::push(&mut self.0.data_items, item)
+        self.0.data_items.add(item)
     }
 
     pub(super) fn publish(&mut self, symbol: SymbolId, global: &Global) -> Result<(), BadAlloc> {
@@ -260,7 +260,7 @@ impl UnresolvedCFunction<'_> {
     }
 
     pub(super) fn push_parameter(&mut self, param: Parameter) -> Result<(), BadAlloc> {
-        crate::compat::vector::push(&mut self.program.parameters, param)
+        self.program.parameters.add(param)
     }
 
     pub(super) fn publish(self, signature: &Signature) -> Result<SymbolId, BadAlloc> {

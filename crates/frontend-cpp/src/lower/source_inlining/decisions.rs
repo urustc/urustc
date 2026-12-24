@@ -267,7 +267,7 @@ impl SourceInlining {
                 r#type: Type::scalar(TypeKind::I32),
                 metadata: Default::default(),
             };
-            crate::compat::cpp_try!(vector::push(&mut p.parameters, parameter));
+            crate::compat::cpp_try!(p.parameters.add(parameter));
             let signature = crate::compat::cpp_try!(p.add_signature(&signature));
             crate::compat::cpp_try!(p.declare_function(
                 guard,

@@ -48,15 +48,15 @@ pub fn scalarize_aggregate_boundaries(program: &mut Program) -> Result<(), BadAl
     let mut old_signatures = Vec::new();
     crate::compat::cpp_try!(vector::assign_copy(
         &mut old_signatures,
-        &program.signatures
+        program.signatures.as_vec()
     ));
     let mut old_parameters = Vec::new();
     crate::compat::cpp_try!(vector::assign_copy(
         &mut old_parameters,
-        &program.parameters
+        program.parameters.as_vec()
     ));
     let mut changed = false;
-    for sig in &mut program.signatures {
+    for sig in program.signatures.as_mut_vec() {
         if word_boundary(
             program.target,
             sig.result,

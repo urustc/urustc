@@ -48,12 +48,7 @@ impl Selector<'_> {
         inst: &Instruction,
         signature: &Signature,
     ) -> Result<(), Error> {
-        // The C++ subtracts the array base: signature is one of its elements.
-        let signature_id = self
-            .program_
-            .signatures
-            .element_offset(signature)
-            .expect("call signature of this program");
+        let signature_id = self.program_.signatures.place_of(signature);
         let boundary = &self.module_.boundaries[signature_id];
         let first = signature.first_parameter as usize;
         if matches!(boundary.result.passing, Passing::Coerce | Passing::Indirect) {
