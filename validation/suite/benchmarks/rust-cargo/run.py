@@ -46,30 +46,40 @@ def unit(arguments):
     return [names[0], os.environ.get('CARGO_PKG_VERSION', ''), '+'.join(kinds), ' '.join(features)]
 
 
+def observe(command, folder, measure, **options):
+    """Runs a command, and returns its exit status and what it cost. A signal gives the status that a shell reports."""
+    with tempfile.NamedTemporaryFile(dir=folder, suffix='.counts') as counts:
+        counted = [*timing.PERF, counts.name, '--'] if measure == 'instructions' else []
+        started = time.monotonic()
+        child = subprocess.Popen([*counted, *command], **options)
+        _, status, usage = os.wait4(child.pid, 0)
+        seconds = time.monotonic() - started
+        events = timing.hardware_counts(counts.name)
+    child.returncode = code = os.waitstatus_to_exitcode(status)
+    return {'status': code if code >= 0 else 128 - code, 'seconds': seconds, 'cpu': usage.ru_utime + usage.ru_stime,
+            'memory': usage.ru_maxrss * 1024, **events}
+
+
 def wrapper(records, command):
     """Runs as Cargo's compiler wrapper: executes the compiler and appends what it cost."""
     found = unit(command[1:])
     if found is None:
         os.execvp(command[0], command)
-    with tempfile.NamedTemporaryFile(dir=records, suffix='.counts') as counts:
-        counted = [*timing.PERF, counts.name, '--'] if os.environ[MEASURE] == 'instructions' else []
-        started = time.monotonic()
-        child = subprocess.Popen([*counted, *command])
-        _, status, usage = os.wait4(child.pid, 0)
-        seconds = time.monotonic() - started
-        events = timing.hardware_counts(counts.name)
-    code = os.waitstatus_to_exitcode(status)
-    record = {'unit': found, 'status': code, 'seconds': seconds, 'cpu': usage.ru_utime + usage.ru_stime,
-              'memory': usage.ru_maxrss * 1024, **events}
+    record = {'unit': found, 'primary': 'CARGO_PRIMARY_PACKAGE' in os.environ,
+              **observe(command, records, os.environ[MEASURE])}
     with open(records / 'units', 'a', encoding='utf-8') as out:
         out.write(json.dumps(record) + '\n')
-    return code if code >= 0 else 128 - code
+    return record['status']
 
 
-def build(compiler, options, folder):
-    """Builds the workspace and returns the cost of each unit that succeeded, and the ones that failed."""
+def run_cargo(compiler, options, folder, extra=()):
+    """Builds the workspace and returns what the wrapper recorded of each compilation, and the build's seconds.
+
+    What an earlier call left in `folder` is not built again.
+    """
     records = folder / 'records'
-    records.mkdir(parents=True)
+    records.mkdir(parents=True, exist_ok=True)
+    (records / 'units').unlink(missing_ok=True)
     profile = {'OPT_LEVEL': options.level, 'DEBUG': '0', 'LTO': 'off', 'CODEGEN_UNITS': '1', 'STRIP': 'none',
                'INCREMENTAL': 'false', 'BUILD_OVERRIDE_OPT_LEVEL': '0'}
     env = {name: value for name, value in os.environ.items() if not name.startswith(('RUSTC', 'CARGO_'))}
@@ -83,13 +93,19 @@ def build(compiler, options, folder):
                '--target-dir', folder / 'target', *(['--jobs', str(options.jobs)] if options.jobs else []),
                *options.cargo]
     started = time.monotonic()
-    run = subprocess.run(command, cwd=options.workspace, env=env, capture_output=True, text=True)
+    run = subprocess.run(command, cwd=options.workspace, env=env | dict(extra), capture_output=True, text=True)
     seconds = time.monotonic() - started
     (folder / 'log').write_text(run.stdout + run.stderr)
     if not (records / 'units').exists():
         raise SystemExit(f'{compiler} compiled nothing:\n{run.stderr[-3000:]}')
+    lines = map(json.loads, (records / 'units').read_text().splitlines())
+    return sorted(lines, key=lambda line: line['unit']), seconds
+
+
+def build(compiler, options, folder, extra=()):
+    """Builds the workspace and returns the cost of each unit that succeeded, and the ones that failed."""
+    lines, seconds = run_cargo(compiler, options, folder, extra)
     done, failed, seen = {}, [], collections.Counter()
-    lines = sorted(map(json.loads, (records / 'units').read_text().splitlines()), key=lambda line: line['unit'])
     for line in lines:
         # A package that both the host and the target need is compiled twice.
         name = tuple(line['unit'])

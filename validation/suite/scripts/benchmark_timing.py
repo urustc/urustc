@@ -38,10 +38,10 @@ def has_counters():
         return run.returncode == 0 and len(hardware_counts(counts.name)) == 3
 
 
-def observations(run, reference, candidate, blocks, phase='AB'):
+def observations(run, reference, candidate, blocks, phase='AB', orders=('ABBA', 'BAAB')):
     rows = []
     for block in range(blocks):
-        order = 'ABBA' if block % 2 == 0 else 'BAAB'
+        order = orders[block % 2]
         for position, side in enumerate(order):
             label = reference if side == 'A' else candidate
             row = run(label, phase, block, position)
