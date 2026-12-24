@@ -18,6 +18,10 @@ const MOST: usize = 8;
 /// passes recurse over the program's nesting. Only touched pages cost.
 const STACK: usize = 256 << 20;
 
+/// Whether this host has threads. A WASI command does not, and never tries to
+/// start one, whatever count it is asked for.
+const STARTS_THREADS: bool = cfg!(not(target_os = "wasi"));
+
 /// How many threads a compilation may use at once, its own included.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Threads {
@@ -39,7 +43,7 @@ impl Threads {
     /// `count` threads, whatever else the machine does and even where they
     /// do not pay.
     pub const fn exactly(count: u16) -> Self {
-        if count < 2 {
+        if count < 2 || !STARTS_THREADS {
             return Self::ONE;
         }
         Self {
@@ -52,6 +56,9 @@ impl Threads {
     /// What the build can spare: the job server's free tokens, or the
     /// machine's processors where there is no job server.
     pub fn spare() -> Self {
+        if !STARTS_THREADS {
+            return Self::ONE;
+        }
         let machine = std::thread::available_parallelism().map_or(1, usize::from);
         let machine = machine.min(MOST);
         let (most, asks) = match job_server::found() {
