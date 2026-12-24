@@ -232,6 +232,14 @@ because Cargo and build scripts parse them.
   and precision errors at the count or precision dot, an invalid trait
   at its specifier, and unused arguments at their values. Map decoded
   text back to the written literal, including escapes and raw delimiters.
+- **Lints in macro output.** Most lints are for the crate that wrote the code,
+  so leave out those about code that another crate's macro wrote. A token that
+  a procedural macro gives the span of its call site is
+  [the macro's own](../../validation/suite/rust-cargo-builds/tests/direct/macro_items_user.rs).
+  One that it returns with the span from its input is still the caller's. An
+  item belongs to the macro when either its first or its last token does. As
+  in rustc, some lints are reported in any code, such as `unused_must_use`,
+  `deprecated`, `missing_docs` and `unreachable_code`.
 - **Outputs.** Leave every file the requested emit kinds name, using Cargo's
   names. A library built with `--emit=dep-info,metadata,link` leaves
   `lib<crate><extra>.rlib`, `lib<crate><extra>.rmeta` and `<crate><extra>.d`.

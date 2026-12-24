@@ -8,7 +8,6 @@
 //! matchers are not linted.
 
 use super::{LResult, Lint, LintError, Linter};
-use crate::expand::editions::Source;
 use crate::names::{DefKind, FxMap, NONE};
 use crate::syntax::{ItemKind, Kind, NodeId};
 use crate::types::foreign::UnsafeLint;
@@ -160,11 +159,8 @@ fn bare_object(linter: &mut Linter<'_>, bare: &Bare, parents: &Parents) -> LResu
     if state.edition_at(k, bare.file, at).at_least_2021() {
         return Err(LintError::new(bare.file, at, BARE_2021));
     }
-    match state.edition_source(bare.file, at) {
-        Source::Unit(unit)
-            if state.imported_unit(unit).is_none()
-                && k.crate_of_file(unit) == k.crate_of_file(bare.file) => {}
-        _ => return Ok(()),
+    if state.in_foreign_macro(k, (bare.file, at)) {
+        return Ok(());
     }
     let levels = match parents.get(&bare.file) {
         Some(parent) if bare.root != NONE => {

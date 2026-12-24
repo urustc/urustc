@@ -6,8 +6,7 @@
 //! - One a builtin macro wrote (a derive's `::core::clone::Clone`) has the
 //!   library's.
 //! - One a procedural macro spelled with its own sites' spans has its
-//!   crate's; [`FileInfo::editions`] keeps those that differ from the
-//!   call's.
+//!   crate's ([`FileInfo::made`]).
 //! - Any other is source text of the crate it stands in: an invocation's
 //!   input, or an `include!`d file, whose cached text several crates share.
 
@@ -21,8 +20,7 @@ pub enum Source {
     /// The crate of this unit, a `macro_rules!` definition's or the
     /// token's own.
     Unit(u32),
-    /// A builtin macro, or a procedural macro of another edition than its
-    /// call's.
+    /// A builtin or procedural macro.
     Macro(Edition),
 }
 
@@ -35,7 +33,7 @@ impl State {
             if at < info.src_len {
                 return Source::Unit(unit);
             }
-            if let Some(edition) = info.spelled_edition(at) {
+            if let Some(edition) = info.made_edition(at) {
                 return Source::Macro(edition);
             }
             let Some(origin) = find_origin(info, at) else {
@@ -78,25 +76,50 @@ impl State {
             Source::Macro(edition) => edition,
         }
     }
+
+    /// Whether a macro of another crate than the unit's own, a builtin or
+    /// procedural one included, wrote the syntax at `offset` of unit
+    /// `file` (rustc's `in_external_macro`).
+    pub fn in_foreign_macro(&self, k: &Crate, (file, offset): (u32, u32)) -> bool {
+        match self.edition_source(file, offset) {
+            Source::Macro(_) => true,
+            Source::Unit(unit) => {
+                self.imported_unit(unit).is_some()
+                    || k.crate_of_file(unit) != k.crate_of_file(file)
+                    || self.in_procedural_context(file, offset)
+            }
+        }
+    }
+
+    /// Whether the syntax at `offset` of unit `file` resolves as a
+    /// procedural macro's own does.
+    fn in_procedural_context(&self, file: u32, offset: u32) -> bool {
+        let context = super::syntax_context(&self.files, file, offset);
+        let inv = (context.checked_sub(1)).and_then(|at| self.invocations.get(at as usize));
+        inv.is_some_and(|inv| {
+            let mac = &self.macros[inv.mac as usize];
+            matches!(mac.kind, MacroKind::Procedural { .. })
+        })
+    }
 }
 
 impl FileInfo {
-    /// The edition of the image token at `offset` if a procedural macro
-    /// of another edition than its call's spelled it.
-    fn spelled_edition(&self, offset: u32) -> Option<Edition> {
-        let at = self.editions.partition_point(|e| e.0.end <= offset);
-        let (range, edition) = self.editions.get(at)?;
+    /// The edition of the procedural macro that made the image token at
+    /// `offset`, if one did.
+    fn made_edition(&self, offset: u32) -> Option<Edition> {
+        let at = self.made.partition_point(|e| e.0.end <= offset);
+        let (range, edition) = self.made.get(at)?;
         range.contains(&offset).then_some(*edition)
     }
 
-    /// Notes that the image tokens `tokens`, spelled last, have
-    /// `edition`, which is not their call's.
-    pub(super) fn note_editions(&mut self, tokens: Vec<(u32, u32)>, edition: Edition) {
+    /// Notes that a procedural macro of `edition` made the image tokens
+    /// `tokens`, spelled last.
+    pub(super) fn note_made(&mut self, tokens: Vec<(u32, u32)>, edition: Edition) {
         for (lo, hi) in tokens {
-            match self.editions.last_mut() {
+            match self.made.last_mut() {
                 // The space after a token is its own.
                 Some((range, e)) if range.end + 1 == lo && *e == edition => range.end = hi,
-                _ => self.editions.push((lo..hi, edition)),
+                _ => self.made.push((lo..hi, edition)),
             }
         }
     }

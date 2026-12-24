@@ -517,9 +517,7 @@ impl Session<'_> {
         info.opaques.extend_from_slice(&refs[refs_before..]);
         info.def_site.extend_from_slice(&def_site);
         info.apart.extend_from_slice(&apart);
-        if edition != called {
-            info.note_editions(own, edition);
-        }
+        info.note_made(own, edition);
         info.spelled.extend_from_slice(&spelled);
         self.toks = toks;
         self.image = image;

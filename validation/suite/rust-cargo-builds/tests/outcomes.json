@@ -1372,6 +1372,32 @@
       ]
     },
     {
+      "name": "macro-item-lints",
+      "files": [
+        "macro_items.rs",
+        "macro_items_user.rs"
+      ],
+      "steps": [
+        {
+          "args": ["--edition=2024", "--crate-type=proc-macro", "macro_items.rs"],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "macro_items_user.rs",
+            "--extern",
+            "macro_items=libmacro_items.so"
+          ],
+          "status": 0
+        }
+      ],
+      "run": {
+        "program": "macro_items_user",
+        "status": 0
+      }
+    },
+    {
       "name": "cdylib-and-rlib",
       "files": [
         "dual.rs",
@@ -3243,6 +3269,33 @@
         "--cfg=long"
       ],
       "status": 1
+    },
+    {
+      "name": "macro-item-lints-own",
+      "base": "direct",
+      "files": [
+        "macro_items.rs",
+        "macro_items_user.rs"
+      ],
+      "format": "human",
+      "position": "macro_items_user.rs:19:9",
+      "steps": [
+        {
+          "args": ["--edition=2024", "--crate-type=proc-macro", "macro_items.rs"],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "--cfg",
+            "own_item",
+            "macro_items_user.rs",
+            "--extern",
+            "macro_items=libmacro_items.so"
+          ],
+          "status": 1
+        }
+      ]
     },
     {
       "name": "type-error-human",

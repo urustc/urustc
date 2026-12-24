@@ -497,16 +497,16 @@ fn report_unreachable(linter: &mut Linter<'_>, interface: &Interface) -> LResult
             continue;
         }
         let d = k.defs[def as usize];
-        let at = k.files[d.file as usize]
-            .ast
-            .node(NodeId::from_index(d.node))
-            .span
-            .lo;
+        let ast = &k.files[d.file as usize].ast;
+        let span = ast.node(NodeId::from_index(d.node)).span;
+        if linter.is_foreign_item(Lint::UnreachablePub, d.file, span) {
+            continue;
+        }
         let levels = linter.levels(def)?;
         linter.report(
             &levels,
             Lint::UnreachablePub,
-            LintError::new(d.file, at, UNREACHABLE),
+            LintError::new(d.file, span.lo, UNREACHABLE),
         )?;
     }
     for import in &k.imports {

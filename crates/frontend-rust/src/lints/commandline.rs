@@ -11,10 +11,11 @@ use crate::configuration::checkcfg::Expected;
 /// The lints rustc reports in the expansion of another crate's macro:
 /// those that ask for it (`report_in_external_macro`), and what will be
 /// an error in every edition.
-const REPORTED_IN_FOREIGN_MACROS: [Lint; 5] = [
+const REPORTED_IN_FOREIGN_MACROS: [Lint; 6] = [
     Lint::MissingDocs,
     Lint::DangerousImplicitAutorefs,
     Lint::UnusedMustUse,
+    Lint::UnreachableCode,
     Lint::Deprecated,
     Lint::ConflictingReprHints,
 ];
@@ -102,11 +103,20 @@ impl Linter<'_> {
     /// macro, which the crate a rustc command line compiles cannot change.
     pub(super) fn is_foreign(&self, lint: Lint, at: (u32, u32)) -> bool {
         let state = &self.expanded.state;
-        let Some(session) = &state.config.session else {
-            return false;
-        };
-        !REPORTED_IN_FOREIGN_MACROS.contains(&lint)
-            && state.in_foreign_macro(self.k, session.krate, at)
+        state.config.session.is_some()
+            && !REPORTED_IN_FOREIGN_MACROS.contains(&lint)
+            && state.in_foreign_macro(self.k, at)
+    }
+
+    /// Whether a lint about an item at `span` of unit `file` is about text
+    /// of another crate's macro. An item that starts in source text belongs
+    /// to the macro that wrote its end (rustc's `Span::to`): a rebuilt
+    /// function's braces, say.
+    pub(super) fn is_foreign_item(&self, lint: Lint, file: u32, span: crate::lexer::Span) -> bool {
+        let files = &self.expanded.state.files;
+        self.is_foreign(lint, (file, span.lo))
+            || crate::expand::syntax_context(files, file, span.lo) == 0
+                && self.is_foreign(lint, (file, span.hi - 1))
     }
 
     /// Whether every lint of the graph is capped at `allow`.

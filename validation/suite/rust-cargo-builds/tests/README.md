@@ -44,6 +44,10 @@ failing case keeps its folders for diagnosis.
   - a library used through repeated identical `--extern` arguments
     (`extern-library`) and a conflicting pair of providers under the
     same alias (`extern-conflict`)
+  - `macro-item-lints` denies `unreachable_pub` in a [program](direct/macro_items_user.rs)
+    whose [procedural macros](direct/macro_items.rs) write a `pub` item and the
+    braces of another. In the diagnostic case `macro-item-lints-own` the
+    program writes the item itself.
   - `compiled-std` uses a sysroot with installed artifacts and no library
     sources. Build ordinary programs with both panic strategies and run a
     test harness over the original `test` crate.

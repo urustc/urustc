@@ -234,10 +234,9 @@ pub struct FileInfo {
     /// other syntax than they are located at, and where the rules of
     /// their context's macro wrote that syntax ([`State::mark_at`]).
     pub apart: Vec<(u32, u32, (u32, u32))>,
-    /// The image tokens a procedural macro of another edition than its
-    /// call's spelled with its own sites' spans, in ranges by offset, and
-    /// that edition ([`editions`]).
-    pub editions: Vec<(std::ops::Range<u32>, crate::edition::Edition)>,
+    /// The image tokens a procedural macro spelled with its own sites'
+    /// spans, in ranges by offset, and its crate's edition ([`editions`]).
+    pub made: Vec<(std::ops::Range<u32>, crate::edition::Edition)>,
     /// The offset and spacing of each token a procedural macro spelled:
     /// the spacing its output gave it, which `stringify!` and a later
     /// macro's input read, and whether it is a `$x:ident` identifier
@@ -1330,24 +1329,6 @@ impl State {
                     "  in macro {name} at file {file}: {offset}; defined at file {def_file}: {def_offset}"
                 )
             }
-        }
-    }
-
-    /// Whether a macro of another crate than `krate`, or a builtin one,
-    /// wrote the syntax at `offset` of unit `file` (rustc's
-    /// `in_external_macro`).
-    pub fn in_foreign_macro(&self, k: &Crate, krate: u32, (file, offset): (u32, u32)) -> bool {
-        let context = syntax_context(&self.files, file, offset);
-        if context == 0 || context == INHERIT {
-            return false;
-        }
-        let inv = &self.invocations[context as usize - 1];
-        match self.macros[inv.mac as usize].kind {
-            // (An imported one has no definition here.)
-            MacroKind::Rules { file, node, .. } => {
-                node == NONE || self.imported_unit(file).is_some() || k.crate_of_file(file) != krate
-            }
-            _ => true,
         }
     }
 
