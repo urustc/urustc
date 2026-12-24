@@ -1578,6 +1578,10 @@ impl<'a, 'ctx> ReturnTables<'a, 'ctx> {
                 return Ok(entry.symbol);
             }
         }
+        // What earlier functions left of the pool decides.
+        if self.c.program().waits_for_turn() {
+            return Err(BadAlloc);
+        }
         let pool = self.c.bit_tables_mut().expect("byte-result table pool");
         if pool.remaining < values.len() as u32 || tables.size == tables.entries.len() {
             return Ok(kNoId);

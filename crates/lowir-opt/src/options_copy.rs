@@ -17,5 +17,6 @@ pub fn copy_optimizer(
         verify_dump: ByteString::from_bytes(source.verify_dump.as_bytes())?,
         inline_thunk_targets: source.inline_thunk_targets,
         has_gnu_sincos: source.has_gnu_sincos,
+        threads: source.threads,
     })
 }

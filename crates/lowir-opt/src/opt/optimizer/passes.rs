@@ -17,6 +17,7 @@ use super::lowir_instruction_h::*;
 use super::lowir_local_kinds_h::SlotKind;
 use super::lowir_program_h::*;
 use super::lowir_types_h::*;
+use super::optimizer_finishing::{Findings, Finisher, finish_functions};
 use super::passes_h::DetachedContext;
 use super::return_tables_cpp::{
     FORM_BYTE_RESULT_TABLES, FORM_PHI_RESULT_TABLES, FORM_RETURN_TABLES, GUARD_SPARSE_SWITCHES,
@@ -26,6 +27,7 @@ use super::test_merging_cpp::{
     JOIN_BRANCH_TESTS, JOIN_BRANCH_TESTS_O3, MERGE_VALUE_TESTS, MERGE_VALUE_TESTS_O3,
 };
 use super::vector_literals_cpp::LOAD_VECTOR_LITERALS;
+use crate::compat::threads::Threads;
 use crate::compat::{BadAlloc, vector};
 
 pub fn materialize_call_arguments(
@@ -1228,7 +1230,7 @@ fn calls_known_memory(context: &FunctionContext) -> Result<bool, BadAlloc> {
             }
             if inst.op == Opcode::Call && inst.ops[0].is(ValueKind::Symbol) {
                 let s = inst.ops[0].index as usize;
-                if (s < program.read_only_functions.len() && program.read_only_functions[s] != 0)
+                if program.is_read_only(s as SymbolId)
                     || (s < program.function_writes.len() && program.function_writes[s].bytes != 0)
                 {
                     return Ok(true);
@@ -1565,7 +1567,7 @@ fn form_late_selects(context: &mut FunctionContext) -> Result<bool, StringError>
     }
 }
 
-fn finish_function(
+pub(super) fn finish_function(
     program: &mut Program,
     symbol: SymbolId,
     stats: &mut OptimizerStats,
@@ -2436,6 +2438,13 @@ pub fn optimize_program(
 ) -> Result<(), StringError> {
     mark_object_roots(program);
     let mut local = OptimizerStats::default();
+    // The statistics count one thread's work, and a verified pass finds the
+    // whole program.
+    let threads = if stats_out.is_some() || options.verify_passes {
+        Threads::ONE
+    } else {
+        options.threads
+    };
     let stats = stats_out.unwrap_or(&mut local);
     let start = crate::compat::host_metrics::steady_now();
     count_program(program, &mut stats.instructions_in, &mut stats.blocks_in);
@@ -2596,25 +2605,21 @@ pub fn optimize_program(
                     &mut sealed
                 ));
             }
-            let mut bit_tables = BitTablePool::default();
-            let mut s = 0u32;
-            while level >= 2 && (s as usize) < program.symbols.len() {
-                if program.symbols[s as usize].kind == SymbolKind::FunctionDefinition
-                    && !program.functions[program.symbols[s as usize].detail as usize]
-                        .body
-                        .is_null()
-                {
-                    crate::compat::cpp_try!(finish_function(
-                        program,
-                        s,
-                        stats,
-                        options,
-                        (&mut nounwind, &mut unwritten, &sealed),
-                        if moved_late { Some(&moved) } else { None },
-                        (&mut bit_tables, &mut return_table_names),
-                    ));
-                }
-                s = s.wrapping_add(1);
+            if level >= 2 {
+                let finisher = Finisher {
+                    program,
+                    stats,
+                    nounwind: &mut nounwind,
+                    unwritten: &mut unwritten,
+                    return_table_names: &mut return_table_names,
+                    bit_tables: BitTablePool::default(),
+                };
+                let findings = Findings {
+                    options,
+                    sealed: &sealed,
+                    moved: moved_late.then_some(&moved),
+                };
+                finish_functions(finisher, &findings, threads)?;
             }
             if options.minimize_size && super::target_model_h::is_wasm(program.target) {
                 finish_exception_effects(program, stats, options)?;

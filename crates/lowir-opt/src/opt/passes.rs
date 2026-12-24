@@ -213,6 +213,16 @@ impl<'a> GlobalDataEdit<'a> {
         Self(program)
     }
 
+    /// Fails while an earlier function can still change what this visit
+    /// would find in the tables all functions share.
+    pub(super) fn in_turn(&self) -> Result<(), BadAlloc> {
+        if self.0.waits_for_turn() {
+            Err(BadAlloc)
+        } else {
+            Ok(())
+        }
+    }
+
     pub(super) fn intern(&mut self, spelling: &[u8]) -> Result<NameId, BadAlloc> {
         self.0.intern_name(spelling)
     }

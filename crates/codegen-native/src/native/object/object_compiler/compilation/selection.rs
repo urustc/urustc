@@ -41,8 +41,8 @@ impl Selection {
 }
 
 /// The instructions that keep one thread busy much longer than it takes to
-/// start, some ten milliseconds; in a test, enough to have threads at all.
-const THREAD_LOAD: usize = if cfg!(test) { 64 } else { 4096 };
+/// start, some ten milliseconds.
+const THREAD_LOAD: usize = 4096;
 
 /// A function to compile.
 struct Pending {
@@ -106,7 +106,7 @@ impl ObjectCompiler<'_> {
             .remaining(program)
             .map(|(_, body)| body.instructions.len())
             .sum::<usize>();
-        let threads = threads.up_to(load / THREAD_LOAD);
+        let threads = threads.for_load(load, THREAD_LOAD);
         if threads == Threads::ONE {
             return Ok(());
         }

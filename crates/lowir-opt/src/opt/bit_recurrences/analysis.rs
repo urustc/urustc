@@ -47,6 +47,8 @@ impl BitTablePool {
         key: &BitTableKey,
         stats: &mut OptimizerStats,
     ) -> Result<SymbolId, BadAlloc> {
+        // The tables that earlier functions made decide.
+        program.in_turn()?;
         if let Some(known) = self.tables.find_mut(key) {
             return Ok(*known);
         }

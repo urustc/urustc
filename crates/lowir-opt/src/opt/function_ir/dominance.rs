@@ -19,10 +19,7 @@ use crate::compat::{BadAlloc, sequence, vector};
 pub(super) struct CfgBuildKey(());
 
 pub fn call_may_write_memory(program: &Program, call: &Instruction) -> bool {
-    if call.ops[0].is(ValueKind::Symbol)
-        && (call.ops[0].index as usize) < program.read_only_functions.len()
-        && program.read_only_functions[call.ops[0].index as usize] != 0
-    {
+    if call.ops[0].is(ValueKind::Symbol) && program.is_read_only(call.ops[0].index) {
         return false;
     }
     match program.call_signature(call) {

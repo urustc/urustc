@@ -1929,7 +1929,7 @@ pub fn infer_return_power_bits(program: &Program, id: SymbolId) -> u64 {
     }
     let function = &program.functions[symbol.detail as usize];
     let r#type = program.signatures[function.signature as usize].result;
-    let Some(body) = function.body.get() else {
+    let Some(body) = program.body_of(id) else {
         return 0;
     };
     if !r#type.is_integer() || r#type.kind() == TypeKind::I128 || body.layout.len() > 128 {
@@ -1944,7 +1944,7 @@ pub fn infer_return_power_bits(program: &Program, id: SymbolId) -> u64 {
         }
         let ret = body.instructions[last as usize];
         let powers = if ret.r#type == r#type {
-            returned_powers(body, ret.ops[0], r#type, &mut budget)
+            returned_powers(&body, ret.ops[0], r#type, &mut budget)
         } else {
             0
         };

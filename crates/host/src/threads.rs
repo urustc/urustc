@@ -25,6 +25,8 @@ pub struct Threads {
     most: u16,
     /// Whether each further thread needs the build's leave.
     asks: bool,
+    /// Whether to use them however little there is to do.
+    exact: bool,
 }
 
 impl Threads {
@@ -32,13 +34,19 @@ impl Threads {
     pub const ONE: Self = Self {
         most: 1,
         asks: false,
+        exact: false,
     };
 
-    /// `count` threads, whatever else the machine does.
+    /// `count` threads, whatever else the machine does and even where they
+    /// do not pay.
     pub const fn exactly(count: u16) -> Self {
+        if count < 2 {
+            return Self::ONE;
+        }
         Self {
-            most: if count == 0 { 1 } else { count },
+            most: count,
             asks: false,
+            exact: true,
         }
     }
 
@@ -54,12 +62,17 @@ impl Threads {
         Self {
             most: most as u16,
             asks,
+            exact: false,
         }
     }
 
-    /// No more than `count` of these threads, at least one.
-    pub fn up_to(self, count: usize) -> Self {
-        match self.most().min(count) {
+    /// The threads for work of the size `load`, of which a thread should
+    /// have `each` to be worth its start.
+    pub fn for_load(self, load: usize, each: usize) -> Self {
+        if self.exact {
+            return self;
+        }
+        match self.most().min(load / each) {
             0 | 1 => Self::ONE,
             most => Self {
                 most: most as u16,

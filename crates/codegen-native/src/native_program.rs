@@ -214,6 +214,7 @@ pub fn emit_validated(
     if level != 0 {
         let mut options = super::optimizer_h::OptimizerOptions {
             level: level as i32,
+            threads,
             ..Default::default()
         };
         options.configure_target(target);

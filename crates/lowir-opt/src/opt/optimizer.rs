@@ -1,6 +1,7 @@
 use super::target_model_h::{Target, has_gnu_sincos, splits_integer_reductions};
 use super::telemetry_h::{Counter, Milliseconds};
 use crate::compat::byte_string::ByteString;
+use crate::compat::threads::Threads;
 
 #[derive(Default, Clone, Copy)]
 pub struct InlineLimits {
@@ -24,6 +25,9 @@ pub struct OptimizerOptions {
     pub verify_dump: ByteString,
     pub inline_thunk_targets: bool,
     pub has_gnu_sincos: bool,
+    /// The threads that may work on the functions; the program comes out
+    /// the same whatever their number.
+    pub threads: Threads,
 }
 impl OptimizerOptions {
     /// Take what the target decides, so that a program compiles alike from
@@ -53,6 +57,7 @@ impl Default for OptimizerOptions {
             verify_dump: ByteString::new(),
             inline_thunk_targets: false,
             has_gnu_sincos: true,
+            threads: Threads::ONE,
         }
     }
 }

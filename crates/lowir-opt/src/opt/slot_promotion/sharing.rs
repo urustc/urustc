@@ -338,10 +338,7 @@ fn classify_call_access(
         return AccessKind::MutCall;
     }
     let sym_id = inst.ops[0].index;
-    if ((sym_id as usize) < program.read_only_functions.len()
-        && program.read_only_functions[sym_id as usize] != 0)
-        || is_readonly_builtin(program, sym_id)
-    {
+    if program.is_read_only(sym_id) || is_readonly_builtin(program, sym_id) {
         return AccessKind::Read;
     }
     if k == 0 && off >= 0 {

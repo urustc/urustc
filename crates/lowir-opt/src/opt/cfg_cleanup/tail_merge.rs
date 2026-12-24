@@ -1209,7 +1209,7 @@ fn callee_param_does_not_escape(program: &Program, callee: SymbolId, arg_idx: us
     if sym.kind != SymbolKind::FunctionDefinition {
         return false;
     }
-    let Some(body) = program.functions[sym.detail as usize].body.get() else {
+    let Some(body) = program.body_of(callee) else {
         return false;
     };
     if arg_idx >= body.parameter_count as usize || body.instructions.len() > 256 {

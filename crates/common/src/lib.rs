@@ -44,6 +44,8 @@ pub mod identifier_cpp;
 pub mod identifier_h;
 #[path = "support/in_order.rs"]
 pub mod in_order;
+#[path = "support/in_turn.rs"]
+pub mod in_turn;
 #[path = "support/floating/interchange_float/conversion.rs"]
 pub mod interchange_float_cpp;
 #[path = "support/floating/interchange_float.rs"]

@@ -111,6 +111,8 @@ pub mod null_edges_cpp;
 pub mod object_aliases_cpp;
 #[path = "opt/optimizer/passes.rs"]
 pub mod optimizer_cpp;
+#[path = "opt/optimizer/finishing.rs"]
+mod optimizer_finishing;
 #[path = "opt/optimizer.rs"]
 pub mod optimizer_h;
 pub mod options_copy;
