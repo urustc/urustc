@@ -1475,32 +1475,51 @@ impl Body<'_, '_> {
             self.ast.node(inner).kind,
             Kind::Tuple(_) | Kind::Array(_) | Kind::Repeat { .. } | Kind::Struct { .. }
         );
-        // A block-like operand (`?` and `.await` match on theirs) coerces
-        // its result to the expected type, an unannotated local's variable
-        // included, before the operator is selected; another operand takes
-        // only the hint (`operators/unary-expected-operand`).
+        // A block-like operand coerces its result to the expected type, an
+        // unannotated local's variable included, before the operator is
+        // selected; another operand takes only the hint
+        // (`operators/unary-expected-operand`).
         let result = matches!(
             self.ast.node(inner).kind,
             Kind::Block {
                 flavor: crate::syntax::BlockFlavor::Plain | crate::syntax::BlockFlavor::Unsafe,
                 ..
-            } | Kind::If { .. }
-                | Kind::Match { .. }
-                | Kind::Loop(_)
+            } | Kind::Loop(_)
                 | Kind::Label { .. }
+        );
+        // The branches of one (`?` and `.await` match on theirs) do so only
+        // for a type that is known: `let s = !if c { a } else { b };` says
+        // nothing of the branches.
+        let branches = matches!(
+            self.ast.node(inner).kind,
+            Kind::If { .. }
+                | Kind::Match { .. }
                 | Kind::Unary {
                     op: UnOp::Try | UnOp::Await,
                     ..
                 }
         );
         let t = match expect {
-            Expect::Has(target) if result => {
+            Expect::Has(target) if branches && self.is_type_var(target) => {
+                self.expr(operand, Expect::None)?
+            }
+            Expect::Has(target) if result || branches => {
                 self.expr_coerce(operand, target)?;
                 target
             }
             _ if aggregate => self.expr(operand, Expect::None)?,
             _ => self.expr(operand, expect)?,
         };
+        // The operand's type selects the operator. What its own calls still
+        // owe may tell it; what follows does not (rustc's E0282).
+        if self.is_type_var(t) {
+            if self.has_pending_work() {
+                self.progress_pending()?;
+            }
+            if self.is_type_var(t) && !self.inf.pending_projection_var(t) {
+                return Err(self.open_use(node, t, Operator::Unary.message()));
+            }
+        }
         // An operand a published `Neg` or `Not` overloads calls its
         // method by value. So does a source core's own `neg` or `not`
         // first. An operand of unknown type stays a builtin one's.

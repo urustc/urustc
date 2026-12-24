@@ -33,11 +33,16 @@ arguments, associated output, and ordinary method requirements.
   [rejected](../../validation/suite/rust-language-hooks/tests/spec/hosted-borrowed-negation-short/main.rs)).
   The operand of `-`
   or `!` takes the whole expression's expected type, which may still be an
-  inference variable, such as an unannotated local's. A block, `if`,
-  `match`, or `loop` operand coerces its result to it, so it can fix the
+  inference variable, such as an unannotated local's. A block or `loop`
+  operand coerces its result to it, so it can fix the
   operand's type before the operator is selected, and the operator's
-  result must then coerce to the same type. A call, path, or borrow
-  operand gets no type from it. When a call returns a reference consumed
+  result must then coerce to the same type. The branches of an `if`,
+  `match`, `?`, or `.await` operand do so only for a type that is already
+  known. A call, path, or borrow
+  operand gets no type from it. Its type must be known when the operator is
+  selected, but first select what its own calls
+  [still owe](../../validation/suite/rust-language-hooks/tests/spec/hosted-open-unary-operands/main.rs).
+  When a call returns a reference consumed
   by `Neg` or `Not`, evaluate the call once and pass its returned pointer
   directly to the operator. See [the call operand](../../validation/suite/rust-language-hooks/tests/spec/operators/unary-uncoerced-reference.rs).
 - Pass an expected result through nested unary operators to a block,

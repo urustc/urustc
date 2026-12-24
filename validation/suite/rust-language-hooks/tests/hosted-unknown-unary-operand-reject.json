@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-unknown-unary-operand-reject/main.rs",
+  "source_sha256": "36b4b802b02284e66fd1a1a73fa7cb6543c4b982ce94f82c7aae24a378b88b4a",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "unary operator is not defined for this scalar type"
+  }
+}

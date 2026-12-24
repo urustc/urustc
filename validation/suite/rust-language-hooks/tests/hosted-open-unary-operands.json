@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-open-unary-operands/main.rs",
+  "source_sha256": "c8450cf8fbae1a5988cf720beb3e1cece4dd8e9b6678fd9329e61c1e55b38fee",
+  "stdout": "Ok(Offset(-3)) Ok(Offset(1)) Err(\"no offset\")\nOk(false) Ok(true) Err(\"no offset\")\n-3 true false\n"
+}
