@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "sources": {
+    "spec/hosted-library-must-use-trait-reject/jobs.rs": "629a1cecc020b463f82fbc2ba3f9e229a7950c4c6216d651a943a4c7a48f03fa",
+    "spec/hosted-library-must-use-trait-reject/main.rs": "e8855d52c280f6d4c2a16410443b0d47c1af4e43af30dcf281b1630cd7b4c74b"
+  },
+  "guests": [
+    {
+      "name": "jobs",
+      "edition": "2024",
+      "source": "spec/hosted-library-must-use-trait-reject/jobs.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-library-must-use-trait-reject/main.rs"
+    }
+  ],
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "unused must_use result: a job does nothing until it runs"
+  }
+}

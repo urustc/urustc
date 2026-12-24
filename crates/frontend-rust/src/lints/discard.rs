@@ -5,12 +5,14 @@
 //! tails and expansion tails; a `return` is never linted. Its type is
 //! examined first (`is_ty_must_use`): a `#[must_use]` struct or enum warns, a
 //! tuple warns once per must-use element, a nonempty array once for its
-//! element type; unit, `!` and types uninhabited from the body's module are
-//! trivial. A direct call of a `#[must_use]` function, or a dot call of a
-//! `#[must_use]` method, then warns whatever its type. Only when neither
-//! warned and the type is not trivial does an operator or borrow whose value
-//! is discarded warn. The lint's level is the statement's: its lint scope
-//! (the statement's own attributes included), or its body's definition.
+//! element type, a box or pinned pointer for what it points to, an object
+//! or opaque type for a `#[must_use]` trait; unit, `!` and types uninhabited
+//! from the body's module are trivial. A direct call of a `#[must_use]`
+//! function, or a dot call of a `#[must_use]` method, then warns whatever
+//! its type. Only when neither warned and the type is not trivial does an
+//! operator or borrow whose value is discarded warn. The lint's level is the
+//! statement's: its lint scope (the statement's own attributes included), or
+//! its body's definition.
 
 use super::{LResult, Levels, Lint, LintError, Linter, Scope};
 use crate::names::{DefKind, walk};
@@ -156,13 +158,25 @@ fn type_paths(
     if ty == ty::UNIT || ty == ty::NEVER || !typed.inhabited_from(linter.k, module, ty) {
         return true;
     }
+    let mut declared = |def: u32| match linter.must_use_of(def) {
+        Some(message) => {
+            out.push(result_text(&message));
+            true
+        }
+        None => false,
+    };
     match typed.types.kind(ty) {
-        ty::TyKind::Adt { def, .. } => match linter.must_use_of(def) {
-            Some(message) => {
-                out.push(result_text(&message));
-                true
+        ty::TyKind::Adt { def, targs, .. } => {
+            let targs = typed.types.list(targs);
+            match stands_for(linter, typed, module, def, targs) {
+                Some(held) => type_paths(linter, typed, module, held, out),
+                None => declared(def),
             }
-            None => false,
+        }
+        // An object's trait (rustc's `MustUsePath::TraitObject`).
+        ty::TyKind::Dynamic { shape, .. } => match typed.types.list(shape).first() {
+            Some(&def) if def != crate::names::NONE => declared(def),
+            _ => false,
         },
         // A closure is lazy (rustc's `MustUsePath::Closure`).
         ty::TyKind::Closure { .. } => {
@@ -207,6 +221,29 @@ fn type_paths(
     }
 }
 
+/// The type argument that decides for an application of `def`: a `Box`'s
+/// or `Pin`'s, and the only value a `Result` or `ControlFlow` can hold
+/// when its error or break type has none from `module`.
+fn stands_for(
+    linter: &Linter<'_>,
+    typed: &Typed,
+    module: u32,
+    def: u32,
+    targs: &[u32],
+) -> Option<ty::TyId> {
+    let imported = &linter.k.imported;
+    let role = |tag| imported.role_of(tag, def);
+    let never = |at: usize| !typed.inhabited_from(linter.k, module, targs[at]);
+    if def == linter.k.owned_box_def() || role(crate::metadata::LANG_ROLE) == Some("pin") {
+        return targs.first().copied();
+    }
+    match role(crate::metadata::DIAGNOSTIC_ROLE) {
+        Some("Result") if never(1) => Some(targs[0]),
+        Some("ControlFlow") if never(0) => Some(targs[1]),
+        _ => None,
+    }
+}
+
 /// The message of the first `#[must_use]` trait among associated type
 /// `decl`'s trait bounds on itself and their supertraits, in rustc's
 /// `elaborate(..).filter_only_self()` order: a stack, the written bounds
@@ -244,8 +281,8 @@ fn elaborated_must_use(
         }
     }
     while let Some(def) = stack.pop() {
-        if let Some(message) = linter.must_use.get(&def) {
-            return Some(message.clone());
+        if let Some(message) = linter.must_use_of(def) {
+            return Some(message);
         }
         for p in traits.supers_of(def) {
             if traits.of_def.contains_key(&p.tref.def) && seen.insert(p.tref.def, ()).is_none() {

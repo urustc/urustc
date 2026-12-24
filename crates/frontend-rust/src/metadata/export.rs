@@ -2357,7 +2357,8 @@ impl Encoder<'_> {
         let directives = self.typed.directives.get(&def);
         w.u8(u8::from(self.typed.traits.const_items.contains_key(&def))
             | u8::from(deny) << 1
-            | u8::from(directives.is_some()) << 2);
+            | u8::from(directives.is_some()) << 2
+            | u8::from(must_use(lowered, def).is_some()) << 3);
         w.u32(lifetimes);
         super::write_params(w, &params);
         super::write_preds(w, &supers);
@@ -2401,6 +2402,9 @@ impl Encoder<'_> {
                 w.u8(u8::from(*rustc));
                 w.str(text);
             }
+        }
+        if let Some(message) = must_use(lowered, def) {
+            super::write_must_use(w, Some(message));
         }
         Ok(())
     }

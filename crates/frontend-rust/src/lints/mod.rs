@@ -736,6 +736,7 @@ impl<'a> Linter<'a> {
         }
         match self.k.imported.decl(def)?.1 {
             crate::metadata::Decl::Function { must_use, .. }
+            | crate::metadata::Decl::Trait { must_use, .. }
             | crate::metadata::Decl::Struct { must_use, .. }
             | crate::metadata::Decl::Enum { must_use, .. } => {
                 must_use.map(|message| message.map(str::to_owned))

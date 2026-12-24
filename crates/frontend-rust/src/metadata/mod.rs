@@ -1022,6 +1022,8 @@ pub enum Decl<'a> {
         /// Its `on_unimplemented` attributes (version 41): the internal
         /// form or the stable one, and the text of its options.
         directives: Vec<(bool, String)>,
+        /// Its `#[must_use]` contract (version 46).
+        must_use: MustUse<'a>,
     },
     /// A source core's trait impl: its application (`Self` first, its
     /// header's lifetimes bound regions `0:i`), whether it is negative,
@@ -2204,11 +2206,12 @@ impl Artifact {
                 let auto = r.bool()?;
                 let unsafety = r.bool()?;
                 // Its flags (version 16): `const`, deny explicit impls, and
-                // that `on_unimplemented` directives follow (version 41).
+                // that `on_unimplemented` directives (version 41) and a
+                // `#[must_use]` contract (version 46) follow.
                 let flags = r.u8()?;
                 let (is_const, deny_explicit) = (flags & 1 != 0, flags & 2 != 0);
                 let lifetimes = r.u32()?;
-                if lifetimes >= 1 << 16 || flags > 7 {
+                if lifetimes >= 1 << 16 || flags > 15 {
                     return Err(Malformed("invalid metadata trait"));
                 }
                 let params = read_params(&mut r)?;
@@ -2231,6 +2234,10 @@ impl Artifact {
                 let directives = (0..n)
                     .map(|_| Ok((r.bool()?, r.str()?.to_owned())))
                     .collect::<WResult<_>>()?;
+                let must_use = match flags & 8 != 0 {
+                    true => read_must_use(&mut r)?,
+                    false => None,
+                };
                 Decl::Trait {
                     self_ordinal,
                     auto,
@@ -2247,6 +2254,7 @@ impl Artifact {
                     inherent,
                     verdict,
                     directives,
+                    must_use,
                 }
             }
             DeclKind::Impl => {

@@ -168,6 +168,10 @@ Read the hidden type for auto traits such as `Send`, and again for layout,
 drop glue and calls once the client's bodies are checked. It may name a type
 that the client cannot, or the result of another library's function.
 
+Publish `#[must_use]` and its message for a trait too, not only for functions,
+structs and enums. A client that [discards](../../validation/suite/rust-crate-metadata/tests/spec/hosted-library-must-use-trait-reject/main.rs)
+an `impl Trait` result gets the lint of the trait.
+
 When an imported function declares legacy const argument positions, a direct
 call without explicit generic arguments evaluates the marked operands as
 const arguments. Runtime operands evaluate in source order.
