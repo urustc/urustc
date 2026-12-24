@@ -1,136 +1,94 @@
 # Integrating Rust into urustc
 
-The [complete course](../assignments/rustgm.md) and the v1opus compiler are imported. The compiler is the [frontend-rust](../crates/frontend-rust/) crate, and `urustc` runs it. The target is Rust 1.98.0 on Linux x86-64. Broader target support needs independent evidence.
+The [frontend-rust](../crates/frontend-rust/) crate compiles Rust 1.98.0 for Linux x86-64, and `urustc` takes the options of rustc. It began as a separate project, v1opus. This page records what was imported, where its parts live now, which decisions shape them and how the result is checked. The [course](../assignments/rustgm.md) is the contract. Other targets need independent evidence.
 
-## What comes from each project
+## What was imported
 
-| Source at planning time | Bring into urustc | Keep out |
+| Source | Brought into urustc | Kept out |
 | --- | --- | --- |
-| RustGM `4ded05170a5bf319fd0b878dfb882cb7cedca59a` | [Named course map](../assignments/rustgm.md), handouts, dependency records, fixtures, expected results, benchmark inputs, attribution and source locks | Maintainer and starter implementations, grader or build scripts, backend bundles, compiler binaries, history and generated work directories |
-| v1opus `urustc-integration` at `139c392447f51699a8327a559ed3c80bc54bca72` | Reviewed Rust implementation from `src/`, its unit tests and selected regression inputs | Course layout, compatibility backend, generated workspace, toolchain pins and work directories |
-| urustc v0.15.9 | Existing crates, LowIR, optimizer, code generators, CLI, validation, lesson exporter, packaging and benchmark infrastructure | A second compiler distribution or a separately pinned copy of urustc |
+| RustGM `4ded05170a5bf319fd0b878dfb882cb7cedca59a` | [Named course map](../assignments/rustgm.md), handouts, dependency records, fixtures, expected results, benchmark inputs, attribution and source locks | Maintainer and starter implementations, grader and build scripts, backend bundles, compiler binaries, history and generated work directories |
+| v1opus `d574f350c4` | The Rust frontend, its command and unit tests, and selected regression programs | Course layout, the bridge to a pinned backend, generated workspace, toolchain pins and work directories |
 
-Use these revisions to reproduce the initial comparison. Review any subsequent changes at implementation import. Selected files came from each source, with separate commits for material and implementation. Keep test programs, including build scripts that are themselves test inputs, in the fixture tree. Write the runner and orchestration in urustc.
+Material and implementation came in separate commits. One source file of v1opus was RustGM's own, the protocol of the procedural macro server. It stayed out. The driver has [its own host](../crates/driver/src/rust/macrohost.rs), written from the contract in the [lesson](../assignments/rust-proc-macro-host/README.md).
 
-RustGM defines the course order. V1opus can stay on its own curriculum. Its bootstrap helper reads an old `obj/pa37` receipt. Replace that assumption with a manifest of the frozen source graph. In today's course PA37 covers upstream crate consumers and the complete self-build belongs to PA46.
+Two input digests in the RustGM generic-bounds manifest were stale before the import, those of the two `family-receiver-bound.rs` cases. Their files match the original Git tree. Both entries stay as they are.
+
+## Where the code lives
+
+| Responsibility | Owner |
+| --- | --- |
+| Lexer, literals, token trees, attributes, parser, macro expansion and names | `crates/frontend-rust/src/{lexer,literal,tree,attr,syntax,macros,expand,names}` |
+| Types, traits, bodies, constants, ownership, regions, loans, drops and lints | `types`, `bodies`, `constants`, `ownership`, `regions`, `loans`, `drops` and `lints` in the same crate |
+| Generic instances and crate metadata | `monomorphization` and `metadata` |
+| Lowering | `lower` builds the frontend's own records. `lowered/convert` states them in the shared model of `crates/lowir`. |
+| Knowledge of the original library sources, such as language items and intrinsics | `sysroot` |
+| Command line, files, linking, sysroot installation and the macro host | `crates/driver/src/rust` |
+| Allocator of the compiler thread, stack and other host services | `crates/host` |
+| Target support linked into Rust programs | `crates/runtime/src/rust` |
+
+The [dependency checker](../tools/boundaries.py) lets the frontend use only `common` and `lowir`. The driver joins it to the optimizer and the code generator. No unsafe code lies outside the three crates that already had it.
+
+## Decisions
+
+* **One program in memory.** The frontend hands its verified LowIR program to the optimizer without writing text. The text remains the public contract, and the [round trip](#rust-lowir-round-trip) proves that it says as much.
+* **Identical output.** Objects depend on the sources and options alone. Two builds of the compiler, whatever compiled them, write the same bytes.
+* **Allocation.** The compiler thread takes small blocks from [a reserved region](../crates/host/src/thread_arena.rs) without locks. Only the executables install this allocator, so that a library user keeps its own.
+* **Two sets of Unicode tables.** Rust 1.98.0 uses Unicode 17.0.0 for identifiers and normalization, the C++ frontend 15.1.0. [Generated tables](../tools/rust_unicode.py) of the Rust frontend are therefore separate. Merging them would change which programs one of the languages accepts.
+* **Metadata is read on demand.** A client decodes a library's bodies, implementations and member lists when it first needs them. Metadata is published before optimization starts, so that Cargo can start the dependents.
+* **Shared generic instances.** Without optimization a crate uses the instances that the crates it depends on already hold. Libraries keep a copy of each provided function for that purpose.
+* **Finished types.** Goals and projections of types without parameters, regions or inference variables are proved once per crate. An answer records how far the proof looked at lifetimes, so that a check which needs more proves it again.
 
 ## Course results
 
-The release build passes all 15,718 ordinary cases of the course. Before the import v1opus passed 15,659 of them. Its faults among the other 59 are repaired. 25 expectations changed, where this compiler reports what rustc 1.98.0 does or emits shorter code. [differences.json](../validation/differences.json) has the reason for each. The [runner guide](../assignments/rustgm.md#running-tests) describes the hosted programs, the bootstrap lessons and the self-hosting check that the ordinary cases leave out.
+The release build passes all 15,718 ordinary cases of the course, and all hosted programs. For 25 cases the expected output changed, where this compiler reports what rustc 1.98.0 does or emits shorter code. [differences.json](../validation/differences.json) has the reason for each. The [runner guide](../assignments/rustgm.md#running-tests) describes the hosted programs, the bootstrap lessons and the self-hosting check that the ordinary cases leave out.
 
-Two input digests recorded in the RustGM generic-bounds manifest are already stale for the two `family-receiver-bound.rs` cases. Their imported files match the original Git tree. Leave both manifest entries intact pending review.
-
-### First core measurements
-
-Three alternating pairs on an Intel Xeon E5-2696 v4, Linux x86-64, compiled the Rust 1.98.0 core sources with v1opus in an isolated workspace, before the import. Each row uses medians of user instructions and elapsed seconds. The host was shared and wall times varied. For each mode the output, crate metadata and link manifest matched across all runs.
-
-| Core workload | rustc-built | Self-built | Extra instructions |
-| --- | --- | --- | --- |
-| Course LowIR emission | 14.331 billion, 5.44 s | 15.803 billion, 5.42 s | 10.27% |
-| Direct object at `-O3` | 25.424 billion, 12.34 s | 27.273 billion, 13.83 s | 7.27% |
-
-The second row is the stage-2 core code generation comparison. These values establish the initial gap between compiler builds.
+Large workspaces found faults that the course had not. Each fix has a reduced program in the lesson that teaches the feature. `python3 tools/rust_placement.py --hosted` checks that no program needs a feature taught later.
 
 ## Rust LowIR round trip
 
-A maintainer check compares the direct backend with the public text. It follows the [C++ library check](../validation/suite/scripts/test_lowir_library.py) with exact objects enabled. Every optimization must be reproducible from public LowIR. Writing and reading text can take longer. It must never cost optimization opportunities or require private Rust compiler state.
+Every optimization of a Rust program must be reproducible from its public LowIR. Writing and reading the text may take longer. It must not cost an optimization or need private state of the frontend.
 
-1. Lower once and capture the **verified, pre-optimization** program at the direct backend boundary. Compile it in memory. Write that same input through the public LowIR writer. Also invoke the student-visible LowIR emission path with identical object bindings. Check an ordinary direct invocation with dumping disabled to ensure the check itself changes nothing.
-2. In a fresh process and empty directory read only the emitted `.lowir` file. Parse, verify, optimize and generate code with the same urustc build. Pass identical explicit target, CPU features, ABI, panic and unwind policy, PIC, section settings and optimization level. Repeat for both writers. No AST, crate metadata, caches, pointer identity, private attributes, hidden flags or side files may carry optimization facts. Provide native link inputs separately only at link time.
-3. Require identical object bytes at **every level from `-O0` through `-O3`**, including relocations, bindings and unwind tables. Link both with the same inputs, compare reproducible binaries and run both against the independent expected status, output and diagnostics. Fail on a missing path, invalid LowIR or any difference, even if both executables run successfully. Retain the input, flags and first difference for diagnosis. As a negative control, alter a used constant and check that the comparison fails.
-4. Keep the ordinary course `--emit-lowir` tests and their exact text oracles. That view can omit object bindings. For code generation parity use the public `--emit-lowir --object-view` and independently replay the program that `URUSTC_LOWIR_PROGRAM=PATH` writes during `--emit-object`. State `--object-opt-level` for both: from `-O1` a unit repeats small bodies of the crates it calls. Any fact needed by the backend must be expressible in the language-neutral format or derived identically from it.
-5. Run small cases on pull requests, including repeated literals, inlining and alias facts, generics, cross-crate calls, drops, unwinding and section GC. Expand to core, alloc, hosted programs and each bootstrap unit on scheduled and release runs. Require parity before accepting the direct backend and every subsequent optimization. Measure direct compilation and the combined write, parse and compile path separately on matching outputs. Keep timing thresholds out of lesson grading.
+The [maintainer check](../validation/suite/rust-course/maintainer/round_trip.py) takes every program that the course accepts and compares three objects at each level from `-O0` to `-O3`:
 
-### Current results
+1. the object that the compiler writes directly,
+2. the object of the text that `--emit-lowir --object-view` prints,
+3. the object of the program that `URUSTC_LOWIR_PROGRAM=PATH` writes during `--emit-object`, which is what the backend received.
 
-The [maintainer check](../validation/suite/rust-course/maintainer/round_trip.py) reuses the course runner's commands. It compares the direct object with the objects of both texts for every accepted `--emit-lowir` case at all four levels, then changes a constant and expects another object. A run takes about a minute on 40 cores.
+All bytes must agree, with relocations, bindings and unwind tables. A fresh process with an empty folder reads the text. As a negative control the check changes a constant and expects another object. State `--object-opt-level` for both forms of the text, because from `-O1` a unit repeats small bodies of the crates it calls.
 
 ~~~sh
 python3 validation/suite/rust-course/maintainer/round_trip.py target/release --jobs 40
 python3 validation/suite/rust-course/maintainer/round_trip.py target/release --feature rust-drop --level 3
 ~~~
 
-All programs that the compiler accepts match, and so do core, alloc, std and the 12 crates between them. Three differences had to go first:
+A run takes about a minute on 40 cores. Any fact that the backend uses must be expressible in the language-neutral format or derived from it in the same way. A new optimization that reads anything else fails here.
 
-* The Rust frontend shared one literal entry between the small integers of a body, while the reader makes an entry for each operand. The frontend now states what the reader does.
-* Select formation compared the constants of a join by their entries, so only the direct path turned the choice between two texts of one length into a select. It now compares them by value, which also improves C++.
-* The library entry gave integer sums a second accumulator on x86-64 and the commands did not. Every entry now takes such options from the target.
+## What a change must pass
 
-## Where the code goes
-
-The [dependency checker](../tools/boundaries.py) already permits `frontend-rust` to depend on `common` and `lowir`. The driver may depend on both frontends and code generation. Add its missing frontend dependency behind an explicit build selection and forward the telemetry setting. Keep the C-facing process entry points in `crates/c-api/bin/` thin. Keep those edges. Preserve the minimal Rust-only dependency graph for bootstrapping even when the production `urc` command also handles C and C++.
-
-| V1opus responsibility | Proposed owner | First change |
-| --- | --- | --- |
-| Source, lexer, literals, token trees, attributes, parser, expansion and names | `crates/frontend-rust/src/` | Retain spans, interning and hygiene. Group token operations by purpose and use `diagnostics` for `diag`. |
-| Types, bodies, constants, ownership, regions, loans, drops, monomorphization and metadata | `frontend-rust` | Preserve each pass's state. Review `mono` → `monomorphization` and `cfg` → `configuration` after the mechanical move. Keep Rust-specific library bindings here. |
-| `lower/`, private `lowir/`, `backend/{body,values,records,asm,typed}.rs` | `frontend-rust/src/lower/` and `crates/lowir` | Name the Rust lowering representation and its conversion explicitly. Preserve fact propagation and the textual reference output while moving construction onto shared builders. |
-| `src/urustc.rs`, argument parsing, files, processes, archives, Cargo invocation, sysroot installation and linking | `crates/driver/src/` and the existing host services | Split CLI effects from the Rust session. Keep language options and ownership of a compilation in the frontend. Route finished programs through the driver. |
-| `arena.rs`, compiler thread setup and stack policy | `memory`, `host` and driver startup | Isolate allocator mechanics and OS interfaces behind audited safe entry points. Preserve the large compiler stack and fallback behavior. Measure before changing the allocator. |
-| Host procedural macros and runtime support | Rust expansion logic in the frontend, host execution in the driver, target support in `runtime` | Specify the wire contract, supply an independent server and test the process boundary before enabling hosted macros. |
-
-### Decisions that affect correctness and speed
-
-* **Keep the typed path.** V1opus already builds a library from `src/main.rs`. Its binary installs a callback to `compile_object_with_sections`. Preserve optimization level, PIC, function and data sections, symbol order, unwind behavior and the lifetime of the program. Move the callback into the compilation session so multiple invocations can coexist. Omit `backend/abi.rs`, `backend/locate.rs` and the external pin search. No ABI bump is needed to consume a Rust API within one workspace.
-* **Consolidate one representation at a time.** V1opus still constructs a private typed program and repacks records for urustc. Measure allocation, conversion and verification costs separately. Replace duplicate symbol, type, signature and assembly conversions in small steps. Compare the verifier, text, native object, diagnostics and self-build after each. Keep the text route available for course checks. Preserve Rust-specific metadata, panic personalities and drop behavior.
-* **Keep global effects out of the library.** V1opus sets a global allocator in its crate root and reserves a 256 MiB thread stack. Test a Rust-only executable first. Keep allocator selection for C++, WASI and C API users independent of linking a frontend. Review actual unsafe operations separately from unsafe Rust text inside fixtures. Retain the existing three unsafe exceptions and the review ledger.
-* **Check provenance even inside v1opus.** Of 596 tracked files under `src/`, one exactly matches a RustGM implementation blob in the inspected `dev/`, `student/` and `shared/` trees. Omit `src/expand/procedural/protocol.rs` and define the protocol independently from its contract. The original export also supplies a server from `dev/proc-macro-server`. Its sources stay out. Check generated Unicode tables, embedded sources and near duplicates before inclusion.
-* **Deduplicate by behavior.** Start with UTF-8, target definitions, byte conversion, diagnostics plumbing and file utilities. Keep normalization, literal rules, edition handling and borrow semantics language-specific. Compare identifier tables and hashing on empty input, core and a real crate graph before choosing shared containers. Run the workspace formatter, size checks, Clippy, duplicate scan and safety audit on each group of moves.
-
-### First cleanup candidates
-
-The [quality checker](../tools/quality.py) found no size violations across the 596 files using the implementation limit. Its normalized function comparison found five groups for review within v1opus or across the workspace. Recheck after formatting and after each move.
-
-| Finding | Action and test |
+| Change | Checks |
 | --- | --- |
-| `literal::IntTy::from_suffix` and `types::repr::int_named` map the same twelve strings to the same type | Use one integer-name table. Cover all names and invalid spellings through both literals and representation attributes. |
-| Capture analysis and discard lints recognize all assignments. The helper in `lower/returned.rs` only recognizes compound assignments. | Put distinct assignment and compound-assignment predicates on the syntax operator. Test plain assignment, compound assignment and a non-assignment through each caller. |
-| Two generated Unicode tables request formatting exemptions. A third scanner hit is a token sequence in the source string of an expansion test. | Regenerate the XID and NFC tables in accepted format with version, generator and license recorded. Keep the exact expansion case as a fixture. |
-| `driver/hosted/allocator.rs` is embedded target code. `arena.rs` allocates memory for the compiler itself. | Package the target support with its own ABI tests. Audit the compiler allocator separately and compare its cost on core. |
+| Any | Unit tests, the course cases, formatting, size, dependency and safety audits |
+| Language, metadata or lowering | Hosted programs over the original libraries, the round trip |
+| Shared crates | The C++ suite and the optimizer's instruction counts |
+| Release | The [self-hosting check](../assignments/rust-frontend-acceptance/README.md#reproducible-builds). The compiler builds itself twice, both results must be equal, and all lessons run again with the result. |
 
-The normalized duplicate scan also pairs unrelated matches over different enums. Use it to locate code for review. Sharing a textual pattern alone would couple unrelated passes.
+Keep renames separate from changes in behavior so that a regression can be bisected.
 
-## Import batches and acceptance
+## Known limits
 
-| Batch | Scope | What must pass before expanding coverage |
-| --- | --- | --- |
-| Named fixtures and Rust command | Tokens, literals, token trees and syntax through item parsing | Per-case byte comparison, independent course export, source-only build and existing C++ command tests |
-| Semantic analysis and lowering | Names through closures, followed by the unit graph for constants, hooks, unsafe language, intrinsics, crate metadata, FFI and library bindings | Positive and negative diagnostics, [exact LowIR round trips](#required-rust-lowir-round-trip), cross-crate behavior and runtime oracles at the required levels |
-| Libraries and real builds | Core, alloc, editions, crate graphs, std, build scripts, upstream crates and macros | Frozen source inputs, per-consumer outcomes, reproducible metadata and object linking, independent host protocol tests |
-| Full language and Cargo | Unwinding, edition and target cases, async, offline workspaces and cross-feature acceptance | Candidate-built dependencies, scripts and macros, hosted success and failure cases, no compiler fallback |
-| Rebuild and release | Rust-only bootstrap followed by the actual shipping compiler graph | Stage convergence, all ordinary suites replayed, performance comparisons and offline package tests |
+* `-C debuginfo` is accepted and writes no debug information for Rust code. Turn it off for both compilers when comparing a build with rustc.
+* `-C codegen-units`, `-C incremental` and `-C lto` are accepted without effect. `--emit=obj`, `--emit=asm`, `-C save-temps`, coverage and profile-guided optimization are refused.
+* A constant that a type depends on, such as an array length, cannot write through raw pointers. Other constants can.
+* The lint `unused_unsafe` is not reported.
 
-Run the focused feature and its consumers on each move. Batch complete suite runs at the boundaries in this table. Keep renames separate from changes in behavior so a regression can be bisected. Use the unit graph for ordering within and across rows. Report missing capabilities before activating a suite. Retain targeted coverage for boolean byte copies, disjoint field tests and unwind cleanup values.
+Report a missing capability instead of weakening an expectation.
 
-### Command and bootstrap
+## Benchmarks
 
-First route an explicit Rust invocation through a minimal driver built with the Rust frontend alone. Preserve the process entry's original executable name when dispatching in `urc-driver`. Then add `.rs` and `-x rust` selection to `urc`, and use the existing `urustc` alias for Cargo's `RUSTC` entry point. Preserve `cppgm`, C and C++ defaults and the existing stage tools. Test probes such as version and target queries, mixed input errors, archive and dependency output, and an offline Cargo workspace. Keep Rust-only host dependencies out of the WASI build until validated.
+| Question | Runner |
+| --- | --- |
+| How good is the generated code? | [rust-codegen](../validation/suite/benchmarks/rust-codegen/) runs 21 cases against rustc |
+| What does a real workspace cost? | [rust-cargo](../validation/suite/benchmarks/rust-cargo/) builds a Cargo workspace with both compilers and compares unit by unit |
+| Does compile cost grow with the program? | [frontend_scaling](../validation/suite/benchmarks/frontend_scaling/) doubles generated programs |
 
-V1opus's integration helper starts with eight urustc crates, its frontend and a small application. Capture that graph as a fast check. Generate the next graph from the workspace and selected features. Include all crates and generated inputs required by the actual distributed compiler, including non-Rust language support when linked. Run the following checks on Linux x86-64.
-
-1. Build stage 0 with pinned rustc. Freeze sources, configuration, paths, environment, library inputs and link recipe. Build stage 1 with stage 0 and stage 2 with stage 1 on identical inputs at `-O3`. Permit the declared host linker and C runtime. Verify that rustc supplies no compiled Rust code to the graded rebuilds.
-2. Compare per-unit LowIR, link inputs, objects and the linked compiler. Require exact convergence and zero bring-up records. Prove the check rejects a deliberately perturbed executable and a nonzero record.
-3. Run every ordinary suite with stage 1, including hosted graphs, build scripts, Cargo and macro crates. Exclude only the recursive rebuild itself. Exercise C++ workloads with the rebuilt compiler and preserve the independent C++ and WASI bootstrap checks.
-
-A successful standalone frontend rebuild is useful evidence. Public launch waits for the full frontend and the shipping compiler to pass the final graph.
-
-## Rust benchmarks
-
-Register named workloads beside the existing [benchmark catalog](../validation/suite/benchmarks/). Use the same queue, per-host reports and badge publication. Run new workloads in reporting mode until the baseline is repeatable. Start with a separate Rust table and retain a revision link and coverage count for every result.
-
-| Question | Frozen inputs | Comparison |
-| --- | --- | --- |
-| What does compilation cost? | Empty and tiny crates, tokenizer and parser inputs, macro expansion, trait solving, borrow checking, generic instantiation and a diagnostic-heavy failure | Separate startup, frontend-only, LowIR emission, object generation and linking. Compare v1opus and the integrated compiler under equivalent settings. |
-| Does it scale? | Original core, alloc, std, the frontend itself, and pinned RustGM upstream graphs with itoa, memchr, serde_core, serde_json and Unicode crates | Measure cold graph builds and individual crates with fixed dependencies separately. Record peak RSS and output sizes. Check the exact features and dependency graph. |
-| What happens in real applications? | Start with RustGM's mixed-edition and Serde Cargo workspaces. Add a JSON round trip, a text search over a fixed corpus and a Unicode normalization run. Evaluate a pinned ripgrep release as a larger command-line build once its dependencies work. | Run unmodified upstream sources and fixed inputs offline. Record revisions, licenses, features and checksums. Compare application output, build cost, runtime and executable size with rustc. |
-| How good is the generated code? | RustGM's six `tests/codegen/*.rs` inputs with all 21 cases, including scan, tree, snapshot, journal, table and seven lowering workloads | Compare runtime, instructions and text size with pinned rustc at matched target, panic strategy and optimization level. Validate outputs and checksums before timing. |
-| Does self-compilation make a fast compiler? | One frozen core input compiled by the rustc-built and self-built versions of the **same compiler source** | Report the stage-2 core build ratio and the two raw measurements. Also replay a frozen LowIR input separately to isolate backend compile cost. |
-| Did shared work hurt C++? | Existing syntax, `-O0` and optimized compilation, public programs, simdjson scalar and compiler rebuilds | Retain existing baselines and execution checks. Keep C++ and Rust results separate. |
-
-Use a small pull-request selection covering tokens, a generic program, an error, one cross-crate client and the current regression cases. Run the full matrix on scheduled and release builds. For code generation start with `-O0` and `-O3`, and include intermediate levels for optimizer-sensitive cases. Save toolchain versions, CPU model, input and output digests, flags, optimization profiles, elapsed time, user cycles, retired instructions and peak memory. Alternate paired runs on comparable cores and repeat noisy results. Keep Intel and AMD reports separate. An unsupported case is a visible gap. A failed compile or incorrect answer cannot contribute a speedup. Compare a fixed case set and report omissions so a smaller suite cannot improve the aggregate by dropping slow programs.
-
-Keep student tests focused on observable behavior and documented optimization limits. Put detailed instruction and timing comparisons in maintainer reports. For a mechanical move, investigate any change in generated output. For intentional optimizations, compare execution against independent expectations and require exact same-revision bootstrap convergence.
-
-## Packaging
-
-Keep the source archive buildable offline. Include the named fixture suites, lesson exports, benchmark inputs and their required support in source-with-tests. Verify both from unpacked directories without Git, a RustGM checkout or a preinstalled v1opus compiler. Document any separately provisioned pinned library sources and licensed upstream inputs. Keep the existing C++ downloads and ABI usable throughout. Advertise Rust support only for combinations exercised by CI.
+Measure with a release build of the compiler. One with many codegen units, as a developer uses for quick builds, needs about a quarter more instructions for the same work.
