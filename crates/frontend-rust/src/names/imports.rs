@@ -111,6 +111,9 @@ struct Worklist {
     /// The crates that imports took from the extern prelude before every
     /// glob that may give the name was resolved, each with its import.
     heads: Vec<(u32, Binding)>,
+    /// The names that imports took from a glob of a scope around them: the
+    /// import, the name and its definition.
+    from_globs: Vec<(u32, Ns, NameId, u32)>,
     /// Retry work: attempts and changes of existing glob bindings.
     work: u64,
     budget: u64,
@@ -215,6 +218,7 @@ pub fn resolve_imports_in(
         bound: FxMap::default(),
         taken: Vec::new(),
         heads: Vec::new(),
+        from_globs: Vec::new(),
         work: 0,
         budget: 1_000_000 + 128 * count as u64,
         pending_total: FxMap::default(),
@@ -321,6 +325,16 @@ pub fn resolve_imports_in(
     for &(id, krate) in &w.heads {
         let import = k.imports[id as usize];
         if glob_competes(k, import.scope, krate) {
+            w.errors[id as usize] = Some(NameError::new(import.file, import.offset, AMBIGUOUS));
+        }
+    }
+    // A glob's name does not shadow a prelude's either.
+    for (id, ns, name, def) in std::mem::take(&mut w.from_globs) {
+        let import = k.imports[id as usize];
+        if w.errors[id as usize].is_none()
+            && let LexImport::Found(outer) = prelude_for_import(k, &mut w, import, ns, name)
+            && !same_item(k, outer.def, def)
+        {
             w.errors[id as usize] = Some(NameError::new(import.file, import.offset, AMBIGUOUS));
         }
     }
@@ -941,7 +955,10 @@ fn lexical_for_import(
     if let Some(first) = inner {
         return match external {
             Some(binding) if !same_item(k, first.def, binding.def) => LexImport::Error(AMBIGUOUS),
-            _ => LexImport::Found(first),
+            _ => {
+                w.from_globs.push((w.importing, ns, name, first.def));
+                LexImport::Found(first)
+            }
         };
     }
     if let Some(binding) = external {
@@ -953,6 +970,18 @@ fn lexical_for_import(
     if let Some(blocker) = open {
         return LexImport::Blocked(blocker);
     }
+    prelude_for_import(k, w, import, ns, name)
+}
+
+/// What the preludes other than the extern prelude give an import path's
+/// first segment.
+fn prelude_for_import(
+    k: &mut Crate,
+    w: &mut Worklist,
+    import: Import,
+    ns: Ns,
+    name: NameId,
+) -> LexImport {
     // The source prelude of a `no_core` crate, once its import is
     // resolved and its module's globs settle.
     let prelude_import = k.prelude_import_of(import.module);

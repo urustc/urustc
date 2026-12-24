@@ -997,6 +997,8 @@
     "pa44/tests/hosted-lending-capture-input.json",
     "pa6/tests/hosted-crate-before-globs.json",
     "pa6/tests/hosted-crate-or-glob-reject.json",
+    "pa6/tests/hosted-prelude-or-glob-reject.json",
+    "pa6/tests/hosted-prelude-through-globs.json",
     "pa9/tests/hosted-stored-collection-element.json",
     "pa13/tests/hosted-byte-string-element.json",
     "pa21/tests/hosted-nested-opaque-capture-reject.json",
