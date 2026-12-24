@@ -26,25 +26,36 @@ fn shaped(len: usize, capacity: usize) -> Vec<u32> {
 }
 
 #[test]
-fn pushes_from_empty_grow_one_two_four_eight() {
+fn pushes_from_empty_fill_a_first_block_and_then_double() {
     let mut values: Vec<u32> = Vec::new();
     let ((), events) = watch(NONE, || {
-        for i in 0..5 {
+        for i in 0..17 {
             vector::push(&mut values, i).unwrap();
         }
     });
-    assert_eq!(values, [0, 1, 2, 3, 4]);
-    assert_eq!(values.capacity(), 8);
+    assert!(values.iter().copied().eq(0..17));
+    assert_eq!(values.capacity(), 32);
+    assert_eq!(events, [Got(64, 4), Got(128, 4), Released(64, 4)]);
+}
+
+#[test]
+fn pushes_of_elements_above_the_first_block_grow_one_two_four() {
+    let mut values: Vec<[u64; 9]> = Vec::new();
+    let ((), events) = watch(NONE, || {
+        for i in 0..3 {
+            vector::push(&mut values, [i; 9]).unwrap();
+        }
+    });
+    assert_eq!(values, [[0; 9], [1; 9], [2; 9]]);
+    assert_eq!(values.capacity(), 4);
     assert_eq!(
         events,
         [
-            Got(4, 4),
-            Got(8, 4),
-            Released(4, 4),
-            Got(16, 4),
-            Released(8, 4),
-            Got(32, 4),
-            Released(16, 4),
+            Got(72, 8),
+            Got(144, 8),
+            Released(72, 8),
+            Got(288, 8),
+            Released(144, 8),
         ]
     );
 }
@@ -55,14 +66,14 @@ fn failed_growth_leaves_the_vector_unchanged() {
     let pointer = values.as_ptr();
     let (result, events) = watch(0..1, || vector::push(&mut values, 9));
     assert_eq!(result, Err(BadAlloc));
-    assert_eq!(events, [Refused(32, 4)]);
+    assert_eq!(events, [Refused(64, 4)]);
     assert_eq!(
         (values.as_ptr(), values.len(), values.capacity()),
         (pointer, 4, 4)
     );
     let (result, events) = watch(0..1, || vector::reserve_one(&mut values));
     assert_eq!(result, Err(BadAlloc));
-    assert_eq!(events, [Refused(32, 4)]);
+    assert_eq!(events, [Refused(64, 4)]);
     let (result, _) = watch(0..1, || vector::resize(&mut values, 9, 1));
     assert_eq!(result, Err(BadAlloc));
     let (result, _) = watch(0..1, || vector::insert_copy(&mut values, &[1, 2]));
@@ -376,8 +387,7 @@ fn text(len: usize, fill: u8) -> ByteString {
 #[test]
 fn push_string_copy_requests_storage_then_string_then_releases() {
     assert_eq!(size_of::<ByteString>(), 32);
-    let mut values = Vec::new();
-    vector::reserve_move(&mut values, 0).unwrap();
+    let mut values = Vec::with_capacity(1);
     vector::push_string_copy(&mut values, &text(3, b'a')).unwrap();
     assert_eq!(values.capacity(), 1);
     let long = text(20, b'b');

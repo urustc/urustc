@@ -65,7 +65,8 @@ fn push_preserves_growth_and_drops_each_moved_owner_once() {
             assert_eq!(values.as_ptr(), old_pointer);
             assert_eq!(values.capacity(), old_capacity);
         } else {
-            assert_eq!(values.capacity(), (2 * old_capacity).max(1));
+            let first = 64 / size_of::<Item>();
+            assert_eq!(values.capacity(), (2 * old_capacity).max(first));
         }
     }
     drop(values);
