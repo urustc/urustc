@@ -77,6 +77,7 @@ struct PropagatorWork {
     edge: Vec<u8>,
     executable: Vec<u8>,
     phis_present: bool,
+    waiting: bool,
     value: Vec<Constant>,
     lattice: Vec<Lattice>,
 }
@@ -187,10 +188,19 @@ fn has_constant_seed(c: &FunctionContext) -> bool {
     })
 }
 
+// How far the solver is with a block. The sweep takes the blocks in reverse
+// postorder, so it sees all edges into a block but the ones that close a loop.
+const AHEAD: u8 = 0;
+/// An executable edge enters the block and the sweep will come to it.
+const REACHED: u8 = 1;
+/// The sweep has passed the block without an edge into it.
+const PASSED: u8 = 2;
+const VISITED: u8 = 3;
+
 // The worklists may change the lattice, edge marks and scratch queues,
 // but cannot edit or move the graph. A demanded instruction can stay
 // borrowed while its solver work runs, through its original successor read.
-struct Solve<'solve, 'ctx, 'b, 'i, 't, 'se, 'pe, 'ue> {
+struct Solve<'solve, 'ctx, 'b, 'i, 't, 'se, 'pe> {
     c: &'solve FunctionContext<'ctx>,
     blks: IndexSpace<'b>,
     insts: IndexSpace<'i>,
@@ -199,11 +209,8 @@ struct Solve<'solve, 'ctx, 'b, 'i, 't, 'se, 'pe, 'ue> {
     blocks: DenseSlice<'b, 'solve, Block>,
     instructions: DenseSlice<'i, 'solve, Instruction>,
     temps: DenseSlice<'t, 'solve, Temp>,
-    block_of: DenseSlice<'i, 'solve, BlockId>,
     succ_csr: VerifiedCsr<'b, 'se, 'b, 'solve>,
     pred_csr: BoundCsr<'b, 'b, 'solve>,
-    user_csr: VerifiedCsr<'t, 'ue, 'i, 'solve>,
-    user_operand: Option<DenseSlice<'ue, 'solve, u32>>,
     succ_slot: DenseSlice<'se, 'solve, u32>,
     phis_present: bool,
     phi_first: &'solve [u32],
@@ -217,8 +224,10 @@ struct Solve<'solve, 'ctx, 'b, 'i, 't, 'se, 'pe, 'ue> {
     edge: DenseSliceMut<'pe, 'solve, u8>,
     block_work: BoundedVec<'b, 'solve>,
     temp_work: BoundedVec<'t, 'solve>,
+    /// An evaluation has met an operand that had no state yet.
+    waiting: bool,
 }
-impl<'solve, 'b, 'i, 't, 'se, 'pe, 'ue> Solve<'solve, '_, 'b, 'i, 't, 'se, 'pe, 'ue> {
+impl<'solve, 'b, 'i, 't, 'se, 'pe> Solve<'solve, '_, 'b, 'i, 't, 'se, 'pe> {
     #[inline(always)]
     fn state<'o>(
         &'o self,
@@ -271,10 +280,14 @@ impl<'solve, 'b, 'i, 't, 'se, 'pe, 'ue> Solve<'solve, '_, 'b, 'i, 't, 'se, 'pe, 
         if to == L_CONSTANT {
             self.value[temp] = *value.unwrap();
         }
-        crate::compat::cpp_try!(self.temp_work.push(temp));
+        // The block of a definition comes before the blocks of its uses. So
+        // a first state has no reader yet, unless one has met no state.
+        if from == L_CONSTANT || self.waiting {
+            crate::compat::cpp_try!(self.temp_work.push(temp));
+        }
         Ok(())
     }
-    fn evaluate(&mut self, id: ValidIdx<'i>, inst: &Instruction) -> Result<(), BadAlloc> {
+    fn evaluate(&mut self, block: ValidIdx<'b>, inst: &Instruction) -> Result<(), BadAlloc> {
         if inst.op == Opcode::Phi {
             let hoisted = self.evaluate_phi(inst);
             crate::compat::cpp_try!(hoisted);
@@ -282,7 +295,6 @@ impl<'solve, 'b, 'i, 't, 'se, 'pe, 'ue> Solve<'solve, '_, 'b, 'i, 't, 'se, 'pe, 
         }
         let Some(result_t) = self.tmps.next_link(inst.result) else {
             if is_terminator(inst.op) {
-                let block = self.blks.expect(self.block_of[id]);
                 let hoisted = self.evaluate_terminator(block, inst);
                 crate::compat::cpp_try!(hoisted);
             }
@@ -409,7 +421,7 @@ impl<'solve, 'b, 'i, 't, 'se, 'pe, 'ue> Solve<'solve, '_, 'b, 'i, 't, 'se, 'pe, 
             let hoisted = self.lower(result_t, L_CONSTANT, Some(result));
             crate::compat::cpp_try!(hoisted);
         } else if la == L_TOP || lb == L_TOP {
-            return Ok(());
+            self.waiting = true;
         } else {
             let hoisted = self.lower(result_t, L_BOTTOM, None);
             crate::compat::cpp_try!(hoisted);
@@ -427,6 +439,8 @@ impl<'solve, 'b, 'i, 't, 'se, 'pe, 'ue> Solve<'solve, '_, 'b, 'i, 't, 'se, 'pe, 
         if l != L_TOP {
             let hoisted = self.lower(phi, l, copied.as_ref());
             crate::compat::cpp_try!(hoisted);
+        } else {
+            self.waiting = true;
         }
         Ok(())
     }
@@ -459,6 +473,8 @@ impl<'solve, 'b, 'i, 't, 'se, 'pe, 'ue> Solve<'solve, '_, 'b, 'i, 't, 'se, 'pe, 
                     } else {
                         meet = L_BOTTOM;
                     }
+                } else {
+                    self.waiting = true;
                 }
             }
             k = k.wrapping_add(2);
@@ -485,6 +501,7 @@ impl<'solve, 'b, 'i, 't, 'se, 'pe, 'ue> Solve<'solve, '_, 'b, 'i, 't, 'se, 'pe, 
                 let mut c_slot = MaybeUninit::<Constant>::uninit();
                 let (l, c) = self.state(term.ops[0], &mut c_slot);
                 if l == L_TOP {
+                    self.waiting = true;
                     return Ok(());
                 }
                 if let Some(c) = c.filter(|c| c.kind == ValueKind::Integer) {
@@ -511,6 +528,7 @@ impl<'solve, 'b, 'i, 't, 'se, 'pe, 'ue> Solve<'solve, '_, 'b, 'i, 't, 'se, 'pe, 
                 let mut c_slot = MaybeUninit::<Constant>::uninit();
                 let (l, c) = self.state(term.ops[0], &mut c_slot);
                 if l == L_TOP {
+                    self.waiting = true;
                     return Ok(());
                 }
                 let r#type = if !term.r#type.is_void() {
@@ -568,15 +586,26 @@ impl<'solve, 'b, 'i, 't, 'se, 'pe, 'ue> Solve<'solve, '_, 'b, 'i, 't, 'se, 'pe, 
             return Ok(());
         }
         self.edge[slot] = 1;
-        if self.executable[to] == 0 {
-            self.executable[to] = 1;
-            crate::compat::cpp_try!(self.block_work.push(to));
-            return Ok(());
+        if self.executable[to] != VISITED {
+            return self.reach(to);
         }
         if !self.phis_present {
             return Ok(());
         }
         self.meet_successor_phis(to, slot)
+    }
+
+    // Let a block run that has not run yet.
+    fn reach(&mut self, to: ValidIdx<'b>) -> Result<(), BadAlloc> {
+        match self.executable[to] {
+            AHEAD => self.executable[to] = REACHED,
+            PASSED => {
+                self.executable[to] = REACHED;
+                crate::compat::cpp_try!(self.block_work.push(to));
+            }
+            _ => {}
+        }
+        Ok(())
     }
 
     #[inline(never)]
@@ -616,19 +645,16 @@ impl<'solve, 'b, 'i, 't, 'se, 'pe, 'ue> Solve<'solve, '_, 'b, 'i, 't, 'se, 'pe, 
         Ok(())
     }
     fn visit_block(&mut self, block: ValidIdx<'b>) -> Result<(), BadAlloc> {
+        self.executable[block] = VISITED;
         let mut i = self.blocks[block].first;
         while let Some(id) = self.insts.next_link(i) {
             let inst = self.instructions.get_ref(id);
-            let hoisted = self.evaluate(id, inst);
+            let hoisted = self.evaluate(block, inst);
             crate::compat::cpp_try!(hoisted);
             if matches!(inst.op, Opcode::EhTry | Opcode::EhCleanup)
                 && inst.ops[0].is(ValueKind::Block)
             {
-                let target = self.blks.expect(inst.ops[0].index);
-                if self.executable[target] == 0 {
-                    self.executable[target] = 1;
-                    crate::compat::cpp_try!(self.block_work.push(target));
-                }
+                self.reach(self.blks.expect(inst.ops[0].index))?;
             }
             if inst.op == Opcode::Call && self.c.program().may_end_block(inst) {
                 return Ok(());
@@ -637,51 +663,116 @@ impl<'solve, 'b, 'i, 't, 'se, 'pe, 'ue> Solve<'solve, '_, 'b, 'i, 't, 'se, 'pe, 
         }
         Ok(())
     }
-    fn drain_worklists(&mut self) -> Result<(), BadAlloc> {
-        while !self.block_work.is_empty() || !self.temp_work.is_empty() {
-            while let Some(b) = self.block_work.pop() {
-                let hoisted = self.visit_block(b);
-                crate::compat::cpp_try!(hoisted);
+    // Visit the blocks that can run, each after all ways into it that do not
+    // close a loop.
+    fn sweep(&mut self, order: &[ValidIdx<'b>]) -> Result<(), BadAlloc> {
+        self.reach(order[0])?;
+        for &b in order {
+            if self.executable[b] == REACHED {
+                self.visit_block(b)?;
+            } else if self.executable[b] == AHEAD {
+                self.executable[b] = PASSED;
             }
-            while let Some(t) = self.temp_work.pop() {
-                for k in self.user_csr.row_edges(t) {
-                    let user = self.user_csr.target(k);
-                    let Some(block) = self.blks.next_link(self.block_of[user]) else {
-                        continue;
-                    };
-                    if self.executable[block] == 0 {
-                        continue;
-                    }
-                    let operand = if let Some(uo) = self.user_operand {
-                        uo[k]
-                    } else {
-                        kNoId
-                    };
-                    if operand == kNoId {
-                        let inst = self.instructions.get_ref(user);
-                        let evaluate = if let Some(res) = self.tmps.next_link(inst.result) {
-                            self.lattice[res] != L_BOTTOM
-                        } else {
-                            is_terminator(inst.op)
-                        };
-                        if evaluate {
-                            let hoisted = self.evaluate(user, inst);
-                            crate::compat::cpp_try!(hoisted);
-                        }
-                    } else {
-                        let edge = self.label_slot[operand.wrapping_sub(1) as usize];
-                        if let Some(edge) = self.pred_edges.next_link(edge)
-                            && self.edge[edge] != 0
-                        {
-                            let result = self.tmps.expect(self.instructions[user].result);
-                            crate::compat::cpp_try!(self.meet_input(result, Value::temp(t.raw())));
-                        }
-                    }
-                }
-            }
+            self.visit_late_blocks()?;
         }
         Ok(())
     }
+    fn visit_late_blocks(&mut self) -> Result<(), BadAlloc> {
+        while let Some(b) = self.block_work.pop() {
+            self.visit_block(b)?;
+        }
+        Ok(())
+    }
+    // Evaluate the readers of the values that have fallen since.
+    fn tell_users<'ue>(
+        &mut self,
+        block_of: DenseSlice<'i, '_, BlockId>,
+        users: VerifiedCsr<'t, 'ue, 'i, '_>,
+        user_operand: Option<DenseSlice<'ue, '_, u32>>,
+    ) -> Result<(), BadAlloc> {
+        while let Some(t) = self.temp_work.pop() {
+            for k in users.row_edges(t) {
+                let user = users.target(k);
+                let Some(block) = self.blks.next_link(block_of[user]) else {
+                    continue;
+                };
+                if self.executable[block] != VISITED {
+                    continue;
+                }
+                let operand = user_operand.map_or(kNoId, |uo| uo[k]);
+                if operand == kNoId {
+                    let inst = self.instructions.get_ref(user);
+                    let evaluate = if let Some(res) = self.tmps.next_link(inst.result) {
+                        self.lattice[res] != L_BOTTOM
+                    } else {
+                        is_terminator(inst.op)
+                    };
+                    if evaluate {
+                        self.evaluate(block, inst)?;
+                    }
+                } else {
+                    let edge = self.label_slot[operand.wrapping_sub(1) as usize];
+                    if let Some(edge) = self.pred_edges.next_link(edge)
+                        && self.edge[edge] != 0
+                    {
+                        let result = self.tmps.expect(self.instructions[user].result);
+                        self.meet_input(result, Value::temp(t.raw()))?;
+                    }
+                }
+            }
+            self.visit_late_blocks()?;
+        }
+        Ok(())
+    }
+}
+// Lend the solver over the tables that `run` has prepared.
+fn with_solver<'ctx, R>(
+    c: &FunctionContext<'ctx>,
+    work: &mut PropagatorWork,
+    f: impl for<'s, 'b, 'i, 't, 'se, 'pe> FnOnce(
+        &mut Solve<'s, 'ctx, 'b, 'i, 't, 'se, 'pe>,
+    ) -> Result<R, BadAlloc>,
+) -> Result<R, BadAlloc> {
+    IndexSpace::with4(
+        c.cfg.block_count as usize,
+        c.body.instructions.len(),
+        c.body.temps.len(),
+        c.cfg.pred.targets().len(),
+        |blks, insts, tmps, pred_edges| {
+            c.cfg.succ.bind_edges(blks, blks, |succ_edges, succ_csr| {
+                let mut solve = Solve {
+                    c,
+                    blks,
+                    insts,
+                    tmps,
+                    pred_edges,
+                    blocks: blks.slice(&c.body.blocks),
+                    instructions: insts.slice(&c.body.instructions),
+                    temps: tmps.slice(&c.body.temps),
+                    succ_csr,
+                    pred_csr: c.cfg.pred.bind(blks, blks),
+                    succ_slot: succ_edges.slice(&work.succ_slot),
+                    phis_present: work.phis_present,
+                    phi_first: &work.phi_first,
+                    phis: &work.phis,
+                    slot_input_first: &work.slot_input_first,
+                    slot_inputs: &work.slot_inputs,
+                    label_slot: &work.label_slot,
+                    lattice: tmps.slice_mut(&mut work.lattice),
+                    value: tmps.slice_mut(&mut work.value),
+                    executable: blks.slice_mut(&mut work.executable),
+                    edge: pred_edges.slice_mut(&mut work.edge),
+                    block_work: blks.bounded_vec(&mut work.block_work),
+                    temp_work: tmps.bounded_vec(&mut work.temp_work),
+                    waiting: work.waiting,
+                };
+                let result = f(&mut solve);
+                let waiting = solve.waiting;
+                work.waiting = waiting;
+                result
+            })
+        },
+    )
 }
 impl<'a, 'ctx> Propagator<'a, 'ctx> {
     fn index_phis(&mut self) -> Result<(), BadAlloc> {
@@ -904,98 +995,61 @@ impl<'a, 'ctx> Propagator<'a, 'ctx> {
         crate::compat::cpp_try!(vector::assign(
             &mut self.work.executable,
             self.c.cfg.block_count as usize,
-            0,
+            PASSED,
         ));
+        for &b in self.c.cfg.rpo.iter() {
+            self.work.executable[b as usize] = AHEAD;
+        }
         crate::compat::cpp_try!(vector::assign(
             &mut self.work.edge,
             self.c.cfg.pred.targets().len(),
             0,
         ));
-        crate::compat::cpp_try!(self.c.entry_block_of(Some(&PROPAGATE_CONSTANTS), true));
         crate::compat::cpp_try!(self.index_phis());
-        crate::compat::cpp_try!(vector::assign(
-            &mut self.work.user_first,
-            temps.wrapping_add(1),
-            0,
-        ));
-        // Only solver-owned scratch changes while the graph is borrowed.
-        // End the loan before rewriting the body; keep fill live until after
-        // the rewrite, in the original allocation/destruction order.
-        let fill = crate::compat::cpp_try!(IndexSpace::with4(
-            self.c.cfg.block_count as usize,
-            self.c.body.instructions.len(),
-            temps,
-            self.c.cfg.pred.targets().len(),
-            |blks, insts, tmps, pred_edges| -> Result<Vec<u32>, BadAlloc> {
-                let c = &*self.c;
-                let work = &mut self.work;
-                let phis_present = work.phis_present;
-                super::function_ir_cpp::with_propagation_users(
-                    blks,
-                    insts,
-                    tmps,
-                    &c.body,
-                    &mut work.user_first,
-                    &mut work.users,
-                    &mut work.user_operand,
-                    phis_present,
-                    |user_edges, user_csr, user_operands_s, fill| {
-                        c.cfg.succ.bind_edges(blks, blks, |succ_edges, succ_csr| {
-                            let blocks = blks.slice(&c.body.blocks);
-                            let instructions = insts.slice(&c.body.instructions);
-                            let temps_s = tmps.slice(&c.body.temps);
-                            let block_of = insts.slice(&c.block_of);
-                            let pred_csr = c.cfg.pred.bind(blks, blks);
-                            let user_operand =
-                                phis_present.then(|| user_edges.slice(user_operands_s));
-                            let succ_slot = succ_edges.slice(&work.succ_slot);
-                            let lattice = tmps.slice_mut(&mut work.lattice);
-                            let value = tmps.slice_mut(&mut work.value);
-                            let mut executable = blks.slice_mut(&mut work.executable);
-                            let edge = pred_edges.slice_mut(&mut work.edge);
-                            let mut block_work = blks.bounded_vec(&mut work.block_work);
-                            let temp_work = tmps.bounded_vec(&mut work.temp_work);
-                            let entry_b = c.cfg.rpo.bind(blks)[0];
-                            executable[entry_b] = 1;
-                            crate::compat::cpp_try!(block_work.push(entry_b));
-                            let mut solve = Solve {
-                                c,
-                                blks,
-                                insts,
-                                tmps,
-                                pred_edges,
-                                blocks,
-                                instructions,
-                                temps: temps_s,
-                                block_of,
-                                succ_csr,
-                                pred_csr,
-                                user_csr,
-                                user_operand,
-                                succ_slot,
-                                phis_present,
-                                phi_first: &work.phi_first,
-                                phis: &work.phis,
-                                slot_input_first: &work.slot_input_first,
-                                slot_inputs: &work.slot_inputs,
-                                label_slot: &work.label_slot,
-                                lattice,
-                                value,
-                                executable,
-                                edge,
-                                block_work,
-                                temp_work,
-                            };
-                            crate::compat::cpp_try!(solve.drain_worklists());
-                            Ok(fill)
-                        })
-                    },
-                )
-            },
-        ));
-        let result = self.rewrite();
-        drop(fill);
-        result
+        self.work.waiting = false;
+        let c = &*self.c;
+        with_solver(c, &mut self.work, |solve| {
+            solve.sweep(c.cfg.rpo.bind(solve.blks))
+        })?;
+        if !self.work.temp_work.is_empty() {
+            self.run_users()?;
+        }
+        self.rewrite()
+    }
+    // Few bodies have a constant that falls again, so list who reads each
+    // value only for these.
+    fn run_users(&mut self) -> Result<(), BadAlloc> {
+        crate::compat::cpp_try!(self.c.entry_block_of(Some(&PROPAGATE_CONSTANTS), true));
+        let c = &*self.c;
+        let fallen = std::mem::take(&mut self.work.temp_work);
+        let mut user_first = std::mem::take(&mut self.work.user_first);
+        let mut users = std::mem::take(&mut self.work.users);
+        let mut user_operand = std::mem::take(&mut self.work.user_operand);
+        vector::assign(&mut user_first, c.body.temps.len() + 1, 0)?;
+        with_solver(c, &mut self.work, |solve| {
+            for &t in &fallen {
+                solve.temp_work.push(solve.tmps.expect(t))?;
+            }
+            let (insts, phis) = (solve.insts, solve.phis_present);
+            super::function_ir_cpp::with_propagation_users(
+                solve.blks,
+                insts,
+                solve.tmps,
+                &c.body,
+                &mut user_first,
+                &mut users,
+                &mut user_operand,
+                phis,
+                |edges, csr, operands, _| {
+                    let operands = phis.then(|| edges.slice(operands));
+                    solve.tell_users(insts.slice(&c.block_of), csr, operands)
+                },
+            )
+        })?;
+        self.work.user_first = user_first;
+        self.work.users = users;
+        self.work.user_operand = user_operand;
+        Ok(())
     }
 }
 thread_local! {
