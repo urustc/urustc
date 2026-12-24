@@ -1,0 +1,9 @@
+# explicit-outcomes
+
+# Each call becomes the one case it needs, with the two words as they are.
+none(call) in @mix
+none(switch) in @mix
+count(binary shl) == 1 in @mix
+none(binary ushr) in @mix
+# The kind is not known here.
+count(call) == 3 in @any

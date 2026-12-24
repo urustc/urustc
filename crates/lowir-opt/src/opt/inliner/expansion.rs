@@ -69,6 +69,9 @@ const kAbsorbedCaller: u32 = 20000;
 // caller has gone inline somewhere (an allocation helper that a wrapper
 // hands its element layout), and the ordinary wave never sees that call.
 const kFoldedCalleeCap: u32 = 256;
+// A larger callee gets one when its constants leave little to run, as those
+// that pick one of its cases do.
+const kFoldedReachedCap: u32 = 1024;
 const kFoldedCap: u32 = 40;
 const kFoldedHintCap: u32 = 80;
 const kFoldedCallerBudget: u32 = 2048;
@@ -995,6 +998,7 @@ struct FoldedEntry {
     count: u32,
     copy: SymbolId,
     size: u32,
+    cost: u32,
     unwinds: bool,
 }
 impl Drop for InlineWaveRunner<'_> {
@@ -1565,13 +1569,14 @@ impl<'a> InlineWaveRunner<'a> {
                         && self.wave_ == InlineWave::Late
                         && self.options_.limits.hint_late_cap != 0)
                     && judged - limit <= slot_cost::MAX_CREDIT
-                    && !caller_body.slots.is_empty()
                     && call.extra_count != 0
                     && call.extra_count as usize <= slot_cost::MAX_ARGUMENTS
                     && shape.size <= kSettledSize
                     && !is_wasm(self.program_.target)
                     && let Some(body) = self.program_.body_of(callee)
-                    && slot_cost::covers(caller_body, call, &body, judged - limit)
+                    && ((!caller_body.slots.is_empty()
+                        && slot_cost::covers(caller_body, call, &body, judged - limit))
+                        || slot_cost::covers_unpacking(caller_body, call, &body, judged - limit))
                 {
                     return Ok(true);
                 }

@@ -155,3 +155,85 @@ pub(super) fn covers(
     }
     credit >= needed
 }
+
+// The definition of a value that an instruction computes.
+fn definition(body: &FunctionBody, v: Value) -> Option<&Instruction> {
+    if !v.is(ValueKind::Temp) || v.index < body.parameter_count {
+        return None;
+    }
+    linked(&body.instructions, body.temps[v.index as usize].def)
+}
+
+// Whether the caller puts this argument together from parts, as it does for
+// a small aggregate that travels in registers.
+fn packed(caller: &FunctionBody, arg: Value) -> bool {
+    definition(caller, arg).is_some_and(|or| {
+        or.op == Opcode::Binary
+            && or.sub == BinaryOp::Or.0
+            && or.ops[..2].iter().any(|&part| {
+                definition(caller, part).is_some_and(|shift| {
+                    shift.op == Opcode::Binary
+                        && shift.sub == BinaryOp::Shl.0
+                        && shift.ops[1].is(ValueKind::Integer)
+                })
+            })
+    })
+}
+
+// Whether an instruction does nothing but take a part out of an integer.
+fn takes_part(inst: &Instruction) -> bool {
+    match inst.op {
+        Opcode::Convert => inst.sub == ConvertOp::Trunc.0 && convert_source_type(inst).is_integer(),
+        Opcode::Binary => inst.sub == BinaryOp::UShr.0 && inst.ops[1].is(ValueKind::Integer),
+        _ => false,
+    }
+}
+
+// The parameter that `v` is a part of, taken out in at most four steps.
+fn part_of(body: &FunctionBody, mut v: Value) -> Option<usize> {
+    for _ in 0..4 {
+        if v.is(ValueKind::Temp) && v.index < body.parameter_count {
+            return Some(v.index as usize);
+        }
+        v = definition(body, v).filter(|def| takes_part(def))?.ops[0];
+    }
+    None
+}
+
+// Whether the instructions that take packed arguments apart, which go once
+// both sides are in one body, make up for what the callee is over the limit.
+#[inline(never)]
+pub(super) fn covers_unpacking(
+    caller: &FunctionBody,
+    call: &Instruction,
+    body: &FunctionBody,
+    needed: u32,
+) -> bool {
+    let args = &caller.operands[call.extra_first as usize..][..call.extra_count as usize];
+    let count = args.len().min(body.parameter_count as usize);
+    let mut taken_apart = [false; MAX_ARGUMENTS];
+    for (taken_apart, &arg) in taken_apart.iter_mut().zip(&args[..count]) {
+        *taken_apart = packed(caller, arg);
+    }
+    if !taken_apart.contains(&true) {
+        return false;
+    }
+    let instructions = walk_extent(body);
+    let mut parts = 0;
+    for &block in &body.layout {
+        let mut i = body.blocks[block as usize].first;
+        while let Some(inst) = linked(instructions, i) {
+            let part = takes_part(inst)
+                .then(|| part_of(body, inst.ops[0]))
+                .flatten();
+            if part.and_then(|p| taken_apart.get(p)) == Some(&true) {
+                parts += 1;
+                if parts >= needed {
+                    return true;
+                }
+            }
+            i = inst.next;
+        }
+    }
+    false
+}

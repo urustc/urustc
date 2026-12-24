@@ -987,6 +987,12 @@ of the word when no higher bit can reach it, so `turn` needs no conversion.
 In `weight` the only use of a loaded integer needs its bits as a float: load
 a float. In `both` the integer is needed as well, so the load stays as it is.
 
+In `734-steps-on-a-packed-state`, `step` does one of eight kinds of steps on
+two words that it takes and returns packed in one integer. As a whole it is
+too large to go inline. Where a call names the kind, count only the case that
+is left, and count the packing around the call as gone when both sides are in
+one body (`mix`). In `any` the kind is not known and the calls stay.
+
 In `740-address-in-each-thread` (`tests/host/o2`), a switch chooses one of
 several thread-local variables, and a global is set to the address of another.
 Each thread has its own copy of the variables, so none of these addresses is
