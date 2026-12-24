@@ -102,6 +102,10 @@ rather than choosing by declaration order. This is the current single-crate
 profile; associated projections, general normalization, extended coherence and
 recursive solver caching belong to rust-trait-solving.
 
+A header's bounds can leave a type to another impl. If an array is `Plain`
+only when its elements are, `impl<T: Plain> Sample for T` does not cover
+[`[bool; 2]`](../../validation/suite/rust-traits/tests/spec/hosted-overlap-of-arrays/main.rs): `bool` is not `Plain`.
+
 A checked `min_specialization` request permits nonoverlapping `default fn`
 methods on trait and inherent impls. Retain the keyword and the method body,
 including unused bodies. Apply ordinary conformance and method selection.

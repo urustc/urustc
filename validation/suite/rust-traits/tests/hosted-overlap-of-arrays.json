@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-overlap-of-arrays/main.rs",
+  "source_sha256": "510193c9361c19f32acac789a90a86f9a4d4432d60e4c21f699a111b76baeb3c",
+  "opponents": [
+    {
+      "cfg": "plain_elements",
+      "oracle": "overlapping trait implementation headers require coherence proof"
+    },
+    {
+      "cfg": "open_elements",
+      "oracle": "overlapping trait implementation headers require coherence proof"
+    }
+  ],
+  "stdout": "any bits any bits\ntwo flags three pairs\ncounted flags\n"
+}

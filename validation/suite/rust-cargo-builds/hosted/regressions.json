@@ -1074,6 +1074,7 @@
     "pa13/tests/hosted-byte-string-element.json",
     "pa19/tests/hosted-copy-without-clone-reject.json",
     "pa19/tests/hosted-lifetimes-given-to-methods.json",
+    "pa19/tests/hosted-overlap-of-arrays.json",
     "pa21/tests/hosted-family-reborrows.json",
     "pa21/tests/hosted-nested-opaque-capture-reject.json",
     "pa21/tests/hosted-nested-opaque-results.json",

@@ -680,7 +680,10 @@ pub(super) fn impl_binds(
         }
         match same_head(types, t, g) {
             Some(false) => return None,
-            None => continue,
+            None => {
+                pairs.extend(open_array_elements(types, t, g));
+                continue;
+            }
             Some(true) => {}
         }
         xs.clear();
@@ -714,7 +717,10 @@ fn may_unify(types: &Types, a: TyId, b: TyId, resolve: &dyn Fn(TyId) -> TyId) ->
         }
         match same_head(types, a, b) {
             Some(false) => return false,
-            None => continue,
+            None => {
+                pairs.extend(open_array_elements(types, a, b));
+                continue;
+            }
             Some(true) => {}
         }
         xs.clear();
@@ -769,8 +775,18 @@ fn ty_children(types: &Types, t: TyId, out: &mut Vec<TyId>) {
     }
 }
 
-/// Whether two types share their outermost constructor (`None`: maybe,
-/// their children not comparable).
+/// The element types of two arrays that may be one type if these are:
+/// the length of at least one is open.
+fn open_array_elements(types: &Types, a: TyId, b: TyId) -> Option<(TyId, TyId)> {
+    let element = |t| match types.kind(t) {
+        TyKind::ArrayN { elem, .. } | TyKind::Array { elem, .. } => Some(elem),
+        _ => None,
+    };
+    Some((element(a)?, element(b)?))
+}
+
+/// Whether two types share their outermost constructor (`None`: two arrays
+/// that may, [`open_array_elements`]).
 fn same_head(types: &Types, a: TyId, b: TyId) -> Option<bool> {
     Some(match (types.kind(a), types.kind(b)) {
         (TyKind::Adt { def: d, .. }, TyKind::Adt { def: e, .. })
