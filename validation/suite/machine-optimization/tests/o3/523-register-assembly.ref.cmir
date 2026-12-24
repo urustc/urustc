@@ -1,0 +1,84 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @product
+  abi
+    param %left -> rdi : i64
+    param %right -> rsi : i64
+    param %first -> rdx : ptr
+    param %second -> rcx : ptr
+    return void -> void
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov rax, rdi
+    mov r8, rsi
+    asm 0
+    store.i64 [rdx], rax
+    store.i64 [rcx], r8
+    ret
+
+function @crossed
+  abi
+    param %left -> rdi : i64
+    param %right -> rsi : i64
+    param %first -> rdx : ptr
+    param %second -> rcx : ptr
+    return void -> void
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov <gpr0>, rsi
+    mov rsi, rdi
+    mov rdi, <gpr0>
+    asm 0
+    store.i64 [rdx], rsi
+    store.i64 [rcx], rdi
+    ret
+
+function @main
+  abi
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr1> <gpr2>
+    slot $pair -> [rbp-<off0>] : obj<16x8>
+
+  block ^entry
+    mov rdi, 6
+    mov rsi, 7
+    lea rdx, [rbp-<off0>]
+    lea rcx, [rbp-<off1>]
+    call @product [args=(rcx,rdx,rsi,rdi)]
+    load.i64 rax, [rbp-<off0>]
+    load.i64 rcx, [rbp-<off1>]
+    lea <gpr1>, [rax-<off0>]
+    lea <gpr2>, [rcx-<off0>]
+    mov rdi, 100
+    mov rsi, 200
+    lea rdx, [rbp-<off0>]
+    lea rcx, [rbp-<off1>]
+    call @crossed [args=(rcx,rdx,rsi,rdi)]
+    load.i64 rax, [rbp-<off0>]
+    add rax, 101
+    load.i64 rcx, [rbp-<off1>]
+    add rcx, 200
+    or <gpr1>, <gpr2>
+    or rax, rcx
+    or rax, <gpr1>
+    ret rax

@@ -1,0 +1,5 @@
+# explicit-outcomes
+count(/^\s*load/) == 0 in @product
+count(/^\s*store/) == 2 in @product
+count(/^\s*load/) == 0 in @crossed
+count(/^\s*store/) == 2 in @crossed

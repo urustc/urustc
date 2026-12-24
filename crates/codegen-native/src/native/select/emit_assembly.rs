@@ -4,6 +4,7 @@ use super::{
         AL_IMMEDIATE, AL_LABEL, AL_MEMORY, AL_SYMBOL, AO_EXIT_TAG, AO_FLAG, AO_VOLATILE,
         AP_RED_ZONE, AP_STACK, AS_CONDITION_FLAGS,
     },
+    assembly_transfers_cpp::wide_assembly,
     backend_error_h::BackendError,
     function_selector_h::{FunctionSelector, Selecting},
     lowir_assembly_h::AssemblyOperand,
@@ -41,11 +42,11 @@ struct WideInput {
     bytes: u32,
 }
 
-fn floating(r#type: Type) -> bool {
+pub(super) fn floating(r#type: Type) -> bool {
     r#type.is_float() || r#type.is_vector()
 }
 
-fn transfer_type(r#type: Type, reg: Reg) -> TypeKind {
+pub(super) fn transfer_type(r#type: Type, reg: Reg) -> TypeKind {
     let object = integer_assembly_object(r#type);
     if object != TypeKind::Void {
         return object;
@@ -63,7 +64,7 @@ fn transfer_type(r#type: Type, reg: Reg) -> TypeKind {
     r#type.kind()
 }
 
-fn capture_bytes(r#type: Type, reg: Reg) -> u32 {
+pub(super) fn capture_bytes(r#type: Type, reg: Reg) -> u32 {
     let bytes = if wide_assembly_operand(r#type) {
         r#type.bytes() as u32
     } else if r#type.is_vector() {
@@ -190,9 +191,20 @@ impl<'q> Selecting<'q> {
             } else {
                 operand.r#type
             };
-            let mut source = cpp_try!(self.memory_value_operand(value, input_type));
+            let address = self.unmade_address(value);
+            let mut source = cpp_try!(match address {
+                true => self.address_operand(value, self.state_.select_scratch_),
+                false => self.memory_value_operand(value, input_type),
+            });
             if operand.base_.input_storage && !memory {
-                cpp_try!(self.load_into(self.state_.select_scratch_, source, TypeKind::Ptr));
+                let place = match address {
+                    true => source,
+                    false => {
+                        let scratch = self.state_.select_scratch_;
+                        cpp_try!(self.load_into(scratch, source, TypeKind::Ptr));
+                        Operand::make_mem(scratch, 0, kNoReg, 1)
+                    }
+                };
                 let scratch = if floating(operand.r#type) {
                     XMM15
                 } else {
@@ -211,7 +223,7 @@ impl<'q> Selecting<'q> {
                     },
                     stored,
                     Operand::make_reg(scratch),
-                    Operand::make_mem(self.state_.select_scratch_, 0, kNoReg, 1),
+                    place,
                 ));
                 if operand.base_.flags & AO_VOLATILE != 0 {
                     load.flags |= MF_VOLATILE.0;
@@ -236,9 +248,11 @@ impl<'q> Selecting<'q> {
                 } else {
                     operand.r#type.kind()
                 },
+                address: address && (memory || !operand.base_.input_storage),
                 ..Move::default()
             };
             if source.kind == OperandKind::Mem
+                && !capture.address
                 && (memory || !operand.base_.input_storage)
                 && value.kind == ValueKind::Temp
             {
@@ -254,7 +268,7 @@ impl<'q> Selecting<'q> {
         }
     }
 
-    fn emit_assembly_effect(
+    pub(super) fn emit_assembly_effect(
         &mut self,
         inst: &Instruction,
         owner: &Shared<AssemblyPlan>,
@@ -309,6 +323,15 @@ impl<'q> Selecting<'q> {
             self.state_.written_ |= plan.writes;
             self.state_.used_callee_saved_ |= plan.writes & self.state_.callee_saved_gprs_;
             Ok(())
+        }
+    }
+
+    /// Whether `value` is an address that no instruction has computed: its
+    /// uses name the place themselves.
+    pub(super) fn unmade_address(&self, value: Value) -> bool {
+        value.kind == ValueKind::Temp && {
+            let temp = self.state_.temps_[value.index as usize];
+            temp.flags & TF_LAZY != 0 && temp.addr != kNoId
         }
     }
 
@@ -489,9 +512,11 @@ impl<'q> Selecting<'q> {
         inst: &Instruction,
         cached: &Shared<AssemblyPlan>,
     ) -> Result<(), Error> {
-        if self.state_.i386_
-            && self.state_.level_ >= 1
-            && cpp_try!(self.direct_assembly(inst, cached))
+        if self.state_.level_ >= 1
+            && match self.state_.i386_ {
+                true => cpp_try!(self.direct_assembly(inst, cached)),
+                false => cpp_try!(self.direct_assembly_64(inst, cached)),
+            }
         {
             return Ok(());
         }
@@ -568,7 +593,10 @@ impl<'q> Selecting<'q> {
                 } else {
                     operand.r#type
                 };
-                let original = cpp_try!(self.memory_value_operand(value, source_type));
+                let original = match self.unmade_address(value) {
+                    true => Operand::make_imm(value.index.into(), -1),
+                    false => cpp_try!(self.memory_value_operand(value, source_type)),
+                };
                 let bytes = if memory {
                     self.stack_word()
                 } else {
@@ -647,13 +675,18 @@ impl<'q> Selecting<'q> {
                     },
                 ));
                 let dst = Operand::make_frame(capture.address);
-                let address =
+                let place =
                     self.resolve(body.operands[(inst.extra_first + operand.base_.output) as usize]);
-                let src = cpp_try!(self.memory_value_operand(address, Type::scalar(TypeKind::Ptr)));
+                let address = self.unmade_address(place);
+                let src = cpp_try!(match address {
+                    true => self.address_operand(place, self.state_.select_scratch_),
+                    false => self.memory_value_operand(place, Type::scalar(TypeKind::Ptr)),
+                });
                 let movement = Move {
                     dst,
                     src,
                     r#type: TypeKind::Ptr,
+                    address,
                     ..Move::default()
                 };
                 cpp_try!(self.emit_move(movement));
@@ -694,6 +727,7 @@ impl<'q> Selecting<'q> {
         reserved: &[(Reg, i32)],
         fixed_outputs: bool,
     ) -> Result<(), Error> {
+        let wide = wide_assembly(module, definition);
         // Save all register results before flag capture or address reloads.
         for (i, capture_entry) in captures[..definition.operand_count as usize]
             .iter()
@@ -715,7 +749,7 @@ impl<'q> Selecting<'q> {
                         saved.displaced(4),
                         Operand::make_reg(second),
                     ));
-                } else if assembly_transfer_required(operand.r#type, reg) {
+                } else if assembly_transfer_required(operand.r#type, reg) || wide && is_xmm(reg) {
                     cpp_try!(self.assembly_transfer(
                         reg,
                         saved,
@@ -787,19 +821,11 @@ impl<'q> Selecting<'q> {
                 cpp_try!(self.copy_i386_pair(destination, Operand::make_frame(capture.value)));
                 continue;
             }
-            if wide_assembly_operand(operand.r#type) {
-                cpp_try!(self.assembly_transfer(
-                    XMM15,
-                    Operand::make_frame(capture.value),
-                    false,
-                    operand.r#type.bytes() as u32
-                ));
-                cpp_try!(self.assembly_transfer(
-                    XMM15,
-                    destination,
-                    true,
-                    operand.r#type.bytes() as u32
-                ));
+            if wide_assembly_operand(operand.r#type) || wide && floating(operand.r#type) {
+                let saved = Operand::make_frame(capture.value);
+                let bytes = capture_bytes(operand.r#type, XMM15);
+                cpp_try!(self.assembly_transfer(XMM15, saved, false, bytes));
+                cpp_try!(self.assembly_transfer(XMM15, destination, true, bytes));
                 continue;
             }
             let value = if floating(operand.r#type) {

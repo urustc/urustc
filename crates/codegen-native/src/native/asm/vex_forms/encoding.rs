@@ -287,6 +287,9 @@ pub fn encode_assembly_vector_transfer(
     {
         return Err(BackendError::from_cstr(c"invalid assembly vector transfer")?.into());
     }
+    if !store && bytes == 32 {
+        return load_halves(out, reg, memory);
+    }
     let scalar = bytes < 16;
     let form = VexForm {
         mnemonic: b"transfer",
@@ -315,6 +318,38 @@ pub fn encode_assembly_vector_transfer(
         memory,
         opcode,
         (false, 0),
+    )
+}
+
+/// Loads 32 bytes as two halves, `vmovdqu` and `vinsertf128`. They were
+/// written as halves in most cases, which one load would have to wait for
+/// until both have left the store buffer.
+fn load_halves(out: &mut Assembler, reg: &Register, memory: &RM) -> Result<(), Error> {
+    let number = u32::from(reg.number);
+    let form = |opcode, map, pp| VexForm {
+        mnemonic: b"transfer",
+        layout: L::Move,
+        opcode,
+        map,
+        pp,
+        w: 0,
+        lengths: 3,
+        memory_bits: 0,
+        immediate_opcode: 0,
+        group: 0,
+    };
+    let (low, high) = (form(0x6f, 1, 2), form(0x18, 3, 1));
+    emit(out, (&low, 128), number, 0, memory, low.opcode, (false, 0))?;
+    let mut upper = *memory;
+    upper.disp += 16;
+    emit(
+        out,
+        (&high, 256),
+        number,
+        number,
+        &upper,
+        high.opcode,
+        (true, 1),
     )
 }
 

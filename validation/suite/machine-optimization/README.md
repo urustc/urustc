@@ -189,6 +189,13 @@ jump table or a bit test then works as it does for values near zero, with one
 range test. In `ends` the two values are the least and the greatest one and
 have no small distance.
 
+In `523-register-assembly` at O3, all operands of the assembly blocks are in
+registers. Put each input into the register that its constraint names, as one
+parallel move, and store each result from its register straight to its place.
+Neither function then uses its frame. A block with a memory operand, or with
+a result whose address lies in a register that the block writes, may still
+copy its operands to the frame.
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;
