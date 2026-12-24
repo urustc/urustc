@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-object-of-subtrait/main.rs": "c792cf1e8537fce3e4fca3a9e7fc125980cff7c1aa75bbcefd576aa3b6a5b710",
+    "spec/hosted-object-of-subtrait/shapes.rs": "3c953aa47e9f6c7c61fcd03caf3d7236dea7259f8c245145a31b4dcb96dbd6b8"
+  },
+  "guests": [
+    {
+      "name": "shapes",
+      "edition": "2024",
+      "source": "spec/hosted-object-of-subtrait/shapes.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-object-of-subtrait/main.rs"
+    }
+  ],
+  "stdout": "Parcel { content: Cube(3) } Some(Cube(3))\n27\n"
+}

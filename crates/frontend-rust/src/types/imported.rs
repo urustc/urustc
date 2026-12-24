@@ -90,6 +90,11 @@ pub(crate) struct Decoding {
     pub(super) members: Vec<(u32, u32, crate::metadata::MemberRecord)>,
     /// The declared constructors, typed once their structs' fields are.
     ctors: Vec<u32>,
+    /// The imported object types' principals whose closures wait: a
+    /// trait's own signatures can name an object of it or of a subtrait
+    /// (`trait Op { fn typed(&self) -> &dyn Typed; }` with `trait Typed:
+    /// Op`), before its supertraits are recorded.
+    objects: Vec<u32>,
     /// The traits declared and the heads stated (a reserved nominal type,
     /// a declared trait as its objects' principal) whose impls wait
     /// ([`Cx::state_impls`]).
@@ -504,6 +509,9 @@ impl Cx<'_> {
                 if self.out.decoding.pending.is_empty() {
                     break;
                 }
+            }
+            while let Some(principal) = self.out.decoding.objects.pop() {
+                self.object_closure(principal);
             }
             // Each constructor once, in first-demand order.
             let mut typed: FxMap<u32, ()> = FxMap::default();
@@ -962,10 +970,12 @@ impl Cx<'_> {
             self.declare_import(a)?;
         }
         // Its principal's object closure, which its method calls and
-        // goals read (a written object type's is computed where it is
-        // lowered).
-        if let Some(p) = principal {
-            self.object_closure(p);
+        // goals read, once every trait being declared is (a written
+        // object type's is computed where it is lowered).
+        if let Some(p) = principal
+            && !self.out.object_closures.contains_key(&p)
+        {
+            self.out.decoding.objects.push(p);
         }
         let mut targs = targs
             .into_iter()
@@ -2207,6 +2217,7 @@ impl Decoding {
             && self.bounds.is_empty()
             && self.defaults.is_empty()
             && self.ctors.is_empty()
+            && self.objects.is_empty()
             && self.stated_traits.is_empty()
             && self.stated_heads.is_empty()
     }

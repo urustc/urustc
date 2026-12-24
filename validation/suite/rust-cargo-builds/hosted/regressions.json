@@ -902,6 +902,7 @@
     "pa29/tests/hosted-constant-storage.json",
     "pa29/tests/hosted-imported-object-outputs.json",
     "pa29/tests/hosted-library-self-clauses.json",
+    "pa29/tests/hosted-object-of-subtrait.json",
     "pa29/tests/hosted-returned-closures.json",
     "pa30/tests/hosted-aggregate-slots.json",
     "pa30/tests/hosted-compact-aggregates.json",
