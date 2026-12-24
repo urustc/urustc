@@ -9,6 +9,9 @@ import public_benchmarks
 from publish_benchmark_badges import badge_svg
 
 HOSTS = {'epyc': 'EPYC', 'intel': 'Intel', 'github-intel': 'CI Intel'}
+# The suites that compare urustc with rustc, their index titles and their speeds.
+RUST = {'rust-self-build': 'Building urustc with rustc and with urustc', 'rust-codegen': 'Rust code generation'}
+RUST_SPEEDS = ('compile-O0', 'compile-O3', 'runtime')
 MOVED_MARK = '†'
 NEUTRAL = '475569'
 
@@ -22,6 +25,8 @@ def geometric(values):
 
 def metrics(workload, document):
     """Use the same paired estimates and equal-workload weighting as each report."""
+    if workload in RUST:
+        return {name + '-rustc': document['speeds'][name] for name in RUST_SPEEDS}
     values = {}
     for reference in ('gcc', 'clang'):
         if workload == 'godot':
@@ -84,6 +89,8 @@ def library_badges(directory, workload):
     compile_phase = 'build' if workload == 'godot' else 'compile'
     names = [mode + phase + '-' + ref for mode in modes
              for phase in (compile_phase, 'runtime') for ref in ('gcc', 'clang')]
+    if workload in RUST:
+        names = [name + '-rustc' for name in RUST_SPEEDS]
     for host, caption in HOSTS.items():
         path = directory / host / 'results.json'
         values, provenance, moved = {}, '', {}
@@ -100,6 +107,14 @@ def library_badges(directory, workload):
         for name in names:
             (directory / (host + '-' + name + '.svg')).write_text(
                 svg(workload + ' ' + name + provenance, caption, values.get(name), moved.get(name, '')))
+
+
+def rust_badges(target):
+    """Render every badge and the host index of the Rust suites, also where nothing is measured yet."""
+    for workload, title in RUST.items():
+        (target / workload).mkdir(parents=True, exist_ok=True)
+        library_badges(target / workload, workload)
+        benchmark_hosts.library_index(target / workload, title + ': hosts')
 
 
 def public_badges(target, refresh_host=None):

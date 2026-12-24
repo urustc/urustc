@@ -3,8 +3,9 @@
 [run.py](run.py) builds one small Rust library and six clients with two or more
 compilers, runs the 21 cases below and compares instructions, cycles and the size of
 the machine code. The programs come from RustGM. It needs Linux x86-64, GNU `size`,
-compilers with their libraries, and hardware counters (`perf`) or Valgrind.
-This is a maintainer tool.
+compilers with their libraries, and hardware counters (`perf`) or Valgrind. The
+[benchmark queue](../../../../.github/workflows/benchmark-queue.yml) runs it as the
+suite `rust-codegen`.
 
 ```sh
 python3 run.py bin/urustc rustc
@@ -91,7 +92,17 @@ and does not vary, except that it counts each iteration of a repeated string
 instruction. It does not count compilations, because it misses some of rustc's
 processes. Without Valgrind, only CPU time is shown. `--measure` chooses the method.
 
-Use the individual rows to identify regressions. There is no combined
-score. The mix of operations, procedural macros, project graph, and
+The hosted suite measures both `-O0` and `-O3` and compares the result with the last
+published one. Its speeds are geometric means of CPU time ratios, without `minimal`
+and `table`, which end within milliseconds. To run it, install Rust 1.98.0 with
+`rust-src` and build urustc:
+
+```sh
+python3 tools/rust_benchmarks.py codegen --compiler target/release/urustc --output target/rust-codegen
+python3 tools/rust_benchmarks.py report target/rust-codegen
+```
+
+Use the individual rows to identify regressions. The hosted means do
+not predict an application. The mix of operations, procedural macros, project graph, and
 contention between compilation jobs differ across applications. Check
 promising changes on the affected real workload at a milestone.

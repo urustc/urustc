@@ -305,6 +305,28 @@
       ]
     },
     {
+      "id": "rust-self-build",
+      "name": "Build urustc with rustc and with urustc",
+      "kind": "build",
+      "documentation": "benchmarks/rust-cargo/README.md",
+      "configurations": [
+        {
+          "id": "default",
+          "name": "Clean release builds, then paired rebuilds by the rustc-built and self-built compilers",
+          "optimizations": [
+            "O0",
+            "O3"
+          ],
+          "parameters": {
+            "target": "x86_64-unknown-linux-gnu",
+            "package": "urc-c-api",
+            "codegen_units": 1,
+            "panic": "abort"
+          }
+        }
+      ]
+    },
+    {
       "id": "rust-cargo",
       "name": "Cost of compiling a Cargo workspace",
       "kind": "build",

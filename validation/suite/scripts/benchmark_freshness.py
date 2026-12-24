@@ -9,7 +9,7 @@ import subprocess
 import xml.etree.ElementTree as ET
 
 from benchmark_hosts import BACKEND_CAPTIONS
-from library_benchmark_badges import HOSTS
+from library_benchmark_badges import HOSTS, RUST, rust_badges
 from publish_benchmark_badges import badge_svg
 
 CAPTIONS = {**HOSTS, **BACKEND_CAPTIONS}
@@ -37,7 +37,7 @@ def groups(target):
                   ('self-compile', 'self-built', 'self-compile-clang', 'self-built-clang')]
         yield 'Public programs', host, directory / 'provenance.json', (p for p in public if p.exists()), directory / 'report.md'
         yield 'cppgm', host, directory / 'self-build-provenance.json', (p for p in builds if p.exists()), directory / 'self-build.md'
-        for workload in ('index-cpp', 'simdjson', 'godot', 'boost/o3', 'internal', 'wasm', 'wasm-selfbuild'):
+        for workload in ('index-cpp', 'simdjson', 'godot', 'boost/o3', 'internal', 'wasm', 'wasm-selfbuild', *RUST):
             directory = target / workload
             yield workload, host, directory / host / 'metadata.json', directory.glob(host + '-*.svg'), directory / host / 'report.md'
 
@@ -192,6 +192,7 @@ def main():
               f"{row['measured']} is its ancestor")
     seed(args.target)
     seed_backends(args.target)
+    rust_badges(args.target)
     refresh(args.target, args.revision, args.repo)
 
 
