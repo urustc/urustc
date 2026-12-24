@@ -45,6 +45,7 @@
 
 use super::adt::Adts;
 use super::compactlayout::{self, Carrier, Order, Part, Tag};
+use super::maydrop::{MayDrop, Sources};
 use super::niche::{NicheKind, range_niche};
 use super::ty::{self, TyId, TyKind, Types};
 use super::{TResult, TypeError};
@@ -240,6 +241,9 @@ pub struct Layouts {
     /// type's layout, with the types laid out from it: they follow when
     /// the record changes it ([`relayout_recorded`]).
     holders: FxMap<TyId, Vec<TyId>>,
+    /// Whether instances of generic aggregates may need drop, while
+    /// [`extend`] runs.
+    may_drop: MayDrop,
 }
 
 impl Layouts {
@@ -255,6 +259,7 @@ impl Layouts {
             frame_offsets: FxMap::default(),
             recorded: 0,
             holders: FxMap::default(),
+            may_drop: MayDrop::default(),
         }
     }
 
@@ -435,7 +440,9 @@ pub fn extend(
             stack.pop();
         }
     }
-    relayout_recorded(types, adts, k, out, from)
+    relayout_recorded(types, adts, k, out, from)?;
+    out.may_drop = MayDrop::default();
+    Ok(())
 }
 
 /// Lays out again each earlier type whose instance record was created
@@ -779,131 +786,20 @@ fn transparent_definition(
 /// destructor only when an instance may (rustc's `needs_drop` of a
 /// generic type; `borrowed-generic-repeat`: `S<[u8; N]>` without a
 /// `Drop` impl holds only `u8`s, so its borrow is promoted).
-fn generic_adt(types: &Types, adts: &Adts, out: &Layouts, ty: TyId) -> Layout {
+fn generic_adt(types: &Types, adts: &Adts, out: &mut Layouts, ty: TyId) -> Layout {
     let base = generic(types, ty);
-    match generic_may_drop(types, adts, out, ty) {
+    let layouts = &out.layouts;
+    let sources = Sources {
+        types,
+        adts,
+        layouts,
+    };
+    match out.may_drop.instance(sources, ty) {
         true => base,
         false => Layout {
             flags: base.flags & !NEEDS_DROP,
             ..base
         },
-    }
-}
-
-/// Whether some instance of generic aggregate type `ty` needs drop: its
-/// definition has a destructor, or a field may, each parameter the field
-/// names standing for `ty`'s argument there (a union's fields never:
-/// rustc's `drop_tys_helper`). A nested generic aggregate is opened the
-/// same way, its parameters standing for its arguments (core's
-/// `Option<DynMetadata<U>>` in `any.rs`' `try_as_dyn` holds a pointer
-/// and a `PhantomData<U>`, so its `const fn` destroys nothing), to
-/// [`MAY_DROP_DEPTH`] aggregates deep; a projection or opaque field
-/// counts as needing drop.
-fn generic_may_drop(types: &Types, adts: &Adts, out: &Layouts, ty: TyId) -> bool {
-    let TyKind::Adt { def, targs, .. } = types.kind(ty) else {
-        return true;
-    };
-    let mut m = MayDrop {
-        types,
-        adts,
-        out,
-        memo: FxMap::default(),
-    };
-    let args: Vec<bool> = types
-        .list(targs)
-        .iter()
-        .map(|&t| m.part(t, &[], MAY_DROP_DEPTH))
-        .collect();
-    m.adt(def, args, MAY_DROP_DEPTH)
-}
-
-/// How many nested generic aggregates [`generic_may_drop`] opens.
-const MAY_DROP_DEPTH: u32 = 32;
-
-/// One [`generic_may_drop`] query: each aggregate is opened once per
-/// pattern of its parameters' answers, so the work is bounded by the
-/// distinct aggregate uses, not by the nesting's fan-out.
-struct MayDrop<'a> {
-    types: &'a Types,
-    adts: &'a Adts,
-    out: &'a Layouts,
-    memo: FxMap<(u32, Vec<bool>), bool>,
-}
-
-impl MayDrop<'_> {
-    /// Whether aggregate `def` may need drop when each of its parameters
-    /// may as `args` says.
-    fn adt(&mut self, def: u32, args: Vec<bool>, depth: u32) -> bool {
-        let adts = self.adts;
-        let Some(&a) = adts.of_def.get(&def) else {
-            return true;
-        };
-        let a = adts.adts[a as usize];
-        if a.drop != crate::names::NONE {
-            return true;
-        }
-        // A union's fields never drop (rustc's `drop_tys_helper`), nor
-        // does `ManuallyDrop<T>`'s value (core's `ManuallyDrop::into_inner`
-        // is a `const fn` taking it by value).
-        if a.is_union || def == adts.manually_drop {
-            return false;
-        }
-        if depth == 0 {
-            return true;
-        }
-        let key = (def, args);
-        if let Some(&known) = self.memo.get(&key) {
-            return known;
-        }
-        let may = (a.first..a.first + a.count).any(|v| {
-            adts.variant_fields(v)
-                .iter()
-                .any(|f| self.part(f.ty, &key.1, depth - 1))
-        });
-        self.memo.insert(key, may);
-        may
-    }
-
-    /// Whether a value of `ty` may need drop; parameter `i` may when
-    /// `args[i]` (a parameter beyond `args`, the body's own, may).
-    fn part(&mut self, ty: TyId, args: &[bool], depth: u32) -> bool {
-        let types = self.types;
-        if !types.has_params(ty) && !types.has_projections(ty) {
-            return self
-                .out
-                .layouts
-                .get(ty as usize)
-                .is_none_or(|l| l.align == 0 && l.flags == 0 || l.needs_drop());
-        }
-        match types.kind(ty) {
-            TyKind::Param { index, .. } => args.get(index as usize).copied().unwrap_or(true),
-            TyKind::Array { elem, .. }
-            | TyKind::ArrayN { elem, .. }
-            | TyKind::Slice(elem)
-            | TyKind::Pattern { base: elem, .. } => self.part(elem, args, depth),
-            TyKind::Tuple(list) => types.list(list).iter().any(|&t| self.part(t, args, depth)),
-            TyKind::Reference { .. }
-            | TyKind::Pointer { .. }
-            | TyKind::Function { .. }
-            | TyKind::FnItem { .. } => false,
-            TyKind::ConstParam { .. }
-            | TyKind::ConstValue { .. }
-            | TyKind::Prim(_)
-            | TyKind::Never
-            | TyKind::Foreign { .. } => false,
-            TyKind::Adt { def, targs, .. } => {
-                let inner: Vec<bool> = types
-                    .list(targs)
-                    .iter()
-                    .map(|&t| self.part(t, args, depth))
-                    .collect();
-                self.adt(def, inner, depth)
-            }
-            TyKind::Projection { .. }
-            | TyKind::Opaque { .. }
-            | TyKind::Closure { .. }
-            | TyKind::Dynamic { .. } => true,
-        }
     }
 }
 

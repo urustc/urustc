@@ -106,6 +106,7 @@ mod indexsource;
 mod lanelimits;
 mod leftover;
 mod littype;
+mod maydrop;
 pub mod niche;
 mod nodrop;
 mod rangesource;

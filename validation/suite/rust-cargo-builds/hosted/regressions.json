@@ -66,6 +66,8 @@
     "pa24/tests/hosted-returned-callable-lifetimes.json",
     "pa25/tests/hosted-borrowed-table-fill.json",
     "pa25/tests/hosted-c-string-lengths.json",
+    "pa25/tests/hosted-const-parameter-may-drop-reject.json",
+    "pa25/tests/hosted-const-parameters-without-drop.json",
     "pa25/tests/hosted-discarded-statics.json",
     "pa25/tests/hosted-nonzero-constant-patterns.json",
     "pa25/tests/hosted-null-check-undetermined.json",

@@ -30,6 +30,11 @@ evaluating checked constant bodies, and inspecting the resulting values.
   the only one. Check a generic declaration for every permitted type.
   A [`Copy` bound](../../validation/suite/rust-constant-evaluation/tests/spec/const-machine/destruction/pattern-copy.rs)
   can establish that the field needs no destructor.
+  For a generic aggregate, look at what its fields hold: `PhantomData<T>`,
+  pointers and `[T; 0]` [need none](../../validation/suite/rust-constant-evaluation/tests/spec/hosted-const-parameters-without-drop/main.rs)
+  whatever `T` is, at any depth of nesting, while a field that
+  [holds a `U`](../../validation/suite/rust-constant-evaluation/tests/spec/hosted-const-parameter-may-drop-reject/main.rs)
+  needs one for some instance.
   In a const or static initializer, a call can borrow an array constructed
   by const functions for `'static`. Validate and evaluate the promoted
   array, preserving the entries and backing storage. An ordinary const

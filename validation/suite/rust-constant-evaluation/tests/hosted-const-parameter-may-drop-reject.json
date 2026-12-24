@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-const-parameter-may-drop-reject/main.rs",
+  "source_sha256": "0f7310aae382bb5bcb929524c13aa6b7626e246fe4604e25a52ff26c2b8a6c83",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "constant evaluation cannot run destructors"
+  }
+}
