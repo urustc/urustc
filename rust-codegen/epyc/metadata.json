@@ -1,0 +1,1 @@
+{"revision":"2e7dce15e3a4d46179119d5de6fefdd3a8e6dd1f","dirty":false,"cpu":"AMD EPYC 9V74 80-Core Processor","rustc":"rustc 1.98.0 (88d9e12ae 2026-08-18)","urustc_sha256":"8485ecdcd3ad8cef08e68319473d02141f4d733592f1bbe7666be8d7d50e0668","measured_at":"2026-12-24T14:39:54+00:00","measure":"cachegrind","jobs":1}

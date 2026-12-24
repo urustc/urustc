@@ -1,10 +1,10 @@
-<svg data-original-label="rust-codegen compile-O3-rustc" data-original-message="n/m" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="rust-codegen compile-O3-rustc: n/m">
-  <title>rust-codegen compile-O3-rustc: n/m</title>
+<svg data-original-label="rust-codegen compile-O3-rustc; AMD EPYC 9V74 80-Core Processor; revision 2e7dce15e3a4d46179119d5de6fefdd3a8e6dd1f" data-original-message="0.89×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="rust-codegen compile-O3-rustc; AMD EPYC 9V74 80-Core Processor; revision 2e7dce15e3a4d46179119d5de6fefdd3a8e6dd1f; measured 2e7dce15e3a4d46179119d5de6fefdd3a8e6dd1f; 55 commits behind main: 0.89×*">
+  <title>rust-codegen compile-O3-rustc; AMD EPYC 9V74 80-Core Processor; revision 2e7dce15e3a4d46179119d5de6fefdd3a8e6dd1f; measured 2e7dce15e3a4d46179119d5de6fefdd3a8e6dd1f; 55 commits behind main: 0.89×*</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
-    <rect x="64" width="56" height="24" fill="#475569"/>
+    <rect x="64" width="56" height="24" fill="#b19912"/>
   </g>
   <text x="32" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" textLength="31" lengthAdjust="spacingAndGlyphs">EPYC</text>
-  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="23" lengthAdjust="spacingAndGlyphs">n/m</text>
+  <text x="92" y="16.5" fill="#000" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="44" lengthAdjust="spacingAndGlyphs">0.89×*</text>
 </svg>
