@@ -1029,6 +1029,7 @@
     "pa41/tests/hosted-unreachable-statement.json",
     "pa41/tests/hosted-unreachable-tail-bad.json",
     "pa41/tests/hosted-unreachable-tail.json",
+    "pa42/tests/hosted-assembly-address-scales.json",
     "pa42/tests/hosted-assembly-later-values.json",
     "pa42/tests/hosted-fused-kernels.json",
     "pa42/tests/hosted-lanes-of-wide-vectors.json",

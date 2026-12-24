@@ -330,6 +330,42 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
         Ok(())
     }
 
+    /// A constant factor in an address: a number, or an expression in
+    /// parentheses.
+    fn address_constant(&mut self) -> Result<i64, ModuleError> {
+        if !self.take(b'(') {
+            return Ok(self.integer()? as i64);
+        }
+        let value = self.expression(false)?;
+        self.expect(b')')?;
+        Ok(value as i64)
+    }
+
+    /// Adds the register `value` to an address: as its base, or times `scale`
+    /// as its index.
+    fn address_term(
+        &self,
+        address: &mut Address,
+        value: Register,
+        scale: Option<u64>,
+    ) -> Result<(), ModuleError> {
+        self.address_register(address, &value)?;
+        if scale.is_some_and(|scale| !matches!(scale, 1 | 2 | 4 | 8)) {
+            return self.fail(b"assembly address scale must be 1, 2, 4 or 8");
+        }
+        if scale.is_none() && !address.has_base {
+            address.base = value;
+            address.has_base = true;
+        } else if !address.has_index && value.number != 4 {
+            address.index = value;
+            address.has_index = true;
+            address.scale = scale.unwrap_or(1) as u8;
+        } else {
+            return self.fail(b"invalid or repeated assembly address index");
+        }
+        Ok(())
+    }
+
     fn intel_memory(&mut self, bits: u16) -> Result<Operand, ModuleError> {
         let mut result = Operand::default();
         result.kind = OperandKind::Memory;
@@ -375,31 +411,28 @@ impl<'a, 'b, 'c> Parser<'a, 'b, 'c> {
                     return self.fail(b"an assembly address cannot subtract a register");
                 }
                 let value = self.reg()?;
-                self.address_register(&result.address, &value)?;
-                let scaled = self.take(b'*');
-                let scale = if scaled { self.integer()? } else { 1 };
-                if !matches!(scale, 1 | 2 | 4 | 8) {
-                    return self.fail(b"assembly address scale must be 1, 2, 4 or 8");
-                }
-                if !scaled && !result.address.has_base {
-                    result.address.base = value;
-                    result.address.has_base = true;
-                } else if !result.address.has_index && value.number != 4 {
-                    result.address.index = value;
-                    result.address.has_index = true;
-                    result.address.scale = scale as u8;
-                } else {
-                    return self.fail(b"invalid or repeated assembly address index");
-                }
+                let scale = match self.take(b'*') {
+                    true => Some(self.integer()?),
+                    false => None,
+                };
+                self.address_term(&mut result.address, value, scale)?;
             } else {
-                let term = self.integer()? as i64;
+                let mut term = self.address_constant()?;
+                let mut scale = None;
+                while scale.is_none() && self.take(b'*') {
+                    self.space();
+                    if !minus && self.register_start(self.pos_)? {
+                        scale = Some(std::mem::take(&mut term) as u64);
+                        let value = self.reg()?;
+                        self.address_term(&mut result.address, value, scale)?;
+                    } else {
+                        term = term.saturating_mul(self.address_constant()?);
+                    }
+                }
                 if i32::try_from(term).is_err() {
                     return self.fail(b"assembly address displacement exceeds 32 bits");
                 }
                 displacement += if minus { -term } else { term };
-                if i32::try_from(displacement).is_err() {
-                    return self.fail(b"assembly address displacement exceeds 32 bits");
-                }
             }
             if i32::try_from(displacement).is_err() {
                 return self.fail(b"assembly address displacement exceeds 32 bits");

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-assembly-address-scales/main.rs",
+  "source_sha256": "d5124dcecccb6d814c1ce961c93b5385af270bdba1eea75164c22aed4e241356",
+  "stdout": "(10, 12) (13, 15)\n(507, 399)\n1001 1041\n"
+}
