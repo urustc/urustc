@@ -1,0 +1,10 @@
+# explicit-outcomes
+
+# The default of the switch answers the range test.
+none(cmp) in @matched
+none(cmp) in @around_the_end
+none(cmp) in @one_more
+# No value of the range is without a case here.
+none(/return i64 12345/) in @around_the_end
+# Here 6 is inside the range and has no case.
+count(/return i64 12345/) == 1 in @one_more

@@ -906,6 +906,14 @@ pointer. Keep the other test where the steps need fewer rounds
 (`product_wraps`), and where the limit is not the same in every round
 (`limit_moves`).
 
+In `724-range-test-before-a-switch`, a range test in front of a switch takes
+the distance of the word from a constant, as an unsigned number: `word - L`
+is below `N`. The words that pass are the `N` from `L` on, and they can go on
+at the least value behind the greatest one (`around_the_end`). The switch
+tells the same words apart, so its default can answer the range test. In
+`one_more` one word passes the range test and has no case. It needs a case of
+its own, since the default now stands for the words outside.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

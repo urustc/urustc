@@ -189,6 +189,30 @@ fn true_side(pred: ComparePredicate, k: i64, lo: i64, hi: i64) -> Result<Ranges,
         _ => clip(&all, k, hi),
     }
 }
+/// The `i64` values whose distance from `first`, as an unsigned number,
+/// compares with `k` by the unsigned order `pred`.
+fn unsigned_side(pred: ComparePredicate, k: u64, first: i64) -> Result<Ranges, BadAlloc> {
+    let with_k = pred == ComparePredicate::Ule || pred == ComparePredicate::Ugt;
+    let below = pred == ComparePredicate::Ult || pred == ComparePredicate::Ule;
+    let last = if with_k { Some(k) } else { k.checked_sub(1) };
+    let low = match last {
+        None => Vec::new(),
+        Some(u64::MAX) => sequence::copy(&[(i64::MIN, i64::MAX)])?,
+        Some(last) => {
+            let past = first.wrapping_add(last as i64);
+            if first <= past {
+                sequence::copy(&[(first, past)])?
+            } else {
+                sequence::copy(&[(i64::MIN, past), (first, i64::MAX)])?
+            }
+        }
+    };
+    if below {
+        return Ok(low);
+    }
+    let all = sequence::copy(&[(i64::MIN, i64::MAX)])?;
+    subtract(&all, &low, i64::MIN, i64::MAX)
+}
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct Piece {
@@ -497,6 +521,49 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
         }
         Ok(true)
     }
+    /// The `i64` that `x` is a distance from a constant of, and that constant:
+    /// an enum's tag less its first value, which a range test takes. A value
+    /// that is no such difference is its own distance from zero.
+    fn distance_of(
+        &self,
+        x: TempId,
+        root: &mut TempId,
+        links: &mut Vec<InstId>,
+    ) -> Result<i64, BadAlloc> {
+        let body = self.body();
+        links.clear();
+        *root = x;
+        let def = body.temps[x as usize].def;
+        if x < body.parameter_count || def == kNoId {
+            return Ok(0);
+        }
+        let inst = body.instructions[def as usize];
+        let op = BinaryOp(inst.sub);
+        let mut literal = Constant {
+            kind: ValueKind::None,
+            float_kind: TypeKind::Void,
+            bits: Literal { low: 0, high: 0 },
+        };
+        let mut bits = Literal { low: 0, high: 0 };
+        if inst.op != Opcode::Binary
+            || !(op == BinaryOp::Add || op == BinaryOp::Sub)
+            || inst.r#type.kind() != TypeKind::I64
+            || !inst.ops[0].is(ValueKind::Temp)
+            || body.temps[inst.ops[0].index as usize].r#type != inst.r#type
+            || !literal_constant(body, inst.ops[1], &mut literal)
+            || !integer_of(inst.r#type, &literal, &mut bits)
+        {
+            return Ok(0);
+        }
+        vector::push(links, def)?;
+        *root = inst.ops[0].index;
+        let constant = bits.low as i64;
+        Ok(if op == BinaryOp::Sub {
+            constant
+        } else {
+            constant.wrapping_neg()
+        })
+    }
     fn only_links(
         &self,
         block: BlockId,
@@ -578,12 +645,28 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
             || pred == ComparePredicate::Ule
             || pred == ComparePredicate::Ugt
             || pred == ComparePredicate::Uge;
-        if (ordered_signed && !sign) || (ordered_unsigned && sign) {
-            return Ok(false);
-        }
         let mut bits = Literal { low: 0, high: 0 };
         let mut pieces = Vec::new();
         let mut links = Vec::new();
+        if ordered_unsigned && r#type.kind() == TypeKind::I64 {
+            if !integer_of(r#type, &literal, &mut bits) {
+                return Ok(false);
+            }
+            let first = self.distance_of(x.index, &mut test.x, &mut links)?;
+            test.pointer = false;
+            test.r#type = r#type;
+            test.term = last;
+            test.is_switch = false;
+            test.yes = unsigned_side(pred, bits.low, first)?;
+            test.cases.clear();
+            test.on_true = branch.ops[1].index;
+            test.on_false = branch.ops[2].index;
+            test.cost = 1;
+            return self.only_links(block, head, def, &links, &mut test.hoist);
+        }
+        if (ordered_signed && !sign) || (ordered_unsigned && sign) {
+            return Ok(false);
+        }
         if !integer_of(r#type, &literal, &mut bits)
             || !self.root_of(x.index, &mut test.x, &mut pieces, &mut links)?
             || !self.only_links(block, head, def, &links, &mut test.hoist)?
