@@ -38,6 +38,80 @@ pub(super) struct LiveScratch {
 }
 
 impl Planner<'_, '_> {
+    /// The drop liveness of a template, for which only the roots whose
+    /// destruction may require regions have paths. Most templates destroy
+    /// values of their parameters' types alone, which require none, and
+    /// need no flow.
+    pub(super) fn template_live(&mut self) -> LResult<()> {
+        let [locals, _, stmts, blocks, _] = self.ranges();
+        self.note_hidden();
+        let mut roots = std::mem::take(&mut self.s.live_roots);
+        roots.clear();
+        self.charge(stmts.len() as u64)?;
+        roots.extend(self.b.stmts[stmts].iter().filter_map(|s| match s.kind {
+            StmtKind::Drop { place, .. } => match place {
+                Place::Local(l) => Some(l),
+                Place::Temporary(v) => Some(locals.len() as u32 + v),
+                _ => None,
+            },
+            _ => None,
+        }));
+        roots.sort_unstable();
+        roots.dedup();
+        roots.retain(|&root| self.is_tracked(root) && self.may_live(root));
+        self.s.live_roots = roots;
+        if self.s.live_roots.is_empty() {
+            return Ok(());
+        }
+        self.live_only = true;
+        self.collect_paths(locals.len())?;
+        self.flow(blocks.len())?;
+        self.number_points(blocks.len());
+        let words = self.words();
+        let cells = 2 * words;
+        let mut cur = std::mem::take(&mut self.s.cur);
+        for block in 0..blocks.len() {
+            if !self.s.reached[block] {
+                continue;
+            }
+            cur.clear();
+            cur.extend_from_slice(&self.s.entry[block * cells..(block + 1) * cells]);
+            let record = self.b.blocks[blocks.start + block];
+            for at in self.effects_of(block) {
+                let effect = self.s.effects[at];
+                if let super::flow::Act::Drop(place) = effect.act {
+                    let point = self.s.first[block] + (effect.stmt - record.first);
+                    self.note_drop_point(block as u32, point, place, &cur);
+                }
+                self.perform(effect, &mut cur)?;
+            }
+            // The block's exit initialization, as `decide` leaves it.
+            let exit = block * cells + words;
+            self.s.entry[exit..exit + words].copy_from_slice(&cur[..words]);
+        }
+        self.s.cur = cur;
+        self.drop_live(blocks.len())
+    }
+
+    /// Whether destroying root key `root` may require regions.
+    fn may_live(&self, root: u32) -> bool {
+        self.plan.dropck.may_require(self.typed, self.root_ty(root))
+            || self.s.hidden.binary_search(&root).is_ok()
+    }
+
+    /// Numbers the points: each block's statements and its end.
+    pub(super) fn number_points(&mut self, count: usize) {
+        let blocks = self.ranges()[3].start;
+        self.s.drop_points.clear();
+        self.s.first.clear();
+        let mut point = 0u32;
+        for block in &self.b.blocks[blocks..blocks + count] {
+            self.s.first.push(point);
+            point += block.end - block.first + 1;
+        }
+        self.s.first.push(point);
+    }
+
     /// Records the destruction of `place` at `point` of `block` when it
     /// destroys a whole root that may be initialized in `state` and
     /// whose value requires regions.
@@ -56,9 +130,7 @@ impl Planner<'_, '_> {
         if !(root..path.end).any(|p| self.bit(state, p, 0)) {
             return;
         }
-        if self.plan.dropck.may_require(self.typed, path.ty)
-            || matches!(place, Place::Local(l) if self.s.hidden.binary_search(&l).is_ok())
-        {
+        if self.live_only || self.may_live(key as u32) {
             self.s.drop_points.push((entity, block, point));
         }
     }

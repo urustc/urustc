@@ -63,6 +63,7 @@ pub(super) fn live_drops(
         precise: true,
         follows_tests: false,
         need_liveness: false,
+        live_only: false,
     };
     planner.replay()
 }

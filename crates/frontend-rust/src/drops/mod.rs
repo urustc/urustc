@@ -233,7 +233,8 @@ pub struct Plan {
     pub live: Vec<(u32, u32, u32)>,
     pub runs: Vec<(u32, u32)>,
     /// The bodies the first planning saw: below it, a generic body is a
-    /// template, never lowered, whose ops construct no recipe; instance
+    /// template, never lowered, whose plan is its drop liveness (a
+    /// generated one's has ops, which construct no recipe); instance
     /// bodies follow.
     pub base_bodies: usize,
     /// The templates among the later bodies: an imported body decoded
@@ -367,6 +368,8 @@ pub struct Scratch {
     /// The locals whose opaque types may hide their destruction,
     /// ascending: tracked for the drop liveness alone.
     hidden: Vec<u32>,
+    /// The root keys a template's drop liveness is of, ascending.
+    live_roots: Vec<u32>,
     /// Per block, its first CFG point (the loan check's numbering), then
     /// the point count.
     first: Vec<u32>,
@@ -485,6 +488,7 @@ pub fn plan_bodies_into(
             precise: false,
             follows_tests: !template && typed.layouts.source && k.hosted,
             need_liveness,
+            live_only: false,
         };
         typed.adts.enter_body(b.bodies[at].def);
         let record = body
@@ -526,6 +530,8 @@ struct Planner<'a, 'r> {
     follows_tests: bool,
     /// Whether the loan checker will read `plan.live` for these bodies.
     need_liveness: bool,
+    /// Whether only the paths of [`Scratch::live_roots`] matter.
+    live_only: bool,
 }
 
 impl Planner<'_, '_> {
@@ -574,31 +580,20 @@ impl Planner<'_, '_> {
             entry_end: events_start,
             live: (live_start, live_start),
         };
-        let mut drops = self.b.stmts[stmts.clone()]
-            .iter()
-            .filter_map(|s| match s.kind {
-                StmtKind::Drop { place, .. } => Some(place),
-                _ => None,
-            })
-            .peekable();
-        if drops.peek().is_none() {
+        // Nothing lowers a template: the loan check reads its liveness, and
+        // a generated body's suspensions what its cleanup destroys.
+        if self.template && !self.is_generated() {
+            if self.need_liveness {
+                self.template_live()?;
+                record.live.1 = self.plan.live.len() as u32;
+            }
+            return Ok(record);
+        }
+        if !(self.b.stmts[stmts].iter()).any(|s| matches!(s.kind, StmtKind::Drop { .. })) {
             self.root_recipes();
             return Ok(record);
         }
-        // Destroying a local that needs none: its opaque type hid whether
-        // it does. An instance's copy keeps such statements too.
-        self.s.hidden.clear();
-        if self.at < self.plan.base_bodies && !self.typed.opaques.decls.is_empty() {
-            let base = locals.start;
-            let hidden = drops.filter_map(|place| match place {
-                Place::Local(l) if !self.needs_drop(self.b.locals[base + l as usize].ty) => Some(l),
-                _ => None,
-            });
-            let mut hidden: Vec<u32> = hidden.collect();
-            hidden.sort_unstable();
-            hidden.dedup();
-            self.s.hidden = hidden;
-        }
+        self.note_hidden();
         self.s.wants.clear();
         self.s.sources.clear();
         self.s.idents.clear();
@@ -618,6 +613,37 @@ impl Planner<'_, '_> {
         record.events.1 = self.plan.events.len() as u32;
         record.entry_end = self.s.entry_end;
         Ok(record)
+    }
+
+    /// Whether the body is an async or generator one's.
+    fn is_generated(&self) -> bool {
+        let closure = self.b.bodies[self.at].closure;
+        closure != NONE && (self.typed.types.closures[closure as usize].generated).is_some()
+    }
+
+    /// Notes the locals destroyed that need no destruction: their opaque
+    /// types hid whether they do. An instance's copy keeps such statements
+    /// too.
+    fn note_hidden(&mut self) {
+        self.s.hidden.clear();
+        if self.at >= self.plan.base_bodies || self.typed.opaques.decls.is_empty() {
+            return;
+        }
+        let [locals, _, stmts, _, _] = self.ranges();
+        let mut hidden = std::mem::take(&mut self.s.hidden);
+        for stmt in &self.b.stmts[stmts] {
+            if let StmtKind::Drop {
+                place: Place::Local(l),
+                ..
+            } = stmt.kind
+                && !self.needs_drop(self.b.locals[locals.start + l as usize].ty)
+            {
+                hidden.push(l);
+            }
+        }
+        hidden.sort_unstable();
+        hidden.dedup();
+        self.s.hidden = hidden;
     }
 
     // ----- paths -----
@@ -708,8 +734,12 @@ impl Planner<'_, '_> {
     }
 
     /// Whether root key `root` has paths: an owner, or a local whose
-    /// opaque type may hide that it is one.
+    /// opaque type may hide that it is one. Of a template those the drop
+    /// liveness is of ([`Planner::template_live`]).
     fn is_tracked(&self, root: u32) -> bool {
+        if self.live_only {
+            return self.s.live_roots.binary_search(&root).is_ok();
+        }
         self.is_owner(root) || self.s.hidden.binary_search(&root).is_ok()
     }
 
@@ -1088,15 +1118,7 @@ impl Planner<'_, '_> {
         self.s.flags = 0;
         self.s.decisions.clear();
         self.s.parts.clear();
-        self.s.drop_points.clear();
-        self.s.first.clear();
-        let mut point = 0u32;
-        for block in 0..count {
-            self.s.first.push(point);
-            let record = self.b.blocks[blocks.start + block];
-            point += record.end - record.first + 1;
-        }
-        self.s.first.push(point);
+        self.number_points(count);
         let mut cur = std::mem::take(&mut self.s.cur);
         let mut order = std::mem::take(&mut self.s.order);
         crate::bodies::reverse_postorder_all(
