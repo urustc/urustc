@@ -27,7 +27,7 @@ use super::body::Body;
 use super::generics::SIZED_BOUND;
 use super::infer::{T, VarKind, View};
 use super::solve::Outcome;
-use super::ty::{self, List, Subst, TyId, TyKind, Types};
+use super::ty::{self, LastField, List, Subst, TyId, TyKind, Types};
 use crate::names::FxMap;
 
 /// How many aggregate and tuple layers a tail query follows (a recursive
@@ -461,6 +461,30 @@ impl Cx<'_> {
         self.out.types.refresh_sizes();
         self.settle_projected(&mut tails, &structs);
         self.out.decoding.tails = tails;
+    }
+
+    /// Normalizes the projection fields of the records from field `from`
+    /// on ([`super::Typed::normalize_fields`]) and marks unsized each
+    /// struct whose last field then has an unsized tail: `struct S(u8,
+    /// <[u8] as K>::Out)` with `Out = [u16]`, and `struct R(u8, S)`. One
+    /// whose tail its arguments decide keeps its bit; its instances have
+    /// their own.
+    pub(super) fn normalize_records(&mut self, from: usize) {
+        self.with_records(|out| out.normalize_fields(from));
+        // Marking one changes no other's tail, so any order does.
+        let projected: Vec<u32> = (self.out.decoding.tails.projected.keys())
+            .copied()
+            .collect();
+        for def in projected {
+            let ty = self.out.def_ty[def as usize];
+            if let Some(last) = self.last_field(def)
+                && self.out.types.is_sized(ty)
+                && self.with_records(|out| out.tail_unsized(last))
+            {
+                self.out.types.mark_unsized(ty, LastField::Fixed(last));
+            }
+        }
+        self.out.types.refresh_sizes();
     }
 
     /// The type of struct `def`'s last field, once it has one.

@@ -137,8 +137,8 @@ pub struct Objects {
     pub(super) reified_of: FxMap<u32, (Sym, TyId)>,
 }
 
-/// A struct around an unsized tail: the tail's static offset, the
-/// struct's static alignment, and its packing (0 for none).
+/// A struct or tuple around an unsized tail: the tail's static offset, the
+/// static alignment around it, and the packing (0 for none).
 pub(super) struct TailLayer {
     pub(super) offset: u64,
     pub(super) align: u32,
@@ -349,31 +349,35 @@ impl Lower<'_> {
         self.bin(BinOp::And, Ty::I64, up, mask)
     }
 
-    /// The structs around the unsized end of `ty`, outermost first, and
-    /// that end.
+    /// The structs and tuples around the unsized end of `ty`, outermost
+    /// first, and that end.
     pub(super) fn tail_layers(&self, ty: TyId) -> (Vec<TailLayer>, TyId) {
         let (types, adts, layouts) = (&self.typed.types, &self.typed.adts, &self.typed.layouts);
         let (mut layers, mut tail) = (Vec::new(), ty);
-        while let Some(a) = adts.of_ty(types, tail) {
-            let a = &adts.adts[a as usize];
-            let fields = adts.variant_fields(a.first);
-            let Some(last) = fields
-                .len()
-                .checked_sub(1)
-                .filter(|_| !a.is_enum && !a.is_union)
-            else {
-                break;
+        loop {
+            // The position and type of the last field, and the packing.
+            let last = match types.kind(tail) {
+                TyKind::Tuple(items) => {
+                    let items = types.list(items);
+                    items.last().map(|&t| (items.len() - 1, t, 0))
+                }
+                _ => adts.of_ty(types, tail).and_then(|a| {
+                    let a = &adts.adts[a as usize];
+                    let fields = adts.variant_fields(a.first);
+                    let last = fields.last().filter(|_| !a.is_enum && !a.is_union)?;
+                    Some((fields.len() - 1, last.ty, a.repr.packed))
+                }),
+            };
+            let Some((at, inner, packed)) = last else {
+                return (layers, tail);
             };
             layers.push(TailLayer {
-                offset: layouts.offset(tail, last as u32),
+                offset: layouts.offset(tail, at as u32),
                 align: layouts.get(tail).align.max(1),
-                packed: a.repr.packed,
+                packed,
             });
-            tail = types
-                .find_erased(fields[last].ty)
-                .unwrap_or(fields[last].ty);
+            tail = types.find_erased(inner).unwrap_or(inner);
         }
-        (layers, tail)
     }
 
     /// The vtable address an unsizing value `value` builds its object

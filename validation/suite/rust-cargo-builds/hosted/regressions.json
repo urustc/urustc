@@ -44,6 +44,7 @@
     "pa20/tests/hosted-supertrait-lifetime-clauses.json",
     "pa22/tests/hosted-members-sized-by-bounds.json",
     "pa22/tests/hosted-sized-self-in-bodies.json",
+    "pa22/tests/hosted-tails-decided-by-impls.json",
     "pa22/tests/hosted-thin-data.json",
     "pa23/tests/hosted-discarded-boxed-object-reject.json",
     "pa23/tests/hosted-family-object-lifetime-reject.json",

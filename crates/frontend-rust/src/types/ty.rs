@@ -2033,7 +2033,8 @@ impl Types {
     /// is elaborated (`fn f(_: [S; 1])` interned `[S; 1]` before `struct S
     /// { tail: str }` was known unsized). Children precede their types, so
     /// one pass in table order suffices; reserved aggregate identities and
-    /// parameters keep the bits they were given.
+    /// parameters keep the bits they were given, and an instance found
+    /// unsized ([`Types::clear_sized`]) stays so.
     pub fn refresh_sizes(&mut self) {
         let from = std::mem::replace(&mut self.stale_sizes, TyId::MAX);
         if from == TyId::MAX {
@@ -2047,8 +2048,7 @@ impl Types {
                 _ => false,
             };
             if !keep {
-                let bits = self.derive_flags(kind) & (SIZED | WELL_FORMED);
-                self.flags[id] = self.flags[id] & !(SIZED | WELL_FORMED) | bits;
+                self.flags[id] &= self.derive_flags(kind) | !(SIZED | WELL_FORMED);
             }
         }
     }

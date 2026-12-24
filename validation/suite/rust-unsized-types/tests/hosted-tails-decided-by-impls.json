@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-tails-decided-by-impls/main.rs",
+  "source_sha256": "84c9681892820a303f93177778a7abbd62c137a81f98fe8f4d13c717d886616e",
+  "opponents": [
+    {
+      "cfg": "other_metadata",
+      "oracle": "pointer cast cannot invent or change metadata"
+    },
+    {
+      "cfg": "unsized_value",
+      "oracle": "nominal type argument must be sized"
+    }
+  ],
+  "stdout": "16 16\n10 4\n10\n4\n8 8\n1\n12\n4\n10 16\n24 [7, 8]\n10 16\n10 2\n"
+}

@@ -3202,7 +3202,7 @@ fn finish_crate(cx: &mut Cx<'_>, semantics: bool) -> TResult<Typed> {
     }
     // Declared projection fields read as their definitions from here on
     // (layouts, cleanup, lowering), like their instances'.
-    cx.with_records(|out| out.normalize_fields(0));
+    cx.normalize_records(0);
     cx.with_records(|out| out.instantiate_own_records())?;
     cx.out.layout_only = mark.0 as u32..cx.out.types.len() as u32;
     if semantics {

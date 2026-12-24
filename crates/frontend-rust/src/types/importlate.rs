@@ -155,7 +155,7 @@ impl Cx<'_> {
         }
         if self.out.records.fields.len() > from.fields {
             self.settle_tails();
-            self.with_records(|out| out.normalize_fields(from.fields));
+            self.normalize_records(from.fields);
         }
         // A closed signature that writes projections is read as its
         // normal form ([`Typed::settle_signatures`]).

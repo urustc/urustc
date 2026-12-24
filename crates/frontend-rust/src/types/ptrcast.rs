@@ -96,13 +96,28 @@ impl Body<'_, '_> {
     /// The metadata kind of pointee `ty` in this body, whose clauses may
     /// size an open tail (`where T: Sized` on a method of a `T: ?Sized`
     /// trait).
-    fn meta(&mut self, ty: TyId) -> Meta {
-        match self.cx.storage_tail(ty) {
-            Tail::Sized => Meta::Thin,
-            Tail::Slice(_) | Tail::Str => Meta::Length,
-            Tail::Object(_) => Meta::Vtable,
-            Tail::Open(t) if self.sized_by_clause(t) => Meta::Thin,
-            Tail::Open(t) => Meta::Open(t),
+    fn meta(&mut self, mut ty: TyId) -> Meta {
+        loop {
+            match self.cx.storage_tail(ty) {
+                Tail::Sized => return Meta::Thin,
+                Tail::Slice(_) | Tail::Str => return Meta::Length,
+                Tail::Object(_) => return Meta::Vtable,
+                Tail::Open(t) => {
+                    // An impl may decide a projection that names parameters
+                    // (`<S<T> as Tr>::Out`) where the clauses leave it to.
+                    if self.cx.out.types.has_projections(t) {
+                        let env = self.env();
+                        ty = self.cx.normalize_assuming(t, &env);
+                        if ty != t {
+                            continue;
+                        }
+                    }
+                    return match self.sized_by_clause(t) {
+                        true => Meta::Thin,
+                        false => Meta::Open(t),
+                    };
+                }
+            }
         }
     }
 
