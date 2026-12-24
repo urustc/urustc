@@ -1,0 +1,85 @@
+machine_ir x86_64 linux
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @fold
+  abi
+    param %values -> rdi : ptr
+    param %count -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size 16
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    slot $low -> [rbp-8] : i64
+    slot $high -> [rbp-8] : i64
+
+  block ^entry
+    mov rcx, 0
+    mov rax, 1
+
+  block ^step
+    xor rax, [rdi+rcx*8]
+    mov rdx, 6364136223846793005
+    asm 0
+    store.i64 [rbp-8], rdx
+    xor rax, [rbp-8]
+    add rcx, 1
+    cmp.i64 rcx, rsi
+    jb ^step
+
+  block ^done
+    ret rax
+
+function @turned
+  abi
+    param %first -> rdi : i64
+    param %second -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size 16
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    slot $one -> [rbp-8] : i64
+    slot $two -> [rbp-8] : i64
+
+  block ^entry
+    mov rcx, rdi
+    asm 0
+    mov rax, rcx
+    lea rcx, [rsi+rsi]
+    sub rax, rcx
+    ret rax
+
+function @main
+  abi
+    return i64 -> rax
+  frame
+    stack_size 48
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve rbx r14
+    slot $values -> [rbp-24] : obj<24x8>
+
+  block ^entry
+    store.i64 [rbp-24], 7
+    store.i64 [rbp-16], -9
+    store.i64 [rbp-8], 1234567890123
+    load.i64 rbx, [rbp-24]
+    lea rsi, [rbx-4]
+    lea rdi, [rbp-24]
+    call @fold [args=(rsi,rdi)]
+    mov r14, rax
+    mov rdi, rbx
+    mov rsi, 50
+    call @turned [args=(rsi,rdi)]
+    sub r14, -7185680957260599973
+    sub rax, 36
+    or rax, r14
+    ret rax

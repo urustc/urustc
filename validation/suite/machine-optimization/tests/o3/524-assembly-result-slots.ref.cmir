@@ -1,0 +1,85 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @fold
+  abi
+    param %values -> rdi : ptr
+    param %count -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    slot $low -> [rbp-<off0>] : i64
+    slot $high -> [rbp-<off0>] : i64
+
+  block ^entry
+    mov rcx, 0
+    mov rax, 1
+
+  block ^step
+    xor rax, [rdi+rcx*8]
+    mov rdx, 6364136223846793005
+    asm 0
+    store.i64 [rbp-<off0>], rdx
+    xor rax, [rbp-<off0>]
+    add rcx, 1
+    cmp.i64 rcx, rsi
+    jb ^step
+
+  block ^done
+    ret rax
+
+function @turned
+  abi
+    param %first -> rdi : i64
+    param %second -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    slot $one -> [rbp-<off0>] : i64
+    slot $two -> [rbp-<off0>] : i64
+
+  block ^entry
+    mov rcx, rdi
+    asm 0
+    mov rax, rcx
+    lea rcx, [rsi+rsi]
+    sub rax, rcx
+    ret rax
+
+function @main
+  abi
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr0> <gpr1>
+    slot $values -> [rbp-<off1>] : obj<24x8>
+
+  block ^entry
+    store.i64 [rbp-<off1>], 7
+    store.i64 [rbp-<off2>], -9
+    store.i64 [rbp-<off0>], 1234567890123
+    load.i64 <gpr0>, [rbp-<off1>]
+    lea rsi, [<gpr0>-<off0>]
+    lea rdi, [rbp-<off1>]
+    call @fold [args=(rsi,rdi)]
+    mov <gpr1>, rax
+    mov rdi, <gpr0>
+    mov rsi, 50
+    call @turned [args=(rsi,rdi)]
+    sub <gpr1>, -7185680957260599973
+    sub rax, 36
+    or rax, <gpr1>
+    ret rax

@@ -1,0 +1,5 @@
+# explicit-outcomes
+count(/^\s*store/) <= 1 in @fold
+count(/^\s*load/) == 0 in @fold
+count(/^\s*store/) == 0 in @turned
+count(/^\s*load/) == 0 in @turned

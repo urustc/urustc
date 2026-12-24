@@ -385,6 +385,11 @@ impl<'q> Selecting<'q> {
                                 i = inst.next;
                                 continue;
                             }
+                            // A block stores its results at such addresses.
+                            if inst.op == Opcode::Asm {
+                                i = inst.next;
+                                continue;
+                            }
                             visit_resolved_operands(
                                 program,
                                 body,

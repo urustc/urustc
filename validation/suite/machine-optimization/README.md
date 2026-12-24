@@ -196,6 +196,11 @@ Neither function then uses its frame. A block with a memory operand, or with
 a result whose address lies in a register that the block writes, may still
 copy its operands to the frame.
 
+In `524-assembly-result-slots` at O3, the results go to local variables. The
+address of a frame slot that a block writes to needs no register, as at a
+store, so it cannot be in one of the block's own. `turned` then has no slot
+left, and the loop of `fold` stores and reads at most one.
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;
