@@ -13,7 +13,7 @@
 //! prelude; a crate the graph only reaches through another provider has
 //! no name in the client.
 
-use super::{Artifact, Decl, DeclKind, Graph, ROOT};
+use super::{Artifact, Decl, DeclKind, Entry, Graph, ROOT};
 use crate::names::intern::NameId;
 use crate::names::{Binding, Crate, Def, DefKind, NONE, Ns, Origin, PUBLIC, Scope, ScopeKind};
 
@@ -904,7 +904,10 @@ pub fn publish(k: &mut Crate, graph: Graph) {
     imported.primitive_bindings = primitives;
     imported.unnamed = k.underscore_imports.len();
     imported.named = vec![false; imported.roots.len()];
-    for (alias, c, _) in imported.graph.externs.iter().filter(|e| e.2) {
+    for (alias, c, entry) in &imported.graph.externs {
+        if *entry == Entry::Never {
+            continue;
+        }
         let name = k.names.intern(alias);
         k.bind_extern_prelude(name, imported.roots[*c as usize]);
     }

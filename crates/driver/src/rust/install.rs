@@ -16,7 +16,7 @@ use urc_frontend_rust::diagnostics;
 use urc_frontend_rust::lints::Level;
 use urc_frontend_rust::lints::commandline::CommandLine;
 use urc_frontend_rust::metadata::profiles::SourceRole;
-use urc_frontend_rust::metadata::{Extern, Graph, HOSTED_CORE_PROFILE};
+use urc_frontend_rust::metadata::{Entry, Extern, Graph, HOSTED_CORE_PROFILE};
 use urc_frontend_rust::session::Session;
 
 use super::files::{Files, Sources};
@@ -125,7 +125,7 @@ pub fn one(sysroot: &Sysroot, named: &str) -> Result<bool, String> {
     let externs = earlier.map(|earlier| Extern {
         alias: earlier.name.to_owned(),
         path: set.metadata(earlier.name),
-        prelude: true,
+        prelude: Entry::Always,
     });
     // `core` is its own provider.
     let graph = match library.name {

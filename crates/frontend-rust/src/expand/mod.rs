@@ -1681,7 +1681,7 @@ pub fn expand_crate(
     provider: &mut dyn ExpandProvider,
     config: &Config,
     crate_name: Option<String>,
-    graph: crate::metadata::Graph,
+    mut graph: crate::metadata::Graph,
     guests: &[Guest],
 ) -> Result<Expanded, ExpandError> {
     let stem = file_name_stem(&file_name);
@@ -1704,6 +1704,9 @@ pub fn expand_crate(
         };
         names::load::load(removed, None, provider, &config, true).map_err(plain)?;
         head = Some(names::load::RootHead::default());
+    }
+    if let Some(head) = &head {
+        graph.decline(head.no_std, head.no_core);
     }
     // A `no_std` client of a source core (the consumers) gets rustc's
     // injection (`rustc_builtin_macros::standard_library_imports`): the

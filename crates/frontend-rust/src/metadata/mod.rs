@@ -313,7 +313,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use extent::Extent;
-pub use graph::{Extern, Graph};
+pub use graph::{Entry, Extern, Graph};
 pub use profiles::{
     GENERATED_PROFILE, HOSTED_CORE_PROFILE, LIBRARY_PROFILE, PROVIDING_PROFILE, is_hosted,
     is_providing,

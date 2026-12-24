@@ -13,12 +13,22 @@ use super::{
 pub struct Graph {
     pub crates: Vec<Artifact>,
     /// Each `--extern` alias, its crate and whether it enters the extern
-    /// prelude (a `noprelude:` alias only names its crate in `extern
-    /// crate`).
-    pub externs: Vec<(String, u32, bool)>,
+    /// prelude.
+    pub externs: Vec<(String, u32, Entry)>,
     /// The aliases that name no crate, and what a use of one reports: two
     /// crates were given for it, or none was found.
     pub unusable: Vec<(String, String)>,
+}
+
+/// Whether an alias enters the extern prelude.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Entry {
+    Always,
+    /// Unless the root declines the library: `core` in a `no_core` crate,
+    /// `std` in that and in a `no_std` one.
+    Unless,
+    /// A `noprelude:` alias only names its crate in `extern crate`.
+    Never,
 }
 
 /// A `--extern [noprelude:]ALIAS=FILE` argument.
@@ -26,8 +36,7 @@ pub struct Graph {
 pub struct Extern {
     pub alias: String,
     pub path: PathBuf,
-    /// Whether the alias enters the extern prelude.
-    pub prelude: bool,
+    pub prelude: Entry,
 }
 
 impl Graph {
@@ -93,6 +102,15 @@ impl Graph {
         }
         graph.link()?;
         Ok(graph)
+    }
+
+    /// Settles the library aliases a root may decline by what it says.
+    pub fn decline(&mut self, no_std: bool, no_core: bool) {
+        for (alias, _, entry) in &mut self.externs {
+            if *entry == Entry::Unless && (no_core || no_std && alias == "std") {
+                *entry = Entry::Never;
+            }
+        }
     }
 
     /// Crate `c`'s place among the crates by name and disambiguator, the

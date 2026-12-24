@@ -10,7 +10,7 @@ use urc_frontend_rust::expand::Guest;
 use urc_frontend_rust::metadata::profiles::{
     BOOTSTRAP_PROFILE, SOURCE_PROFILES, SourceRole, is_crate_name, is_disambiguator,
 };
-use urc_frontend_rust::metadata::{Extern, LIBRARY_PROFILE, PROVIDING_PROFILE};
+use urc_frontend_rust::metadata::{Entry, Extern, LIBRARY_PROFILE, PROVIDING_PROFILE};
 use urc_frontend_rust::source::Input;
 
 use super::super::inspect;
@@ -63,8 +63,8 @@ impl Invocation {
         let client = matches!(self.request.source, SourceRole::Client { .. });
         let one = |value: &String| {
             let (prelude, rest) = match value.strip_prefix("noprelude:") {
-                Some(rest) => (false, rest),
-                None => (true, value.as_str()),
+                Some(rest) => (Entry::Never, rest),
+                None => (Entry::Always, value.as_str()),
             };
             let Some((alias, path)) = rest.split_once('=') else {
                 return Err("--extern requires [noprelude:]ALIAS=METADATA".to_owned());

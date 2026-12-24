@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-undeclared-std-in-no-std-reject/main.rs",
+  "source_sha256": "a257ee23d0c2bafec55438c6f46aebaddb3b64bde5269e26da176e11931651a3",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "unresolved value name"
+  }
+}

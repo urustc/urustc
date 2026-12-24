@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use super::options::Extern;
 use urc_frontend_rust::expand::procedural::root::SERVER;
-use urc_frontend_rust::metadata::{self, Artifact, Graph, Identity};
+use urc_frontend_rust::metadata::{self, Artifact, Entry, Graph, Identity};
 use urc_frontend_rust::names::FxSet;
 
 /// The disambiguator of the sysroot's crates but `core`.
@@ -35,16 +35,16 @@ impl Set {
         self.folder.join(format!("lib{name}.rlib"))
     }
 
-    /// The libraries every crate can name, with whether their names are
-    /// in the extern prelude: rustc's others need `extern crate`.
+    /// The libraries every crate can name: rustc's others than `core` and
+    /// `std` need `extern crate`.
     fn externs(&self) -> Vec<metadata::Extern> {
-        const NAMED: [(&str, bool); 6] = [
-            ("std", true),
-            ("core", true),
-            ("alloc", false),
-            ("compiler_builtins", false),
-            ("proc_macro", false),
-            ("test", false),
+        const NAMED: [(&str, Entry); 6] = [
+            ("std", Entry::Unless),
+            ("core", Entry::Unless),
+            ("alloc", Entry::Never),
+            ("compiler_builtins", Entry::Never),
+            ("proc_macro", Entry::Never),
+            ("test", Entry::Never),
         ];
         let named = NAMED.iter().map(|&(name, prelude)| metadata::Extern {
             alias: name.to_owned(),
@@ -123,7 +123,7 @@ pub fn graph(
         own.push(metadata::Extern {
             alias: SERVER.to_owned(),
             path: set.metadata(SERVER),
-            prelude: false,
+            prelude: Entry::Never,
         });
     }
     for used in externs {
@@ -143,7 +143,7 @@ pub fn graph(
         named.push(metadata::Extern {
             alias: used.name.clone(),
             path,
-            prelude: true,
+            prelude: Entry::Always,
         });
     }
     let own = own.into_iter();
