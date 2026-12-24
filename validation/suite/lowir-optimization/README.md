@@ -947,6 +947,14 @@ of the vector, join the scalars with `vector` operations (`fromi64` and
 Known lanes make a constant (`reversed`). Keep the load when a later store
 changed a part of a lane, or when another function can write the array.
 
+In `729-a-total-lent-after-the-loop`, a loop adds to a local total, and only
+after the loop another function gets its address. Until then no one else sees
+the total. Keep it in a register and store it once before the address is taken
+(`total`), also if forwarding has already removed the load in the loop and
+only the store is left. A cleanup of the loop can take the value of the last
+round from a phi (`total_or_note`). In `total_shown` each round lends the
+total, so each round has to store it.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

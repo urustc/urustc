@@ -7,7 +7,6 @@ use super::*;
 struct Uses {
     address: Option<(BlockId, InstId)>,
     init: Option<BlockId>,
-    loaded: bool,
     updated: bool,
     blocked: bool,
 }
@@ -38,7 +37,7 @@ fn collect(body: &FunctionBody) -> Result<Vec<Uses>, BadAlloc> {
                 } else if inst.r#type != ty || inst.flags & IF_VOLATILE.0 != 0 {
                     u.blocked = true;
                 } else if inst.op == Opcode::Load && inst.ops[0] == v {
-                    u.loaded = true;
+                    // The private prefix takes over what it reads.
                 } else if inst.op == Opcode::Store
                     && inst.ops[1] == v
                     && !inst.ops[0].is(ValueKind::Slot)
@@ -226,7 +225,7 @@ fn run(c: &mut FunctionContext) -> Result<bool, BadAlloc> {
         let (Some((block, addr)), Some(init)) = (u.address, u.init) else {
             continue;
         };
-        if u.blocked || !u.loaded || !u.updated || !eligible(&c.body.slots[s]) || init == block {
+        if u.blocked || !u.updated || !eligible(&c.body.slots[s]) || init == block {
             continue;
         }
         if trials == 4 {

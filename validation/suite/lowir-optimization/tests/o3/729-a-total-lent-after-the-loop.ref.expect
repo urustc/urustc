@@ -1,0 +1,10 @@
+# explicit-outcomes
+
+# The total is in a register until its address is taken.
+count(store) == 1 in @total
+none(/load i64 \$total/) in @total
+# This one also stores what the cleanup notes.
+count(store) == 2 in @total_or_note
+none(/load i64 \$total/) in @total_or_note
+# Another function sees the total in each round.
+count(store) >= 2 in @total_shown

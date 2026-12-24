@@ -1,0 +1,146 @@
+declare function @abort() -> void [return=noreturn, linkage=c, binding=strong, object=abort]
+
+global @table : obj<32x8> [binding=internal] = {
+  i64 10
+  i64 200
+  i64 3000
+  i64 40000
+}
+global @indexes : obj<40x8> [binding=internal] = {
+  i64 3
+  i64 0
+  i64 1
+  i64 0
+  i64 9
+}
+global @noted : i64 [binding=internal] = zero
+
+function @twice(%total : ptr) -> i64 [no_inline=yes] {
+  block ^entry:
+    %value = load i64 %total
+    %sum = binary add i64 %value, %value
+    return i64 %sum
+}
+function @total(%rows : ptr, %indexes : ptr, %count : i64) -> i64 [no_inline=yes] {
+  slot $total : i64
+
+  block ^entry:
+    %empty = cmp eq i64 %count, 0
+    branch %empty, ^exit, ^loop
+
+  block ^loop:
+    %old = phi i64 [^entry: 0, ^valid: %sum]
+    %i = phi i64 [^entry: 0, ^valid: %next]
+    %at = index i64 %indexes, %i
+    %index = load i64 %at
+    eh_cleanup ^drop
+    %valid = cmp ult i64 %index, 4
+    branch %valid, ^valid, ^fail
+
+  block ^fail:
+    call void @abort()
+    unreachable
+
+  block ^valid:
+    %row = index i64 %rows, %index
+    %item = load i64 %row
+    eh_end
+    %sum = binary add i64 %item, %old
+    %next = binary add i64 %i, 1
+    %more = cmp ult i64 %next, %count
+    branch %more, ^loop, ^exit
+
+  block ^exit:
+    %t12 = phi i64 [^entry: 0, ^valid: %sum]
+    store i64 %t12, $total
+    %lent = addr $total
+    %twice = call i64 @twice(%lent)
+    return i64 %twice
+
+  block ^drop:
+    resume
+}
+function @total_or_note(%rows : ptr, %indexes : ptr, %count : i64) -> i64 [no_inline=yes] {
+  slot $total : i64
+
+  block ^entry:
+    %empty = cmp eq i64 %count, 0
+    branch %empty, ^exit, ^loop
+
+  block ^loop:
+    %t2 = phi i64 [^entry: 0, ^valid: %sum]
+    %old = phi i64 [^entry: 0, ^valid: %sum]
+    %i = phi i64 [^entry: 0, ^valid: %next]
+    %at = index i64 %indexes, %i
+    %index = load i64 %at
+    eh_cleanup ^note
+    %valid = cmp ult i64 %index, 4
+    branch %valid, ^valid, ^fail
+
+  block ^fail:
+    call void @abort()
+    unreachable
+
+  block ^valid:
+    %row = index i64 %rows, %index
+    %item = load i64 %row
+    eh_end
+    %sum = binary add i64 %item, %old
+    %next = binary add i64 %i, 1
+    %more = cmp ult i64 %next, %count
+    branch %more, ^loop, ^exit
+
+  block ^exit:
+    %t13 = phi i64 [^entry: 0, ^valid: %sum]
+    store i64 %t13, $total
+    %lent = addr $total
+    %twice = call i64 @twice(%lent)
+    return i64 %twice
+
+  block ^note:
+    store i64 %t2, @noted
+    resume
+}
+function @total_shown(%rows : ptr, %count : i64) -> i64 [no_inline=yes] {
+  slot $total : i64
+
+  block ^entry:
+    store i64 0, $total
+    jump ^loop
+
+  block ^loop:
+    %old = phi i64 [^entry: 0, ^loop: %sum]
+    %i = phi i64 [^entry: 0, ^loop: %next]
+    %shown = phi i64 [^entry: 0, ^loop: %all]
+    %row = index i64 %rows, %i
+    %item = load i64 %row
+    %sum = binary add i64 %item, %old
+    store i64 %sum, $total
+    %lent = addr $total
+    %twice = call i64 @twice(%lent)
+    %all = binary add i64 %shown, %twice
+    %next = binary add i64 %i, 1
+    %more = cmp ult i64 %next, %count
+    branch %more, ^loop, ^exit
+
+  block ^exit:
+    return i64 %all
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %table = addr @table
+    %indexes = addr @indexes
+    %four = call i64 @total(%table, %indexes, 4)
+    %none = call i64 @total(%table, %indexes, 0)
+    %two = call i64 @total_or_note(%table, %indexes, 2)
+    %shown = call i64 @total_shown(%table, 3)
+    %a0 = cmp eq i64 %four, 80440
+    %a1 = cmp eq i64 %none, 0
+    %a2 = cmp eq i64 %two, 80020
+    %b0 = binary and i1 %a0, %a1
+    %a3 = cmp eq i64 %shown, 6860
+    %b1 = binary and i1 %a2, %a3
+    %good = binary and i1 %b0, %b1
+    %t14 = select i32 %good, 0, 1
+    return i32 %t14
+}
