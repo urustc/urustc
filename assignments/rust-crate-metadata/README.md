@@ -172,11 +172,11 @@ An object of an imported trait keeps the associated types that the trait's
 supertraits fix, as in `trait Numbers: Iterator<Item = u32>`. Restore these
 equalities with the supertraits: `dyn Numbers` needs no `Item` of its own
 ([example](../../validation/suite/rust-crate-metadata/tests/spec/hosted-imported-object-outputs/main.rs)).
+A bound in a [`where Self:` clause](../../validation/suite/rust-crate-metadata/tests/spec/hosted-library-self-clauses/main.rs)
+of the trait is a supertrait too.
 
 An imported alias can project from its own parameters, as crypto-common's
 `Block<B> = Array<u8, <B as BlockSizeUser>::BlockSize>`. Its provider cannot
-A bound in a [`where Self:` clause](../../validation/suite/rust-crate-metadata/tests/spec/hosted-library-self-clauses/main.rs)
-of the trait is a supertrait too.
 normalize that projection, because only a use names `B`. Apply it as a local
 alias: prove `Core: BlockSizeUser` at the use and normalize, so `Block<Core>`
 is `Array<u8, N>` for the `N` that `Core`'s impl names, in signatures, fields,
