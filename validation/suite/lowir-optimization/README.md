@@ -889,6 +889,13 @@ finds its zero through the address of a constant. Recognize it there too, in
 `signs` and in the loop of `count_signs`. The constant that `further_on`
 loads lies behind the zeros, and `main` writes the global of `below_limit`.
 
+In `722-a-large-object-on-its-way`, an object is copied into a slot, a test
+follows, and the slot is copied to its last place. Where the program declares
+`memmove`, one call of it does the work of both copies, for the two places
+may overlap. The slot can be named by its address, or be two slots in a row.
+Keep the slot where the source changes in between or where it is read again.
+A small object stays with the two copies in place.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

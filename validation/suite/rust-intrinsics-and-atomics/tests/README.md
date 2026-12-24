@@ -21,6 +21,12 @@
   Passing the record to a function through a pointer must preserve the same
   bytes as a direct call, even for sizes such as three or fifteen bytes.
 
+- An object of 512 bytes or more that is read into a slot declares
+  `memmove`, as [large moves](spec/hosted-large-moves/main.rs) do. An
+  optimizer can then move the object to its last place without the slot.
+  The two places can overlap. A write to the first place in between, or a
+  later read of the slot, needs the slot.
+
 The released `runtime-memory` component publishes `units/runtime-memory.json`
 and the reference sidecars of its 323 cases; see the
 [release record](../../docs/pa28-runtime-memory-release.md) for its deferred

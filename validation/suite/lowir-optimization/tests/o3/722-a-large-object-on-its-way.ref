@@ -1,0 +1,236 @@
+declare function @memmove(%to : ptr, %from : ptr, %bytes : i64) -> ptr [unwind=no, linkage=c]
+
+global @words : obj<1024x8> [binding=internal] = {
+  zero 1024
+}
+
+function @direct(%base : ptr, %from : i64, %to : i64, %end : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %source = index u8 %base, %from
+    %last = binary add i64 %to, 768
+    %fits = cmp ule i64 %last, %end
+    branch %fits, ^write, ^outside
+
+  block ^write:
+    %place = index u8 %base, %to
+    %t5 = call ptr @memmove(%place, %source, 768)
+    return i64 0
+
+  block ^outside:
+    return i64 1
+}
+function @by_address(%base : ptr, %from : i64, %to : i64, %end : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %source = index u8 %base, %from
+    %last = binary add i64 %to, 768
+    %fits = cmp ule i64 %last, %end
+    branch %fits, ^write, ^outside
+
+  block ^write:
+    %place = index u8 %base, %to
+    %t5 = call ptr @memmove(%place, %source, 768)
+    return i64 0
+
+  block ^outside:
+    return i64 1
+}
+function @two_slots(%base : ptr, %from : i64, %to : i64, %end : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %source = index u8 %base, %from
+    %last = binary add i64 %to, 768
+    %fits = cmp ule i64 %last, %end
+    branch %fits, ^write, ^outside
+
+  block ^write:
+    %place = index u8 %base, %to
+    %t5 = call ptr @memmove(%place, %source, 768)
+    return i64 0
+
+  block ^outside:
+    return i64 1
+}
+function @changed(%base : ptr, %from : i64, %to : i64, %end : i64) -> i64 [no_inline=yes] {
+  slot $object : obj<768x8>
+
+  block ^entry:
+    %source = index u8 %base, %from
+    copyobj 768x8 %source, $object
+    store volatile i64 77, %source
+    %last = binary add i64 %to, 768
+    %fits = cmp ule i64 %last, %end
+    branch %fits, ^write, ^outside
+
+  block ^write:
+    %place = index u8 %base, %to
+    copyobj 768x8 $object, %place
+    return i64 0
+
+  block ^outside:
+    return i64 1
+}
+function @read_after(%base : ptr, %from : i64, %to : i64, %end : i64) -> i64 [no_inline=yes] {
+  slot $object : obj<768x8>
+
+  block ^entry:
+    %source = index u8 %base, %from
+    %slot = addr $object
+    copyobj 768x8 %source, %slot
+    %last = binary add i64 %to, 768
+    %fits = cmp ule i64 %last, %end
+    branch %fits, ^write, ^outside
+
+  block ^write:
+    %place = index u8 %base, %to
+    copyobj 768x8 %slot, %place
+    %inside = index u8 %slot, %from
+    %word = load i64 %inside
+    return i64 %word
+
+  block ^outside:
+    return i64 1
+}
+function @small(%base : ptr, %from : i64, %to : i64, %end : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %source = index u8 %base, %from
+    %t2 = load v128 %source
+    %t3 = index i8 [projection=field] %source, 16
+    %t4 = load v128 %t3
+    %t5 = index i8 [projection=field] %source, 32
+    %t6 = load v128 %t5
+    %t7 = index i8 [projection=field] %source, 48
+    %t8 = load v128 %t7
+    %last = binary add i64 %to, 64
+    %fits = cmp ule i64 %last, %end
+    branch %fits, ^write, ^outside
+
+  block ^write:
+    %place = index u8 %base, %to
+    store v128 %t2, %place
+    %t12 = index i8 [projection=field] %place, 16
+    store v128 %t4, %t12
+    %t13 = index i8 [projection=field] %place, 32
+    store v128 %t6, %t13
+    %t14 = index i8 [projection=field] %place, 48
+    store v128 %t8, %t14
+    return i64 0
+
+  block ^outside:
+    return i64 1
+}
+function @sum(%base : ptr, %start : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    jump ^unrolled_1
+
+  block ^unrolled_1:
+    %t1 = phi i64 [^unrolled_1: %t19, ^entry: 0]
+    %t2 = phi i64 [^unrolled_1: %t18, ^entry: %start]
+    %t3 = index i64 %base, %t1
+    %t4 = load i64 %t3
+    %t5 = binary mul i64 %t2, 31
+    %t6 = binary add i64 %t4, %t5
+    %t7 = binary mul i64 %t6, 31
+    %t8 = index i64 %t3, 1
+    %t9 = load i64 %t8
+    %t10 = binary add i64 %t9, %t7
+    %t11 = binary mul i64 %t10, 31
+    %t12 = index i64 %t3, 2
+    %t13 = load i64 %t12
+    %t14 = binary add i64 %t13, %t11
+    %t15 = binary mul i64 %t14, 31
+    %t16 = index i64 %t3, 3
+    %t17 = load i64 %t16
+    %t18 = binary add i64 %t17, %t15
+    %t19 = binary add i64 %t1, 4
+    %t20 = cmp ne i64 %t19, 128
+    branch %t20, ^unrolled_1, ^loop_exit_2
+
+  block ^loop_exit_2:
+    return i64 %t18
+}
+function @fill(%base : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    %t1 = copy i64 -7046029254386353131
+    jump ^unrolled_1
+
+  block ^unrolled_1:
+    %t2 = phi i64 [^unrolled_1: %t18, ^entry: 0]
+    %t3 = index i64 %base, %t2
+    %t4 = binary mul i64 %t2, %t1
+    %t5 = binary add i64 %t2, %t4
+    store i64 %t5, %t3
+    %t6 = binary add i64 %t2, 1
+    %t7 = index i64 %t3, 1
+    %t8 = binary mul i64 %t6, %t1
+    %t9 = binary add i64 %t6, %t8
+    store i64 %t9, %t7
+    %t10 = binary add i64 %t2, 2
+    %t11 = index i64 %t3, 2
+    %t12 = binary mul i64 %t10, %t1
+    %t13 = binary add i64 %t10, %t12
+    store i64 %t13, %t11
+    %t14 = binary add i64 %t2, 3
+    %t15 = index i64 %t3, 3
+    %t16 = binary mul i64 %t14, %t1
+    %t17 = binary add i64 %t14, %t16
+    store i64 %t17, %t15
+    %t18 = binary add i64 %t2, 4
+    %t19 = cmp ne i64 %t18, 128
+    branch %t19, ^unrolled_1, ^loop_exit_2
+
+  block ^loop_exit_2:
+    return void
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %base = addr @words
+    call void @fill(%base)
+    %r0 = call i64 @direct(%base, 0, 8, 1024)
+    %h1 = call i64 @sum(%base, %r0)
+    %r1 = call i64 @direct(%base, 200, 40, 1024)
+    %s1 = binary mul i64 %h1, 31
+    %a1 = binary add i64 %r1, %s1
+    %h2 = call i64 @sum(%base, %a1)
+    %r2 = call i64 @by_address(%base, 16, 0, 1024)
+    %s2 = binary mul i64 %h2, 31
+    %a2 = binary add i64 %r2, %s2
+    %h3 = call i64 @sum(%base, %a2)
+    %r3 = call i64 @by_address(%base, 8, 248, 1024)
+    %s3 = binary mul i64 %h3, 31
+    %a3 = binary add i64 %r3, %s3
+    %h4 = call i64 @sum(%base, %a3)
+    %r4 = call i64 @two_slots(%base, 0, 256, 1024)
+    %s4 = binary mul i64 %h4, 31
+    %a4 = binary add i64 %r4, %s4
+    %h5 = call i64 @sum(%base, %a4)
+    %r5 = call i64 @two_slots(%base, 256, 8, 1024)
+    %s5 = binary mul i64 %h5, 31
+    %a5 = binary add i64 %r5, %s5
+    %h6 = call i64 @sum(%base, %a5)
+    %r6 = call i64 @changed(%base, 0, 64, 1024)
+    %s6 = binary mul i64 %h6, 31
+    %a6 = binary add i64 %r6, %s6
+    %h7 = call i64 @sum(%base, %a6)
+    %r7 = call i64 @changed(%base, 128, 8, 1024)
+    %s7 = binary mul i64 %h7, 31
+    %a7 = binary add i64 %r7, %s7
+    %h8 = call i64 @sum(%base, %a7)
+    %r8 = call i64 @read_after(%base, 8, 16, 1024)
+    %s8 = binary mul i64 %h8, 31
+    %a8 = binary add i64 %r8, %s8
+    %h9 = call i64 @sum(%base, %a8)
+    %r9 = call i64 @small(%base, 8, 16, 1024)
+    %s9 = binary mul i64 %h9, 31
+    %a9 = binary add i64 %r9, %s9
+    %h10 = call i64 @sum(%base, %a9)
+    %r10 = call i64 @direct(%base, 0, 264, 1024)
+    %s10 = binary mul i64 %h10, 31
+    %a10 = binary add i64 %r10, %s10
+    %h11 = call i64 @sum(%base, %a10)
+    %r11 = call i64 @by_address(%base, 0, 264, 1024)
+    %s11 = binary mul i64 %h11, 31
+    %a11 = binary add i64 %r11, %s11
+    %h12 = call i64 @sum(%base, %a11)
+    %wrong = cmp ne i64 %h12, 5353523599714623142
+    %code = convert zext i32 i1 %wrong
+    return i32 %code
+}

@@ -1756,11 +1756,16 @@ fn join_checked_moves(
     if options.minimize_size || !super::library_copies_cpp::has_snapshot_slot(&context.body) {
         return Ok(false);
     }
-    run_pass(
+    let changed = run_pass(
         context,
         &super::library_copies_cpp::JOIN_CHECKED_MOVES,
         c"join_checked_moves",
-    )
+    )?;
+    if changed {
+        // The address of the slot has no use left.
+        run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
+    }
+    Ok(changed)
 }
 
 fn finish_optimization_passes(
@@ -1972,6 +1977,8 @@ fn finish_optimization_passes(
     }
     changed = join_checked_moves(context, options)? || changed;
     if options.level >= 3 && finish_late_slot_cleanup(context)? {
+        // Two slots in a row can have become one.
+        join_checked_moves(context, options)?;
         changed = true;
     }
     if options.level >= 3 && run_pass(context, &super::cfg_cleanup_cpp::TAIL_MERGE, c"tail_merge")?

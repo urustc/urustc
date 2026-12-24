@@ -70,6 +70,19 @@ fn hosted_move(c: &FunctionContext) -> Option<SymbolId> {
     Some(id)
 }
 
+/// The slot that `value` names, itself or by its address.
+fn slot_of(body: &FunctionBody, value: Value) -> Option<u32> {
+    if value.is(ValueKind::Slot) {
+        return Some(value.index);
+    }
+    let def = value
+        .is(ValueKind::Temp)
+        .then(|| body.temps[value.index as usize].def)
+        .filter(|&def| def != kNoId)?;
+    let inst = &body.instructions[def as usize];
+    (inst.op == Opcode::Addr && inst.ops[0].is(ValueKind::Slot)).then_some(inst.ops[0].index)
+}
+
 fn census(body: &FunctionBody) -> Result<Vec<Snapshot>, BadAlloc> {
     let mut slots = Vec::new();
     vector::assign(&mut slots, body.slots.len(), Snapshot::default())?;
@@ -77,20 +90,21 @@ fn census(body: &FunctionBody) -> Result<Vec<Snapshot>, BadAlloc> {
         let mut at = body.blocks[block as usize].first;
         while at != kNoId {
             let inst = &body.instructions[at as usize];
-            for_each_operand_const(body, inst, |&v| {
-                if v.is(ValueKind::Slot) {
-                    let entry = &mut slots[v.index as usize];
-                    entry.uses = entry.uses.saturating_add(1);
-                }
-                Ok::<_, BadAlloc>(())
-            })?;
+            // The uses of an address count, not the address itself.
+            if inst.op != Opcode::Addr {
+                for_each_operand_const(body, inst, |&v| {
+                    if let Some(slot) = slot_of(body, v) {
+                        let entry = &mut slots[slot as usize];
+                        entry.uses = entry.uses.saturating_add(1);
+                    }
+                    Ok::<_, BadAlloc>(())
+                })?;
+            }
             if long_copy(body, inst, 512, 3072) {
-                let (from, to) = (inst.ops[0], inst.ops[1]);
-                if from.is(ValueKind::Temp) && to.is(ValueKind::Slot) {
-                    slots[to.index as usize].first = Some((block, at));
-                }
-                if from.is(ValueKind::Slot) && to.is(ValueKind::Temp) {
-                    slots[from.index as usize].last = Some((block, at));
+                match (slot_of(body, inst.ops[0]), slot_of(body, inst.ops[1])) {
+                    (None, Some(to)) => slots[to as usize].first = Some((block, at)),
+                    (Some(from), None) => slots[from as usize].last = Some((block, at)),
+                    _ => {}
                 }
             }
             at = inst.next;

@@ -18,10 +18,13 @@ use super::direct::FIRST_PARAM_SLOT;
 use super::func::Frame;
 use super::{LResult, Lower, Native, UNSUPPORTED};
 use crate::bodies::{Place, ProjKind};
-use crate::lowered::{BinOp, Inst, Operand, Pred, Ty};
+use crate::lowered::{BinOp, Inst, MEMMOVE, Operand, Pred, SYM_MEMORY, Ty};
 use crate::names::NONE;
 use crate::types::layout::{GENERIC, NULL_CARRIER};
 use crate::types::ty::{self, TyId, TyKind};
+
+/// The least size of an object that is copied by a call of the library.
+const LIBRARY_COPY: u64 = 512;
 
 /// How values of a type are represented.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -711,6 +714,12 @@ impl Lower<'_> {
                     NONE => self.obj_slot(size, align),
                     home => home,
                 };
+                // Where the slot only takes the object on to another place,
+                // the optimizer moves it there directly. The two places can
+                // overlap, so it needs this function.
+                if size >= LIBRARY_COPY && !matches!(at.addr, Addr::Slot(_)) {
+                    self.demand_memory(SYM_MEMORY + MEMMOVE as u32);
+                }
                 let src = self.copy_end(frame, at);
                 let dst = self.copy_slot(fresh);
                 self.transfer(t, src, at.align, dst, align);

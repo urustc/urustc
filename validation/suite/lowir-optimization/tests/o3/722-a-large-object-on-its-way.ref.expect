@@ -1,0 +1,12 @@
+# explicit-outcomes
+
+count(copyobj) == 0 in @direct
+count(call) == 1 in @direct
+count(copyobj) == 0 in @by_address
+count(call) == 1 in @by_address
+count(copyobj) == 0 in @two_slots
+count(call) == 1 in @two_slots
+# These need what the slot holds.
+count(copyobj) == 2 in @changed
+count(copyobj) == 2 in @read_after
+none(call) in @small

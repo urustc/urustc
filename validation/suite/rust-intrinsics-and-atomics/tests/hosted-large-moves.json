@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-large-moves/main.rs",
+  "source_sha256": "717d6a9036f9cbb54d67319d2f0ff5abe2f55bd93f9fcc78d6f8f2ea668ca372",
+  "stdout": "restored a3c5160288f14cc2\nrestored 88aa2bc7cd1c55d7\nshifted 0 to 0: 78a943ce720a853e\nshifted 0 to 1: 9d071a2ba5b6ee09\nshifted 1 to 0: 78a943b0720a853e\nshifted 100 to 53: 37c5931262ef0b2b\nshifted 53 to 149: d8dfe26a9b58b408\nshifted 149 to 53: d8dfe26a9b58b408\nshifted 204 to 200: a45a6a0fc1343de4\nshifted 200 to 205: a45a6a0fc1343de4\nchanged c77af0ba554b271a f9c8265267cfbae3\nexchanged ef0920c301a29fde\nread fffff64cffffffa0 83c920c336229fdc\ndc6eeaf21f6b75e7\n8ddd5e43ed6ebd84\n76f961646caed7ff\n3abb86881d6b3d33\n",
+  "lowir_checks": [
+    "* has ^declare function @memmove\\(.* -> ptr \\[unwind=no, linkage=c\\]$",
+    "@restore_in has copyobj 768x8 %t\\d+, (\\$\\S+)\\s[^{]*copyobj 768x8 \\1, %t"
+  ]
+}
