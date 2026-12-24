@@ -2,6 +2,9 @@
 
 self-build  Build this workspace with rustc and with urustc, then with the two compilers they made.
 codegen     Compile and run the programs of benchmarks/rust-codegen.
+std         Build the standard library with rustc and with urustc.
+crates      Compile the well-known crates of rustc-perf.
+runtime     Run the runtime benchmarks of rustc-perf.
 report      Write a result's report, with the change since the last published result.
 publish     Put a result on the badge branch.
 """
@@ -9,6 +12,7 @@ import argparse
 import datetime
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -28,6 +32,8 @@ from godot_results import git_history
 from installed import clean_environment, install
 import library_benchmark_badges as badges
 import public_benchmarks as public
+import rust_reports as reports
+from rust_reports import STARTUP
 
 
 def load(name, path):
@@ -41,6 +47,7 @@ def load(name, path):
 course = load('rust_course_bootstrap', 'rust-course/bootstrap.py')
 costs = load('rust_cargo_costs', 'benchmarks/rust-cargo/run.py')
 programs = load('rust_codegen_programs', 'benchmarks/rust-codegen/run.py')
+runtimes = load('rust_runtime_programs', 'benchmarks/rust-runtime/run.py')
 
 LEVELS = ('0', '3')
 # The package whose executables are the compiler and its stage tools.
@@ -48,10 +55,10 @@ PACKAGE = ('-p', 'urc-c-api', '--bins')
 BUILD_TIMEOUT = 3600
 # The units that a report lists.
 LARGEST, FURTHEST = 12, 8
-# The cases that end within milliseconds, whose time is that of starting a process.
-STARTUP = ('minimal', 'table')
-# A change of a cost below this is not listed.
-NOTABLE = 0.02
+# A change below this is not listed: of a count, and of the CPU time of a single crate.
+NOTABLE, NOTABLE_TIME = 0.02, 0.1
+# Where the sources from rustc-perf stay between runs.
+CACHE = ROOT / 'target/rustc-perf'
 
 
 def cargo_build(cargo, compiler, level, target, jobs):
@@ -151,7 +158,7 @@ def unit_measure():
 
 def measured(args):
     """Run a suite in a scratch folder and write its results, also when it fails."""
-    run, _, usual = SUITES[args.suite]
+    run, _, usual, _ = SUITES[args.suite]
     args.output, args.measure = args.output.resolve(), usual()
     (args.output / 'logs').mkdir(parents=True)
     pinned = Pinned()
@@ -212,111 +219,90 @@ def codegen(args, document, directory, pinned):
     document['speeds']['runtime'] = document['speeds'].pop('runtime-O3')
 
 
+def script(args, directory, suite, driver, pinned, *options):
+    """Runs a suite's own script and returns what it measured. Its output is the log."""
+    found = directory / f'{suite}.json'
+    command = [sys.executable, SOURCE / f'benchmarks/{suite}/run.py', driver, pinned.rustc, '--json', found, *options]
+    log = args.output / 'logs' / f'{suite}.txt'
+    with log.open('w') as output:
+        # The builds go where the results are, not to a temporary folder that may be small.
+        result = subprocess.run(command, stdout=output, stderr=subprocess.STDOUT, env=os.environ | {'TMPDIR': str(directory)})
+    if result.returncode:
+        raise RuntimeError(f'{suite} failed: {log.read_text()[-2000:]}')
+    return json.loads(found.read_text())
+
+
+def standard_library(args, document, directory, pinned):
+    driver, document['sysroot'] = installed(args, directory)
+    found = script(args, directory, 'rust-std', driver, pinned, '--blocks', str(args.blocks), '--measure', args.measure)
+    document['library'] = {name: found[name] for name in ('crates', 'total', 'apart')}
+    document['speeds'] = {'compile-O3': found['total']['rustc']['cpu'] / found['total']['urustc']['cpu']}
+
+
+def judged(document, rows, names, ratio):
+    """Records the speed over what works and the number of failures, for each level."""
+    document['speeds'], document['failures'] = {}, {}
+    for level, name in names.items():
+        found = [row for row in rows if row['level'] == level]
+        document['failures'][name] = sum(row['status'] != 'ok' for row in found)
+        if ratios := [ratio(row) for row in found if row['status'] == 'ok']:
+            document['speeds'][name] = 1 / public.geomean(ratios)
+
+
+def crates(args, document, directory, pinned):
+    driver, document['sysroot'] = installed(args, directory)
+    document['crates'] = script(args, directory, 'rust-crates', driver, pinned, '--cache', args.cache, '--logs',
+                                args.output / 'logs', '--jobs', str(args.jobs), '--blocks', str(args.blocks), '--measure',
+                                args.measure)['rows']
+    judged(document, document['crates'], {level: f'compile-O{level}' for level in LEVELS}, lambda row: row['cpu']['ratio'])
+
+
+def runtime(args, document, directory, pinned):
+    driver, document['sysroot'] = installed(args, directory)
+    document['programs'] = script(args, directory, 'rust-runtime', driver, pinned, '--cache', args.cache, '--logs',
+                                  args.output / 'logs', '--jobs', str(args.jobs), '--blocks', str(args.blocks))['rows']
+    for row in document['programs']:
+        if row['status'] == 'ok':
+            row['mean'] = runtimes.mean(row)
+    judged(document, document['programs'], {'3': 'runtime'}, lambda row: row['mean'])
+
+
 def cpu_ratios(rows, kind):
     """The CPU ratios of urustc to rustc that a mean covers."""
     return [row['values'][0]['cpu'] / row['values'][1]['cpu'] for row in rows
             if row['kind'] == kind and (kind == 'compile' or row['name'] not in STARTUP)]
 
 
-# What runs a suite, its title, and what chooses how it counts.
-SUITES = {'rust-self-build': (self_build, 'Building urustc with rustc and with urustc', unit_measure),
-          'rust-codegen': (codegen, 'Rust code generation against rustc', programs.usual_method)}
-SPEEDS = {'compile-O0': 'Compiling at `-O0`', 'compile-O3': 'Compiling at `-O3`',
-          'runtime-O0': 'Generated code at `-O0`', 'runtime': 'Generated code at `-O3`'}
-
-
-def table(titles, rows):
-    """A Markdown table of numbers with a first column of names."""
-    lines = [titles, ['---', *['---:'] * (len(titles) - 1)], *rows]
-    return ['| ' + ' | '.join(str(cell).replace('|', r'\|') for cell in line) + ' |' for line in lines] + ['']
-
-
-def unit_table(rows, measure):
-    title, scale = {'instructions': ('M instructions', 1e6), 'cpu': ('CPU s', 1)}[measure]
-    digits = 0 if scale > 1 else 2
-    return table(['Unit', f'urustc ({title})', f'rustc ({title})', 'urustc / rustc ↓', 'urustc (MB)', 'rustc (MB)'],
-                 [[row['unit'], *(f'{cost / scale:,.{digits}f}' for cost in row['costs']),
-                   f'{row["costs"][0] / row["costs"][1]:.2f}' if row['costs'][1] else '-',
-                   *(f'{size / 1e6:,.0f}' for size in row['memory'])] for row in rows])
-
-
-def self_build_details(document):
-    measure = document['metadata']['measure']
-    lines = ['The workload is the clean release build of this repository’s compiler and stage tools '
-             '(`cargo build --release -p urc-c-api --bins`): no dependencies from outside the workspace, one codegen '
-             'unit, no LTO. `-O0` changes the optimization level alone.', '', '## Clean builds', '']
-    rows = []
-    for level, built in document.get('builds', {}).items():
-        elapsed = built['elapsed']
-        rows.append([f'`-O{level}`', f'{built["reference_cpu"]:.1f}', f'{built["candidate_cpu"]:.1f}',
-                     public.speed_text(built['ratio']), f'{elapsed["rustc"]:.1f}', f'{elapsed["urustc"]:.1f}',
-                     public.speed_text(elapsed['urustc'] / elapsed['rustc'])])
-    lines += table(['Build', 'rustc (CPU s)', 'urustc (CPU s)', 'CPU speed ↑', 'rustc (elapsed s)',
-                    'urustc (elapsed s)', 'Elapsed speed ↑'], rows)
-    lines += ['CPU seconds are those of Cargo and every process that it starts, the linker included. The compilers '
-              'alternate in ABBA/BAAB blocks, and repeated builds by urustc must be identical.', '']
-    if 'sysroot' in document:
-        lines += ['urustc also builds its standard library once per installation: '
-                  f'{document["sysroot"]["cpu"]:.1f} CPU s, {document["sysroot"]["elapsed"]:.1f} s elapsed. '
-                  'The table does not include that. rustc’s arrives compiled.', '']
-    if paired := document.get('paired'):
-        lines += ['## The generated compiler', '',
-                  'urustc built by rustc and urustc built by urustc, both at `-O3`, each rebuild the workspace at '
-                  '`-O3`. All executables and libraries of every rebuild must be identical.', '',
-                  *public.paired_details(paired, 'rustc', 'urustc'), '']
-        if counted := paired.get('instructions'):
-            seed, own = counted['total']['costs']
-            lines += [f'User instructions of all units: {seed / 1e9:,.1f} G for the rustc-built compiler, '
-                      f'{own / 1e9:,.1f} G for the self-built one (×{own / seed:.3f}).', '']
-    for level, units in document.get('units', {}).items():
-        lines += [f'## Units at `-O{level}`', '',
-                  'One more build, in which each compiler process is measured with the linker that it starts, by '
-                  + ('user instructions.' if measure == 'instructions' else 'CPU time.'), '',
-                  *unit_table([*units['largest'], units['total']], measure), 'Furthest from rustc:', '',
-                  *unit_table(units['highest'], measure)]
-    return lines
-
-
-def codegen_details(document):
-    lines = ['Each compiler builds the programs of '
-             '[benchmarks/rust-codegen](https://github.com/urustc/urustc/tree/main/validation/suite/benchmarks/'
-             'rust-codegen), which must print the same. Times are medians of alternating runs, and speeds are their '
-             f'geometric means, without {" and ".join(f"`{name}`" for name in STARTUP)}, which end within '
-             'milliseconds. '
-             + {'perf': 'Hardware counters', 'cachegrind': 'Cachegrind', 'cpu': 'Nothing'}[
-                 document['metadata']['measure']] + ' counted the instructions.', '']
-
-    def pair(values, cost, scale):
-        first, other = (each.get(cost) for each in values)
-        if not first or not other:
-            return ['-'] * 3
-        return [f'{first / scale:,.1f}', f'{other / scale:,.1f}', f'{first / other:.2f}']
-
-    for level, rows in document.get('levels', {}).items():
-        sizes = {row['name']: row['values'] for row in rows if row['kind'] == 'text'}
-        lines += [f'## Programs at `-O{level}`', '', *table(
-            ['Case', 'urustc (CPU ms)', 'rustc (CPU ms)', 'Ratio ↓', 'urustc (M instr)', 'rustc (M instr)', 'Ratio ↓'],
-            [[row['name'], *pair(row['values'], 'cpu', 1e-3), *pair(row['values'], 'instructions', 1e6)]
-             for row in rows if row['kind'] == 'run']), f'## Compilation at `-O{level}`', '', *table(
-            ['Source', 'urustc (CPU ms)', 'rustc (CPU ms)', 'Ratio ↓', 'urustc (KB of text)', 'rustc (KB of text)',
-             'Ratio ↓'],
-            [[row['name'], *pair(row['values'], 'cpu', 1e-3), *pair(sizes.get(row['name'], ({}, {})), 'bytes', 1e3)]
-             for row in rows if row['kind'] == 'compile'])]
-    return lines
+# What runs a suite, its title, what chooses how it counts, and its part of the report.
+SUITES = {
+    'rust-self-build': (self_build, 'Building urustc with rustc and with urustc', unit_measure, reports.self_build),
+    'rust-codegen': (codegen, 'Rust code generation against rustc', programs.usual_method, reports.codegen),
+    'rust-std': (standard_library, 'Building Rust’s standard library', unit_measure, reports.standard_library),
+    'rust-crates': (crates, 'Compiling well-known crates', unit_measure, reports.crates),
+    'rust-runtime': (runtime, 'Running programs of well-known crates', unit_measure, reports.runtime)}
 
 
 def absolute_costs(document):
-    """Costs of urustc itself by name, and whether they depend on the processor."""
+    """Costs of urustc itself by name, whether they depend on the processor, and the least change that is listed."""
     found = {}
     if 'sysroot' in document:
-        found['Standard library, CPU s'] = document['sysroot']['cpu'], True
+        found['Standard library, CPU s'] = document['sysroot']['cpu'], True, 0
     for level, built in document.get('builds', {}).items():
-        found[f'Build at `-O{level}`, CPU s'] = built['candidate_cpu'], True
+        found[f'Build at `-O{level}`, CPU s'] = built['candidate_cpu'], True, 0
     for level, rows in document.get('levels', {}).items():
         for row in rows:
             for name, title, scale in (('instructions', 'M instr', 1e6), ('bytes', 'bytes', 1)):
                 if row['values'][0].get(name):
-                    found[f'`-O{level}` {row["kind"]} {row["name"]}, {title}'] = row['values'][0][name] / scale, False
+                    found[f'`-O{level}` {row["kind"]} {row["name"]}, {title}'] = (
+                        row['values'][0][name] / scale, False, NOTABLE)
+    for name, costs_of in document.get('library', {}).get('crates', {}).items():
+        found[f'{name}, CPU s'] = costs_of['urustc']['cpu'], True, NOTABLE_TIME
+    for row in document.get('crates', []):
+        if row['status'] == 'ok':
+            found[f'`-O{row["level"]}` {row["name"]}, CPU s'] = row['cpu']['candidate_cpu'], True, NOTABLE_TIME
+    for row in document.get('programs', []):
+        for name, each in row.get('benchmarks', {}).items():
+            found[f'{row["name"]} {name}, CPU ms'] = each['urustc']['cpu'] * 1e3, True, NOTABLE_TIME
     return found
 
 
@@ -327,15 +313,16 @@ def changes(document, earlier):
     if past is None:
         return None
     before = past['metadata']
-    rows = [[SPEEDS[name], f'{past["speeds"][name]:.3f}×', f'{speed:.3f}×', f'{speed / past["speeds"][name] - 1:+.1%}']
+    rows = [[reports.SPEEDS[name], f'{past["speeds"][name]:.3f}×', f'{speed:.3f}×',
+             f'{speed / past["speeds"][name] - 1:+.1%}']
             for name, speed in document['speeds'].items() if past['speeds'].get(name)]
     old, steady = absolute_costs(past), 0
-    for name, (value, local) in absolute_costs(document).items():
+    for name, (value, local, notable) in absolute_costs(document).items():
         if name not in old or (local and before['cpu'] != now['cpu']) or (
                 not local and before['measure'] != now['measure']):
             continue
         change = value / old[name][0] - 1
-        if local or abs(change) >= NOTABLE:
+        if abs(change) >= notable:
             rows.append([name, f'{old[name][0]:,.1f}', f'{value:,.1f}', f'{change:+.1%}'])
         else:
             steady += 1
@@ -349,17 +336,17 @@ def markdown(document):
              f'Reference: {data["rustc"]}. CPU: {data["cpu"]}. Jobs: {data["jobs"]}.', '']
     if document['status'] != 'complete':
         lines += [f'**The measurement failed:** {document["status"]}', '']
-    lines += table(['Speed against rustc ↑', 'CPU time'],
-                   [[SPEEDS[name], public.speed_text(1 / speed)] for name, speed in document.get('speeds', {}).items()])
+    lines += reports.table(['Speed against rustc ↑', 'CPU time'], [
+        [reports.SPEEDS[name], public.speed_text(1 / speed)] for name, speed in document.get('speeds', {}).items()])
     lines += ['Speed is rustc’s CPU time divided by urustc’s; higher is better.', '']
     if past := document.get('changes'):
         lines += ['## Change since the last published result', '',
                   f'Against `{past["revision"][:9]}` on {past["cpu"]}. Advisory: hosted CPU times vary by several '
-                  'percent between runs.', '', *table(['Figure', 'Then', 'Now', 'Change'], past['rows'])]
+                  'percent between runs.', '', *reports.table(['Figure', 'Then', 'Now', 'Change'], past['rows'])]
         if past['steady']:
-            lines += [f'{past["steady"]} other instruction counts and sizes changed by less than {NOTABLE:.0%}.', '']
-    details = self_build_details if document['suite'] == 'rust-self-build' else codegen_details
-    return '\n'.join(lines + details(document)) + '\n'
+            lines += [f'{past["steady"]} other figures changed little: counts and sizes by less than {NOTABLE:.0%}, CPU '
+                      f'times by less than {NOTABLE_TIME:.0%}.', '']
+    return '\n'.join(lines + SUITES[document['suite']][3](document)) + '\n'
 
 
 def report(args):
@@ -408,6 +395,13 @@ def main():
             command.add_argument('--jobs', type=int, required=True)
             command.add_argument('--blocks', type=int, default=1, help='blocks of four clean builds per level')
             command.add_argument('--paired-blocks', type=int, default=2, help='blocks of four rebuilds')
+        elif name == 'rust-std':
+            command.add_argument('--blocks', type=int, default=1, help='blocks of four builds of the library')
+            command.set_defaults(jobs=1)
+        elif name in ('rust-crates', 'rust-runtime'):
+            command.add_argument('--jobs', type=int, required=True, help='compilations at once in the cold builds')
+            command.add_argument('--cache', type=Path, default=CACHE, help='a folder for the fetched sources')
+            command.add_argument('--blocks', type=int, default=1, help='blocks of four processes of each program')
         else:
             command.add_argument('--repeat', type=int, default=10, help='timed runs of each command')
             command.set_defaults(jobs=1)

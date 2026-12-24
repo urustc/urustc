@@ -1,0 +1,78 @@
+# Running programs of well-known crates
+
+[run.py](run.py) builds 12 programs with urustc and with rustc 1.98.0 and compares the
+speed of the generated code. They are the runtime benchmarks of
+[rustc-perf](https://github.com/rust-lang/rustc-perf). The
+[benchmark queue](../../../../.github/workflows/benchmark-queue.yml) runs it as the suite
+`rust-runtime`.
+
+```sh
+rustup component add rust-src
+cargo build --release --locked --workspace --bins
+python3 tools/rust_benchmarks.py runtime --compiler target/release/urustc \
+  --output target/rust-runtime --jobs 4
+python3 tools/rust_benchmarks.py report target/rust-runtime
+```
+
+With a compiler that has its libraries, `run.py` measures single programs, also at other
+levels:
+
+```sh
+python3 run.py bin/urustc RUSTC --cache /tmp/rustc-perf --program text-search --level 0
+```
+
+## The programs
+
+| Program | Work |
+| --- | --- |
+| `arc-rc` | Creating, cloning, reading and dropping `Rc` and `Arc` |
+| `bufreader` | Compressing 64 MB with snap and reading them back through `BufReader` |
+| `compression` | Compressing and decompressing text with brotli |
+| `css` | Parsing a style sheet with lightningcss |
+| `fmt` | Formatting numbers, text and derived `Debug` |
+| `hashmap` | Inserting, finding and removing integers in hashbrown's map |
+| `nbody` | Forces between 5,000 bodies, in `f64` |
+| `nes` | Emulating a game console that solves a puzzle |
+| `parsing` | Parsing JSON with nom |
+| `raytracer` | Rendering spheres, in `f32` |
+| `svg` | Parsing and rendering a large map with resvg |
+| `text-search` | Regular expressions over a novel, with regex |
+
+The programs are built unchanged, in Cargo's release profile with one codegen unit and
+the versions of rustc-perf's lock files. Only its library `benchlib` is replaced, by the
+[one of this folder](benchlib/src/lib.rs) with the same interface. The original needs a
+logger, a command line parser and a serializer, which are not what this suite measures,
+and counts events that hosted runners do not allow.
+
+Both compilers build `std` and the dependencies as well, so the result includes them. Each
+has its own build of the standard library, and both allocate with the C library.
+
+## Reading a result
+
+Each process prepares its input, runs every benchmark once to fill the caches, and then
+measures five more runs of the benchmark alone. The processes of the two compilers
+alternate, two for each. The report gives the median CPU time, and the user-mode
+instructions where the system allows a counter. A ratio above 1 means that urustc's
+program costs more.
+
+The speed is the geometric mean over the programs. A program with several benchmarks
+counts once, with the geometric mean of its own. `arc-rc` has 16, and some of them are
+loops of a few instructions, such as `rc_deref`, which show single instructions and little
+about a program.
+
+Where a benchmark returns text, bytes or a number, both programs must return the same.
+A program that urustc does not build, that fails or that returns something else stays in
+the suite. The report lists it with the reason, the speed leaves it out, and the badge
+shows the number of such programs in place of the speed.
+
+`-O0` is not part of the hosted suite: compression alone would take more time than all
+programs do at `-O3`. The suite [rust-codegen](../rust-codegen/README.md) measures small
+programs at that level.
+
+## Sources and licenses
+
+Nothing of these programs is in this repository. [rustc-perf.json](../rustc-perf.json)
+pins the commit of rustc-perf, which is under the MIT license, "The Rust Project
+Developers". Cargo verifies the checksum of every crate, and the run ends if Cargo would
+use one that rustc-perf's lock file does not name. The game that `nes` emulates is under
+a BSD license.

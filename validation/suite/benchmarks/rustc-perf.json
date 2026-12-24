@@ -1,0 +1,40 @@
+{
+  "source": {
+    "url": "https://github.com/rust-lang/rustc-perf.git",
+    "commit": "f6508abb73c2cde84fc1aa5c27e8e6356a2cd823",
+    "license": "MIT, and for each crate what `crates` names",
+    "paths": [
+      "LICENSES/",
+      "REUSE.toml",
+      "collector/compile-benchmarks/README.md",
+      "collector/compile-benchmarks/REUSE.toml",
+      "collector/runtime-benchmarks/"
+    ]
+  },
+  "crates": {
+    "helloworld": "MIT",
+    "libc-0.2.172": "MIT OR Apache-2.0",
+    "unicode-normalization-0.1.24": "MIT OR Apache-2.0",
+    "typenum-1.18.0": "MIT OR Apache-2.0",
+    "bitmaps-3.2.1": "MPL-2.0",
+    "serde-1.0.219": "MIT OR Apache-2.0",
+    "serde_derive-1.0.219": "MIT OR Apache-2.0",
+    "syn-2.0.101": "MIT OR Apache-2.0",
+    "clap_derive-4.5.32": "MIT OR Apache-2.0",
+    "html5ever-0.31.0": "MIT OR Apache-2.0",
+    "hyper-1.6.0": "MIT",
+    "tokio-1.53.1": "MIT",
+    "stm32f4-0.15.1": "MIT OR Apache-2.0",
+    "nalgebra-0.33.0": "Apache-2.0",
+    "diesel-2.2.10": "MIT OR Apache-2.0",
+    "regex-automata-0.4.8": "MIT OR Apache-2.0",
+    "ripgrep-14.1.1": "MIT OR Unlicense",
+    "image-0.25.6": "MIT",
+    "cranelift-codegen-0.119.0": "Apache-2.0 WITH LLVM-exception",
+    "eza-0.21.2": "EUPL-1.2"
+  },
+  "programs": [
+    "arc-rc", "bufreader", "compression", "css", "fmt", "hashmap", "nbody", "nes", "parsing", "raytracer", "svg",
+    "text-search"
+  ]
+}

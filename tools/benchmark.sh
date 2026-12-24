@@ -279,6 +279,24 @@ FILES
     rust_report obj/rust-codegen
     exit "$status"
     ;;
+  rust-std|rust-crates|rust-runtime)
+    evidence <<FILES
+obj/$1/*.json
+obj/$1/*.md
+obj/$1/logs/
+FILES
+    apt-get install -y --no-install-recommends binutils
+    rustup component add rust-src
+    jobs=(--jobs "$(nproc)")
+    if [[ $1 == rust-std ]]; then
+      jobs=()
+    fi
+    status=0
+    python3 ../../tools/rust_benchmarks.py "${1#rust-}" --compiler dev/urustc \
+      --output "obj/$1" "${jobs[@]}" || status=$?
+    rust_report "obj/$1"
+    exit "$status"
+    ;;
   pa36)
     evidence <<'FILES'
 pa36/obj/check/**/*.txt

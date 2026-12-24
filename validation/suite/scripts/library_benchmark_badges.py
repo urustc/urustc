@@ -9,9 +9,13 @@ import public_benchmarks
 from publish_benchmark_badges import badge_svg
 
 HOSTS = {'epyc': 'EPYC', 'intel': 'Intel', 'github-intel': 'CI Intel'}
-# The suites that compare urustc with rustc, their index titles and their speeds.
-RUST = {'rust-self-build': 'Building urustc with rustc and with urustc', 'rust-codegen': 'Rust code generation'}
+# The suites that compare urustc with rustc: their index titles and the speeds that each has.
 RUST_SPEEDS = ('compile-O0', 'compile-O3', 'runtime')
+RUST = {'rust-self-build': ('Building urustc with rustc and with urustc', RUST_SPEEDS),
+        'rust-codegen': ('Rust code generation', RUST_SPEEDS),
+        'rust-std': ('Building Rust’s standard library', ('compile-O3',)),
+        'rust-crates': ('Compiling well-known crates', ('compile-O0', 'compile-O3')),
+        'rust-runtime': ('Running programs of well-known crates', ('runtime',))}
 MOVED_MARK = '†'
 NEUTRAL = '475569'
 
@@ -23,10 +27,19 @@ def geometric(values):
     return math.exp(sum(math.log(v) for v in values) / len(values))
 
 
+def failing(document, name):
+    """The programs that urustc does not build or whose results differ, which the speed leaves out."""
+    return document.get('failures', {}).get(name, 0)
+
+
 def metrics(workload, document):
     """Use the same paired estimates and equal-workload weighting as each report."""
     if workload in RUST:
-        return {name + '-rustc': document['speeds'][name] for name in RUST_SPEEDS}
+        values = {name + '-rustc': document['speeds'][name] for name in RUST[workload][1]
+                  if name in document['speeds'] or not failing(document, name)}
+        if any(not math.isfinite(v) or v <= 0 for v in values.values()):
+            raise ValueError('invalid benchmark speedup')
+        return values
     values = {}
     for reference in ('gcc', 'clang'):
         if workload == 'godot':
@@ -52,7 +65,10 @@ def metrics(workload, document):
     return values
 
 
-def svg(label, caption, value, moved=''):
+def svg(label, caption, value, moved='', failures=0):
+    if failures:
+        badge = public_benchmarks.speed_badge(label, None, 2, failures)
+        return badge_svg(dict(label=label, left_label=caption, message=badge['message'], color=badge['color']))
     message = f'{value:.2f}×' if value is not None else 'n/m'
     color = public_benchmarks.badge_color(value) if value is not None else NEUTRAL
     if not moved or value is None:
@@ -90,10 +106,10 @@ def library_badges(directory, workload):
     names = [mode + phase + '-' + ref for mode in modes
              for phase in (compile_phase, 'runtime') for ref in ('gcc', 'clang')]
     if workload in RUST:
-        names = [name + '-rustc' for name in RUST_SPEEDS]
+        names = [name + '-rustc' for name in RUST[workload][1]]
     for host, caption in HOSTS.items():
         path = directory / host / 'results.json'
-        values, provenance, moved = {}, '', {}
+        values, provenance, moved, document = {}, '', {}, {}
         if path.is_file():
             document = json.loads(path.read_text())
             metadata = document['metadata']
@@ -106,12 +122,13 @@ def library_badges(directory, workload):
                          for reference, text in reference_moved(directory / host, document).items()}
         for name in names:
             (directory / (host + '-' + name + '.svg')).write_text(
-                svg(workload + ' ' + name + provenance, caption, values.get(name), moved.get(name, '')))
+                svg(workload + ' ' + name + provenance, caption, values.get(name), moved.get(name, ''),
+                    failing(document, name.removesuffix('-rustc')) if workload in RUST else 0))
 
 
 def rust_badges(target):
     """Render every badge and the host index of the Rust suites, also where nothing is measured yet."""
-    for workload, title in RUST.items():
+    for workload, (title, _) in RUST.items():
         (target / workload).mkdir(parents=True, exist_ok=True)
         library_badges(target / workload, workload)
         benchmark_hosts.library_index(target / workload, title + ': hosts')

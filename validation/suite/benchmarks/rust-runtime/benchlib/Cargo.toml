@@ -1,0 +1,14 @@
+[package]
+name = "benchlib"
+version = "0.1.0"
+edition = "2024"
+description = "The interface of rustc-perf's benchlib over the standard library alone"
+publish = false
+
+[dependencies]
+flate2 = { version = "1", optional = true }
+
+[features]
+compression = ["dep:flate2"]
+
+[workspace]
