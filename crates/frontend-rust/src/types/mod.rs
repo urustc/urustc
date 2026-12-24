@@ -1548,6 +1548,8 @@ pub(crate) struct Cx<'a> {
     /// syntax.
     expansion: &'a crate::expand::State,
     pub out: Typed,
+    /// Where [`Cx::facts_at`] last found a node's facts.
+    fact_hint: std::cell::Cell<usize>,
     /// `(file, node, namespace)` to the referenced definition.
     refs: FxMap<u64, u32>,
     /// The definition whose source is `(file, node)`.
@@ -2202,6 +2204,7 @@ impl<'a> Cx<'a> {
             k,
             expansion,
             out,
+            fact_hint: Default::default(),
             refs,
             def_at,
             features,

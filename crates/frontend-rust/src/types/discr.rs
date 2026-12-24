@@ -1317,9 +1317,7 @@ impl Cx<'_> {
                 .get(&key)
                 .map_or(&[], |&(lo, hi)| &facts[lo as usize..hi as usize]);
         }
-        let lo = facts.partition_point(|&(k, _)| k < key);
-        let hi = lo + facts[lo..].partition_point(|&(k, _)| k == key);
-        &facts[lo..hi]
+        super::facts::facts_near(facts, &self.fact_hint, key)
     }
 }
 
