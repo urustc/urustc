@@ -31,6 +31,10 @@ existing LowIR backend contract.
   `tests/spec/lifetimes/supertrait-bindings/`.
 - Normalize the [arguments of an object's supertraits](../../validation/suite/rust-trait-objects/tests/spec/hosted-projected-supertrait-objects/main.rs)
   before looking up its methods, laying out its method table or upcasting it.
+- An object's trait can take an associated type of the object's own lifetime,
+  as `dyn for<'a> Sink<S::View<'a>>` does. The lifetime stays the object's when
+  the type is normalized or inferred, and [each method call](../../validation/suite/rust-trait-objects/tests/spec/hosted-family-objects/main.rs)
+  chooses it anew.
 - A [conversion to `Holder<dyn View + 'a>`](../../validation/suite/rust-trait-objects/tests/spec/lifetimes/wrapped-result/)
   can select a producer of `Holder<dyn View + 'static>` when the
   wrapper is covariant. Determine the producer's type first and

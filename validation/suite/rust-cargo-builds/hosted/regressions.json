@@ -35,6 +35,7 @@
     "pa22/tests/hosted-sized-self-in-bodies.json",
     "pa22/tests/hosted-thin-data.json",
     "pa23/tests/hosted-discarded-boxed-object-reject.json",
+    "pa23/tests/hosted-family-objects.json",
     "pa23/tests/hosted-marker-conditions-select.json",
     "pa23/tests/hosted-projected-supertrait-objects.json",
     "pa23/tests/hosted-shortened-object-arms.json",

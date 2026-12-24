@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-family-objects/main.rs",
+  "source_sha256": "a2c6183a8d33200a0ffd9cf69781a7ab7b678454f1e1d9a5e46d567e19125ff8",
+  "stdout": "515\n2520\n"
+}

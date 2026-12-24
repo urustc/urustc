@@ -1566,7 +1566,6 @@ pub fn fresh_statics(types: &super::ty::Types, ty: TyId) -> bool {
         TyKind::Closure { .. }
             | TyKind::FnItem { .. }
             | TyKind::Dynamic { .. }
-            | TyKind::Projection { .. }
             | TyKind::Pattern { .. }
     )
 }
