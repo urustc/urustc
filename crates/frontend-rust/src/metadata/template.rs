@@ -372,32 +372,32 @@ pub struct BodyView<'a> {
 }
 
 impl BodyView<'_> {
-    fn checks(&self, rvalue: Rvalue) -> bool {
-        checks(self.values, self.overflows, rvalue)
+    fn checks(&self, value: Value) -> bool {
+        checks(value, self.overflows)
     }
 }
 
-/// Whether evaluating `rvalue`, of a body with `values`, may fail a check:
-/// an integer division, and an operation that may overflow if the body
-/// checks that.
-pub fn checks(values: &[Value], overflows: bool, rvalue: Rvalue) -> bool {
+/// Whether evaluating `value` may fail a check: an integer division, and an
+/// operation that may overflow if the body checks that.
+pub fn checks(value: Value, overflows: bool) -> bool {
     use crate::syntax::BinOp;
     use crate::types::ty::as_int;
-    let ty = |v: u32| values.get(v as usize).map_or(NONE, |v| v.ty);
-    match rvalue {
-        Rvalue::Binary { op, left, .. } => {
+    // (Its operands have its type; one may be written as a projection.)
+    let int = as_int(value.ty);
+    match value.rvalue {
+        Rvalue::Binary { op, .. } => {
             let fails = match op {
                 BinOp::Div | BinOp::Rem => true,
                 BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Shl | BinOp::Shr => overflows,
                 _ => false,
             };
-            fails && as_int(ty(left)).is_some()
+            fails && int.is_some()
         }
         Rvalue::Unary {
             negate: true,
             literal: false,
-            operand,
-        } => overflows && as_int(ty(operand)).is_some_and(|i| i.is_signed()),
+            ..
+        } => overflows && int.is_some_and(|int| int.is_signed()),
         _ => false,
     }
 }
@@ -587,7 +587,8 @@ fn view_range(b: &BodyView<'_>) -> std::ops::Range<usize> {
 /// pass a caller location and its checks that may fail.
 fn write_sites(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode) {
     let mut sites = Vec::new();
-    let rvalue = |v: u32| b.values.get(v as usize).map(|v| v.rvalue);
+    let value = |v: u32| b.values.get(v as usize).copied();
+    let rvalue = |v: u32| value(v).map(|v| v.rvalue);
     for s in b.stmts {
         let at = || (b.origin)(s.source);
         let site = match s.kind {
@@ -596,7 +597,7 @@ fn write_sites(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode) {
                     Some(Rvalue::Function(def)) => e.site(at(), def),
                     _ => None,
                 },
-                Some(value) if b.checks(value) => e.check_site(at()),
+                Some(_) if value(v).is_some_and(|v| b.checks(v)) => e.check_site(at()),
                 _ => None,
             },
             // An index checks its bound.

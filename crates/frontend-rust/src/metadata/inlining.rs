@@ -93,6 +93,18 @@ struct Reports {
     calls: bool,
     /// A check that may fail.
     checks: bool,
+    /// Arithmetic that may overflow, which is checked or not as
+    /// [`Overflow`] has it.
+    overflows: bool,
+}
+
+/// Whether a body's arithmetic checks overflow.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Overflow {
+    Checked,
+    Wraps,
+    /// As its client's does.
+    Inherits,
 }
 
 /// The expanded bodies, by their number.
@@ -112,8 +124,7 @@ pub struct Request<'a> {
 /// The body that calls are expanded in.
 #[derive(Clone, Copy)]
 struct Caller {
-    /// Whether its arithmetic checks overflow as its client's.
-    inherits: bool,
+    overflow: Overflow,
     /// Whether it tracks its caller.
     tracks: bool,
     time: Time,
@@ -258,7 +269,7 @@ impl Pass<'_> {
         let own = &self.b.bodies[at];
         let constant = types::is_const_fn(self.k, self.typed, own.def);
         let mut caller = Caller {
-            inherits: self.request.inherits[at],
+            overflow: self.overflow(self.request.inherits[at], self.request.checks),
             tracks: own.closure == NONE && self.tracks(own.def),
             time: if constant { Time::Any } else { Time::Program },
         };
@@ -311,33 +322,60 @@ impl Pass<'_> {
             block += 1;
         }
         draft.simplify(self.typed);
-        self.finish(draft, caller.inherits)
+        self.finish(draft, caller.overflow)
     }
 
-    /// The body that `draft` is, whose arithmetic checks overflow as its
-    /// client's if it `inherits` that.
-    fn finish(&self, draft: Draft, inherits: bool) -> Body {
+    fn finish(&self, draft: Draft, overflow: Overflow) -> Body {
         let mut body = draft.finish(&|def| free(self.k, self.typed, def));
-        body.reports = self.reports(&body, inherits || self.request.checks);
+        body.reports = self.reports(&body, overflow);
         body
     }
 
-    /// What of `body` reports its place, where it `overflows` or does not.
-    fn reports(&self, body: &Body, overflows: bool) -> Reports {
+    fn overflow(&self, inherits: bool, checks: bool) -> Overflow {
+        match (inherits, checks) {
+            (true, _) => Overflow::Inherits,
+            (false, true) => Overflow::Checked,
+            (false, false) => Overflow::Wraps,
+        }
+    }
+
+    /// How the arithmetic of function `def` checks overflow.
+    fn overflow_of(&self, def: u32) -> Overflow {
+        let imported = &self.k.imported;
+        match (self.body_of.get(&def), imported.origin(def)) {
+            (Some(&at), _) => {
+                self.overflow(self.request.inherits[at as usize], self.request.checks)
+            }
+            (None, Some((provider, _))) => {
+                let checks = imported.artifact(provider).link.checks;
+                self.overflow(imported.inherits_checks(def), checks)
+            }
+            (None, None) => self.overflow(false, self.request.checks),
+        }
+    }
+
+    /// What of `body` reports its place, whose arithmetic checks `overflow`.
+    fn reports(&self, body: &Body, overflow: Overflow) -> Reports {
         let (traits, k) = (&self.typed.traits, self.k);
         let mut found = Reports::default();
         for s in &body.stmts {
             match s.kind {
-                StmtKind::Value(v) => match body.values[v as usize].rvalue {
-                    Rvalue::Call { callee, .. } => {
+                StmtKind::Value(v) => match body.values[v as usize] {
+                    Value {
+                        rvalue: Rvalue::Call { callee, .. },
+                        ..
+                    } => {
                         if let Rvalue::Function(def) = body.values[callee as usize].rvalue {
                             found.calls |= self.tracks(def)
                                 || traits.member_of.contains_key(&def)
                                 || crate::lower::caller_location(k, def);
                         }
                     }
-                    rvalue => {
-                        found.checks |= super::template::checks(&body.values, overflows, rvalue);
+                    value => {
+                        let checks = |overflows| super::template::checks(value, overflows);
+                        let (always, checked) = (checks(false), checks(true));
+                        found.overflows |= checked && !always;
+                        found.checks |= always || checked && overflow != Overflow::Wraps;
                     }
                 },
                 // An index checks its bound.
@@ -374,10 +412,14 @@ impl Pass<'_> {
         if c_abi != Conv::Rust {
             return None;
         }
-        let limit = self.limit(def, caller.inherits)?;
+        let limit = self.limit(def)?;
         let body = self.body(def, caller.time)?;
         let count = draft.args[args as usize];
-        if body.whole || body.cost > limit || !body.takes(count) {
+        if body.whole
+            || body.cost > limit
+            || !body.takes(count)
+            || body.reports.overflows && self.overflow_of(def) != caller.overflow
+        {
             return None;
         }
         // The checks of a function that tracks its caller report its call,
@@ -405,10 +447,9 @@ impl Pass<'_> {
         })
     }
 
-    /// The most the body of function `def` may cost to be expanded in one
-    /// that `inherits` its client's overflow checks or does not, or `None`
-    /// for one that is always called.
-    fn limit(&self, def: u32, inherits: bool) -> Option<u32> {
+    /// The most the body of function `def` may cost to be expanded, or
+    /// `None` for one that is always called.
+    fn limit(&self, def: u32) -> Option<u32> {
         let (k, typed) = (self.k, &*self.typed);
         let d = k.defs.get(def as usize)?;
         let imported = &k.imported;
@@ -424,20 +465,14 @@ impl Pass<'_> {
         {
             return None;
         }
-        let (hints, follows) = match self.body_of.get(&def) {
-            Some(&at) => (
-                self.request.linkage.hints.get(&def).copied().unwrap_or(0),
-                self.request.inherits[at as usize],
-            ),
-            None => {
-                let (c, _) = imported.origin(def)?;
-                if imported.artifact(c).link.checks != self.request.checks {
-                    return None;
-                }
-                (imported.hints(def), imported.inherits_checks(def))
+        let hints = match self.body_of.contains_key(&def) {
+            true => self.request.linkage.hints.get(&def).copied().unwrap_or(0),
+            false => {
+                imported.origin(def)?;
+                imported.hints(def)
             }
         };
-        if hints & (HINT_NEVER | HINT_COLD) != 0 || follows != inherits {
+        if hints & (HINT_NEVER | HINT_COLD) != 0 {
             return None;
         }
         Some(match hints & (HINT_INLINE | HINT_ALWAYS) {
@@ -466,7 +501,7 @@ impl Pass<'_> {
         // (Within itself, it is as its provider expanded it.)
         self.imported_program.insert(def, body);
         let caller = Caller {
-            inherits: self.k.imported.inherits_checks(def),
+            overflow: self.overflow_of(def),
             tracks: self.tracks(def),
             time,
         };
@@ -490,10 +525,8 @@ impl Pass<'_> {
             return known.clone();
         }
         self.typed.demand_body(def);
-        let body = self.imported_draft(def).map(|draft| {
-            let inherits = self.k.imported.inherits_checks(def);
-            Rc::new(self.finish(draft, inherits))
-        });
+        let body = self.imported_draft(def);
+        let body = body.map(|draft| Rc::new(self.finish(draft, self.overflow_of(def))));
         self.imported.insert(def, body.clone());
         body
     }
