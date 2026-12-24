@@ -154,9 +154,12 @@ pub enum Lint {
     /// Deny by default (a function defined with a bare `...`,
     /// [`linkage`]).
     VarargsWithoutPattern,
+    /// Warn by default (typing reports the arguments as it reaches them,
+    /// [`unsafeops`]).
+    LateBoundLifetimeArguments,
 }
 
-const LINTS: [Lint; 34] = [
+const LINTS: [Lint; 35] = [
     Lint::UnusedMustUse,
     Lint::UnusedAttributes,
     Lint::MisplacedDiagnosticAttributes,
@@ -191,6 +194,7 @@ const LINTS: [Lint; 34] = [
     Lint::UnreachableCode,
     Lint::NonCamelCaseTypes,
     Lint::VarargsWithoutPattern,
+    Lint::LateBoundLifetimeArguments,
 ];
 
 impl Lint {
@@ -230,6 +234,7 @@ impl Lint {
             Lint::UnreachableCode => "unreachable_code",
             Lint::NonCamelCaseTypes => "non_camel_case_types",
             Lint::VarargsWithoutPattern => "varargs_without_pattern",
+            Lint::LateBoundLifetimeArguments => "late_bound_lifetime_arguments",
         }
     }
 
@@ -265,7 +270,12 @@ fn named(name: &str) -> &'static [Lint] {
             Lint::MalformedDiagnosticAttributes,
             Lint::MalformedDiagnosticFormatLiterals,
         ],
-        "conflicting_repr_hints" | "future_incompatible" => &[Lint::ConflictingReprHints],
+        "conflicting_repr_hints" => &[Lint::ConflictingReprHints],
+        "future_incompatible" => &[
+            Lint::ConflictingReprHints,
+            Lint::VarargsWithoutPattern,
+            Lint::LateBoundLifetimeArguments,
+        ],
         "unreachable_patterns" => &[Lint::UnreachablePatterns],
         "static_mut_refs" => &[Lint::StaticMutRefs],
         "unsafe_op_in_unsafe_fn" => &[Lint::UnsafeOpInUnsafeFn],
@@ -301,6 +311,7 @@ fn named(name: &str) -> &'static [Lint] {
         "unreachable_code" => &[Lint::UnreachableCode],
         "non_camel_case_types" | "nonstandard_style" | "bad_style" => &[Lint::NonCamelCaseTypes],
         "varargs_without_pattern" => &[Lint::VarargsWithoutPattern],
+        "late_bound_lifetime_arguments" => &[Lint::LateBoundLifetimeArguments],
         _ => &[],
     }
 }
@@ -360,6 +371,7 @@ impl Levels {
             Level::Allow,
             Level::Allow,
             Level::Deny,
+            Level::Warn,
         ],
         group_forbid: 0,
         forced: 0,

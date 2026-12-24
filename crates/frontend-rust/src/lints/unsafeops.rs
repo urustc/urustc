@@ -16,6 +16,8 @@ use crate::syntax::NodeId;
 use crate::types::foreign::{BodyLint, UnsafeLint};
 
 const UNSAFE_OP: &str = "unsafe operation in unsafe function requires an explicit unsafe block";
+const BESIDE_LATE: &str =
+    "lifetime arguments for a function that also has late-bound lifetime parameters";
 const FFI_FOREIGN: &str = "call to foreign function with FFI-unwind ABI";
 const FFI_POINTER: &str = "call to function pointer with FFI-unwind ABI";
 
@@ -44,6 +46,22 @@ pub fn report(
         &levels,
         code,
         LintError::new(lint.file, lint.offset, message),
+    )
+}
+
+/// Reports `late_bound_lifetime_arguments` at the first lifetime argument
+/// of a use whose function also has late-bound lifetimes: which of the
+/// two an argument stands for is not settled.
+pub fn lifetimes_beside_late(
+    linter: &mut Linter<'_>,
+    bodies: &mut Bodies,
+    site: &UnsafeLint,
+) -> LResult<()> {
+    let levels = site_levels(linter, bodies, site)?;
+    linter.report(
+        &levels,
+        Lint::LateBoundLifetimeArguments,
+        LintError::new(site.file, site.offset, BESIDE_LATE),
     )
 }
 

@@ -136,13 +136,31 @@ impl Body<'_, '_> {
             if params.is_empty() {
                 return Err(self.error(node, NO_LIFETIME_ARGS));
             }
-            if early != params.len() && count != early {
-                return Err(self.error(node, LATE_EXPLICIT));
+            if early != params.len() {
+                return match count == early {
+                    true => self.lifetimes_beside_late(NodeId::from_index(written[0])),
+                    false => Err(self.error(node, LATE_EXPLICIT)),
+                };
             }
         }
         if count != params.len() && params.iter().all(|p| p.early) {
             return Err(self.error(node, super::elab::LIFETIME_COUNT));
         }
         Ok(())
+    }
+
+    /// Reports the lifetime arguments from `first` on, given to a function
+    /// that also has late-bound lifetimes, for the lint
+    /// `late_bound_lifetime_arguments`.
+    pub(super) fn lifetimes_beside_late(&mut self, first: NodeId) -> TResult<()> {
+        let site = super::foreign::UnsafeLint {
+            file: self.file,
+            def: self.def,
+            root: self.root.index(),
+            node: first.index(),
+            offset: self.ast.node(first).span.lo,
+        };
+        self.cx
+            .site_lint(site, super::SiteLint::LifetimesBesideLate)
     }
 }

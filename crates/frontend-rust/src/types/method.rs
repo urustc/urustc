@@ -2685,12 +2685,16 @@ impl Body<'_, '_> {
             .iter()
             .take_while(|&&a| self.cx.is_lifetime(self.file, a))
             .count();
-        if lifetimes > 0 && lifetimes != self.cx.out.own_early(method).len() {
+        if lifetimes > 0 {
             // A method call may give any number of them to a method that has
-            // a late-bound one too, `&self`'s say (rustc only lints it).
+            // a late-bound one too, `&self`'s say.
             let call = matches!(self.ast.node(node).kind, Kind::GenericMethodCall { .. });
-            if !call || self.cx.out.generics_of(method).0.iter().all(|p| p.early) {
+            let late = self.cx.out.generics_of(method).0.iter().any(|p| !p.early);
+            if !(call && late) && lifetimes != self.cx.out.own_early(method).len() {
                 return Err(self.error(node, super::pathlifetimes::LATE_EXPLICIT));
+            }
+            if late {
+                self.lifetimes_beside_late(written[0])?;
             }
         }
         let written: Vec<NodeId> = written

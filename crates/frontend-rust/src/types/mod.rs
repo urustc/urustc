@@ -2550,6 +2550,9 @@ pub enum SiteLint {
     /// A literal beyond its type's range in the crate a rustc command
     /// line compiles (`overflowing_literals`), by its message.
     OverflowingLiteral(&'static str),
+    /// Lifetime arguments for a function that also has late-bound
+    /// lifetimes (`late_bound_lifetime_arguments`).
+    LifetimesBesideLate,
     /// The statement (`true`) or tail expression after control has left
     /// its block (`unreachable_code`).
     Unreachable(bool),

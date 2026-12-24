@@ -331,6 +331,8 @@ A method call can write lifetime arguments. They stand for the early-bound
 lifetimes that the method itself declares, in declaration order. If the method
 also has a late-bound lifetime, such as that of `&self`, the call may write
 [fewer or more](../../validation/suite/rust-traits/tests/spec/hosted-lifetimes-given-to-methods/main.rs).
+Any lifetime argument for a function with a late-bound lifetime also gets the
+warning [`late_bound_lifetime_arguments`](../../validation/suite/rust-traits/tests/spec/hosted-lifetimes-beside-late-bound/main.rs).
 
 ## CLI and text contract
 
