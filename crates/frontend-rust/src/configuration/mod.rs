@@ -26,15 +26,46 @@ pub use link::{is_link, operands as link_operands};
 #[allow(unused_imports)]
 pub use predicate::{Captured, Demand, Evaluator, Ext, List, captured_str};
 
-/// The message of a demanded `target_has_atomic_load_store` use without
-/// authority.
-pub const ATOMIC_GATE: &str = "cfg(target_has_atomic_load_store) requires cfg_target_has_atomic or its actual macro allowance";
+/// Options a crate may only ask for with a feature, or in a macro whose
+/// definition allows that feature.
+pub struct CfgGate {
+    pub feature: &'static str,
+    pub options: &'static [&'static str],
+    /// What a use without either reports.
+    pub message: &'static str,
+}
 
-/// The message of a demanded `target_has_reliable_f16`,
-/// `target_has_reliable_f16_math`, `target_has_reliable_f128` or
-/// `target_has_reliable_f128_math` use without authority.
-pub const RELIABLE_FLOAT_GATE: &str =
-    "float reliability cfg requires cfg_target_has_reliable_f16_f128 or its actual macro allowance";
+/// The gates, by their bit in [`Config::cfg_features`].
+pub const CFG_GATES: [CfgGate; 3] = [
+    CfgGate {
+        feature: "cfg_target_has_atomic",
+        options: &["target_has_atomic_load_store"],
+        message: "cfg(target_has_atomic_load_store) requires cfg_target_has_atomic or its actual macro allowance",
+    },
+    CfgGate {
+        feature: "cfg_target_has_reliable_f16_f128",
+        options: &[
+            "target_has_reliable_f16",
+            "target_has_reliable_f16_math",
+            "target_has_reliable_f128",
+            "target_has_reliable_f128_math",
+        ],
+        message: "float reliability cfg requires cfg_target_has_reliable_f16_f128 or its actual macro allowance",
+    },
+    CfgGate {
+        feature: "cfg_target_thread_local",
+        options: &["target_thread_local"],
+        message: "cfg(target_thread_local) requires cfg_target_thread_local or its actual macro allowance",
+    },
+];
+
+/// The bits of the gates whose feature `enabled` finds requested.
+pub fn cfg_features(enabled: impl Fn(&str) -> bool) -> u8 {
+    let gates = CFG_GATES.iter().enumerate();
+    gates.fold(0, |bits, (at, gate)| {
+        bits | u8::from(enabled(gate.feature)) << at
+    })
+}
 
 /// The nesting limit of predicates, and separately of `cfg_attr`
 /// expansions.
@@ -88,14 +119,10 @@ pub struct Config {
     flags: HashSet<Box<str>>,
     values: HashMap<Box<str>, HashSet<Box<str>>>,
     /// Whether demanded gated options need their feature or a macro
-    /// allowance: `target_has_atomic_load_store` and the reliable float
-    /// options.
+    /// allowance ([`CFG_GATES`]).
     pub gate_cfgs: bool,
-    /// Whether the crate root enables `cfg_target_has_atomic`.
-    pub atomic_feature: bool,
-    /// Whether the crate root enables
-    /// `cfg_target_has_reliable_f16_f128`.
-    pub reliable_floats_feature: bool,
+    /// The gates whose feature the crate root enables, by bit.
+    pub cfg_features: u8,
     /// The expanded crate is only listed (`--emit-expanded-crate`): its
     /// type and const parameters are numbered where they are declared,
     /// not after the items.
@@ -234,6 +261,8 @@ struct Target {
     max_atomic_width: u32,
     /// Whether atomic compare-and-swap is available.
     atomic_cas: bool,
+    /// Whether `#[thread_local]` statics are native storage.
+    thread_local: bool,
     /// ABI alignment in bits of the 8-, 16-, 32-, 64- and 128-bit integers.
     integer_align: [u32; 5],
     pointer_align: u32,
@@ -253,6 +282,7 @@ const COURSE_TARGET: Target = Target {
     min_atomic_width: 8,
     max_atomic_width: 64,
     atomic_cas: true,
+    thread_local: true,
     integer_align: [8, 16, 32, 64, 128],
     pointer_align: 64,
 };
@@ -276,6 +306,9 @@ impl Target {
         }
         for &feature in self.features {
             config.insert_value("target_feature", feature);
+        }
+        if self.thread_local {
+            config.insert_flag("target_thread_local");
         }
         // Atomic widths, as rustc derives them: the bare flags once any
         // width is atomic, then each width (and `ptr` at the pointer
@@ -454,10 +487,8 @@ pub enum CfgErrorKind {
     /// A documentation predicate's value fragment that is not a string
     /// literal without a suffix.
     MissingCapturedString,
-    /// A demanded `target_has_atomic_load_store` without authority.
-    AtomicGate,
-    /// A demanded reliable float option without authority.
-    ReliableFloatGate,
+    /// A demanded option of this gate ([`CFG_GATES`]) without authority.
+    Gated(u8),
     /// A string value that is not a valid literal decoding literal (an
     /// escape error or a suffix).
     Literal(LiteralErrorKind),
@@ -505,8 +536,7 @@ impl CfgErrorKind {
             CfgErrorKind::ExpectedOneString => "expected one cfg string value",
             CfgErrorKind::ExpectedCapturedString => "expected captured string literal",
             CfgErrorKind::MissingCapturedString => "missing captured cfg string",
-            CfgErrorKind::AtomicGate => ATOMIC_GATE,
-            CfgErrorKind::ReliableFloatGate => RELIABLE_FLOAT_GATE,
+            CfgErrorKind::Gated(gate) => CFG_GATES[gate as usize].message,
             CfgErrorKind::Literal(kind) => kind.message(),
             CfgErrorKind::Attr(kind) => kind.message(),
             CfgErrorKind::RequiresParens => "cfg and cfg_attr require parentheses",

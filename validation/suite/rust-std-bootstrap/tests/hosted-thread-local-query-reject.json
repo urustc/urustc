@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-thread-local-query-reject/main.rs",
+  "source_sha256": "3027529c16a608c2ec86efabea4ba26fb0c07001c9f1628c23f1e42574479153",
+  "rustc_bootstrap": true,
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "cfg(target_thread_local) requires cfg_target_thread_local or its actual macro allowance"
+  }
+}

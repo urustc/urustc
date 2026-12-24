@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-thread-local-destructors/main.rs",
+  "source_sha256": "d60d567437cc3088258f494a90c30a29924f7fd39e99971687642b9d0b7b7476",
+  "stdout": "constant lazy in both!\ndrop lazy in Err(AccessError), constant true, 0 drops\ndrop constant in Err(AccessError), lazy false, 1 drops\nearly\ndrop early in Ok(\"late\"), makes late, 0 drops\ndrop late in Ok(\"late\"), itself false, 1 drops\n0\n6 0\nconstant lazy in main!\nend\ndrop lazy in Err(AccessError), constant true, 0 drops\ndrop constant in Err(AccessError), lazy false, 1 drops\n"
+}

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "unwind",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-thread-local-unwind/main.rs",
+  "source_sha256": "360027bff382700f1cb714ccc6e71f208327826aaef4bae3c02a45470192f5ec",
+  "stdout": "panic\ndrop local true\ndrop kept false\nSome(\"inside\")\npanic\npanic\ndrop fragile false\ntry 1, try 2, fragile\npanic\ntrue [1]\n"
+}

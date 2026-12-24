@@ -134,9 +134,9 @@ pub enum MacroKind {
 
 /// The unstable features a `macro_rules!` definition's
 /// `#[allow_internal_unstable]` grants to the syntax its rules produce,
-/// among those the course profile gates: `cfg_target_has_atomic`, the
-/// `f16` and `f128` literals, the written never type, `super let` and
-/// `cfg_target_has_reliable_f16_f128`.
+/// among those the course profile gates: the `f16` and `f128` literals,
+/// the written never type, `super let` and the features of gated options
+/// ([`crate::configuration::CFG_GATES`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Allowance(u8);
 
@@ -148,7 +148,8 @@ impl Allowance {
     pub const INHERENT_TYPES: Allowance = Allowance(16);
     pub const SUPER_LET: Allowance = Allowance(32);
     pub const RELIABLE_FLOATS: Allowance = Allowance(64);
-    const FEATURES: [(&'static str, Allowance); 7] = [
+    pub const THREAD_LOCAL_CFG: Allowance = Allowance(128);
+    const FEATURES: [(&'static str, Allowance); 8] = [
         ("cfg_target_has_atomic", Allowance::ATOMIC),
         ("f16", Allowance::F16),
         ("f128", Allowance::F128),
@@ -159,6 +160,7 @@ impl Allowance {
             "cfg_target_has_reliable_f16_f128",
             Allowance::RELIABLE_FLOATS,
         ),
+        ("cfg_target_thread_local", Allowance::THREAD_LOCAL_CFG),
     ];
 
     fn grants(self, feature: Allowance) -> bool {
@@ -1069,8 +1071,7 @@ impl State {
     }
 
     /// Whether the macro whose syntax is at `offset` of unit `file` allows
-    /// gated cfg option feature `feature` (`cfg_target_has_atomic`;
-    /// `cfg_target_has_reliable_f16_f128`).
+    /// gated cfg option feature `feature`.
     fn allows_cfg(&self, file: u32, offset: u32, feature: &str) -> bool {
         Allowance::FEATURES
             .iter()
@@ -1736,8 +1737,7 @@ pub fn expand_crate(
     }
     let mut loaded = names::load::load(root, own, provider, &config, true).map_err(plain)?;
     loaded.no_core |= own.is_some();
-    config.atomic_feature = loaded.atomic_feature;
-    config.reliable_floats_feature = loaded.reliable_floats_feature;
+    config.cfg_features = loaded.cfg_features;
     config.no_prelude = loaded.no_core;
     // Names follow the walk: the crate, the root's parse names, the builtin
     // prelude, then what collection reaches (module names and module files'
@@ -2147,11 +2147,9 @@ impl Session<'_> {
                     notes: Vec::new(),
                 });
             }
-            let listed = |word| walk::lists_word(&ast, &text, &attrs, "feature", word);
-            let gates = (
-                listed("cfg_target_has_atomic"),
-                listed("cfg_target_has_reliable_f16_f128"),
-            );
+            let gates = crate::configuration::cfg_features(|feature| {
+                walk::lists_word(&ast, &text, &attrs, "feature", feature)
+            });
             let no_std = walk::has_word_attr(&ast, &text, &attrs, "no_std");
             let no_core = walk::has_word_attr(&ast, &text, &attrs, "no_core");
             for (bit, name) in [(1, "needs_allocator"), (2, "default_lib_allocator")] {
@@ -2161,7 +2159,7 @@ impl Session<'_> {
             }
             let prelude = !declares_prelude_import(&ast, &text, &config);
             drop(ast);
-            (config.atomic_feature, config.reliable_floats_feature) = gates;
+            config.cfg_features = gates;
             let std_before = self
                 .c
                 .krate
@@ -2960,9 +2958,8 @@ impl Session<'_> {
     /// option without authority is reported where it is spelled, without
     /// ancestry (a `cfg!` predicate's keeps it).
     fn config_error(&mut self, id: u32, file: u32, error: SourceError) -> ExpandError {
-        if error.message == crate::configuration::ATOMIC_GATE
-            || error.message == crate::configuration::RELIABLE_FLOAT_GATE
-        {
+        let gates = &crate::configuration::CFG_GATES;
+        if gates.iter().any(|gate| error.message == gate.message) {
             return ExpandError {
                 file,
                 offset: error.offset,

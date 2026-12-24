@@ -50,11 +50,9 @@ pub struct Loaded {
     /// `#![no_core]`: the crate has no library, preludes or builtin
     /// macros (source cores).
     pub no_core: bool,
-    /// Whether the crate root enables `cfg_target_has_atomic`.
-    pub atomic_feature: bool,
-    /// Whether the crate root enables
-    /// `cfg_target_has_reliable_f16_f128`.
-    pub reliable_floats_feature: bool,
+    /// The gated options' features the crate root enables
+    /// ([`Config::cfg_features`]).
+    pub cfg_features: u8,
     /// The crate's edition.
     pub edition: crate::edition::Edition,
     /// What loading the modules of generated syntax resumes from.
@@ -296,15 +294,11 @@ fn authorize_predicates(
         return Ok(());
     }
     let attrs = walk::effective_attrs(ast, text, config, ast.root())?;
-    let enables = |feature| walk::lists_word(ast, text, &attrs, "feature", feature);
-    let (atomic, floats) = (
-        enables("cfg_target_has_atomic"),
-        enables("cfg_target_has_reliable_f16_f128"),
-    );
-    if (atomic, floats) != (config.atomic_feature, config.reliable_floats_feature) {
-        let config = config.to_mut();
-        config.atomic_feature = atomic;
-        config.reliable_floats_feature = floats;
+    let features = crate::configuration::cfg_features(|feature| {
+        walk::lists_word(ast, text, &attrs, "feature", feature)
+    });
+    if features != config.cfg_features {
+        config.to_mut().cfg_features = features;
     }
     Ok(())
 }
@@ -413,8 +407,7 @@ pub fn load(
         children: loader.children,
         no_std,
         no_core,
-        atomic_feature: loader.config.atomic_feature,
-        reliable_floats_feature: loader.config.reliable_floats_feature,
+        cfg_features: loader.config.cfg_features,
         edition: config.edition,
         resume,
     })

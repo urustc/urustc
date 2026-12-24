@@ -87,8 +87,7 @@ pub struct Ext<'a> {
     /// The opaque fragments of the unit being configured.
     pub captured: Option<Captured<'a>>,
     /// Whether the macro context of the token at a unit offset allows a
-    /// gated option's feature (`cfg_target_has_atomic`,
-    /// `cfg_target_has_reliable_f16_f128`).
+    /// gated option's feature ([`super::CFG_GATES`]).
     pub allowance: Option<Allowance<'a>>,
 }
 
@@ -315,10 +314,10 @@ impl<'a> Evaluator<'a> {
 impl Evaluator<'_> {
     /// Notes a demanded gated option without the crate feature or an
     /// allowance of the macro that spelled it, which the whole predicate
-    /// reports once valid: `target_has_atomic_load_store` and the
-    /// reliable float options (rustc's `GATED_CFGS` the course profile
-    /// gates); a documentation predicate records each of its gated names
-    /// for its caller instead. A raw name
+    /// reports once valid: the options of [`super::CFG_GATES`] (those of
+    /// rustc's `GATED_CFGS` that have a value here); a documentation
+    /// predicate records each of its gated names for its caller instead. A
+    /// raw name
     /// (`r#target_has_atomic_load_store`) is gated as its plain spelling
     /// is (the reference, rustc's E0658).
     fn gate(&mut self, name: &str, at: u32) -> Result<(), CfgError> {
@@ -328,29 +327,19 @@ impl Evaluator<'_> {
             }
             return Ok(());
         }
-        let (feature, enabled, kind) = match name {
-            "target_has_atomic_load_store" => (
-                "cfg_target_has_atomic",
-                self.config.atomic_feature,
-                E::AtomicGate,
-            ),
-            "target_has_reliable_f16"
-            | "target_has_reliable_f16_math"
-            | "target_has_reliable_f128"
-            | "target_has_reliable_f128_math" => (
-                "cfg_target_has_reliable_f16_f128",
-                self.config.reliable_floats_feature,
-                E::ReliableFloatGate,
-            ),
-            _ => return Ok(()),
-        };
-        if !self.config.gate_cfgs
-            || enabled
-            || self.ext.allowance.is_some_and(|allows| allows(at, feature))
-        {
+        if !self.config.gate_cfgs || !name.starts_with("target_") {
             return Ok(());
         }
-        self.pending.get_or_insert(error(at, kind));
+        let mut gates = super::CFG_GATES.iter();
+        let Some(gate) = gates.position(|gate| gate.options.contains(&name)) else {
+            return Ok(());
+        };
+        let feature = super::CFG_GATES[gate].feature;
+        if self.config.cfg_features >> gate & 1 == 0
+            && !self.ext.allowance.is_some_and(|allows| allows(at, feature))
+        {
+            self.pending.get_or_insert(error(at, E::Gated(gate as u8)));
+        }
         Ok(())
     }
 

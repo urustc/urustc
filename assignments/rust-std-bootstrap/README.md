@@ -68,6 +68,13 @@ name them too. An executable knows the distance of its statics from the
 thread's pointer. The code of a library may end up in a shared object that a
 running program loads, so it must ask for the address in a way that holds there.
 
+The target has the fact `target_thread_local`, with which the library's
+`thread_local!` uses these statics. A `cfg` that names it needs
+[a feature of its own](../../validation/suite/rust-std-bootstrap/tests/spec/hosted-thread-local-query-reject/main.rs),
+`cfg_target_thread_local`. The library registers each value's destructor with
+the thread, so [destructors](../../validation/suite/rust-std-bootstrap/tests/spec/hosted-thread-local-destructors/main.rs)
+run when the thread ends, also [after a panic](../../validation/suite/rust-panic-unwinding/tests/spec/hosted-thread-local-unwind/main.rs).
+
 ## Tool surface
 
 Build the original Rust sources and all selected target Rust dependencies
