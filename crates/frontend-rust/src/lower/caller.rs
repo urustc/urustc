@@ -265,7 +265,8 @@ impl Lower<'_> {
                 let writes = self
                     .located_value(at)
                     .map_err(|m| super::LowerError::new(0, 0, m))?;
-                let global = self.data_global(writes, self.typed.callers.location);
+                let value = super::consteval::Value::new(writes);
+                let global = self.shared_global(value, self.typed.callers.location);
                 self.data.site_globals.insert(key, global);
                 global
             }
@@ -368,7 +369,8 @@ impl Lower<'_> {
                 let writes = self
                     .location_value(frame.file, node, call)
                     .map_err(|m| self.error(frame, node, m))?;
-                let global = self.data_global(writes, self.typed.callers.location);
+                let value = super::consteval::Value::new(writes);
+                let global = self.shared_global(value, self.typed.callers.location);
                 self.data.site_globals.insert(key, global);
                 global
             }

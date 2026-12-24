@@ -63,15 +63,15 @@ impl Lower<'_> {
         }
         // A zero-sized value's backing holds nothing to evaluate (its
         // operands still ran for their effects).
-        let writes = if layout.size == 0 {
+        let value = if layout.size == 0 {
             super::consteval::Value::default()
         } else {
             match self.promoted_value(frame, t)? {
-                Some(writes) => writes,
+                Some(value) => value,
                 None => return Ok(None),
             }
         };
-        Ok(Some(self.data_global(writes.to_vec(), ty)))
+        Ok(Some(self.shared_global(value, ty)))
     }
 
     /// The temporaries at the root of a promoted borrow's field and index

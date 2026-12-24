@@ -9,6 +9,7 @@
 //! once, not for each field each of them takes.
 
 use std::cell::OnceCell;
+use std::hash::{Hash, Hasher};
 use std::ops::Deref;
 use std::rc::Rc;
 
@@ -143,6 +144,21 @@ impl Value {
             (Repr::Many(a), Repr::Many(b)) => Rc::ptr_eq(a, b),
             _ => false,
         }
+    }
+}
+
+/// Equal values have the same writes in the same order.
+impl PartialEq for Value {
+    fn eq(&self, other: &Value) -> bool {
+        self.is(other) || self[..] == other[..]
+    }
+}
+
+impl Eq for Value {}
+
+impl Hash for Value {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self[..].hash(state);
     }
 }
 

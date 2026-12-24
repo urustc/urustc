@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-equal-constants/main.rs",
+  "source_sha256": "210bfc81ca3905dd1ba050a9d96a9b94799c7932cabd9d7096087e083884ab8a",
+  "stdout": "false\n[87, 98, 99, 100] [97, 98, 99, 100]\n[[66, 98, 99, 100], [97, 98, 99, 100]]\n6 5\n[97, 98, 99, 76] [97, 98, 99, 100] [97, 98, 99, 100] [97, 98, 99, 100]\n"
+}

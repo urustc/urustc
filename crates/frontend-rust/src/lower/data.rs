@@ -43,7 +43,7 @@ pub(super) const IMPORTED_VALUE: &str =
 use crate::bodies::{Block, Rvalue, StmtKind};
 use crate::lints::longeval;
 use crate::lowered::{DataItem, Global, Inst, Operand, Ty};
-use crate::names::{FxMap, NONE};
+use crate::names::{DefKind, FxMap, NONE};
 use crate::syntax::NodeId;
 use crate::types::layout::NULL_CARRIER;
 use crate::types::ty::{TyId, TyKind};
@@ -66,7 +66,7 @@ const WORDS: u64 = 32;
 /// length (an inactive union tail: [`super::image`]); or (width
 /// [`FRAGMENT`]) some bytes of a relocation, which hold its target and
 /// addend, and the first byte and the count.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) struct Write {
     pub offset: u64,
     pub bytes: u8,
@@ -332,6 +332,9 @@ pub struct Data {
     /// the constant machine's location objects ([`super::caller`]).
     pub(super) site_globals: FxMap<(u32, u32), u32>,
     pub(super) site_objects: FxMap<(u32, u32), u32>,
+    /// The global that values equal to one of a size and alignment share
+    /// ([`Lower::shared_global`]).
+    shared: FxMap<(Value, u64, u32), u32>,
     /// Per storage object of a local after its first, the first: the
     /// local's storage, so two objects of one local are one allocation.
     pub(super) origin: FxMap<u32, u32>,
@@ -485,12 +488,19 @@ impl Lower<'_> {
             return self.foreign_global(def);
         }
         self.evaluate(def)?;
-        let writes = self.data.values[&def].to_vec();
+        let value = Value::clone(&self.data.values[&def]);
         let t = self.b.bodies[self.init_of[def as usize] as usize].result;
-        if self.static_mutable(def) {
-            self.keep_mutable(&writes);
+        // (An associated constant's instance is keyed past the definitions.)
+        let place = (self.k.defs.get(def as usize)).is_some_and(|d| d.kind == DefKind::Static);
+        if !place {
+            let id = self.shared_global(value, t);
+            self.data.of_def.insert(def, id);
+            return Ok(id);
         }
-        let id = self.data_global(writes, t);
+        if self.static_mutable(def) {
+            self.keep_mutable(&value);
+        }
+        let id = self.data_global(value.into_writes(), t);
         // A mutable static's global is written
         // (`generic-captures/cleanup`).
         if self.static_mutable(def) {
@@ -811,6 +821,25 @@ impl Lower<'_> {
         id
     }
 
+    /// The data global of constant or promoted value `value`, whose memory
+    /// nothing writes to. Such a value has no address of its own: over the
+    /// original std equal ones share a global (each index in a macro's
+    /// unrolled loop has a location, all of them the macro call's).
+    /// Elsewhere each has its own, as the reference numbers them.
+    pub(super) fn shared_global(&mut self, value: Value, t: TyId) -> u32 {
+        let layout = self.typed.layouts.get(t);
+        if !self.k.hosted || layout.interior_mutable() {
+            return self.data_global(value.into_writes(), t);
+        }
+        let key = (value, layout.size, layout.align);
+        if let Some(&id) = self.data.shared.get(&key) {
+            return id;
+        }
+        let id = self.data_global(key.0.to_vec(), t);
+        self.data.shared.insert(key, id);
+        id
+    }
+
     /// The data global holding text `bytes`, shared by equal contents.
     pub(super) fn text_global(&mut self, bytes: &[u8]) -> u32 {
         if let Some(&id) = self.data.texts.get(bytes) {
@@ -898,12 +927,15 @@ impl Lower<'_> {
                 self.text_global(&bytes)
             }
             Target::Object(value, ty) => {
-                let (writes, ty) = (value.to_vec(), *ty);
-                let global = self.data_global(writes, ty);
-                self.data.object_global[t as usize] = global;
-                if self.data.mutable_memory.contains(&t) {
+                let (value, ty) = (Value::clone(value), *ty);
+                let global = if self.data.mutable_memory.contains(&t) {
+                    let global = self.data_global(value.into_writes(), ty);
                     self.p.globals[global as usize].writable = true;
-                }
+                    global
+                } else {
+                    self.shared_global(value, ty)
+                };
+                self.data.object_global[t as usize] = global;
                 global
             }
             Target::Function(_) => unreachable!("procedures have no data"),

@@ -112,6 +112,11 @@ For a raw pointer returned through a shared index, distinguish modifying
 the [pointee](../../validation/suite/rust-unsafe-semantics/tests/spec/operators/index-mut/raw-deref-shared.rs) from
 modifying the indexed slot. Only the latter needs mutable indexing.
 
+[Equal constants](../../validation/suite/rust-unsafe-semantics/tests/spec/hosted-equal-constants/main.rs)
+can share one object in read-only memory. Every static keeps its own
+storage. So does memory that the program can write, such as the array behind
+a mutable reference in a static, or the cell that each use of a constant makes.
+
 A [returned record](../../validation/suite/rust-unsafe-semantics/tests/spec/hosted-result-places/main.rs) can initialize
 a new field directly when its storage has the required alignment. A packed
 field can have weaker alignment. An assignment to an existing value must
