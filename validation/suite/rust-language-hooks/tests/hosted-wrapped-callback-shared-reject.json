@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-wrapped-callback-shared-reject/main.rs",
+  "source_sha256": "22fdaabb3afab7634b59be7b3aa51c09725616c382144edcf37cf22913f8e474",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "cannot move a non-Copy value out of a reference"
+  }
+}

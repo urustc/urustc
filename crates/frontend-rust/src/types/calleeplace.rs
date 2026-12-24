@@ -74,7 +74,9 @@ impl Body<'_, '_> {
 
     /// Whether an implementation of a source core's `FnOnce`, which the
     /// stronger callable traits require, may make aggregate `ty` callable.
+    /// The call asks for the traits: the crate may name none of them.
     fn implements_callable(&mut self, ty: T) -> TResult<bool> {
+        self.cx.demand_lang_trait(Lang::Fn, "fn");
         let Some(once) = self.cx.out.traits.lang_trait(Lang::FnOnce) else {
             return Ok(false);
         };

@@ -47,9 +47,6 @@ impl Body<'_, '_> {
         node: NodeId,
         callee: T,
     ) -> TResult<Option<(T, super::callee::CallForm)>> {
-        if self.cx.out.traits.lang_trait(Lang::FnOnce).is_none() {
-            return Ok(None);
-        }
         let Some((subject, derefs)) = self.open_callee_subject(callee) else {
             return Ok(None);
         };

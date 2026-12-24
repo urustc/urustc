@@ -337,6 +337,9 @@ A [callback wrapped in `AssertUnwindSafe`](../../validation/suite/rust-language-
 can borrow a local and return a pair of collections. Infer the pair
 through `catch_unwind` before resolving a method on either collection.
 A mismatched element type in the expected pair must still fail.
+The wrapper implements `FnOnce` alone. Calling one
+[through a shared reference](../../validation/suite/rust-language-hooks/tests/spec/hosted-wrapped-callback-shared-reject/main.rs)
+would move it, even when the callback inside could be called again.
 
 A callback can take a [borrowed view](../../validation/suite/rust-language-hooks/tests/spec/hosted-borrowed-item-view/main.rs)
 whose default type argument is an associated item. The elided lifetime

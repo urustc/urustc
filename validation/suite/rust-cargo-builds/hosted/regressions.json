@@ -883,6 +883,7 @@
     "pa26/tests/hosted-visitor-storage-local.json",
     "pa26/tests/hosted-visitor-storage-map.json",
     "pa26/tests/hosted-visitor-storage-opaque.json",
+    "pa26/tests/hosted-wrapped-callback-shared-reject.json",
     "pa26/tests/hosted-wrapped-callback-wrong.json",
     "pa26/tests/hosted-wrapped-callback.json",
     "pa26/tests/hosted-writer-item.json",
