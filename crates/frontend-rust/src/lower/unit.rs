@@ -35,11 +35,8 @@ pub struct Unit<'a> {
     /// clients' to instantiate, and it lowers only its exported ones. One
     /// without is lowered as any library, for its text alone.
     pub source_core: bool,
-    /// A source core's concrete functions, which its unit compiles for
-    /// its clients ([`provided_roots`]): each a procedure under its own
-    /// symbol, lowered after the unit's own roots. One the lowering
-    /// profile refuses stays its clients' template.
-    pub provided: Vec<u32>,
+    /// What a source core's unit compiles for its clients.
+    pub provided: Provided,
     /// What locates the call sites of caller locations.
     pub sites: Option<&'a super::Sites<'a>>,
     /// Whether the session unwinds (`--panic=unwind`, a hosted build
@@ -51,6 +48,19 @@ pub struct Unit<'a> {
     /// Whether integer arithmetic checks for overflow, as it does unless
     /// the command says `--overflow-checks=no` ([`super::arith`]).
     pub overflow_checks: bool,
+}
+
+/// A source core's concrete functions that its unit compiles for its
+/// clients ([`provided`]), in definition order: each a procedure under its
+/// own symbol. One the lowering profile refuses stays its clients'
+/// template.
+#[derive(Default)]
+pub struct Provided {
+    /// Those it compiles in any case, after the unit's own roots.
+    pub roots: Vec<u32>,
+    /// Those its clients call where the unit has compiled one for its own
+    /// use, and otherwise compile themselves.
+    pub offered: Vec<u32>,
 }
 
 /// `LEN_HEX` of a symbol part's bytes.
@@ -216,8 +226,8 @@ fn path_from(k: &Crate, def: u32) -> String {
     path
 }
 
-/// A source core's functions its unit compiles for its clients, in
-/// definition order: each function of `bodies` (the crate's own) that
+/// A source core's functions its unit compiles for its clients: each
+/// function of `bodies` (the crate's own) that
 /// is one procedure whatever its caller — not generic (nor a generic
 /// owner's), defining no opaque result, no closure's or inline
 /// constant's body, no intrinsic's fallback — and is not already a root
@@ -227,13 +237,21 @@ fn path_from(k: &Crate, def: u32) -> String {
 /// is 5,000 of core's 22,500 concrete functions and three fifths of
 /// their code (rustc compiles an `#[inline]` function where it is used,
 /// and each of these is one).
-pub fn provided_roots(
+///
+/// An `#[inline]` function (each derived method is one) is its users' too,
+/// as rustc has it: most of a library's are used by none of its clients.
+/// Unless the unit is `optimized`, where such a function ends in its
+/// callers, the clients call what the unit compiles for itself. An
+/// installed library compiles them all (`inline` says so): it serves
+/// clients of every level, and an unoptimized one calls them.
+pub fn provided(
     k: &Crate,
     typed: &crate::types::Typed,
     bodies: &[crate::bodies::BodyRecord],
     linkage: &crate::lints::linkage::Linkage,
-) -> Vec<u32> {
-    let mut provided: Vec<u32> = (bodies.iter())
+    (inline, optimized): (bool, bool),
+) -> Provided {
+    let mut all: Vec<u32> = (bodies.iter())
         .filter(|body| {
             let def = body.def;
             body.closure == NONE
@@ -250,9 +268,14 @@ pub fn provided_roots(
         })
         .map(|body| body.def)
         .collect();
-    provided.sort_unstable();
-    provided.dedup();
-    provided
+    all.sort_unstable();
+    all.dedup();
+    let users = |def: &u32| !inline && linkage.inlined(*def);
+    let (mut offered, roots) = all.into_iter().partition(users);
+    if optimized {
+        offered = Vec::new();
+    }
+    Provided { roots, offered }
 }
 
 /// The unit's procedure roots in lowering's order: the entry, then the
@@ -393,7 +416,8 @@ impl Lower<'_> {
         // its metadata records the symbol for its clients.
         if let Some((name, disambiguator)) = unit.library {
             let id = symbol_prefix(name, disambiguator);
-            named.extend((unit.provided.iter()).map(|&def| (def, format!("{id}p${def}"))));
+            let provided = unit.provided.roots.iter().chain(&unit.provided.offered);
+            named.extend(provided.map(|&def| (def, format!("{id}p${def}"))));
         }
         let mut spellings: Vec<(&str, u32)> = named.iter().map(|(d, s)| (s.as_str(), *d)).collect();
         spellings.sort_unstable();

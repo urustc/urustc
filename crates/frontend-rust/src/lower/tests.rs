@@ -77,7 +77,7 @@ fn lower_unit(source: &str, library: Option<(&str, &str)>) -> Result<String, Str
         object: None,
         linkage: &linter.linkage,
         source_core: false,
-        provided: Vec::new(),
+        provided: Default::default(),
         sites: None,
         unwind: false,
         overflow_checks: true,

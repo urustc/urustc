@@ -89,6 +89,13 @@ pub const HINT_NEVER: u8 = 4;
 pub const HINT_COLD: u8 = 8;
 
 impl Linkage {
+    /// Whether function `def` is compiled where it is used: `#[inline]` or
+    /// `#[inline(always)]`, and not `#[cold]`.
+    pub fn inlined(&self, def: u32) -> bool {
+        let hints = self.hints.get(&def).copied().unwrap_or(0);
+        hints & (HINT_INLINE | HINT_ALWAYS) != 0 && hints & (HINT_NEVER | HINT_COLD) == 0
+    }
+
     /// The linker name of exported definition or foreign declaration
     /// `def`: its selected spelling, or its identifier.
     pub fn symbol<'a>(&'a self, k: &'a crate::names::Crate, def: u32) -> &'a str {

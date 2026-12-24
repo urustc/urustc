@@ -100,8 +100,8 @@ pub use declintrinsic::{declared_intrinsic, intrinsic_decl};
 pub use evalselect::is_eval_select;
 pub use runtime::RUNTIME_PANICS;
 pub use unit::{
-    Unit, defining_path, kept_symbol, member_path, module_level, nested_static_symbol,
-    provided_roots, roots, static_is_mut, symbol_prefix,
+    Provided, Unit, defining_path, kept_symbol, member_path, module_level, nested_static_symbol,
+    provided, roots, static_is_mut, symbol_prefix,
 };
 
 use std::collections::VecDeque;
@@ -819,11 +819,9 @@ impl Lower<'_> {
     /// global that names it, is left out of the unit, and the functions
     /// the unit then defines are its clients' to call.
     fn provide(&mut self, unit: &Unit<'_>, mono: &crate::monomorphization::Mono) -> LResult<()> {
-        if unit.provided.is_empty() {
-            return Ok(());
-        }
+        let Provided { roots, offered } = &unit.provided;
         self.tolerant = true;
-        for &def in &unit.provided {
+        for &def in roots {
             self.demand_proc(def);
         }
         self.drain(mono)?;
@@ -834,7 +832,7 @@ impl Lower<'_> {
             self.p.remove_users(&failed, &broken);
         }
         let defined = self.p.defined();
-        let provided = (unit.provided.iter()).filter(|def| defined.contains_key(def));
+        let provided = (roots.iter().chain(offered)).filter(|def| defined.contains_key(def));
         self.p.provided = provided.map(|&def| (def, ())).collect();
         Ok(())
     }

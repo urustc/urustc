@@ -88,6 +88,11 @@ dependency's source again at every step would check *n(n + 1)/2* crates.
    client's optimizer for direct calls. Also publish a native entry for
    function pointers and vtables. The optimizer can decide which calls
    to inline.
+   Most `#[inline]` functions of a library, such as its derived methods,
+   are used by none of its clients. You can leave each of them to the
+   crates that use it. A client then compiles the checked body for its
+   [calls, function pointers and vtables](../../validation/suite/rust-cargo-builds/tests/spec/hosted-library-inline-functions/main.rs).
+   Every copy keeps the library's overflow checks and uses the same statics.
    Estimate the work a client would repeat. A short call that passes
    a closure or function to a generic helper can bring that helper and
    its callees into every client. For a concrete wrapper without an

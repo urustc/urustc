@@ -31,6 +31,9 @@ pub struct Session {
     pub program: bool,
     /// `-l`'s libraries, which the crate's metadata states with its own.
     pub libraries: Vec<NativeLibrary>,
+    /// Whether the crate is one of the installed libraries, which are
+    /// compiled once, for clients of every optimization level.
+    pub installed: bool,
 }
 
 impl Session {

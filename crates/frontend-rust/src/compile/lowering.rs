@@ -58,7 +58,7 @@ pub(super) fn lower_program(
         object: (request.object.as_ref()).map(|(name, d)| (name.as_str(), d.as_str())),
         linkage,
         source_core: request.source.provides() && request.source.profile().is_some(),
-        provided: Vec::new(),
+        provided: Default::default(),
         sites: None,
         unwind: expanded.state.config.unwind,
         overflow_checks: !request.wrapping,
@@ -83,7 +83,10 @@ pub(super) fn lower_program(
         && providing
         && request.wants.metadata
     {
-        unit.provided = lower::provided_roots(k, typed, &built.bodies[..own_bodies], linkage);
+        let own = &built.bodies[..own_bodies];
+        let inline = (request.session.as_ref()).is_none_or(|session| session.installed);
+        let kind = (inline, request.level > 0);
+        unit.provided = lower::provided(k, typed, own, linkage, kind);
         typed.identity_word = crate::metadata::import::identity_word(name, disambiguator);
     }
     // A source crate's instances are keyed by their erased types: the
@@ -109,7 +112,7 @@ pub(super) fn lower_program(
         },
         monomorphization::Roots {
             demanded: &roots,
-            provided: &unit.provided,
+            provided: &unit.provided.roots,
             start: entry.and_then(lower::Entry::start_root),
         },
     )

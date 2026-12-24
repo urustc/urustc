@@ -192,6 +192,7 @@ fn request(library: &Library, set: &Set) -> Result<Request, String> {
             cap: Level::Allow,
             ..CommandLine::default()
         },
+        installed: true,
         ..Session::default()
     };
     Ok(Request {
