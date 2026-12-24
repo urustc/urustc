@@ -1009,6 +1009,7 @@
     "pa8/tests/hosted-macro-through-globs.json",
     "pa9/tests/hosted-stored-collection-element.json",
     "pa13/tests/hosted-byte-string-element.json",
+    "pa19/tests/hosted-lifetimes-given-to-methods.json",
     "pa21/tests/hosted-nested-opaque-capture-reject.json",
     "pa21/tests/hosted-nested-opaque-results.json",
     "pa24/tests/hosted-trait-result-inputs.json",

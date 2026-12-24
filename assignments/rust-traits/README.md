@@ -323,6 +323,11 @@ mutable updates and two-phase calls refer to the original source place. Reuse th
 existing body-instance, aggregate ABI, cleanup and LowIR pipelines. No backend
 code generator or textual intermediate transport is introduced.
 
+A method call can write lifetime arguments. They stand for the early-bound
+lifetimes that the method itself declares, in declaration order. If the method
+also has a late-bound lifetime, such as that of `&self`, the call may write
+[fewer or more](../../validation/suite/rust-traits/tests/spec/hosted-lifetimes-given-to-methods/main.rs).
+
 ## CLI and text contract
 
 ```text

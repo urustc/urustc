@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-lifetimes-given-to-methods/main.rs",
+  "source_sha256": "db1e2ea85bd40a5068622ecccb87bc54c13c14f417906c67a4dcd8289f596b38",
+  "opponents": [
+    {
+      "cfg": "swapped_arguments",
+      "oracle": "required lifetime does not outlive its target"
+    },
+    {
+      "cfg": "one_in_a_path",
+      "oracle": "explicit lifetime arguments must match early-bound parameters"
+    }
+  ],
+  "stdout": "[\"poems\", \"poems\", \"poems\", \"poems\", \"poems\", \"poems\"]\n[\"atlas\", \"atlas\", \"atlas\", \"atlas\", \"atlas\", \"poems\"]\n"
+}
