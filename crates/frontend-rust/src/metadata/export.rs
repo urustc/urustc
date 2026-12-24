@@ -1452,16 +1452,11 @@ impl Encoder<'_> {
             let nameless = names.id(crate::names::intern::NameId(NONE), "");
             heads.extend(inlines.iter().map(|&head| self.inline_head(head, nameless)));
         }
-        for (&def, &(kind, _)) in published.decls.iter().zip(records) {
-            if kind != DeclKind::Struct {
-                continue;
-            }
-            let members = self.members.get(&def).map_or(&[][..], Vec::as_slice);
-            for &m in members
-                .iter()
-                .filter(|&&m| k.defs[m as usize].access != PUBLIC)
+        for &m in self.members.values().flatten() {
+            if k.defs[m as usize].access != PUBLIC
+                && let Some(&ordinal) = published.ordinal.get(&m)
             {
-                heads[published.ordinal[&m] as usize].flags |= super::HEAD_PRIVATE;
+                heads[ordinal as usize].flags |= super::HEAD_PRIVATE;
             }
         }
         heads

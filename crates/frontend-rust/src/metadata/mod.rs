@@ -669,8 +669,8 @@ pub struct Head {
 pub const HEAD_BYTES: usize = 20;
 /// A head in the value namespace.
 pub const HEAD_VALUE: u8 = 1;
-/// A source core's private inherent member of a struct: accessible from
-/// no client module.
+/// A source core's private inherent member, of whatever type: accessible
+/// from no client module.
 pub const HEAD_PRIVATE: u8 = 2;
 /// A unit variant, and a tuple variant: its value is its constructor.
 pub const HEAD_UNIT: u8 = 4;

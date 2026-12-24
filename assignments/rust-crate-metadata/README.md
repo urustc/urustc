@@ -30,7 +30,11 @@ consume the original `core` crate.
 - Resolve visible declarations through the provider's published namespace.
   Keep public bindings independent of their targets' defining paths. A private
   layout can be required by a public signature without making the private
-  name or fields accessible. A public unnamed re-export such as
+  name or fields accessible. A private method of a published type, an enum
+  or a primitive type as well as a struct, takes no part in a client's method
+  call: [a trait's method of that name](../../validation/suite/rust-crate-metadata/tests/spec/hosted-private-library-methods/main.rs)
+  applies, and without one [the call is rejected](../../validation/suite/rust-crate-metadata/tests/spec/hosted-private-library-method-reject/main.rs).
+  A public unnamed re-export such as
   `pub use crate::Trait as _;` binds no name but is part of its module's
   namespace: a client's glob of that module brings the trait into scope for
   method calls ([tests](../../validation/suite/rust-crate-metadata/tests/spec/anonymous-reexports/)).

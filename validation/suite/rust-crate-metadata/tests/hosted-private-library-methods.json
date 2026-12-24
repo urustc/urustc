@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-private-library-methods/levels.rs": "cd8f138f6c013099a8254eca40dae48677361f7ad3ece214d15ad9f29ad8843e",
+    "spec/hosted-private-library-methods/main.rs": "95fb4662439907a756ef4db3b038b50f93c5e451a0ceac992a6b81aa63f58002"
+  },
+  "guests": [
+    {
+      "name": "levels",
+      "edition": "2024",
+      "source": "spec/hosted-private-library-methods/levels.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-private-library-methods/main.rs"
+    }
+  ],
+  "stdout": "level 2 and level 20\none and none\n"
+}
