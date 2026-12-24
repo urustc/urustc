@@ -105,6 +105,32 @@ function @word(%x : u32, %y : i64) -> i64 [no_inline=yes] {
   block ^other:
     return i64 %y
 }
+# One value between the cases has none, and goes to the default. The value that
+# is dispatched on is still needed behind the switch.
+function @again(%x : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    switch %x, ^other, -9223372036854775807:^t0, -9223372036854775806:^t1, -9223372036854775805:^t2, -9223372036854775803:^t3, -9223372036854775802:^t4, -9223372036854775801:^t5, -9223372036854775800:^t6
+  block ^t0:
+    jump ^end
+  block ^t1:
+    jump ^end
+  block ^t2:
+    jump ^end
+  block ^t3:
+    jump ^end
+  block ^t4:
+    jump ^end
+  block ^t5:
+    jump ^end
+  block ^t6:
+    jump ^end
+  block ^other:
+    jump ^end
+  block ^end:
+    %part = phi i64 [^t0: 5, ^t1: 3, ^t2: 8, ^t3: 1, ^t4: 9, ^t5: 2, ^t6: 7, ^other: 0]
+    %both = binary xor i64 %x, %part
+    return i64 %both
+}
 # Asks for the values around the cases, and for those 2^32 further on, which
 # have the same low half.
 function @main() -> i32 [role=entry] {
@@ -112,7 +138,7 @@ function @main() -> i32 [role=entry] {
     jump ^next
   block ^next:
     %i = phi i64 [^entry: -1, ^next: %n]
-    %h = phi i64 [^entry: 0, ^next: %h4]
+    %h = phi i64 [^entry: 0, ^next: %h5]
     %x0 = binary add i64 %i, -9223372036854775808
     %r0 = call i64 @tags(%x0, 7)
     %m0 = binary mul i64 %h, 31
@@ -134,11 +160,14 @@ function @main() -> i32 [role=entry] {
     %r4 = call i64 @word(%w4, 7)
     %m4 = binary mul i64 %h3, 31
     %h4 = binary add i64 %m4, %r4
+    %r5 = call i64 @again(%x0)
+    %m5 = binary mul i64 %h4, 31
+    %h5 = binary add i64 %m5, %r5
     %n = binary add i64 %i, 1
     %more = cmp ne i64 %n, 9
     branch %more, ^next, ^done
   block ^done:
-    %wrong = cmp ne i64 %h4, -269684837479668643
+    %wrong = cmp ne i64 %h5, 683870924333413897
     %result = convert zext i32 i1 %wrong
     return i32 %result
 }

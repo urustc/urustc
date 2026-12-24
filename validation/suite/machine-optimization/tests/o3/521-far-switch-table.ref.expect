@@ -5,3 +5,5 @@ count(jump_table) == 1 in @last
 count(/^\s*j[a-z]+ /) <= 1 in @last
 count(jump_table) == 1 in @word
 count(/^\s*j[a-z]+ /) <= 1 in @word
+count(jump_table) == 1 in @again
+count(/^\s*cmp\.i64 /) <= 1 in @again

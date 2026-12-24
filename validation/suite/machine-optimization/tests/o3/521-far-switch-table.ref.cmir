@@ -161,6 +161,58 @@ function @word
     lea rax, [rsi+rsi]
     ret rax
 
+function @again
+  abi
+    param %x -> rdi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov <gpr0>, 9223372036854775807
+    add <gpr0>, rdi
+    cmp.i64 <gpr0>, 7
+    ja ^other
+    jump_table <gpr0>, [^t0, ^t1, ^t2, ^other, ^t3, ^t4, ^t5, ^t6]
+
+  block ^other
+    mov rax, 0
+    jmp ^end
+
+  block ^t6
+    mov rax, 7
+    jmp ^end
+
+  block ^t5
+    mov rax, 2
+    jmp ^end
+
+  block ^t4
+    mov rax, 9
+    jmp ^end
+
+  block ^t3
+    mov rax, 1
+    jmp ^end
+
+  block ^t2
+    mov rax, 8
+    jmp ^end
+
+  block ^t1
+    mov rax, 3
+    jmp ^end
+
+  block ^t0
+    mov rax, 5
+
+  block ^end
+    xor rax, rdi
+    ret rax
+
 function @main
   abi
     return i32 -> rax
@@ -169,15 +221,16 @@ function @main
     scratch_bytes 0
     frame_pointer keep
     epilogues duplicated
-    preserve <gpr1> <gpr2>
+    preserve <gpr1> <gpr2> <gpr3>
 
   block ^entry
     mov <gpr1>, -1
     mov <gpr2>, 0
 
   block ^next
-    mov rdi, <gpr1>
-    add rdi, -9223372036854775808
+    mov <gpr3>, <gpr1>
+    add <gpr3>, -9223372036854775808
+    mov rdi, <gpr3>
     mov rsi, 7
     call @tags [args=(rsi,rdi)]
     mov rcx, <gpr2>
@@ -218,12 +271,18 @@ function @main
     shl rcx, 5
     sub rcx, <gpr2>
     lea <gpr2>, [rcx+rax]
+    mov rdi, <gpr3>
+    call @again [args=(rdi)]
+    mov rcx, <gpr2>
+    shl rcx, 5
+    sub rcx, <gpr2>
+    lea <gpr2>, [rcx+rax]
     add <gpr1>, 1
     cmp.i64 <gpr1>, 9
     jne ^next
 
   block ^done
     mov rax, 0
-    cmp.i64 <gpr2>, -269684837479668643
+    cmp.i64 <gpr2>, 683870924333413897
     setne rax
     ret rax
