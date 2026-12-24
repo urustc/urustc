@@ -586,7 +586,10 @@ impl<'a, const ELF32: bool> Encoder<'a, ELF32> {
                 BackendError::from_cstr(c"ELF32 object exceeds the file size limit")?.into(),
             );
         }
-        crate::compat::cpp_try!(vector::reserve(out, image_size as usize));
+        // Every offset below is less than this size, so none of them is cut
+        // short where the compiler has 32-bit addresses.
+        let image_size = usize::try_from(image_size).map_err(|_| BadAlloc)?;
+        crate::compat::cpp_try!(vector::reserve(out, image_size));
         crate::compat::cpp_try!(put_elf_ident(out, if ELF32 { 1 } else { 2 }));
         crate::compat::cpp_try!(put16(out, kEtRel as u64));
         put16(
@@ -763,6 +766,12 @@ fn assembly_relocation(r#type: u32) -> Option<&'static [u8]> {
     })
 }
 
+/// A size or an offset of the target.
+fn insert_number(out: &mut dyn OutputStream, value: u64) {
+    let mut buffer = [0; 20];
+    out.insert_bytes(host_metrics::decimal_unsigned(value, &mut buffer));
+}
+
 // The borrowed inputs are never mutated during a listing. The owned fields
 // are declared in C++ destruction order, including on constructor failure.
 struct AssemblyWriter<'a, 'b> {
@@ -900,10 +909,10 @@ impl<'a, 'b> AssemblyWriter<'a, 'b> {
             assembly_quote_string(self.out_, name);
             self.out_.insert_bytes(b", ");
             if symbol.section == kCommonSection {
-                self.out_.insert_size(symbol.size as usize);
+                insert_number(self.out_, symbol.size);
                 self.out_.insert_bytes(b", ");
             }
-            self.out_.insert_size(symbol.value as usize);
+            insert_number(self.out_, symbol.value);
             self.out_.insert_char(b'\n');
             return Ok(());
         }
@@ -914,7 +923,7 @@ impl<'a, 'b> AssemblyWriter<'a, 'b> {
             self.out_.insert_bytes(b", ");
             self.out_.insert_bytes(self.sections_[section].as_bytes());
             self.out_.insert_char(b'+');
-            self.out_.insert_size(symbol.value as usize);
+            insert_number(self.out_, symbol.value);
             self.out_.insert_char(b'\n');
         } else {
             assembly_quote_string(self.out_, name);
@@ -933,7 +942,7 @@ impl<'a, 'b> AssemblyWriter<'a, 'b> {
                 drop(anchor);
                 assembly_quote_string(self.out_, name);
             } else {
-                self.out_.insert_size(symbol.size as usize);
+                insert_number(self.out_, symbol.size);
             }
             self.out_.insert_char(b'\n');
         }
@@ -995,7 +1004,7 @@ impl<'a, 'b> AssemblyWriter<'a, 'b> {
         self.out_.insert_char(b'\n');
         if section.align > 1 {
             self.out_.insert_bytes(b"\t.balign ");
-            self.out_.insert_size(section.align as usize);
+            insert_number(self.out_, section.align);
             self.out_.insert_char(b'\n');
         }
         self.out_
@@ -1010,7 +1019,7 @@ impl<'a, 'b> AssemblyWriter<'a, 'b> {
         }
         if section.kind == SectionKind::Bss || section.kind == SectionKind::TlsBss {
             self.out_.insert_bytes(b"\t.zero ");
-            self.out_.insert_size(last.wrapping_sub(first) as usize);
+            insert_number(self.out_, last.wrapping_sub(first));
             self.out_.insert_char(b'\n');
             return;
         }
@@ -1149,7 +1158,7 @@ impl<'a, 'b> AssemblyWriter<'a, 'b> {
                 self.out_
                     .insert_bytes(self.sections_[index as usize].as_bytes());
                 self.out_.insert_char(b'+');
-                self.out_.insert_size(relocation.offset as usize);
+                insert_number(self.out_, relocation.offset);
             } else {
                 self.out_
                     .insert_bytes(self.anchor(index, relocation.offset)?.as_bytes());
