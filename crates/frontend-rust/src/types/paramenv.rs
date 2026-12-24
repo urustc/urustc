@@ -287,6 +287,25 @@ impl Cx<'_> {
         out
     }
 
+    /// [`Cx::assumptions`] of `def` as its clauses write them, not
+    /// normalized, if that makes a difference.
+    pub(super) fn unnormalized_assumptions(&mut self, def: u32) -> Option<Vec<TraitRef>> {
+        let out = self.written_assumptions(def);
+        let types = &self.out.types;
+        let projected = |r: &TraitRef| {
+            types
+                .list(r.targs)
+                .iter()
+                .any(|&t| types.has_projections(t))
+        };
+        if !out.iter().any(projected) {
+            return None;
+        }
+        let out = self.close_supers(out);
+        let normal = self.normal_assumptions(out.clone(), 0);
+        (normal != out).then(|| self.close_results(out))
+    }
+
     fn compute_direct_assumptions(&mut self, def: u32) -> Vec<TraitRef> {
         let out = self.written_assumptions(def);
         if out.is_empty() {
@@ -345,10 +364,8 @@ impl Cx<'_> {
     }
 
     /// Whether callable signature `sig` names a projection that `env`'s
-    /// equalities or an impl decides: one on a type that is neither a
-    /// parameter nor itself an alias (`projection-inputs/base`:
-    /// `<Borrow<&'v mut T> as Raw>::Elem` is `T`). The semantic view keeps
-    /// an impl's as written.
+    /// equalities or an impl ([`Cx::names_selected`]) decides. The semantic
+    /// view keeps an impl's as written.
     pub(super) fn sig_decided(&self, sig: TyId, env: &[TraitRef]) -> bool {
         let types = &self.out.types;
         if !types.has_projections(sig) {
@@ -357,22 +374,33 @@ impl Cx<'_> {
         if self.names_decided(sig, env) {
             return true;
         }
-        if self.semantics {
-            return false;
-        }
-        let mut stack = vec![sig];
+        !self.semantics && self.names_selected(sig, env)
+    }
+
+    /// Whether `ty` names a projection that an impl decides under `env`'s
+    /// written assumptions: one on a type that is neither a parameter nor
+    /// itself an alias (`<Borrow<&'v mut T> as Raw>::Elem`), whatever else
+    /// either names, or one on those (`<T as Wrap>::Full`) whose trait has
+    /// a blanket impl and no assumption about the type. An assumption that
+    /// only a supertrait gives is met when the type is normalized.
+    fn names_selected(&self, ty: TyId, env: &[TraitRef]) -> bool {
+        let (types, traits) = (&self.out.types, &self.out.traits);
+        let mut stack = vec![ty];
         while let Some(t) = stack.pop() {
             if !types.has_projections(t) {
                 continue;
             }
-            if let TyKind::Projection { targs, .. } = types.kind(t)
+            if let TyKind::Projection { owner, targs, .. } = types.kind(t)
                 && let Some(&on) = types.list(targs).first()
-                && !matches!(
+            {
+                let alias = matches!(
                     types.kind(on),
                     TyKind::Param { .. } | TyKind::Projection { .. } | TyKind::Opaque { .. }
-                )
-            {
-                return true;
+                );
+                let of = |r: &TraitRef| r.def == owner && types.list(r.targs).first() == Some(&on);
+                if !alias || traits.has_blanket(owner) && !env.iter().any(of) {
+                    return true;
+                }
             }
             types.parts(t, &mut stack);
         }
@@ -389,11 +417,11 @@ impl Cx<'_> {
     /// `certified-premises/substituted-normalizable` without `impl Marker
     /// for u32`); equal results are one assumption.
     ///
-    /// A trait argument naming parameters normalizes its closed projections
-    /// too, as does an equality's (its value excepted): an impl member's
-    /// `F: FnMut(B, Self::Item) -> R` assumes `F: FnMut<(B, usize)>` with
-    /// `Output = R` for `Self::Item = usize` (core's
-    /// `IndexRange::try_rfold`; `Types::closed_projections`).
+    /// A trait argument naming parameters normalizes the projections that
+    /// impls decide too, as does an equality's (its value excepted): an impl
+    /// member's `F: FnMut(B, Self::Item) -> R` assumes `F: FnMut<(B,
+    /// usize)>` with `Output = R` for `Self::Item = usize` (core's
+    /// `IndexRange::try_rfold`; [`Cx::names_selected`]).
     fn normal_assumptions(&mut self, out: Vec<TraitRef>, first: usize) -> Vec<TraitRef> {
         // An equality's value keeps its written form.
         let inputs = |types: &Types, traits: &super::traits::Traits, r: &TraitRef| {
@@ -405,18 +433,18 @@ impl Cx<'_> {
             0 => self.decided(&out),
             _ => Vec::new(),
         };
-        let closed = |cx: &Self, t: TyId| {
+        let closed = |cx: &Self, t: TyId, env: &[TraitRef]| {
             let types = &cx.out.types;
             types.has_projections(t)
                 && (!types.has_params(t)
-                    || types.closed_projections(t)
+                    || cx.names_selected(t, env)
                     || !equalities.is_empty() && cx.names_decided(t, &equalities))
         };
         let types = &self.out.types;
         if !out[first..].iter().any(|r| {
             types.list(r.targs)[..inputs(types, &self.out.traits, r)]
                 .iter()
-                .any(|&t| closed(self, t))
+                .any(|&t| closed(self, t, &out))
         }) {
             return out;
         }
@@ -439,7 +467,7 @@ impl Cx<'_> {
             let mut items: Vec<TyId> = self.out.types.list(r.targs).to_vec();
             let mut changed = false;
             for t in &mut items[..n] {
-                if closed(self, *t) {
+                if closed(self, *t, &env) {
                     let env = if self.out.types.has_params(*t) {
                         &env[..]
                     } else {

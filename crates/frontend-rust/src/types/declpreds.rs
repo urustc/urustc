@@ -32,6 +32,10 @@ type WrittenTypes<'a> = (
     &'a [(usize, usize, crate::syntax::ListId)],
 );
 
+/// An item's normalized assumptions, those as written if they differ, and the
+/// ranges of its written types that need the normalized ones.
+type ClauseEnv<'a> = (&'a [TraitRef], Option<&'a [TraitRef]>, &'a [(usize, usize)]);
+
 /// A defaulted parameter's index, a trait, its goal and the predicate's index.
 type DefaultGoal = (usize, u32, Vec<TyId>, usize);
 
@@ -273,11 +277,13 @@ impl Cx<'_> {
 
     /// Checks the projections written in `owner`'s where-clause subjects
     /// (`where <U as C>::Out: Copy`): each one's trait application must
-    /// hold under the owner's assumptions, which are not normalized
-    /// (rustc's well-formedness of a where-clause predicate, reported at
-    /// its subject: `independent-assumptions/missing`,
-    /// `header-demand/where-missing-premise`). Its scratch types roll
-    /// back with the owner's check.
+    /// hold under the owner's assumptions as they are written, since the
+    /// clauses are normalized under those (`U: B<<T as A>::Out>` is no
+    /// `U: B<u8>` there, `independent-assumptions/missing`). Those that
+    /// only a lifetime bounds are normalized last, under the normalized
+    /// assumptions. A failure is reported at the clause's subject
+    /// (`header-demand/where-missing-premise`). The check's scratch types
+    /// roll back with the owner's.
     pub(super) fn check_where_projections(&mut self, owner: u32) -> TResult<()> {
         let d = self.k.defs[owner as usize];
         // A library declaration's stated bounds are well formed.
@@ -318,6 +324,8 @@ impl Cx<'_> {
         // The `written` ranges of quantified clauses, with their binders
         // (`for<'q> <T as A<'q>>::O: 'q` needs `for<'q> T: A<'q>`).
         let mut quantified: Vec<(usize, usize, crate::syntax::ListId)> = Vec::new();
+        // The `written` ranges of clauses with lifetime bounds only.
+        let mut outlives: Vec<(usize, usize)> = Vec::new();
         let mut at_subject: Vec<(NodeId, NodeId)> = Vec::new();
         for &raw in ast.list(item.where_clause) {
             let Kind::Where {
@@ -352,6 +360,10 @@ impl Cx<'_> {
             }
             if has_binder && written.len() > from {
                 quantified.push((from, written.len(), binders));
+            }
+            let mut bounds = ast.list(bounds).iter();
+            if bounds.all(|&b| self.lifetime_bound(file, NodeId::from_index(b))) {
+                outlives.push((from, written.len()));
             }
             // A projected subject's clause is reported at its subject.
             if projected && !is_trait {
@@ -390,16 +402,19 @@ impl Cx<'_> {
         let lifetimes =
             frame.unwrap_or_else(|| self.family_scope_lifetimes(scope, file, &scope_item));
         let mut env = self.assumptions(prover);
+        let mut unnormalized = self.unnormalized_assumptions(prover);
         // A trait's clauses assume its `Self` implements it.
         if let Some(&t) = self.out.traits.of_def.get(&scope) {
             let lifetimes = self.out.traits.decls[t as usize].lifetimes;
             let regions: Vec<u32> = (0..lifetimes).map(|i| Region::bound(0, i).raw()).collect();
             let terms: Vec<TyId> = self.params_of(scope).iter().map(|p| p.term).collect();
-            env.push(TraitRef {
+            let own = TraitRef {
                 def: scope,
                 args: self.out.types.intern_list(&regions),
                 targs: self.out.types.intern_list(&terms),
-            });
+            };
+            env.push(own);
+            unnormalized.iter_mut().for_each(|env| env.push(own));
         }
         // Lifetime requirements are not this check's, but for the
         // families a bound's arguments, a constraint's value or an
@@ -409,7 +424,12 @@ impl Cx<'_> {
         // 'static`).
         let needs = self.proofs.needs.take();
         let checked = self
-            .where_projections_hold((prover, file), (&written, &quantified), &lifetimes, &env)
+            .where_projections_hold(
+                (prover, file),
+                (&written, &quantified),
+                &lifetimes,
+                (&env, unnormalized.as_deref(), &outlives),
+            )
             .and_then(|()| self.bound_defaults_hold((prover, file), &defaulted, &lifetimes, &env));
         self.proofs.needs = needs;
         // (A quantified clause's are lowered under its binder only.)
@@ -647,9 +667,11 @@ impl Cx<'_> {
         Ok(())
     }
 
-    /// [`Cx::check_where_projections`] of the `written` types under
-    /// `env`, their lifetimes `lifetimes`; those in a `quantified` range
-    /// are lowered under its clause's binder. The types a projection
+    /// [`Cx::check_where_projections`] of the `written` types, their
+    /// lifetimes `lifetimes`, under the clauses' assumptions as they are
+    /// written, given if they are not `normal` ones; those in a range of
+    /// `outlives` and declared bounds hold under `normal`. Those in a
+    /// `quantified` range are lowered under its clause's binder. The types a projection
     /// applies its trait to are well formed too: `<&'b L as R>::Item`
     /// needs `L: 'b`, but for a lifetime its clause's binder binds
     /// (`projection-formation`).
@@ -658,7 +680,7 @@ impl Cx<'_> {
         (owner, file): (u32, u32),
         (written, quantified): WrittenTypes<'_>,
         lifetimes: &[(u32, u32)],
-        env: &[TraitRef],
+        (normal, unnormalized, outlives): ClauseEnv<'_>,
     ) -> TResult<()> {
         // Each written type's innermost binder: a bound's own is listed
         // before its clause's.
@@ -674,7 +696,7 @@ impl Cx<'_> {
             let own = binders.get(i).copied().flatten();
             let binder = own.map(|own| self.binder_lifetimes(file, own));
             let mut nodes = Vec::new();
-            let uses = {
+            let mut uses = {
                 let mut lower = Lower::new(file, Mode::Signature, None, &mut nodes);
                 lower.declare(lifetimes.to_vec());
                 if let Some(own) = &binder {
@@ -689,11 +711,24 @@ impl Cx<'_> {
                     Err(_) => continue,
                 }
             };
+            let settled = matches!(at, Site::Projection)
+                || outlives.iter().any(|&(from, to)| (from..to).contains(&i));
+            let clauses = unnormalized.filter(|_| !settled);
+            let env = clauses.unwrap_or(normal);
             let applied = matches!(at, Site::Applied(_)).then_some(subject.index());
-            for u in uses.iter().filter(|u| {
+            for u in uses.iter_mut().filter(|u| {
                 u.projection != crate::names::NONE && applied.is_none_or(|n| u.projection == n)
             }) {
-                if !self.projection_use_holds(owner, env, file, subject, u)? {
+                let written = clauses.map(|env| {
+                    let of = u.targs.iter().map(|&t| self.normalize_keeping(t, env));
+                    let normal = of.collect();
+                    std::mem::replace(&mut u.targs, normal)
+                });
+                let holds = self.projection_use_holds(owner, env, file, subject, u)?;
+                if let Some(written) = written {
+                    u.targs = written;
+                }
+                if !holds {
                     let (node, message) = match at {
                         Site::Subject => (subject, super::declproof::PROJECTION_IMPL),
                         Site::Projection => (

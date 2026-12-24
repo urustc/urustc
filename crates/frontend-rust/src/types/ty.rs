@@ -1666,58 +1666,6 @@ impl Types {
         false
     }
 
-    /// Whether every projection the type names is closed (names no
-    /// parameter, or has a `Self` of a known head that impls select)
-    /// and sits under tuples, arrays, slices, pointers, references,
-    /// function pointers or nominal arguments: normalizing it changes
-    /// those projections only (a callable bound's inputs `(B, <IR as
-    /// It>::Item)` in an impl's member; `(Acc, <IntoIter<T, N> as
-    /// Iterator>::Item)` in a `DoubleEndedIterator` impl's).
-    pub fn closed_projections(&self, ty: TyId) -> bool {
-        let mut stack = vec![ty];
-        while let Some(t) = stack.pop() {
-            if !self.has_projections(t) {
-                continue;
-            }
-            match self.kind(t) {
-                TyKind::Projection { targs, .. } if self.has_params(t) => {
-                    let headed = self.list(targs).first().is_some_and(|&s| {
-                        !self.has_projections(s)
-                            && matches!(
-                                self.kind(s),
-                                TyKind::Adt { .. }
-                                    | TyKind::Tuple(_)
-                                    | TyKind::Array { .. }
-                                    | TyKind::Slice(_)
-                                    | TyKind::Reference { .. }
-                                    | TyKind::Pointer { .. }
-                            )
-                    });
-                    if !headed {
-                        return false;
-                    }
-                }
-                TyKind::Projection { .. } => {}
-                TyKind::Tuple(items) | TyKind::Adt { targs: items, .. } => {
-                    stack.extend_from_slice(self.list(items))
-                }
-                TyKind::Array { elem, .. } | TyKind::Slice(elem) | TyKind::ArrayN { elem, .. } => {
-                    stack.push(elem)
-                }
-                TyKind::Pointer { pointee: inner, .. }
-                | TyKind::Reference {
-                    referent: inner, ..
-                } => stack.push(inner),
-                TyKind::Function { params, result, .. } => {
-                    stack.extend_from_slice(self.list(params));
-                    stack.push(result);
-                }
-                _ => return false,
-            }
-        }
-        true
-    }
-
     /// Whether the type names a type or const parameter.
     pub fn has_params(&self, ty: TyId) -> bool {
         self.flags[ty as usize] & PARAMS != 0

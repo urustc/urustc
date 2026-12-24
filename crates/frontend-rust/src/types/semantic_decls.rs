@@ -732,9 +732,8 @@ impl Cx<'_> {
         matches!(self.out.types.kind(t), TyKind::Projection { .. }).then_some(t)
     }
 
-    /// The lowered subject of a where-clause: a parameter or `Self`.
     /// Whether where-clause bound `node` is a lifetime.
-    fn lifetime_bound(&self, file: u32, node: NodeId) -> bool {
+    pub(super) fn lifetime_bound(&self, file: u32, node: NodeId) -> bool {
         match self.k.files[file as usize].ast.node(node).kind {
             Kind::Bound {
                 value,
@@ -745,6 +744,7 @@ impl Cx<'_> {
         }
     }
 
+    /// The lowered subject of a where-clause: a parameter or `Self`.
     fn where_subject(&self, file: u32, subject: NodeId, self_term: Option<TyId>) -> Option<TyId> {
         let def = self.reference(file, subject, Ns::Type)?;
         match self.k.defs[def as usize].kind {

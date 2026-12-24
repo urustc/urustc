@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-callable-bounds-on-members/main.rs",
+  "source_sha256": "aba470715a3ed5122c4ee49a12057fe302fca04ffd979b29a0dce82e24d1c9d9",
+  "opponents": [
+    {
+      "cfg": "with_parent",
+      "oracle": "body types require a provable associated-result equality"
+    }
+  ],
+  "stdout": "true\nfalse\ntrue\n2\n1\n"
+}

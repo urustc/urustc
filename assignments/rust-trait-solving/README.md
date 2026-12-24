@@ -322,6 +322,11 @@ written ones are. With `trait Reader<F: Format>: Parse<F::Input>`, a bound
 `T: Reader<Text>` supplies
 [`T: Parse<String>`](../../validation/suite/rust-trait-solving/tests/spec/hosted-projected-supertrait-arguments/main.rs)
 once an impl gives `<Text as Format>::Input = String`.
+An argument that names parameters [is normalized as well](../../validation/suite/rust-trait-solving/tests/spec/hosted-bounds-on-chosen-types/main.rs)
+if an impl decides one of its projections.
+So `F: Fn(<T as Wrap>::Full) -> bool` is a bound on `Option<T>` under
+`impl<T> Wrap for T { type Full = Option<T>; }`, unless
+[a premise names `T: Wrap`](../../validation/suite/rust-trait-solving/tests/spec/hosted-callable-bounds-on-members/main.rs).
 
 The receiver can also be an array, tuple or reference. For example,
 if `impl<T: Element> Element for [T; 2]` defines `Word = T::Word`, a
@@ -512,7 +517,11 @@ for calls, methods, nominal bounds and an associated type's declared bounds.
 Under `R: Source<Item = u32>`, a member bound `View<Cell<Self::Item>>` on
 `R::Results` and a premise `R::Results: View<Cell<u32>>` are one view, not two.
 Associated type shorthand such as `A::Out` still names only bounds written on
-the parameter (`tests/spec/projections/normalized-premises/`). A clause may
+the parameter (`tests/spec/projections/normalized-premises/`). The clauses
+themselves are normalized under the premises
+[as they are written](../../validation/suite/rust-trait-solving/tests/spec/hosted-clauses-as-written/main.rs):
+`where <I::Item as Iter>::Item: Dup` needs a premise `A: Iter` here, as
+`I::Item: Iter` is not one. A clause may
 also bound a parameter [under another name](../../validation/suite/rust-trait-solving/tests/spec/hosted-clause-by-another-name/main.rs),
 an alias or `Self::Item`. A bound's
 supertrait may declare the name, wherever the
