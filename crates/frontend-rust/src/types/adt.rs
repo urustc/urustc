@@ -737,6 +737,14 @@ impl Adts {
         outer
     }
 
+    /// [`Adts::enter_shared`] for one question asked while a body may be
+    /// entered.
+    pub fn enter_within_shared(&self) -> (u32, Option<u32>) {
+        let outer = (self.body.get(), self.member.get());
+        self.enter_shared();
+        outer
+    }
+
     /// Goes back to the body `outer` entered before
     /// [`Adts::enter_within`].
     pub fn reenter(&self, outer: (u32, Option<u32>)) {
