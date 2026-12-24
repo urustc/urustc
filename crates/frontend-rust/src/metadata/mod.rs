@@ -1629,7 +1629,7 @@ impl Artifact {
             let kinds = match head.kind {
                 DeclKind::Opaque => OPAQUE_KINDS.len(),
                 DeclKind::Hidden => HIDDEN_KINDS.len(),
-                DeclKind::Function => 1 << 7,
+                DeclKind::Function => 1 << 8,
                 DeclKind::Const => usize::from(HEAD_INLINE_CONST) + 1,
                 _ => 1,
             };
