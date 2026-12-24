@@ -1,0 +1,142 @@
+global @__switch_results_0 : obj<40x1> [storage=readonly, binding=internal] = {
+  i8 1
+  i8 3
+  i8 8
+  i8 2
+  i8 5
+  i8 1
+  i8 3
+  i8 8
+  i8 2
+  i8 5
+  i8 1
+  i8 3
+  i8 8
+  i8 2
+  i8 5
+  i8 1
+  i8 3
+  i8 8
+  i8 2
+  i8 5
+  i8 1
+  i8 3
+  i8 8
+  i8 2
+  i8 5
+  i8 1
+  i8 3
+  i8 8
+  i8 2
+  i8 5
+  i8 1
+  i8 3
+  i8 8
+  i8 2
+  i8 5
+  i8 1
+  i8 3
+  i8 8
+  i8 2
+  i8 5
+}
+global @__switch_results_1 : obj<6x1> [storage=readonly, binding=internal] = {
+  i8 1
+  i8 3
+  i8 8
+  i8 2
+  i8 5
+  i8 1
+}
+
+function @length_of(%code : u32) -> i64 [binding=internal, no_inline=yes] {
+  block ^is_0:
+    %t1 = cmp ult u32 %code, 40
+    branch %t1, ^switch_case_2, ^unknown
+
+  block ^unknown:
+    return i64 0
+
+  block ^switch_case_2:
+    %t2 = convert zext i64 u32 %code
+    %t3 = index i8 @__switch_results_0, %t2
+    %t4 = load i8 %t3
+    %t5 = convert sext i64 i8 %t4
+    return i64 %t5
+}
+function @length_or_next(%code : u32, %next : u32) -> i64 [binding=internal, no_inline=yes] {
+  block ^is_0:
+    %t1 = cmp ult u32 %code, 6
+    branch %t1, ^switch_case_10, ^is_6
+
+  block ^is_6:
+    %c6 = cmp eq u32 %next, 6
+    branch %c6, ^three, ^is_7
+
+  block ^is_7:
+    %c7 = cmp eq u32 %code, 7
+    branch %c7, ^eight, ^is_8
+
+  block ^is_8:
+    %c8 = cmp eq u32 %code, 8
+    branch %c8, ^two, ^is_9
+
+  block ^is_9:
+    %c9 = cmp eq u32 %code, 9
+    branch %c9, ^five, ^is_10
+
+  block ^is_10:
+    %c11 = cmp eq u32 %code, 11
+    %t7 = select i64 %c11, 3, 0
+    %t8 = cmp eq u32 %code, 10
+    %t9 = select i64 %t8, 1, %t7
+    return i64 %t9
+
+  block ^two:
+    return i64 2
+
+  block ^three:
+    return i64 3
+
+  block ^five:
+    return i64 5
+
+  block ^eight:
+    return i64 8
+
+  block ^switch_case_10:
+    %t10 = convert zext i64 u32 %code
+    %t11 = index i8 @__switch_results_1, %t10
+    %t12 = load i8 %t11
+    %t13 = convert sext i64 i8 %t12
+    return i64 %t13
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    jump ^round
+
+  block ^round:
+    %t1 = phi i64 [^entry: 0, ^round: %t5]
+    %sum = phi i64 [^entry: 0, ^round: %more]
+    %others = phi i64 [^entry: 0, ^round: %more_others]
+    %code = convert trunc exact u32 i64 %t1
+    %t5 = binary add nowrap i64 %t1, 1
+    %place = convert trunc exact u32 i64 %t5
+    %length = call i64 @length_of(%code)
+    %part = binary mul i64 %length, %t5
+    %more = binary add i64 %sum, %part
+    %odd = binary and u32 %code, 1
+    %next = binary mul u32 %odd, 6
+    %other = call i64 @length_or_next(%code, %next)
+    %other_part = binary mul i64 %other, %t5
+    %more_others = binary add i64 %others, %other_part
+    %again = cmp ult u32 %place, 45
+    branch %again, ^round, ^check
+
+  block ^check:
+    %second = cmp ne i64 %more_others, 1581
+    %t17 = convert trunc i32 i64 %second
+    %t18 = cmp ne i64 %more, 3172
+    %t19 = select i32 %t18, 1, %t17
+    return i32 %t19
+}

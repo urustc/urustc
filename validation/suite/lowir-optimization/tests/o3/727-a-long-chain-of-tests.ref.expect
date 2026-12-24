@@ -1,0 +1,6 @@
+# explicit-outcomes
+
+# One switch, or one look into a table, answers all 40 tests.
+count(/^\s*(switch|branch) /) <= 1 in @length_of
+# The test of the other word stays.
+has(cmp) in @length_or_next

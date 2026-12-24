@@ -349,8 +349,13 @@ impl Drop for Test {
         drop(mem::take(&mut self.yes));
     }
 }
-const kRegionBlocks: u32 = 24;
 const kMaxCases: u64 = 256;
+/// The most blocks of tests one switch can replace: as many as it can have
+/// cases, for a match tests one variant in each block.
+const kRegionBlocks: usize = kMaxCases as usize;
+/// A region of up to this many blocks that makes no switch is tried again
+/// without its last block, a larger one without its last half.
+const kShortRegion: usize = 24;
 const kTableRuns: u64 = kNativeSwitchClusters as u64;
 const kPassing: usize = 4;
 
@@ -365,14 +370,20 @@ struct SwitchFormer<'a, 'ctx> {
     c: &'a mut FunctionContext<'ctx>,
     consumed: Vec<u8>,
     exit_at: Vec<u32>,
+    /// One more than a block's place in the region, or 0 outside it.
+    region_at: Vec<u32>,
+    /// Blocks of a region above `kShortRegion` that made no switch.
+    short: Vec<u8>,
     passing: Vec<u8>,
     asked: Vec<BlockId>,
     exit_values: Vec<Value>,
     path: Vec<BlockId>,
 }
 
-fn within(region: &[BlockId], block: BlockId) -> bool {
-    region.contains(&block)
+/// The place of `block` in the region, whose last blocks can be left out.
+fn place_in(region_at: &[u32], region: &[BlockId], block: BlockId) -> Option<usize> {
+    let at = (region_at[block as usize] as usize).checked_sub(1)?;
+    (at < region.len()).then_some(at)
 }
 
 fn searched(exits: &[Exit], def: usize) -> Result<bool, BadAlloc> {
@@ -437,6 +448,8 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
             c: context,
             consumed: Vec::new(),
             exit_at: Vec::new(),
+            region_at: Vec::new(),
+            short: Vec::new(),
             passing: Vec::new(),
             asked: Vec::new(),
             exit_values: Vec::new(),
@@ -820,25 +833,38 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
         take(t.on_false, &subtract(entry, &taken, tmin, tmax)?)
     }
     fn form(&mut self, head: BlockId) -> Result<bool, BadAlloc> {
+        let mut region = Vec::new();
+        let formed = self.form_from(head, &mut region);
+        for &b in &region {
+            self.region_at[b as usize] = 0;
+        }
+        formed
+    }
+    fn form_from(&mut self, head: BlockId, region: &mut Vec<BlockId>) -> Result<bool, BadAlloc> {
         let mut first = EMPTY_TEST;
         if !crate::compat::cpp_try!(self.test_of(head, true, &mut first)) {
             return Ok(false);
         }
-        let mut region = crate::compat::cpp_try!(sequence::copy(&[head]));
+        crate::compat::cpp_try!(vector::push(region, head));
+        self.region_at[head as usize] = 1;
+        let most = if self.short[head as usize] != 0 {
+            kShortRegion
+        } else {
+            kRegionBlocks
+        };
         let mut tests = Vec::new();
         tests.try_reserve_exact(1).map_err(|_| BadAlloc)?;
         tests.push(first.copy()?);
-        let inside = |b, region: &[BlockId]| region.contains(&b);
         {
             // The growth loop only reads the body and graph; the borrows end
             // before form_region edits them.
-            let body = self.body();
+            let body = &*self.c.body;
             let cfg = &self.c.cfg;
             let mut grew = true;
-            while grew && region.len() < kRegionBlocks as usize {
+            while grew && region.len() < most {
                 grew = false;
                 let mut r = 0;
-                while r < region.len() && region.len() < kRegionBlocks as usize {
+                while r < region.len() && region.len() < most {
                     let mut outs = crate::compat::cpp_try!(sequence::copy(&[tests[r].on_true]));
                     crate::compat::cpp_try!(vector::push(&mut outs, tests[r].on_false));
                     if tests[r].is_switch {
@@ -854,7 +880,7 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
                     }
                     for s in outs.iter().copied() {
                         let mut t = EMPTY_TEST;
-                        if inside(s, &region)
+                        if self.region_at[s as usize] != 0
                             || self.consumed[s as usize] != 0
                             || cfg.flags[s as usize] & BF_HANDLER != 0
                             || s == cfg.rpo[0]
@@ -866,13 +892,14 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
                         let mut all = cfg.pred_count(s) > 0;
                         let mut p = cfg.pred.offsets()[s as usize];
                         while p < cfg.pred.offsets()[(s + 1) as usize] && all {
-                            all = inside(cfg.pred.targets()[p as usize], &region);
+                            all = self.region_at[cfg.pred.targets()[p as usize] as usize] != 0;
                             p = p.wrapping_add(1);
                         }
-                        if !all || region.len() >= kRegionBlocks as usize {
+                        if !all || region.len() >= most {
                             continue;
                         }
-                        crate::compat::cpp_try!(vector::push(&mut region, s));
+                        crate::compat::cpp_try!(vector::push(region, s));
+                        self.region_at[s as usize] = region.len() as u32;
                         // C++ copies the new Test before noexcept relocation.
                         if tests.len() == tests.capacity() {
                             let mut grown = Vec::new();
@@ -892,12 +919,19 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
                 }
             }
         }
-        while region.len() >= 2 {
-            if self.form_region(&region, &tests)? {
+        let mut tried = region.len();
+        while tried >= 2 {
+            if self.form_region(&region[..tried], &tests[..tried])? {
                 return Ok(true);
             }
-            region.pop();
-            tests.pop();
+            tried = if tried > kShortRegion {
+                for &b in &region[..tried] {
+                    self.short[b as usize] = 1;
+                }
+                (tried / 2).max(kShortRegion)
+            } else {
+                tried - 1
+            };
         }
         Ok(first.is_switch && self.reroot(&first)?)
     }
@@ -933,7 +967,7 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
         let cfg = &self.c.cfg;
         let b = body.blocks[block as usize];
         let mut ok = b.first != b.last
-            && !within(region, block)
+            && place_in(&self.region_at, region, block).is_none()
             && self.consumed[block as usize] == 0
             && block != cfg.rpo[0]
             && cfg.flags[block as usize] & (BF_HANDLER | BF_EH | BF_ADDRESS) == 0
@@ -965,7 +999,7 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
         let mut p = self.c.cfg.pred.offsets()[block as usize];
         while ok && p < self.c.cfg.pred.offsets()[(block + 1) as usize] {
             let pred = self.c.cfg.pred.targets()[p as usize];
-            ok = within(region, pred) || self.passes(region, pred)?;
+            ok = place_in(&self.region_at, region, pred).is_some() || self.passes(region, pred)?;
             p += 1;
         }
         self.passing[block as usize] = if ok { 1 } else { 2 };
@@ -988,7 +1022,7 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
             let body = self.body();
             to = body.instructions[body.blocks[to as usize].last as usize].ops[0].index;
         }
-        if within(region, to) {
+        if place_in(&self.region_at, region, to).is_some() {
             return Ok(false);
         }
         exit.to = to;
@@ -1049,7 +1083,7 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
                 if to == head {
                     return Ok(false);
                 }
-                if let Some(at) = region.iter().position(|b| *b == to) {
+                if let Some(at) = place_in(&self.region_at, region, to) {
                     let cfg = &self.c.cfg;
                     if cfg.rpo_index[to as usize] <= cfg.rpo_index[region[r] as usize] {
                         return Ok(false);
@@ -1168,7 +1202,8 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
                 preds.clear();
                 for p in cfg.pred.offsets()[to as usize]..cfg.pred.offsets()[(to + 1) as usize] {
                     let pred = cfg.pred.targets()[p as usize];
-                    if (!within(region, pred) && self.passing[pred as usize] != 1)
+                    if (place_in(&self.region_at, region, pred).is_none()
+                        && self.passing[pred as usize] != 1)
                         || preds.contains(&pred)
                     {
                         continue;
@@ -1256,6 +1291,8 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
             }
             vector::resize(&mut self.consumed, body.blocks.len(), 1)?;
             vector::resize(&mut self.exit_at, body.blocks.len(), 0)?;
+            vector::resize(&mut self.region_at, body.blocks.len(), 0)?;
+            vector::resize(&mut self.short, body.blocks.len(), 0)?;
             vector::resize(&mut self.passing, body.blocks.len(), 0)?;
             vector::resize(&mut c.block_of, body.instructions.len(), kNoId)?;
             for e in 0..exits.len() {
@@ -1491,6 +1528,8 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
         let blocks = self.body().blocks.len();
         crate::compat::cpp_try!(vector::assign(&mut self.consumed, blocks, 0,));
         vector::assign(&mut self.exit_at, blocks, 0)?;
+        vector::assign(&mut self.region_at, blocks, 0)?;
+        vector::assign(&mut self.short, blocks, 0)?;
         vector::assign(&mut self.passing, blocks, 0)?;
         self.asked.clear();
         let mut changed = false;
@@ -1513,6 +1552,8 @@ impl Drop for SwitchFormer<'_, '_> {
         drop(mem::take(&mut self.exit_values));
         drop(mem::take(&mut self.asked));
         drop(mem::take(&mut self.passing));
+        drop(mem::take(&mut self.short));
+        drop(mem::take(&mut self.region_at));
         drop(mem::take(&mut self.exit_at));
         drop(mem::take(&mut self.consumed));
     }

@@ -931,6 +931,13 @@ value stored by the round before, and a phi can carry it (`filled`). The store
 stays, since the cleanup reads the length. In `filled_with_odd` a call in the
 region writes the length, and each round must load it.
 
+In `727-a-long-chain-of-tests`, 40 comparisons one after the other ask about
+the same word. One switch, or one look into a table, answers all of them
+(`length_of`). A limit on the length of such a chain is sound only to bound the
+work of the pass. It has to lie well above the number of variants that real
+programs match, or a long match becomes several switches in a row. In
+`length_or_next` a test in the middle asks about another word and stays.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes
