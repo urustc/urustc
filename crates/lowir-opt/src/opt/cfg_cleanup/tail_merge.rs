@@ -21,6 +21,107 @@ enum TermKey {
     Branch(BlockId, BlockId, u8), // (true_b, false_b, sub)
 }
 
+/// The most operands of a phi whose inputs are searched for one by one.
+const kNarrowJoin: u32 = 16;
+
+/// Where the input from each predecessor stands in the phis of a wide join.
+/// Every block of a group leads to the same one or two joins, and is compared
+/// with many others: a search for each comparison would look through all arms
+/// of a match for every pair of them.
+struct JoinInputs {
+    joins: [BlockId; 2],
+    /// By block. An entry can be of another join or function, so it counts
+    /// only where the phi names the block at that place.
+    places: [Vec<u32>; 2],
+}
+
+impl JoinInputs {
+    const fn new() -> Self {
+        Self {
+            joins: [kNoId; 2],
+            places: [Vec::new(), Vec::new()],
+        }
+    }
+
+    /// The phis are about to change, or have changed.
+    fn forget(&mut self) {
+        self.joins = [kNoId; 2];
+    }
+
+    fn input(&self, side: usize, body: &FunctionBody, phi: &Instruction, pred: BlockId) -> Value {
+        if let Some(&place) = self.places[side].get(pred as usize)
+            && place < phi.extra_count & !1
+        {
+            let at = (phi.extra_first + place) as usize;
+            if body.operands[at].index == pred {
+                return body.operands[at + 1];
+            }
+        }
+        phi_incoming(body, phi, pred)
+    }
+
+    /// Whether the phis of `join`, target number `side` of the blocks `a` and
+    /// `b`, take the same values from both.
+    fn same(
+        &mut self,
+        side: usize,
+        body: &FunctionBody,
+        join: BlockId,
+        a: BlockId,
+        b: BlockId,
+    ) -> Result<bool, BadAlloc> {
+        let first = body.blocks[join as usize].first;
+        let Some(phi) = body.instructions.get(first as usize) else {
+            return Ok(true);
+        };
+        if phi.op != Opcode::Phi || phi.extra_count <= kNarrowJoin {
+            return Ok(phi_same_for_succ(body, join, a, b));
+        }
+        if self.joins[side] != join {
+            let places = &mut self.places[side];
+            if places.len() < body.blocks.len() {
+                vector::resize(places, body.blocks.len(), kNoId)?;
+            }
+            let start = phi.extra_first as usize;
+            let row = &body.operands[start..start + (phi.extra_count & !1) as usize];
+            for (k, pair) in row.as_chunks::<2>().0.iter().enumerate().rev() {
+                places[pair[0].index as usize] = 2 * k as u32;
+            }
+            self.joins[side] = join;
+        }
+        let mut i = first;
+        while let Some(phi) = body.instructions.get(i as usize)
+            && phi.op == Opcode::Phi
+        {
+            let from_a = self.input(side, body, phi, a);
+            if !values_same_external(body, from_a, self.input(side, body, phi, b)) {
+                return Ok(false);
+            }
+            i = phi.next;
+        }
+        Ok(true)
+    }
+
+    /// The same question about all targets of the terminator that both end in.
+    fn same_for_term(
+        &mut self,
+        body: &FunctionBody,
+        term: &Instruction,
+        a: BlockId,
+        b: BlockId,
+    ) -> Result<bool, BadAlloc> {
+        match term.op {
+            Opcode::Jump => self.same(0, body, term.ops[0].index, a, b),
+            Opcode::Branch => {
+                let (t, f) = (term.ops[1].index, term.ops[2].index);
+                Ok(self.same(0, body, t, a, b)? && (f == t || self.same(1, body, f, a, b)?))
+            }
+            Opcode::Return | Opcode::Unreachable => Ok(true),
+            _ => Ok(false),
+        }
+    }
+}
+
 struct TailMergeScratch {
     initialized: bool,
     quick_keys: Vec<(u8, u32, u32, u64)>,
@@ -44,6 +145,7 @@ struct TailMergeScratch {
     live: Vec<BlockId>,
     split_partners: Vec<BlockId>,
     split_actions: Vec<(BlockId, usize, usize, usize, bool)>,
+    inputs: JoinInputs,
 }
 
 impl TailMergeScratch {
@@ -71,6 +173,7 @@ impl TailMergeScratch {
             live: Vec::new(),
             split_partners: Vec::new(),
             split_actions: Vec::new(),
+            inputs: JoinInputs::new(),
         }
     }
 }
@@ -104,6 +207,7 @@ extern "C" fn drop_scratch(_: *mut std::ffi::c_void) {
         drop(mem::take(&mut s.live));
         drop(mem::take(&mut s.split_partners));
         drop(mem::take(&mut s.split_actions));
+        s.inputs = JoinInputs::new();
     });
 }
 
@@ -256,19 +360,6 @@ pub(crate) fn phi_same_for_succ(
         i = inst.next;
     }
     true
-}
-
-fn phi_same_for_term(body: &FunctionBody, term: &Instruction, a: BlockId, b: BlockId) -> bool {
-    match term.op {
-        Opcode::Jump => phi_same_for_succ(body, term.ops[0].index, a, b),
-        Opcode::Branch => {
-            let t = term.ops[1].index;
-            let f = term.ops[2].index;
-            phi_same_for_succ(body, t, a, b) && (f == t || phi_same_for_succ(body, f, a, b))
-        }
-        Opcode::Return | Opcode::Unreachable => true,
-        _ => false,
-    }
 }
 
 fn remove_phi_pred_in_succ(body: &mut FunctionBody, succ: BlockId, pred: BlockId) {
@@ -704,6 +795,7 @@ pub fn tail_merge(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
             vector::assign(&mut scratch.remap, block_count, kNoId)?;
             vector::assign(&mut scratch.inst_offsets, block_count * 2, 0u32)?;
             scratch.inst_ids.clear();
+            scratch.inputs.forget();
 
             let entry = context.body.layout[0];
             {
@@ -875,7 +967,7 @@ fn merge_whole_blocks(
                             if ae - as_ != be - bs {
                                 continue;
                             }
-                            if !phi_same_for_term(body, b_term, a, b) {
+                            if !scratch.inputs.same_for_term(body, b_term, a, b)? {
                                 continue;
                             }
                             let m = match_suffix(
@@ -988,7 +1080,7 @@ fn plan_suffix_splits(
                         if scratch.touched[b as usize] != 0 || scratch.dead[b as usize] != 0 {
                             continue;
                         }
-                        if !phi_same_for_term(body, a_term, a, b) {
+                        if !scratch.inputs.same_for_term(body, a_term, a, b)? {
                             continue;
                         }
                         let bs = scratch.inst_offsets[b as usize * 2] as usize;
@@ -1063,7 +1155,7 @@ fn plan_suffix_splits(
                         if c_len == best_len && block_has_phi(body, c) {
                             continue;
                         }
-                        if !phi_same_for_term(body, anchor_term, anchor, c) {
+                        if !scratch.inputs.same_for_term(body, anchor_term, anchor, c)? {
                             continue;
                         }
                         let m = match_suffix(

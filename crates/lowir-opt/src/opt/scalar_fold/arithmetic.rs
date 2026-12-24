@@ -731,11 +731,20 @@ pub fn same_constant(r#type: Type, a: &Constant, b: &Constant) -> bool {
         }
         return a.bits.low == b.bits.low && a.bits.high == b.bits.high;
     }
-    let (mut x, mut y) = (Literal { low: 0, high: 0 }, Literal { low: 0, high: 0 });
-    if !integer_of(r#type, a, &mut x) || !integer_of(r#type, b, &mut y) {
-        return false;
+    a.kind == ValueKind::Integer
+        && b.kind == ValueKind::Integer
+        && same_integer(r#type, a.bits, b.bits)
+}
+/// Whether two integer literals are one value of the type.
+#[inline]
+pub fn same_integer(r#type: Type, a: Literal, b: Literal) -> bool {
+    let width = width_of(r#type);
+    if (1..=64).contains(&width) {
+        // They are when the bits that the type keeps agree.
+        return (a.low ^ b.low) << (64 - width) == 0;
     }
-    x.low == y.low && x.high == y.high
+    let (a, b) = (normalize_integer(r#type, a), normalize_integer(r#type, b));
+    a.low == b.low && a.high == b.high
 }
 pub fn integer_bits(r#type: Type, c: &Constant, bits: &mut Literal) -> bool {
     !r#type.is_float() && width_of(r#type) != 0 && integer_of(r#type, c, bits)

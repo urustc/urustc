@@ -17,7 +17,7 @@ pub fn literal_constant(body: &FunctionBody, value: Value, out: &mut Constant) -
 pub use super::scalar_fold_cpp::{
     fold_binary, fold_compare, fold_convert, fold_copy, fold_identical_phi, fold_numeric_index,
     fold_unary, integer_bits, integer_constant, integer_of, is_all_ones, is_integer,
-    normalize_integer, same_constant, truth_constant,
+    normalize_integer, same_constant, same_integer, truth_constant,
 };
 
 // A comparison can be constant even when the value at the join

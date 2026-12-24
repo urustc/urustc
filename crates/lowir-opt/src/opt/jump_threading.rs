@@ -1411,19 +1411,7 @@ impl<'b, 'i, 't> DomState<'b, 'i, 't, '_> {
                 let mut other = Literal { low: 0, high: 0 };
                 if t != x.index
                     || !literal_of(self.literals, v, &mut other)
-                    || !same_constant(
-                        inst.r#type,
-                        &Constant {
-                            kind: ValueKind::Integer,
-                            float_kind: TypeKind::Void,
-                            bits,
-                        },
-                        &Constant {
-                            kind: ValueKind::Integer,
-                            float_kind: TypeKind::Void,
-                            bits: other,
-                        },
-                    )
+                    || !same_integer(inst.r#type, bits, other)
                 {
                     continue;
                 }
