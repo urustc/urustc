@@ -7,7 +7,8 @@
 
 use std::ops::Range;
 
-use urc_codegen_native::native_program::{SectionOptions, compile_object_with_sections};
+use urc_codegen_native::native_program::{SectionOptions, compile_object_on_threads};
+use urc_common::compat::threads::Threads;
 use urc_frontend_rust::metadata::extent::{OBJECT, SECTION};
 use urc_lowir::lowir_program_h::Program;
 
@@ -20,6 +21,8 @@ pub struct Code {
     pub sections: bool,
     /// Whether the object may be linked in a shared one.
     pub shared: bool,
+    /// The threads that may work on it, which leave no trace in it.
+    pub threads: Threads,
 }
 
 /// Compiles `program` as `code` says. `Err` says why it cannot.
@@ -29,7 +32,7 @@ pub fn compile(program: Program, code: Code) -> Result<Vec<u8>, String> {
         data_sections: code.sections,
     };
     super::inspect::write_program(&program)?;
-    compile_object_with_sections(program, code.level, code.shared, sections)
+    compile_object_on_threads(program, code.level, code.shared, sections, code.threads)
         .map_err(|why| format!("cannot compile the program's object: {why}"))
 }
 

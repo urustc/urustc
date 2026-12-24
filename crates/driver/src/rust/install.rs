@@ -147,6 +147,7 @@ pub fn one(sysroot: &Sysroot, named: &str) -> Result<bool, String> {
         level: LEVEL,
         sections: true,
         shared: false,
+        threads: super::inspect::threads(),
     };
     let built = unit::build(
         (&request, graph),

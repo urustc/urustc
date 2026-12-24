@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 
 use urc_common::compat::byte_string::ByteString;
+use urc_common::compat::threads::Threads;
 use urc_frontend_rust::metadata::Graph;
 use urc_lowir::lowir_program_h::Program;
 use urc_lowir::lowir_text_writer_h::write_program_file;
@@ -21,6 +22,15 @@ pub fn verify(graph: &Graph) -> Result<(), String> {
 /// to read a profile of generated code with.
 pub fn symbol_map() -> Option<PathBuf> {
     std::env::var_os("URUSTC_SYMBOL_MAP").map(PathBuf::from)
+}
+
+/// The threads that may work on a program: as many as `URUSTC_THREADS` says,
+/// to compare runs that differ in nothing else, or what the build can spare.
+pub fn threads() -> Threads {
+    let asked = std::env::var("URUSTC_THREADS").ok();
+    asked
+        .and_then(|count| count.parse().ok())
+        .map_or_else(Threads::spare, Threads::exactly)
 }
 
 /// With `URUSTC_LOWIR_PROGRAM`, writes there the program handed to the code

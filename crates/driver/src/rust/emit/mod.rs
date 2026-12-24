@@ -124,6 +124,7 @@ fn run(invocation: Invocation, mut output: Output) -> Result<(), Failure> {
             level: request.level,
             sections: false,
             shared: false,
+            threads: super::inspect::threads(),
         };
         let object = object::compile(program, code)?;
         let written = output.write_all(&object).and_then(|()| output.flush());

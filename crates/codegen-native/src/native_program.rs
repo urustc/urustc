@@ -1,4 +1,5 @@
 //! Native object generation shared by typed frontends and the library entry.
+use crate::compat::threads::Threads;
 use crate::compat::{
     byte_string::{ByteString, StringError},
     decimal,
@@ -33,10 +34,22 @@ pub fn compile_object(program: Program, level: u32, pic: bool) -> std::io::Resul
 
 /// Compile with optional per-function and per-global sections on Linux ELF.
 pub fn compile_object_with_sections(
+    program: Program,
+    level: u32,
+    pic: bool,
+    sections: SectionOptions,
+) -> std::io::Result<Vec<u8>> {
+    compile_object_on_threads(program, level, pic, sections, Threads::ONE)
+}
+
+/// Compile on as many of `threads` as the program has work for. The object is
+/// the same whatever their number.
+pub fn compile_object_on_threads(
     mut program: Program,
     level: u32,
     pic: bool,
     sections: SectionOptions,
+    threads: Threads,
 ) -> std::io::Result<Vec<u8>> {
     if level > 3 || is_wasm(program.target) || !sections.supported(program.target) {
         return Err(std::io::Error::other("invalid native compile options"));
@@ -47,7 +60,7 @@ pub fn compile_object_with_sections(
             return Ok(Some(message));
         }
         let _lock = lock();
-        emit_validated(&mut program, &mut output, level, pic, sections)
+        emit_validated(&mut program, &mut output, level, pic, sections, threads)
     })();
     match result {
         Ok(None) => Ok(output),
@@ -165,6 +178,7 @@ impl<'a> LibraryNative<'a> {
         level: i32,
         position_independent: bool,
         sections: SectionOptions,
+        threads: Threads,
     ) -> Result<bool, codegen_error::Error> {
         object_compiler_h::compile_object(
             self.0,
@@ -175,6 +189,7 @@ impl<'a> LibraryNative<'a> {
             (self.0.target, true, sections.function_sections),
             emitter_h::X86CodeOptions {
                 data_sections: sections.data_sections,
+                threads,
                 ..Default::default()
             },
         )
@@ -188,6 +203,7 @@ pub fn emit_validated(
     level: u32,
     pic: bool,
     sections: SectionOptions,
+    threads: Threads,
 ) -> Result<Option<ByteString>, Error> {
     let mut program = LibraryNative::new(program);
     let target = program.target();
@@ -227,7 +243,14 @@ pub fn emit_validated(
                 unwind_tables: true,
             },
         )?;
-    } else if !program.compile_x86(&mut result, &mut message, level as i32, pic, sections)? {
+    } else if !program.compile_x86(
+        &mut result,
+        &mut message,
+        level as i32,
+        pic,
+        sections,
+        threads,
+    )? {
         return Ok(Some(message));
     }
     if is_darwin(target) {

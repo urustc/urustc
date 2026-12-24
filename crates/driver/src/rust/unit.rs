@@ -177,6 +177,7 @@ pub fn compile(unit: &Unit, set: &Set) -> Outcome {
         level: unit.opt_level,
         sections: true,
         shared: unit.wants.shared,
+        threads: super::inspect::threads(),
     };
     let compiled = build((&request, graph), &sources, &mut files, (code, &mut text));
     let mut outcome = Outcome {

@@ -1,5 +1,6 @@
 use crate::assembler_h::{AssemblerCore, CodeString, NoCode, kNoLabel};
 use crate::code_location_h::CodeLocation;
+use crate::compat::threads::Threads;
 use crate::image_h::Image;
 use crate::mir_h::{EhModel, Function};
 use crate::native_asm_inline_module_h::InlineModuleLocation;
@@ -167,6 +168,8 @@ pub struct X86CodeOptions {
     pub split_cold_blocks: bool,
     pub rodata_jump_tables: bool,
     pub data_sections: bool,
+    /// The threads that may select functions; the code does not depend on it.
+    pub threads: Threads,
 }
 
 impl Default for X86CodeOptions {
@@ -188,6 +191,7 @@ impl Default for X86CodeOptions {
             split_cold_blocks: false,
             rodata_jump_tables: false,
             data_sections: false,
+            threads: Threads::ONE,
         }
     }
 }

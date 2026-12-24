@@ -162,6 +162,11 @@ pub struct Function {
     pub cold_split_block: u32,
     pub eh: EhTables,
 }
+// One thread selects a function and another encodes it.
+const _: () = {
+    const fn sent<T: Send>() {}
+    sent::<Function>();
+};
 impl Default for Function {
     fn default() -> Self {
         Self {

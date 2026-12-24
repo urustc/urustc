@@ -373,7 +373,15 @@ impl CppgmLowir {
             // write it. They invalidate validation before edits, and a
             // successful commit ends all foreign writes through the reserved
             // body pointers.
-            match native_program::emit_validated(program, output, level, pic != 0, sections)? {
+            let threads = super::compat::threads::Threads::ONE;
+            match native_program::emit_validated(
+                program,
+                output,
+                level,
+                pic != 0,
+                sections,
+                threads,
+            )? {
                 Some(message) => Ok(Self::fail(error, message.as_bytes())),
                 None => Ok(true),
             }

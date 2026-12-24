@@ -84,3 +84,5 @@ fn data_sections_leave_explicit_groups_and_comdats_intact() {
     darwin.target = target_h::Target::MacOS;
     assert!(compile_object_with_sections(darwin, 0, false, sections).is_err());
 }
+
+mod threads;

@@ -1032,6 +1032,7 @@ impl<'a> ObjectCompiler<'a> {
         Ok(())
     }
     fn emit_remaining(&mut self, program: &mut Program) -> Result<(), Error> {
+        crate::compat::cpp_try!(self.emit_side_by_side(program));
         let mut i = 0;
         while i < program.order.len() {
             let s = program.order[i];
