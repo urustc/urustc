@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-library-cold-functions/main.rs": "2ed28af29133d5ec5af7110c169c444d9e2d6f62f70ab7527f5022ac7b85a20e",
+    "spec/hosted-library-cold-functions/probing.rs": "2d0a23bb667f78a659debfcb824197a1f21c16c965ac22ec9ecae6da2fbfb9bb"
+  },
+  "guests": [
+    {
+      "name": "probing",
+      "edition": "2024",
+      "source": "spec/hosted-library-cold-functions/probing.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-library-cold-functions/main.rs"
+    }
+  ],
+  "stdout": "7\n16 slots, grown 2 times\n[true, true, false, true, false, true]\n8 slots, grown 3 times\n13\n[true, false]\n"
+}
