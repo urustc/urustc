@@ -228,6 +228,10 @@ pub struct FileInfo {
     /// The offsets of the image tokens a procedural macro spelled with
     /// def-site spans: items they name are hidden from paths.
     pub def_site: Vec<u32>,
+    /// The image tokens, by offset, that a procedural macro resolved as
+    /// other syntax than they are located at, and where the rules of
+    /// their context's macro wrote that syntax ([`State::mark_at`]).
+    pub apart: Vec<(u32, u32, (u32, u32))>,
     /// The image tokens a procedural macro of another edition than its
     /// call's spelled with its own sites' spans, in ranges by offset, and
     /// that edition ([`editions`]).
@@ -1111,7 +1115,11 @@ impl State {
             off = origin.src_lo + (off - origin.lo).min(origin.src_hi - origin.src_lo);
         };
         let mac = self.invocations[origin.context as usize - 1].mac;
+        let info = &self.files[f as usize];
+        let apart = info.apart.partition_point(|a| a.0 <= off);
+        let apart = apart.checked_sub(1).map(|at| info.apart[at]);
         let written = match self.macros[mac as usize].kind {
+            MacroKind::Rules { .. } if apart.is_some_and(|a| off < a.1) => apart.map(|a| a.2),
             MacroKind::Rules { file, .. } if file == origin.file => {
                 let len = origin.src_hi - origin.src_lo;
                 let src_off = if len == 0 {

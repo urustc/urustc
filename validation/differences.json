@@ -836,22 +836,22 @@
     "test": "rust-proc-macro-host/tests/native/crate-marker.rs",
     "path": "rust-proc-macro-host/tests/README.md",
     "before": "7828e741eb6cb687e981de290f5110c17aa1ee1d",
-    "after": "79c6a82ddef63b7c852af07c82ad032775d630c7",
-    "reason": "Describes the added cases for `$crate` through a function-like macro and for unbalanced text given to `from_str`."
+    "after": "e4e375b1309d4e8d150f1e7282debe8a7834a9d0",
+    "reason": "Describes the added cases for `$crate` through a function-like macro and for unbalanced text given to `from_str`. Describes the added case for located names."
   },
   {
     "test": "rust-proc-macro-host/tests/native/crate-marker.rs",
     "path": "rust-proc-macro-host/tests/outcomes.json",
     "before": "e8f3c4ec6568315dcd8e96a3aa834ee9ba11274c",
-    "after": "91c9343d8e5149749ccb52f963c012faea5914cb",
-    "reason": "Declares the library `numbers` and the added cases `crate-capture`, `unbalanced-text` and `crate-marker`. The other cases are the same."
+    "after": "416fdf9ad5f5107373ccd10ed8bade25ca0043e9",
+    "reason": "Declares the library `numbers` and the added cases `crate-capture`, `unbalanced-text` and `crate-marker`. The other cases are the same. Declares the added case `located-names`."
   },
   {
     "test": "rust-proc-macro-host/tests/native/crate-marker.rs",
     "path": "rust-proc-macro-host/tests/oracles.json",
     "before": "eb73cac0f0a4087ecc62a3b2705bae050184585e",
-    "after": "fb46240cf8161b6e28a8b4aab38c461a6aff5e06",
-    "reason": "Adds the hashes of the three results that rustc 1.98.0 gives for the added cases, and the hash of the extended outcomes.json. The other results are the same."
+    "after": "95d99a6e65a64a09923de179bd482f5f6a6f45eb",
+    "reason": "Adds the hashes of the three results that rustc 1.98.0 gives for the added cases, and the hash of the extended outcomes.json. The other results are the same. Adds the hash of the result of `located-names`."
   },
   {
     "test": "rust-proc-macro-host/tests/expansion/unbalanced-text.rs",
@@ -880,5 +880,12 @@
     "before": "ccb7172c9b3633d4404bc6bb4e9f3982df08cac2",
     "after": "e204813fb9c512bc9cd7e1586984be32736bd056",
     "reason": "Adds the hash of the result that rustc 1.98.0 gives for the added case, and the hash of the extended outcomes.json. The other results are the same."
+  },
+  {
+    "test": "rust-proc-macro-host/tests/native/located-names.rs",
+    "path": "rust-proc-macro-host/tests/macros/hygiene/src/lib.rs",
+    "before": "4d4eab8e36724918cde9841af316e1570dc44662",
+    "after": "3f40bab3405fba62193310c25232beba7e92de30",
+    "reason": "Adds the entries `located_block` and `resolved_block`, which bind a name and read it through a span of another location. The other entries are the same."
   }
 ]

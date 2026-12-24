@@ -192,6 +192,17 @@ pub(super) struct SpanAt {
     pub hi: u32,
     pub context: u32,
     pub site: bool,
+    /// Where the marks below `context` come from.
+    pub hygiene: Hygiene,
+}
+
+/// What syntax gives a span its hygiene, by unit and offset.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Hygiene {
+    /// The syntax there has the same.
+    Of(u32, u32),
+    /// The rules of the context's macro wrote it there.
+    Written(u32, u32),
 }
 
 impl SpanAt {
@@ -203,6 +214,7 @@ impl SpanAt {
             hi,
             context,
             site: true,
+            hygiene: Hygiene::Written(unit, lo),
         }
     }
 
@@ -269,12 +281,18 @@ pub(super) fn span_of(
         hi,
         context,
         site: false,
+        hygiene: Hygiene::Of(file, lo),
     };
     // The identifier of an `NtIdent` (or `NtLifetime`) token.
     let mut ident = None;
     for step in steps.into_iter().rev() {
         match step {
-            Step::Moved(moved) => token = SpanAt::at_site(moved.unit, moved.site, token.context),
+            Step::Moved(moved) => {
+                token = SpanAt {
+                    hygiene: token.hygiene,
+                    ..SpanAt::at_site(moved.unit, moved.site, token.context)
+                }
+            }
             Step::Var(var) => {
                 ident = ident.or(Some(token));
                 token = SpanAt::at_site(var.unit, var.site, var.context);

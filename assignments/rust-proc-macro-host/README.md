@@ -42,6 +42,9 @@ When a target crate invokes a function-like macro:
 
 A `$crate` that a declarative macro wrote into the input is one identifier. A
 macro may return it, and it [still names the crate of that declarative macro](../../validation/suite/rust-proc-macro-host/tests/native/crate-marker.rs).
+`Span::resolved_at` gives a token the location of one span and the hygiene of
+another. Only its hygiene decides [which binding a name means](../../validation/suite/rust-proc-macro-host/tests/native/located-names.rs).
+Keep every expansion of that hygiene when declarative macros wrote the tokens.
 `TokenStream::from_str` reports malformed tokens as errors of the compilation.
 For [unbalanced delimiters](../../validation/suite/rust-proc-macro-host/tests/expansion/unbalanced-text.rs)
 it only returns its error, which the macro may handle.

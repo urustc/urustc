@@ -471,6 +471,13 @@
       "status": 0
     },
     {
+      "name": "located-names",
+      "macros": [
+        "hygiene"
+      ],
+      "status": 0
+    },
+    {
       "name": "course",
       "macros": [
         "course"

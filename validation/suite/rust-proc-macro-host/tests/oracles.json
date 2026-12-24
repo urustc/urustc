@@ -30,9 +30,10 @@
     "tests/oracles/native/crate-marker.stdout": "9146b90b7bdd69c3e64ca7373ddba9880893728bd82ecdc5de5a216108045da6",
     "tests/oracles/native/hygiene.stdout": "13b9194407c834c4e685a13f684d74d084fbfe4b5c2dce83d918a31b26c46401",
     "tests/oracles/native/introspection.stdout": "2b2ebafebef9fa44773d24659340e7f57d801bc9578af1ad36b3498c9e8da259",
+    "tests/oracles/native/located-names.stdout": "c563ca20deca0021fe01314a7bc7135989fb7bcc0a1c71438d916a54090e9d20",
     "tests/oracles/native/reexported-host.stdout": "ed527df40d344dd3f9c9551fdd3d4c36c29d655cef97fe4bc48cedcc5c712274",
     "tests/oracles/scripts/proc-macro2.json": "e2b252cbbb351cd104b468b85cd11f0d21bf9f6768378a483317c7c37b65e142",
     "tests/oracles/scripts/quote.json": "64960201f27d0caf1e9a8a0253888a222eb82a5fda2fc7ce5f7dfafbb5cdc1ac"
   },
-  "outcomes_sha256": "a5d048fdb19d540e05cda0014412c892a63859f6804590db957104dbb4166a22"
+  "outcomes_sha256": "d6c5970d3fc2e06e7e7540ab7390db95586873a0ffe5490f4ee827286098f454"
 }

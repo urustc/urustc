@@ -3,7 +3,7 @@
 #![feature(proc_macro_def_site)]
 extern crate proc_macro;
 
-use proc_macro::{Span, TokenStream, TokenTree};
+use proc_macro::{Ident, Span, TokenStream, TokenTree};
 
 /// `text` lexed, with every token given `span`.
 fn at(text: &str, span: Span) -> TokenStream {
@@ -73,4 +73,33 @@ pub fn bind(input: TokenStream) -> TokenStream {
     output.extend([name]);
     output.extend(at("= \"bound\";", Span::mixed_site()));
     output
+}
+
+/// `{ let NAME = 5; NAME }`, the binding at `binding` and the use at `used`.
+fn block(name: &str, binding: Span, used: Span) -> TokenStream {
+    let mut body = at("let", binding);
+    body.extend([TokenTree::Ident(Ident::new(name, binding))]);
+    body.extend(at("= 5;", binding));
+    body.extend([TokenTree::Ident(Ident::new(name, used))]);
+    TokenTree::Group(proc_macro::Group::new(proc_macro::Delimiter::Brace, body)).into()
+}
+
+/// `located_block!(NAME)`: the use is located at the argument and resolved at
+/// the call site.
+#[proc_macro]
+pub fn located_block(input: TokenStream) -> TokenStream {
+    let name = input.into_iter().next().expect("located_block! takes a name");
+    let used = name.span().resolved_at(Span::call_site());
+    block(&name.to_string(), Span::call_site(), used)
+}
+
+/// `resolved_block!(NAME PLACE)`: the use is located at `PLACE` and resolved
+/// as `NAME`.
+#[proc_macro]
+pub fn resolved_block(input: TokenStream) -> TokenStream {
+    let mut input = input.into_iter();
+    let name = input.next().expect("resolved_block! takes a name");
+    let place = input.next().expect("resolved_block! takes a place");
+    let used = place.span().resolved_at(name.span());
+    block(&name.to_string(), name.span(), used)
 }

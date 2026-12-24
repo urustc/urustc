@@ -33,6 +33,10 @@ function of the same name. The `crate-capture` expansion shows that
 `unbalanced-text` only the macro sees the error of `from_str`, while
 `lex-error` is an error of the compilation.
 
+The `located-names` program reads bindings through names whose span is
+located at one token and resolved at the call site or as another token.
+Declarative macros write the calls, and one of them defines another.
+
 A new case is declared in `outcomes.json` first. A failure case also declares
 `rustc_status`, which the oracle checks. It is null where rustc has no
 counterpart, such as a host that times out or cannot start. Attribute and

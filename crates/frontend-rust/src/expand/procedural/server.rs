@@ -8,7 +8,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use super::fragments::{self, Inner, SpanAt, View};
+use super::fragments::{self, Hygiene, Inner, SpanAt, View};
 use super::host::{Failure, MacroHost, Outcome, Server};
 use super::interface::{Entry, EntryKind, Interface, library_identity};
 use super::tokens::{self, Spacing, TT, Tok};
@@ -49,6 +49,21 @@ pub struct SpanRec {
     pub lo: u32,
     pub hi: u32,
     pub context: u32,
+    /// For a context of its own, where the rules of the context's macro
+    /// wrote the syntax the span resolves as, if not at `lo` of `file`:
+    /// the marks below the context's are those of that place.
+    pub written: Option<(u32, u32)>,
+}
+
+impl SpanRec {
+    /// The range with the hygiene of `other` ([`Callbacks::hygiene`]).
+    fn resolved_as(self, other: SpanRec) -> SpanRec {
+        SpanRec {
+            context: other.context,
+            written: other.written,
+            ..self
+        }
+    }
 }
 
 /// The session's procedural macro crates and the current expansion's
@@ -307,6 +322,7 @@ impl Session<'_> {
             lo: call.lo,
             hi: call.hi,
             context: CALL,
+            written: None,
         };
         runtime.spans.push(site);
         runtime.spans.push(SpanRec { context, ..site });
@@ -413,7 +429,7 @@ impl Session<'_> {
             text: &source.text,
             file,
             units: &self.c.krate.files,
-            infos: &state.files,
+            state,
             runtime: &mut self.procedural,
             inners: Vec::new(),
         };
@@ -447,7 +463,7 @@ impl Session<'_> {
         let state = c.pa8.as_deref_mut().expect("expansion state");
         let text = &c.krate.files[file as usize].text;
         let call = procedural.spans[CALL_SITE as usize];
-        let call_context = syntax_context(&state.files, call.file, call.lo);
+        let called_as = state.mark_at(call.file, call.lo).unwrap_or_default();
         let called = state.edition_at(&c.krate, call.file, call.lo);
         let mac = state.invocations[id as usize].mac;
         let edition = match state.macros[mac as usize].kind {
@@ -466,16 +482,18 @@ impl Session<'_> {
             opaques: &state.files[file as usize].opaques,
             runtime: procedural,
             def_site: Vec::new(),
+            apart: Vec::new(),
             own: Vec::new(),
             spelled: Vec::new(),
             kept: false,
-            call_context,
+            called_as,
             expansion: id + 1,
             bad: None,
         };
         speller.trees(output);
         let kinds = std::mem::take(&mut speller.kinds);
         let def_site = std::mem::take(&mut speller.def_site);
+        let apart = std::mem::take(&mut speller.apart);
         let own = std::mem::take(&mut speller.own);
         let spelled = std::mem::take(&mut speller.spelled);
         let bad = speller.bad.take();
@@ -498,6 +516,7 @@ impl Session<'_> {
         info.origins.extend_from_slice(&origins);
         info.opaques.extend_from_slice(&refs[refs_before..]);
         info.def_site.extend_from_slice(&def_site);
+        info.apart.extend_from_slice(&apart);
         if edition != called {
             info.note_editions(own, edition);
         }
@@ -569,12 +588,18 @@ pub(super) fn resolve(
 }
 
 /// The span handle record of rustc span `at`.
-fn rec_of(at: SpanAt) -> SpanRec {
+fn rec_of(state: &State, at: SpanAt) -> SpanRec {
+    let written = match at.hygiene {
+        _ if at.context == 0 => None,
+        Hygiene::Of(file, lo) => state.mark_at(file, lo).and_then(|mark| mark.1),
+        Hygiene::Written(file, lo) => Some((file, lo)),
+    };
     SpanRec {
         file: at.file,
         lo: at.lo,
         hi: at.hi,
         context: at.context,
+        written,
     }
 }
 
@@ -600,7 +625,7 @@ pub(super) struct Input<'a> {
     pub(super) text: &'a str,
     pub(super) file: u32,
     pub(super) units: &'a [crate::names::SourceFile],
-    pub(super) infos: &'a [crate::expand::FileInfo],
+    pub(super) state: &'a State,
     pub(super) runtime: &'a mut Runtime,
     /// Scratch for the fragments inside a substituted fragment.
     pub(super) inners: Vec<Inner>,
@@ -613,6 +638,7 @@ impl Input<'_> {
             lo,
             hi,
             context: INHERIT,
+            written: None,
         });
         self.runtime.spans.len() as u32 - 1
     }
@@ -646,10 +672,10 @@ impl Input<'_> {
             let mut spacing = self.spacing(node.span.hi, next_lo, next_op);
             // A token of an expansion image: its spacing is the one the
             // expansion that made it gave it (`stringify!`'s rule).
-            let image = node.span.lo >= self.infos[self.file as usize].src_len;
+            let image = node.span.lo >= self.state.files[self.file as usize].src_len;
             let spacings = crate::expand::text::Spacings {
                 units: self.units,
-                infos: self.infos,
+                infos: &self.state.files,
                 file: self.file,
                 inners: &[],
             };
@@ -717,7 +743,13 @@ impl Input<'_> {
                         self.move_token(span, kind);
                         let var = (kind == TokenKind::Lifetime)
                             .then(|| {
-                                fragments::metavar_of(self.units, self.infos, self.file, lo, hi)
+                                fragments::metavar_of(
+                                    self.units,
+                                    &self.state.files,
+                                    self.file,
+                                    lo,
+                                    hi,
+                                )
                             })
                             .flatten();
                         match var {
@@ -758,9 +790,15 @@ impl Input<'_> {
     /// Gives span `span` of image token (or group, `group`) `lo..hi` the
     /// `$x` or `$t` its history gives it in rustc.
     fn move_to(&mut self, span: u32, (lo, hi): (u32, u32), group: bool, view: View) {
-        let at = fragments::span_of(self.units, self.infos, (self.file, lo, hi), group, view);
+        let at = fragments::span_of(
+            self.units,
+            &self.state.files,
+            (self.file, lo, hi),
+            group,
+            view,
+        );
         if at.site {
-            self.runtime.spans[span as usize] = rec_of(at);
+            self.runtime.spans[span as usize] = rec_of(self.state, at);
         }
     }
 
@@ -790,7 +828,7 @@ impl Input<'_> {
         lo: u32,
         close_lo: u32,
     ) {
-        let (units, infos, file) = (self.units, self.infos, self.file);
+        let (units, infos, file) = (self.units, &self.state.files, self.file);
         let first = fragments::span_of(units, infos, (file, lo, lo + 1), true, View::Token);
         if !first.site {
             return;
@@ -802,13 +840,11 @@ impl Input<'_> {
             true,
             View::Token,
         );
+        let first = rec_of(self.state, first);
         let spans = &mut self.runtime.spans;
-        spans[open as usize] = rec_of(first);
-        spans[entire as usize] = rec_of(first);
-        spans[close as usize] = SpanRec {
-            context: last.context,
-            ..rec_of(first)
-        };
+        spans[open as usize] = first;
+        spans[entire as usize] = first;
+        spans[close as usize] = first.resolved_as(rec_of(self.state, last));
     }
 
     /// Moves the image spans of fragment trees `trees` to their `$t`s;
@@ -850,6 +886,7 @@ impl Input<'_> {
             lo: var.site.lo,
             hi: var.site.hi,
             context: var.context,
+            written: None,
         });
         self.runtime.spans.len() as u32 - 1
     }
@@ -870,18 +907,19 @@ impl Input<'_> {
                     lo: lo + a as u32,
                     hi: lo + b as u32,
                     context: INHERIT,
+                    written: None,
                 });
                 spans.len() as u32 - 1
             },
             tokens::Reading {
                 split_prefixes: true,
-                transcribed: lo >= self.infos[file as usize].src_len,
+                transcribed: lo >= self.state.files[file as usize].src_len,
             },
         )
         .unwrap_or_default();
         self.respace(&mut stream);
         let mut inners = std::mem::take(&mut self.inners);
-        fragments::inner_fragments(self.units, self.infos, file, (lo, hi), &mut inners);
+        fragments::inner_fragments(self.units, &self.state.files, file, (lo, hi), &mut inners);
         if !inners.is_empty() {
             stream = self.nest(stream, &inners);
         }
@@ -897,7 +935,7 @@ impl Input<'_> {
         let file = self.file;
         let stream = self.range(lo, hi);
         self.move_trees(&stream);
-        let whole = match fragments::metavar_of(self.units, self.infos, file, lo, hi) {
+        let whole = match fragments::metavar_of(self.units, &self.state.files, file, lo, hi) {
             Some(var) => {
                 let whole = self.site(var);
                 self.move_to(whole, (lo, hi), true, View::Token);
@@ -923,7 +961,7 @@ impl Input<'_> {
     fn respace(&self, trees: &mut [TT]) {
         let spacings = crate::expand::text::Spacings {
             units: self.units,
-            infos: self.infos,
+            infos: &self.state.files,
             file: self.file,
             inners: &[],
         };
@@ -1062,6 +1100,8 @@ struct Speller<'a> {
     runtime: &'a Runtime,
     /// The offsets of the tokens spelled with def-site hygiene.
     def_site: Vec<u32>,
+    /// The tokens for [`crate::expand::FileInfo::apart`].
+    apart: Vec<(u32, u32, (u32, u32))>,
     /// The tokens spelled with the spans of the entry's own sites.
     own: Vec<(u32, u32)>,
     /// Each spelled token's offset, spacing and `NtIdent` (or
@@ -1069,8 +1109,9 @@ struct Speller<'a> {
     spelled: Vec<(u32, Spacing, bool)>,
     /// Spelling a substituted lifetime's group returned unrebuilt.
     kept: bool,
-    /// The hygiene of call-site spans away from the call site.
-    call_context: u32,
+    /// The hygiene of call-site spans away from the call site: the call's
+    /// ([`State::mark_at`]).
+    called_as: (u32, Option<(u32, u32)>),
     /// The hygiene of the expansion's own sites.
     expansion: u32,
     /// The first token that spells nothing the lexer reads back.
@@ -1166,18 +1207,24 @@ impl Speller<'_> {
         if rec.context == CALL || rec.context & !OPAQUE == self.expansion {
             self.own.push((lo, hi));
         }
+        let (context, written) = match rec.context {
+            INHERIT => (INHERIT, None),
+            CALL if rec == self.runtime.spans[CALL_SITE as usize] => (INHERIT, None),
+            CALL => self.called_as,
+            context => (context & !OPAQUE, rec.written),
+        };
+        if let Some(place) = written
+            && place != (rec.file, rec.lo)
+        {
+            self.apart.push((lo, hi, place));
+        }
         self.origins.push(OriginRec {
             lo,
             hi,
             file: rec.file,
             src_lo: rec.lo,
             src_hi: rec.hi.max(rec.lo + 1),
-            context: match rec.context {
-                INHERIT => INHERIT,
-                CALL if rec == self.runtime.spans[CALL_SITE as usize] => INHERIT,
-                CALL => self.call_context,
-                context => context & !OPAQUE,
-            },
+            context,
         });
     }
 
@@ -1371,6 +1418,21 @@ impl Callbacks<'_> {
         }
     }
 
+    /// `rec` with [`Callbacks::ctxt`] for its context, for another range
+    /// to resolve as.
+    fn hygiene(&self, rec: SpanRec) -> SpanRec {
+        let (context, written) = match rec.context {
+            INHERIT => self.state.mark_at(rec.file, rec.lo).unwrap_or_default(),
+            context @ (0 | CALL) => (context, None),
+            context => (context, rec.written.or(Some((rec.file, rec.lo)))),
+        };
+        SpanRec {
+            context,
+            written,
+            ..rec
+        }
+    }
+
     /// The call site of the expansion whose mark ends context `ctxt`
     /// (rustc's `outer_expn_data().call_site`), or `None` at the root.
     fn call_site_of(&self, ctxt: u32) -> Option<SpanRec> {
@@ -1393,6 +1455,7 @@ impl Callbacks<'_> {
             lo: inv.original.lo,
             hi: inv.original.hi,
             context: INHERIT,
+            written: None,
         })
     }
 
@@ -1422,6 +1485,7 @@ impl Callbacks<'_> {
                 lo,
                 hi,
                 context,
+                written: None,
             },
             context,
         ))
@@ -1462,24 +1526,19 @@ impl Callbacks<'_> {
         } else {
             (x.lo, x.hi)
         };
-        let context = self.ctxt(from);
-        self.push(SpanRec {
-            file: x.file,
-            lo,
-            hi,
-            context,
-        })
+        self.at(from, x.file, lo, hi)
     }
 
     /// A physical range with `rec`'s hygiene.
     fn at(&mut self, rec: SpanRec, file: u32, lo: u32, hi: u32) -> u32 {
-        let context = self.ctxt(rec);
-        self.push(SpanRec {
+        let hygiene = self.hygiene(rec);
+        let range = SpanRec {
             file,
             lo,
             hi,
-            context,
-        })
+            ..rec
+        };
+        self.push(range.resolved_as(hygiene))
     }
 
     fn source(&self, file: u32) -> &str {
@@ -1739,8 +1798,7 @@ impl Server for Callbacks<'_> {
             Question::Resolve => {
                 let rec = self.read_span(request)?;
                 let at = self.read_span(request)?;
-                let context = self.ctxt(at);
-                let span = self.push(SpanRec { context, ..rec });
+                let span = self.push(rec.resolved_as(self.hygiene(at)));
                 reply.word(span);
             }
             Question::Text => {

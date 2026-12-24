@@ -169,7 +169,7 @@ impl Session<'_> {
             text: &source.text,
             file,
             units: &c.krate.files,
-            infos: &state.files,
+            state,
             runtime: procedural,
             inners: Vec::new(),
         };
@@ -198,7 +198,7 @@ impl Session<'_> {
             text: src,
             file,
             units: &c.krate.files,
-            infos: &state.files,
+            state,
             runtime: procedural,
             inners: Vec::new(),
         };
