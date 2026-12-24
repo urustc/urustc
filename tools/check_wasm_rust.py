@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Compare urustc.wasm with a native urustc: the same sources must give the same files.
+
+Both build the installed libraries, core and std among them, and two hosted
+programs of every Rust lesson that has some. Files, exit codes and diagnostics
+must agree. Wasmtime must be on the PATH.
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+
+from check_release import require, rust_sources
+
+ROOT = Path(__file__).resolve().parents[1]
+LEVELS = (0, 3)
+# The deepest course programs need more than wasmtime's default of 512 KiB.
+STACK = 'max-wasm-stack=16777216'
+
+# Sizes that need more than 32 bits, in the program and in its constants.
+WIDE = """use std::mem::{offset_of, zeroed};
+#[repr(C)] pub struct Wide { head: [u8; 5_000_000_000], pub tail: u64 }
+pub static mut ZEROED: [u8; 3 << 30] = unsafe { zeroed() };
+pub static mut PAST: [u8; (4 << 30) + 16] = [0; (4 << 30) + 16];
+pub static OFFSET: usize = offset_of!(Wide, tail);
+pub fn tail(wide: &mut Wide) -> u64 { wide.head[4_294_967_300] = 1; wide.tail }
+pub unsafe fn copy(to: *mut u8, from: *const u8) { unsafe { to.copy_from(from, (4 << 30) + 1) } }
+"""
+# Data that a module with 32-bit addresses cannot hold, and must not cut short.
+TOO_LARGE = 'pub static DATA: [u8; (4 << 30) + 16] = [0; (4 << 30) + 16];\n'
+
+
+class Compiler:
+    """A compiler and its sysroot, which is `sysroot` in every folder it runs in."""
+
+    def __init__(self, name, work, command, wasm):
+        self.name, self.command, self.wasm = name, command, wasm
+        self.sysroot = work / f'{name}-sysroot'
+        self.sysroot.mkdir()
+
+    def run(self, folder, *args, folders=(), env=None):
+        """`folders` are pairs of a folder and its name for the compiler."""
+        command = [self.command]
+        if self.wasm:
+            command = ['wasmtime', 'run', '--allow-precompiled', '-W', STACK, '--dir', '.']
+            command += [option for path, name in folders for option in ('--dir', f'{path}::{name}')]
+            command += [option for name, value in (env or {}).items()
+                        for option in ('--env', f'{name}={value}')]
+            command.append(self.command)
+        else:
+            for path, name in folders:
+                (folder / name).parent.mkdir(parents=True, exist_ok=True)
+                (folder / name).symlink_to(path, target_is_directory=True)
+        result = subprocess.run([*command, *args], cwd=folder, env={**os.environ, **(env or {})},
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        for _, name in () if self.wasm else folders:
+            (folder / name).unlink()
+        return result.returncode, result.stdout, result.stderr
+
+
+def files(folder):
+    return {str(path.relative_to(folder)): path.read_bytes()
+            for path in folder.rglob('*') if path.is_file()}
+
+
+def same(name, native, wasm):
+    """Compares two results: a run's status and text, or a folder's files."""
+    if native == wasm:
+        return
+    if isinstance(native, dict):
+        different = sorted(path for path in native.keys() | wasm.keys()
+                           if native.get(path) != wasm.get(path))
+        raise ValueError(f'{name}: different files {different[:5]}')
+    raise ValueError(f'{name}: native {native}\nWASI {wasm}')
+
+
+def compare(compilers, work, name, commands, source, inputs, env=None):
+    """Runs the commands with each compiler in a folder of its own, which has the
+    `inputs` of the folder `source`. Returns the exit codes, which agree."""
+    results = []
+    for compiler in compilers:
+        folder = work / f'{name.replace("/", "-")}-{compiler.name}'
+        (folder / 'out').mkdir(parents=True)
+        for path in inputs:
+            shutil.copytree(source / path, folder / path)
+        sysroot = [(compiler.sysroot, 'sysroot')]
+        runs = [compiler.run(folder, *command, folders=sysroot, env=env) for command in commands]
+        results.append((runs, files(folder / 'out')))
+        shutil.rmtree(folder)
+    (native_runs, native_files), (wasm_runs, wasm_files) = results
+    for native, wasm in zip(native_runs, wasm_runs, strict=True):
+        same(name, native, wasm)
+    same(name, native_files, wasm_files)
+    return [status for status, _, _ in native_runs]
+
+
+def libraries(compilers, sources):
+    """Builds the installed libraries as the packages' README files say."""
+    for compiler in compilers:
+        (compiler.sysroot / 'lib/rustlib/src').mkdir(parents=True)
+        status, out, err = compiler.run(compiler.sysroot, '--sysroot', '.', '--urustc-build-sysroot',
+                                        folders=[(sources, 'lib/rustlib/src/rust')])
+        require(status == 0, f'{compiler.name} libraries: {(out + err).decode()}')
+    native, wasm = [files(compiler.sysroot) for compiler in compilers]
+    require(any(path.endswith('libstd.rlib') for path in native), 'No standard library')
+    same('libraries', native, wasm)
+    return len(native)
+
+
+def programs():
+    """Two hosted programs of each lesson, by name."""
+    for tests in sorted((ROOT / 'validation/suite').glob('rust-*/tests')):
+        yield from sorted(tests.glob('hosted-*.json'))[:2]
+
+
+def program(compilers, work, path, level):
+    spec = json.loads(path.read_text())
+    crates = spec.get('guests') or [{'name': 'main', 'edition': spec['edition'],
+                                     'source': spec['source']}]
+    commands = []
+    for index, crate in enumerate(crates):
+        externs = [option for other in crates[:index]
+                   for option in ('--extern', f'{other["name"]}=out/lib{other["name"]}.rlib')]
+        commands.append(['--sysroot', 'sysroot', '--crate-type=lib', '--emit=link,metadata',
+                         '--crate-name', crate['name'], f'--edition={crate["edition"]}',
+                         f'-Cpanic={spec["panic_strategy"]}', f'-Copt-level={level}',
+                         *(option for cfg in spec.get('cfg', ()) for option in ('--cfg', cfg)),
+                         *externs, crate['source'], '--out-dir', 'out'])
+    env = {'RUSTC_BOOTSTRAP': '1'} if spec.get('rustc_bootstrap') else {}
+    name = f'{path.parent.parent.name}/{path.stem}-O{level}'
+    inputs = {Path(crate['source']).parent for crate in crates}
+    codes = compare(compilers, work, name, commands, path.parent, inputs, env)
+    return not any(codes)
+
+
+def wide(compilers, work, level):
+    source = work / f'sizes-{level}'
+    (source / 'wide').mkdir(parents=True)
+    (source / 'wide/wide.rs').write_text(WIDE)
+    (source / 'large.rs').write_text(TOO_LARGE)
+    options = ['--sysroot', 'sysroot', '--crate-type=lib', '--edition=2024',
+               f'-Copt-level={level}', '--out-dir', 'out']
+    codes = compare(compilers, work, f'wide-O{level}', [[*options, 'wide/wide.rs']],
+                    source, ['wide'])
+    require(codes == [0], f'Sizes of more than 32 bits failed at -O{level}')
+    # (The native compiler can write this one, a file of 4 GB.)
+    (source / 'out').mkdir()
+    status, _, err = compilers[1].run(source, *options, 'large.rs',
+                                      folders=[(compilers[1].sysroot, 'sysroot')])
+    require(status == 1 and b'the compiler is out of memory' in err
+            and not files(source / 'out'), f'Oversized data at -O{level}: {status} {err.decode()}')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('native', type=Path, help='the native urustc')
+    parser.add_argument('module', type=Path, help='urustc.wasm')
+    parser.add_argument('--jobs', type=int, default=os.cpu_count())
+    parser.add_argument('--work-dir', type=Path, help='where to put the temporary folder')
+    args = parser.parse_args()
+    sources = rust_sources()
+    with TemporaryDirectory(dir=args.work_dir) as temp:
+        work = Path(temp).resolve()
+        module = work / 'urustc.cwasm'
+        subprocess.run(['wasmtime', 'compile', args.module, '-o', module], check=True)
+        compilers = (Compiler('native', work, args.native.resolve(), False),
+                     Compiler('wasm', work, module, True))
+        installed = libraries(compilers, sources)
+        with ThreadPoolExecutor(args.jobs) as pool:
+            sizes = [pool.submit(wide, compilers, work, level) for level in LEVELS]
+            runs = [pool.submit(program, compilers, work, path, level)
+                    for path in programs() for level in LEVELS]
+            for future in sizes:
+                future.result()
+            accepted = sum(future.result() for future in runs)
+        require(accepted > len(runs) // 2, f'Only {accepted} of {len(runs)} programs compile')
+    print(f'{installed} library files and {len(runs)} compilations agree, {accepted} of them accepted')
+
+
+if __name__ == '__main__':
+    main()

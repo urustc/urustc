@@ -24,7 +24,7 @@ TARGETS = {
 WASI = 'wasm32-wasip1'
 SOURCES = ('source', 'source-with-tests')
 STAGES = ('pptoken', 'posttoken', 'ppexpr', 'preproc', 'abimangle', 'lowir', 'lowiropt', 'lowir2native')
-COMMANDS = ('urc', *STAGES)
+COMMANDS = ('urc', 'urustc', *STAGES)
 HEADERS = ('lowir_interface', 'lowir_c_vocabulary', 'lowir_records', 'lowir_model',
            'lowir_local_model', 'ir_symbol_model')
 ABI5 = Path('validation/suite/dev/src')
@@ -124,6 +124,19 @@ def rust_usage(name):
             'Then run bin/urustc --edition=2024 example.rs, or set RUSTC to its path for Cargo.']
 
 
+def wasm_rust_usage():
+    return ['The urustc command takes the options of rustc 1.98.0 and writes libraries for x86-64',
+            'Linux. A WASI command cannot start a linker or a procedural macro. Build its standard',
+            'library once, from the rust-src component of that toolchain, in the folder with this',
+            'file:',
+            '  mkdir -p lib/rustlib/src',
+            '  sources="$(rustc +1.98.0 --print sysroot)/lib/rustlib/src/rust"',
+            '  wasmtime --dir . --dir "$sources::lib/rustlib/src/rust" bin/urustc.wasm \\',
+            '    --urustc-build-sysroot',
+            'Then run wasmtime --dir . bin/urustc.wasm --edition=2024 --crate-type=lib example.rs',
+            'A program that nests deeply can need wasmtime -W max-wasm-stack=16777216.']
+
+
 def binary(destination, revision, name, build, cxx):
     wasm = name == WASI
     if not wasm and (platform.system(), platform.machine()) != TARGETS[name]:
@@ -143,9 +156,10 @@ def binary(destination, revision, name, build, cxx):
             lines += ['WASI Preview 1 commands built with WASI SDK 34.',
                       'Run wasmtime bin/urc.wasm --version',
                       'Run wasmtime --dir . bin/urc.wasm --emit-lowir example.cpp -o example.lowir',
-                      'Supply project headers and any target sysroot under an accessible directory.']
+                      'Supply project headers and any target sysroot under an accessible directory.',
+                      *wasm_rust_usage()]
         else:
-            for command in (*COMMANDS, 'urustc', 'cppgm', 'install-wasm-headers'):
+            for command in (*COMMANDS, 'cppgm', 'install-wasm-headers'):
                 shutil.copyfile(build / command, root / 'bin' / command)
             (root / 'lib').mkdir()
             for ext in ('a', 'dylib' if name.startswith('macos') else 'so'):

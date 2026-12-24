@@ -7,7 +7,7 @@ import subprocess
 import tarfile
 from tempfile import TemporaryDirectory
 
-from release import COMMANDS, STAGES, TAG, TARGETS, VERSION, WASI
+from release import COMMANDS, TAG, TARGETS, VERSION, WASI
 
 MACHINES = {
     'linux-x86_64': (b'\x7fELF\x02\x01', 18, b'\x3e\0'),
@@ -104,22 +104,31 @@ int main(void) {
             require(actual == expected, f'Unexpected survivors at -O{level}, flags={flags}: {actual}')
 
 
-def check_rust(root):
-    """Build the Rust libraries as the download's README says, then programs that use them."""
-    def run(*args, cwd=root):
-        env = {name: os.environ[name] for name in ('PATH', 'HOME') if name in os.environ}
-        return subprocess.run(args, check=True, cwd=cwd, env=env, stdout=subprocess.PIPE,
-                              text=True).stdout
+def plain_environment():
+    return {name: os.environ[name] for name in ('PATH', 'HOME') if name in os.environ}
 
+
+def rust_sources():
+    """The original Rust sources: RUST_SRC, or those of the pinned toolchain."""
     folder = os.environ.get('RUST_SRC')
     if not folder:
         # In this repository rustup takes the pinned toolchain, elsewhere the user's default.
-        pinned = run('rustc', '--print', 'sysroot', cwd=Path(__file__).resolve().parent)
+        pinned = subprocess.check_output(['rustc', '--print', 'sysroot'], text=True,
+                                         cwd=Path(__file__).resolve().parent, env=plain_environment())
         folder = pinned.strip() + '/lib/rustlib/src/rust'
     folder = Path(folder)
     require((folder / 'library/std/src/lib.rs').is_file(), f'{folder} has no Rust sources')
+    return folder
+
+
+def check_rust(root):
+    """Build the Rust libraries as the download's README says, then programs that use them."""
+    def run(*args):
+        return subprocess.run(args, check=True, cwd=root, env=plain_environment(),
+                              stdout=subprocess.PIPE, text=True).stdout
+
     (root / 'lib/rustlib/src').mkdir(parents=True)
-    (root / 'lib/rustlib/src/rust').symlink_to(folder, target_is_directory=True)
+    (root / 'lib/rustlib/src/rust').symlink_to(rust_sources(), target_is_directory=True)
     run('bin/urustc', '--urustc-build-sysroot')
     (root / 'words.rs').write_text(RUST)
     for command in ('bin/urustc', 'bin/urc'):
@@ -148,9 +157,16 @@ def check(root, name, cc, cxx):
         run(*command, '--emit-lowir', 'test.cpp', '-o', 'sample.lowir')
         require('main' in (root / 'sample.lowir').read_text(), 'Missing WASI LowIR')
         require('alpha' in run('wasmtime', 'bin/pptoken.wasm', input='alpha\n'), 'WASI tokenizer')
+        command = ['wasmtime', '--dir', '.', 'bin/urustc.wasm']
+        require(run(*command, '--version').startswith('rustc 1.98.0 ('), 'Wrong WASI urustc version')
+        (root / 'words.rs').write_text(RUST)
+        require(run(*command, '--print', 'file-names', 'words.rs') == 'words\n', 'WASI Rust query')
+        linked = subprocess.run([*command, 'words.rs'], cwd=root, stderr=subprocess.PIPE, text=True)
+        require(linked.returncode == 1 and 'a WASI command cannot start the linker' in linked.stderr,
+                f'WASI Rust linking: {linked.returncode} {linked.stderr}')
         return
 
-    for tool in (*STAGES, 'install-wasm-headers', 'urc', 'cppgm', 'urustc'):
+    for tool in (*COMMANDS, 'install-wasm-headers', 'cppgm'):
         path = root / 'bin' / tool
         check_machine(path, name)
         require(os.access(path, os.X_OK), f'{tool} is not executable')

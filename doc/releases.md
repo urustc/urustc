@@ -12,7 +12,7 @@ uses the same platform names as cppgm. The seven files are named
 | `linux-aarch64` | Native tools and libraries for 64-bit Arm Linux, built on Ubuntu 24.04 |
 | `macos-x86_64` | Native tools and libraries for Intel Macs |
 | `macos-arm64` | Native tools and libraries for Apple Silicon |
-| `wasm32-wasip1` | Nine WASI Preview 1 commands |
+| `wasm32-wasip1` | Ten WASI Preview 1 commands |
 | `source` | Rust workspace, lockfile, toolchain selection, runtime, public headers and build instructions |
 | `source-with-tests` | The same compiler with Rust integration tests and examples, active compliance suite, benchmarks, assignment exports and review tools |
 
@@ -59,10 +59,11 @@ Afterwards, `bin/urustc --edition=2024 hello.rs` builds a program.
 Cargo, set `RUSTC` to the absolute path of `bin/urustc`. The host's `cc` links
 the programs.
 
-The WASI package has `bin/urc.wasm` and the same eight stage tools as separate
-modules. Try `wasmtime --dir . bin/urc.wasm --emit-lowir hello.cpp -o hello.lowir`.
+The WASI package has `bin/urc.wasm`, `bin/urustc.wasm` and the same eight stage
+tools as separate modules. Try `wasmtime --dir . bin/urc.wasm --emit-lowir hello.cpp -o hello.lowir`.
 Provide headers under a directory the module can read. See the
-[WASI guide](wasm.md) for build and browser instructions.
+[WASI guide](wasm.md) for build and browser instructions, and for
+[compiling Rust](wasm.md#compile-rust).
 
 ## LowIR library and linker garbage collection
 
@@ -142,8 +143,10 @@ links and runs a generated program, and exercises the static and shared
 libraries. On x86-64 Linux the extracted `urustc` also builds its libraries and
 programs that use them. Linux also runs a subset of the packaged suite and exports a
 lesson outside Git. The WASI job checks every module's format and runs the
-compiler and tokenizer in Wasmtime. Assembly checks all seven provenance
-records against one commit and writes the checksums.
+compilers and the tokenizer in Wasmtime. Assembly checks all seven provenance
+records against one commit and writes the checksums. It then runs
+`tools/check_wasm_rust.py` on the x86-64 Linux and WASI downloads, whose Rust
+compilers must write the same files.
 
 For a development release, update the workspace version in `Cargo.toml` and
 refresh `Cargo.lock`. Rehearse that commit, then push its matching `vX.Y.Z`

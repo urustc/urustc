@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/release.yml'
       - 'tools/*release*.py'
+      - 'tools/check_wasm_rust.py'
       - 'tools/wasm.sh'
       - 'Makefile'
       - 'doc/release-licenses/**'
@@ -157,6 +158,19 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/assets
       - run: python3 tools/release.py verify --output "$RUNNER_TEMP/assets"
+      - uses: ./.github/actions/rust
+      - name: Compare the native and WASI Rust compilers
+        env:
+          TAG: ${{ needs.source.outputs.tag }}
+        run: |
+          rustup component add rust-src
+          perl validation/suite/scripts/install_wasm_tools.pl --prefix "$RUNNER_TEMP/wasm-tools"
+          export PATH="$RUNNER_TEMP/wasm-tools/bin:$PATH"
+          for platform in linux-x86_64 wasm32-wasip1; do
+            tar -xzf "$RUNNER_TEMP/assets/urustc-$TAG-$platform.tar.gz" -C "$RUNNER_TEMP"
+          done
+          python3 tools/check_wasm_rust.py "$RUNNER_TEMP/urustc-$TAG-linux-x86_64/bin/urustc" \
+            "$RUNNER_TEMP/urustc-$TAG-wasm32-wasip1/bin/urustc.wasm"
       - uses: actions/upload-artifact@v6
         with:
           name: verified-downloads
@@ -181,7 +195,7 @@ jobs:
           cat > notes.md <<'NOTES'
           This development release compiles C and C++. On Linux x86-64 it also compiles Rust 1.98.0, with the standard library built from its original sources.
 
-          Native downloads include urc, its cppgm alias, the urustc command for the Rust frontend, the eight stage tools, the runtime header installer, and static and shared LowIR libraries. Choose Linux x86-64 or AArch64, or macOS on Intel or Apple Silicon. The WASI download includes nine Preview 1 commands.
+          Native downloads include urc, its cppgm alias, the urustc command for the Rust frontend, the eight stage tools, the runtime header installer, and static and shared LowIR libraries. Choose Linux x86-64 or AArch64, or macOS on Intel or Apple Silicon. The WASI download includes ten Preview 1 commands, among them the Rust compiler without linking and procedural macros.
 
           Choose the source archive for a standalone build or source-with-tests for the active compliance suite, benchmarks and lesson exports. SHA256SUMS covers all seven archives and their provenance files.
           NOTES

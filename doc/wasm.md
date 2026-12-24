@@ -14,14 +14,49 @@ WASI_SDK_PATH=/path/to/wasi-sdk make wasm
 compiler="${CARGO_TARGET_DIR:-target}/wasm32-wasip1/release/urc.wasm"
 ```
 
-To build all nine [release commands](releases.md), run
+To build all ten [release commands](releases.md), run
 `WASI_SDK_PATH=/path/to/wasi-sdk sh tools/wasm.sh --all-tools`.
-The eight stage tools appear beside `urc.wasm`.
+`urustc.wasm` and the eight stage tools appear beside `urc.wasm`. The script
+also takes the names of the commands to build, as in `sh tools/wasm.sh urustc`.
 
 The WASI build uses eight codegen units, optimization level 2 and a 16 MiB
-linear-memory stack. Its startup code, C library, compiler builtins and
+linear-memory stack, or 64 MiB for `urustc`. Its startup code, C library, compiler builtins and
 binary128 conversion routines come from the same SDK. These options are
 local to this build. It needs no PGO data.
+
+## Compile Rust
+
+`urustc.wasm` takes the options of the native `urustc`, compiles for x86-64
+Linux and writes the same files. Its sysroot is the working folder, unless
+`--sysroot` names another. Build the standard library there once. The Rust
+sources need a `--dir` option of their own, because Wasmtime does not follow a
+symbolic link out of a folder that it was given. The folders above that name have
+to exist:
+
+```sh
+mkdir -p lib/rustlib/src
+sources="$(rustc +1.98.0 --print sysroot)/lib/rustlib/src/rust"
+wasmtime --dir . --dir "$sources::lib/rustlib/src/rust" urustc.wasm --urustc-build-sysroot
+wasmtime --dir . urustc.wasm --edition=2024 --crate-type=lib -O example.rs
+```
+
+The first command compiles one library after the other. Libraries that a native
+`urustc` installed serve as well.
+
+A WASI command cannot start other programs. `urustc.wasm` therefore refuses to
+link a program, a `cdylib` or a `proc-macro` crate, and to expand a procedural
+macro. `--emit=metadata` and `--emit=llvm-ir` work for those crate types too. A
+module has at most 4 GB of memory, so a crate with more initialized data is refused.
+
+Wasmtime limits the call stack to 512 KiB by default. That serves ordinary crates
+and the standard library. An expression with thousands of operators, or a constant
+function that calls itself hundreds of times, needs more, for example
+`-W max-wasm-stack=16777216`.
+
+`python3 tools/check_wasm_rust.py /path/to/urustc /path/to/urustc.wasm` compares the
+module with a native compiler of the same revision. Both build the standard library,
+and at `-O0` and `-O3` programs of every Rust lesson that has hosted ones. The
+release workflow runs it on the finished downloads.
 
 ## Compare with the frozen cppgm compiler
 

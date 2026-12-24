@@ -80,7 +80,7 @@ Keep renames separate from changes in behavior so that a regression can be bisec
 * `-C codegen-units`, `-C incremental` and `-C lto` are accepted without effect. `--emit=obj`, `--emit=asm`, `-C save-temps`, coverage and profile-guided optimization are refused.
 * A constant that a type depends on, such as an array length, cannot write through raw pointers. Other constants can.
 * The lint `unused_unsafe` is not reported.
-* The WASI package leaves the Rust frontend out. Its metadata reader uses Unix file calls, and the driver starts linkers and macro hosts as processes.
+* The WASI package's `urustc.wasm` writes libraries, metadata and LowIR for x86-64 Linux. A WASI command cannot start other programs, so it refuses to link a program, a `cdylib` or a `proc-macro` crate, and to expand a procedural macro. It can address 4 GB: initialized data beyond that is refused too. See [Compile Rust](wasm.md#compile-rust).
 
 Report a missing capability instead of weakening an expectation.
 
