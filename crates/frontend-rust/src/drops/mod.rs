@@ -55,7 +55,7 @@ pub use constfn::{check_const_fn_drops, is_const_checked_body};
 pub use dropck::{Dropck, Required};
 pub use recipe::{Pointee, RecipeKind, Recipes};
 
-use crate::bodies::{Bodies, Place, ProjKind, Role, Rvalue, StmtKind};
+use crate::bodies::{Bodies, Place, ProjKind, Role, Rvalue, Stmt, StmtKind};
 use crate::lower::{LResult, LowerError};
 use crate::names::{Crate, DefKind, FxMap, NONE};
 use crate::ownership::CopyTable;
@@ -589,11 +589,17 @@ impl Planner<'_, '_> {
             }
             return Ok(record);
         }
-        if !(self.b.stmts[stmts].iter()).any(|s| matches!(s.kind, StmtKind::Drop { .. })) {
+        // An instance's copy keeps its template's destructions, which its
+        // arguments may make trivial.
+        self.note_hidden();
+        let destroys = |s: &Stmt| match s.kind {
+            StmtKind::Drop { place, .. } => self.needs_drop(self.place_ty(place)),
+            _ => false,
+        };
+        if self.s.hidden.is_empty() && !self.b.stmts[stmts].iter().any(destroys) {
             self.root_recipes();
             return Ok(record);
         }
-        self.note_hidden();
         self.s.wants.clear();
         self.s.sources.clear();
         self.s.idents.clear();
