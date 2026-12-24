@@ -11,6 +11,9 @@ fn program(groups: usize) -> String {
         let global = format!("global @table.{k} : i64 [storage=readonly] = {}\n", k * k);
         text.push_str(&global);
     }
+    for k in 0..groups / 8 {
+        text.push_str(&kinds(k));
+    }
     for k in 0..groups {
         let size = 160 + 8 * (k % 40);
         // A long copy, which calls a function no source names.
@@ -98,12 +101,16 @@ function @all.{k}(%from : ptr, %to : ptr, %x : f64) -> f64 {{
     %known = load i64 @table.{}
     %n = binary add i64 %sum, %known
     %mine = call f64 @pick.{k}(%n, %x)
-    %other = call f64 @{}(%from, %to, %mine)
+    %kind = call f64 @kind.{}(%from, {}, %mine)
+    %other = call f64 @{}(%from, %to, %kind)
     return f64 %other
 }}
 ",
             k + 1,
             (k * 7) % groups,
+            // A constant that decides most of the callee.
+            k / 8,
+            k % 5,
             // Chains of calls, and now and then a circle.
             if k % 9 == 0 {
                 format!("all.{}", (k + 8) % groups)
@@ -114,6 +121,41 @@ function @all.{k}(%from : ptr, %to : ptr, %x : f64) -> f64 {{
         .unwrap();
     }
     text
+}
+
+/// A function that several others call, each with another constant.
+fn kinds(k: usize) -> String {
+    use std::fmt::Write;
+    let mut text = format!(
+        "function @kind.{k}(%from : ptr, %kind : i64, %x : f64) -> f64 {{
+  block ^entry:
+    jump ^test0
+"
+    );
+    for kind in 0..5 {
+        write!(
+            text,
+            "  block ^test{kind}:
+    %is{kind} = cmp eq i64 %kind, {kind}
+    branch %is{kind}, ^do{kind}, ^test{}
+  block ^do{kind}:
+",
+            kind + 1
+        )
+        .unwrap();
+        for step in 0..12 {
+            write!(
+                text,
+                "    %at{kind}.{step} = index f64 %from, {}
+    store f64 %x, %at{kind}.{step}
+",
+                (kind + 2) * step + k
+            )
+            .unwrap();
+        }
+        writeln!(text, "    return f64 {kind}.5").unwrap();
+    }
+    text + "  block ^test5:\n    return f64 %x\n}\n"
 }
 
 #[test]

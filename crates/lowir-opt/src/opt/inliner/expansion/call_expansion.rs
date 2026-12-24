@@ -1,4 +1,5 @@
 use super::*;
+use crate::eh_regions_cpp::never_unwinds;
 #[cold]
 #[inline(never)]
 pub(super) fn fold_high_products(
@@ -344,7 +345,7 @@ pub(super) fn shape_of<const SOURCE_REQUIRED: bool>(
                             && (may_unwind(program, inst)
                                 && !(inst.op == Opcode::Call
                                     && inst.ops[0].is(ValueKind::Symbol)
-                                    && nounwind[inst.ops[0].index as usize] != 0)));
+                                    && never_unwinds(program, nounwind, inst.ops[0].index))));
                     if inst.op == Opcode::VaStart
                         || inst.op == Opcode::VaArg
                         || (!SOURCE_REQUIRED && is_stack_instruction(inst.op))

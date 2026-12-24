@@ -8,18 +8,25 @@ use super::passes_h::{FunctionContext, HeldBody, HeldFunction, PassFunction};
 use crate::compat::{BadAlloc, vector};
 use std::mem;
 
+/// Whether no call of `symbol` unwinds: as another thread found, or as
+/// `nounwind` says.
+pub fn never_unwinds(program: &Program, nounwind: &[u8], symbol: SymbolId) -> bool {
+    match program.facts_of(symbol) {
+        None => nounwind
+            .get(symbol as usize)
+            .is_some_and(|&known| known != 0),
+        Some(facts) => facts.nounwind,
+    }
+}
+
 pub fn can_unwind(context: &FunctionContext, inst: &Instruction) -> bool {
     if !may_unwind(context.program(), inst) {
         return false;
     }
     !(inst.op == Opcode::Call
         && inst.ops[0].is(ValueKind::Symbol)
-        && context.nounwind().is_some_and(|nounwind| {
-            // The length test, then the read of the tested element.
-            nounwind
-                .get(inst.ops[0].index as usize)
-                .is_some_and(|&known| known != 0)
-        }))
+        && (context.nounwind())
+            .is_some_and(|nounwind| never_unwinds(context.program(), nounwind, inst.ops[0].index)))
 }
 
 #[repr(C)]

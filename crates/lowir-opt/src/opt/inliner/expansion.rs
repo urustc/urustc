@@ -967,6 +967,12 @@ struct InlineWaveRunner<'a> {
     original_count_: u32,
     recursive_budget_: u32,
     recursive_depth_: u32,
+    /// Set on a thread that runs the wave's callers ahead of their turn.
+    ahead_: Option<Ahead>,
+    /// The callees whose calls the running task has removed, while other
+    /// threads count with them.
+    removed_: Vec<u32>,
+    notes_removed_: bool,
 }
 // One constant a folded copy was made with: the parameter, and the literal's
 // bits or the read-only global whose address it is.
@@ -1107,6 +1113,9 @@ impl<'a> InlineWaveRunner<'a> {
             original_count_: 0,
             recursive_budget_: 0,
             recursive_depth_: 0,
+            ahead_: None,
+            removed_: Vec::new(),
+            notes_removed_: false,
         }
     }
     fn loop_welcome(&self, _shape: &Shape) -> bool {
@@ -1561,12 +1570,10 @@ impl<'a> InlineWaveRunner<'a> {
                     && call.extra_count as usize <= slot_cost::MAX_ARGUMENTS
                     && shape.size <= kSettledSize
                     && !is_wasm(self.program_.target)
+                    && let Some(body) = self.program_.body_of(callee)
+                    && slot_cost::covers(caller_body, call, &body, judged - limit)
                 {
-                    if let Some(body) = self.program_.body_of(callee)
-                        && slot_cost::covers(caller_body, call, &body, judged - limit)
-                    {
-                        return Ok(true);
-                    }
+                    return Ok(true);
                 }
             }
             if self.wave_ == InlineWave::Late {
@@ -2472,6 +2479,7 @@ impl<'a> InlineWaveRunner<'a> {
         if g == kNoId {
             return Ok(None);
         }
+        guard.runner.reaches(g)?;
         let callee_shape = &{ *guard.runner.shape(g) };
         let mut charge = 0;
         let mut once = false;
@@ -2669,7 +2677,9 @@ impl<'a> InlineWaveRunner<'a> {
     fn refresh_shape(&mut self, f: usize) -> Result<(), BadAlloc> {
         let symbol = self.graph_.functions[f];
         // A body that may have changed is folded afresh.
-        if f < self.folded_first_.len() {
+        if let Some(ahead) = &mut self.ahead_ {
+            ahead.refresh(f as u32);
+        } else if f < self.folded_first_.len() {
             self.folded_first_[f] = kNoId;
         }
         let shape = if self.source_required_ {
@@ -2686,11 +2696,15 @@ impl<'a> InlineWaveRunner<'a> {
             let graph = (self.graph_.recursive[f] != 0).then_some(&*self.graph_);
             shape_of::<false>(self.program_, symbol, self.nounwind_, graph)?
         };
-        self.shapes_[f] = shape;
+        if let Some(ahead) = &mut self.ahead_ {
+            ahead.set_shape(f as u32, shape);
+        } else {
+            self.shapes_[f] = shape;
+        }
         Ok(())
     }
 
-    fn run(&mut self) -> Result<(), BadAlloc> {
+    fn run(&mut self, team: Option<&Team<'_>>) -> Result<(), BadAlloc> {
         if self.source_required_ {
             for at in 0..self.program_.order.len() {
                 let symbol = self.program_.order[at];
@@ -2735,7 +2749,11 @@ impl<'a> InlineWaveRunner<'a> {
                 self.refresh_shape(f)?;
             }
         }
-        for at in 0..self.graph_.bottom_up.len() {
+        let begun = match team {
+            None => 0,
+            Some(team) => self.run_side_by_side(team)?,
+        };
+        for at in begun..self.graph_.bottom_up.len() {
             let f = self.graph_.bottom_up[at] as usize;
             if self.is_visited(f) {
                 self.visit(f)?;
@@ -2844,6 +2862,7 @@ fn constant_argument(
     true
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn run_inline_wave(
     program: &mut Program,
     options: &OptimizerOptions,
@@ -2852,6 +2871,7 @@ pub fn run_inline_wave(
     budgets: &mut InlineBudgets,
     (original_size, unrolled_size): (&[u32], &mut Vec<u32>),
     (nounwind, simplify): (&mut Vec<u8>, &mut Simplify<'_>),
+    team: Option<&Team<'_>>,
 ) -> Result<(), BadAlloc> {
     let mut runner = InlineWaveRunner::new(
         program,
@@ -2862,7 +2882,7 @@ pub fn run_inline_wave(
         (original_size, unrolled_size),
         (nounwind, simplify, false),
     );
-    runner.run()
+    runner.run(team)
 }
 
 pub fn run_source_inline_wave(
@@ -2893,7 +2913,7 @@ pub fn run_source_inline_wave(
         (&original, &mut unrolled),
         (&mut nounwind, simplify, true),
     );
-    runner.run()
+    runner.run(None)
 }
 
 #[path = "expansion/call_expansion.rs"]
@@ -2902,6 +2922,8 @@ mod call_expansion;
 mod counts;
 #[path = "expansion/fold_cache.rs"]
 mod fold_cache;
+#[path = "expansion/side_by_side.rs"]
+mod side_by_side;
 #[path = "expansion/slot_cost.rs"]
 mod slot_cost;
 use call_expansion::{
@@ -2909,3 +2931,5 @@ use call_expansion::{
     read_only_recursive_chain, shape_of,
 };
 use counts::{Left, Unit};
+use side_by_side::Ahead;
+pub use side_by_side::Team;

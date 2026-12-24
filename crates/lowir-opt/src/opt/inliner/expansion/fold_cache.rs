@@ -140,6 +140,10 @@ impl InlineWaveRunner<'_> {
         if constants.is_empty() {
             return Ok(kNoId);
         }
+        // All callers share the copies and the number of failures.
+        if self.program_.waits_for_turn() {
+            return Err(BadAlloc);
+        }
         if self.folded_failures_[g as usize] >= kFoldedFailures {
             return Ok(kNoId);
         }

@@ -2285,6 +2285,7 @@ fn inline_program(
         unwritten,
         sealed,
         return_table_names,
+        threads,
     } = facts;
     if level >= 3 {
         crate::compat::cpp_try!(super::interprocedural_cpp::propagate_cold_functions(
@@ -2340,6 +2341,7 @@ fn inline_program(
             unwritten,
             sealed,
             return_table_names,
+            threads,
         },
     )?;
     prune_unreachable(program, stats, false, true)?;
@@ -2367,6 +2369,7 @@ fn inline_program(
             unwritten,
             sealed,
             return_table_names,
+            threads,
         },
     )?;
     prune_unreachable(program, stats, false, true)?;
@@ -2399,6 +2402,7 @@ fn inline_program(
             unwritten,
             sealed,
             return_table_names,
+            threads,
         },
     )?;
     if level >= 3 && !options.minimize_size && !super::target_model_h::is_wasm(program.target) {
@@ -2420,6 +2424,7 @@ fn inline_program(
                 unwritten,
                 sealed,
                 return_table_names,
+                threads,
             },
         )?;
     }
@@ -2479,6 +2484,7 @@ pub fn optimize_program(
                     unwritten: &mut unwritten,
                     sealed: &sealed,
                     return_table_names: &mut return_table_names,
+                    threads,
                 },
             )?;
             // The callbacks carry BadAlloc. Another error is kept beside it.
@@ -2647,6 +2653,7 @@ struct InlineFacts<'a> {
     unwritten: &'a mut Vec<u8>,
     sealed: &'a Vec<u8>,
     return_table_names: &'a mut u32,
+    threads: Threads,
 }
 fn simplify_inline_wave(
     program: &mut Program,
@@ -2658,6 +2665,24 @@ fn simplify_inline_wave(
     facts: InlineFacts<'_>,
 ) -> Result<(), StringError> {
     let sealed = facts.sealed;
+    // A thread's own copies: what a function would add to them waits for
+    // its turn.
+    let unwritten = if facts.threads == Threads::ONE {
+        Vec::new()
+    } else {
+        facts.unwritten.clone()
+    };
+    let simplify = || -> Box<super::inliner_h::Simplify<'_>> {
+        let mut unwritten = unwritten.clone();
+        Box::new(move |p, st, ur, nw, s| {
+            let facts = (nw, &mut unwritten, sealed);
+            simplify_function(p, s, st, options, facts, &mut 0, ur).map_err(|_| BadAlloc)
+        })
+    };
+    let team = super::inliner_h::Team {
+        threads: facts.threads,
+        simplify: &simplify,
+    };
     // An error's message, which can go from thread to thread.
     let mut message = None;
     let mut wave = |p: &mut Program,
@@ -2690,6 +2715,7 @@ fn simplify_inline_wave(
         budgets,
         (original, unrolled),
         (facts.nounwind, &mut wave),
+        Some(&team),
     );
     match (result, message) {
         (Ok(()), _) => Ok(()),
