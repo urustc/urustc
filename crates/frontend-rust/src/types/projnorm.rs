@@ -1081,7 +1081,11 @@ impl Body<'_, '_> {
             return None;
         }
         let self_ty = self.interned_opaque(*p.targs.first()?);
-        if matches!(self.view(self_ty), View::Var(_)) {
+        // As in [`Body::select_active`], a literal's variable selects
+        // among the impls it can be: a sole one gives the definition.
+        if let View::Var(var) = self.view(self_ty)
+            && self.inf.var_kind(var) == super::infer::VarKind::General
+        {
             return None;
         }
         // An early evaluation's projection makes its trait's impls for

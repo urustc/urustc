@@ -33,6 +33,7 @@
     "pa20/tests/hosted-item-conditions-select.json",
     "pa20/tests/hosted-negative-impl-requirements.json",
     "pa20/tests/hosted-one-type-for-two-arguments.json",
+    "pa20/tests/hosted-open-literal-projections.json",
     "pa20/tests/hosted-projected-callee-bound.json",
     "pa20/tests/hosted-projected-clone-header.json",
     "pa20/tests/hosted-projected-lifetime-conditions.json",

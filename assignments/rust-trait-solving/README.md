@@ -257,6 +257,9 @@ it. That normal form may itself still be open: through a blanket
 for Wrap<P>` is the caller's open `T` of `P = (T,)`, which an
 `IntoSource<Item = Big>` bound then fixes, and a bound the premise's own
 type cannot meet rejects (`tests/spec/projections/member-inference/`).
+A literal of open type selects an implementation in the same way, if
+[only one can apply to an integer](../../validation/suite/rust-trait-solving/tests/spec/hosted-open-literal-projections/main.rs)
+or a float. Its type may stay open in the member, as in `Vec<{integer}>`.
 
 In [nested pairs](../../validation/suite/rust-trait-solving/tests/spec/projections/nested-pairs/), the rule
 `A: Sequence, B: Sequence<Item = A::Item>` uses the left input twice.
