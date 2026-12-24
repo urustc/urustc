@@ -392,6 +392,8 @@
     "pa26/tests/hosted-heterogeneous-residual-staged.json",
     "pa26/tests/hosted-immediate-object-wrong.json",
     "pa26/tests/hosted-immediate-object.json",
+    "pa26/tests/hosted-index-before-dereference.json",
+    "pa26/tests/hosted-index-key-reject.json",
     "pa26/tests/hosted-indexed-callback-reject.json",
     "pa26/tests/hosted-indexed-callback-valid.json",
     "pa26/tests/hosted-inferred-callback-item-escape.json",

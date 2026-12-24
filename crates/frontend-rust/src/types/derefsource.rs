@@ -868,17 +868,22 @@ impl Body<'_, '_> {
 
 impl Body<'_, '_> {
     /// Whether an index base of type `base` takes an overloaded `Deref`
-    /// step toward an index of type `ti` (rustc's `lookup_indexing` over
-    /// `Autoderef`'s steps): it implements a source core's `Deref` and no
-    /// `Index<ti>` implementation can apply to it.
-    pub(super) fn index_derefs(&mut self, base: T, ti: T) -> TResult<bool> {
+    /// step (rustc's `lookup_indexing` over `Autoderef`'s steps): it
+    /// implements a source core's `Deref` and has no `Index` of any key. A
+    /// key that its own `Index` does not take is an error, not a reason to
+    /// index what it dereferences to.
+    pub(super) fn index_derefs(&mut self, base: T) -> TResult<bool> {
         if !self.derefs_overloaded(base) || !self.implements_deref(base)? {
             return Ok(false);
         }
         let Some(index) = self.cx.out.traits.lang_trait(Lang::Index) else {
             return Ok(false);
         };
-        Ok(self.select_goal(index, &[base, ti], 0, None)? == Outcome::Failed)
+        let key = self.inf.new_var(VarKind::General);
+        self.inf.probe();
+        let outcome = self.select_goal(index, &[base, key], 0, None);
+        self.inf.rollback();
+        Ok(outcome? == Outcome::Failed)
     }
 
     /// Whether no overloaded place operation (an index or dereference

@@ -94,9 +94,7 @@ impl Body<'_, '_> {
             if usize_index && let Some(elem) = self.box_index_steps(node, origin) {
                 return self.builtin_index(node, (index, ti), steps, elem);
             }
-            if steps.len() >= super::useneeds::STEP_COERCE as usize
-                || !self.index_derefs(base, input)?
-            {
+            if steps.len() >= super::useneeds::STEP_COERCE as usize || !self.index_derefs(base)? {
                 break;
             }
             let (at, referent) = self.index_step(node, base, derefs, steps.len() as u8)?;

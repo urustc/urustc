@@ -72,6 +72,10 @@ arguments, associated output, and ordinary method requirements.
   the target for a normal coercion, such as `&[u8; 2]` to `&[u8]` or
   `&String` to `&str`. Reject a key that cannot coerce to that target
   ([borrowed keys](../../validation/suite/rust-language-hooks/tests/spec/borrowed-keys/)).
+- Index the first type on the way through `Deref` that has an `Index`
+  implementation ([a grid](../../validation/suite/rust-language-hooks/tests/spec/hosted-index-before-dereference/main.rs)).
+  A key of [another type](../../validation/suite/rust-language-hooks/tests/spec/hosted-index-key-reject/main.rs)
+  is an error there, even if the dereferenced type would accept it.
 - Preserve rust-typed-bodies's right-hand-side-first order for primitive compound
   assignments. An overloaded assignment evaluates its destination before
   the right-hand side and uses the selected mutable receiver call. Preserve
