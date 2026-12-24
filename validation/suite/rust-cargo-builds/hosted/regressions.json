@@ -34,6 +34,7 @@
     "pa20/tests/hosted-copy-under-composite-bounds-reject.json",
     "pa20/tests/hosted-copy-under-composite-bounds.json",
     "pa20/tests/hosted-decided-result-bounds.json",
+    "pa20/tests/hosted-implied-bounds-on-values.json",
     "pa20/tests/hosted-item-conditions-select.json",
     "pa20/tests/hosted-lifetime-clauses-on-results.json",
     "pa20/tests/hosted-negative-impl-requirements.json",

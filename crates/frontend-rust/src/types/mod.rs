@@ -1096,7 +1096,9 @@ pub struct Typed {
     pub body_needs: FxMap<u32, Vec<(RNode, ty::Region, u32)>>,
     /// Per function body, the outlives bounds its trait assumptions imply
     /// of their subjects (`T: A` with `trait A: 'static` gives `T:
-    /// 'static`, closed under supertraits; [`Cx::implied_outlives`]). The
+    /// 'static`, closed under supertraits; [`Cx::implied_outlives`]), and
+    /// what its signature's types imply of a projection that an impl or an
+    /// equality decides ([`Cx::normal_implied_bounds`]). The
     /// region check assumes them; absent when none (and in the semantic
     /// views, which check no regions).
     pub implied_outlives: FxMap<u32, Vec<Predicate>>,
@@ -2985,7 +2987,8 @@ pub fn check_crate(
             if at >= functions && !cx.has_owner(def) {
                 continue;
             }
-            let implied = cx.implied_outlives(def);
+            let mut implied = cx.implied_outlives(def);
+            cx.normal_implied_bounds(def, &mut implied);
             if !implied.is_empty() {
                 cx.out.implied_outlives.insert(def, implied);
             }

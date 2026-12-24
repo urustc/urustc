@@ -1131,13 +1131,26 @@ impl Cx<'_> {
         for p in &preds {
             assumed_pairs(&self.out.types, p.subject, p.bound, &mut pairs);
         }
-        let mut implied: Vec<(TyId, u32)> = Vec::new();
+        for t in self.implied_types(owner) {
+            self.wf_pairs(t, 0, &mut pairs);
+        }
+        let mut env = RegionEnv::default();
+        for (long, short) in pairs {
+            env.add(long, short);
+        }
+        env
+    }
+
+    /// The types that `owner` implies are well formed: its signature's and
+    /// its or its impl's header's.
+    fn implied_types(&mut self, owner: u32) -> Vec<TyId> {
+        let mut implied: Vec<TyId> = Vec::new();
         if self.is_function(owner)
             && let TyKind::FnItem { sig, .. } = self.out.types.kind(self.out.def_ty[owner as usize])
             && let TyKind::Function { params, result, .. } = self.out.types.kind(sig)
         {
-            implied.extend(self.out.types.list(params).iter().map(|&t| (t, 0)));
-            implied.push((result, 0));
+            implied.extend_from_slice(self.out.types.list(params));
+            implied.push(result);
         }
         let parent = self
             .out
@@ -1158,16 +1171,67 @@ impl Cx<'_> {
             None => None,
         };
         if let Some(h) = header {
-            implied.extend(self.header_types(h).into_iter().map(|t| (t, 0)));
+            implied.extend(self.header_types(h));
         }
-        for (t, depth) in implied {
-            self.wf_pairs(t, depth, &mut pairs);
+        implied
+    }
+
+    /// Adds to `out` the bounds that the types of body `def`'s signature
+    /// imply of a projection that an impl or an equality decides, on what
+    /// it is: `&A<'a, X>` for `struct A<'a, X: Ra>(&'a X::V)` implies `Y:
+    /// 'a` under `X: Ra<V = Y>`. Its parts outlive the region then, unlike
+    /// those of a clause's subject.
+    pub(super) fn normal_implied_bounds(&mut self, def: u32, out: &mut Vec<Predicate>) {
+        let mut pairs = Vec::new();
+        for t in self.implied_types(def) {
+            if self.implies_of_projections(t) {
+                self.wf_pairs(t, 0, &mut pairs);
+            }
         }
-        let mut env = RegionEnv::default();
+        let types = &self.out.types;
+        pairs.retain(|&(long, _)| matches!(long, RNode::Param(t) if types.has_projections(t)));
+        if pairs.is_empty() {
+            return;
+        }
+        let env = self.assumptions(def);
         for (long, short) in pairs {
-            env.add(long, short);
+            let (RNode::Param(t), RNode::Region(bound)) = (long, short) else {
+                continue;
+            };
+            let normal = self.normalize_keeping(t, &env);
+            let subject = Subject::Type(normal);
+            let p = Predicate { subject, bound };
+            if normal != t && !out.contains(&p) {
+                out.push(p);
+            }
         }
-        env
+    }
+
+    /// Whether `ty` names an aggregate that requires a projection to outlive
+    /// a region.
+    fn implies_of_projections(&mut self, ty: TyId) -> bool {
+        let mut stack = vec![ty];
+        while let Some(t) = stack.pop() {
+            if !self.out.types.has_regions(t) {
+                continue;
+            }
+            if let TyKind::Adt { def, args, .. } = self.out.types.kind(t)
+                && args != super::ty::List::EMPTY
+            {
+                let inferred = self.field_outlives(def);
+                let types = &self.out.types;
+                let of_projection = |p: &Predicate| matches!(p.subject, Subject::Type(t) if types.has_projections(t));
+                if inferred
+                    .iter()
+                    .chain(self.out.generics_of(def).1)
+                    .any(of_projection)
+                {
+                    return true;
+                }
+            }
+            self.out.types.parts(t, &mut stack);
+        }
+        false
     }
 
     /// Whether every pair of `needs` holds under `owner`'s outlives

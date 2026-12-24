@@ -217,6 +217,8 @@ and a trait argument. A different lifetime still needs its own proof.
 A projection in a field requires this without a clause, also
 [inside a function pointer](../../validation/suite/rust-trait-solving/tests/spec/hosted-bounds-from-function-fields/main.rs):
 a field `&'a fn(R::Value)` requires `R::Value: 'a`.
+The bound holds of [what the projection is](../../validation/suite/rust-trait-solving/tests/spec/hosted-implied-bounds-on-values/main.rs)
+as well.
 
 An implementation can require `S::Item: 'static`. Where it is
 [used](../../validation/suite/rust-trait-solving/tests/spec/hosted-projected-lifetime-conditions/main.rs),
