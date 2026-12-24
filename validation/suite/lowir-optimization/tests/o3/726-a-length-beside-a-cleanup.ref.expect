@@ -1,0 +1,7 @@
+# explicit-outcomes
+
+# The capacity, and the length in the cleanup.
+count(/= load i64 /) == 2 in @filled
+count(/store i64 .*, /) >= 3 in @filled
+# Each round reads the length that @only_odd leaves.
+count(/= load i64 /) >= 2 in @filled_with_odd

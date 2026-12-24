@@ -923,6 +923,14 @@ at O3 as in a counted loop, also when the loop has a second way out
 (`until_zero`). Give up after a fixed number of rounds: the counter of
 `around` returns to its start.
 
+In `726-a-length-beside-a-cleanup`, each round of a loop loads the length of a
+list, stores a number at that place and stores the length plus one. The round
+has an exception region with a cleanup around it. The marks where a region
+begins and ends write no memory, so from the second round on the length is the
+value stored by the round before, and a phi can carry it (`filled`). The store
+stays, since the cleanup reads the length. In `filled_with_odd` a call in the
+region writes the length, and each round must load it.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

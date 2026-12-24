@@ -41,8 +41,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                 } else if inst.op != Opcode::Load
                     && inst.op != Opcode::Exception
                     && inst.op != Opcode::ExceptionSelector
-                    && !region_marker(inst.op)
-                    && may_write_memory(self.c.program(), inst)
+                    && writes_memory(self.c.program(), inst)
                 {
                     let call = *inst;
                     crate::compat::cpp_try!(self.invalidate(Value::none(), u64::MAX >> 1, None,));
@@ -315,7 +314,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                     }
                     continue;
                 }
-                if !may_write_memory(self.c.program(), inst) {
+                if !writes_memory(self.c.program(), inst) {
                     continue;
                 }
                 if inst.op == Opcode::Store
@@ -376,7 +375,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                     if old == 0 {
                         return Ok(Value::none());
                     }
-                    if may_write_memory(self.c.program(), inst) {
+                    if writes_memory(self.c.program(), inst) {
                         let writer = *inst;
                         if crate::compat::cpp_try!(self.may_clobber(&writer, key, want, t, typed)) {
                             return Ok(Value::none());
@@ -496,7 +495,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                                         break 'outer;
                                     }
                                 } else if inst.op != Opcode::Phi
-                                    && (may_write_memory(program, inst) || inst.op == Opcode::Store)
+                                    && (writes_memory(program, inst) || inst.op == Opcode::Store)
                                 {
                                     // Once written is true, no subsequent load in this block can be
                                     // eligible, so skip the rest of the block immediately!
@@ -566,8 +565,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                     } else {
                         if inst.op != Opcode::Phi
                             && inst.op != Opcode::Load
-                            && (may_write_memory(self.c.program(), inst)
-                                || inst.op == Opcode::Store)
+                            && (writes_memory(self.c.program(), inst) || inst.op == Opcode::Store)
                         {
                             break;
                         }
@@ -760,7 +758,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                         flags |= kWritesStore;
                     } else if inst.op != Opcode::Load
                         && inst.op != Opcode::Phi
-                        && may_write_memory(program, inst)
+                        && writes_memory(program, inst)
                     {
                         flags |= kWritesOpaque;
                     }
@@ -900,7 +898,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                 if old == 0 {
                     return Ok(false);
                 }
-                if may_write_memory(self.c.program(), inst) {
+                if writes_memory(self.c.program(), inst) {
                     let writer = *inst;
                     if crate::compat::cpp_try!(self.may_clobber(&writer, &key, &want, t, typed)) {
                         return Ok(false);

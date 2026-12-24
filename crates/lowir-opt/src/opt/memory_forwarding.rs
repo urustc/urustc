@@ -100,8 +100,11 @@ fn cfg_dominates(cfg: &Cfg, a: BlockId, b: BlockId) -> bool {
         .zip(cfg.dom_out.get(a as usize).zip(cfg.dom_out.get(b as usize)))
         .is_some_and(|((&a_in, &b_in), (&a_out, &b_out))| a_in <= b_in && b_out <= a_out)
 }
-fn region_marker(op: Opcode) -> bool {
-    op == Opcode::EhTry || op == Opcode::EhCleanup || op == Opcode::EhEnd
+/// Whether `inst` may write memory a load reads. The marks where an
+/// exception region begins and ends write none.
+fn writes_memory(program: &Program, inst: &Instruction) -> bool {
+    !matches!(inst.op, Opcode::EhTry | Opcode::EhCleanup | Opcode::EhEnd)
+        && may_write_memory(program, inst)
 }
 fn typed_apart(typed_a: bool, a: Type, typed_b: bool, b: Type) -> bool {
     typed_a && typed_b && typed_types_apart(a, b)
@@ -1144,8 +1147,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                     if !self.store.is_live_empty() || !self.zeros.is_empty() {
                         crate::compat::cpp_try!(self.forget_errno());
                     }
-                } else if may_write_memory(self.c.program(), &inst)
-                    && !region_marker(inst.op)
+                } else if writes_memory(self.c.program(), &inst)
                     && (!self.store.is_live_empty() || !self.zeros.is_empty())
                 {
                     // The record is copied out of the program, which a pass
