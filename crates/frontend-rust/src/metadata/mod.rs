@@ -260,7 +260,12 @@
 //!
 //! Version 46: a function's lifetimes say which are its impl's or trait's,
 //! and list the declaration order of its own early ones where its signature
-//! names them in another ([`nominal::ItemRegions`]).
+//! names them in another ([`nominal::ItemRegions`]). Any function's
+//! opaque results are records of their own, with their bounds and hidden
+//! types ([`results::ResultRecord`], before only a trait method's); one
+//! with a bound that no record can name still has its hidden type in the
+//! signature. A trait has a `#[must_use]` contract, and the head of a
+//! `#[non_exhaustive]` struct, enum or variant says so ([`HEAD_OPEN`]).
 //!
 //! A source core's roles bind its language and diagnostic items to its
 //! own declarations: a role naming another crate's declaration is
