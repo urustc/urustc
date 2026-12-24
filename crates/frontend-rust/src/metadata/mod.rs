@@ -345,9 +345,9 @@ pub const TARGET_FEATURES: u8 = 0x20;
 /// 41), as a call through a pointer to it reports. A tracked function
 /// and the callable traits' members have it.
 pub const SITED: u8 = 0x40;
-/// A function mode byte's flag: a trait method whose result names opaque
-/// types of its own, its record ending with them (version 41,
-/// [`results::ResultRecord`]).
+/// A function mode byte's flag: its result names opaque types of its own,
+/// its record ending with them (a trait method's since version 41, any
+/// function's since 46: [`results::ResultRecord`]).
 pub const RESULTS: u8 = 0x80;
 /// The ordinal of a crate's root module.
 pub const ROOT: u32 = u32::MAX;
@@ -593,8 +593,8 @@ pub enum TypeRecord {
         args: Vec<u32>,
         targs: Vec<u32>,
     },
-    /// A trait method's opaque result (version 41): the method `(crate,
-    /// ordinal)`, its place among the method's results, its
+    /// A function's opaque result (version 41): the function `(crate,
+    /// ordinal)`, its place among the function's results, its
     /// lifetime arguments (raw regions) and its type argument records.
     Opaque {
         krate: u32,
@@ -880,7 +880,7 @@ pub enum Decl<'a> {
         preds: Vec<PredRecord>,
         /// Its lifetimes and outlives predicates (version 12).
         regions: nominal::ItemRegions,
-        /// A trait method's opaque results (version 41).
+        /// Its opaque results (version 41).
         results: Vec<results::ResultRecord>,
     },
     /// Its derived built-in traits ([`crate::types::adt::CLONE`],
@@ -2757,8 +2757,7 @@ fn check_type(record: &TypeRecord, index: u32, ndeps: u32) -> WResult<()> {
             targs.iter().try_for_each(|&t| earlier(t))
         }
         TypeRecord::Closure { .. } => Err(BAD_TYPE),
-        // A trait method has its trait's `Self`.
-        TypeRecord::Opaque { krate, targs, .. } if *krate <= ndeps && !targs.is_empty() => {
+        TypeRecord::Opaque { krate, targs, .. } if *krate <= ndeps => {
             targs.iter().try_for_each(|&t| earlier(t))
         }
         TypeRecord::Opaque { .. } => Err(BAD_TYPE),

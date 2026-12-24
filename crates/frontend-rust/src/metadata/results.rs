@@ -1,21 +1,21 @@
-//! Trait methods' opaque results (version 41).
+//! Functions' opaque results (version 41 trait methods', 46 any's).
 //!
-//! A function's own opaque result travels as its body's hidden type. A
-//! trait method's is an interface: `fn items(&self) -> impl Iterator<Item
-//! = u8>;` or `async fn drop(self: Pin<&mut Self>);` has none until an
-//! implementation is selected, so its record keeps the declaration. A
-//! client states it again as its own ([`crate::types::Cx`]'s import) and
-//! refines, checks and selects it as one it wrote.
+//! An opaque result is an interface: a client may use the bounds and the
+//! captures that `fn items(&self) -> impl Iterator<Item = u8>` declares,
+//! and what its body returns only where a caller in the same crate could
+//! (its auto traits, its layout). So the record keeps the declaration
+//! beside the hidden type. A trait method has no hidden type until an
+//! implementation is selected. A client states each declaration again as
+//! its own ([`crate::types::Cx`]'s import) and uses it as one it wrote.
 
 use super::wire::{Malformed, Reader, WResult, Writer};
 use super::{Artifact, BAD_TYPE, PredRecord, TypeRecord};
 
-/// A trait method's `impl Trait` (or `async fn`) result (version 41): an
-/// implementation refines it, and a use reads its bounds until its `Self`
-/// selects one.
+/// A function's `impl Trait` (or `async fn`) result: a use reads its
+/// bounds. A trait method's is refined by its implementations.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResultRecord {
-    /// Its application over the method's own lifetimes and parameters, a
+    /// Its application over the function's lifetimes and parameters, a
     /// [`TypeRecord::Opaque`].
     pub app: u32,
     /// Its built-in bounds ([`crate::types::adt::COPY`] and the others).
@@ -27,11 +27,12 @@ pub struct ResultRecord {
     pub quantified: Vec<(u32, u32, u32)>,
     /// Its lifetime bounds (raw regions).
     pub outlives: Vec<u32>,
-    /// The default body's result in its place, with its lifetimes.
+    /// The body's result in its place, with its lifetimes and naming no
+    /// other function's: a trait method's default body's.
     pub hidden: Option<u32>,
 }
 
-/// Reads a trait method's opaque results.
+/// Reads a function's opaque results.
 pub(super) fn read(r: &mut Reader<'_>) -> WResult<Vec<ResultRecord>> {
     let n = r.count(22)?;
     let result = |r: &mut Reader<'_>| -> WResult<ResultRecord> {
@@ -57,7 +58,7 @@ pub(super) fn read(r: &mut Reader<'_>) -> WResult<Vec<ResultRecord>> {
     (0..n).map(|_| result(r)).collect()
 }
 
-/// Writes a trait method's opaque results as [`read`] reads them.
+/// Writes a function's opaque results as [`read`] reads them.
 pub fn write(w: &mut Writer, results: &[ResultRecord]) {
     w.u32(results.len() as u32);
     for result in results {
@@ -75,7 +76,7 @@ pub fn write(w: &mut Writer, results: &[ResultRecord]) {
 }
 
 impl Artifact {
-    /// Checks the opaque results of the trait method at `ordinal`: each
+    /// Checks the opaque results of the function at `ordinal`: each
     /// one's application names it, and its types are records.
     pub(super) fn check_results(&self, ordinal: u32, results: &[ResultRecord]) -> WResult<()> {
         let ntypes = self.type_count();

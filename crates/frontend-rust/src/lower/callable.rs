@@ -147,7 +147,7 @@ impl Lower<'_> {
     fn target_callee(&mut self, concrete: TyId) -> Option<Sym> {
         let sym = match self.typed.types.kind(concrete) {
             TyKind::FnItem { def, targs, .. }
-                if targs == crate::types::ty::List::EMPTY && !self.typed.defines_opaque(def) =>
+                if targs == crate::types::ty::List::EMPTY && !self.typed.reveals_result(def) =>
             {
                 // (A provider-compiled function is its declaration, core.)
                 (self.body_of.get(def as usize).is_some_and(|&at| at != NONE)

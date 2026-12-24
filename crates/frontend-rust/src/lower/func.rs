@@ -1290,7 +1290,7 @@ impl Lower<'_> {
             // non-generic library method (`Range<u8>`'s `next`).
             TyKind::FnItem { def, targs, .. }
                 if targs != ty::List::EMPTY
-                    || self.typed.defines_opaque(def)
+                    || self.typed.reveals_result(def)
                     || self.typed.range_next_index(def).is_some()
                     || self.typed.slice_method_index(def).is_some()
                     || self.k.atomic_new(def) =>

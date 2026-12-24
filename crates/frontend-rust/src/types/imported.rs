@@ -585,7 +585,10 @@ impl Cx<'_> {
                 if !results.is_empty() {
                     self.import_results(c, def, &results)?;
                 }
-                let sig = self.import_type(c, sig)?;
+                let mut sig = self.import_type(c, sig)?;
+                if self.out.opaques.revealing {
+                    sig = self.out.reveal(sig);
+                }
                 let TyKind::Function { binders, .. } = self.out.types.kind(sig) else {
                     return Err(bad_import());
                 };

@@ -1,8 +1,10 @@
-//! Imported trait methods' opaque results ([`crate::metadata::results`]).
+//! Imported functions' opaque results ([`crate::metadata::results`]).
 //!
 //! Each is stated as a declaration of the client's own
-//! ([`super::opaque::Opaque`]), so its implementations refine it and its
-//! uses select them as they do a source trait's ([`super::rpitit`]).
+//! ([`super::opaque::Opaque`]): a use sees its bounds and captures, the
+//! auto traits of its hidden type and, once hidden types are final, that
+//! type. A trait method's is refined by its implementations and selects
+//! them as a source trait's does ([`super::rpitit`]).
 
 use super::imported::bad_import;
 use super::opaque::Opaque;
@@ -12,7 +14,7 @@ use crate::metadata::results::ResultRecord;
 use crate::names::NONE;
 
 impl Cx<'_> {
-    /// Declares the opaque results of trait method `def` of crate `c`, its
+    /// Declares the opaque results of function `def` of crate `c`, its
     /// trait and its parameters declared.
     pub(super) fn import_results(
         &mut self,
@@ -21,12 +23,16 @@ impl Cx<'_> {
         results: &[ResultRecord],
     ) -> TResult<()> {
         let parent = self.member_parent_params(def);
+        let trait_result = self.member_trait(def).is_some();
         let first = self.out.opaques.decls.len() as u32;
         let ids = first..first + results.len() as u32;
         // All are named before any type is read: one's equality may name
         // another (`impl Iterator<Item = impl Display>`).
         for (id, result) in ids.clone().zip(results) {
-            self.out.types.opaque_order.insert(id, (parent, true));
+            self.out
+                .types
+                .opaque_order
+                .insert(id, (parent, trait_result));
             self.out.opaques.decls.push(Opaque {
                 source: (NONE, NONE),
                 app: NONE,
@@ -40,7 +46,7 @@ impl Cx<'_> {
                 bound_hidden: NONE,
                 view_hidden: NONE,
                 owner: def,
-                trait_result: true,
+                trait_result,
                 bounds: Vec::new(),
                 foralls: Vec::new(),
                 quantified: result.quantified.clone(),
@@ -78,7 +84,7 @@ impl Cx<'_> {
         Ok(())
     }
 
-    /// The declaration of result `index` of the trait method `(krate,
+    /// The declaration of result `index` of the function `(krate,
     /// ordinal)` as crate `c` names it.
     pub(super) fn imported_result(
         &mut self,

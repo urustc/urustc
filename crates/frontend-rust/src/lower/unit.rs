@@ -258,7 +258,7 @@ pub fn provided(
                 && body.inline == NONE
                 && matches!(body.kind, crate::bodies::BodyKind::Function { .. })
                 && typed.params_of(def).is_empty()
-                && !typed.defines_opaque(def)
+                && !typed.reveals_result(def)
                 && !k.foreign.contains_key(&def)
                 && !typed.naked.contains_key(&def)
                 && !linkage.is_exported(def)

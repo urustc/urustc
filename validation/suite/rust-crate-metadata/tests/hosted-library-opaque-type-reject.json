@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "sources": {
+    "spec/hosted-library-opaque-type-reject/counts.rs": "983f1bd57fdd4a46845fdd625151c91f04381a2c1dbf0352a1fed6a79d2b3c87",
+    "spec/hosted-library-opaque-type-reject/main.rs": "23910b341003638f2e0f8fd85e55b1b26a735b81758f7538981a76a68a1db31f"
+  },
+  "guests": [
+    {
+      "name": "counts",
+      "edition": "2024",
+      "source": "spec/hosted-library-opaque-type-reject/counts.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-library-opaque-type-reject/main.rs"
+    }
+  ],
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "incompatible types"
+  }
+}

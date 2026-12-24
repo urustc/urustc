@@ -265,7 +265,7 @@ impl Graph {
                     ordinal,
                     &[DeclKind::Function, DeclKind::Constructor, DeclKind::Variant][..],
                 ),
-                // A trait method's opaque result (version 41).
+                // A function's opaque result (version 41).
                 TypeRecord::Opaque {
                     krate,
                     ordinal,

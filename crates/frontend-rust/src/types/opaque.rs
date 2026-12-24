@@ -156,10 +156,14 @@ pub struct Opaques {
     /// ([`crate::regions::published`]); [`NONE`] where its lifetimes are
     /// not known.
     pub regional: FxMap<u32, TyId>,
-    /// The published signature of each function with an opaque result:
-    /// its hidden types in place, with their lifetimes; [`NONE`] for one
-    /// whose lifetimes are not known ([`Typed::publish_hidden`]).
+    /// The hidden type each function's opaque result publishes, naming no
+    /// further one, with its lifetimes; [`NONE`] where they are not known
+    /// ([`Typed::publish_hidden`]).
     pub published: FxMap<u32, TyId>,
+    /// The published signature of each function with an opaque result
+    /// bounded by a built-in trait, which no metadata names (`Fn` without
+    /// a source `core`): its hidden types in place, as in `published`.
+    pub revealed: FxMap<u32, TyId>,
     /// The types a reveal gave ([`Typed::reveal`]): a value of one may
     /// have an opaque result's region type.
     pub concealing: FxMap<TyId, ()>,
@@ -254,6 +258,17 @@ impl Typed {
     /// Whether `def`'s result names an opaque type it defines.
     pub fn defines_opaque(&self, def: u32) -> bool {
         self.opaques.owned.contains_key(&def)
+    }
+
+    /// Whether `def` is a function of this crate that defines an opaque
+    /// type: it is lowered only as instances, as a generic one is. (Another
+    /// crate's record says how its own is called.)
+    pub fn reveals_result(&self, def: u32) -> bool {
+        let owned = self.opaques.owned.get(&def);
+        owned.is_some_and(|ids| {
+            ids.iter()
+                .any(|&id| self.opaques.decls[id as usize].source.0 != NONE)
+        })
     }
 
     /// Whether opaque application `ty`'s bounds name trait `trait_def`,
@@ -517,20 +532,55 @@ impl Typed {
         self.types.intern_list(&items)
     }
 
-    /// States the signature each function with an opaque result
-    /// publishes, as [`Self::reveal`] states its body's without
-    /// lifetimes.
+    /// States the hidden type each function's opaque result publishes, as
+    /// [`Self::reveal`] states its body's without lifetimes.
     pub fn publish_hidden(&mut self) {
         if self.opaques.regional.is_empty() {
             return;
         }
+        for id in 0..self.opaques.decls.len() as u32 {
+            let decl = &self.opaques.decls[id as usize];
+            if decl.source.0 != NONE && decl.hidden != NONE && !self.types.is_trait_result(id) {
+                let revealed = self.reveal_as(decl.app, true).unwrap_or(NONE);
+                self.opaques.published.insert(id, revealed);
+            }
+        }
+        let built_in = |id: &u32| {
+            let (traits, decl) = (&self.traits, &self.opaques.decls[*id as usize]);
+            let mut bounds = decl.refs.iter().filter(|r| !traits.is_equality(r.def));
+            !decl.trait_result && bounds.any(|r| !traits.of_def.contains_key(&r.def))
+        };
         let owners: Vec<(u32, TyId)> = (self.functions.iter())
-            .filter(|f| self.defines_opaque(f.def))
+            .filter(|f| {
+                let owned = self.opaques.owned.get(&f.def);
+                owned.is_some_and(|ids| ids.iter().any(built_in))
+            })
             .map(|f| (f.def, f.signature))
             .collect();
         for (def, signature) in owners {
             let revealed = self.reveal_as(signature, true).unwrap_or(NONE);
-            self.opaques.published.insert(def, revealed);
+            self.opaques.revealed.insert(def, revealed);
+        }
+    }
+
+    /// Reveals the signatures of the imported functions with opaque
+    /// results, as their crate's templates call them.
+    pub fn reveal_imported(&mut self) {
+        let imported = |id: &u32| self.opaques.decls[*id as usize].source.0 == NONE;
+        let owners: Vec<u32> = (self.opaques.owned.iter())
+            .filter(|(_, ids)| (ids.first()).is_some_and(imported))
+            .map(|(&def, _)| def)
+            .collect();
+        for def in owners {
+            let ty = self.def_ty[def as usize];
+            if ty == NONE {
+                continue;
+            }
+            let revealed = self.reveal(ty);
+            self.def_ty[def as usize] = revealed;
+            if let Ok(at) = self.def_types.binary_search_by_key(&def, |d| d.0) {
+                self.def_types[at].1 = revealed;
+            }
         }
     }
 

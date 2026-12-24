@@ -525,7 +525,7 @@ struct Walk<'a> {
     cleanup_work: u64,
     /// Each opaque declaration's hidden type as an identity (regions
     /// `'static`), imported once on first use.
-    hidden: Option<Vec<RTy>>,
+    hidden: Vec<RTy>,
     /// Per object, the objects its upcasts demand, in demand order, and
     /// its tables in creation order.
     upcasts: FxMap<TyId, Vec<TyId>>,
@@ -650,7 +650,7 @@ pub fn instantiate(
         // A function defining an opaque result is lowered only as
         // instances, like a generic one.
         let generic = !typed.params_of(body.def).is_empty()
-            || matches!(body.kind, BodyKind::Function { .. }) && typed.defines_opaque(body.def);
+            || matches!(body.kind, BodyKind::Function { .. }) && typed.reveals_result(body.def);
         // An imported source-core body is a template: its client calls
         // demand instances of it.
         let generic = generic || k.imported.contains(body.def);
@@ -790,7 +790,7 @@ pub fn instantiate(
         copy,
         expanded: FxMap::default(),
         cleanup_work: 0,
-        hidden: None,
+        hidden: Vec::new(),
         upcasts: FxMap::default(),
         tables_of: FxMap::default(),
         slot_of: FxMap::default(),
@@ -1592,7 +1592,7 @@ impl Walk<'_> {
         // body: it is an instance of its library procedure.
         if targs == List::EMPTY
             && !copied
-            && !self.typed.defines_opaque(def)
+            && !self.typed.reveals_result(def)
             && !self.is_library_method(def)
             && !self.k.atomic_new(def)
             && !self.imported_template(def)?
@@ -1929,7 +1929,7 @@ impl Walk<'_> {
                 );
             };
             if targs == List::EMPTY
-                && !self.typed.defines_opaque(def)
+                && !self.typed.reveals_result(def)
                 && !self.is_library_method(def)
             {
                 lib.syms.push(def);
@@ -2982,19 +2982,17 @@ impl Walk<'_> {
         if self.typed.opaques.decls.is_empty() || !self.id.rt.t.has_opaques(ty) {
             return ty;
         }
-        if self.hidden.is_none() {
-            let hidden: Vec<RTy> = (0..self.typed.opaques.decls.len())
-                .map(|i| match self.typed.opaques.decls[i].hidden {
-                    NONE => NONE,
-                    _ if self.typed.types.is_trait_result(i as u32) => NONE,
-                    h => self.id.erased(self.typed, h),
-                })
-                .collect();
-            self.hidden = Some(hidden);
+        // (An import may have stated more since the last.)
+        for at in self.hidden.len()..self.typed.opaques.decls.len() {
+            let hidden = match self.typed.opaques.decls[at].hidden {
+                NONE => NONE,
+                _ if self.typed.types.is_trait_result(at as u32) => NONE,
+                h => self.id.erased(self.typed, h),
+            };
+            self.hidden.push(hidden);
         }
-        let hidden = self.hidden.as_deref().unwrap_or_default();
-        // One stated since is an imported trait method's.
-        let of = |i: u32| hidden.get(i as usize).copied().unwrap_or(NONE);
+        let hidden = &self.hidden;
+        let of = |i: u32| hidden[i as usize];
         self.id.rt.t.reveal_with(ty, &of, 64)
     }
 
@@ -3099,6 +3097,7 @@ pub fn reveal_crate(k: &Crate, typed: &mut Typed, b: &mut Bodies) -> LResult<()>
         return Err(LowerError::new(0, 0, RECURSIVE_OPAQUE));
     }
     typed.publish_hidden();
+    typed.reveal_imported();
     reveal_bodies(typed, b);
     let relayout = typed.reveal_fields() | typed.reveal_closures();
     // A revealed aggregate application (`H<u16>` for `H(mk())`) is an

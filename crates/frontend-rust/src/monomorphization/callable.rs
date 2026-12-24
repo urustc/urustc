@@ -312,7 +312,7 @@ impl Walk<'_> {
         };
         // An imported template's use is an instance, as a call's.
         if targs == List::EMPTY
-            && !self.typed.defines_opaque(def)
+            && !self.typed.reveals_result(def)
             && !self.imported_template(def)?
         {
             let at = self.body(def)?;

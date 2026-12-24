@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "sources": {
+    "spec/hosted-library-opaque-loan-reject/counts.rs": "1b5d099be5093b1c3c9ea0e1e3fe003e38b9bd3b1cd5ee04899fe9f6231a5bd3",
+    "spec/hosted-library-opaque-loan-reject/main.rs": "791796a9c0cb88e5ce9627fed987002eb1d68e52b37b4e893ac93d002ee45c81"
+  },
+  "guests": [
+    {
+      "name": "counts",
+      "edition": "2024",
+      "source": "spec/hosted-library-opaque-loan-reject/counts.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-library-opaque-loan-reject/main.rs"
+    }
+  ],
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "access conflicts with a live reference loan"
+  }
+}

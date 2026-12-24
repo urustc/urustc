@@ -574,7 +574,7 @@ impl Walk<'_> {
         // An imported member's body is its provider's template: each use
         // an instance, as a call's.
         if targs == crate::types::ty::List::EMPTY
-            && !self.typed.defines_opaque(def)
+            && !self.typed.reveals_result(def)
             && !self.imported_template(def)?
         {
             let body = self.body(def)?;

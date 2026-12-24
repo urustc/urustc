@@ -1587,28 +1587,11 @@ impl Encoder<'_> {
                 } else {
                     return Err("published nested functions in crate metadata");
                 };
-                // A function with an opaque result publishes its body's
-                // revealed signature (the reveal, version 26): its callers'
-                // templates name the hidden type (core's `to_usize` closure
-                // under `Filter::count`), with the lifetimes a client's
-                // loans through it need. A trait method's own results stay:
-                // each implementation refines them (version 41).
                 let results = self.result_records(def)?;
-                let sig = match (self.body_of.get(&def), self.bodies) {
-                    _ if !results.is_empty() => sig,
-                    _ if let Some(&sig) = self.typed.opaques.published.get(&def) => match sig {
-                        NONE => return Err(HIDDEN_LIFETIMES),
-                        sig => sig,
-                    },
-                    (Some(&at), Some(t)) if self.typed.types.has_opaques(sig) => {
-                        match t.bodies.bodies[at as usize].kind {
-                            crate::bodies::BodyKind::Function { signature } => signature,
-                            crate::bodies::BodyKind::Initializer(_) => sig,
-                        }
-                    }
-                    _ => sig,
+                let sig = match self.typed.opaques.revealed.get(&def) {
+                    Some(&NONE) => return Err(HIDDEN_LIFETIMES),
+                    revealed => self.encode(revealed.copied().unwrap_or(sig))?,
                 };
-                let sig = self.encode(sig)?;
                 self.note_symbol(def, &symbol);
                 w.str(&symbol);
                 w.u32(sig);
@@ -2212,15 +2195,18 @@ impl Encoder<'_> {
         Ok(out)
     }
 
-    /// Trait method `def`'s opaque results, in declaration order (none
-    /// for another function, whose signature reveals its own).
+    /// Function `def`'s opaque results, in declaration order (none when
+    /// its signature reveals them).
     fn result_records(&mut self, def: u32) -> Result<Vec<ResultRecord>, Refused> {
         let typed = self.typed;
         let Some(owned) = typed.opaques.owned.get(&def) else {
             return Ok(Vec::new());
         };
+        if typed.opaques.revealed.contains_key(&def) {
+            return Ok(Vec::new());
+        }
         let mut out = Vec::new();
-        for &id in owned.iter().filter(|&&id| typed.types.is_trait_result(id)) {
+        for &id in owned {
             let decl = &typed.opaques.decls[id as usize];
             let mut preds = Vec::with_capacity(decl.refs.len());
             for &tref in &decl.refs {
@@ -2230,7 +2216,9 @@ impl Encoder<'_> {
                 }
                 preds.push(pred);
             }
-            let hidden = match typed.opaques.hidden_regions(&typed.types, id) {
+            let published = typed.opaques.published.get(&id).copied();
+            let hidden = match published.or_else(|| typed.opaques.hidden_regions(&typed.types, id))
+            {
                 Some(NONE) => return Err(HIDDEN_LIFETIMES),
                 Some(t) => Some(self.encode(t)?),
                 None => None,
@@ -3232,16 +3220,16 @@ impl Encoder<'_> {
                     self.types.vu32(i);
                 }
             }
-            // A trait method's result, by its place among the method's
-            // (version 41). A function's own is revealed before this.
-            TyKind::Opaque { id, args, targs } if types.is_trait_result(id) => {
+            // A function's opaque result, by its place among the function's
+            // (a trait method's since version 41, any since 46).
+            TyKind::Opaque { id, args, targs } => {
                 let owner = self.typed.opaques.decls[id as usize].owner;
                 if let Some(missing) = self.opaque_of(owner) {
                     return Err(missing);
                 }
                 let (krate, ordinal) = self
                     .identity_of(owner)
-                    .ok_or("unpublished trait methods in crate metadata")?;
+                    .ok_or("unpublished functions in crate metadata")?;
                 let owned = &self.typed.opaques.owned[&owner];
                 let index = owned.iter().position(|&o| o == id).unwrap_or_default();
                 let args = self.region_words_short(args)?;
@@ -3259,7 +3247,6 @@ impl Encoder<'_> {
                     self.types.vu32(i);
                 }
             }
-            _ => return Err("exposed types outside the scalar profile in crate metadata"),
         }
         let index = self.type_count;
         self.type_count += 1;
