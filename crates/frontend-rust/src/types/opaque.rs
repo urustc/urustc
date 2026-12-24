@@ -163,6 +163,9 @@ pub struct Opaques {
     /// The types a reveal gave ([`Typed::reveal`]): a value of one may
     /// have an opaque result's region type.
     pub concealing: FxMap<TyId, ()>,
+    /// Whether the hidden types are final ([`Typed::finish_hidden`]): the
+    /// concrete phases, which follow, know no opaque type.
+    pub(super) revealing: bool,
 }
 
 impl Opaques {
@@ -400,6 +403,7 @@ impl Typed {
                 state[id] = 2;
             }
         }
+        self.opaques.revealing = true;
         Ok(())
     }
 

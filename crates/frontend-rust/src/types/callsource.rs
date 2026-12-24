@@ -509,7 +509,8 @@ impl Typed {
     /// through an ordinary callable trait with inputs' tuple `args`. Its
     /// signature's inputs meet them normalized under its application's
     /// arguments (`|x| ..` is a `fn(I::Item)` in `fn m<I: Iterator>(i:
-    /// I)`, which an `m::<vec::IntoIter<u8>>` calls with a `u8`).
+    /// I)`, which an `m::<vec::IntoIter<u8>>` calls with a `u8`). An
+    /// instance's trait results are what its arguments make of them.
     fn closure_result(
         &mut self,
         (subject, args): (TyId, TyId),
@@ -545,9 +546,18 @@ impl Typed {
         if own.len() != given.len() {
             return None;
         }
+        let mut selected = |this: &mut Self, mut ty: TyId| {
+            if this.types.has_projections(ty) {
+                ty = normal(this, ty);
+            }
+            match this.opaques.revealing && this.types.has_trait_results(ty) {
+                true => this.reveal(ty),
+                false => ty,
+            }
+        };
         for (mut input, given) in own.into_iter().zip(given) {
-            if input != given && self.types.has_projections(input) {
-                input = normal(self, input);
+            if input != given {
+                input = selected(self, input);
             }
             if !super::assoc::same_erased(&self.types, input, given) {
                 return None;
@@ -556,6 +566,10 @@ impl Typed {
         // An async closure's is the future that owns it.
         Some(match shape.futures {
             Some(futures) => self.types.future_of(futures.owning, targs),
+            None if self.opaques.revealing && self.types.has_trait_results(result) => {
+                let result = self.reveal(result);
+                self.types.erase_regions(result)
+            }
             None => self.types.erase_regions(result),
         })
     }
