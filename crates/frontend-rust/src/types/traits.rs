@@ -2613,8 +2613,8 @@ impl Cx<'_> {
     /// Whether function `def` has a body.
     pub fn has_body(&self, def: u32) -> bool {
         // An imported trait's member by its provider's record.
-        if self.imported_member_flags(def).is_some() {
-            return matches!(self.k.imported.decl(def), Some((_, crate::metadata::Decl::Function { body, .. })) if !matches!(body, crate::metadata::BodyRef::None));
+        if let Some(flags) = self.imported_member_flags(def) {
+            return flags & crate::metadata::MEMBER_PROVIDED != 0;
         }
         // A library trait's methods are required, but for the
         // comparison traits' provided ones (`ne`, `lt`, `min`, ...).

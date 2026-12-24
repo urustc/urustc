@@ -800,6 +800,10 @@ impl Walk<'_> {
             let apps = self.typed.closure_apps_of(&c, &o.regions, &targs, 0);
             let keys: Vec<List> = apps.iter().map(|a| self.slot_args(a.targs)).collect();
             let outputs = self.callable_outputs(object);
+            // Its table names every method, those too that nothing else does.
+            for app in &apps {
+                self.typed.demand_members(app.def);
+            }
             let traits = &self.typed.traits;
             let apps: Vec<App> = apps.iter().map(|a| a.def).zip(keys).collect();
             for i in walk(&apps, &c.supers, 0) {

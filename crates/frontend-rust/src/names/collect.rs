@@ -1210,6 +1210,9 @@ impl Collector {
         match item.kind {
             ItemKind::Function(sig) => {
                 let name = self.intern_span(ctx.file, item.name.get().expect("named"));
+                if matches!(ctx.assoc, Assoc::TraitImpl) {
+                    self.krate.member_names.insert(name.0, ());
+                }
                 let def = self.krate.new_def(
                     Ns::Value,
                     DefKind::Function,

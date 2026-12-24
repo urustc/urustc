@@ -75,7 +75,7 @@ pub(super) const LANG_NEG: usize = 20;
 pub(super) const LANG_NOT: usize = 21;
 pub(super) const LANG_INDEX: usize = 22;
 pub(super) const LANG_EQ: usize = 23;
-const LANG_ORD: usize = 24;
+pub(super) const LANG_ORD: usize = 24;
 pub(super) const LANG_SYNC: usize = 25;
 /// A static's `Sync` obligation without the `sync` language item
 /// (rustc's `require_lang_item` message).

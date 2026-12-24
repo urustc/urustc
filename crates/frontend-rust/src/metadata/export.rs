@@ -2349,7 +2349,12 @@ impl Encoder<'_> {
                 } else {
                     0
                 };
-                let flags = crate::types::finals::member_flags(k, m) | optout | nonconst;
+                let provided = if has_body(k, m) {
+                    super::MEMBER_PROVIDED
+                } else {
+                    0
+                };
+                let flags = crate::types::finals::member_flags(k, m) | optout | nonconst | provided;
                 self.published
                     .ordinal
                     .get(&m)

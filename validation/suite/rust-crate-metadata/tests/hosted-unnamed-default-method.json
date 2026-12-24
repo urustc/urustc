@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-unnamed-default-method/main.rs": "b2edb9e0553b47f1de268c98095cfde8cd3164b64afe12240858630f865c4ebf",
+    "spec/hosted-unnamed-default-method/shapes.rs": "4854e8e39dd92fc0028e6b82f2db39a193d2a6d185ad5253bd0f7193c6c118d2"
+  },
+  "guests": [
+    {
+      "name": "shapes",
+      "edition": "2024",
+      "source": "spec/hosted-unnamed-default-method/shapes.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-unnamed-default-method/main.rs"
+    }
+  ],
+  "stdout": "4 sides, 12 around\n4 sides, 20 around\n"
+}

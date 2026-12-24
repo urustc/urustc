@@ -268,7 +268,8 @@
 //! supertraits its predicates on other subjects, which its applications
 //! and impls must meet, and the head of a `#[non_exhaustive]` struct, enum
 //! or variant says so ([`HEAD_OPEN`]). A `default` member of an
-//! implementation is marked ([`HEAD_DEFAULT`]). An impl's index record
+//! implementation is marked ([`HEAD_DEFAULT`]), and so is a trait's member
+//! with a default body ([`MEMBER_PROVIDED`]). An impl's index record
 //! names the type of its header that a client may wait for before it states
 //! the impl ([`index::ImplRow`]).
 //!
@@ -1104,6 +1105,9 @@ pub const MEMBER_OPTOUT: u8 = 4;
 /// A const trait's member a const context may not call
 /// (`#[rustc_non_const_trait_method]`, version 13).
 pub const MEMBER_NONCONST: u8 = 8;
+/// A trait member with a default body (version 46): a client declares it
+/// at its first use.
+pub const MEMBER_PROVIDED: u8 = 16;
 
 /// One binding of a published module: a fixed [`BINDING_BYTES`] record
 /// of the namespace section, `MODULE:u32 NAME:u32 CRATE:u32 ORDINAL:u32`
@@ -1975,7 +1979,9 @@ impl Artifact {
                     });
                     if !hidden(self_ordinal)
                         || !params.iter().all(|p| hidden(p.ordinal))
-                        || !members.iter().all(|&(m, flags)| function(m) && flags < 16)
+                        || !members
+                            .iter()
+                            .all(|&(m, flags)| function(m) && flags < 2 * MEMBER_PROVIDED)
                         || !verdict_ok
                     {
                         return Err(Malformed("invalid metadata trait"));

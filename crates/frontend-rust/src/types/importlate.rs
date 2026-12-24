@@ -93,6 +93,23 @@ impl Typed {
         self.decoding.demanded_members += 1;
         true
     }
+
+    /// Declares the methods that trait `def`'s objects have and that wait
+    /// for a use ([`crate::metadata::MEMBER_PROVIDED`]).
+    pub fn demand_members(&mut self, def: u32) {
+        if !self.imports(def) {
+            return;
+        }
+        let Some(&at) = self.traits.of_def.get(&def) else {
+            return;
+        };
+        for i in 0..self.traits.decls[at as usize].members.len() {
+            let member = self.traits.decls[at as usize].members[i];
+            if !self.object_optouts.contains_key(&member) {
+                self.demand_member(member);
+            }
+        }
+    }
 }
 
 impl Cx<'_> {

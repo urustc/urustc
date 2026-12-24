@@ -572,9 +572,10 @@ pub struct Crate {
     /// one segment after its resolved base to that count (`T::Out::f`,
     /// `Self::Out::MAX`; `u8::Nothing::MAX` is rejected by the typer).
     pub associated_rest: FxMap<u64, u32>,
-    /// The names of the crate's method calls and type-relative member
-    /// paths: a source client declares the provider's primitive inherent
-    /// members of those names alone.
+    /// The names of the crate's method calls, type-relative member paths
+    /// and trait impls' own methods: a source client declares the
+    /// provider's inherent members and trait default methods of those names
+    /// alone.
     pub member_names: FxMap<u32, ()>,
     /// The names that the crate's constant code (`const fn` bodies, the
     /// values of constants, statics and discriminants, anonymous

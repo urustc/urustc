@@ -136,6 +136,9 @@ Design the artifact and reader so separate compilation scales to `core`:
   [a type that the client never names](../../validation/suite/rust-crate-metadata/tests/spec/hosted-unnamed-implementation-type/main.rs)
   applies to a value of that type, and it keeps an inferred argument
   [ambiguous](../../validation/suite/rust-crate-metadata/tests/spec/hosted-several-implementation-types-reject/main.rs).
+  Likewise a trait object's table needs the library trait's
+  [default methods](../../validation/suite/rust-crate-metadata/tests/spec/hosted-unnamed-default-method/main.rs)
+  that no code of the client names.
 - **Trust producer-proved templates on read.** Validate wire framing, version
   and target compatibility, dependency crate identities, and index bounds when
   admitting an artifact. Do not re-run the provider's borrow, region, loan,

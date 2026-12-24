@@ -1071,6 +1071,7 @@
     "pa29/tests/hosted-several-implementation-types-reject.json",
     "pa29/tests/hosted-shared-opaque-results.json",
     "pa29/tests/hosted-shared-type-identities.json",
+    "pa29/tests/hosted-unnamed-default-method.json",
     "pa29/tests/hosted-unnamed-implementation-type.json",
     "pa42/tests/hosted-wide-float-predicates.json",
     "pa42/tests/hosted-wide-register-blocks.json",

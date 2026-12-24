@@ -254,7 +254,27 @@ impl Cx<'_> {
                 (f.preds, f.outlives) = (preds, outlives);
             }
         }
-        for &m in members.iter().chain(&consts) {
+        // A provided method waits until something names it: `Iterator` has
+        // 70 whose types are 30 adapters with all their impls. The crate
+        // does by a name it writes (a call, a path, an impl's own method)
+        // or by a comparison operator, a decoded body, an instance or an
+        // object's table by its definition.
+        let compared = [super::opcall::LANG_EQ, super::opcall::LANG_ORD];
+        let written = |m: u32| {
+            let k = self.k;
+            !k.imported.artifact(c).provides()
+                || (k.member_names).contains_key(&k.defs[m as usize].name.0)
+                || (compared.iter())
+                    .any(|&lang| self.out.traits.source_defs.get(&(lang as u32)) == Some(&def))
+        };
+        let waits = |m: u32| {
+            let flags = self.out.traits.imported_flags.get(&m).copied();
+            flags.unwrap_or(0) & crate::metadata::MEMBER_PROVIDED != 0 && !written(m)
+        };
+        let stated: Vec<u32> = (members.iter().copied().filter(|&m| !waits(m)))
+            .chain(consts)
+            .collect();
+        for m in stated {
             self.declare_import(m)?;
         }
         // Its impls are stated with the session's ([`Cx::state_impls`]):
