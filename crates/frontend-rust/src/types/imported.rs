@@ -100,6 +100,10 @@ pub(crate) struct Decoding {
     /// ([`Cx::state_impls`]).
     pub(super) stated_traits: Vec<u32>,
     pub(super) stated_heads: Vec<u32>,
+    /// The impls that wait for a type or object trait to be stated, by its
+    /// definition: each one's crate and ordinal
+    /// ([`crate::metadata::index::ImplRow`]).
+    pub(super) waiting: FxMap<u32, Vec<(u32, u32)>>,
     /// The reserved nominal types' outlives predicates to record
     /// (version 12): the type, its crate and its records.
     outlives: Vec<NominalOutlives>,

@@ -132,6 +132,10 @@ Design the artifact and reader so separate compilation scales to `core`:
   the number of distinct bodies decoded, subject to an overall limit.
   Reusing a template at a second type adds no decoding allowance
   ([template storage](../../validation/suite/rust-crate-metadata/tests/spec/template-storage/)).
+  A trait implementation counts although nothing has read it: one for
+  [a type that the client never names](../../validation/suite/rust-crate-metadata/tests/spec/hosted-unnamed-implementation-type/main.rs)
+  applies to a value of that type, and it keeps an inferred argument
+  [ambiguous](../../validation/suite/rust-crate-metadata/tests/spec/hosted-several-implementation-types-reject/main.rs).
 - **Trust producer-proved templates on read.** Validate wire framing, version
   and target compatibility, dependency crate identities, and index bounds when
   admitting an artifact. Do not re-run the provider's borrow, region, loan,

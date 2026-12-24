@@ -271,22 +271,24 @@ impl Cx<'_> {
     /// has not reached answers no goal it can pose (a type exists in the
     /// client once its declaration is stated), so a client pays for the
     /// impls of the types it reaches, not for every impl of the traits it
-    /// names.
+    /// names. An impl whose provider says so waits for another type of its
+    /// header too.
     pub(super) fn state_impls(&mut self) -> TResult<()> {
         use crate::metadata::section;
         let mut batch: Vec<(u32, u32)> = Vec::new();
         loop {
             let decoding = &mut self.out.decoding;
             if let Some(t) = decoding.stated_traits.pop() {
-                for (head, c, ordinal) in self.impls_by(section::IMPLS_BY_TRAIT, t) {
+                for (head, imp, waits) in self.impls_by(section::IMPLS_BY_TRAIT, t) {
                     if head == NONE || self.head_stated(head) {
-                        batch.push((c, ordinal));
+                        self.state_or_wait(imp, waits, &mut batch);
                     }
                 }
             } else if let Some(h) = decoding.stated_heads.pop() {
-                for (t, c, ordinal) in self.impls_by(section::IMPLS_BY_HEAD, h) {
+                batch.extend(decoding.waiting.remove(&h).into_iter().flatten());
+                for (t, imp, waits) in self.impls_by(section::IMPLS_BY_HEAD, h) {
                     if self.out.traits.of_def.contains_key(&t) {
-                        batch.push((c, ordinal));
+                        self.state_or_wait(imp, waits, &mut batch);
                     }
                 }
             } else {
@@ -309,6 +311,15 @@ impl Cx<'_> {
                 };
                 self.out.traits.spec_parent.insert(child, parent);
             }
+        }
+    }
+
+    /// Puts impl `imp` in `batch`, unless the type it waits for (or
+    /// [`NONE`]) is not stated.
+    fn state_or_wait(&mut self, imp: (u32, u32), waits: u32, batch: &mut Vec<(u32, u32)>) {
+        match waits == NONE || self.head_stated(waits) {
+            true => batch.push(imp),
+            false => (self.out.decoding.waiting.entry(waits).or_default()).push(imp),
         }
     }
 
@@ -651,10 +662,10 @@ impl Cx<'_> {
     /// (`table` says which: [`section::IMPLS_BY_TRAIT`] or
     /// [`section::IMPLS_BY_HEAD`]), in graph and declaration order: each
     /// one's other definition (its head, [`NONE`] for a `Self` without a
-    /// nominal one, or its trait), its crate, its ordinal and its
-    /// specialization parent's (`u32::MAX` without one). Its providers
-    /// wrote the tables: a client reads the impls it states.
-    fn impls_by(&self, table: usize, key: u32) -> Vec<(u32, u32, u32)> {
+    /// nominal one, or its trait), its crate and ordinal, and the
+    /// definition it waits for ([`NONE`] without one). Its providers wrote
+    /// the tables: a client reads the impls it states.
+    fn impls_by(&self, table: usize, key: u32) -> Vec<(u32, (u32, u32), u32)> {
         let imported = &self.k.imported;
         let Some((target, ordinal)) = imported.origin(key) else {
             return Vec::new();
@@ -667,12 +678,14 @@ impl Cx<'_> {
             let Some(krate) = imported.crate_in(c, target) else {
                 continue;
             };
-            for ((ok, oo), imp) in artifact.impls_by(table, krate, ordinal) {
-                let other = match ok {
+            for row in artifact.impls_by(table, krate, ordinal) {
+                let other = match row.other.0 {
                     crate::metadata::index::NO_HEAD => NONE,
-                    _ => imported.def_in(c, ok, oo),
+                    krate => imported.def_in(c, krate, row.other.1),
                 };
-                all.push((other, c, imp));
+                let waits =
+                    (row.waits).map_or(NONE, |(krate, named)| imported.def_in(c, krate, named));
+                all.push((other, (c, row.ordinal), waits));
             }
         }
         all

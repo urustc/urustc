@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "sources": {
+    "spec/hosted-several-implementation-types-reject/main.rs": "267445420efe280b0ecc6df9ba74d3e3bb1d8217df9eafc3e876ebe0b1fdc636",
+    "spec/hosted-several-implementation-types-reject/units.rs": "9f91577202ea4654ccebc6693ddde0bd61bfe61b600c833ef96cefb03217fb23"
+  },
+  "guests": [
+    {
+      "name": "units",
+      "edition": "2024",
+      "source": "spec/hosted-several-implementation-types-reject/units.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-several-implementation-types-reject/main.rs"
+    }
+  ],
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "trait obligation requires an unambiguous matching assumption or implementation"
+  }
+}

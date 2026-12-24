@@ -1065,8 +1065,10 @@
     "pa21/tests/hosted-projected-output-reject.json",
     "pa23/tests/hosted-unwind-safe-pointee-reject.json",
     "pa24/tests/hosted-trait-result-inputs.json",
+    "pa29/tests/hosted-several-implementation-types-reject.json",
     "pa29/tests/hosted-shared-opaque-results.json",
     "pa29/tests/hosted-shared-type-identities.json",
+    "pa29/tests/hosted-unnamed-implementation-type.json",
     "pa42/tests/hosted-wide-float-predicates.json",
     "pa43/tests/hosted-shared-future-frames.json",
     "pa45/tests/hosted-library-inline-functions.json"

@@ -26,6 +26,7 @@ mod discovery;
 mod expanded;
 mod inlineconsts;
 mod macrodecls;
+mod waits;
 
 use self::discovery::{Asked, settle, settle_all};
 use super::inlining::Expanded;
@@ -561,6 +562,7 @@ impl Encoder<'_> {
         let mut by_trait = std::mem::take(&mut self.impl_index);
         by_trait.sort_unstable();
         by_trait.dedup();
+        self.waits(&mut by_trait);
         part(section::IMPLS_BY_TRAIT, &mut |w| {
             by_trait.iter().flatten().for_each(|&word| w.u32(word));
             Ok(())
@@ -1268,10 +1270,8 @@ struct Encoder<'a> {
     /// Each written trait's member functions, in trait and member order:
     /// the trait's and the member's ordinals.
     trait_members: Vec<(u32, u32)>,
-    /// Each published trait impl's index record (version 39): its
-    /// trait's reference, its `Self` head's, its ordinal and its
-    /// specialization parent's.
-    impl_index: Vec<[u32; 5]>,
+    /// Each published trait impl's index record (version 39).
+    impl_index: Vec<super::index::ImplRow>,
     /// Each written member's owner record (version 39,
     /// [`super::index::OWNER_BYTES`]).
     member_index: Vec<[u32; 4]>,
@@ -2674,7 +2674,16 @@ impl Encoder<'_> {
         w.u32(parent.0);
         w.u32(parent.1);
         let ordinal = self.published.ordinal[&self_def];
-        (self.impl_index).push([tref.krate, tref.ordinal, head.0, head.1, ordinal]);
+        let none = super::index::NO_HEAD;
+        (self.impl_index).push([
+            tref.krate,
+            tref.ordinal,
+            head.0,
+            head.1,
+            ordinal,
+            none,
+            none,
+        ]);
         Ok(())
     }
 

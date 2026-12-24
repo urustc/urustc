@@ -268,7 +268,9 @@
 //! supertraits its predicates on other subjects, which its applications
 //! and impls must meet, and the head of a `#[non_exhaustive]` struct, enum
 //! or variant says so ([`HEAD_OPEN`]). A `default` member of an
-//! implementation is marked ([`HEAD_DEFAULT`]).
+//! implementation is marked ([`HEAD_DEFAULT`]). An impl's index record
+//! names the type of its header that a client may wait for before it states
+//! the impl ([`index::ImplRow`]).
 //!
 //! A source core's roles bind its language and diagnostic items to its
 //! own declarations: a role naming another crate's declaration is

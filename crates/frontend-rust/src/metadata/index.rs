@@ -6,14 +6,28 @@
 use super::wire::{Malformed, WResult};
 use super::{Artifact, Decl, DeclKind, MemberRecord, TypeRecord, section, word};
 
-/// A trait impl's index record, five words: its key's reference (crate
-/// and ordinal), its other reference and its ordinal. The by-trait
-/// table's key is the impl's trait and its other reference its `Self`'s
-/// nominal head ([`NO_HEAD`] twice without one); the by-head table's key
-/// is the head. Each table is sorted.
-pub const IMPL_BYTES: usize = 20;
-/// The head words of an impl whose `Self` has no nominal head.
+/// A trait impl's index record, seven words: its key's reference (crate
+/// and ordinal), its other reference, its ordinal and the reference of the
+/// type or object trait it waits for (version 46: a client that has not
+/// stated it need not state the impl; [`NO_HEAD`] twice for an impl that
+/// never waits). The by-trait table's key is the impl's trait and its other
+/// reference its `Self`'s nominal head ([`NO_HEAD`] twice without one); the
+/// by-head table's key is the head. Each table is sorted.
+pub type ImplRow = [u32; 7];
+pub const IMPL_BYTES: usize = 28;
+/// The words of an impl whose `Self` has no nominal head, or that never
+/// waits.
 pub const NO_HEAD: u32 = u32::MAX;
+
+/// An impl as a client finds it under its trait or its `Self`'s head
+/// ([`Artifact::impls_by`]).
+pub struct ImplRef {
+    /// The record's other reference.
+    pub other: (u32, u32),
+    pub ordinal: u32,
+    /// The type or object trait it waits for.
+    pub waits: Option<(u32, u32)>,
+}
 
 /// A member's owner record, four words: the member's ordinal, its
 /// owner's, a tag, and an inherent member's impl ([`MemberRecord`]). The
@@ -66,10 +80,10 @@ pub fn inherent_owner_row((krate, owner): (u32, u32), m: &MemberRecord) -> [u32;
 
 /// The by-head rows of sorted by-trait rows: those with a head, keyed by
 /// it, sorted.
-pub fn by_head(by_trait: &[[u32; 5]]) -> Vec<[u32; 5]> {
-    let mut rows: Vec<[u32; 5]> = (by_trait.iter())
+pub fn by_head(by_trait: &[ImplRow]) -> Vec<ImplRow> {
+    let mut rows: Vec<ImplRow> = (by_trait.iter())
         .filter(|r| r[2] != NO_HEAD)
-        .map(|&[tk, to, hk, ho, ordinal]| [hk, ho, tk, to, ordinal])
+        .map(|&[tk, to, hk, ho, ordinal, wk, wo]| [hk, ho, tk, to, ordinal, wk, wo])
         .collect();
     rows.sort_unstable();
     rows
@@ -85,15 +99,15 @@ impl Artifact {
 
     /// The impls of impl table `table` ([`section::IMPLS_BY_TRAIT`] or
     /// [`section::IMPLS_BY_HEAD`]) whose key is this artifact's reference
-    /// `(krate, ordinal)`, in declaration order: each one's other
-    /// reference and its ordinal. Found by bisection: a client reads the
-    /// impls of the traits and heads it states, not every impl.
+    /// `(krate, ordinal)`, in declaration order. Found by bisection: a
+    /// client reads the impls of the traits and heads it states, not every
+    /// impl.
     pub fn impls_by(
         &self,
         table: usize,
         krate: u32,
         ordinal: u32,
-    ) -> impl Iterator<Item = ((u32, u32), u32)> + '_ {
+    ) -> impl Iterator<Item = ImplRef> + '_ {
         let s = self.section(table);
         let at = |i: usize, w: usize| word(s, IMPL_BYTES * i + 4 * w).unwrap_or(u32::MAX);
         let key = (krate, ordinal);
@@ -107,7 +121,11 @@ impl Artifact {
         }
         (lo..s.len() / IMPL_BYTES)
             .take_while(move |&i| (at(i, 0), at(i, 1)) == key)
-            .map(move |i| ((at(i, 2), at(i, 3)), at(i, 4)))
+            .map(move |i| ImplRef {
+                other: (at(i, 2), at(i, 3)),
+                ordinal: at(i, 4),
+                waits: Some((at(i, 5), at(i, 6))).filter(|w| w.0 != NO_HEAD),
+            })
     }
 
     /// Declaration `member`'s owner if it is a trait's member or an
@@ -148,11 +166,46 @@ impl Artifact {
         (0..s.len() / 4).map(move |i| word(s, 4 * i).unwrap_or(u32::MAX))
     }
 
+    /// Whether impl `ordinal`'s header names the type or object trait of
+    /// reference `named`.
+    fn names_type(&self, ordinal: u32, named: (u32, u32)) -> WResult<bool> {
+        let Decl::Impl { tref, .. } = self.decl(ordinal) else {
+            return Err(BAD_INDEX);
+        };
+        let mut parts = tref.targs;
+        while let Some(t) = parts.pop() {
+            match self.type_record(t)? {
+                TypeRecord::Adt {
+                    krate,
+                    ordinal,
+                    targs,
+                    ..
+                } => {
+                    if (krate, ordinal) == named {
+                        return Ok(true);
+                    }
+                    parts.extend(targs);
+                }
+                TypeRecord::Dyn {
+                    principal: Some(p), ..
+                } if p == named => return Ok(true),
+                TypeRecord::Tuple(items) => parts.extend(items),
+                TypeRecord::Array(inner, _)
+                | TypeRecord::Slice(inner)
+                | TypeRecord::Pointer(_, inner)
+                | TypeRecord::Reference(_, _, inner)
+                | TypeRecord::ArrayN { elem: inner, .. } => parts.push(inner),
+                _ => {}
+            }
+        }
+        Ok(false)
+    }
+
     /// Checks the tables against the payloads they index: the self-check
     /// ([`super::verifies`]). Each table is what its provider's
     /// declarations say, in order.
     pub(super) fn check_indexes(&self) -> WResult<()> {
-        let mut by_trait: Vec<[u32; 5]> = Vec::new();
+        let mut by_trait: Vec<ImplRow> = Vec::new();
         let mut owners: Vec<[u32; 4]> = Vec::new();
         let mut held: Vec<u32> = Vec::new();
         for (ordinal, head) in self.heads().enumerate() {
@@ -172,7 +225,7 @@ impl Artifact {
                         } => p,
                         _ => (NO_HEAD, NO_HEAD),
                     };
-                    by_trait.push([tref.krate, tref.ordinal, hk, ho, ordinal]);
+                    by_trait.push([tref.krate, tref.ordinal, hk, ho, ordinal, NO_HEAD, NO_HEAD]);
                 }
                 (
                     DeclKind::Trait | DeclKind::TraitAlias,
@@ -197,9 +250,17 @@ impl Artifact {
             owners.extend(members.iter().map(|m| inherent_owner_row(*owner, m)));
         }
         by_trait.sort_unstable();
+        // What an impl waits for is a type of its header.
+        let mut waits = self.rows::<7>(section::IMPLS_BY_TRAIT);
+        for row in &mut by_trait {
+            let written = waits.next().ok_or(BAD_INDEX)?;
+            if written[5] != NO_HEAD && self.names_type(row[4], (written[5], written[6]))? {
+                (row[5], row[6]) = (written[5], written[6]);
+            }
+        }
         owners.sort_unstable();
         owners.dedup();
-        let same = |table: usize, rows: &[[u32; 5]]| self.rows(table).eq(rows.iter().copied());
+        let same = |table: usize, rows: &[ImplRow]| self.rows(table).eq(rows.iter().copied());
         if same(section::IMPLS_BY_TRAIT, &by_trait)
             && same(section::IMPLS_BY_HEAD, &by_head(&by_trait))
             && (self.rows(section::MEMBER_OWNERS)).eq(owners.iter().copied())

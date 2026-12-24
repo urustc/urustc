@@ -173,8 +173,12 @@ impl Lower<'_> {
                     continue;
                 };
                 let impls = artifact.impls_by(section::IMPLS_BY_TRAIT, krate, ordinal);
-                for ((head_krate, head), at) in impls {
-                    if !matches!(artifact.decl(at), Decl::Impl { negative: true, .. }) {
+                for row in impls {
+                    let (head_krate, head) = row.other;
+                    if !matches!(
+                        artifact.decl(row.ordinal),
+                        Decl::Impl { negative: true, .. }
+                    ) {
                         continue;
                     }
                     if head_krate == NO_HEAD {
