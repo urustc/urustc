@@ -79,6 +79,7 @@ mod simdhalf;
 mod simdintrinsic;
 mod simdkernel;
 mod simdmemory;
+mod simdplan;
 mod simdshuffle;
 mod simdvector;
 mod sliceiter;

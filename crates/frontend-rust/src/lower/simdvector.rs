@@ -1,5 +1,6 @@
 //! Machine vector operations for portable SIMD intrinsics. A vector of
-//! 16, 32 or 64 bytes is one, two or four *pieces* of sixteen bytes, and a
+//! 16, 32 or 64 bytes is one, two or four *pieces* of sixteen bytes, one of 4
+//! or 8 bytes the low part of a piece whose other bytes do not matter. A
 //! `simd_*` intrinsic over it is, for each piece, the operations below
 //! (LowIR's `vector`) where the machine has them with the lanes' meaning
 //! of [`super::simdintrinsic`]:
@@ -14,8 +15,8 @@
 //! - `simd_select` by a mask of lanes the same size, each all ones or
 //!   zero: the bitwise choice;
 //! - `simd_bitmask` into an integer: the pieces' sign bits;
-//! - `simd_splat`, `simd_extract` of a known lane, and the shuffles and
-//!   conversions of [`super::simdshuffle`].
+//! - `simd_splat`, `simd_extract` and `simd_insert` of a known lane, and the
+//!   shuffles and conversions of [`super::simdshuffle`].
 //!
 //! An operation that not every x86-64 processor has is used only in a
 //! function that enables its feature. An operand's piece is loaded whole
@@ -59,12 +60,30 @@ impl Lane {
     }
 }
 
-/// A vector type of whole pieces.
+/// A vector type as pieces: `count` whole ones, or the low `bytes` of one.
 #[derive(Clone, Copy)]
 pub(super) struct Pieces {
     pub(super) lane: Lane,
     pub(super) count: u64,
-    align: u32,
+    pub(super) bytes: u64,
+    pub(super) align: u32,
+}
+
+impl Pieces {
+    pub(super) fn lanes(self) -> u64 {
+        self.bytes >> self.lane.size()
+    }
+
+    /// The scalar that holds a vector of less than a piece, and the
+    /// operations that take it to a register and back. (A float's do not
+    /// pass through a general register.)
+    fn scalar(self) -> Option<(Ty, VectorOp, VectorOp)> {
+        match self.bytes {
+            4 => Some((Ty::F32, VectorOp::Fromf32, VectorOp::Tof32)),
+            8 => Some((Ty::F64, VectorOp::Fromf64, VectorOp::Tof64)),
+            _ => None,
+        }
+    }
 }
 
 /// The operations that compute one piece from two.
@@ -88,6 +107,8 @@ enum Form {
     Halves { opposite: bool },
     /// Products of four-byte lanes, the even and the odd ones apart.
     Products,
+    /// Products of eight-byte lanes by those of their halves.
+    LongProducts,
 }
 
 /// The operation for lanes of `1 << size` bytes of a family that begins
@@ -111,25 +132,28 @@ impl Lower<'_> {
         if name == "simd_extract" {
             return self.vector_extract(t, args);
         }
+        if let ("simd_insert", &[v, index, x]) = (name, args) {
+            return self.vector_insert(t, v, index, x);
+        }
         if args.iter().any(|&v| self.f.val_slots[v as usize] == NONE) {
             return None;
         }
-        let from = self.pieces(t)?;
+        let from = self.parts(t)?;
         match (name, args) {
             ("simd_bitmask", &[v]) => self.vector_bitmask(from, result, v),
             ("simd_select", &[mask, a, b]) => {
-                let of = self.pieces(*targs.get(1)?)?;
+                let of = self.parts(*targs.get(1)?)?;
                 let whole = from.lane.size() == of.lane.size() && !from.lane.is_float();
-                (whole && from.count == of.count).then(|| {
+                (whole && from.bytes == of.bytes).then(|| {
                     self.vector_map(of, |this, k| {
-                        let mask = this.piece(mask, k);
-                        let (a, b) = (this.piece(a, k), this.piece(b, k));
+                        let mask = this.piece(of, mask, k);
+                        let (a, b) = (this.piece(of, a, k), this.piece(of, b, k));
                         this.vector_choice(mask, a, b)
                     })
                 })
             }
             ("simd_cast" | "simd_as", &[v]) => {
-                let to = self.pieces(result)?;
+                let to = self.parts(result)?;
                 self.vector_cast(name == "simd_as", (from, to), v)
             }
             ("simd_fma" | "simd_relaxed_fma", &[a, b, c]) if self.enables("fma") => {
@@ -139,7 +163,7 @@ impl Lower<'_> {
                     Lane::Int { .. } => return None,
                 };
                 Some(self.vector_map(from, |this, k| {
-                    let operands = [a, b, c].map(|v| this.piece(v, k));
+                    let operands = [a, b, c].map(|v| this.piece(from, v, k));
                     this.fused(Ty::V128, double, operands)
                 }))
             }
@@ -152,14 +176,14 @@ impl Lower<'_> {
                     "simd_eq" | "simd_ne" | "simd_lt" | "simd_le" | "simd_gt" | "simd_ge"
                 );
                 let to = match compared {
-                    true => self.pieces(result)?,
+                    true => self.parts(result)?,
                     false => from,
                 };
-                if (to.lane.size(), to.count) != (from.lane.size(), from.count) {
+                if (to.lane.size(), to.bytes) != (from.lane.size(), from.bytes) {
                     return None;
                 }
                 Some(self.vector_map(to, |this, k| {
-                    let (a, b) = (this.piece(a, k), this.piece(b, k));
+                    let (a, b) = (this.piece(from, a, k), this.piece(from, b, k));
                     this.vector_binary(form, a, b)
                 }))
             }
@@ -167,9 +191,14 @@ impl Lower<'_> {
         }
     }
 
-    /// The vector type `t` as pieces; `None` for one that does not fill
-    /// them.
+    /// The vector type `t` as whole pieces; `None` for one that does not
+    /// fill them.
     pub(super) fn pieces(&self, t: TyId) -> Option<Pieces> {
+        self.parts(t).filter(|of| of.bytes >= PIECE)
+    }
+
+    /// The vector type `t` as pieces, or as a part of one.
+    pub(super) fn parts(&self, t: TyId) -> Option<Pieces> {
         let lanes = self.lanes(t)?;
         let signed = lanes.signed;
         let lane = match (lanes.ty, lanes.size) {
@@ -185,26 +214,37 @@ impl Lower<'_> {
         let Repr::Obj { size, align, .. } = self.repr(t)? else {
             return None;
         };
-        (size == bytes && matches!(bytes, 16 | 32 | 64)).then_some(Pieces {
+        (size == bytes && matches!(bytes, 4 | 8 | 16 | 32 | 64)).then_some(Pieces {
             lane,
-            count: bytes / PIECE,
+            count: bytes.div_ceil(PIECE),
+            bytes,
             align,
         })
     }
 
     /// Whether the function may use `op`.
     pub(super) fn has(&self, op: VectorOp) -> bool {
+        let within = |first: VectorOp, last: VectorOp| op >= first && op <= last;
         vector_is_baseline(op)
-            || match op {
-                VectorOp::Pcmpgtq => self.enables("sse4.2"),
-                VectorOp::Pshufb => self.enables("ssse3"),
-                _ => self.enables("sse4.1"),
-            }
+            || self.enables(match op {
+                VectorOp::Pcmpgtq => "sse4.2",
+                VectorOp::Pclmulqdq => "pclmulqdq",
+                VectorOp::Pmulhrsw | VectorOp::Pmaddubsw | VectorOp::Palignr => "ssse3",
+                _ if within(VectorOp::Pshufb, VectorOp::Phsubsw) => "ssse3",
+                _ if within(VectorOp::Pabsb, VectorOp::Pabsd) => "ssse3",
+                _ if within(VectorOp::Addsubps, VectorOp::Hsubpd) => "sse3",
+                _ if within(VectorOp::Movshdup, VectorOp::Movddup) => "sse3",
+                _ => "sse4.1",
+            })
     }
 
-    /// Piece `k` of the vector in value `v`'s slot.
-    pub(super) fn piece(&mut self, v: u32, k: u64) -> Operand {
+    /// Piece `k` of the vector `of` in value `v`'s slot.
+    pub(super) fn piece(&mut self, of: Pieces, v: u32, k: u64) -> Operand {
         let slot = self.f.val_slots[v as usize];
+        if let Some((ty, from, _)) = of.scalar() {
+            let x = self.load(ty, slot);
+            return self.vector_of(VecOp::new(from), x);
+        }
         if k == 0 {
             return self.load(Ty::V128, slot);
         }
@@ -234,9 +274,14 @@ impl Lower<'_> {
         of: Pieces,
         mut f: impl FnMut(&mut Self, u64) -> Operand,
     ) -> Lowered {
-        let slot = self.obj_slot(of.count * PIECE, of.align);
+        let slot = self.obj_slot(of.bytes, of.align);
         for k in 0..of.count {
             let value = f(self, k);
+            if let Some((ty, _, to)) = of.scalar() {
+                let value = self.vector_of(VecOp::new(to), value);
+                self.store(ty, value, slot);
+                break;
+            }
             if k == 0 {
                 self.store(Ty::V128, value, slot);
                 continue;
@@ -362,6 +407,7 @@ impl Lower<'_> {
             "simd_mul" => match size {
                 1 => plain(VectorOp::Pmullw),
                 2 => plain(VectorOp::Pmulld).or(Some(Form::Products)),
+                3 => Some(Form::LongProducts),
                 _ => None,
             },
             "simd_eq" | "simd_ne" => {
@@ -443,6 +489,21 @@ impl Lower<'_> {
                 let (even, odd) = (self.vector_of(low, even), self.vector_of(low, odd));
                 self.vector(VecOp::new(VectorOp::Punpckldq), even, odd)
             }
+            Form::LongProducts => {
+                // The product of the high halves is past the lane.
+                let product = VecOp::new(VectorOp::Pmuludq);
+                let high = VecOp::with(VectorOp::Psrlqi, 32);
+                let low = self.vector(product, a, b);
+                let (upper_a, upper_b) = (self.vector_of(high, a), self.vector_of(high, b));
+                let (x, y) = (
+                    self.vector(product, upper_a, b),
+                    self.vector(product, a, upper_b),
+                );
+                let sum = VecOp::new(VectorOp::Paddq);
+                let mixed = self.vector(sum, x, y);
+                let mixed = self.vector_of(VecOp::with(VectorOp::Psllqi, 32), mixed);
+                self.vector(sum, low, mixed)
+            }
         }
     }
 
@@ -460,7 +521,7 @@ impl Lower<'_> {
         if let Some((bits, op)) = constant {
             return Some(self.vector_map(of, |this, k| {
                 let mask = this.vector_constant(size, bits);
-                let x = this.piece(v, k);
+                let x = this.piece(of, v, k);
                 this.vector(VecOp::new(op), x, mask)
             }));
         }
@@ -469,7 +530,7 @@ impl Lower<'_> {
             "simd_neg" => {
                 let op = sized(VectorOp::Psubb, size);
                 return Some(self.vector_map(of, |this, k| {
-                    let x = this.piece(v, k);
+                    let x = this.piece(of, v, k);
                     let zero = this.vector_of(VecOp::new(VectorOp::Pzero), Operand::Null);
                     this.vector(op, zero, x)
                 }));
@@ -485,7 +546,7 @@ impl Lower<'_> {
         }?;
         self.has(op.op).then(|| {
             self.vector_map(of, |this, k| {
-                let x = this.piece(v, k);
+                let x = this.piece(of, v, k);
                 this.vector_of(op, x)
             })
         })
@@ -514,13 +575,13 @@ impl Lower<'_> {
         let count = self.vector_of(VecOp::new(VectorOp::Fromi64), count);
         let op = sized(first, size - 1);
         Some(self.vector_map(of, |this, k| {
-            let x = this.piece(a, k);
+            let x = this.piece(of, a, k);
             this.vector(op, x, count)
         }))
     }
 
     /// The scalar in every lane of vector value `v`, when the body makes it
-    /// by the library's own `splat` ([`Lower::is_splat`]).
+    /// by `simd_splat` or by the library's own `splat` ([`Lower::is_splat`]).
     fn splat_count(&self, frame: Frame, v: u32) -> Option<(Operand, Ty)> {
         let mut at = v;
         for _ in 0..4 {
@@ -544,17 +605,25 @@ impl Lower<'_> {
         None
     }
 
-    /// Whether `def` is the core library's `splat`, which repeats its one
-    /// argument in each lane.
+    /// Whether `def` is the core library's `splat` or the intrinsic it
+    /// calls, which repeat their one argument in each lane.
     fn is_splat(&self, def: u32) -> bool {
         let k = self.k;
-        if k.names.get(k.defs[def as usize].name) != "splat" {
-            return false;
+        match k.names.get(k.defs[def as usize].name) {
+            "simd_splat" => return super::declintrinsic::intrinsic_decl(k, self.typed, def),
+            "splat" => {}
+            _ => return false,
         }
-        let crate_of = |def| k.imported.origin(def).map(|(krate, _)| krate);
+        self.is_core(def)
+    }
+
+    /// Whether `def` is the core library's.
+    pub(super) fn is_core(&self, def: u32) -> bool {
+        let imported = &self.k.imported;
+        let crate_of = |def| imported.origin(def).map(|(krate, _)| krate);
         match crate_of(def) {
             Some(krate) => {
-                let sized = k.imported.source_role(crate::metadata::LANG_ROLE, "sized");
+                let sized = imported.source_role(crate::metadata::LANG_ROLE, "sized");
                 sized.and_then(crate_of) == Some(krate)
             }
             None => self.core,
@@ -574,14 +643,29 @@ impl Lower<'_> {
             2 => VectorOp::Movmskps,
             _ => VectorOp::Movmskpd,
         };
-        let mut bits = Operand::Int(0);
-        for k in 0..of.count {
-            let mut x = self.piece(v, k);
-            if size == 1 {
-                // The words' signs, as the low eight bytes'.
-                let zero = self.vector_of(VecOp::new(VectorOp::Pzero), Operand::Null);
-                x = self.vector(VecOp::new(VectorOp::Packsswb), x, zero);
+        let bits = self.piece_masks((op, lanes), of.count, |this, k| {
+            let x = this.piece(of, v, k);
+            if size != 1 {
+                return x;
             }
+            // The words' signs, as the low eight bytes'.
+            let zero = this.vector_of(VecOp::new(VectorOp::Pzero), Operand::Null);
+            this.vector(VecOp::new(VectorOp::Packsswb), x, zero)
+        });
+        Some((Some(self.resize(Ty::I64, false, to, bits)), NONE))
+    }
+
+    /// The masks by `op` of `count` pieces, `lanes` bits each, in an `i64`,
+    /// the first piece's lowest.
+    pub(super) fn piece_masks(
+        &mut self,
+        (op, lanes): (VectorOp, u64),
+        count: u64,
+        mut piece: impl FnMut(&mut Self, u64) -> Operand,
+    ) -> Operand {
+        let mut bits = Operand::Int(0);
+        for k in 0..count {
+            let x = piece(self, k);
             let signs = self.vector_of(VecOp::new(op), x);
             let signs = self.resize(Ty::I32, false, Ty::I64, signs);
             if k == 0 {
@@ -592,7 +676,7 @@ impl Lower<'_> {
             let signs = self.bin(BinOp::Shl, Ty::I64, signs, place);
             bits = self.bin(BinOp::Or, Ty::I64, bits, signs);
         }
-        Some((Some(self.resize(Ty::I64, false, to, bits)), NONE))
+        bits
     }
 
     /// The scalar in lane `args[1]`, a constant, of vector `args[0]`.
@@ -600,28 +684,28 @@ impl Lower<'_> {
         let &[v, idx] = args else {
             return None;
         };
-        let of = self.pieces(t)?;
+        let of = self.parts(t)?;
         let index = self.folded(self.f.vals[idx as usize]?)? as u64;
         let size = of.lane.size();
         let lanes = PIECE >> size;
-        // Shorter lanes have no move of their own.
-        if self.f.val_slots[v as usize] == NONE || index >= of.count * lanes || size < 2 {
+        if self.f.val_slots[v as usize] == NONE || index >= of.lanes() {
             return None;
         }
-        let mut x = self.piece(v, index / lanes);
+        let mut x = self.piece(of, v, index / lanes);
         let within = (index % lanes) as u8;
         if within != 0 {
-            let picks = match size {
-                2 => within,
-                _ => 0b11_10,
+            let to_front = match size {
+                0 | 1 => VecOp::with(VectorOp::Psrldq, within << size),
+                2 => VecOp::with(VectorOp::Pshufd, within),
+                _ => VecOp::with(VectorOp::Pshufd, 0b11_10),
             };
-            x = self.vector_of(VecOp::with(VectorOp::Pshufd, picks), x);
+            x = self.vector_of(to_front, x);
         }
         let to = match of.lane {
             Lane::Single => VectorOp::Tof32,
             Lane::Double => VectorOp::Tof64,
-            Lane::Int { size: 2, .. } => VectorOp::Toi32,
-            Lane::Int { .. } => VectorOp::Toi64,
+            Lane::Int { size: 3, .. } => VectorOp::Toi64,
+            Lane::Int { .. } => VectorOp::Toi32,
         };
         let value = self.vector_of(VecOp::new(to), x);
         let ty = self.lanes(t)?.ty;
@@ -630,6 +714,59 @@ impl Lower<'_> {
             _ => value,
         };
         Some((Some(value), NONE))
+    }
+
+    /// Vector `v` with the scalar of value `x` in lane `index`, a constant.
+    /// The lane goes to its place in a register: a store to it in the
+    /// vector's slot would have to end before the vector can be read again.
+    fn vector_insert(&mut self, t: TyId, v: u32, index: u32, x: u32) -> Option<Lowered> {
+        let of = self.pieces(t)?;
+        let index = self.folded(self.f.vals[index as usize]?)? as u64;
+        let (size, lanes) = (of.lane.size(), PIECE >> of.lane.size());
+        if self.f.val_slots[v as usize] == NONE || index >= of.lanes() {
+            return None;
+        }
+        let x = self.f.vals[x as usize]?;
+        let ty = self.lanes(t)?.ty;
+        let within = (index % lanes) as u8;
+        Some(self.vector_map(of, |this, k| {
+            let whole = this.piece(of, v, k);
+            if k != index / lanes {
+                return whole;
+            }
+            let low = match of.lane {
+                Lane::Single => this.vector_of(VecOp::new(VectorOp::Fromf32), x),
+                Lane::Double => this.vector_of(VecOp::new(VectorOp::Fromf64), x),
+                Lane::Int { .. } => {
+                    let word = this.zero_extended(ty, x);
+                    this.vector_of(VecOp::new(VectorOp::Fromi64), word)
+                }
+            };
+            match (size, within) {
+                (3, 0) => this.vector(VecOp::new(VectorOp::Movsd), whole, low),
+                (3, _) => this.vector(VecOp::new(VectorOp::Punpcklqdq), whole, low),
+                (2, 0) => this.vector(VecOp::new(VectorOp::Movss), whole, low),
+                _ => {
+                    // The lane shifted to its place, over the others.
+                    let at = u64::from(within) << size;
+                    let place = VecOp::with(VectorOp::Pslldq, at as u8);
+                    let lane = this.vector_of(place, low);
+                    let ones = (1u128 << (8 << size)) - 1;
+                    let others = this.vector_bits(!(ones << (8 * at)));
+                    let rest = this.vector(VecOp::new(VectorOp::Pand), whole, others);
+                    this.vector(VecOp::new(VectorOp::Por), rest, lane)
+                }
+            }
+        }))
+    }
+
+    /// The piece of these bits.
+    pub(super) fn vector_bits(&mut self, bits: u128) -> Operand {
+        let halves = [bits as u64, (bits >> 64) as u64].map(|half| {
+            let word = self.p.int(u128::from(half));
+            self.vector_of(VecOp::new(VectorOp::Fromi64), word)
+        });
+        self.vector(VecOp::new(VectorOp::Punpcklqdq), halves[0], halves[1])
     }
 
     /// A piece whose lanes of `1 << size` bytes are each `bits`.
@@ -668,6 +805,11 @@ impl Lower<'_> {
                 self.repeated_word(word)
             }
             _ if lane == 64 => self.repeated_word(x),
+            _ if lane == 32 => {
+                let x = self.resize(ty, false, Ty::I32, x);
+                let low = self.vector_of(VecOp::new(VectorOp::Fromi32), x);
+                self.vector_of(VecOp::with(VectorOp::Pshufd, 0), low)
+            }
             // The lane repeated over a word by a multiplication.
             _ => {
                 let word = self.zero_extended(ty, x);

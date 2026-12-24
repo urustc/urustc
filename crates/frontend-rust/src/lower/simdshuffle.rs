@@ -1,145 +1,26 @@
 //! Lane moves and conversions of whole pieces ([`super::simdvector`]).
 //!
-//! A shuffle of known indices makes each piece of its result by itself:
-//! the lanes are taken as four-byte words, whose sources lie in one piece
-//! (`pshufd`), or two (`shufps`, twice when both halves mix them). Bytes
-//! and words of two bytes are moved by the interleavings, or by `pshufb`
-//! where the function has it. Every other piece is moved lane by lane.
+//! A shuffle of known indices makes each piece of its result by itself, in
+//! the operations that [`super::simdplan`] finds for its bytes. A piece that
+//! has no such plan is moved lane by lane.
 //!
 //! A conversion takes a piece's low and high lanes apart when the
 //! result's lanes are longer, and joins two pieces when they are shorter.
+//! Integers of fewer bits are the low bytes of the longer ones, a shuffle.
 
 use super::Lower;
 use super::simdintrinsic::Lanes;
 use super::simdkernel::Lowered;
+use super::simdplan::{self, Bytes, Input, Plan};
 use super::simdvector::{Lane, PIECE, Pieces};
 use crate::lowered::{Operand, VecOp};
 use crate::names::NONE;
 use urc_lowir::lowir_types_h::VectorOp;
 
-/// The four-byte words of a piece.
-const WORDS: usize = 4;
-
-/// A step that makes one piece of a shuffle's result.
-#[derive(Clone, Copy)]
-enum Step {
-    /// The piece itself.
-    Whole(u64),
-    /// Words of one piece.
-    One(u64, u8),
-    /// Two words of the first piece, then two of the second.
-    Two(u64, u64, u8),
-    /// Two words of each piece in any order: [`Step::Two`], then those
-    /// words by the second selection.
-    Mixed(u64, u64, u8, u8),
-    /// Three words of the first piece and one of the second: the second's
-    /// word beside its neighbor, then the pair and the other half. The
-    /// last field tells whether the pair is the low half.
-    Lone(u64, u64, u8, u8, bool),
-    /// The operation of two pieces.
-    Pair(VectorOp, u64, u64),
-    /// `pshufb` of one piece by a control of these two words.
-    Bytes(u64, [u64; 2]),
-}
-
-fn selection(picks: [usize; WORDS]) -> u8 {
-    (picks[0] | picks[1] << 2 | picks[2] << 4 | picks[3] << 6) as u8
-}
-
-/// The step for the result words taken from `words`, numbered through all
-/// the inputs' pieces.
-fn word_step(words: [usize; WORDS]) -> Option<Step> {
-    let piece = words.map(|w| w / WORDS);
-    let within = words.map(|w| w % WORDS);
-    let a = piece[0];
-    let Some(&b) = piece.iter().find(|&&p| p != a) else {
-        return Some(match within {
-            [0, 1, 2, 3] => Step::Whole(a as u64),
-            _ => Step::One(a as u64, selection(within)),
-        });
-    };
-    if piece.iter().any(|&p| p != a && p != b) {
-        return None;
-    }
-    let from_b: Vec<usize> = (0..WORDS).filter(|&at| piece[at] == b).collect();
-    let of = |p: usize| p as u64;
-    Some(match from_b[..] {
-        [2, 3] => Step::Two(of(a), of(b), selection(within)),
-        [first, second] => {
-            let from_a: Vec<usize> = (0..WORDS).filter(|&at| piece[at] == a).collect();
-            let gathered = [
-                within[from_a[0]],
-                within[from_a[1]],
-                within[first],
-                within[second],
-            ];
-            let mut order = [0; WORDS];
-            for (at, &place) in from_a.iter().chain(&from_b).enumerate() {
-                order[place] = at;
-            }
-            Step::Mixed(of(a), of(b), selection(gathered), selection(order))
-        }
-        // One of the two has a single word.
-        [lone] => lone_step((of(a), of(b)), lone, within),
-        _ => lone_step((of(b), of(a)), 0, within),
-    })
-}
-
-/// The step for three words of `many` and the word at `lone` of `single`.
-fn lone_step((many, single): (u64, u64), lone: usize, within: [usize; WORDS]) -> Step {
-    let beside = lone ^ 1;
-    let low = lone < 2;
-    let pair = selection([within[lone], 0, within[beside], 0]);
-    // The pair's words lie at 0 and 2 of the first shuffle.
-    let ordered = if lone < beside { [0, 2] } else { [2, 0] };
-    let rest = if low {
-        [within[2], within[3]]
-    } else {
-        [within[0], within[1]]
-    };
-    let last = match low {
-        true => selection([ordered[0], ordered[1], rest[0], rest[1]]),
-        false => selection([rest[0], rest[1], ordered[0], ordered[1]]),
-    };
-    Step::Lone(many, single, pair, last, low)
-}
-
-/// The step for the result bytes taken from `bytes`, numbered through all
-/// the inputs' pieces, that do not form whole words.
-fn byte_step(bytes: &[usize; PIECE as usize], pshufb: bool) -> Option<Step> {
-    let piece = |at: usize| bytes[at] / PIECE as usize;
-    let within = |at: usize| bytes[at] % PIECE as usize;
-    for (size, low, high) in [
-        (1, VectorOp::Punpcklbw, VectorOp::Punpckhbw),
-        (2, VectorOp::Punpcklwd, VectorOp::Punpckhwd),
-    ] {
-        for (op, first) in [(low, 0), (high, PIECE as usize / 2)] {
-            let (a, b) = (piece(0), piece(size));
-            let interleaved = (0..PIECE as usize).all(|at| {
-                let lane = at / size;
-                let from = if lane.is_multiple_of(2) { a } else { b };
-                piece(at) == from && within(at) == first + lane / 2 * size + at % size
-            });
-            if interleaved {
-                return Some(Step::Pair(op, a as u64, b as u64));
-            }
-        }
-    }
-    if !pshufb || (0..PIECE as usize).any(|at| piece(at) != piece(0)) {
-        return None;
-    }
-    let control = [0, 8].map(|half| {
-        (0..8).fold(0u64, |word, at| {
-            word | (within(half + at) as u64) << (8 * at)
-        })
-    });
-    Some(Step::Bytes(piece(0) as u64, control))
-}
-
 impl Lower<'_> {
     /// The shuffle of known lane indices `picks` of vectors `x` and `y`,
     /// of `from`, into `to`; `None` when a piece of the result has no
-    /// step.
+    /// plan.
     pub(super) fn vector_shuffle(
         &mut self,
         (from, to): (Pieces, Pieces),
@@ -149,81 +30,58 @@ impl Lower<'_> {
         if [x, y].iter().any(|&v| self.f.val_slots[v as usize] == NONE) {
             return None;
         }
-        let size = 1usize << from.lane.size();
+        let size = 1 << from.lane.size();
         let lanes = PIECE as usize / size;
-        let pshufb = self.has(VectorOp::Pshufb);
-        let mut steps = Vec::with_capacity(to.count as usize);
-        for picks in picks.chunks_exact(lanes) {
-            let byte = |at: usize| picks[at / size] as usize * size + at % size;
-            let whole = (0..WORDS).all(|w| {
-                byte(4 * w).is_multiple_of(4) && (1..4).all(|k| byte(4 * w + k) == byte(4 * w) + k)
-            });
-            steps.push(match whole {
-                true => word_step(std::array::from_fn(|w| byte(4 * w) / 4)),
-                false => byte_step(&std::array::from_fn(byte), pshufb),
-            }?);
+        let mut plans = Vec::with_capacity(to.count as usize);
+        for picks in picks.chunks(lanes) {
+            plans.push(self.lane_plan(from, |lane| {
+                // The second vector's lanes follow the first's pieces.
+                let &pick = picks.get(lane)?;
+                let (first, lane) = match pick.checked_sub(from.lanes()) {
+                    Some(lane) => (from.count, lane as usize),
+                    None => (0, pick as usize),
+                };
+                Some((first + (lane / lanes) as u64, lane % lanes))
+            })?);
         }
-        let float = from.lane.is_float();
         Some(self.vector_map(to, |this, k| {
-            let input = |this: &mut Self, piece: u64| match piece < from.count {
-                true => this.piece(x, piece),
-                false => this.piece(y, piece - from.count),
-            };
-            this.shuffle_step(steps[k as usize], float, input)
+            this.planned(&plans[k as usize], |this, piece| match piece < from.count {
+                true => this.piece(from, x, piece),
+                false => this.piece(from, y, piece - from.count),
+            })
         }))
     }
 
-    fn shuffle_step(
-        &mut self,
-        step: Step,
-        float: bool,
-        mut input: impl FnMut(&mut Self, u64) -> Operand,
-    ) -> Operand {
-        let shufps = |picks| VecOp::with(VectorOp::Shufps, picks);
-        // Within one piece, in the domain of the lanes.
-        let words = |this: &mut Self, a, picks| match float {
-            true => this.vector(shufps(picks), a, a),
-            false => this.vector_of(VecOp::with(VectorOp::Pshufd, picks), a),
-        };
-        match step {
-            Step::Whole(a) => input(self, a),
-            Step::One(a, picks) => {
-                let a = input(self, a);
-                words(self, a, picks)
-            }
-            Step::Two(a, b, picks) => {
-                let (a, b) = (input(self, a), input(self, b));
-                self.vector(shufps(picks), a, b)
-            }
-            Step::Mixed(a, b, gathered, order) => {
-                let (a, b) = (input(self, a), input(self, b));
-                let both = self.vector(shufps(gathered), a, b);
-                words(self, both, order)
-            }
-            Step::Lone(many, single, pair, last, low) => {
-                let (many, single) = (input(self, many), input(self, single));
-                let pair = self.vector(shufps(pair), single, many);
-                match low {
-                    true => self.vector(shufps(last), pair, many),
-                    false => self.vector(shufps(last), many, pair),
-                }
-            }
-            Step::Pair(op, a, b) => {
-                let (a, b) = (input(self, a), input(self, b));
-                self.vector(VecOp::new(op), a, b)
-            }
-            Step::Bytes(a, control) => {
-                let a = input(self, a);
-                let [low, high] = control.map(|word| self.vector_word(word));
-                let control = self.vector(VecOp::new(VectorOp::Punpcklqdq), low, high);
-                self.vector(VecOp::new(VectorOp::Pshufb), a, control)
-            }
-        }
+    /// The plan for a piece whose lane `k`, of the size of `of`'s, is the
+    /// lane `f(k)` of a piece.
+    fn lane_plan(&self, of: Pieces, f: impl Fn(usize) -> Option<(u64, usize)>) -> Option<Plan> {
+        let size = 1 << of.lane.size();
+        let bytes: Bytes = std::array::from_fn(|at| {
+            let (piece, lane) = f(at / size)?;
+            Some((piece, lane * size + at % size))
+        });
+        simdplan::plan(&bytes, of.lane.is_float(), |op| self.has(op))
     }
 
-    fn vector_word(&mut self, word: u64) -> Operand {
-        let word = self.p.int(u128::from(word));
-        self.vector_of(VecOp::new(VectorOp::Fromi64), word)
+    /// The value of `plan`, whose pieces are `input`'s.
+    fn planned(
+        &mut self,
+        plan: &Plan,
+        mut input: impl FnMut(&mut Self, u64) -> Operand,
+    ) -> Operand {
+        let mut steps = Vec::with_capacity(plan.steps.len());
+        let mut value = |this: &mut Self, steps: &[Operand], from| match from {
+            Input::Piece(piece) => input(this, piece),
+            Input::Step(at) => steps[at],
+            Input::Bits(bits) => this.vector_bits(bits),
+            Input::Nothing => Operand::Null,
+        };
+        for step in &plan.steps {
+            let (a, b) = (value(self, &steps, step.a), value(self, &steps, step.b));
+            let step = self.vector(step.op, a, b);
+            steps.push(step);
+        }
+        value(self, &steps, plan.value)
     }
 
     /// Vector `v` of `from` converted to `to` lane by lane, a float for an
@@ -237,7 +95,7 @@ impl Lower<'_> {
     ) -> Option<Lowered> {
         use Lane::{Double, Int, Single};
         let (short, long) = (from.lane.size(), to.lane.size());
-        if from.count << long != to.count << short {
+        if from.lanes() != to.lanes() {
             return None;
         }
         let word = Int {
@@ -248,7 +106,7 @@ impl Lower<'_> {
         // The conversion, and whether it takes a piece's low half.
         let (op, halves) = match (from.lane, to.lane) {
             (a, b) if a.is_float() == b.is_float() && short == long => {
-                return Some(self.vector_map(to, |this, k| this.piece(v, k)));
+                return Some(self.vector_map(to, |this, k| this.piece(from, v, k)));
             }
             (a, Single) if a == word => one(VectorOp::Cvtdq2ps),
             (a, Double) if a == word => Some((VecOp::new(VectorOp::Cvtdq2pd), true)),
@@ -256,38 +114,71 @@ impl Lower<'_> {
             (Double, Single) => one(VectorOp::Cvtpd2ps),
             (Single, b) if b == word && !saturating => one(VectorOp::Cvttps2dq),
             (Double, b) if b == word && !saturating => one(VectorOp::Cvttpd2dq),
-            (Int { size, signed }, Int { size: longer, .. }) if longer == size + 1 => {
+            (Int { signed, .. }, Int { .. }) if short < long => {
                 return Some(self.vector_map(to, |this, k| {
-                    let x = this.piece(v, k / 2);
-                    this.lengthened((size, signed), k % 2 == 1, x)
+                    let part = k % (1 << (long - short));
+                    let x = this.piece(from, v, k >> (long - short));
+                    this.lengthened((short, long), signed, part, x)
                 }));
             }
+            (Int { .. }, Int { .. }) => return Some(self.shortened((from, to), v)),
             _ => None,
         }?;
         Some(self.vector_map(to, |this, k| {
             if halves {
-                let x = this.piece(v, k / 2);
+                let x = this.piece(from, v, k / 2);
                 let x = match k % 2 {
                     0 => x,
                     _ => this.vector_of(VecOp::with(VectorOp::Pshufd, 0b11_10), x),
                 };
                 return this.vector_of(op, x);
             }
-            if short == long {
-                let x = this.piece(v, k);
-                return this.vector_of(op, x);
+            let first = if short == long { k } else { 2 * k };
+            let x = this.piece(from, v, first);
+            let x = this.vector_of(op, x);
+            if short == long || first + 1 == from.count {
+                return x;
             }
-            let halves = [2 * k, 2 * k + 1].map(|k| {
-                let x = this.piece(v, k);
-                this.vector_of(op, x)
-            });
-            this.vector(VecOp::new(VectorOp::Punpcklqdq), halves[0], halves[1])
+            let y = this.piece(from, v, first + 1);
+            let y = this.vector_of(op, y);
+            this.vector(VecOp::new(VectorOp::Punpcklqdq), x, y)
         }))
+    }
+
+    /// The integer lanes of `1 << short` bytes in part `part` of `x`, as
+    /// many as make a piece, at `1 << long` bytes each.
+    fn lengthened(
+        &mut self,
+        (short, long): (u8, u8),
+        signed: bool,
+        part: u64,
+        x: Operand,
+    ) -> Operand {
+        let first = match signed {
+            true => VectorOp::Pmovsxbw,
+            false => VectorOp::Pmovzxbw,
+        };
+        // Those of bytes, of two-byte lanes, and of words.
+        let behind = [0, 3, 5][usize::from(short)] + (long - short - 1);
+        let at_once = VectorOp(first.0 + behind);
+        if self.has(at_once) {
+            let within = (part * PIECE) >> (long - short);
+            let x = match within {
+                0 => x,
+                _ => self.vector_of(VecOp::with(VectorOp::Psrldq, within as u8), x),
+            };
+            return self.vector_of(VecOp::new(at_once), x);
+        }
+        // Twice the size at each step, of one half.
+        (short..long).fold(x, |x, size| {
+            let high = part >> (long - 1 - size) & 1 != 0;
+            self.doubled((size, signed), high, x)
+        })
     }
 
     /// The integer lanes of `1 << size` bytes in the low or `high` half of
     /// `x` at twice their size.
-    fn lengthened(&mut self, (size, signed): (u8, bool), high: bool, x: Operand) -> Operand {
+    fn doubled(&mut self, (size, signed): (u8, bool), high: bool, x: Operand) -> Operand {
         let first = match high {
             false => VectorOp::Punpcklbw,
             true => VectorOp::Punpckhbw,
@@ -305,13 +196,51 @@ impl Lower<'_> {
         self.vector(interleave, x, upper)
     }
 
+    /// The low bytes of the integer lanes of vector `v`: of one piece at
+    /// once where that has a plan, else each step halves the lanes and joins
+    /// two pieces.
+    fn shortened(&mut self, (from, to): (Pieces, Pieces), v: u32) -> Lowered {
+        let (long, short) = (from.lane.size(), to.lane.size());
+        let of = |size| Pieces {
+            lane: Lane::Int {
+                size,
+                signed: false,
+            },
+            ..to
+        };
+        if from.count == 1 {
+            let every = 1 << (long - short);
+            let kept = |k: usize| (k < to.lanes() as usize).then_some((0, k * every));
+            if let Some(plan) = self.lane_plan(of(short), kept) {
+                return self.vector_map(to, |this, _| {
+                    this.planned(&plan, |this, piece| this.piece(from, v, piece))
+                });
+            }
+        }
+        let mut pieces: Vec<Operand> = (0..from.count).map(|k| self.piece(from, v, k)).collect();
+        for size in (short..long).rev() {
+            let half = PIECE as usize >> (size + 1);
+            pieces = (pieces.chunks(2))
+                .map(|pair| {
+                    let kept = |k: usize| {
+                        (k / half < pair.len()).then_some(((k / half) as u64, k % half * 2))
+                    };
+                    let plan = self.lane_plan(of(size), kept);
+                    let plan = plan.expect("every second lane has a pack");
+                    self.planned(&plan, |_, piece| pair[piece as usize])
+                })
+                .collect();
+        }
+        self.vector_map(to, |_, k| pieces[k as usize])
+    }
+
     /// Lanes `lanes` as pieces of a shuffle's input or result of type `t`.
     pub(super) fn shuffled_pieces(
         &self,
         t: crate::types::ty::TyId,
         lanes: Lanes,
     ) -> Option<Pieces> {
-        self.pieces(t)
-            .filter(|of| of.count * PIECE == lanes.size * lanes.count)
+        self.parts(t)
+            .filter(|of| of.bytes == lanes.size * lanes.count)
     }
 }
