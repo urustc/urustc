@@ -640,8 +640,9 @@ impl Body<'_, '_> {
     /// The signature a closure's expectation deduces, the callable kind
     /// it expects (rustc's `deduce_closure_signature`: the least of its
     /// callable bounds' kinds; none for a function pointer) and the node of
-    /// the pending callable goal that gave it, [`NONE`] without one. An
-    /// async closure's signature has the value of the future it gives as
+    /// the pending callable goal that gave it, [`NONE`] without one. The
+    /// operand of a cast expects the cast's type: `(|x| x) as fn(&u8) ->
+    /// &u8`. An async closure's signature has the value of the future it gives as
     /// its result.
     fn closure_expectation(
         &mut self,
@@ -649,7 +650,7 @@ impl Body<'_, '_> {
         arity: usize,
         is_async: bool,
     ) -> (Option<T>, Option<u8>, u32) {
-        let Expect::Has(e) = expect else {
+        let (Expect::Has(e) | Expect::Cast(e)) = expect else {
             return (None, None, NONE);
         };
         match self.view(e) {
@@ -1090,7 +1091,8 @@ impl Body<'_, '_> {
 
     /// Closure `id` of type `from` as a function pointer of type `to` (rustc's
     /// `ClosureFnPointer`): only a closure mentioning no binding of its
-    /// enclosing body coerces; its signature meets the pointer's.
+    /// enclosing body coerces, and only to a pointer of Rust's own calling
+    /// convention; its signature meets the pointer's.
     pub(super) fn closure_pointer(
         &mut self,
         node: NodeId,
@@ -1098,8 +1100,10 @@ impl Body<'_, '_> {
         to: T,
         is_unsafe: bool,
     ) -> TResult<()> {
+        let foreign = matches!(self.view(to), View::Function { c_abi, .. } if !c_abi.is_rust());
         let shape = &self.cx.out.types.closures[id as usize];
-        if shape.generated.is_some() || shape.futures.is_some() || self.closure_mentions_upvar(id) {
+        let generated = shape.generated.is_some() || shape.futures.is_some();
+        if foreign || generated || self.closure_mentions_upvar(id) {
             return Err(self.error(node, super::INCOMPATIBLE));
         }
         let own = self.closure_sig_of(id, from);

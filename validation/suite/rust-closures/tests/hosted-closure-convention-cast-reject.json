@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-closure-convention-cast-reject/main.rs",
+  "source_sha256": "e48cccf6c87a5a4437164309ac9775ef8dcddea81dfb565bcbd77c788bf92205",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "incompatible types"
+  }
+}

@@ -321,6 +321,8 @@ LowIR instances.
   Without an expected type, `if` branches, `match` arms and array elements that
   are distinct noncapturing closures, or such closures with function items or
   pointers, join at a function pointer. A capturing closure does not join.
+  The type of a cast is an expected type as well: in `(|x| x) as fn(&u8) ->
+  &u8` the closure [takes its signature from the cast](../../validation/suite/rust-closures/tests/spec/hosted-cast-closures/main.rs).
 - For a [borrowed collection](../../validation/suite/rust-closures/tests/spec/borrowed-producers/), follow the
   associated type of the iterator or producer that visits its elements.
   A callback can assign through a mutable element reference and thereby
