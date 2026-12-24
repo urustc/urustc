@@ -165,7 +165,7 @@ class Measurements(TestCase):
     def test_cargo_costs_without_counters_are_cpu_times(self):
         package = self.folder / 'package'
         (package / 'src').mkdir(parents=True)
-        (package / 'Cargo.toml').write_text('[package]\nname = "small"\nversion = "1.0.0"\nedition = "2024"\n')
+        (package / 'Cargo.toml').write_text('[package]\nname = "small"\nversion = "1.0.0"\nedition = "2024"\n[workspace]\n')
         (package / 'src/lib.rs').write_text('pub fn one() -> u32 { 1 }\n')
         (package / 'src/main.rs').write_text('fn main() { assert_eq!(small::one(), 1) }\n')
         cargo = shutil.which('cargo')
