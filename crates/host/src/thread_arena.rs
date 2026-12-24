@@ -36,6 +36,8 @@ unsafe extern "C" {
     ) -> *mut c_void;
     fn mprotect(addr: *mut c_void, len: usize, prot: c_int) -> c_int;
     fn munmap(addr: *mut c_void, len: usize) -> c_int;
+    #[cfg(target_env = "gnu")]
+    fn mallopt(parameter: c_int, value: c_int) -> c_int;
 }
 
 /// `RLIMIT_AS` on Linux.
@@ -57,6 +59,12 @@ const CLASSES: usize = LARGEST / GRAIN + 1;
 const RESERVED: usize = 64 << 30;
 const STEP: usize = 8 << 20;
 const SHARE: usize = 4;
+
+/// `M_MMAP_THRESHOLD` and `M_ARENA_MAX` of the GNU C library.
+#[cfg(target_env = "gnu")]
+const MMAP_THRESHOLD: c_int = -3;
+#[cfg(target_env = "gnu")]
+const ARENA_MAX: c_int = -8;
 
 /// The program's allocator.
 pub struct Arena;
@@ -120,7 +128,10 @@ fn class(size: usize) -> usize {
 /// region, which the first call reserves, until `work` returns.
 pub fn on<R>(work: impl FnOnce() -> R) -> R {
     static RESERVED_ONCE: Once = Once::new();
-    RESERVED_ONCE.call_once(reserve);
+    RESERVED_ONCE.call_once(|| {
+        share_large_blocks();
+        reserve();
+    });
     on_worker(work)
 }
 
@@ -149,6 +160,29 @@ pub fn on_worker<R>(work: impl FnOnce() -> R) -> R {
     let _held = Held;
     work()
 }
+
+/// Has the system allocator keep the larger blocks for all threads
+/// together. By default each thread allocates in an arena of its own, and
+/// what another thread returns there serves none but that one: threads that
+/// take turns rewriting the function bodies would hold them several times
+/// over. The compiler asks for few enough of these blocks to share a lock.
+///
+/// A block of a megabyte or more is a mapping of its own, which grows
+/// without a copy and is gone when it is returned. The default moves that
+/// limit with every such block, so the memory a compilation needs would
+/// depend on the order in which its tables grew.
+#[cfg(target_env = "gnu")]
+fn share_large_blocks() {
+    // SAFETY: `mallopt` takes any parameter and value, and locks the
+    // allocator's state while it changes it.
+    unsafe {
+        mallopt(ARENA_MAX, 1);
+        mallopt(MMAP_THRESHOLD, 1 << 20);
+    }
+}
+
+#[cfg(not(target_env = "gnu"))]
+fn share_large_blocks() {}
 
 fn reserve() {
     let span = span();
