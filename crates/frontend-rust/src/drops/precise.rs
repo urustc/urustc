@@ -23,8 +23,9 @@
 //! own bounds), only for a body with a `drop` statement; each decision
 //! visits the dropped path's subtree and its type's fields once.
 
+use super::flow::Act;
 use super::{Plan, Planner, Scratch, Sel};
-use crate::bodies::{Bodies, StmtKind};
+use crate::bodies::Bodies;
 use crate::lower::LResult;
 use crate::names::{Crate, FxMap, NONE};
 use crate::ownership::CopyTable;
@@ -82,10 +83,9 @@ impl Planner<'_, '_> {
             }
             cur.clear();
             cur.extend_from_slice(&self.s.entry[block * cells..(block + 1) * cells]);
-            let record = self.b.blocks[blocks.start + block];
-            self.charge(u64::from(record.end - record.first))?;
-            for at in record.first..record.end {
-                if let StmtKind::Drop { place, .. } = self.b.stmts[at as usize].kind {
+            for at in self.effects_of(block) {
+                let effect = self.s.effects[at];
+                if let Act::Drop(place) = effect.act {
                     // A place no path names exactly (behind a dereference
                     // or an index) is kept.
                     let kept = match self.path_of(place) {
@@ -96,9 +96,9 @@ impl Planner<'_, '_> {
                         }
                         _ => true,
                     };
-                    out.insert(at, kept);
+                    out.insert(effect.stmt, kept);
                 }
-                self.transfer(at as usize, &mut cur)?;
+                self.perform(effect, &mut cur)?;
             }
         }
         self.s.cur = cur;

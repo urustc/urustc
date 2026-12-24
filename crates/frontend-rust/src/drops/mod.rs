@@ -329,8 +329,15 @@ pub struct Scratch {
     /// uninitialized.
     entry: Vec<u64>,
     reached: Vec<bool>,
-    queued: Vec<bool>,
-    queue: std::collections::VecDeque<u32>,
+    /// The blocks by rank, the flow's order of visits, each block's rank
+    /// and the set of ranks to visit.
+    ranked: Vec<u32>,
+    rank: Vec<u32>,
+    pending: Vec<u64>,
+    /// What the reached blocks' statements do to the paths, and each
+    /// block's part of it, or [`NONE`].
+    effects: Vec<flow::Effect>,
+    spans: Vec<(u32, u32)>,
     /// The reached blocks in reverse postorder, and its walk's scratch.
     order: Vec<u32>,
     visited: Vec<bool>,
@@ -1106,16 +1113,16 @@ impl Planner<'_, '_> {
             cur.clear();
             cur.extend_from_slice(&self.s.entry[block * cells..(block + 1) * cells]);
             let record = self.b.blocks[blocks.start + block];
-            self.charge(u64::from(record.end - record.first))?;
-            for at in record.first..record.end {
-                if let StmtKind::Drop { place, .. } = self.b.stmts[at as usize].kind {
-                    self.decide_drop(at, place, &cur)?;
+            for at in self.effects_of(block) {
+                let effect = self.s.effects[at];
+                if let flow::Act::Drop(place) = effect.act {
+                    self.decide_drop(effect.stmt, place, &cur)?;
                     if self.need_liveness {
-                        let point = self.s.first[block] + (at - record.first);
+                        let point = self.s.first[block] + (effect.stmt - record.first);
                         self.note_drop_point(block as u32, point, place, &cur);
                     }
                 }
-                self.transfer(at as usize, &mut cur)?;
+                self.perform(effect, &mut cur)?;
             }
             // The entry's uninitialized half is consumed: it holds the
             // block's exit initialization for the drop liveness.

@@ -6,6 +6,27 @@ use crate::bodies::{Block, Place, Role, Rvalue, StmtKind, Term};
 use crate::lower::LResult;
 use crate::names::NONE;
 
+/// What a statement does to the paths `path..end`.
+#[derive(Clone, Copy)]
+pub(super) struct Effect {
+    /// The statement, by its global number.
+    pub(super) stmt: u32,
+    path: u32,
+    end: u32,
+    pub(super) act: Act,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Act {
+    /// Initializes the paths.
+    Make,
+    /// Uninitializes the paths.
+    Unmake,
+    /// A `drop` statement of this place, decided in the state before it.
+    /// What it uninitializes is an effect of its own.
+    Drop(Place),
+}
+
 impl Planner<'_, '_> {
     pub(super) fn words(&self) -> usize {
         self.s.paths.len().div_ceil(64)
@@ -27,51 +48,86 @@ impl Planner<'_, '_> {
         }
     }
 
-    /// Sets the subtree of the path `place` names exactly, charging its
-    /// words.
-    fn apply(&mut self, state: &mut [u64], place: Place, init: bool) -> LResult<()> {
-        if let Some((path, end)) = self.subtree_of(place) {
-            self.charge(u64::from(end - path) / 64 + 1)?;
-            Self::set_subtree(state, self.words(), path, end, init);
+    /// Resolves the statements of `block` into what each does to the paths,
+    /// in order. Every replay of the block reads the list.
+    fn resolve_effects(&mut self, block: u32) -> LResult<()> {
+        let record = self.b.blocks[self.ranges[3].start + block as usize];
+        self.charge(u64::from(record.end - record.first))?;
+        let first = self.s.effects.len() as u32;
+        for at in record.first..record.end {
+            self.resolve_effect(at);
         }
+        self.s.spans[block as usize] = (first, self.s.effects.len() as u32);
         Ok(())
     }
 
-    /// Applies statement `at` to `state`.
-    pub(super) fn transfer(&mut self, at: usize, state: &mut [u64]) -> LResult<()> {
-        let [locals, values, _, _, _] = self.ranges();
-        let stmt = self.b.stmts[at];
+    /// Notes that statement `stmt` initializes (`init`) or uninitializes
+    /// the paths `place` names exactly, if any.
+    fn note_effect(&mut self, stmt: u32, place: Place, init: bool) {
+        let paths = match place {
+            // Most statements name a local or temporary without paths.
+            Place::Local(local) => self.whole_root(local),
+            Place::Temporary(v) => self.whole_root(self.ranges[0].len() as u32 + v),
+            _ => self.subtree_of(place),
+        };
+        if let Some((path, end)) = paths {
+            let act = if init { Act::Make } else { Act::Unmake };
+            self.s.effects.push(Effect {
+                stmt,
+                path,
+                end,
+                act,
+            });
+        }
+    }
+
+    /// The paths of root key `root`, if it has any.
+    fn whole_root(&self, root: u32) -> Option<(u32, u32)> {
+        let path = self.s.roots[root as usize];
+        (path != NONE).then(|| (path, self.s.paths[path as usize].end))
+    }
+
+    fn resolve_effect(&mut self, at: u32) {
+        let (locals, values) = (self.ranges[0].start, self.ranges[1].start);
+        let stmt = self.b.stmts[at as usize];
         match stmt.kind {
             StmtKind::Live(local) => {
-                let role = self.b.locals[locals.start + local as usize].role;
+                let role = self.b.locals[locals + local as usize].role;
                 let init = matches!(role, Role::Parameter(_));
-                self.apply(state, Place::Local(local), init)?;
+                self.note_effect(at, Place::Local(local), init);
             }
-            StmtKind::Dead(local) => self.apply(state, Place::Local(local), false)?,
+            StmtKind::Dead(local) => self.note_effect(at, Place::Local(local), false),
             StmtKind::EndStorage { first, last } => {
                 let mut local = last;
                 loop {
-                    self.apply(state, Place::Local(local), false)?;
+                    self.note_effect(at, Place::Local(local), false);
                     if local == first {
                         break;
                     }
-                    local = self.b.locals[locals.start + local as usize].parent;
+                    local = self.b.locals[locals + local as usize].parent;
                     if local == NONE {
                         break;
                     }
                 }
             }
-            StmtKind::Store { place, .. } => self.apply(state, place, true)?,
-            StmtKind::Drop {
-                place,
-                replace: false,
-            } => self.apply(state, place, false)?,
+            StmtKind::Store { place, .. } => self.note_effect(at, place, true),
+            StmtKind::Drop { place, replace } => {
+                self.s.effects.push(Effect {
+                    stmt: at,
+                    path: NONE,
+                    end: NONE,
+                    act: Act::Drop(place),
+                });
+                if !replace {
+                    self.note_effect(at, place, false);
+                }
+            }
             StmtKind::Value(v) => {
-                let value = self.b.values[values.start + v as usize];
+                let value = self.b.values[values + v as usize];
                 if let Rvalue::Read(place) = value.rvalue
                     && self.moves(place, value.ty)
                 {
-                    self.apply(state, place, false)?;
+                    self.note_effect(at, place, false);
                 }
                 // rustc's flow for the precise live drops: a mutable or raw
                 // borrow may initialize the place (rust-lang/rust#90752).
@@ -83,18 +139,31 @@ impl Planner<'_, '_> {
                             | crate::types::ty::TyKind::Pointer { .. }
                     )
                 {
-                    self.apply(state, place, true)?;
+                    self.note_effect(at, place, true);
                 }
                 // An owning temporary is initialized by its evaluation.
-                let root = self.s.roots[locals.len() + v as usize];
-                if root != NONE {
-                    let end = self.s.paths[root as usize].end;
-                    self.charge(u64::from(end - root) / 64 + 1)?;
-                    Self::set_subtree(state, self.words(), root, end, true);
-                }
+                self.note_effect(at, Place::Temporary(v), true);
             }
             _ => {}
         }
+    }
+
+    /// The effects of reached block `block`, as positions of the scratch.
+    pub(super) fn effects_of(&self, block: usize) -> std::ops::Range<usize> {
+        let (first, end) = self.s.spans[block];
+        first as usize..end as usize
+    }
+
+    /// Applies `effect` to `state`. A destruction itself changes nothing.
+    #[inline]
+    pub(super) fn perform(&mut self, effect: Effect, state: &mut [u64]) -> LResult<()> {
+        let init = match effect.act {
+            Act::Make => true,
+            Act::Unmake => false,
+            Act::Drop(_) => return Ok(()),
+        };
+        self.charge(u64::from(effect.end - effect.path) / 64 + 1)?;
+        Self::set_subtree(state, self.words(), effect.path, effect.end, init);
         Ok(())
     }
 
@@ -113,10 +182,48 @@ impl Planner<'_, '_> {
         }
     }
 
+    /// Ranks the blocks reachable from the entry in reverse postorder of
+    /// the flow's edges.
+    fn rank_blocks(&mut self, count: usize) {
+        let blocks = self.ranges[3].start;
+        let s = &mut *self.s;
+        s.rank.clear();
+        s.rank.resize(count, NONE);
+        s.ranked.clear();
+        s.stack.clear();
+        s.stack.push((0, 0));
+        s.rank[0] = 0;
+        while let Some((block, next)) = s.stack.last_mut() {
+            let succ = Self::successors(self.b.blocks[blocks + *block as usize].term)
+                .get(usize::from(*next))
+                .copied();
+            *next += 1;
+            match succ {
+                Some(succ) if succ != NONE && s.rank[succ as usize] == NONE => {
+                    s.rank[succ as usize] = 0;
+                    s.stack.push((succ, 0));
+                }
+                Some(_) => {}
+                None => {
+                    s.ranked.push(*block);
+                    s.stack.pop();
+                }
+            }
+        }
+        s.ranked.reverse();
+        for (rank, &block) in s.ranked.iter().enumerate() {
+            s.rank[block as usize] = rank as u32;
+        }
+    }
+
     /// The maybe-initialized and maybe-uninitialized paths at each
     /// reached block's entry.
+    ///
+    /// The pending block of the lowest rank is next, so a block follows all
+    /// its predecessors but those of back edges, and a loop settles before
+    /// what follows it: a body without loops takes one visit of each block.
     pub(super) fn flow(&mut self, count: usize) -> LResult<()> {
-        let [_, _, _, blocks, _] = self.ranges();
+        let blocks = self.ranges[3].start;
         let words = self.words();
         let cells = 2 * words;
         // The entry states are body construction's 16-byte cells (a
@@ -125,33 +232,45 @@ impl Planner<'_, '_> {
         if count as u64 * words as u64 > self.k.room(crate::ownership::MAX_CELLS) {
             return Err(self.limit_error(STATE_LIMIT));
         }
+        self.rank_blocks(count);
         self.s.entry.clear();
         self.s.entry.resize(count * cells, 0);
         self.s.reached.clear();
         self.s.reached.resize(count, false);
-        self.s.queued.clear();
-        self.s.queued.resize(count, false);
-        self.s.queue.clear();
+        self.s.effects.clear();
+        self.s.spans.clear();
+        self.s.spans.resize(count, (NONE, NONE));
+        self.s.pending.clear();
+        self.s.pending.resize(self.s.ranked.len().div_ceil(64), 0);
         // Everything is uninitialized at entry.
         for p in 0..self.s.paths.len() {
             self.s.entry[words + p / 64] |= 1u64 << (p % 64);
         }
         self.s.reached[0] = true;
-        self.s.queued[0] = true;
-        self.s.queue.push_back(0);
+        self.s.pending[0] = 1;
+        let mut lowest = 0;
         let mut cur = std::mem::take(&mut self.s.cur);
         let mut edge = Vec::new();
-        while let Some(block) = self.s.queue.pop_front() {
-            self.s.queued[block as usize] = false;
+        while let Some(&pending) = self.s.pending.get(lowest) {
+            if pending == 0 {
+                lowest += 1;
+                continue;
+            }
+            self.s.pending[lowest] = pending & (pending - 1);
+            let block = self.s.ranked[lowest * 64 + pending.trailing_zeros() as usize];
+            if self.s.spans[block as usize].0 == NONE {
+                self.resolve_effects(block)?;
+            }
             cur.clear();
             cur.extend_from_slice(
                 &self.s.entry[block as usize * cells..(block as usize + 1) * cells],
             );
-            let record = self.b.blocks[blocks.start + block as usize];
-            self.charge(u64::from(record.end - record.first) + cells as u64)?;
-            for at in record.first..record.end {
-                self.transfer(at as usize, &mut cur)?;
+            let effects = self.effects_of(block as usize);
+            self.charge(effects.len() as u64 + cells as u64)?;
+            for at in effects {
+                self.perform(self.s.effects[at], &mut cur)?;
             }
+            let record = self.b.blocks[blocks + block as usize];
             let tested = if self.precise {
                 self.tested_variant(record.term)
             } else if self.follows_tests {
@@ -182,17 +301,16 @@ impl Planner<'_, '_> {
                 };
                 let base = succ as usize * cells;
                 let target = &mut self.s.entry[base..base + cells];
-                let first = !self.s.reached[succ as usize];
-                let mut changed = first;
+                let mut changed = !std::mem::replace(&mut self.s.reached[succ as usize], true);
+                // An entry not reached before holds nothing.
                 for (t, &c) in target.iter_mut().zip(out.iter()) {
-                    let joined = if first { c } else { *t | c };
-                    changed |= joined != *t;
-                    *t = joined;
+                    changed |= c & !*t != 0;
+                    *t |= c;
                 }
-                self.s.reached[succ as usize] = true;
-                if changed && !self.s.queued[succ as usize] {
-                    self.s.queued[succ as usize] = true;
-                    self.s.queue.push_back(succ);
+                if changed {
+                    let rank = self.s.rank[succ as usize] as usize;
+                    self.s.pending[rank / 64] |= 1 << (rank % 64);
+                    lowest = lowest.min(rank / 64);
                 }
             }
         }

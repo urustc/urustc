@@ -80,10 +80,13 @@ impl Planner<'_, '_> {
     /// The interval of the paths at or below the place `place` names
     /// exactly: its subtree, or the pieces of the run it selects.
     pub(super) fn subtree_of(&mut self, place: Place) -> Option<(u32, u32)> {
-        if let Some((path, exact)) = self.path_of(place) {
+        let (root, exact) = self.place_key(place)?;
+        if self.s.roots[root as usize] == NONE {
+            return None;
+        }
+        if let Some(path) = self.path_at(root, &self.s.sels) {
             return exact.then(|| (path, self.s.paths[path as usize].end));
         }
-        let (root, _) = self.place_key(place)?;
         let Some((&Sel::Elements(lo, hi), array)) = self.s.sels.split_last() else {
             return None;
         };
