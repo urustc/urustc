@@ -212,6 +212,8 @@ impl LoanKind {
 #[derive(Clone, Copy, Debug)]
 pub struct Loan {
     pub borrow: u32,
+    /// The borrow's global statement index.
+    pub at: u32,
     /// The place accesses meet.
     pub place: u32,
     /// The place the view lists: one below a guard's by-reference view
@@ -749,6 +751,7 @@ impl Body<'_> {
             }
             self.loans.push(Loan {
                 borrow: v,
+                at: at as u32,
                 place: id,
                 listed,
                 binding: view.map_or(NONE, |v| v.binding),
@@ -785,15 +788,8 @@ impl Body<'_> {
         let blocks = self.cfg.first.len();
         if n == 0 {
             for b in 0..blocks {
-                if !self.cfg.reachable[b] {
-                    continue;
-                }
-                let block = self.block(b);
-                for at in block.first..block.end {
-                    self.permit(self.b.stmts[at as usize]);
-                    if self.error.is_some() {
-                        return;
-                    }
+                if self.cfg.reachable[b] {
+                    self.permit_block(b);
                 }
             }
             return;
@@ -801,16 +797,23 @@ impl Body<'_> {
         let mut state = State::new(n);
         let mut live_in: Vec<Vec<u32>> = vec![Vec::new(); blocks];
         let mut act_in: Vec<Vec<u32>> = vec![Vec::new(); blocks];
-        let (mut out_act, mut merged) = (Vec::new(), Vec::new());
+        let (mut out, mut out_act, mut merged) = (Vec::new(), Vec::new(), Vec::new());
         let order = self.cfg.order.clone();
+        let born = self.born(blocks);
         let (mut work, mut entries) = (0u64, 0usize);
         let most_work = self.room(FLOW_WORK);
         let most_entries = self.room(STATE_ENTRIES);
-        let mut changed = true;
-        while changed {
-            changed = false;
+        // Nothing leaves a block that no loan enters and none starts in. A
+        // visited one is visited again once its entry state has grown.
+        let mut pending = born.clone();
+        let mut left = born.iter().filter(|&&b| b).count();
+        while left > 0 {
             for &b in &order {
                 let b = b as usize;
+                if !std::mem::replace(&mut pending[b], false) {
+                    continue;
+                }
+                left -= 1;
                 work += self.visit_work(b, &live_in[b], &act_in[b]);
                 if work > most_work {
                     return self.flow_limit(b, WORK_LIMIT);
@@ -818,14 +821,32 @@ impl Body<'_> {
                 state.enter(&live_in[b], &act_in[b]);
                 self.transfer(b, &mut state, false);
                 state.compact();
-                out_act.clear();
-                out_act.extend(state.members.iter().filter(|&&l| has(&state.act, l)));
+                if state.members.is_empty() {
+                    continue;
+                }
                 for &s in self.cfg.successors(b) {
                     let s = s as usize;
+                    // A loan whose region ends on the way would only fill
+                    // the set of a block that many lead to (the cleanup all
+                    // of a body's calls share).
+                    let enters = |&l: &u32| {
+                        let region = self.loans[l as usize].region as usize;
+                        self.regions.holding(region, self.cfg.first[s]).is_some()
+                    };
+                    out.clear();
+                    out.extend(state.members.iter().copied().filter(enters));
+                    if out.is_empty() {
+                        continue;
+                    }
+                    out_act.clear();
+                    out_act.extend(out.iter().copied().filter(|&l| has(&state.act, l)));
                     let before = live_in[s].len() + act_in[s].len();
-                    work += (before + state.members.len() + out_act.len()) as u64;
-                    changed |= union_into(&mut live_in[s], &state.members, &mut merged);
-                    changed |= union_into(&mut act_in[s], &out_act, &mut merged);
+                    work += (before + out.len() + out_act.len()) as u64;
+                    let grew = union_into(&mut live_in[s], &out, &mut merged)
+                        | union_into(&mut act_in[s], &out_act, &mut merged);
+                    if grew && !std::mem::replace(&mut pending[s], true) {
+                        left += 1;
+                    }
                     entries += live_in[s].len() + act_in[s].len() - before;
                     if entries as u64 > most_entries {
                         return self.flow_limit(b, STATE_LIMIT);
@@ -833,20 +854,72 @@ impl Body<'_> {
                 }
             }
         }
-        // The points are checked in evaluation order: an arm before the
-        // join its block follows.
+        let entry = (&live_in[..], &act_in[..]);
         let mut order = order;
-        order.sort_unstable_by_key(|&b| (self.block(b as usize).first, b));
-        for &b in &order {
+        order.sort_unstable();
+        // The points are checked in evaluation order: an arm before the
+        // join its block follows. Only an error or the view tells it from
+        // the blocks' own.
+        if !self.trace {
+            self.replay((&order, &born), entry, &mut state, work);
+            if self.error.is_none() && self.temp_error.is_none() {
+                return;
+            }
+            (self.error, self.temp_error) = (None, None);
+        }
+        order.sort_by_key(|&b| self.block(b as usize).first);
+        self.replay((&order, &born), entry, &mut state, work);
+        self.states.sort_unstable();
+    }
+
+    /// Checks the points of the blocks `order` from their entry states
+    /// `(live, act)`; without loans (none enters the block and none is
+    /// `born` in it) only the permission checks run. `work` is the flow's.
+    fn replay(
+        &mut self,
+        (order, born): (&[u32], &[bool]),
+        (live, act): (&[Vec<u32>], &[Vec<u32>]),
+        state: &mut State,
+        mut work: u64,
+    ) {
+        let most_work = self.room(FLOW_WORK);
+        for &b in order {
             let b = b as usize;
-            work += self.visit_work(b, &live_in[b], &act_in[b]);
+            if !self.trace && !born[b] && live[b].is_empty() {
+                self.permit_block(b);
+                continue;
+            }
+            work += self.visit_work(b, &live[b], &act[b]);
             if work > most_work {
                 return self.flow_limit(b, WORK_LIMIT);
             }
-            state.enter(&live_in[b], &act_in[b]);
-            self.transfer(b, &mut state, true);
+            state.enter(&live[b], &act[b]);
+            self.transfer(b, state, true);
         }
-        self.states.sort_unstable();
+    }
+
+    /// The permission checks of block `b`'s statements, up to the first
+    /// error.
+    fn permit_block(&mut self, b: usize) {
+        let block = self.block(b);
+        for at in block.first..block.end {
+            if self.error.is_some() {
+                return;
+            }
+            self.at = at;
+            self.permit(self.b.stmts[at as usize]);
+        }
+    }
+
+    /// Per block, whether a loan starts in it. The loans are in statement
+    /// order.
+    fn born(&self, blocks: usize) -> Vec<bool> {
+        let born = |b| {
+            let block = self.block(b);
+            let at = self.loans.partition_point(|l| l.at < block.first);
+            self.loans.get(at).is_some_and(|l| l.at < block.end)
+        };
+        (0..blocks).map(born).collect()
     }
 
     /// The work of visiting block `b` from its entry state: its points
