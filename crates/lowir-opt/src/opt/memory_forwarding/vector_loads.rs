@@ -36,6 +36,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             r#type: Type::scalar(TypeKind::Void),
             value: Value::none(),
             written: false,
+            recent: false,
         }; kWholeCopyStores];
         let count = self.tile_parts(at, 2 * HALF, true, &mut parts);
         let parts = &mut parts[..count.min(kWholeCopyStores)];
@@ -46,12 +47,18 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
         if !parts.iter().any(|part| part.written) || !parts.iter().all(scalar) {
             return Ok(false);
         }
-        let Some(middle) = parts.iter().position(|part| part.offset == HALF) else {
-            return Ok(false);
-        };
         for part in parts.iter_mut() {
             part.value = self.resolved(part.value);
         }
+        // Stores from before a loop have reached the cache, and a join in the
+        // loop would run each time round.
+        let recent = parts.iter().any(|part| part.written && part.recent);
+        if !recent && !parts.iter().all(|part| part.value.is_literal()) {
+            return Ok(false);
+        }
+        let Some(middle) = parts.iter().position(|part| part.offset == HALF) else {
+            return Ok(false);
+        };
         let float = |part: &MovedPart| part.r#type.is_float();
         let join = match parts.iter().all(float) {
             true => VectorOp::Movlhps,

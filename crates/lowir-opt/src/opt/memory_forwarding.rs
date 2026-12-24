@@ -76,6 +76,8 @@ struct Known {
     generation: u32,
     typed: bool,
     written: bool,
+    /// How many loops begin on the dominator path to where it became known.
+    loops: u16,
     r#type: Type,
     at: AddressFacts,
     bytes: u64,
@@ -147,6 +149,8 @@ struct MovedPart {
     r#type: Type,
     value: Value,
     written: bool,
+    /// No loop begins between where the part became known and here.
+    recent: bool,
 }
 #[derive(Clone, Copy)]
 struct Fact {
@@ -230,6 +234,8 @@ struct MemoryForwarding<'a, 'ctx> {
     strided: Vec<Strided>,
     address: Vec<AddressFacts>,
     generation: u32,
+    /// How many loops begin on the dominator path to the block at hand.
+    loops: u16,
     clock: u32,
     headers: Vec<u32>,
     writes: Vec<u8>,
@@ -378,6 +384,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             zeros_scratch: Vec::new(),
             saved_zeros: Vec::new(),
             generation: 1,
+            loops: 0,
             clock: 1,
             repl: Vec::new(),
             arms: Vec::new(),

@@ -955,6 +955,11 @@ only the store is left. A cleanup of the loop can take the value of the last
 round from a phi (`total_or_note`). In `total_shown` each round lends the
 total, so each round has to store it.
 
+In `730-lanes-stored-before-the-loop`, the lanes of `shifted` are stored
+before the loop that loads them as a vector. In the loop those stores are long
+done and the load costs no more than any operand, so do not join the lanes
+there. In `mixed` one lane is stored in the round that loads it: join.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

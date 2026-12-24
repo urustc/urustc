@@ -88,6 +88,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                 child: u32,
                 undo: usize,
                 generation: u32,
+                loops: u16,
                 live: usize,
                 zeros: usize,
             }
@@ -104,6 +105,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                         child: 0,
                         undo: self.store.undo_len(),
                         generation: self.generation,
+                        loops: self.loops,
                         live: self.store.saved_live_len(),
                         zeros: self.saved_zeros.len(),
                     },
@@ -137,6 +139,10 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                     self.store.clear_live();
                     self.zeros.clear();
                 } else if !self.arms.is_empty() {
+                    // A loop's blocks are among the arms of its first block.
+                    if self.begins_loop(next_block) {
+                        self.loops = self.loops.saturating_add(1);
+                    }
                     crate::compat::cpp_try!(self.replay_arms());
                 }
                 crate::compat::cpp_try!(self.process(next_block));
@@ -154,6 +160,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                         });
                     }
                     self.generation = top.generation;
+                    self.loops = top.loops;
                     if top.live == self.store.saved_live_len() {
                         self.store.clear_live();
                     } else {
@@ -214,6 +221,12 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             crate::compat::cpp_try!(self.phi_loads());
             Ok(self.changed)
         }
+    }
+    /// Whether `block` has a predecessor that it dominates.
+    fn begins_loop(&self, block: BlockId) -> bool {
+        let cfg = &self.c.cfg;
+        let from = cfg.pred.row_slice(block);
+        from.iter().any(|&p| cfg.dominates(block, p))
     }
     pub(super) fn may_clobber(
         &mut self,

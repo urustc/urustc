@@ -1,0 +1,8 @@
+# explicit-outcomes
+
+# The load stays, or the lanes are joined once before the loop.
+none(/punpcklqdq|movlhps/) in @shifted ^loop
+none(/punpcklqdq|movlhps/) in @shifted ^move
+# This load would wait for the store of its round.
+count(load) == 1 in @mixed
+none(store) in @mixed

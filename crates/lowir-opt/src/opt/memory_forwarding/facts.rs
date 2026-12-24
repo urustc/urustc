@@ -1213,6 +1213,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
         typed: bool,
         written: bool,
     ) -> Result<(), BadAlloc> {
+        let loops = self.loops;
         let mut state = (&mut self.clock, &mut self.generation, &mut self.zeros);
         self.store.upsert_live(
             &key,
@@ -1230,6 +1231,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                     generation: *s.1,
                     typed,
                     written,
+                    loops,
                     r#type: t,
                     at: f,
                     bytes: storage_bytes(t),
@@ -1242,6 +1244,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                     generation: 0,
                     typed: false,
                     written: false,
+                    loops: 0,
                     r#type: t,
                     at: AddressFacts::default(),
                     bytes: 0,

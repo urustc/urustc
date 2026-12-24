@@ -325,6 +325,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                         r#type: found.r#type,
                         value: found.value,
                         written: found.written,
+                        recent: found.loops == self.loops,
                     };
                 }
             }
@@ -428,6 +429,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                 r#type: Type::scalar(TypeKind::Void),
                 value: Value::none(),
                 written: false,
+                recent: false,
             }; kWholeCopyStores];
             let count = self.tile_parts(src, bytes, false, &mut parts);
             if count == 0 {
@@ -478,6 +480,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                 r#type: Type::scalar(TypeKind::Void),
                 value: Value::none(),
                 written: false,
+                recent: false,
             }; kWholeCopyStores];
             let count = self.tile_parts(at, storage_bytes(t), true, &mut parts);
             let count = count.min(kWholeCopyStores);
