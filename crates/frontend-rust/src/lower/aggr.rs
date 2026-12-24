@@ -399,7 +399,7 @@ impl Lower<'_> {
         let proj = self.b.projections[frame.projections + id as usize];
         let base_ty = self.place_ty(frame, proj.base);
         let promoted = match proj.base {
-            Place::Temporary(t) => self.promoted_base(frame, t)?,
+            Place::Temporary(t) => self.promoted_base(frame, (t, node))?,
             _ => None,
         };
         let base = match promoted {

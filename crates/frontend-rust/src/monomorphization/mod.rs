@@ -1702,11 +1702,19 @@ impl Walk<'_> {
         if !self.konst
             && imported.provided(def)
             && !(imported.follows_checks(def) && imported.checks_overflow(def) != self.checks)
+            && (self.out.declared.contains_key(&def) || !self.promotes(def))
         {
             self.declare_provided(def);
             return Ok(NONE);
         }
         self.decoded(def)
+    }
+
+    /// Whether the constant evaluator may run function `def` for a call
+    /// in any body: a borrow of the call's result may be promoted
+    /// ([`crate::lower`]).
+    fn promotes(&self, def: u32) -> bool {
+        self.k.imported.const_fn(def) && self.typed.is_promotable(self.k, def)
     }
 
     /// Whether a direct call of provided `def` calls the client's own
@@ -2281,7 +2289,7 @@ impl Walk<'_> {
             ident,
         });
         let external = self.share(i, def, targs);
-        let frame = match external && !self.konst {
+        let frame = match external && !self.konst && !self.promotes(def) {
             true => None,
             false => self.fill(i, def, targs)?,
         };

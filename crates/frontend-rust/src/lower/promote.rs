@@ -3,7 +3,7 @@
 //! temporary for the source's effects and checks, but its address is a
 //! read-only data global holding the value, evaluated over the body's
 //! operand graph ([`super::consteval`]); references inside it address
-//! their own objects. A value outside the evaluator keeps its temporary's
+//! their own objects. A value whose evaluation fails keeps its temporary's
 //! address; a zero-sized one needs no evaluation. A promoted borrow of a
 //! field or element of the temporary (rustc validates only the
 //! candidate's base) forms those projections over the data global.
@@ -30,7 +30,7 @@ impl Lower<'_> {
         if !self.promoted.contains_key(&node_key(frame.file, node)) {
             return Ok(None);
         }
-        let Some(data) = self.promoted_data(frame, t)? else {
+        let Some(data) = self.promoted_data(frame, (t, node))? else {
             return Ok(None);
         };
         let dst = self.temp();
@@ -42,20 +42,25 @@ impl Lower<'_> {
     /// field and index projections (`thin-native/promoted-bounds`:
     /// `&[1,2][i]` checks `i`, then indexes the data global), when its
     /// value evaluates.
-    pub(super) fn promoted_base(&mut self, frame: Frame, t: u32) -> LResult<Option<At>> {
+    pub(super) fn promoted_base(
+        &mut self,
+        frame: Frame,
+        (t, node): (u32, u32),
+    ) -> LResult<Option<At>> {
         if !self.f.promoted_bases[t as usize] {
             return Ok(None);
         }
         let ty = self.b.values[frame.values + t as usize].ty;
         let align = self.typed.layouts.get(ty).align;
-        Ok(self.promoted_data(frame, t)?.map(|data| At {
+        Ok(self.promoted_data(frame, (t, node))?.map(|data| At {
             addr: Addr::Global(data),
             align,
         }))
     }
 
-    /// The read-only data global holding temporary `t`'s value.
-    fn promoted_data(&mut self, frame: Frame, t: u32) -> LResult<Option<u32>> {
+    /// The read-only data global holding the value of temporary `t`,
+    /// borrowed at `node`.
+    fn promoted_data(&mut self, frame: Frame, (t, node): (u32, u32)) -> LResult<Option<u32>> {
         let ty = self.b.values[frame.values + t as usize].ty;
         let layout = self.typed.layouts.get(ty);
         if !layout.is_sized() {
@@ -66,7 +71,7 @@ impl Lower<'_> {
         let value = if layout.size == 0 {
             super::consteval::Value::default()
         } else {
-            match self.promoted_value(frame, t)? {
+            match self.promoted_value(frame, (t, node))? {
                 Some(value) => value,
                 None => return Ok(None),
             }

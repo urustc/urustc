@@ -29,7 +29,7 @@ use super::consttable::Table;
 use super::data::{Permit, Target, Write};
 use super::func::Frame;
 use super::machine::Slot;
-use super::{LResult, Lower};
+use super::{LResult, Lower, UNSUPPORTED};
 use crate::bodies::{Place, ProjKind, Role, Rvalue};
 use crate::literal::{FloatTy, softfloat};
 use crate::names::{FxMap, NONE};
@@ -201,14 +201,22 @@ enum Node {
 }
 
 impl Lower<'_> {
-    /// The value of promoted temporary `v` of the current body, or `None`
-    /// outside the evaluator.
-    pub(super) fn promoted_value(&mut self, frame: Frame, v: u32) -> LResult<Option<Value>> {
+    /// The value of promoted temporary `v` of the current body, borrowed
+    /// at `node`, or `None` for one whose evaluation fails: the body's own
+    /// computation of it panics first. A value outside the evaluator is
+    /// refused, since the address of the body's temporary would not
+    /// outlive the body.
+    pub(super) fn promoted_value(
+        &mut self,
+        frame: Frame,
+        (v, node): (u32, u32),
+    ) -> LResult<Option<Value>> {
         let mut e = self.begin_eval(frame);
         let value = loop {
             match self.walk(&mut e, v) {
                 Ok(value) => break Some(value),
-                Err(Stop::Unsupported | Stop::Fault(_) | Stop::StaticOnly(_)) => break None,
+                Err(Stop::Unsupported) => return Err(self.error(frame, node, UNSUPPORTED)),
+                Err(Stop::Fault(_) | Stop::StaticOnly(_)) => break None,
                 Err(Stop::Need(def)) => self.evaluate(def)?,
             }
         };
