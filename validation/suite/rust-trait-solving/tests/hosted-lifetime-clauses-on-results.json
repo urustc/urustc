@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-lifetime-clauses-on-results/main.rs",
+  "source_sha256": "009a828972468767e03ffc1c039e649b78c2f6829b29c16e5a5bee77e2be43a9",
+  "opponents": [
+    {
+      "cfg": "other_parameter",
+      "oracle": "required lifetime does not outlive its target"
+    },
+    {
+      "cfg": "short_argument",
+      "oracle": "required lifetime does not outlive its target"
+    }
+  ],
+  "stdout": "3 \"text\"\nSome(5)\n"
+}

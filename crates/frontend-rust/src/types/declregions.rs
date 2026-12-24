@@ -1535,7 +1535,38 @@ impl Cx<'_> {
                 }
             }
         }
+        self.normal_outlives(def, &mut out);
         out
+    }
+
+    /// Adds the lifetime clauses of `def` whose subject is a projection
+    /// that an impl or an equality decides, on what it is: `<T as
+    /// Same>::Out: 'static` is `T: 'static` for `impl<T> Same for T { type
+    /// Out = T; }`. One that is neither a parameter nor a projection then
+    /// says nothing more (the clauses are elaborated as written).
+    fn normal_outlives(&mut self, def: u32, out: &mut Vec<Predicate>) {
+        let projected = |types: &Types, p: &Predicate| match p.subject {
+            Subject::Type(t) if types.has_projections(t) => Some((t, p.bound)),
+            _ => None,
+        };
+        let own = self.out.generics_of(def).1.iter();
+        let own: Vec<_> = own.filter_map(|p| projected(&self.out.types, p)).collect();
+        if own.is_empty() {
+            return;
+        }
+        let env = self.assumptions(def);
+        for (t, bound) in own {
+            let normal = self.normalize_keeping(t, &env);
+            let subject = Subject::Type(normal);
+            let p = Predicate { subject, bound };
+            let named = matches!(
+                self.out.types.kind(normal),
+                TyKind::Param { .. } | TyKind::Projection { .. }
+            );
+            if named && normal != t && !out.contains(&p) {
+                out.push(p);
+            }
+        }
     }
 
     /// Trait `def`'s outlives bounds on its written `Self` (header

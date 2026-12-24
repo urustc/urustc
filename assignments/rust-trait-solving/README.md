@@ -524,7 +524,9 @@ the parameter (`tests/spec/projections/normalized-premises/`). The clauses
 themselves are normalized under the premises
 [as they are written](../../validation/suite/rust-trait-solving/tests/spec/hosted-clauses-as-written/main.rs):
 `where <I::Item as Iter>::Item: Dup` needs a premise `A: Iter` here, as
-`I::Item: Iter` is not one. A clause may
+`I::Item: Iter` is not one. A lifetime clause such as `I::Item: 'static` comes
+after the others and [gives `A: 'static`](../../validation/suite/rust-trait-solving/tests/spec/hosted-lifetime-clauses-on-results/main.rs).
+A clause may
 also bound a parameter [under another name](../../validation/suite/rust-trait-solving/tests/spec/hosted-clause-by-another-name/main.rs),
 an alias or `Self::Item`. A bound's
 supertrait may declare the name, wherever the
