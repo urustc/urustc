@@ -223,6 +223,8 @@ pub struct Loan {
     /// is one of the binding too, whose storage a failed guard ends.
     pub binding: u32,
     pub region: u32,
+    /// The row of `region`'s points in [`Body::regions`].
+    pub row: u32,
     pub kind: LoanKind,
     /// Whether the borrow is of promoted constant storage: rustc
     /// borrows the promoted constant, so redefining its temporary (the
@@ -756,6 +758,7 @@ impl Body<'_> {
                 listed,
                 binding: view.map_or(NONE, |v| v.binding),
                 region,
+                row: region,
                 kind,
                 promoted,
             });
@@ -830,8 +833,8 @@ impl Body<'_> {
                     // the set of a block that many lead to (the cleanup all
                     // of a body's calls share).
                     let enters = |&l: &u32| {
-                        let region = self.loans[l as usize].region as usize;
-                        self.regions.holding(region, self.cfg.first[s]).is_some()
+                        let row = self.loans[l as usize].row;
+                        self.regions.holding(row, self.cfg.first[s]).is_some()
                     };
                     out.clear();
                     out.extend(state.members.iter().copied().filter(enters));
@@ -1114,8 +1117,8 @@ impl Body<'_> {
             if !has(&state.live, l) {
                 continue;
             }
-            let region = self.loans[l as usize].region as usize;
-            match self.regions.holding(region, point) {
+            let row = self.loans[l as usize].row;
+            match self.regions.holding(row, point) {
                 Some(end) if end < last => state.due.push(Reverse((end + 1, l))),
                 Some(_) => {}
                 None => state.retire(l),
@@ -1164,8 +1167,8 @@ impl Body<'_> {
             if !has(&state.live, l) {
                 continue;
             }
-            let region = self.loans[l as usize].region as usize;
-            match self.regions.holding(region, entry) {
+            let row = self.loans[l as usize].row;
+            match self.regions.holding(row, entry) {
                 Some(end) if end < last => state.due.push(Reverse((end + 1, l))),
                 Some(_) => {}
                 None => state.retire(l),

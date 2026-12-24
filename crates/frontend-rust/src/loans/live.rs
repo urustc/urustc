@@ -20,7 +20,7 @@ use std::borrow::Cow;
 
 use crate::bodies::{Bodies, Place, Rvalue, Stmt, StmtKind, Term};
 use crate::drops::Required;
-use crate::names::NONE;
+use crate::names::{FxMap, NONE};
 use crate::regions::rty::RTypes;
 use crate::types::ty::TyKind;
 
@@ -45,13 +45,50 @@ pub const REGION_WORK_LIMIT: &str = "runtime lifetime work budget exceeded";
 
 /// Per row, sorted disjoint non-adjacent inclusive point intervals
 /// (rustc's sparse interval matrix of region values): a region's value
-/// costs its intervals, not the body's points.
+/// costs its intervals, not the body's points. A row is a region's own
+/// number when all are valued, else its place among those the loans reach
+/// ([`super::flow::Loan::row`]).
 #[derive(Clone, Default)]
 pub struct Intervals {
     pub rows: Vec<Vec<(u32, u32)>>,
-    /// The row of each valued region when only some are (a closure
-    /// body's check); `None` when rows are indexed by region.
-    pub index: Option<crate::names::FxMap<u32, u32>>,
+}
+
+/// The row of each region that has one: dense for a body's own graph,
+/// sparse for a closure body, which sees all of its owner's.
+enum Rows {
+    Dense(Vec<u32>),
+    Sparse(FxMap<u32, u32>),
+}
+
+impl Rows {
+    fn get(&self, region: u32) -> Option<u32> {
+        match self {
+            Rows::Dense(rows) => Some(rows[region as usize]).filter(|&row| row != NONE),
+            Rows::Sparse(rows) => rows.get(&region).copied(),
+        }
+    }
+
+    /// Adds `region` as the next of `order` unless it has a row.
+    fn add(&mut self, region: u32, order: &mut Vec<u32>) {
+        let row = order.len() as u32;
+        let new = match self {
+            Rows::Dense(rows) => {
+                let new = rows[region as usize] == NONE;
+                if new {
+                    rows[region as usize] = row;
+                }
+                new
+            }
+            Rows::Sparse(rows) => {
+                let before = rows.len();
+                rows.entry(region).or_insert(row);
+                rows.len() > before
+            }
+        };
+        if new {
+            order.push(region);
+        }
+    }
 }
 
 /// A region graph's requirements `long: short` by long region (the local
@@ -89,12 +126,8 @@ impl Reach {
 
 impl Intervals {
     /// The last point of row `r`'s interval holding `point`, if any.
-    pub fn holding(&self, r: usize, point: u32) -> Option<u32> {
-        let r = match &self.index {
-            Some(index) => *index.get(&(r as u32))? as usize,
-            None => r,
-        };
-        let row = &self.rows[r];
+    pub fn holding(&self, r: u32, point: u32) -> Option<u32> {
+        let row = &self.rows[r as usize];
         let at = row.partition_point(|&(_, hi)| hi < point);
         (at < row.len() && row[at].0 <= point).then(|| row[at].1)
     }
@@ -444,9 +477,13 @@ impl super::flow::Body<'_> {
         }
     }
 
-    /// The regions of each value (then local) with any, as ranges of
-    /// `arena`; the tracked entities' dense indices.
-    fn entity_regions(&self, rt: &RTypes) -> (Vec<u32>, Vec<(u32, u32)>, Vec<u32>) {
+    /// The `kept` regions of each value (then local) with any, as ranges
+    /// of `arena`; the tracked entities' dense indices.
+    fn entity_regions(
+        &self,
+        rt: &RTypes,
+        kept: impl Fn(u32) -> bool,
+    ) -> (Vec<u32>, Vec<(u32, u32)>, Vec<u32>) {
         let nv = self.t.values.len();
         let nl = self.t.locals.len();
         let mut arena = Vec::new();
@@ -491,6 +528,14 @@ impl super::flow::Body<'_> {
             } else {
                 self.facts.regions_of(rt, ty, &mut arena);
             }
+            let mut keep = lo;
+            for i in lo..arena.len() {
+                if kept(arena[i]) {
+                    arena[keep] = arena[i];
+                    keep += 1;
+                }
+            }
+            arena.truncate(keep);
             if arena.len() > lo {
                 *slot = ranges.len() as u32;
                 ranges.push((lo as u32, arena.len() as u32));
@@ -522,8 +567,8 @@ impl super::flow::Body<'_> {
         self.use_only = true;
         self.region_values(rt);
         self.use_only = false;
-        let region = self.loans[t.loan as usize].region as usize;
-        if self.regions.holding(region, t.point).is_none()
+        let row = self.loans[t.loan as usize].row;
+        if self.regions.holding(row, t.point).is_none()
             && let Some((_, message)) = &mut self.error
         {
             *message = super::flow::CONFLICT;
@@ -646,12 +691,21 @@ impl super::flow::Body<'_> {
     /// Use liveness of every tracked entity, then each region's points.
     pub fn region_values(&mut self, rt: &mut RTypes) {
         if let Some(reach) = self.reach {
-            return self.reached_values(rt, reach);
+            return self.reached_values(rt, reach, Rows::Sparse(FxMap::default()));
         }
-        let (arena, ranges, tracked) = self.entity_regions(rt);
-        let points = self.cfg.points as u32;
         let count = self.facts.count();
+        // The view shows every region's value, and the handout's bounds
+        // count them.
+        if self.hosted && !self.trace {
+            let rows = Rows::Dense(vec![NONE; count]);
+            return self.reached_values(rt, &Reach::new(self.facts), rows);
+        }
+        for loan in &mut self.loans {
+            loan.row = loan.region;
+        }
         let rigid: Vec<bool> = (0..count as u32).map(|r| self.facts.is_rigid(r)).collect();
+        let (arena, ranges, tracked) = self.entity_regions(rt, |r| !rigid[r as usize]);
+        let points = self.cfg.points as u32;
         let mut rows: Vec<Vec<(u32, u32)>> = vec![Vec::new(); count];
         for (row, _) in rows.iter_mut().zip(&rigid).filter(|(_, rigid)| **rigid) {
             if points > 0 {
@@ -669,9 +723,7 @@ impl super::flow::Body<'_> {
                     return self.region_limit(REGION_WORK_LIMIT);
                 }
                 for &r in &arena[lo as usize..hi as usize] {
-                    if !rigid[r as usize] {
-                        rows[r as usize].extend_from_slice(&runs);
-                    }
+                    rows[r as usize].extend_from_slice(&runs);
                 }
             }
         }
@@ -706,7 +758,7 @@ impl super::flow::Body<'_> {
         if self.seeded(&rows, |r| !rigid[r]) > self.room(SEED_POINTS) {
             return self.region_limit(SEED_LIMIT);
         }
-        let mut regions = Intervals { rows, index: None };
+        let mut regions = Intervals { rows };
         let edges: Cow<'_, [(u32, u32)]> = match self.facts.raised().is_empty() {
             true => Cow::Borrowed(self.facts.edges()),
             false => Cow::Owned([self.facts.edges(), self.facts.raised()].concat()),
@@ -786,26 +838,20 @@ impl super::flow::Body<'_> {
     }
 
     /// [`Self::region_values`] of only the regions the loans' regions
-    /// reach in the owner's graph `reach` (a closure body's check): the
-    /// loans' values are exact, the work and rows proportional to what
-    /// they reach.
-    fn reached_values(&mut self, rt: &mut RTypes, reach: &Reach) {
-        let mut index: crate::names::FxMap<u32, u32> = crate::names::FxMap::default();
+    /// reach in the body's (a closure body's: its owner's) graph `reach`:
+    /// the loans' values are exact, the work and rows proportional to what
+    /// they reach. `index` is empty.
+    fn reached_values(&mut self, rt: &mut RTypes, reach: &Reach, mut index: Rows) {
         let mut order: Vec<u32> = Vec::new();
-        for l in &self.loans {
+        for l in &mut self.loans {
             // (Loans may share a region: its first row is every one's.)
-            if let std::collections::hash_map::Entry::Vacant(e) = index.entry(l.region) {
-                e.insert(order.len() as u32);
-                order.push(l.region);
-            }
+            index.add(l.region, &mut order);
+            l.row = index.get(l.region).expect("a row just added");
         }
         let mut at = 0;
         while at < order.len() {
             for &short in reach.shorts(order[at]) {
-                if let std::collections::hash_map::Entry::Vacant(e) = index.entry(short) {
-                    e.insert(order.len() as u32);
-                    order.push(short);
-                }
+                index.add(short, &mut order);
             }
             at += 1;
         }
@@ -817,23 +863,19 @@ impl super::flow::Body<'_> {
                 row.push((0, points - 1));
             }
         }
-        let local = |r: u32| index.get(&r).copied().filter(|&i| !rigid[i as usize]);
-        let (arena, ranges, tracked) = self.entity_regions(rt);
+        let local = |r: u32| index.get(r).filter(|&i| !rigid[i as usize]);
+        let (arena, ranges, tracked) = self.entity_regions(rt, |r| local(r).is_some());
         if !ranges.is_empty() {
             let mut trace = self.trace(&tracked, ranges.len());
             let mut runs = Vec::new();
             let mut traced = 0u64;
             for (t, &(lo, hi)) in ranges.iter().enumerate() {
-                let regions = &arena[lo as usize..hi as usize];
-                if !regions.iter().any(|&r| local(r).is_some()) {
-                    continue;
-                }
                 trace.live(&self.cfg, t as u32, &mut runs);
                 traced += self.weight(&runs);
                 if traced > self.room(REGION_WORK) {
                     return self.region_limit(REGION_WORK_LIMIT);
                 }
-                for &r in regions {
+                for &r in &arena[lo as usize..hi as usize] {
                     if let Some(i) = local(r) {
                         rows[i as usize].extend_from_slice(&runs);
                     }
@@ -852,7 +894,7 @@ impl super::flow::Body<'_> {
                     self.facts
                         .regions_of(rt, self.t.values[v as usize], &mut named);
                     for &r in &named {
-                        if let Some(&i) = index.get(&r) {
+                        if let Some(i) = index.get(r) {
                             rows[i as usize].push((point, point));
                         }
                     }
@@ -874,14 +916,13 @@ impl super::flow::Body<'_> {
             .iter()
             .enumerate()
             .flat_map(|(long, &r)| reach.shorts(r).iter().map(move |&s| (long as u32, s)))
-            .map(|(long, s)| (long, index[&s]))
+            .map(|(long, s)| (long, index.get(s).expect("a reached region")))
             .collect();
-        let mut regions = Intervals { rows, index: None };
+        let mut regions = Intervals { rows };
         let size = (order.len(), self.hosted);
         if let Err(message) = propagate(&mut regions, size, &edges, false) {
             return self.region_limit(message);
         }
-        regions.index = Some(index);
         self.regions = regions;
     }
 
