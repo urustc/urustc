@@ -1139,7 +1139,7 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
                 && r!(body, instructions, first).op != Opcode::Phi
                 && r!(cfg, flags, b) & BF_HANDLER == 0
                 // Its handler reads what the block made and stays one block.
-                && (*cfg).handler.row_len(b) == 0
+                && cfg.handler.row_len(b) == 0
                 && (r!(body, instructions, last).op == Opcode::Return
                     || r!(body, instructions, last).op == Opcode::Unreachable)
             {

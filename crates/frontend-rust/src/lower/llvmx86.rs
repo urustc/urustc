@@ -73,10 +73,11 @@ impl Lower<'_> {
         }
         // A write prefetch is `prefetchw` only under `prfchw`; elsewhere
         // LLVM selects the read prefetch of its locality.
-        if name == "llvm.prefetch.p0" && constants.get(1) == Some(&Some(1)) {
-            if !self.enables("prfchw") {
-                constants[1] = Some(0);
-            }
+        if name == "llvm.prefetch.p0"
+            && constants.get(1) == Some(&Some(1))
+            && !self.enables("prfchw")
+        {
+            constants[1] = Some(0);
         }
         let value = |param: u8| constants.get(usize::from(param)).copied().flatten();
         let Some(row) = rows.iter().find(|row| row.applies(value)) else {

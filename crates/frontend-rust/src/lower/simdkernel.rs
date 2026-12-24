@@ -85,11 +85,8 @@ impl Lower<'_> {
         node: u32,
     ) -> LResult<Option<Lowered>> {
         let at = (frame, node);
-        match (name, targs, args) {
-            ("simd_select_bitmask", &[m, t], &[mask, a, b]) => {
-                return self.select_bitmask(at, (m, t), [mask, a, b]).map(Some);
-            }
-            _ => {}
+        if let ("simd_select_bitmask", &[m, t], &[mask, a, b]) = (name, targs, args) {
+            return self.select_bitmask(at, (m, t), [mask, a, b]).map(Some);
         }
         if let Some(lowered) = self.simd_memory_call(at, name, (targs, result), args)? {
             return Ok(Some(lowered));
