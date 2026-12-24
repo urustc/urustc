@@ -53,10 +53,11 @@ and the standard library. An expression with thousands of operators, or a consta
 function that calls itself hundreds of times, needs more, for example
 `-W max-wasm-stack=16777216`.
 
-`python3 tools/check_wasm_rust.py /path/to/urustc /path/to/urustc.wasm` compares the
-module with a native compiler of the same revision. Both build the standard library,
-and at `-O0` and `-O3` programs of every Rust lesson that has hosted ones. The
-release workflow runs it on the finished downloads.
+`python3 tools/check_wasm_rust.py native/bin wasm/bin` compares the modules with native
+commands of the same revision. Both `urustc` commands build the standard library, and
+at `-O0` and `-O3` programs of every Rust lesson that has hosted ones. The `urc`
+commands compile sizes that need more than 32 bits. The release workflow runs it on
+the finished downloads.
 
 ## Compare with the frozen cppgm compiler
 

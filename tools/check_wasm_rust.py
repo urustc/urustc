@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Compare urustc.wasm with a native urustc: the same sources must give the same files.
+"""Compare the WASI compilers with native ones: the same sources must give the same files.
 
-Both build the installed libraries, core and std among them, and two hosted
-programs of every Rust lesson that has some. Files, exit codes and diagnostics
-must agree. Wasmtime must be on the PATH.
+Both urustc commands build the installed libraries, core and std among them, and
+two hosted programs of every Rust lesson that has some, which the native one
+compiles on several threads. Both urc commands compile sizes that need more than
+32 bits, as urustc does too. Files, exit codes and diagnostics must agree.
+Wasmtime must be on the PATH.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -32,6 +34,16 @@ pub unsafe fn copy(to: *mut u8, from: *const u8) { unsafe { to.copy_from(from, (
 """
 # Data that a module with 32-bit addresses cannot hold, and must not cut short.
 TOO_LARGE = 'pub static DATA: [u8; (4 << 30) + 16] = [0; (4 << 30) + 16];\n'
+WIDE_C = """char zeroed[(4L << 30) + 16];
+_Thread_local char own[(4L << 30) + 16];
+struct Wide { char head[5000000000]; int tail; } wide;
+int *tail = &wide.tail;
+asm(".globl far\\n.set far, 0x123456789");
+extern char far[];
+char *address = far;
+"""
+# A WASI command has no threads, whatever it is asked for.
+THREADS = {'URUSTC_THREADS': '8'}
 
 
 class Compiler:
@@ -130,7 +142,7 @@ def program(compilers, work, path, level):
                          f'-Cpanic={spec["panic_strategy"]}', f'-Copt-level={level}',
                          *(option for cfg in spec.get('cfg', ()) for option in ('--cfg', cfg)),
                          *externs, crate['source'], '--out-dir', 'out'])
-    env = {'RUSTC_BOOTSTRAP': '1'} if spec.get('rustc_bootstrap') else {}
+    env = {**THREADS, **({'RUSTC_BOOTSTRAP': '1'} if spec.get('rustc_bootstrap') else {})}
     name = f'{path.parent.parent.name}/{path.stem}-O{level}'
     inputs = {Path(crate['source']).parent for crate in crates}
     codes = compare(compilers, work, name, commands, path.parent, inputs, env)
@@ -155,20 +167,36 @@ def wide(compilers, work, level):
             and not files(source / 'out'), f'Oversized data at -O{level}: {status} {err.decode()}')
 
 
+def wide_c(compilers, work):
+    source = work / 'sizes-c'
+    (source / 'wide').mkdir(parents=True)
+    (source / 'wide/wide.c').write_text(WIDE_C)
+    commands = [[f'--target={target}', kind, common, 'wide/wide.c', '-o', f'out/{number}{kind}{common}']
+                for number, target in enumerate(('x86_64-linux-gnu', 'aarch64-linux-gnu'))
+                for kind in ('-S', '-c') for common in ('-fcommon', '-fno-common')]
+    codes = compare(compilers, work, 'wide-c', commands, source, ['wide'])
+    require(not any(codes), f'Sizes of more than 32 bits failed in C: {codes}')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('native', type=Path, help='the native urustc')
-    parser.add_argument('module', type=Path, help='urustc.wasm')
+    parser.add_argument('native', type=Path, help='the folder of the native urustc and urc')
+    parser.add_argument('modules', type=Path, help='the folder of urustc.wasm and urc.wasm')
     parser.add_argument('--jobs', type=int, default=os.cpu_count())
     parser.add_argument('--work-dir', type=Path, help='where to put the temporary folder')
     args = parser.parse_args()
     sources = rust_sources()
     with TemporaryDirectory(dir=args.work_dir) as temp:
         work = Path(temp).resolve()
-        module = work / 'urustc.cwasm'
-        subprocess.run(['wasmtime', 'compile', args.module, '-o', module], check=True)
-        compilers = (Compiler('native', work, args.native.resolve(), False),
-                     Compiler('wasm', work, module, True))
+        pairs = []
+        for tool in ('urustc', 'urc'):
+            module = work / f'{tool}.cwasm'
+            subprocess.run(['wasmtime', 'compile', args.modules / f'{tool}.wasm', '-o', module],
+                           check=True)
+            pairs.append((Compiler(f'native-{tool}', work, args.native.resolve() / tool, False),
+                          Compiler(f'wasm-{tool}', work, module, True)))
+        compilers, c_compilers = pairs
+        wide_c(c_compilers, work)
         installed = libraries(compilers, sources)
         with ThreadPoolExecutor(args.jobs) as pool:
             sizes = [pool.submit(wide, compilers, work, level) for level in LEVELS]

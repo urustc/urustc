@@ -159,7 +159,7 @@ jobs:
           path: ${{ runner.temp }}/assets
       - run: python3 tools/release.py verify --output "$RUNNER_TEMP/assets"
       - uses: ./.github/actions/rust
-      - name: Compare the native and WASI Rust compilers
+      - name: Compare the native and WASI compilers
         env:
           TAG: ${{ needs.source.outputs.tag }}
         run: |
@@ -169,8 +169,8 @@ jobs:
           for platform in linux-x86_64 wasm32-wasip1; do
             tar -xzf "$RUNNER_TEMP/assets/urustc-$TAG-$platform.tar.gz" -C "$RUNNER_TEMP"
           done
-          python3 tools/check_wasm_rust.py "$RUNNER_TEMP/urustc-$TAG-linux-x86_64/bin/urustc" \
-            "$RUNNER_TEMP/urustc-$TAG-wasm32-wasip1/bin/urustc.wasm"
+          python3 tools/check_wasm_rust.py "$RUNNER_TEMP/urustc-$TAG-linux-x86_64/bin" \
+            "$RUNNER_TEMP/urustc-$TAG-wasm32-wasip1/bin"
       - uses: actions/upload-artifact@v6
         with:
           name: verified-downloads
