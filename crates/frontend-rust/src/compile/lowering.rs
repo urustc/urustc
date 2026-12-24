@@ -11,6 +11,7 @@ use crate::lints::{LResult, Linter};
 use crate::lower::{self, LowerError};
 use crate::lowered::Program;
 use crate::metadata::export;
+use crate::metadata::inlining;
 use crate::metadata::link::{Link, NativeLibrary};
 use crate::metadata::macros::DOC_BODY;
 use crate::metadata::profiles::{ROW_ZERO_PROFILE, SourceRole};
@@ -34,6 +35,48 @@ pub(super) struct KeptBodies {
     /// The keys and numbers of the instances its object defines for its
     /// clients ([`monomorphization::share`]).
     shared: Vec<(u64, u32)>,
+    /// Those of the crate's own whose small calls are expanded.
+    expanded: inlining::Expanded,
+}
+
+impl KeptBodies {
+    /// Expands the small calls of the bodies that an optimized library of a
+    /// hosted program publishes ([`inlining`]).
+    fn expand(
+        &mut self,
+        k: &crate::names::Crate,
+        typed: &mut Typed,
+        linter: &Linter<'_>,
+        request: &Request,
+    ) {
+        if !k.hosted || request.level == 0 {
+            return;
+        }
+        let inherits = |at: usize| {
+            let body = &self.bodies.bodies[at];
+            match body.closure {
+                NONE => {
+                    let marks = linter.coherence.get(&body.def);
+                    marks.is_some_and(|marks| marks & crate::metadata::HEAD_INHERITS != 0)
+                }
+                closure => {
+                    let closure = &typed.closures.recs[closure as usize];
+                    k.files.get(closure.file as usize).is_some_and(|source| {
+                        let node = source.ast.node(NodeId::from_index(closure.node));
+                        (linter.inheriting).contains_key(&(closure.file, node.span.lo))
+                    })
+                }
+            }
+        };
+        let inherits: Vec<bool> = (0..self.own).map(inherits).collect();
+        let request = inlining::Request {
+            count: self.own,
+            linkage: &linter.linkage,
+            inherits: &inherits,
+            checks: !request.wrapping,
+        };
+        self.expanded = inlining::expand(k, typed, &self.bodies, request);
+    }
 }
 
 /// Lowers a checked program's bodies to its LowIR program: the
@@ -183,6 +226,7 @@ pub(super) fn lower_program(
         };
         return Err(report::lowering(expanded, &origins, &error));
     }
+    typed.imported_templates = templates;
     let defined = lowered.defined();
     let shared = (mono.keys.iter().copied())
         .filter(|&(_, i)| defined.contains_key(&(crate::lowered::SYM_INST + i)))
@@ -192,21 +236,25 @@ pub(super) fn lower_program(
         own: own_bodies,
         constants: mono.const_instances(),
         shared,
+        expanded: Default::default(),
     };
     Ok((lowered, Some(kept), symbols))
 }
 
 /// A library's metadata artifact, exported from its checked, lowered
-/// `program` with a source core's templates.
+/// `program` with a source core's templates, whose small calls it expands.
 pub(super) fn library_artifact(
     expanded: &Expanded,
-    typed: &Typed,
+    typed: &mut Typed,
     (program, identity): (&Program, (&str, &str)),
     linter: &Linter<'_>,
     (deprecations, link): (Option<&Deprecations>, &Link),
     request: &Request,
-    (kept, promoted): (Option<&KeptBodies>, &FxMap<u64, ()>),
+    (mut kept, promoted): (Option<KeptBodies>, &FxMap<u64, ()>),
 ) -> Compiled<Vec<u8>> {
+    if let Some(kept) = &mut kept {
+        kept.expand(&expanded.krate, typed, linter, request);
+    }
     let lowered = export::Lowered {
         constants: &program.constants,
         pointers: &program.static_pointers,
@@ -228,11 +276,12 @@ pub(super) fn library_artifact(
         promotable: Some(&linter.promotable),
         coherence: Some(&linter.coherence),
         inheriting: Some(&linter.inheriting),
-        templates: kept.map(|kept| {
+        templates: kept.as_ref().map(|kept| {
             let (bodies, constants) = (&kept.bodies, &kept.constants);
+            let bodies = (bodies, &kept.expanded);
             export::Templates::new(bodies, kept.own, promoted, constants, &program.statics)
         }),
-        shared: kept.map_or(&[], |kept| &kept.shared),
+        shared: kept.as_ref().map_or(&[], |kept| &kept.shared),
         expansion: &expanded.state,
         deprecations,
     };

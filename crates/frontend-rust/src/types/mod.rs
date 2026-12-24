@@ -75,7 +75,7 @@ mod constval;
 pub mod constview;
 mod contracts;
 mod control;
-mod conv;
+pub mod conv;
 mod copycond;
 pub mod coverage;
 mod cstr;

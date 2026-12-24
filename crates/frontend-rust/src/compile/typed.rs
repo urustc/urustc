@@ -241,16 +241,15 @@ pub(super) fn compile(
     {
         let metadata = lowering::library_artifact(
             expanded,
-            &typed,
+            &mut typed,
             (&program, identity),
             linter,
             (deprecations.as_ref(), &link),
             request,
-            (templates.as_ref(), &promoted),
+            (templates, &promoted),
         )?;
         super::written(host.publish(metadata))?;
     }
-    drop(templates);
     if request.wants.text {
         crate::lowered::text::write_program(&program, &mut &mut *out)?;
         out.flush()?;

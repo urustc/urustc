@@ -289,6 +289,7 @@ mod graph;
 pub mod host;
 pub mod import;
 pub mod index;
+pub mod inlining;
 pub mod instances;
 pub mod link;
 pub mod macros;

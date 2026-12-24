@@ -23,10 +23,12 @@
 mod checks;
 mod closures;
 mod discovery;
+mod expanded;
 mod inlineconsts;
 mod macrodecls;
 
 use self::discovery::{Asked, settle, settle_all};
+use super::inlining::Expanded;
 use super::nominal;
 use super::results::ResultRecord;
 use super::wire::Writer;
@@ -105,6 +107,8 @@ pub struct Templates<'a> {
     /// instance: the selected constant and its arguments (a concrete
     /// body's generic constant reads as instance `k.defs.len() + i`).
     pub instances: &'a [(u32, crate::types::ty::List)],
+    /// The bodies whose small calls are expanded ([`super::inlining`]).
+    pub expanded: &'a Expanded,
     /// The statics with symbols that every client can link
     /// ([`crate::lowered::Program::statics`]), which templates may read.
     pub statics: &'a FxMap<u32, ()>,
@@ -112,7 +116,7 @@ pub struct Templates<'a> {
 
 impl<'a> Templates<'a> {
     pub fn new(
-        bodies: &'a crate::bodies::Bodies,
+        (bodies, expanded): (&'a crate::bodies::Bodies, &'a Expanded),
         count: usize,
         promoted: &'a FxMap<u64, ()>,
         instances: &'a [(u32, crate::types::ty::List)],
@@ -123,6 +127,7 @@ impl<'a> Templates<'a> {
             count,
             promoted,
             instances,
+            expanded,
             statics,
         }
     }
@@ -1629,7 +1634,7 @@ impl Encoder<'_> {
                 w.u8(flags | mode);
                 if sited != 0 {
                     let d = k.defs[def as usize];
-                    let site = self.located(d.file, d.node, true);
+                    let site = self.located((d.file, d.node), true);
                     let (file, line, column) =
                         site.ok_or("unplaced functions in crate metadata")?;
                     w.u32(file);
@@ -1933,6 +1938,7 @@ impl Encoder<'_> {
         };
         let file = record.source.0;
         let promoted = |node: u32| t.promoted.contains_key(&crate::names::node_key(file, node));
+        let (origin, literal) = (|node| (file, node), |literal| (file, literal));
         let (inherits, ended) = match record.closure {
             NONE => (self.inherits_checks(record.def), NONE),
             closure => {
@@ -1945,6 +1951,8 @@ impl Encoder<'_> {
         let view = super::template::BodyView {
             body: at as u32,
             file,
+            origin: &origin,
+            literal: &literal,
             signature,
             result: record.result,
             locals: &b.locals[locals],
@@ -1960,6 +1968,14 @@ impl Encoder<'_> {
             overflows: self.overflows || inherits,
             ended,
         };
+        if let Some(body) = t.expanded.get(&(at as u32)) {
+            let mark = w.buf.len();
+            if self.expanded_template(w, t, &view, body).is_ok() {
+                return Ok(());
+            }
+            // What it calls is not all published.
+            w.buf.truncate(mark);
+        }
         super::template::write(w, &view, self)
     }
 
@@ -2814,22 +2830,17 @@ impl Encoder<'_> {
 
     /// The site file, line and column of the `call` (else the check or
     /// definition) at `node` of `file`.
-    fn located(&mut self, file: u32, node: u32, call: bool) -> Option<(u32, u32, u32)> {
+    fn located(&mut self, (file, node): (u32, u32), call: bool) -> Option<(u32, u32, u32)> {
         let k = self.k;
+        if let Some(template) = file.checked_sub(crate::bodies::IMPORTED_FILE) {
+            return self.imported_site(template, node);
+        }
         k.files.get(file as usize)?;
         let node = crate::syntax::NodeId::from_index(node);
         let mut lines = self.lines.borrow_mut();
         let (path, line, column) =
             (self.expansion).caller_location(k, (file, node), call, &mut lines);
-        let index = match self.site_file_index.get(path) {
-            Some(&index) => index,
-            None => {
-                let index = self.site_files.len() as u32;
-                self.site_files.push(path.to_owned());
-                self.site_file_index.insert(path.to_owned(), index);
-                index
-            }
-        };
+        let index = Self::site_file(&mut self.site_files, &mut self.site_file_index, path);
         Some((index, line, column))
     }
 
@@ -3385,7 +3396,7 @@ impl super::template::Encode for Encoder<'_> {
     /// A call of `callee` at `node` of `file` that may pass a caller
     /// location: a tracked function's, a trait member's (its impl's may
     /// track) or a bodiless intrinsic's (`caller_location`).
-    fn site(&mut self, file: u32, callee: u32, node: u32) -> Option<(u32, u32, u32)> {
+    fn site(&mut self, at: (u32, u32), callee: u32) -> Option<(u32, u32, u32)> {
         if !self.whole {
             return None;
         }
@@ -3402,18 +3413,21 @@ impl super::template::Encode for Encoder<'_> {
         {
             return None;
         }
-        self.located(file, node, true)
+        self.located(at, true)
     }
 
-    fn check_site(&mut self, file: u32, node: u32) -> Option<(u32, u32, u32)> {
+    fn check_site(&mut self, at: (u32, u32)) -> Option<(u32, u32, u32)> {
         match self.whole {
-            true => self.located(file, node, false),
+            true => self.located(at, false),
             false => None,
         }
     }
 
-    fn text(&mut self, file: u32, lit: u32) -> Result<Vec<u8>, Refused> {
+    fn text(&mut self, (file, lit): (u32, u32)) -> Result<Vec<u8>, Refused> {
         use crate::syntax::LitValue;
+        if file >= crate::bodies::IMPORTED_FILE {
+            return Ok(self.pattern_text(lit));
+        }
         let source = self
             .k
             .files

@@ -282,16 +282,15 @@ pub trait Encode {
     /// Const parameter `def`'s identity (version 15); another constant
     /// is refused.
     fn const_param(&mut self, def: u32) -> Result<(u32, u32), Refused>;
-    /// The location `(file, line, column)` of a call of `callee` at
-    /// `node` of source file `file` that may pass a caller location, or
+    /// The location `(file, line, column)` of a call of `callee` at `at`,
+    /// a source file and its node, that may pass a caller location, or
     /// `None` (version 19).
-    fn site(&mut self, file: u32, callee: u32, node: u32) -> Option<(u32, u32, u32)>;
-    /// The location of the check at `node` of source file `file`, whose
-    /// failure panics there.
-    fn check_site(&mut self, file: u32, node: u32) -> Option<(u32, u32, u32)>;
+    fn site(&mut self, at: (u32, u32), callee: u32) -> Option<(u32, u32, u32)>;
+    /// The location of the check at `at`, whose failure panics there.
+    fn check_site(&mut self, at: (u32, u32)) -> Option<(u32, u32, u32)>;
     /// The bytes of string literal `lit` of source file `file`, a C
     /// string's with its terminator (version 24).
-    fn text(&mut self, file: u32, lit: u32) -> Result<Vec<u8>, Refused>;
+    fn text(&mut self, literal: (u32, u32)) -> Result<Vec<u8>, Refused>;
     /// The bytes of text pattern value `text` (version 24).
     fn pattern_text(&mut self, text: u32) -> Vec<u8>;
     /// The type records of type list `args` (version 24).
@@ -342,8 +341,12 @@ pub trait Decode {
 pub struct BodyView<'a> {
     /// Its body number in the provider (a client's fault names it).
     pub body: u32,
-    /// Its source file, which locates its call sites.
+    /// The file of its own root, and the file and node of each statement
+    /// node and the file and literal of each text value: another
+    /// function's, where the body was expanded ([`super::inlining`]).
     pub file: u32,
+    pub origin: &'a dyn Fn(u32) -> (u32, u32),
+    pub literal: &'a dyn Fn(u32) -> (u32, u32),
     pub signature: TyId,
     pub result: TyId,
     pub locals: &'a [Local],
@@ -583,19 +586,20 @@ fn write_sites(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode) {
     let mut sites = Vec::new();
     let rvalue = |v: u32| b.values.get(v as usize).map(|v| v.rvalue);
     for s in b.stmts {
+        let at = || (b.origin)(s.source);
         let site = match s.kind {
             StmtKind::Value(v) => match rvalue(v) {
                 Some(Rvalue::Call { callee, .. }) => match rvalue(callee) {
-                    Some(Rvalue::Function(def)) => e.site(b.file, def, s.source),
+                    Some(Rvalue::Function(def)) => e.site(at(), def),
                     _ => None,
                 },
-                Some(value) if b.checks(value) => e.check_site(b.file, s.source),
+                Some(value) if b.checks(value) => e.check_site(at()),
                 _ => None,
             },
             // An index checks its bound.
             StmtKind::Project(p) => (b.projections.get(p as usize))
                 .filter(|p| p.kind.operands().next().is_some())
-                .and_then(|_| e.check_site(b.file, s.source)),
+                .and_then(|_| e.check_site(at())),
             _ => None,
         };
         if let Some((file, line, column)) = site {
@@ -603,7 +607,7 @@ fn write_sites(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode) {
         }
     }
     if b.ended != NONE
-        && let Some((file, line, column)) = e.check_site(b.file, b.ended)
+        && let Some((file, line, column)) = e.check_site((b.file, b.ended))
     {
         sites.push([crate::bodies::IMPORTED_NODE, file, line, column]);
     }
@@ -801,7 +805,7 @@ fn write_rvalue(
         // A literal's and a text pattern's bytes travel inline (version 24).
         Rvalue::Text(lit) => {
             w.u8(17);
-            w.vbytes(&e.text(b.file, lit)?);
+            w.vbytes(&e.text((b.literal)(lit))?);
         }
         Rvalue::TextEq { place, text } => {
             w.u8(18);
