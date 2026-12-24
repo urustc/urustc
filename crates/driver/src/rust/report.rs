@@ -92,7 +92,10 @@ pub fn open(rendering: Rendering) {
 
 /// The unit whose sources the diagnostics are in.
 pub fn compile(sources: &Rc<Sources>) {
-    with(|report| report.sources = Some(sources.clone()));
+    with(|report| {
+        report.sources = Some(sources.clone());
+        report.units.clear();
+    });
 }
 
 /// The folder of the Rust sources that the installed libraries' paths are

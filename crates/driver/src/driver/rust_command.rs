@@ -68,7 +68,7 @@ fn start(args: &[Vec<u8>]) -> String {
 
 #[cfg(not(unix))]
 fn start(_: &[Vec<u8>]) -> String {
-    "this host has no Rust compiler".into()
+    "a WASI command cannot start the Rust compiler: run `urustc.wasm` for a Rust source".into()
 }
 
 #[cfg(test)]

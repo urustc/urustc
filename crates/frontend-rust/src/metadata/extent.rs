@@ -3,7 +3,7 @@
 //! member. A linked host of procedural macros is such an object.
 
 use std::fs::File;
-use std::os::unix::fs::FileExt;
+use std::io;
 use std::path::Path;
 
 /// How many bytes are read to find an artifact's directory: more than
@@ -30,7 +30,7 @@ pub struct Extent {
 
 impl Extent {
     pub fn open(path: &Path) -> Result<Extent, String> {
-        let describe = |error: std::io::Error| error.to_string();
+        let describe = |error: io::Error| error.to_string();
         let file = File::open(path).map_err(describe)?;
         let len = file.metadata().map_err(describe)?.len();
         let mut extent = Extent { file, base: 0, len };
@@ -97,7 +97,7 @@ impl Extent {
 
     /// Fills `bytes` from the artifact's offset `at`.
     pub fn read(&self, bytes: &mut [u8], at: u64) -> Result<(), String> {
-        (self.file.read_exact_at(bytes, self.base + at)).map_err(|error| error.to_string())
+        read_at(&self.file, bytes, self.base + at).map_err(|error| error.to_string())
     }
 
     /// Where the archive's artifact starts, and its length.
@@ -119,6 +119,21 @@ impl Extent {
         }
         Err("the library archive has no urustc metadata".into())
     }
+}
+
+/// Fills `bytes` from offset `at` of `file`.
+#[cfg(unix)]
+pub fn read_at(file: &File, bytes: &mut [u8], at: u64) -> io::Result<()> {
+    std::os::unix::fs::FileExt::read_exact_at(file, bytes, at)
+}
+
+/// Fills `bytes` from offset `at` of `file`. A host without positioned reads
+/// moves the file's one position, which no other read relies on.
+#[cfg(not(unix))]
+pub fn read_at(mut file: &File, bytes: &mut [u8], at: u64) -> io::Result<()> {
+    use std::io::{Read, Seek, SeekFrom};
+    file.seek(SeekFrom::Start(at))?;
+    file.read_exact(bytes)
 }
 
 /// A header field: text padded with spaces.

@@ -5,7 +5,8 @@
 //!
 //! Each crate is compiled by a process of its own. A crate's dependents
 //! need its metadata alone, so the next one starts when that is written,
-//! while the crate's object is still compiled.
+//! while the crate's object is still compiled. A compiler that cannot start
+//! processes compiles one crate after the other.
 
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
@@ -26,7 +27,7 @@ use super::libraries::{HOSTED, Set};
 use super::object::Code;
 use super::options::Emit;
 use super::sysroot::Sysroot;
-use super::{archive, outputs, report, unit};
+use super::{archive, outputs, platform, report, unit};
 
 /// The optimization level of an installed object.
 const LEVEL: u32 = 3;
@@ -42,6 +43,19 @@ pub fn all(sysroot: &Sysroot, last: Option<&str>) -> Result<bool, String> {
     for set in &sets {
         std::fs::create_dir_all(&set.folder)
             .map_err(|error| format!("cannot create {}: {error}", set.folder.display()))?;
+    }
+    if !platform::STARTS_PROGRAMS {
+        for set in &sets {
+            for library in hosted::set(set.unwind) {
+                if !compile(sysroot, set, library, || {})? {
+                    return Ok(false);
+                }
+                if last == Some(library.name) {
+                    break;
+                }
+            }
+        }
+        return Ok(true);
     }
     // The sets share nothing: one thread waits for each.
     let done = std::thread::scope(|scope| {
@@ -94,7 +108,6 @@ fn start(sysroot: &Sysroot, set: &Set, library: &Library) -> Result<(Child, bool
         .arg("--sysroot")
         .arg(sysroot.path())
         .arg(format!("--urustc-build-library={}:{name}", set.name()))
-        .envs(library.env.iter().copied())
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .spawn()
@@ -122,6 +135,17 @@ pub fn one(sysroot: &Sysroot, named: &str) -> Result<bool, String> {
         Some((set, library))
     });
     let (set, library) = found.ok_or_else(|| format!("unknown hosted library `{named}`"))?;
+    compile(sysroot, &set, library, || println!("{PUBLISHED}"))
+}
+
+/// Compiles `library` of `set`, and calls `published` once its metadata is
+/// written: whether it has no error, or why it cannot be compiled.
+fn compile(
+    sysroot: &Sysroot,
+    set: &Set,
+    library: &'static Library,
+    published: impl Fn(),
+) -> Result<bool, String> {
     let earlier = hosted::set(set.unwind).take_while(|earlier| earlier.name != library.name);
     let externs = earlier.map(|earlier| Extern {
         alias: earlier.name.to_owned(),
@@ -133,14 +157,13 @@ pub fn one(sysroot: &Sysroot, named: &str) -> Result<bool, String> {
         "core" => Graph::default(),
         _ => Graph::load(&externs.collect::<Vec<_>>(), &[])?,
     };
-    let request = request(library, &set)?;
-    let folder = sysroot.sources();
-    let sources = Sources::library(library.root(&folder)?, folder);
+    let request = request(library, set)?;
+    let sources = Sources::library(library, sysroot.sources())?;
     report::compile(&sources);
     let metadata = set.metadata(library.name);
     let publish = |bytes: &[u8]| {
         outputs::write(&metadata, bytes, Emit::Metadata)?;
-        println!("{PUBLISHED}");
+        published();
         Ok(())
     };
     let mut files = Files::unit(sources.clone(), Box::new(publish));

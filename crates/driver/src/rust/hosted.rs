@@ -26,7 +26,7 @@ pub fn released(folder: &Path, path: &Path) -> Option<PathBuf> {
 }
 
 /// Where a library's source is.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 enum Source {
     /// Its root, in the `library` folder of the Rust sources.
     Library(&'static str),
@@ -35,6 +35,7 @@ enum Source {
 }
 
 /// One library, compiled after those before it, which it can name.
+#[derive(Debug)]
 pub struct Library {
     pub name: &'static str,
     pub edition: Edition,
@@ -42,7 +43,8 @@ pub struct Library {
     features: &'static [&'static str],
     /// Options other than features.
     options: &'static [&'static str],
-    pub env: &'static [(&'static str, &'static str)],
+    /// The variables that its build script sets.
+    env: &'static [(&'static str, &'static str)],
     /// Whether only the unwinding set has it.
     unwinding: bool,
 }
@@ -193,6 +195,13 @@ impl Library {
             path,
             text: Some(text),
         })
+    }
+
+    /// The value its build script gives the variable `name`.
+    pub fn variable(&self, name: &str) -> Option<&'static str> {
+        let mut set = self.env.iter();
+        set.find(|(known, _)| *known == name)
+            .map(|(_, value)| *value)
     }
 
     /// Its configuration options in the unwinding set, or the aborting one.

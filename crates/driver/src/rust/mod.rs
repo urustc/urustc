@@ -16,10 +16,12 @@ mod inspect;
 mod install;
 mod libraries;
 mod link;
+#[cfg(unix)]
 mod macrohost;
 mod object;
 mod options;
 mod outputs;
+mod platform;
 mod queries;
 mod render;
 mod report;
@@ -174,6 +176,15 @@ fn build(
                 kind.name()
             ));
         }
+    }
+    let linked = types.iter().find(|&&kind| kind != CrateType::Rlib);
+    if !platform::STARTS_PROGRAMS
+        && let Some(kind) = linked.filter(|_| outputs.wants(Emit::Link))
+    {
+        return Err(format!(
+            "cannot link a `{}` crate: a WASI command cannot start the linker",
+            kind.name()
+        ));
     }
     if options.test && options.codegen.abort {
         return Err(

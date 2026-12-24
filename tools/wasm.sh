@@ -13,12 +13,18 @@ test -f "$builtins" && test -f "$lib/libc-printscan-long-double.a" || {
 # Do not mix its long double archive with rustc's bundled libc.
 export CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS="-Lnative=$lib"
 export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=8 CARGO_PROFILE_RELEASE_OPT_LEVEL=2
-tools=urc
-if [ "${1:-}" = --all-tools ]; then
-    tools="urc pptoken posttoken ppexpr preproc abimangle lowir lowiropt lowir2native"
+# Without arguments the C and C++ compiler alone, else the tools that are named.
+tools=${*:-urc}
+if [ "$tools" = --all-tools ]; then
+    tools="urc urustc pptoken posttoken ppexpr preproc abimangle lowir lowiropt lowir2native"
 fi
 for tool in $tools; do
-    cargo rustc --target wasm32-wasip1 --release --locked -p urc-c-api --no-default-features --bin "$tool" -- \
+    features= stack=16777216
+    if [ "$tool" = urustc ]; then
+        features=rust stack=67108864
+    fi
+    cargo rustc --target wasm32-wasip1 --release --locked -p urc-c-api --no-default-features \
+        --features "$features" --bin "$tool" -- \
         -C link-self-contained=no -C link-arg="$lib/crt1-command.o" \
-        -C link-arg="$builtins" -C link-arg=-z -C link-arg=stack-size=16777216
+        -C link-arg="$builtins" -C link-arg=-z -C link-arg=stack-size=$stack
 done

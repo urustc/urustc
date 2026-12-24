@@ -13,7 +13,8 @@ use urc_frontend_rust::expand::procedural::host::{Failure, MacroHost};
 use urc_frontend_rust::expand::reads::Reads;
 use urc_frontend_rust::names::{Provided, SourceProvider};
 
-use super::{hosted, macrohost};
+use super::hosted::{self, Library};
+use super::platform;
 
 /// The name of a crate read from standard input, as rustc spells it.
 pub const ANONYMOUS: &str = "<anon>";
@@ -40,9 +41,9 @@ impl Root {
 #[derive(Debug, Default)]
 pub struct Sources {
     pub root: Root,
-    /// Where the Rust sources are, for a unit that is one of the
-    /// installed libraries: their paths are [`hosted::RELEASED`]'s.
-    library: Option<PathBuf>,
+    /// A unit that is one of the installed libraries, and where the Rust
+    /// sources are: their paths are [`hosted::RELEASED`]'s.
+    library: Option<(&'static Library, PathBuf)>,
     /// Whether reads are the unit's: its root is loaded.
     reading: Cell<bool>,
     reads: RefCell<Reads>,
@@ -56,14 +57,14 @@ impl Sources {
         })
     }
 
-    /// The sources of an installed library, from the Rust sources in
+    /// The sources of an installed `library`, from the Rust sources in
     /// `folder`.
-    pub fn library(root: Root, folder: PathBuf) -> Rc<Sources> {
-        Rc::new(Sources {
-            root,
-            library: Some(folder),
+    pub fn library(library: &'static Library, folder: PathBuf) -> Result<Rc<Sources>, String> {
+        Ok(Rc::new(Sources {
+            root: library.root(&folder)?,
+            library: Some((library, folder)),
             ..Sources::default()
-        })
+        }))
     }
 
     /// Reads the root: the unit's reads start.
@@ -134,8 +135,8 @@ impl<'a> Files<'a> {
 
     /// Where the file at `path` is.
     fn locate<'p>(&self, path: &'p Path) -> Cow<'p, Path> {
-        let library = self.sources.as_ref().and_then(|s| s.library.as_deref());
-        let found = library.and_then(|folder| hosted::released(folder, path));
+        let library = self.sources.as_ref().and_then(|s| s.library.as_ref());
+        let found = library.and_then(|(_, folder)| hosted::released(folder, path));
         found.map_or(Cow::Borrowed(path), Cow::Owned)
     }
 }
@@ -165,10 +166,14 @@ impl SourceProvider for Files<'_> {
 
 impl ExpandProvider for Files<'_> {
     fn env(&mut self, name: &str) -> Option<Result<String, ()>> {
-        let value = match std::env::var(name) {
-            Ok(value) => Some(Ok(value)),
-            Err(std::env::VarError::NotPresent) => None,
-            Err(std::env::VarError::NotUnicode(_)) => Some(Err(())),
+        let library = self.sources.as_ref().and_then(|s| s.library.as_ref());
+        let value = match library.and_then(|(library, _)| library.variable(name)) {
+            Some(value) => Some(Ok(value.to_owned())),
+            None => match std::env::var(name) {
+                Ok(value) => Some(Ok(value)),
+                Err(std::env::VarError::NotPresent) => None,
+                Err(std::env::VarError::NotUnicode(_)) => Some(Err(())),
+            },
         };
         if let Some(sources) = &self.sources
             && sources.reading.get()
@@ -202,7 +207,7 @@ impl ExpandProvider for Files<'_> {
         identity: &str,
         timeout: Duration,
     ) -> Result<Box<dyn MacroHost>, Failure> {
-        macrohost::start(host, identity, timeout)
+        platform::start_macro_host(host, identity, timeout)
     }
 }
 

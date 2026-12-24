@@ -2344,7 +2344,6 @@ impl Artifact {
     /// position when the artifact holds it ([`Artifact::open`]), most in
     /// one read.
     pub fn template(&self, at: u32) -> WResult<Vec<u8>> {
-        use std::os::unix::fs::FileExt;
         const BAD: Malformed = Malformed("invalid metadata body template");
         let (start, len) = self.sections[section::TEMPLATES];
         let room = len.checked_sub(at).filter(|&room| room >= 4).ok_or(BAD)?;
@@ -2356,8 +2355,7 @@ impl Artifact {
         let from = base + u64::from(start) + u64::from(at);
         let first = room.min(TEMPLATE_READ) as usize;
         let mut bytes = vec![0; first];
-        file.read_exact_at(&mut bytes, from)
-            .map_err(|_| wire::TRUNCATED)?;
+        extent::read_at(file, &mut bytes, from).map_err(|_| wire::TRUNCATED)?;
         let n = word(&bytes, 0).ok_or(BAD)?;
         if n > room - 4 {
             return Err(BAD);
@@ -2365,7 +2363,7 @@ impl Artifact {
         let all = 4 + n as usize;
         if all > first {
             bytes.resize(all, 0);
-            file.read_exact_at(&mut bytes[first..], from + first as u64)
+            extent::read_at(file, &mut bytes[first..], from + first as u64)
                 .map_err(|_| wire::TRUNCATED)?;
         }
         bytes.truncate(all);
