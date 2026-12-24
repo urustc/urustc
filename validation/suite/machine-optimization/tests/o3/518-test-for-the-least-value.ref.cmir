@@ -1,0 +1,302 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @other
+  abi
+    param %x -> rdi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    lea rax, [rdi+rdi*2]
+    ret rax
+
+function @jump
+  abi
+    param %x -> rdi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.i64 rdi, 1
+    jo ^none
+
+  block ^some
+    call @other [args=(rdi)]
+    ret rax
+
+  block ^none
+    mov rax, 1
+    ret rax
+
+function @memory
+  abi
+    param %p -> rdi : ptr
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.i64 [rdi], 1
+    mov <gpr0>, 5
+    mov rax, 9
+    cmovno rax, <gpr0>
+    ret rax
+
+function @kept
+  abi
+    param %p -> rdi : ptr
+    return i1 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.i64 [rdi], 1
+    seto rax
+    ret rax
+
+function @choose
+  abi
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.i64 rdi, 1
+    mov rax, rdi
+    cmovo rax, rsi
+    ret rax
+
+function @order
+  abi
+    param %x -> rdi : i64
+    return i1 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.i64 rdi, -9223372036854775808
+    seta rax
+    ret rax
+
+function @narrow
+  abi
+    param %x -> rdi : i32
+    return i1 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.i32 rdi, -2147483648
+    sete rax
+    ret rax
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    slot $data -> [rbp-<off0>] : obj<16x8>
+
+  block ^entry
+    store.i64 [rbp-<off0>], -9223372036854775808
+    store.i64 [rbp-<off1>], 9223372036854775807
+
+  block ^try1
+    mov rdi, -9223372036854775808
+    call @jump [args=(rdi)]
+    cmp.i64 rax, 1
+    jne ^fail1
+
+  block ^try2
+    mov rdi, 1
+    call @jump [args=(rdi)]
+    cmp.i64 rax, 3
+    jne ^fail2
+
+  block ^try3
+    mov rdi, 9223372036854775807
+    call @jump [args=(rdi)]
+    cmp.i64 rax, 9223372036854775805
+    jne ^fail3
+
+  block ^try4
+    mov rdi, -9223372036854775807
+    call @jump [args=(rdi)]
+    cmp.i64 rax, -9223372036854775805
+    jne ^fail4
+
+  block ^try5
+    lea rdi, [rbp-<off0>]
+    call @memory [args=(rdi)]
+    cmp.i64 rax, 9
+    jne ^fail5
+
+  block ^try6
+    lea rdi, [rbp-<off1>]
+    call @memory [args=(rdi)]
+    cmp.i64 rax, 5
+    jne ^fail6
+
+  block ^try7
+    lea rdi, [rbp-<off0>]
+    call @kept [args=(rdi)]
+    cmp.i1 rax, 1
+    jne ^fail7
+
+  block ^try8
+    lea rdi, [rbp-<off1>]
+    call @kept [args=(rdi)]
+    cmp.i1 rax, 0
+    jne ^fail8
+
+  block ^try9
+    mov rdi, -9223372036854775808
+    mov rsi, 4
+    call @choose [args=(rsi,rdi)]
+    cmp.i64 rax, 4
+    jne ^fail9
+
+  block ^try10
+    mov rdi, 9223372036854775807
+    mov rsi, 4
+    call @choose [args=(rsi,rdi)]
+    cmp.i64 rax, 9223372036854775807
+    jne ^fail10
+
+  block ^try11
+    mov rdi, 0
+    mov rsi, 4
+    call @choose [args=(rsi,rdi)]
+    cmp.i64 rax, 0
+    jne ^fail11
+
+  block ^try12
+    mov rdi, -9223372036854775808
+    call @order [args=(rdi)]
+    cmp.i1 rax, 0
+    jne ^fail12
+
+  block ^try13
+    mov rdi, -1
+    call @order [args=(rdi)]
+    cmp.i1 rax, 1
+    jne ^fail13
+
+  block ^try14
+    mov rdi, 1
+    call @order [args=(rdi)]
+    cmp.i1 rax, 0
+    jne ^fail14
+
+  block ^try15
+    mov rdi, -2147483648
+    call @narrow [args=(rdi)]
+    cmp.i1 rax, 1
+    jne ^fail15
+
+  block ^try16
+    mov rdi, 1
+    call @narrow [args=(rdi)]
+    cmp.i1 rax, 0
+    jne ^fail16
+
+  block ^good
+    mov rax, 0
+    ret rax
+
+  block ^fail16
+    mov rax, 16
+    ret rax
+
+  block ^fail15
+    mov rax, 15
+    ret rax
+
+  block ^fail14
+    mov rax, 14
+    ret rax
+
+  block ^fail13
+    mov rax, 13
+    ret rax
+
+  block ^fail12
+    mov rax, 12
+    ret rax
+
+  block ^fail11
+    mov rax, 11
+    ret rax
+
+  block ^fail10
+    mov rax, 10
+    ret rax
+
+  block ^fail9
+    mov rax, 9
+    ret rax
+
+  block ^fail8
+    mov rax, 8
+    ret rax
+
+  block ^fail7
+    mov rax, 7
+    ret rax
+
+  block ^fail6
+    mov rax, 6
+    ret rax
+
+  block ^fail5
+    mov rax, 5
+    ret rax
+
+  block ^fail4
+    mov rax, 4
+    ret rax
+
+  block ^fail3
+    mov rax, 3
+    ret rax
+
+  block ^fail2
+    mov rax, 2
+    ret rax
+
+  block ^fail1
+    mov rax, 1
+    ret rax

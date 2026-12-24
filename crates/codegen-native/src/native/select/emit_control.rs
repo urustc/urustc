@@ -174,8 +174,31 @@ impl<'q> Selecting<'q> {
             Ok(cond)
         }
     }
+    /// The condition for `x == LEAST` or `x != LEAST` after a comparison of
+    /// `x` with 1, where `LEAST` is the least signed 64-bit value: `x - 1`
+    /// overflows there only. This spares the constant, which no comparison
+    /// can hold and which marks the absent `Option` of many Rust types.
+    pub(super) fn least_value_test(&self, compare: &Instruction) -> Option<Cond> {
+        let against = self.resolve(compare.ops[1]);
+        if self.state_.level_ < 2
+            || self.state_.i386_
+            || compare.op != Opcode::Compare
+            || super::type_kinds_h::register_bytes(compare.r#type.kind()) != 8
+            || !compare.r#type.is_integer()
+            || against.kind != ValueKind::Integer
+            || self.literal(against).low != 1 << 63
+        {
+            return None;
+        }
+        match ComparePredicate(compare.sub) {
+            ComparePredicate::Eq => Some(CC_O),
+            ComparePredicate::Ne => Some(CC_NO),
+            _ => None,
+        }
+    }
     pub fn compare_flags(&mut self, compare: &Instruction) -> Result<Cond, Error> {
         {
+            let least = self.least_value_test(compare);
             let r#type = compare.r#type;
             let kind = if r#type.is_pointer() {
                 TypeKind::Ptr
@@ -216,6 +239,8 @@ impl<'q> Selecting<'q> {
             }
             let mut b = if logical_not {
                 Operand::make_imm(0, 0)
+            } else if least.is_some() {
+                Operand::make_imm(1, 0)
             } else {
                 crate::compat::cpp_try!(self.rm_operand(
                     compare.ops[1],
@@ -259,7 +284,7 @@ impl<'q> Selecting<'q> {
                 pred = swapped(pred);
             }
             crate::compat::cpp_try!(self.emit2(Op::Cmp, width, a, b));
-            Ok(int_cond(pred))
+            Ok(least.unwrap_or(int_cond(pred)))
         }
     }
     pub fn emit_eh(&mut self, id: u32) -> Result<(), Error> {

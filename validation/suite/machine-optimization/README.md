@@ -160,6 +160,12 @@ numbers and for vectors, so that nothing is moved for the next round. This
 holds only for operations whose operands can be swapped (`turns`), and only
 if the old value is not needed after the operation (`trace`).
 
+In `518-test-for-the-least-value` at O3, 64-bit integers are compared for
+equality with -2^63. Only this value overflows when 1 is subtracted: compare
+with 1 and use the overflow flag, for a jump, a kept answer and a conditional
+move, and also where the value is in memory. The constant then needs neither
+a register nor its ten bytes of code. An order still needs it (`order`).
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;

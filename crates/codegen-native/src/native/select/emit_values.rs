@@ -82,8 +82,11 @@ impl<'q> Selecting<'q> {
                     self.state_.select_scratch_
                 ))
             };
+            let least = self.least_value_test(inst);
             let mut b = if tested {
                 Operand::make_imm(0, 0)
+            } else if least.is_some() {
+                Operand::make_imm(1, 0)
             } else {
                 crate::compat::cpp_try!(self.rm_operand(
                     inst.ops[1],
@@ -222,7 +225,7 @@ impl<'q> Selecting<'q> {
                     Operand::make_imm(0, 0),
                 )?;
             }
-            let mut cond = int_cond(pred);
+            let mut cond = least.unwrap_or(int_cond(pred));
             if tested {
                 cond = crate::compat::cpp_try!(self.emit_and_test(
                     &body.instructions[body.temps[conj.index as usize].def as usize],

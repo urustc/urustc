@@ -1,0 +1,6 @@
+# explicit-outcomes
+none(/-9223372036854775808/) in @jump
+none(/-9223372036854775808/) in @memory
+none(/-9223372036854775808/) in @kept
+none(/-9223372036854775808/) in @choose
+count(/-9223372036854775808/) == 1 in @order

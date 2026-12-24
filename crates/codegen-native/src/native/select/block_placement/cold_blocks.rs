@@ -668,10 +668,11 @@ impl<'a> Placement<'a> {
                     }
                 }
             }
-            if cond == CC_E {
+            // Only the test for the least value reads the overflow flag.
+            if cond == CC_E || cond == CC_O {
                 return kEqualTaken;
             }
-            if cond == CC_NE {
+            if cond == CC_NE || cond == CC_NO {
                 return 1000 - kEqualTaken;
             }
             500
