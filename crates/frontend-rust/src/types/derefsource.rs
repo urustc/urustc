@@ -73,7 +73,7 @@ impl Body<'_, '_> {
 
     /// Whether a value of type `t` may take overloaded steps: a source
     /// core declares `Deref` and `t` is known.
-    fn derefs_overloaded(&mut self, t: T) -> bool {
+    pub(super) fn derefs_overloaded(&mut self, t: T) -> bool {
         self.cx.sourced()
             && self.cx.out.traits.lang_trait(Lang::Deref).is_some()
             && !matches!(self.view(t), View::Var(_))

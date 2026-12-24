@@ -191,6 +191,7 @@
     "pa26/tests/hosted-borrowing-collection-local.json",
     "pa26/tests/hosted-borrowing-collection-static.json",
     "pa26/tests/hosted-borrowing-collection.json",
+    "pa26/tests/hosted-bounded-pointer-callee.json",
     "pa26/tests/hosted-box-branch-cast-wrong.json",
     "pa26/tests/hosted-box-branch-cast.json",
     "pa26/tests/hosted-box-branch-result-wrong.json",

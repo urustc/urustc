@@ -341,6 +341,12 @@ The wrapper implements `FnOnce` alone. Calling one
 [through a shared reference](../../validation/suite/rust-language-hooks/tests/spec/hosted-wrapped-callback-shared-reject/main.rs)
 would move it, even when the callback inside could be called again.
 
+A [pointer known by its bound alone](../../validation/suite/rust-language-hooks/tests/spec/hosted-bounded-pointer-callee/main.rs)
+can be called through its target: `pointer()` works for a type parameter,
+an opaque type or an object with `Deref<Target = F>`. Try the pointer's own
+callable traits first. Use `deref_mut` when the target needs exclusive
+access.
+
 A callback can take a [borrowed view](../../validation/suite/rust-language-hooks/tests/spec/hosted-borrowed-item-view/main.rs)
 whose default type argument is an associated item. The elided lifetime
 in this `FnOnce` bound belongs to the callback input. Check its

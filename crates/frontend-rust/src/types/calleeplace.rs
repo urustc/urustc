@@ -4,9 +4,11 @@
 //!
 //! rustc's callee autoderef (`try_overloaded_call_step` over its
 //! `Autoderef`) goes through references and alloc's `Box` as places and
-//! through every other aggregate by its `Deref`, each such step a receiver
-//! step of the call ([`Body::receiver_deref`]). At each type a callable
-//! trait's implementation comes first (`AssertUnwindSafe(f)()`).
+//! through every other type that implements `Deref` by it, an aggregate or
+//! a type parameter, opaque type or object with that bound (`g()` for `g:
+//! impl Deref<Target = fn()>`), each such step a receiver step of the call
+//! ([`Body::receiver_deref`]). At each type a callable trait's
+//! implementation comes first (`AssertUnwindSafe(f)()`).
 //!
 //! An `FnMut` callee's place is borrowed mutably, so its overloaded steps,
 //! dereferences and indexes are `deref_mut` and `index_mut` calls (rustc's
@@ -42,7 +44,7 @@ pub struct PlacedCall {
 impl Body<'_, '_> {
     /// Call `node`'s callee of type `callee` through its overloaded
     /// `Deref` steps: the last step's referent, the steps' fact positions
-    /// and whether the aggregate it ends at implements a callable trait.
+    /// and whether the type it ends at implements a callable trait.
     pub(super) fn callee_steps(
         &mut self,
         node: NodeId,
@@ -51,7 +53,7 @@ impl Body<'_, '_> {
         let saved = std::mem::take(&mut self.receiver_derefs);
         let (mut t, mut implements) = (callee, false);
         while let Some((behind, derefs)) = self.behind_callee(t)
-            && self.unboxed_adt(behind)
+            && (self.unboxed_adt(behind) || self.bounded_deref(behind)?)
         {
             implements = self.implements_callable(behind)?;
             if implements {
@@ -72,19 +74,33 @@ impl Body<'_, '_> {
         matches!(self.view(callee), View::Adt(def, _) if def != self.cx.k.owned_box_def())
     }
 
+    /// Whether `callee` is a type parameter, an opaque type or an object
+    /// with a bound that gives it `Deref`.
+    fn bounded_deref(&mut self, callee: T) -> TResult<bool> {
+        Ok(matches!(self.view(callee), View::Rigid)
+            && self.derefs_overloaded(callee)
+            && self.implements_deref(callee)?)
+    }
+
     /// Whether an implementation of a source core's `FnOnce`, which the
-    /// stronger callable traits require, may make aggregate `ty` callable.
-    /// The call asks for the traits: the crate may name none of them.
+    /// stronger callable traits require, may make `ty` callable, or a bound
+    /// of its `AsyncFnOnce`. The call asks for the traits: the crate may
+    /// name none of them.
     fn implements_callable(&mut self, ty: T) -> TResult<bool> {
         self.cx.demand_lang_trait(Lang::Fn, "fn");
-        let Some(once) = self.cx.out.traits.lang_trait(Lang::FnOnce) else {
-            return Ok(false);
-        };
-        let args = self.inf.new_var(VarKind::General);
-        self.inf.probe();
-        let outcome = self.select_goal(once, &[ty, args], 0, None);
-        self.inf.rollback();
-        Ok(outcome? != Outcome::Failed)
+        for lang in [Lang::FnOnce, Lang::AsyncFnOnce] {
+            let Some(once) = self.cx.out.traits.lang_trait(lang) else {
+                continue;
+            };
+            let args = self.inf.new_var(VarKind::General);
+            self.inf.probe();
+            let outcome = self.select_goal(once, &[ty, args], 0, None);
+            self.inf.rollback();
+            if outcome? != Outcome::Failed {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Callable bound `c` with the projections in its signature that an
