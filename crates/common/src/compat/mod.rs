@@ -144,6 +144,7 @@ pub fn store_extended80(value: long_double::LongDouble) -> Result<(u64, u16), Ba
 }
 
 pub use urc_host::static_destructors;
+pub use urc_host::threads;
 pub use urc_memory::stable_sort;
 
 #[cfg(any(target_arch = "x86_64", target_os = "macos"))]

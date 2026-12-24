@@ -42,6 +42,8 @@ pub mod fundamental_type_h;
 pub mod identifier_cpp;
 #[path = "support/unicode/identifier.rs"]
 pub mod identifier_h;
+#[path = "support/in_order.rs"]
+pub mod in_order;
 #[path = "support/floating/interchange_float/conversion.rs"]
 pub mod interchange_float_cpp;
 #[path = "support/floating/interchange_float.rs"]
