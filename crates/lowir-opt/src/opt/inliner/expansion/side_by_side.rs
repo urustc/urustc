@@ -27,6 +27,11 @@ use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 /// give it its copy of the program.
 const THREAD_LOAD: usize = 4096;
 
+/// The tasks tried ahead of the turn, for each thread. Until its turn a
+/// function is kept as it was and as it is, so without a bound a long task
+/// at the turn could double the program behind it.
+const AHEAD: usize = 32;
+
 /// How often the threads may start in one wave. Each start costs a copy of
 /// the program's tables and what was tried ahead.
 const STARTS: usize = 8;
@@ -412,7 +417,6 @@ impl InlineWaveRunner<'_> {
         let nounwind = self.nounwind_.clone();
         let unrolled = self.unrolled_size_.clone();
         let failed = AtomicBool::new(false);
-        let count = wave.tasks.len();
         let work = |hand: &Hand<'_, &mut Self>| {
             let settle = |task: usize, main: &mut Self, again: bool| {
                 let done = main.settle_task(wave, task, again);
@@ -422,7 +426,9 @@ impl InlineWaveRunner<'_> {
                 }
                 (done, go_on)
             };
-            // A thread gets its copies with its first task.
+            // A thread gets its copies with its first task. It keeps them,
+            // and the passes' reused tables, for whichever tasks follow:
+            // what one leaves there must not show in the result of another.
             let task = loop {
                 match hand.next() {
                     None => return,
@@ -468,7 +474,8 @@ impl InlineWaveRunner<'_> {
                 }
             }
         };
-        let (_, settled) = in_turn(threads, needs, count, self, &work);
+        let ahead = AHEAD * threads.most();
+        let (_, settled) = in_turn(threads, needs, ahead, self, &work);
         (settled, failed.into_inner())
     }
 
