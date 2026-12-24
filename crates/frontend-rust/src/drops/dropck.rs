@@ -8,8 +8,10 @@
 //! `Vec<&'a T>`'s destruction leaves `'a` free); every field then
 //! requires what destroying it does, as rustc's `PhantomData<T>` stands
 //! for a `T` it owns. References, pointers, functions and scalars
-//! require nothing, nor does a type that needs no drop. The declarations
-//! are computed once, to a fixpoint for recursive ones.
+//! require nothing, nor does a type that needs no drop. A declaration is
+//! computed when a value of it is first destroyed, with those its fields
+//! hold, to a fixpoint for recursive ones: most aggregates of a crate are
+//! its libraries', which no body here destroys.
 //!
 //! What a value's own type decides stays with the value: a closure's
 //! captures, and the regions of a trait object, a projection or an
@@ -24,6 +26,7 @@ use crate::names::{Crate, FxMap, NONE};
 use crate::regions::rty::{self, RTy, RTypes};
 use crate::types::Typed;
 use crate::types::ty::{Region, TyId, TyKind, Types};
+use std::cell::OnceCell;
 
 /// What destroying a value of a nominal type requires, by its
 /// declaration's parameters.
@@ -49,7 +52,8 @@ fn insert(set: &mut Vec<u32>, at: u32) {
 
 #[derive(Default)]
 pub struct Dropck {
-    needs: Vec<Need>,
+    /// Each aggregate record's requirement, once asked.
+    needs: Vec<OnceCell<Box<Need>>>,
     /// The `PhantomData` and `Box` definitions, or [`NONE`]: each owns
     /// its first argument.
     owners: [u32; 2],
@@ -69,11 +73,9 @@ pub enum Required {
 
 impl Dropck {
     pub fn new(k: &Crate, typed: &Typed) -> Dropck {
-        let adts = &typed.adts;
-        let count = adts.adts.len();
         let lang = |name| k.lang_struct(name).unwrap_or(NONE);
         let mut out = Dropck {
-            needs: Vec::with_capacity(count),
+            needs: Vec::new(),
             owners: [lang("phantom_data"), lang("owned_box")],
             interior: FxMap::default(),
         };
@@ -81,40 +83,57 @@ impl Dropck {
         out
     }
 
-    /// How many aggregate records' requirements are decided.
+    /// How many aggregate records are known.
     pub fn len(&self) -> usize {
         self.needs.len()
     }
 
-    /// Decides the requirements of the aggregates declared since the
-    /// last were: those of an imported body decoded when an instance
-    /// demanded it ([`crate::monomorphization`]), whose fields hold earlier ones or
-    /// each other.
+    /// Makes room for the aggregates declared since: those of an imported
+    /// body decoded when an instance demanded it
+    /// ([`crate::monomorphization`]).
     pub fn extend(&mut self, typed: &Typed) {
-        let from = self.needs.len();
-        let count = typed.adts.adts.len();
-        if from == count {
-            return;
+        self.needs.resize_with(typed.adts.adts.len(), OnceCell::new);
+    }
+
+    /// What destroying a value of aggregate `adt` requires.
+    fn need(&self, typed: &Typed, adt: u32) -> &Need {
+        let cell = &self.needs[adt as usize];
+        if cell.get().is_none() {
+            self.decide(typed, adt);
         }
-        self.needs.resize(count, Need::default());
-        let order = declaration_order(typed, from);
+        cell.get().expect("a decided aggregate")
+    }
+
+    /// Decides the requirement of `root` and of the undecided aggregates it
+    /// holds, which hold earlier ones or each other.
+    #[cold]
+    fn decide(&self, typed: &Typed, root: u32) {
+        let order = self.declaration_order(typed, root);
+        let mut known: FxMap<u32, Box<Need>> = FxMap::default();
         loop {
             let mut changed = false;
             for &adt in &order {
-                let need = self.declared(typed, adt);
-                if need != self.needs[adt as usize] {
-                    self.needs[adt as usize] = need;
-                    changed = true;
+                let need = self.declared(typed, adt, &known);
+                if known.get(&adt).is_none_or(|old| **old != need) {
+                    // A first answer is news only to a record that holds
+                    // one met later, itself included.
+                    changed |= known.contains_key(&adt) || need != Need::default();
+                    known.insert(adt, Box::new(need));
                 }
             }
             if !changed {
-                return;
+                break;
             }
+        }
+        for (adt, need) in known {
+            let new = self.needs[adt as usize].set(need).is_ok();
+            debug_assert!(new, "an aggregate is decided once");
         }
     }
 
-    /// Declaration `adt`'s requirement from those known of its fields'.
-    fn declared(&self, typed: &Typed, adt: u32) -> Need {
+    /// Declaration `adt`'s requirement from those decided or `known` so far
+    /// of its fields'.
+    fn declared(&self, typed: &Typed, adt: u32, known: &FxMap<u32, Box<Need>>) -> Need {
         let (adts, types) = (&typed.adts, &typed.types);
         let a = adts.adts[adt as usize];
         let mut need = Need::default();
@@ -160,7 +179,10 @@ impl Dropck {
                     let Some(&inner) = adts.of_def.get(&def) else {
                         continue;
                     };
-                    let inner = &self.needs[inner as usize];
+                    let decided = self.needs[inner as usize].get();
+                    let Some(inner) = decided.or_else(|| known.get(&inner)) else {
+                        continue;
+                    };
                     let (args, targs) = (types.list(args), types.list(targs));
                     for &at in &inner.regions {
                         let region = args.get(at as usize).map(|&raw| Region::from_raw(raw));
@@ -180,6 +202,40 @@ impl Dropck {
             }
         }
         need
+    }
+
+    /// `root` and the undecided aggregates it holds by value, each after
+    /// those its fields hold (a recursive one's in the order met).
+    fn declaration_order(&self, typed: &Typed, root: u32) -> Vec<u32> {
+        let (adts, types) = (&typed.adts, &typed.types);
+        let mut order = Vec::new();
+        let mut seen: FxMap<u32, ()> = FxMap::default();
+        let mut stack = vec![(root, false)];
+        while let Some((adt, done)) = stack.pop() {
+            if done {
+                order.push(adt);
+                continue;
+            }
+            if seen.insert(adt, ()).is_some() {
+                continue;
+            }
+            stack.push((adt, true));
+            let a = adts.adts[adt as usize];
+            let mut held: Vec<TyId> = (a.first..a.first + a.count)
+                .flat_map(|v| adts.variant_fields(v).iter().map(|f| f.ty))
+                .collect();
+            while let Some(ty) = held.pop() {
+                if let TyKind::Adt { def, .. } = types.kind(ty)
+                    && let Some(&inner) = adts.of_def.get(&def)
+                    && self.needs[inner as usize].get().is_none()
+                    && !seen.contains_key(&inner)
+                {
+                    stack.push((inner, false));
+                }
+                held.extend_from_slice(&parts(types, ty));
+            }
+        }
+        order
     }
 
     /// Calls `f` on each requirement of destroying a value of type
@@ -213,7 +269,7 @@ impl Dropck {
                     let Some(&adt) = typed.adts.of_def.get(&def) else {
                         continue;
                     };
-                    let need = &self.needs[adt as usize];
+                    let need = self.need(typed, adt);
                     for &at in &need.regions {
                         if let Some(&raw) = rt.list(args).get(at as usize) {
                             f(Required::Region(Region::from_raw(raw)));
@@ -297,7 +353,7 @@ impl Dropck {
                     let Some(&adt) = typed.adts.of_def.get(&def) else {
                         continue;
                     };
-                    let need = &self.needs[adt as usize];
+                    let need = self.need(typed, adt);
                     let targs = types.list(targs);
                     let held = |at: &u32| targs.get(*at as usize).is_some_and(|&t| holds(typed, t));
                     if !need.regions.is_empty()
@@ -370,44 +426,6 @@ impl Plan {
             stack.extend(super::Planner::successors(block.term));
         }
     }
-}
-
-/// The aggregates from `from`, each after those its fields hold by
-/// value (a recursive one's in the order met).
-fn declaration_order(typed: &Typed, from: usize) -> Vec<u32> {
-    let (adts, types) = (&typed.adts, &typed.types);
-    let count = adts.adts.len();
-    let mut order = Vec::with_capacity(count - from);
-    let mut seen = vec![false; count];
-    seen[..from].fill(true);
-    let mut stack: Vec<(u32, bool)> = Vec::new();
-    for root in from as u32..count as u32 {
-        stack.push((root, false));
-        while let Some((adt, done)) = stack.pop() {
-            if done {
-                order.push(adt);
-                continue;
-            }
-            if std::mem::replace(&mut seen[adt as usize], true) {
-                continue;
-            }
-            stack.push((adt, true));
-            let a = adts.adts[adt as usize];
-            let mut held: Vec<TyId> = (a.first..a.first + a.count)
-                .flat_map(|v| adts.variant_fields(v).iter().map(|f| f.ty))
-                .collect();
-            while let Some(ty) = held.pop() {
-                if let TyKind::Adt { def, .. } = types.kind(ty)
-                    && let Some(&inner) = adts.of_def.get(&def)
-                    && !seen[inner as usize]
-                {
-                    stack.push((inner, false));
-                }
-                held.extend_from_slice(&parts(types, ty));
-            }
-        }
-    }
-    order
 }
 
 /// The types type checking type `ty` holds by value or names as an
