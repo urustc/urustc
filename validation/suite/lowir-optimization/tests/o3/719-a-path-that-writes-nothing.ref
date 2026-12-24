@@ -1,0 +1,132 @@
+global @calls : i32 [binding=internal] = zero
+
+function @use(%tag : i32, %value : i32) -> i32 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %t1 = select i32 %tag, %value, -1
+    return i32 %t1
+}
+function @one_value(%some : i1, %a : i32, %b : i32) -> i32 [no_inline=yes] {
+  block ^entry:
+    %sum = binary add i32 %a, %b
+    %t2 = select i32 %some, 1, 0
+    %result = call i32 @use(%t2, %sum)
+    return i32 %result
+}
+function @twice_the_same(%which : i32, %a : i32) -> i32 [no_inline=yes] {
+  block ^entry:
+    switch %which, ^empty, 1:^join, 2:^second
+
+  block ^second:
+    jump ^join
+
+  block ^empty:
+    jump ^join
+
+  block ^join:
+    %tag = phi i32 [^empty: 0, ^second: 2, ^entry: 1]
+    %result = call i32 @use(%tag, %a)
+    return i32 %result
+}
+function @two_values(%which : i32, %a : i32, %b : i32) -> i32 [no_inline=yes] {
+  block ^entry:
+    switch %which, ^empty, 1:^join, 2:^second
+
+  block ^second:
+    jump ^join
+
+  block ^empty:
+    jump ^join
+
+  block ^join:
+    %value = phi i32 [^empty: 0, ^second: %b, ^entry: %a]
+    %tag = phi i32 [^empty: 0, ^second: 2, ^entry: 1]
+    %result = call i32 @use(%tag, %value)
+    return i32 %result
+}
+function @next() -> i32 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %old = load i32 @calls
+    %new = binary add i32 %old, 1
+    store i32 %new, @calls
+    return i32 %new
+}
+function @made_on_the_path(%some : i1) -> i32 [no_inline=yes] {
+  block ^entry:
+    branch %some, ^full, ^join
+
+  block ^full:
+    %made = call i32 @next()
+    jump ^join
+
+  block ^join:
+    %value = phi i32 [^full: %made, ^entry: 0]
+    %tag = phi i32 [^full: 1, ^entry: 0]
+    %result = call i32 @use(%tag, %value)
+    return i32 %result
+}
+function @written_on_both(%some : i1, %a : i32) -> i32 [no_inline=yes] {
+  block ^entry:
+    %t1 = select i32 %some, %a, 0
+    %t2 = select i32 %some, 1, 2
+    %result = call i32 @use(%t2, %t1)
+    return i32 %result
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %r1 = call i32 @one_value(1, 40, 2)
+    %c1 = cmp eq i32 %r1, 42
+    branch %c1, ^b2, ^x1
+
+  block ^b2:
+    %r2 = call i32 @one_value(0, 40, 2)
+    %c2 = cmp eq i32 %r2, -1
+    branch %c2, ^b3, ^x2
+
+  block ^b3:
+    %r3 = call i32 @twice_the_same(2, 7)
+    %r4 = call i32 @twice_the_same(1, 5)
+    %r5 = call i32 @twice_the_same(3, 5)
+    %s3 = binary add i32 %r3, %r4
+    %s4 = binary add i32 %r5, %s3
+    %c3 = cmp eq i32 %s4, 11
+    branch %c3, ^b4, ^x3
+
+  block ^b4:
+    %r6 = call i32 @two_values(1, 100, 10)
+    %r7 = call i32 @two_values(2, 100, 10)
+    %r8 = call i32 @two_values(0, 100, 10)
+    %s6 = binary sub i32 %r6, %r7
+    %s7 = binary add i32 %r8, %s6
+    %c4 = cmp eq i32 %s7, 89
+    branch %c4, ^b5, ^x4
+
+  block ^b5:
+    %r9 = call i32 @made_on_the_path(0)
+    %r10 = call i32 @made_on_the_path(1)
+    %s9 = binary add i32 %r9, %r10
+    %c5 = cmp eq i32 %s9, 0
+    branch %c5, ^b6, ^x5
+
+  block ^b6:
+    %r11 = call i32 @written_on_both(1, 9)
+    %r12 = call i32 @written_on_both(0, 9)
+    %s11 = binary add i32 %r11, %r12
+    %c6 = cmp eq i32 %s11, 9
+    %t25 = select i32 %c6, 0, 6
+    return i32 %t25
+
+  block ^x1:
+    return i32 1
+
+  block ^x2:
+    return i32 2
+
+  block ^x3:
+    return i32 3
+
+  block ^x4:
+    return i32 4
+
+  block ^x5:
+    return i32 5
+}

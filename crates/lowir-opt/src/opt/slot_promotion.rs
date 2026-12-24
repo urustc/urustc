@@ -69,6 +69,25 @@ fn retyped_literal(body: &mut FunctionBody, v: Value, t: Type) -> Result<Value, 
     bits.high = 0;
     literal_value(body, ValueKind::Float, t.kind(), bits)
 }
+fn zero_of(body: &mut FunctionBody, t: Type) -> Result<Value, BadAlloc> {
+    let zero = Literal { low: 0, high: 0 };
+    if t.is_float() {
+        literal_value(body, ValueKind::Float, t.kind(), zero)
+    } else {
+        integer_value(body, zero)
+    }
+}
+/// What stands for `v` once the loads of promoted slots are gone.
+#[inline(always)]
+fn replaced(repl: &[Value], mut v: Value) -> Value {
+    while v.is(ValueKind::Temp)
+        && let Some(&next) = repl.get(v.index as usize)
+        && !next.is(ValueKind::None)
+    {
+        v = next;
+    }
+    v
+}
 #[inline(always)]
 fn storable_dense<'t>(
     tmps: IndexSpace<'t>,
@@ -196,6 +215,7 @@ struct RenameContext<'b, 'e, 's, 'c, 'g, 'm> {
     keep_handler: Option<(DenseSlice<'s, 'g, u8>, DenseSlice<'b, 'g, u8>)>,
     current: DenseSliceMut<'c, 'm, Value>,
     undo: &'m mut Vec<(u32, Value)>,
+    unwritten: &'m mut Vec<TempId>,
     repl: &'m mut Vec<Value>,
     remove: &'m mut Vec<u8>,
 }
@@ -391,31 +411,18 @@ impl<'b, 'e, 's, 'c, 'g, 'm> RenameContext<'b, 'e, 's, 'c, 'g, 'm> {
                     if let Some(op_pair) = b.operands.get_mut(off..off + 2)
                         && op_pair[0].index == block.raw()
                     {
-                        let mut v = self.current[c];
-                        if !v.is(ValueKind::None)
-                            && !(phi_type.is_float() && v.is(ValueKind::Integer))
-                        {
-                            op_pair[1] = v;
+                        let v = self.current[c];
+                        if v.is(ValueKind::None) {
+                            // Decided when every input is known.
+                            continue;
+                        }
+                        let v = if phi_type.is_float() && v.is(ValueKind::Integer) {
+                            phi_input(b, phi_type, v)?
                         } else {
-                            if v.is(ValueKind::None) {
-                                let zero = Literal { low: 0, high: 0 };
-                                v = if phi_type.is_float() {
-                                    crate::compat::cpp_try!(literal_value(
-                                        b,
-                                        ValueKind::Float,
-                                        phi_type.kind(),
-                                        zero,
-                                    ))
-                                } else {
-                                    crate::compat::cpp_try!(integer_value(b, zero))
-                                };
-                            }
-                            if phi_type.is_float() && v.is(ValueKind::Integer) {
-                                v = crate::compat::cpp_try!(phi_input(b, phi_type, v));
-                            }
-                            if let Some(dst) = b.operands.get_mut(off + 1) {
-                                *dst = v;
-                            }
+                            v
+                        };
+                        if let Some(dst) = b.operands.get_mut(off + 1) {
+                            *dst = v;
                         }
                     }
                 }
@@ -442,17 +449,8 @@ impl<'b, 'e, 's, 'c, 'g, 'm> RenameContext<'b, 'e, 's, 'c, 'g, 'm> {
                 let held = self.slts.slice(&b.slots)[s].r#type;
                 if self.current[c].is(ValueKind::None) {
                     crate::compat::cpp_try!(vector::push(self.undo, (c.raw(), self.current[c]),));
-                    let zero = Literal { low: 0, high: 0 };
-                    self.current[c] = if held.is_float() {
-                        crate::compat::cpp_try!(literal_value(
-                            b,
-                            ValueKind::Float,
-                            held.kind(),
-                            zero,
-                        ))
-                    } else {
-                        crate::compat::cpp_try!(integer_value(b, zero))
-                    };
+                    self.current[c] = zero_of(b, held)?;
+                    vector::push(self.unwritten, inst.result)?;
                 }
                 let val = if self.current[c].is_literal() {
                     crate::compat::cpp_try!(retyped_literal(b, self.current[c], inst.r#type))
@@ -591,6 +589,8 @@ struct SlotPromotion<'a, 'ctx> {
     remove: Vec<u8>,
     repl: Vec<Value>,
     undo: Vec<(u32, Value)>,
+    /// The loads that found nothing in their slot.
+    unwritten: Vec<TempId>,
     current: Vec<Value>,
     phis: Vec<(u32, InstId)>,
     phi_first: Vec<u32>,
@@ -651,6 +651,7 @@ impl<'a, 'ctx> SlotPromotion<'a, 'ctx> {
             phis: Vec::new(),
             current: Vec::new(),
             undo: Vec::new(),
+            unwritten: Vec::new(),
             repl: Vec::new(),
             remove: Vec::new(),
             phi_inputs: 0,
@@ -1766,6 +1767,7 @@ impl<'a, 'ctx> SlotPromotion<'a, 'ctx> {
         let reached_from_handler = &self.reached_from_handler;
         let current = &mut self.current;
         let undo = &mut self.undo;
+        let unwritten = &mut self.unwritten;
         let repl = &mut self.repl;
         let remove = &mut self.remove;
         IndexSpace::with3(
@@ -1810,6 +1812,7 @@ impl<'a, 'ctx> SlotPromotion<'a, 'ctx> {
                             keep_handler,
                             current: cands.slice_mut(current),
                             undo,
+                            unwritten,
                             repl,
                             remove,
                         };
@@ -1848,84 +1851,154 @@ impl<'a, 'ctx> SlotPromotion<'a, 'ctx> {
             },
         )
     }
-    #[inline(never)]
-    fn finish(&mut self) -> Result<(), BadAlloc> {
+    fn insert_phis(&mut self) -> Result<(), BadAlloc> {
+        if self.phis.is_empty() {
+            return Ok(());
+        }
         let b = &mut *self.c.body;
-        if !self.phis.is_empty() {
-            let num_slots = b.slots.len();
-            let num_cands = self.slots.len();
-            crate::compat::cpp_try!(IndexSpace::with2(
-                num_slots,
-                num_cands,
-                |slts, cands| -> Result<(), BadAlloc> {
-                    let valid_slots = cands.slice(slts.validate_slice(&self.slots));
-                    let candidate_d = slts.slice(&self.candidate);
-                    for (block, span) in self.phi_first.windows(2).enumerate() {
-                        let b0 = span[0] as usize;
-                        let b1 = span[1] as usize;
-                        if b0 == b1 {
-                            continue;
-                        }
-                        let Some(block_phis) = self.phis.get(b0..b1) else {
+        let num_slots = b.slots.len();
+        let num_cands = self.slots.len();
+        IndexSpace::with2(
+            num_slots,
+            num_cands,
+            |slts, cands| -> Result<(), BadAlloc> {
+                let valid_slots = cands.slice(slts.validate_slice(&self.slots));
+                let candidate_d = slts.slice(&self.candidate);
+                for (block, span) in self.phi_first.windows(2).enumerate() {
+                    let b0 = span[0] as usize;
+                    let b1 = span[1] as usize;
+                    if b0 == b1 {
+                        continue;
+                    }
+                    let Some(block_phis) = self.phis.get(b0..b1) else {
+                        continue;
+                    };
+                    for &(cand_raw, phi_id) in block_phis {
+                        let Some(c) = cands.get(cand_raw) else {
                             continue;
                         };
-                        for &(cand_raw, phi_id) in block_phis {
-                            let Some(c) = cands.get(cand_raw) else {
-                                continue;
-                            };
-                            if candidate_d[valid_slots[c]] == kNoId {
-                                continue;
-                            }
-                            insert_after(b, block as u32, kNoId, phi_id);
-                            let Some(&phi) = b.instructions.get(phi_id as usize) else {
-                                continue;
-                            };
-                            let start = phi.extra_first as usize;
-                            let count = phi.extra_count as usize;
-                            let mut j = 1usize;
-                            while j < count {
-                                let idx = start.wrapping_add(j);
-                                if b.operands.get(idx).is_some_and(|v| v.is(ValueKind::None)) {
-                                    let zero = Literal { low: 0, high: 0 };
-                                    let v = if phi.r#type.is_float() {
-                                        crate::compat::cpp_try!(literal_value(
-                                            b,
-                                            ValueKind::Float,
-                                            phi.r#type.kind(),
-                                            zero,
-                                        ))
-                                    } else {
-                                        crate::compat::cpp_try!(integer_value(b, zero))
-                                    };
-                                    if let Some(dst) = b.operands.get_mut(idx) {
-                                        *dst = v;
-                                    }
-                                }
-                                j += 2;
-                            }
+                        if candidate_d[valid_slots[c]] == kNoId {
+                            continue;
                         }
+                        insert_after(b, block as u32, kNoId, phi_id);
                     }
-                    Ok(())
-                },
-            ));
+                }
+                Ok(())
+            },
+        )
+    }
+    /// The phis with a path on which a slot was never written. A load that was
+    /// moved up to such a path, and found nothing, leaves the input open too.
+    fn open_phis(&mut self) -> Result<Vec<InstId>, BadAlloc> {
+        let mut open = Vec::new();
+        vector::reserve(&mut open, self.phis.len())?;
+        for &(_, phi) in &self.phis {
+            vector::push(&mut open, phi)?;
         }
+        if self.unwritten.is_empty() || self.c.level < 2 {
+            return Ok(open);
+        }
+        self.unwritten.sort_unstable();
+        let b = &mut *self.c.body;
+        for &block in &b.layout {
+            let mut i = b.blocks[block as usize].first;
+            while let Some(phi) = b.instructions.get(i as usize)
+                && phi.op == Opcode::Phi
+            {
+                let inputs = phi.extra_first as usize..(phi.extra_first + phi.extra_count) as usize;
+                let mut found = false;
+                for value in b.operands[inputs].iter_mut().skip(1).step_by(2) {
+                    if value.is(ValueKind::Temp)
+                        && self.unwritten.binary_search(&value.index).is_ok()
+                    {
+                        *value = Value::none();
+                        found = true;
+                    }
+                }
+                if found {
+                    vector::push(&mut open, i)?;
+                }
+                i = phi.next;
+            }
+        }
+        Ok(open)
+    }
+    /// Gives the paths on which a slot was never written a value. Any will do.
+    ///
+    /// Where the other paths all bring the same one and it exists on this path
+    /// too, there is nothing left to choose: the payload of an option is the
+    /// number it was made from, also where the option is none. Below O2 the
+    /// path always gets zero.
+    ///
+    /// A handler is dominated by the block whose call threw, but the values
+    /// made after that call do not exist in it.
+    fn fill_unwritten(&mut self) -> Result<(), BadAlloc> {
+        let mut block_of = Vec::new();
+        let mut from_handler = Vec::new();
+        for phi_id in self.open_phis()? {
+            let b = &mut *self.c.body;
+            let Some(&phi) = b.instructions.get(phi_id as usize) else {
+                continue;
+            };
+            let inputs = phi.extra_first as usize..(phi.extra_first + phi.extra_count) as usize;
+            let row = b.operands.get(inputs.clone()).unwrap_or(&[]);
+            if !row.chunks(2).any(|input| input[1].is(ValueKind::None)) {
+                continue;
+            }
+            let itself = Value::temp(phi.result);
+            let mut only = Value::none();
+            let mut agreed = self.c.level >= 2;
+            for input in row.chunks(2) {
+                let value = replaced(&self.repl, input[1]);
+                if !value.is(ValueKind::None) && value != itself {
+                    agreed &= only.is(ValueKind::None) || value == only;
+                    only = value;
+                }
+            }
+            let def = if agreed && only.is(ValueKind::Temp) {
+                b.temps[only.index as usize].def
+            } else {
+                kNoId
+            };
+            if def != kNoId && block_of.is_empty() {
+                find_handler_reached(&self.c.cfg, &mut from_handler)?;
+                vector::assign(&mut block_of, b.instructions.len(), kNoId)?;
+                for &block in &b.layout {
+                    let mut i = b.blocks[block as usize].first;
+                    while let Some(inst) = b.instructions.get(i as usize) {
+                        block_of[i as usize] = block;
+                        i = inst.next;
+                    }
+                }
+            }
+            let home = block_of.get(def as usize).copied();
+            for at in inputs.skip(1).step_by(2) {
+                if !b.operands[at].is(ValueKind::None) {
+                    continue;
+                }
+                let from = b.operands[at - 1].index;
+                let exists = home.map_or(def == kNoId, |home| {
+                    home != kNoId
+                        && from_handler[from as usize] == 0
+                        && self.c.cfg.reachable(from)
+                        && self.c.cfg.dominates(home, from)
+                });
+                b.operands[at] = if agreed && exists && !only.is(ValueKind::None) {
+                    only
+                } else {
+                    zero_of(b, phi.r#type)?
+                };
+            }
+        }
+        Ok(())
+    }
+    #[inline(never)]
+    fn finish(&mut self) -> Result<(), BadAlloc> {
+        self.insert_phis()?;
+        self.fill_unwritten()?;
+        let b = &mut *self.c.body;
         let repl: &[Value] = &self.repl;
         let remove: &[u8] = &self.remove;
-        let resolve = {
-            #[inline(always)]
-            |mut v: Value| {
-                while v.is(ValueKind::Temp) {
-                    let Some(&next_v) = repl.get(v.index as usize) else {
-                        break;
-                    };
-                    if next_v.is(ValueKind::None) {
-                        break;
-                    }
-                    v = next_v;
-                }
-                v
-            }
-        };
         IndexSpace::with2(b.blocks.len(), b.instructions.len(), |blks, insts| {
             let mut blocks = blks.slice_mut(&mut b.blocks);
             let mut instructions = insts.slice_mut(&mut b.instructions);
@@ -1958,7 +2031,7 @@ impl<'a, 'ctx> SlotPromotion<'a, 'ctx> {
                                 && let Some(&r) = repl.get(v.index as usize)
                                 && !r.is(ValueKind::None)
                             {
-                                *v = resolve(r);
+                                *v = replaced(repl, r);
                             }
                             Ok(())
                         },

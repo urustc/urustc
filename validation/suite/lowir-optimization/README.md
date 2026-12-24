@@ -867,6 +867,15 @@ for each pass, every value that a handler reads must still be defined on each
 way to it. One block that takes the values of the failing pass through phis
 is enough.
 
+In `719-a-path-that-writes-nothing`, a slot holds a tag and a number, and
+the path of the empty option writes only the tag. A slot that was not written
+may hold anything. At O3, use the number of the other paths there too, if
+they all write the same one and it exists on the path that writes none. The
+number then needs no choice in `one_value` and `twice_the_same`. In
+`two_values` the paths write different numbers, in `made_on_the_path` the
+number comes from a call on one path only, and in `written_on_both` nothing
+is missing.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

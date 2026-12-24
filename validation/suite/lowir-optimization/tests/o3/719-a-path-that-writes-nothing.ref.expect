@@ -1,0 +1,9 @@
+# explicit-outcomes
+
+# Only the tag depends on the path. The value is the same number on all.
+count(select) == 1 in @one_value
+count(phi) == 1 in @twice_the_same
+# These values do depend on the path.
+count(phi) == 2 in @two_values
+count(phi) == 2 in @made_on_the_path
+count(select) == 2 in @written_on_both
