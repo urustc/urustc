@@ -1698,6 +1698,10 @@ pub(crate) struct Cx<'a> {
     /// Those of both that a clause or bound of their declaration may still
     /// size ([`Cx::judge_late_sizes`]).
     late_sizes: Vec<sizecheck::LateSize>,
+    /// Definitions of associated types, after their impls, with a lifetime
+    /// that only the impl's predicates may constrain
+    /// ([`Cx::check_definition_lifetimes`]).
+    open_definitions: Vec<(u32, u32)>,
     /// Field uses waiting for their aggregate's late where-clauses (the
     /// semantic view, [`Cx::check_field_uses`]).
     pub late_field_uses: FxMap<u32, Vec<(u32, u32, u32, elab::NominalUse)>>,
@@ -2256,6 +2260,7 @@ impl<'a> Cx<'a> {
             field_uses: Vec::new(),
             field_sizes: Vec::new(),
             signature_sizes: Vec::new(),
+            open_definitions: Vec::new(),
             late_sizes: Vec::new(),
             late_field_uses: FxMap::default(),
             proofs: declproof::DeclProofs::default(),

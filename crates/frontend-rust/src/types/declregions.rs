@@ -179,7 +179,7 @@ impl RegionEnv {
 
 /// Whether `n` is an existential region of a proof, an implementation's
 /// lifetime that its header does not name.
-fn existential(n: RNode) -> bool {
+pub(super) fn existential(n: RNode) -> bool {
     let own = |v: u32| v > super::quantified::EXISTENTIAL;
     matches!(n, RNode::Region(r) if r.as_var().is_some_and(own))
 }

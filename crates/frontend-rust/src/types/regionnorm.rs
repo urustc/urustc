@@ -213,6 +213,11 @@ impl Bind<'_> {
     }
 }
 
+/// What selection gives of an impl ([`Typed::region_definition`]): its
+/// parameters' types, inside the impl itself how many binders the goal is
+/// under, and the lifetimes and types that a generic family is given.
+type Selected<'a> = (&'a [TyId], Option<u32>, (&'a [u32], &'a [TyId]));
+
 impl Typed {
     /// `ty`, a closure's erased output, as kept regions read it: its
     /// regions are the closure signature's own, no `'static`
@@ -747,15 +752,19 @@ impl Typed {
     /// Impl `imp`'s definition of associated type `def` for the goal
     /// `<goal[0] as Trait<args.., goal[1..]>>` (already selected up to
     /// regions, binding the impl's parameters to `matched`), under the
-    /// goal's regions; an impl lifetime the header does not name is
-    /// `'static` (as erasure makes it).
+    /// goal's regions; an impl lifetime that neither the header nor an
+    /// equality names is `'static` (as erasure makes it). In the impl
+    /// itself (`own`, how many binders the goal is under) its parameters and
+    /// lifetimes are themselves, one only an equality fixes too: `T` of
+    /// `impl<P, T> Deref for Pin<P> where P: Deref<Target = T>`, not
+    /// `P::Target`.
     pub(super) fn region_definition(
         &mut self,
         imp: u32,
         def: u32,
         args: List,
         goal: &[TyId],
-        (matched, family): (&[TyId], (&[u32], &[TyId])),
+        (matched, own, family): Selected<'_>,
         normal: &mut dyn FnMut(&mut Self, TyId) -> Option<TyId>,
     ) -> Option<TyId> {
         // A specializing impl's omitted type is its nearest defining
@@ -771,18 +780,18 @@ impl Typed {
             let erased: Vec<TyId> = goal.iter().map(|&t| self.types.erase_regions(t)).collect();
             let (anc, out) =
                 self.inherited_impl(imp, def, super::specialize::Item::Assoc, &erased)?;
-            return self.region_definition(anc, def, args, goal, (&out, family), normal);
+            return self.region_definition(anc, def, args, goal, (&out, None, family), normal);
         }
         let (self_def, tref) = {
             let i = &self.traits.impls[imp as usize];
             (i.self_def, i.tref)
         };
-        let own = self.traits.impls[imp as usize]
+        let definition = self.traits.impls[imp as usize]
             .assoc
             .iter()
             .find(|m| m.0 == def)?
             .1;
-        let template = self.defined_template(imp, own)?;
+        let template = self.defined_template(imp, definition)?;
         let params: Vec<u32> = self.params_of(self_def).iter().map(|p| p.def).collect();
         let mut bind = Bind {
             params: &params,
@@ -800,12 +809,25 @@ impl Typed {
             bind.parts(&self.types, t, g);
         }
         bind.lift(&mut self.types);
-        // A parameter only an associated equality fixes is its normal
-        // form over the walk's bindings; one the walk did not reach keeps
-        // its erased binding.
+        // A parameter or lifetime only an associated equality fixes is what
+        // its normal form has over the walk's bindings; a parameter the walk
+        // did not reach keeps its erased binding.
+        let lifetimes = self.traits.impls[imp as usize].lifetimes as usize;
+        bind.regions.resize(bind.regions.len().max(lifetimes), None);
+        if let Some(binders) = own {
+            for (slot, &matched) in bind.types.iter_mut().zip(matched) {
+                if *slot == NONE {
+                    *slot = matched;
+                }
+            }
+            for (slot, k) in bind.regions.iter_mut().zip(0..) {
+                slot.get_or_insert(Region::bound(binders, k));
+            }
+        }
+        if bind.types.contains(&NONE) || bind.regions.contains(&None) {
+            self.kept_equalities(self_def, &mut bind, normal);
+        }
         if bind.types.contains(&NONE) {
-            let into = (&mut bind.types[..], &bind.regions[..]);
-            self.kept_equalities(self_def, into, normal);
             let into = (&mut bind.types[..], &bind.regions[..]);
             self.kept_callables(self_def, &params, into, normal);
         }
@@ -865,12 +887,11 @@ impl Typed {
         Some(self.types.subst(template, s))
     }
 
-    /// Binds the parameters of impl `self_def` left unbound in `types`
-    /// (its header's region-keeping binding, [`Typed::region_definition`],
-    /// its lifetimes' in `regions`) that an associated equality's bare
-    /// value names, to its projection's normal form (`normal`, regions
-    /// kept; `None` on overflow), once the equality's inputs are bound:
-    /// `T` of
+    /// Binds the parameters and lifetimes of impl `self_def` that its
+    /// header leaves open in `bind` ([`Typed::region_definition`]) and an
+    /// associated equality's value names, to what its projection's normal
+    /// form has there (`normal`, regions kept; `None` on overflow), once
+    /// the equality's inputs are bound: `T` of
     /// `impl<T, I: SplitIter<Item = T>> Iterator for GenericSplitN<I>` at
     /// `GenericSplitN<Split<'2, U, P>>` is `&'2 [U]` (core's `SplitN`),
     /// where the erased binding's `&'static [U]` would demand `U:
@@ -878,100 +899,97 @@ impl Typed {
     fn kept_equalities(
         &mut self,
         self_def: u32,
-        (types, regions): (&mut [TyId], &[Option<Region>]),
+        bind: &mut Bind<'_>,
         normal: &mut dyn FnMut(&mut Self, TyId) -> Option<TyId>,
     ) {
-        let preds: Vec<super::traits::TraitRef> = self
-            .traits
-            .preds_of(self_def)
-            .iter()
+        let traits = &self.traits;
+        let mut pending: Vec<super::traits::TraitRef> = (traits.preds_of(self_def).iter())
             .map(|p| p.tref)
-            .filter(|p| self.traits.is_equality(p.def))
+            .filter(|p| traits.is_equality(p.def))
             .collect();
-        for _ in 0..types.len() {
-            let mut progress = false;
-            for p in &preds {
-                let items: Vec<TyId> = self.types.list(p.targs).to_vec();
-                let Some((&value, inputs)) = items.split_last() else {
-                    continue;
-                };
-                // A value other than a parameter (`Option<B>` of
-                // `FilterMap`'s `F: FnMut(I::Item) -> Option<B>`) binds
-                // where a closure's output has its signature's regions.
-                let index = match self.types.kind(value) {
-                    TyKind::Param { index, .. } => Some(index),
-                    _ => None,
-                };
-                let unbound = |types: &Types, t: TyId, out: &[TyId]| {
-                    (0..out.len())
-                        .any(|i| out[i] == NONE && super::adt::mentions_param(types, t, i as u32))
-                };
-                let open = match index {
-                    Some(index) => types.get(index as usize) == Some(&NONE),
-                    None => self.closure_outputs && unbound(&self.types, value, types),
-                };
-                if !open || inputs.iter().any(|&t| unbound(&self.types, t, types)) {
-                    continue;
-                }
-                let owner = self.traits.decls[self.traits.assoc_of[&p.def] as usize].def;
-                let targs = self.types.intern_list(inputs);
-                let projection = self.types.intern(TyKind::Projection {
-                    def: p.def,
-                    owner,
-                    args: p.args,
-                    targs,
-                });
-                let Some(projection) = self.types.bound_lifetimes(projection, 0, regions) else {
-                    continue;
-                };
-                let s = Subst {
-                    regions: None,
-                    types,
-                };
-                let projection = self.types.subst(projection, s);
-                let Some(mut found) = normal(self, projection) else {
-                    continue;
-                };
-                // A closure's output keeps its projection, which the
-                // region check relates through the closure's signature;
-                // an opaque's hidden needs take that signature's output,
-                // its regions no `'static` ([`Typed::closure_regions`]).
-                let called = match self.closure_outputs {
-                    true => self.closure_output(found, &mut |this: &mut Self, t| {
-                        normal(this, t).unwrap_or(t)
-                    }),
-                    false => None,
-                };
-                if let Some(output) = called {
-                    let marked = self.marked_projection(found);
-                    let Some(output) = normal(self, marked.unwrap_or(output)) else {
-                        continue;
-                    };
-                    found = match marked {
-                        Some(_) => output,
-                        None => self.closure_regions(output),
-                    };
-                }
-                let open = self.types.has_projections(found) && !self.types.has_params(found);
-                if open || self.types.names_local(found) {
-                    continue;
-                }
-                match index {
-                    Some(index) => types[index as usize] = found,
-                    None => {
-                        let params: Vec<u32> =
-                            self.params_of(self_def).iter().map(|p| p.def).collect();
-                        if !bind_kept(&mut self.types, &params, (value, found), types) {
-                            continue;
-                        }
-                    }
-                }
-                progress = true;
-            }
-            if !progress {
-                return;
+        // The equations of what is bound already are the predicates' own.
+        let eqs = bind.eqs.take();
+        loop {
+            let before = pending.len();
+            pending.retain(|p| !self.kept_equality(*p, bind, normal));
+            if pending.len() == before || pending.is_empty() {
+                break;
             }
         }
+        bind.eqs = eqs;
+    }
+
+    /// Binds what equality `p` gives, for [`Typed::kept_equalities`];
+    /// whether that is all it can.
+    fn kept_equality(
+        &mut self,
+        p: super::traits::TraitRef,
+        bind: &mut Bind<'_>,
+        normal: &mut dyn FnMut(&mut Self, TyId) -> Option<TyId>,
+    ) -> bool {
+        let items = Short::<TyId, 8>::of(self.types.list(p.targs), NONE);
+        let Some((&value, inputs)) = items.split_last() else {
+            return true;
+        };
+        let unbound = |types: &Types, t: TyId, out: &[TyId]| {
+            (0..out.len()).any(|i| out[i] == NONE && super::adt::mentions_param(types, t, i as u32))
+        };
+        let mut lifetimes = Vec::new();
+        if self.types.has_regions(value) {
+            super::assoc::constraining_regions(&self.types, value, 0, &mut lifetimes);
+        }
+        let mut open = lifetimes.iter().map(|&k| bind.regions.get(k as usize));
+        if !open.any(|r| r == Some(&None)) && !unbound(&self.types, value, &bind.types) {
+            return true;
+        }
+        if inputs.iter().any(|&t| unbound(&self.types, t, &bind.types)) {
+            return false;
+        }
+        let owner = self.traits.decls[self.traits.assoc_of[&p.def] as usize].def;
+        let targs = self.types.intern_list(inputs);
+        let projection = self.types.intern(TyKind::Projection {
+            def: p.def,
+            owner,
+            args: p.args,
+            targs,
+        });
+        let Some(projection) = (self.types).bound_lifetimes(projection, 0, &bind.regions) else {
+            return false;
+        };
+        let s = Subst {
+            regions: None,
+            types: &bind.types,
+        };
+        let projection = self.types.subst(projection, s);
+        let Some(mut found) = normal(self, projection) else {
+            return true;
+        };
+        // A closure's output keeps its projection, which the region check
+        // relates through the closure's signature; an opaque's hidden needs
+        // take that signature's output, its regions no `'static`
+        // ([`Typed::closure_regions`]).
+        let called = match self.closure_outputs {
+            true => self.closure_output(found, &mut |this: &mut Self, t| {
+                normal(this, t).unwrap_or(t)
+            }),
+            false => None,
+        };
+        if let Some(output) = called {
+            let marked = self.marked_projection(found);
+            let Some(output) = normal(self, marked.unwrap_or(output)) else {
+                return true;
+            };
+            found = match marked {
+                Some(_) => output,
+                None => self.closure_regions(output),
+            };
+        }
+        let open = self.types.has_projections(found) && !self.types.has_params(found);
+        if !open && !self.types.names_local(found) {
+            bind.parts(&self.types, value, found);
+            bind.lift(&mut self.types);
+        }
+        true
     }
 }
 
@@ -1033,7 +1051,7 @@ impl Typed {
                 continue;
             };
             if let Some(result) = normal(self, result) {
-                bind_kept(&mut self.types, params, (output, result), types);
+                bind_kept(&mut self.types, params, (output, result), types, &mut []);
             }
         }
     }
@@ -1124,12 +1142,14 @@ impl Types {
 
 /// Binds the unbound parameters (definitions `params`) of `template` to
 /// `actual`'s parts, which it matches up to regions, keeping `actual`'s
-/// regions (as a header's [`Bind`]); whether they match.
+/// regions (as a header's [`Bind`]), and the open ones of its lifetimes
+/// `regions` to those; whether they match.
 pub(super) fn bind_kept(
     types: &mut Types,
     params: &[u32],
     (template, actual): (TyId, TyId),
     out: &mut [TyId],
+    regions: &mut [Option<Region>],
 ) -> bool {
     let mut probe = out.to_vec();
     if !super::traits::match_concrete(types, template, actual, params, &mut probe) {
@@ -1138,7 +1158,7 @@ pub(super) fn bind_kept(
     let mut bind = Bind {
         params,
         types: out.to_vec(),
-        regions: Vec::new(),
+        regions: regions.to_vec(),
         eqs: None,
         below: Vec::new(),
         lengths: Vec::new(),
@@ -1146,6 +1166,7 @@ pub(super) fn bind_kept(
     bind.parts(types, template, actual);
     bind.lift(types);
     out.copy_from_slice(&bind.types);
+    regions.copy_from_slice(&bind.regions[..regions.len()]);
     true
 }
 

@@ -621,6 +621,12 @@ such as `A: Source<Value = B>` can fix the other field's type after
 a use determines `A`. Normalize the associated type for that subject
 before reporting an unconstrained `B`.
 
+An equality decides [a lifetime](../../validation/suite/rust-trait-solving/tests/spec/hosted-lifetimes-from-equalities/main.rs)
+as it decides a type. Under `impl<'a, T: Stream<Item = &'a str>>`, an associated
+type may name `'a`, and at a use `'a` is the lifetime of that stream's items.
+Accept a struct's parameter that only such a bound names. An outlives bound or a
+trait's lifetime argument decides nothing.
+
 ### Coherence and recursive obligations
 
 Validate all impls, including unused ones, for orphan legality and overlap within

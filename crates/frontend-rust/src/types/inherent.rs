@@ -23,6 +23,7 @@ use super::elab::Lower;
 use super::features::Feature;
 use super::generics::SIZED_BOUND;
 use super::infer::T;
+use super::traitimpls::{Constrained, Equated};
 use super::ty::{Region, TyId, TyKind};
 use super::{Cx, Subject, TResult, UNSUPPORTED};
 use crate::names::{DefKind, FxMap};
@@ -288,18 +289,12 @@ impl Cx<'_> {
     pub fn check_inherent_constrained(&mut self) -> TResult<()> {
         for self_def in std::mem::take(&mut self.out.inherent.unconstrained) {
             let template = self.out.inherent.selfs[&self_def].template;
-            let mut used = FxMap::default();
-            self.params_in(template, &mut used);
-            let mut header = Vec::new();
-            super::assoc::free_regions_at(&self.out.types, template, 0, &mut header);
+            let mut known = Constrained::default();
+            self.params_in(template, &mut known.params);
+            super::assoc::free_regions_at(&self.out.types, template, 0, &mut known.regions);
             let mut equalities = self.callable_equalities(self_def);
-            self.constrain_by_equalities(&mut used, &equalities, &header);
-            let unconstrained = |cx: &Self, used: &FxMap<u32, ()>| {
-                cx.params_of(self_def)
-                    .iter()
-                    .any(|p| !used.contains_key(&p.def))
-            };
-            if !unconstrained(self, &used) {
+            self.constrain_by_equalities(&mut known, &equalities);
+            if self.constrains_params(self_def, &known) {
                 continue;
             }
             // The written associated equalities, lowered now as an early
@@ -319,22 +314,12 @@ impl Cx<'_> {
                 self.early_bounds.insert(self_def, ());
             }
             for p in self.written_assumptions(self_def) {
-                if !self.out.traits.is_equality(p.def) {
-                    continue;
+                if self.out.traits.is_equality(p.def) {
+                    equalities.push(Equated::of(&self.out.types, p));
                 }
-                let mut regions = Vec::new();
-                let types = &self.out.types;
-                for &t in types
-                    .list(p.targs)
-                    .split_last()
-                    .map_or(&[][..], |(_, inputs)| inputs)
-                {
-                    super::assoc::free_regions_at(types, t, 0, &mut regions);
-                }
-                equalities.push((p.targs, regions));
             }
-            self.constrain_by_equalities(&mut used, &equalities, &header);
-            if unconstrained(self, &used) {
+            self.constrain_by_equalities(&mut known, &equalities);
+            if !self.constrains_params(self_def, &known) {
                 return Err(self.error(file, node, UNCONSTRAINED));
             }
         }

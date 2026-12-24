@@ -767,7 +767,7 @@ impl Body<'_, '_> {
         let own: Vec<u32> = self.cx.params_of(def).iter().map(|p| p.def).collect();
         let mut targs = vec![NONE; own.len()];
         let types = &mut self.cx.out.types;
-        if !super::regionnorm::bind_kept(types, &own, (result, expected), &mut targs)
+        if !super::regionnorm::bind_kept(types, &own, (result, expected), &mut targs, &mut [])
             || targs.contains(&NONE)
         {
             return;

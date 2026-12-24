@@ -20,6 +20,7 @@
 //! arguments. Both are monotone fixed points over the aggregates, run as
 //! worklists: an aggregate is revisited only when one it names changed.
 
+use super::traitimpls::{Constrained, Equated};
 use super::ty::{Region, TyId, TyKind};
 use super::{Cx, Predicate, Subject, TResult};
 use crate::syntax::NodeId;
@@ -133,22 +134,14 @@ impl Cx<'_> {
             if a.node == crate::names::NONE {
                 continue;
             }
-            if variances[n.first..n.first + n.count].contains(&Variance::Bi) {
-                return Err(self.error(a.file, NodeId::from_index(a.node), UNUSED));
+            let own = &variances[n.first..n.first + n.count];
+            let types = &tvariances[n.tfirst..n.tfirst + n.types.len()];
+            let unused = |(&is_type, &v): (&bool, &Variance)| is_type && v == Variance::Bi;
+            if !own.contains(&Variance::Bi) && !n.types.iter().zip(types).any(unused) {
+                continue;
             }
-            let unused = n
-                .types
-                .iter()
-                .enumerate()
-                .any(|(i, &is_type)| is_type && tvariances[n.tfirst + i] == Variance::Bi);
-            if unused
-                && !self.equality_constrained(
-                    n.def,
-                    &n.types,
-                    &tvariances[n.tfirst..n.tfirst + n.types.len()],
-                )
-            {
-                return Err(self.error(a.file, NodeId::from_index(a.node), UNUSED_TYPE));
+            if let Some(message) = self.unused_parameter(n, (own, types)) {
+                return Err(self.error(a.file, NodeId::from_index(a.node), message));
             }
         }
         let mut queue = order;
@@ -230,61 +223,41 @@ impl Cx<'_> {
         nodes
     }
 
-    /// Whether aggregate `def`'s bivariant type parameters are all
-    /// constrained by its equality bounds (rustc's
+    /// Why aggregate `n` is rejected: a lifetime, else a type parameter,
+    /// that neither its fields (whose uses give the variances) nor its
+    /// equality bounds constrain (rustc's
     /// `identify_constrained_generic_params` in
-    /// `check_variances_for_type_defn`): a bound `X: Tr<Out = V>` whose
-    /// inputs name only constrained parameters constrains those `V` names
-    /// outside a projection, to a fixed point (alloc's `DedupSortedIter<K,
-    /// V, I> where I: Iterator<Item = (K, V)>`). Its bounds are read only
-    /// for an aggregate that would otherwise be rejected.
-    fn equality_constrained(
+    /// `check_variances_for_type_defn`): `I: Iterator<Item = (K, &'a V)>`
+    /// constrains `K`, `'a` and `V` where a field uses `I`. Its bounds are
+    /// read only for an aggregate that would otherwise be rejected.
+    fn unused_parameter(
         &mut self,
-        def: u32,
-        is_type: &[bool],
-        tvariances: &[Variance],
-    ) -> bool {
-        let params: Vec<TyId> = self.out.params_of(def).iter().map(|p| p.term).collect();
-        let mut constrained: Vec<bool> = tvariances
-            .iter()
-            .zip(is_type)
-            .map(|(&v, &t)| !t || v != Variance::Bi)
-            .collect();
-        let mut equalities = Vec::new();
-        for r in self.aggregate_trait_preds(def) {
-            let targs = self.out.types.list(r.targs);
-            if self.out.traits.is_equality(r.def) && !targs.is_empty() {
-                equalities.push(targs.to_vec());
+        n: &Node,
+        (variances, tvariances): (&[Variance], &[Variance]),
+    ) -> Option<&'static str> {
+        let used = |&(_, &v): &(u32, &Variance)| v != Variance::Bi;
+        let regions = (0..).zip(variances).filter(used).map(|r| r.0);
+        let mut known = Constrained {
+            regions: regions.collect(),
+            ..Default::default()
+        };
+        let params = self.out.params_of(n.def);
+        for (p, (&is_type, &v)) in params.iter().zip(n.types.iter().zip(tvariances)) {
+            if !is_type || v != Variance::Bi {
+                known.params.insert(p.def, ());
             }
         }
+        let mut equalities = self.aggregate_trait_preds(n.def);
+        equalities.retain(|p| self.out.traits.is_equality(p.def));
         let types = &self.out.types;
-        let position = |ty: TyId| params.iter().position(|&p| p == ty);
-        let mut changed = true;
-        while changed {
-            changed = false;
-            for targs in &equalities {
-                let (value, inputs) = targs.split_last().expect("an equality's value");
-                let mut named = Vec::new();
-                for &ty in inputs {
-                    param_names(types, ty, true, &mut named);
-                }
-                if !named
-                    .iter()
-                    .all(|&t| position(t).is_none_or(|i| constrained[i]))
-                {
-                    continue;
-                }
-                named.clear();
-                param_names(types, *value, false, &mut named);
-                for t in named {
-                    if let Some(i) = position(t).filter(|&i| !constrained[i]) {
-                        constrained[i] = true;
-                        changed = true;
-                    }
-                }
-            }
+        let equalities: Vec<Equated> = (equalities.into_iter())
+            .map(|p| Equated::of(types, p))
+            .collect();
+        self.constrain_by_equalities(&mut known, &equalities);
+        match known.regions.len() < n.count {
+            true => Some(UNUSED),
+            false => (!self.constrains_params(n.def, &known)).then_some(UNUSED_TYPE),
         }
-        constrained.iter().all(|&c| c)
     }
 
     /// The aggregates (by index) a type names, its arguments' too: an
@@ -633,23 +606,6 @@ pub(crate) fn dependency_worklist<'a>(n: usize, uses: impl Fn(usize) -> &'a [u32
     }
     order.reverse();
     order
-}
-
-/// Pushes the direct component types of a structure other than a
-/// function pointer's.
-/// The type parameters `ty` names, those under a projection only when
-/// `projections` (rustc's `parameters_for` with
-/// `include_nonconstraining`).
-fn param_names(types: &super::ty::Types, ty: TyId, projections: bool, out: &mut Vec<TyId>) {
-    let mut stack = vec![ty];
-    while let Some(ty) = stack.pop() {
-        let kind = types.kind(ty);
-        match kind {
-            TyKind::Param { .. } => out.push(ty),
-            TyKind::Projection { .. } | TyKind::Opaque { .. } if !projections => {}
-            _ => push_children(types, kind, &mut stack),
-        }
-    }
 }
 
 /// Pushes the types `kind` is formed of, but a function item's.

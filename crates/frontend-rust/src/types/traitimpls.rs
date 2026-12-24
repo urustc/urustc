@@ -4,6 +4,7 @@
 //! its members mapped to the trait's and checked against them. Library
 //! impls get the semantic view's coherence and conformance records.
 
+use super::assoc::{constraining_regions, free_regions_at};
 use super::drops::{ImplFrame, SelfInfo};
 use super::elab::{Lower, Mode};
 use super::features::Feature;
@@ -26,6 +27,48 @@ const INCOMPATIBLE: &str = super::INCOMPATIBLE;
 /// The type uses an impl header writes, and how many of them (the first)
 /// its target does; the trait's arguments write the others.
 type HeaderUses = (Vec<super::elab::NominalUse>, usize);
+
+/// The parameters of an item that its header or fields, and then the
+/// equalities among its predicates, constrain: type and const parameters by
+/// definition, lifetimes by index.
+#[derive(Default)]
+pub(super) struct Constrained {
+    pub params: FxMap<u32, ()>,
+    pub regions: Vec<u32>,
+}
+
+/// An associated equality among an item's predicates: its projection's
+/// inputs and then its value, the item's lifetimes that the inputs name, and
+/// how many binders the value is under.
+pub(super) struct Equated {
+    items: List,
+    regions: Vec<u32>,
+    depth: u32,
+}
+
+impl Equated {
+    /// Equality predicate `p`.
+    pub(super) fn of(types: &super::ty::Types, p: TraitRef) -> Equated {
+        let mut regions: Vec<u32> = own_regions(types, p.args).collect();
+        let (_, inputs) = types.list(p.targs).split_last().unwrap_or((&NONE, &[]));
+        for &t in inputs {
+            free_regions_at(types, t, 0, &mut regions);
+        }
+        Equated {
+            items: p.targs,
+            regions,
+            depth: 0,
+        }
+    }
+}
+
+/// The item's lifetimes among the region arguments `args`.
+fn own_regions(types: &super::ty::Types, args: List) -> impl Iterator<Item = u32> + '_ {
+    (types.list(args).iter()).filter_map(|&raw| match Region::from_raw(raw).as_bound() {
+        Some((0, k)) => Some(k),
+        _ => None,
+    })
+}
 
 impl Cx<'_> {
     /// Checks every trait impl's header and members, in definition order.
@@ -388,18 +431,15 @@ impl Cx<'_> {
         // An impl an early evaluation made ready keeps its predicates,
         // constants and index entries (readiness).
         let early = self.ready.impls.contains_key(&at);
-        let (start, end) = match early {
-            true => self.out.traits.pred_range[&self_def],
-            false => {
-                let (done, range) = self.item_bounds(file, &item, &frame.lifetimes);
-                done?;
-                self.out.traits.pred_range.insert(self_def, range);
-                range
-            }
-        };
-        self.check_constrained(at, (start, end))?;
+        if !early {
+            let (done, range) = self.item_bounds(file, &item, &frame.lifetimes);
+            done?;
+            self.out.traits.pred_range.insert(self_def, range);
+        }
+        self.check_constrained(at)?;
         self.check_header_projections(at, self_def)?;
         self.map_assoc(at, trait_def, false)?;
+        self.check_definition_lifetimes(at)?;
         self.impl_probes(at);
         self.impl_bound_views(at);
         if !members.is_empty() {
@@ -586,26 +626,49 @@ impl Cx<'_> {
 
     /// Rejects trait impl `at` when a type or const parameter is not
     /// constrained by its trait application or by the value of an
-    /// associated equality among its predicates `preds` whose projection
-    /// inputs are constrained (rustc's `setup_constraining_predicates`
-    /// fixed point; a projection's parameters constrain nothing).
-    fn check_constrained(&mut self, at: u32, preds: (u32, u32)) -> TResult<()> {
-        let (self_def, tref) = {
-            let i = &self.out.traits.impls[at as usize];
-            (i.self_def, i.tref)
-        };
-        let targs = tref.targs;
-        let mut used = FxMap::default();
-        for &t in self.out.types.list(targs).to_vec().iter() {
-            self.params_in(t, &mut used);
+    /// associated equality among its predicates whose projection inputs are
+    /// constrained (rustc's `setup_constraining_predicates` fixed point; a
+    /// projection's parameters constrain nothing).
+    fn check_constrained(&mut self, at: u32) -> TResult<()> {
+        let imp = &self.out.traits.impls[at as usize];
+        let (self_def, tref) = (imp.self_def, imp.tref);
+        let mut known = Constrained::default();
+        for &t in self.out.types.list(tref.targs) {
+            self.params_in(t, &mut known.params);
         }
-        if self
-            .params_of(self_def)
-            .iter()
-            .all(|p| used.contains_key(&p.def))
-        {
+        if self.constrains_params(self_def, &known) {
             return Ok(());
         }
+        self.constrain_header(tref, &mut known);
+        let equalities = self.impl_equalities(at);
+        self.constrain_by_equalities(&mut known, &equalities);
+        if !self.constrains_params(self_def, &known) {
+            let (file, node, _) = self.item_of(self_def);
+            return Err(self.error(file, node, UNCONSTRAINED));
+        }
+        Ok(())
+    }
+
+    /// Whether `known` has every type and const parameter of `def`.
+    pub(super) fn constrains_params(&self, def: u32, known: &Constrained) -> bool {
+        (self.params_of(def).iter()).all(|p| known.params.contains_key(&p.def))
+    }
+
+    /// Adds to `known` the lifetimes that an impl's trait application `tref`
+    /// names.
+    pub(super) fn constrain_header(&self, tref: TraitRef, known: &mut Constrained) {
+        let types = &self.out.types;
+        for &t in types.list(tref.targs) {
+            free_regions_at(types, t, 0, &mut known.regions);
+        }
+        known.regions.extend(own_regions(types, tref.args));
+    }
+
+    /// What the predicates of trait impl `at` equate, the outputs of its
+    /// callable bounds too.
+    pub(super) fn impl_equalities(&mut self, at: u32) -> Vec<Equated> {
+        let imp = &self.out.traits.impls[at as usize];
+        let (self_def, tref) = (imp.self_def, imp.tref);
         // One projecting out of the impl's own trait application
         // constrains nothing (rustc's "sneaky attempt" case: `impl<I, U>
         // It for Flat<I> where Flat<I>: It<Item = U>` leaves `U` free).
@@ -616,61 +679,22 @@ impl Cx<'_> {
             let items = types.list(p.targs);
             owner == tref.def
                 && p.args == tref.args
-                && items[..items.len().saturating_sub(1)] == *types.list(targs)
+                && items[..items.len().saturating_sub(1)] == *types.list(tref.targs)
         };
-        // Each equality's value list and the impl lifetimes its trait
-        // arguments name: one naming a lifetime the header leaves free
-        // constrains nothing (rustc's `parameters_for` over the whole
-        // projection, regions included).
-        let mut equalities: Vec<(List, Vec<u32>)> = (preds.0..preds.1)
-            .map(|i| traits.preds[i as usize].tref)
+        let mut equalities: Vec<Equated> = (traits.preds_of(self_def).iter())
+            .map(|p| p.tref)
             .filter(|p| traits.is_equality(p.def) && !own(p))
-            .map(|p| {
-                let mut regions = Vec::new();
-                for &t in types
-                    .list(p.targs)
-                    .split_last()
-                    .map_or(&[][..], |(_, inputs)| inputs)
-                {
-                    super::assoc::free_regions_at(types, t, 0, &mut regions);
-                }
-                regions.extend(types.list(p.args).iter().filter_map(|&raw| {
-                    match Region::from_raw(raw).as_bound() {
-                        Some((0, k)) => Some(k),
-                        _ => None,
-                    }
-                }));
-                (p.targs, regions)
-            })
+            .map(|p| Equated::of(types, p))
             .collect();
         equalities.extend(self.callable_equalities(self_def));
-        // The impl lifetimes the header names.
-        let mut header = Vec::new();
-        for &t in self.out.types.list(targs) {
-            super::assoc::free_regions_at(&self.out.types, t, 0, &mut header);
-        }
-        for &raw in self.out.types.list(tref.args) {
-            if let Some((0, k)) = Region::from_raw(raw).as_bound() {
-                header.push(k);
-            }
-        }
-        self.constrain_by_equalities(&mut used, &equalities, &header);
-        if self
-            .params_of(self_def)
-            .iter()
-            .any(|p| !used.contains_key(&p.def))
-        {
-            let (file, node, _) = self.item_of(self_def);
-            return Err(self.error(file, node, UNCONSTRAINED));
-        }
-        Ok(())
+        equalities
     }
 
     /// Each callable bound of impl `self_def` as its `FnOnce::Output`
     /// equality over the subject and inputs (`impl<B, F: FnMut(u8) ->
     /// B>`), with the lifetimes its inputs name under the signature's
     /// binder.
-    pub(super) fn callable_equalities(&mut self, self_def: u32) -> Vec<(List, Vec<u32>)> {
+    pub(super) fn callable_equalities(&mut self, self_def: u32) -> Vec<Equated> {
         let mut out = Vec::new();
         for c in self.callables.get(&self_def).cloned().unwrap_or_default() {
             if let TyKind::Function { params, result, .. } = self.out.types.kind(c.sig) {
@@ -678,50 +702,53 @@ impl Cx<'_> {
                 items.extend_from_slice(self.out.types.list(params));
                 let mut regions = Vec::new();
                 for &t in &items[1..] {
-                    super::assoc::free_regions_at(&self.out.types, t, 1, &mut regions);
+                    free_regions_at(&self.out.types, t, 1, &mut regions);
                 }
                 items.push(result);
-                out.push((self.out.types.intern_list(&items), regions));
+                out.push(Equated {
+                    items: self.out.types.intern_list(&items),
+                    regions,
+                    depth: 1,
+                });
             }
         }
         out
     }
 
-    /// Extends `used` to the fixed point of `equalities` (each value list
-    /// and the impl lifetimes its inputs name): a value is constrained
-    /// once its inputs' parameters are and the lifetimes are among the
-    /// `header`'s (rustc's `setup_constraining_predicates`).
-    pub(super) fn constrain_by_equalities(
-        &mut self,
-        used: &mut FxMap<u32, ()>,
-        equalities: &[(List, Vec<u32>)],
-        header: &[u32],
-    ) {
-        let mut changed = true;
-        while changed {
-            changed = false;
-            for (list, regions) in equalities {
-                let Some((&value, inputs)) = self.out.types.list(*list).split_last() else {
-                    continue;
+    /// Extends `known` to the fixed point of `equalities`: what a value
+    /// names outside its projections is constrained once its inputs'
+    /// parameters and lifetimes are (rustc's
+    /// `setup_constraining_predicates`): `T: Iterator<Item = &'a U>`
+    /// constrains `'a` and `U`.
+    pub(super) fn constrain_by_equalities(&self, known: &mut Constrained, equalities: &[Equated]) {
+        let types = &self.out.types;
+        let mut open: Vec<&Equated> = equalities.iter().collect();
+        let mut stack = Vec::new();
+        loop {
+            let before = open.len();
+            open.retain(|equated| {
+                let Some((&value, inputs)) = types.list(equated.items).split_last() else {
+                    return false;
                 };
-                let inputs = inputs.to_vec();
-                let mut stack = inputs;
-                let mut ready = regions.iter().all(|k| header.contains(k));
-                while let Some(t) = stack.pop() {
+                let mut ready = equated.regions.iter().all(|k| known.regions.contains(k));
+                stack.clear();
+                stack.extend_from_slice(inputs);
+                while ready && let Some(t) = stack.pop() {
                     if let TyKind::Param { def, .. } | TyKind::ConstParam { def, .. } =
-                        self.out.types.kind(t)
-                        && !used.contains_key(&def)
+                        types.kind(t)
                     {
-                        ready = false;
-                        break;
+                        ready = known.params.contains_key(&def);
                     }
-                    self.out.types.parts(t, &mut stack);
+                    types.parts(t, &mut stack);
                 }
-                let before = used.len();
                 if ready {
-                    self.params_in(value, used);
+                    self.params_in(value, &mut known.params);
+                    constraining_regions(types, value, equated.depth, &mut known.regions);
                 }
-                changed |= used.len() != before;
+                !ready
+            });
+            if open.len() == before {
+                return;
             }
         }
     }

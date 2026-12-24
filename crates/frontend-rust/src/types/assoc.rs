@@ -361,7 +361,6 @@ impl Cx<'_> {
         };
         // A family definition declares its parameters after the impl's
         // and matches its declaration's generics.
-        let impl_regions = frame.lifetimes.len() as u32;
         if Self::is_family_item(&item) {
             frame.lifetimes =
                 self.declare_family(def, self_def, (&frame.lifetimes, frame.count))?;
@@ -406,9 +405,14 @@ impl Cx<'_> {
         self.ready.definitions_open.remove(&def);
         let (t, uses, firsts) = lowered?;
         let ty = t.as_canon().expect("declaration types are canonical");
-        let tref = self.out.traits.impls[at as usize].tref;
-        if !self.constrained_regions(ty, tref, impl_regions) {
-            return Err(self.error(file, node, UNCONSTRAINED_LIFETIME));
+        if !self.constrained_regions(ty, at, false) {
+            // An equality of the impl's may constrain the lifetime, once
+            // its bounds are lowered.
+            let (file, _, item) = self.item_of(self_def);
+            if !self.has_bounds(file, &item) {
+                return Err(self.error(file, node, UNCONSTRAINED_LIFETIME));
+            }
+            self.open_definitions.push((at, def));
         }
         if !self.out.types.is_well_formed(ty) {
             return Err(self.error(file, node, ILL_FORMED));
@@ -454,28 +458,47 @@ impl Cx<'_> {
         Ok(ty)
     }
 
-    /// Whether every impl lifetime definition `ty` names (free of its
-    /// function pointer binders) is constrained: named by the impl's
-    /// trait application `tref` (its `Self` or trait arguments, rustc's
-    /// E0207 for lifetimes an associated type uses).
-    fn constrained_regions(&self, ty: TyId, tref: TraitRef, impl_regions: u32) -> bool {
-        let types = &self.out.types;
+    /// Whether definition `ty` of impl `at` names only lifetimes of the
+    /// impl (free of its function pointer binders) that its trait
+    /// application names, its `Self` or trait arguments, and else
+    /// equalities among its predicates constrain (rustc's E0207 for
+    /// lifetimes an associated type uses).
+    fn constrained_regions(&mut self, ty: TyId, at: u32, equalities: bool) -> bool {
+        let imp = &self.out.traits.impls[at as usize];
+        let (self_def, tref) = (imp.self_def, imp.tref);
         let mut used = Vec::new();
-        free_regions(types, ty, &mut used);
-        // A family's own lifetimes are its parameters.
+        free_regions_at(&self.out.types, ty, 0, &mut used);
+        // A family's own lifetimes, past the impl's, are its parameters.
+        let impl_regions = self.impl_frames[&self_def].lifetimes.len() as u32;
         used.retain(|&r| r < impl_regions);
         if used.is_empty() {
             return true;
         }
-        let mut constrained: Vec<u32> = types
-            .list(tref.args)
-            .iter()
-            .filter_map(|&raw| Region::from_raw(raw).as_bound().map(|b| b.1))
-            .collect();
-        for &t in types.list(tref.targs) {
-            free_regions(types, t, &mut constrained);
+        let mut known = super::traitimpls::Constrained::default();
+        self.constrain_header(tref, &mut known);
+        if equalities {
+            for &t in self.out.types.list(tref.targs) {
+                self.params_in(t, &mut known.params);
+            }
+            let equalities = self.impl_equalities(at);
+            self.constrain_by_equalities(&mut known, &equalities);
         }
-        used.iter().all(|r| constrained.contains(r))
+        used.iter().all(|r| known.regions.contains(r))
+    }
+
+    /// Rejects a definition of impl `at` with a lifetime that not even the
+    /// impl's predicates constrain, now that they are known.
+    pub(super) fn check_definition_lifetimes(&mut self, at: u32) -> TResult<()> {
+        let mut open = std::mem::take(&mut self.open_definitions);
+        for def in open.extract_if(.., |d| d.0 == at).map(|d| d.1) {
+            let ty = self.out.traits.assoc_ty[&def];
+            if !self.constrained_regions(ty, at, true) {
+                let (file, node, _) = self.item_of(def);
+                return Err(self.error(file, node, UNCONSTRAINED_LIFETIME));
+            }
+        }
+        self.open_definitions = open;
+        Ok(())
     }
 
     /// Rejects impl `at`'s associated type definitions whose normalization
@@ -1657,6 +1680,7 @@ impl Cx<'_> {
             imp: None,
             env: Some(env),
             regions: false,
+            binders: 0,
         };
         self.with_records(|out| out.normalize_at(ty, nx, &mut Work::new(), 0))
     }
@@ -1673,6 +1697,7 @@ impl Cx<'_> {
             imp: None,
             env: Some(env),
             regions: true,
+            binders: 0,
         };
         // While a proof records lifetime needs, a closure's output is its
         // signature's, its regions free ([`super::Typed::closure_outputs`]):
@@ -1704,6 +1729,7 @@ impl Cx<'_> {
             imp: None,
             env: Some(env),
             regions: keep.is_some(),
+            binders: 0,
         };
         self.with_records(|typed| match keep {
             Some(regions) => {
@@ -1800,6 +1826,20 @@ struct Norm<'e> {
     env: Option<&'e [TraitRef]>,
     /// Whether selected definitions keep the goal's regions.
     regions: bool,
+    /// How many function and object binders the goal is under, counted where
+    /// an impl's own lifetimes are kept ([`Norm::below`]).
+    binders: u32,
+}
+
+impl Norm<'_> {
+    /// The normalization of what is `levels` binders below.
+    fn below(self, levels: u32) -> Self {
+        let counted = self.regions && self.imp.is_some();
+        Norm {
+            binders: self.binders + if counted { levels } else { 0 },
+            ..self
+        }
+    }
 }
 
 /// How many function binders deeper goal region arguments `goal` sit
@@ -2037,6 +2077,7 @@ impl super::Typed {
                 imp,
                 env: None,
                 regions: false,
+                binders: 0,
             },
             &mut Work::new(),
             0,
@@ -2066,6 +2107,7 @@ impl super::Typed {
             imp,
             env,
             regions: true,
+            binders: 0,
         };
         self.normalize_at(ty, nx, &mut Work::new(), 0)
     }
@@ -2093,7 +2135,9 @@ impl super::Typed {
         if !self.types.has_projections(ty) {
             return ty;
         }
-        if let Some(&done) = w.memo.get(&ty) {
+        // A value under more binders names the impl's lifetimes otherwise.
+        let shared = nx.binders == 0;
+        if shared && let Some(&done) = w.memo.get(&ty) {
             return done;
         }
         if w.budget == 0 {
@@ -2103,7 +2147,7 @@ impl super::Typed {
         w.budget -= 1;
         let before = std::mem::replace(&mut self.normalize_overflow, false);
         let out = self.normalize_kind(ty, nx, w, depth);
-        if !self.normalize_overflow {
+        if shared && !self.normalize_overflow {
             w.memo.insert(ty, out);
         }
         self.normalize_overflow |= before;
@@ -2210,8 +2254,8 @@ impl super::Typed {
                 binders,
                 is_unsafe,
                 c_abi,
-                params: self.normalize_list(params, nx, w, depth),
-                result: self.normalize_at(result, nx, w, depth),
+                params: self.normalize_list(params, nx.below(1), w, depth),
+                result: self.normalize_at(result, nx.below(1), w, depth),
             },
             TyKind::FnItem {
                 def,
@@ -2234,12 +2278,15 @@ impl super::Typed {
                 args,
                 targs,
                 region,
-            } => TyKind::Dynamic {
-                shape,
-                args,
-                targs: self.normalize_list(targs, nx, w, depth),
-                region,
-            },
+            } => {
+                let levels = self.types.object_level(self.types.list(shape));
+                TyKind::Dynamic {
+                    shape,
+                    args,
+                    targs: self.normalize_list(targs, nx.below(levels), w, depth),
+                    region,
+                }
+            }
             TyKind::Never
             | TyKind::Foreign { .. }
             | TyKind::Prim(_)
@@ -2510,11 +2557,8 @@ impl super::Typed {
                 let mut terms: Vec<TyId> =
                     self.params_of(self_def).iter().map(|p| p.term).collect();
                 if nx.regions {
-                    // Its parameters are themselves, one only an equality
-                    // fixes too (`T` of `impl<P, T> Deref for Pin<P> where
-                    // P: Deref<Target = T>`, not `P::Target`).
                     let own_term = &mut |_: &mut Self, _| None;
-                    let matched = (&terms[..], family);
+                    let matched = (&terms[..], Some(nx.binders), family);
                     return self.region_definition(own, def, args, &goal, matched, own_term);
                 }
                 terms.extend_from_slice(family.1);
@@ -2637,7 +2681,7 @@ impl super::Typed {
                 def,
                 args,
                 &goal,
-                (&out, family),
+                (&out, None, family),
                 &mut normal,
             );
         }
@@ -2866,6 +2910,7 @@ impl super::Typed {
             imp: None,
             env: None,
             regions: false,
+            binders: 0,
         };
         self.bind_equalities_at(self_def, params, out, nx, (&mut Work::new(), 1));
     }
@@ -3125,14 +3170,30 @@ impl super::Typed {
 }
 
 /// Pushes the index of each impl lifetime (`bound(0, k)` outside the
-/// function pointer binders) `ty` names.
-fn free_regions(types: &super::ty::Types, ty: TyId, out: &mut Vec<u32>) {
-    free_regions_at(types, ty, 0, out);
+/// function pointer binders) `ty` names, a type that sits under `depth`
+/// function binders (a function signature's parameter).
+pub(super) fn free_regions_at(types: &super::ty::Types, ty: TyId, depth: u32, out: &mut Vec<u32>) {
+    named_regions(types, ty, (depth, true), out);
 }
 
-/// [`free_regions`] of a type that sits under `depth` function binders
-/// (a function signature's parameter).
-pub(super) fn free_regions_at(types: &super::ty::Types, ty: TyId, depth: u32, out: &mut Vec<u32>) {
+/// [`free_regions_at`] outside the projections of `ty`, which constrain
+/// nothing that they name.
+pub(super) fn constraining_regions(
+    types: &super::ty::Types,
+    ty: TyId,
+    depth: u32,
+    out: &mut Vec<u32>,
+) {
+    named_regions(types, ty, (depth, false), out);
+}
+
+/// [`free_regions_at`], those in projections with `projected`.
+fn named_regions(
+    types: &super::ty::Types,
+    ty: TyId,
+    (depth, projected): (u32, bool),
+    out: &mut Vec<u32>,
+) {
     let push = |r: Region, depth: u32, out: &mut Vec<u32>| {
         if let Some((d, k)) = r.as_bound()
             && d == depth
@@ -3150,6 +3211,7 @@ pub(super) fn free_regions_at(types: &super::ty::Types, ty: TyId, depth: u32, ou
                 push(region, depth, out);
                 stack.push((referent, depth));
             }
+            TyKind::Projection { .. } if !projected => {}
             TyKind::Adt { args, targs, .. } | TyKind::Projection { args, targs, .. } => {
                 for &raw in types.list(args) {
                     push(Region::from_raw(raw), depth, out);

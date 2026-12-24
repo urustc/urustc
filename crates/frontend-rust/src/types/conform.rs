@@ -16,7 +16,7 @@
 //! by the region check ([`crate::regions`]). Scratch types roll back.
 
 use super::adt::{CLONE, COPY};
-use super::declregions::RNode;
+use super::declregions::{RNode, chained, existential};
 use super::elab::{Lower, Mode};
 use super::generics::{ParamDecl, SIZED_BOUND};
 use super::infer::T;
@@ -805,7 +805,13 @@ impl Cx<'_> {
         let needs = std::mem::replace(&mut self.proofs.needs, saved.0).unwrap_or_default();
         self.proofs.env = saved.1;
         self.proofs.owner = saved.2;
-        for n in needs {
+        // A lifetime of the impl that only an equality names (`impl<'a, T:
+        // Iterator<Item = &'a u8>> Source for W<T>`) is the proof's own: the
+        // rest is required through it.
+        for n in &*chained(&needs) {
+            if existential(n.long) || existential(n.short) {
+                continue;
+            }
             match (n.long, n.short) {
                 (RNode::Region(a), RNode::Region(b)) => out.push(Predicate {
                     subject: Subject::Region(a),

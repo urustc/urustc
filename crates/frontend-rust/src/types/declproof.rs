@@ -2967,9 +2967,13 @@ impl Cx<'_> {
             // `impl<B, I: Iterator, F: FnMut(I::Item) -> B> Iterator for
             // Map<I, F>` at core's `LinesMap` (`impl<'a> FnOnce<(&'a
             // str,)>`) is `&'2 str`, not the erased match's `&'static str`.
-            if types.contains(&NONE) {
+            // So is a lifetime.
+            if types.contains(&NONE) || slots.contains(&None) {
+                let keep = Some(&mut slots[..]);
                 let at = (depth, file, node);
-                self.bind_from_equalities(env, (self_def, &params), &mut types, Some(&slots), at)?;
+                self.bind_from_equalities(env, (self_def, &params), &mut types, keep, at)?;
+            }
+            if types.contains(&NONE) {
                 self.bind_from_callables(env, (self_def, &params), &mut types, Some(&slots));
             }
             for (t, &o) in types.iter_mut().zip(out.iter()) {
@@ -3082,13 +3086,14 @@ impl Cx<'_> {
     /// C>` names no `C` for a `T` that is not `Deref`, and `C: Ct` before
     /// it would ask the same impl of `Ct` again, for ever.
     /// `keep` keeps the normal form's regions (the region proof's
-    /// bindings, [`Cx::impl_proves`]), the impl's lifetimes bound to its.
+    /// bindings, [`Cx::impl_proves`]), and binds there the impl's lifetimes
+    /// that only an equality's value names.
     fn bind_from_equalities(
         &mut self,
         env: &[TraitRef],
         (self_def, params): (u32, &[u32]),
         out: &mut [TyId],
-        keep: Option<&[Option<Region>]>,
+        mut keep: Option<&mut [Option<Region>]>,
         (depth, file, node): (u32, u32, NodeId),
     ) -> TResult<bool> {
         let preds: Vec<TraitRef> = self
@@ -3100,7 +3105,7 @@ impl Cx<'_> {
             .filter(|p| self.out.traits.is_equality(p.def))
             .collect();
         loop {
-            let unbound_before = out.iter().filter(|&&t| t == NONE).count();
+            let mut progress = false;
             for p in &preds {
                 let items: Vec<TyId> = self.out.types.list(p.targs).to_vec();
                 let Some((&value, inputs)) = items.split_last() else {
@@ -3117,12 +3122,13 @@ impl Cx<'_> {
                     TyKind::Param { index, .. } => Some(index),
                     _ => None,
                 };
-                // One naming regions binds nothing here: the impl
-                // lifetimes only it names have no slot in the region
-                // proof (`I: It<Item = &'a U>`).
                 let open = match index {
                     Some(index) => out.get(index as usize) == Some(&NONE),
-                    None => unbound(value) && !self.out.types.has_regions(value),
+                    None => {
+                        unbound(value)
+                            || (keep.as_ref())
+                                .is_some_and(|slots| self.names_open_lifetime(value, slots))
+                    }
                 };
                 if !open || inputs.iter().any(|&t| unbound(t)) {
                     continue;
@@ -3135,7 +3141,7 @@ impl Cx<'_> {
                     args: p.args,
                     targs,
                 });
-                if let Some(regions) = keep {
+                if let Some(regions) = &keep {
                     match self.out.types.bound_lifetimes(projection, 0, regions) {
                         Some(bound) => projection = bound,
                         None => continue,
@@ -3146,7 +3152,7 @@ impl Cx<'_> {
                     types: out,
                 };
                 let projection = self.out.types.subst(projection, s);
-                let normal = match keep {
+                let normal = match &keep {
                     Some(_) => self.normalize_keeping(projection, env),
                     None => self.normalize_assuming(projection, env),
                 };
@@ -3154,7 +3160,7 @@ impl Cx<'_> {
                     continue;
                 }
                 if let (None, TyKind::Projection { def, targs, .. }) =
-                    (keep, self.out.types.kind(normal))
+                    (&keep, self.out.types.kind(normal))
                     && def == p.def
                 {
                     let mut goal = self.out.types.list(targs).to_vec();
@@ -3166,12 +3172,13 @@ impl Cx<'_> {
                         return Ok(false);
                     }
                 }
+                let before = open_slots(out, keep.as_deref());
                 match index {
                     Some(index) => out[index as usize] = normal,
                     None => {
                         let types = &mut self.out.types;
-                        let matched = match keep {
-                            Some(_) => bind_kept(types, params, (value, normal), out),
+                        let matched = match &mut keep {
+                            Some(slots) => bind_kept(types, params, (value, normal), out, slots),
                             None => {
                                 let mut bound = out.to_vec();
                                 let matched =
@@ -3190,11 +3197,22 @@ impl Cx<'_> {
                         }
                     }
                 }
+                progress |= open_slots(out, keep.as_deref()) < before;
             }
-            if out.iter().filter(|&&t| t == NONE).count() == unbound_before {
+            if !progress {
                 return Ok(true);
             }
         }
+    }
+
+    /// Whether `ty` constrains a lifetime of an impl's that `slots` leave
+    /// open.
+    fn names_open_lifetime(&self, ty: TyId, slots: &[Option<Region>]) -> bool {
+        let mut named = Vec::new();
+        if self.out.types.has_regions(ty) && slots.contains(&None) {
+            super::assoc::constraining_regions(&self.out.types, ty, 0, &mut named);
+        }
+        named.iter().any(|&k| slots.get(k as usize) == Some(&None))
     }
 
     /// Whether impl `self_def`'s conditions hold under its arguments.
@@ -3432,4 +3450,10 @@ impl Cx<'_> {
         }
         self.check_needs(method, &needs)
     }
+}
+
+/// How many of an impl's parameters and lifetimes have no binding yet.
+fn open_slots(types: &[TyId], lifetimes: Option<&[Option<Region>]>) -> usize {
+    let lifetimes = lifetimes.unwrap_or(&[]).iter().filter(|r| r.is_none());
+    types.iter().filter(|&&t| t == NONE).count() + lifetimes.count()
 }
