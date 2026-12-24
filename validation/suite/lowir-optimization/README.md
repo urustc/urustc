@@ -860,6 +860,13 @@ the other functions. In `by_two` the counters move by different steps, in
 `tested_late` the first round runs before any test, and in `goes_on` the
 loop continues after `left` was zero.
 
+In `718-a-cleanup-on-the-way-out-of-a-short-loop`, `total` throws from a loop
+of four passes. At O3, write out the four passes. The block that throws opens
+a cleanup whose handler reads a value from that block. If you copy a block
+for each pass, every value that a handler reads must still be defined on each
+way to it. One block that takes the values of the failing pass through phis
+is enough.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

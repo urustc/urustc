@@ -1,0 +1,137 @@
+declare global @__external_rtti_vtable____class_type_info [role=rtti_class, binding=strong, object=_ZTVN10__cxxabiv117__class_type_infoE]
+
+declare function @__external_runtime____cxa_allocate_exception(%arg0 : i64) -> ptr [role=eh_allocate_exception, linkage=c, binding=strong, object=__cxa_allocate_exception]
+declare function @__external_runtime____cxa_throw(%arg0 : ptr, %arg1 : ptr, %arg2 : ptr) -> void [return=noreturn, role=eh_throw, linkage=c, binding=strong, object=__cxa_throw]
+declare function @__external_runtime____cxa_begin_catch(%arg0 : ptr) -> ptr [role=eh_begin_catch, linkage=c, binding=strong, object=__cxa_begin_catch]
+declare function @__external_runtime____cxa_end_catch() -> void [role=eh_end_catch, linkage=c, binding=strong, object=__cxa_end_catch]
+
+global @__typeinfo_name__struct_Err [storage=readonly, binding=weak, object=_ZTS3Err] = {
+  i8 51
+  i8 69
+  i8 114
+  i8 114
+  i8 0
+}
+global @__rtti_struct_Err [storage=readonly, binding=weak, object=_ZTI3Err] = {
+  ptr addr @__external_rtti_vtable____class_type_info + 16
+  ptr addr @__typeinfo_name__struct_Err
+}
+global @small : obj<32x8> [binding=internal] = {
+  i64 1
+  i64 20
+  i64 100
+  i64 3
+}
+global @large : obj<32x8> [binding=internal] = {
+  i64 1
+  i64 20
+  i64 107
+  i64 300
+}
+global @recorded : i64 [binding=internal] = zero
+
+function @throw(%value : i64) -> void [return=noreturn, binding=internal, no_inline=yes] {
+  block ^entry:
+    %e = call ptr @__external_runtime____cxa_allocate_exception(8)
+    store i64 %value, %e
+    %info = addr @__rtti_struct_Err
+    call void @__external_runtime____cxa_throw(%e, %info, 0)
+    unreachable
+}
+function @record(%over : i64) -> void [binding=internal, no_inline=yes] {
+  block ^entry:
+    store i64 %over, @recorded
+    return void
+}
+function @total(%numbers : ptr) -> i64 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %t1 = load i64 %numbers
+    %t2 = cmp ugt i64 %t1, 100
+    branch %t2, ^fail, ^unrolled_1
+
+  block ^unrolled_1:
+    %t3 = index i64 %numbers, 1
+    %t4 = load i64 %t3
+    %t5 = cmp ugt i64 %t4, 100
+    branch %t5, ^fail, ^unrolled_2
+
+  block ^unrolled_2:
+    %t6 = index i64 %numbers, 2
+    %t7 = load i64 %t6
+    %t8 = cmp ugt i64 %t7, 100
+    branch %t8, ^fail, ^unrolled_3
+
+  block ^unrolled_3:
+    %t9 = index i64 %numbers, 3
+    %t10 = load i64 %t9
+    %t11 = cmp ugt i64 %t10, 100
+    branch %t11, ^fail, ^unrolled_4
+
+  block ^unrolled_4:
+    %t12 = binary add i64 %t1, %t4
+    %t13 = binary add i64 %t12, %t7
+    %t14 = binary add i64 %t13, %t10
+    return i64 %t14
+
+  block ^fail:
+    %t15 = phi i64 [^entry: 0, ^unrolled_1: 1, ^unrolled_2: 2, ^unrolled_3: 3]
+    %t16 = phi i64 [^entry: %t1, ^unrolled_1: %t4, ^unrolled_2: %t7, ^unrolled_3: %t10]
+    %over = binary sub i64 %t16, 100
+    eh_cleanup ^undo
+    call void @throw(%t15)
+    unreachable
+
+  block ^undo:
+    call void @record(%over)
+    eh_end
+    resume
+}
+function @position(%numbers : ptr) -> i64 [binding=internal, no_inline=yes] {
+  block ^entry:
+    eh_try ^caught
+    %sum = call i64 @total(%numbers)
+    eh_end
+    return i64 9
+
+  block ^caught:
+    eh_catch @__rtti_struct_Err, 1
+    %x = exception ptr
+    %object = call ptr @__external_runtime____cxa_begin_catch(%x)
+    %at = load i64 %object
+    call void @__external_runtime____cxa_end_catch()
+    eh_end
+    return i64 %at
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %small = addr @small
+    %sum = call i64 @total(%small)
+    %sum_bad = cmp ne i64 %sum, 124
+    branch %sum_bad, ^one, ^second
+
+  block ^second:
+    %none = call i64 @position(%small)
+    %none_bad = cmp ne i64 %none, 9
+    branch %none_bad, ^two, ^third
+
+  block ^third:
+    %large = addr @large
+    %at = call i64 @position(%large)
+    %at_bad = cmp ne i64 %at, 2
+    branch %at_bad, ^three, ^fourth
+
+  block ^fourth:
+    %over = load i64 @recorded
+    %over_bad = cmp ne i64 %over, 7
+    %t11 = select i32 %over_bad, 4, 0
+    return i32 %t11
+
+  block ^one:
+    return i32 1
+
+  block ^two:
+    return i32 2
+
+  block ^three:
+    return i32 3
+}

@@ -1,0 +1,5 @@
+# explicit-outcomes
+
+# One load for each pass, and no loop that counts them.
+count(load) == 4 in @total
+none(cmp ult) in @total

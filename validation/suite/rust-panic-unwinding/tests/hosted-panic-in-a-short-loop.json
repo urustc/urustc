@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "unwind",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-panic-in-a-short-loop/main.rs",
+  "source_sha256": "dd05a641ce0774dc5723c1b6015ca4768fb2875f6c748766187ac10061044964",
+  "stdout": "124\n42\ntoo large by 1\nposition Some(0)\ntoo large by 7\nposition Some(2)\ntoo large by 800\nposition Some(3)\ntoo large by 100\nposition Some(0)\ntoo large by 5\nposition Some(2)\n"
+}
