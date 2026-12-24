@@ -353,6 +353,9 @@ impl Walk<'_> {
         let TyKind::FnItem { sig, .. } = self.typed.types.kind(item) else {
             return None;
         };
+        // A function that only a library's body names was declared after
+        // the unit revealed the opaque results of those it knew.
+        let sig = self.typed.reveal(sig);
         let args: Vec<TyId> = self.typed.types.list(targs).to_vec();
         Some(self.copied_ty(sig, &args, targs))
     }

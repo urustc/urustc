@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-shared-opaque-results/main.rs": "e551512ffafc7ae0fe3f1dd113b5faaaedff61835a7b53d7d0ad449e74626822",
+    "spec/hosted-shared-opaque-results/shelf.rs": "23b8115ed3270c671d4646101af672e83ea57506a4e21290d309c73eaaf415c0"
+  },
+  "guests": [
+    {
+      "name": "shelf",
+      "edition": "2024",
+      "source": "spec/hosted-shared-opaque-results/shelf.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-shared-opaque-results/main.rs"
+    }
+  ],
+  "stdout": "17\n2\nSome((\"item 3\", 1))\n"
+}
