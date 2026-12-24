@@ -10,6 +10,10 @@ use crate::compat::indexed::{
 };
 use crate::compat::{BadAlloc, heap, sequence, vector};
 
+#[path = "cfg_cleanup/graph_edits.rs"]
+mod graph_edits;
+use graph_edits::{EDITED, GONE, HandlerRows, REACHED, TOOK_EH};
+
 pub(super) struct CfgCompactKey(());
 
 const kCfgRounds: u32 = 8;
@@ -1184,6 +1188,7 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
         crate::compat::cpp_try!(self.ensure_cfg());
         let mut changed = false;
         let entry = self.body().layout.first().copied().unwrap_or(kNoId);
+        let whole = self.reaches_all();
         let n = self.c.cfg.block_count as usize;
         let inst_len = self.c.body.instructions.len();
         let mut touched = Vec::new();
@@ -1326,10 +1331,10 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
                         redirect_successors(body, last, b_raw, target_raw);
                     }
                     remove_phi_incoming(body, target_raw, b_raw);
-                    touched_d[b] = 1;
-                    touched_d[target] = 1;
+                    touched_d[b] = GONE;
+                    touched_d[target] = REACHED;
                     for &p in &preds {
-                        touched_d[p] = 1;
+                        touched_d[p] = EDITED;
                     }
                     changed = true;
                     #[cfg(not(feature = "telemetry-off"))]
@@ -1344,6 +1349,13 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
                 Ok(())
             },
         ));
+        if changed {
+            if whole {
+                crate::compat::cpp_try!(self.take_out(&touched, &HandlerRows::default()));
+            } else {
+                self.c.invalidate_cfg();
+            }
+        }
         Ok(changed)
     }
 
@@ -1351,19 +1363,20 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
         crate::compat::cpp_try!(self.ensure_cfg());
         let mut changed = false;
         let n = self.c.cfg.block_count as usize;
-        let mut dead = Vec::new();
-        crate::compat::cpp_try!(vector::assign(&mut dead, n, 0u8));
+        let mut state = Vec::new();
+        crate::compat::cpp_try!(vector::assign(&mut state, n, 0u8));
+        let mut handlers = HandlerRows::default();
         let mut repl = Vec::new();
         let temps_len = self.body().temps.len();
         crate::compat::cpp_try!(vector::assign(&mut repl, temps_len, Value::none()));
         let mut replaced = false;
         let inst_len = self.body().instructions.len();
-        IndexSpace::with3(n, inst_len, temps_len, |blks, insts, temps| {
+        let joined = IndexSpace::with3(n, inst_len, temps_len, |blks, insts, temps| {
             let cfg = &self.c.cfg;
             let body = &mut *self.c.body;
             let flags = blks.slice(&cfg.flags);
             let preds = cfg.pred.bind(blks, blks);
-            let mut dead_d = blks.slice_mut(&mut dead);
+            let mut state_d = blks.slice_mut(&mut state);
             let mut repl_d = temps.slice_mut(&mut repl);
             let entry = body.layout.first().copied().unwrap_or(kNoId);
             let layout_len = body.layout.len();
@@ -1378,7 +1391,7 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
                         let Some(a) = blks.get(a_raw) else {
                             continue;
                         };
-                        if dead_d[a] != 0 {
+                        if state_d[a] & GONE != 0 {
                             continue;
                         }
                         let Some(last_id) = insts.next_link(blocks_s[a].last) else {
@@ -1393,7 +1406,7 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
                             continue;
                         };
                         if b == a
-                            || dead_d[b] != 0
+                            || state_d[b] & GONE != 0
                             || b_raw == entry
                             || flags[b] & (BF_HANDLER | BF_ADDRESS) != 0
                             || preds.row_len(b) != 1
@@ -1477,7 +1490,15 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
                     if a_last_for_rename != kNoId {
                         rename_phi_successors(body, a_last_for_rename, b_raw, a_raw);
                     }
-                    dead_d[b] = 1;
+                    let mut taken = EDITED | (state_d[b] & TOOK_EH);
+                    if flags[b] & BF_EH != 0 {
+                        taken |= TOOK_EH;
+                    }
+                    state_d[a] |= taken;
+                    state_d[b] = GONE;
+                    if !cfg.handler.is_empty() {
+                        crate::compat::cpp_try!(handlers.join(&cfg.handler, a_raw, b_raw));
+                    }
                     #[cfg(not(feature = "telemetry-off"))]
                     {
                         self.c.stats.blocks_merged = self.c.stats.blocks_merged.wrapping_add(1);
@@ -1501,7 +1522,7 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
                         break;
                     };
                     if next_b == a
-                        || dead_d[next_b] != 0
+                        || state_d[next_b] & GONE != 0
                         || next_b_raw == entry
                         || flags[next_b] & (BF_HANDLER | BF_ADDRESS) != 0
                         || preds.row_len(next_b) != 1
@@ -1513,11 +1534,13 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
                     b = next_b;
                 }
             }
+            Ok(())
         });
+        crate::compat::cpp_try!(joined);
         if !changed {
             return Ok(false);
         }
-        crate::compat::cpp_try!(self.remove_block_from_layout(&dead));
+        crate::compat::cpp_try!(self.take_out(&state, &handlers));
         if replaced {
             apply_merge_replacements(&mut self.c.body, &mut repl);
         }
@@ -1606,14 +1629,13 @@ impl<'a, 'ctx> CfgCleanup<'a, 'ctx> {
                 ) || changed;
             }
             if changed || seen.bare_jump {
-                changed =
-                    step(crate::compat::cpp_try!(self.bypass_empty_blocks()), self.c) || changed;
+                changed = crate::compat::cpp_try!(self.bypass_empty_blocks()) || changed;
             }
             if changed {
                 crate::compat::cpp_try!(self.remove_unreachable());
             }
             if changed || seen.jump {
-                changed = step(crate::compat::cpp_try!(self.merge_blocks()), self.c) || changed;
+                changed = crate::compat::cpp_try!(self.merge_blocks()) || changed;
             }
             if !changed {
                 break;

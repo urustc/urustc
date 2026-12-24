@@ -1087,3 +1087,22 @@ fn sequential_builder_orphan_prefix_reads_in_bounds() {
         });
     });
 }
+
+#[test]
+fn blocks_leave_a_dfs_order_as_if_the_walk_had_passed_them() {
+    // 0 reaches 4, 4 reaches 2 and 3, 2 reaches 1; then 4 and 2 leave.
+    let mut dfs = OwnedDfsOrder::default();
+    IndexSpace::with(6, |blks| {
+        let at = |b| blks.expect(b);
+        dfs.reset(blks.len()).unwrap();
+        let mut w = dfs.start_root(blks, at(0)).unwrap();
+        for (from, to) in [(0, 4), (4, 2), (2, 1), (4, 3)] {
+            w.discover(at(from), at(to)).unwrap();
+        }
+    });
+    let mut numbers = vec![7; 2];
+    dfs.take_out(|b| b == 4 || b == 2, &mut numbers).unwrap();
+    assert_eq!(dfs.vertices(), &[0, 1, 3]);
+    assert_eq!(dfs.parents(), &[NO_INDEX, 0, 0]);
+    assert_eq!(dfs.indices(), &[0, 1, NO_INDEX, 2, NO_INDEX, NO_INDEX]);
+}

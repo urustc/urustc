@@ -1539,6 +1539,12 @@ impl OwnedIdxVec {
         self.data.reverse();
     }
 
+    /// Keep the entries `keep` names, in their order.
+    #[inline(always)]
+    pub fn retain(&mut self, mut keep: impl FnMut(u32) -> bool) {
+        self.data.retain(|&value| keep(value));
+    }
+
     #[inline(always)]
     pub fn push<'id>(
         &mut self,
@@ -2037,6 +2043,47 @@ impl OwnedDfsOrder {
         vector::assign(&mut self.index, block_count, NO_INDEX)?;
         self.vertex.clear();
         self.parent.clear();
+        Ok(())
+    }
+
+    /// Take the vertices `gone` names out of the order, as if the walk had
+    /// passed from the parent of each straight to its children. The root stays.
+    /// The entries that stay are numbered anew without a gap, so `bind` finds
+    /// each index and parent below the new vertex count.
+    pub fn take_out(
+        &mut self,
+        gone: impl Fn(u32) -> bool,
+        numbers: &mut Vec<u32>,
+    ) -> Result<(), BadAlloc> {
+        let count = self.vertex.len();
+        if self.block_bound == INVALID_BOUND || self.parent.len() != count {
+            invalid_csr_panic("OwnedDfsOrder::take_out on an uncommitted order");
+        }
+        // The new number of each old vertex; of one that is gone, the new
+        // number of the closest vertex above it that stays.
+        vector::assign(numbers, count, NO_INDEX)?;
+        let mut kept = 0usize;
+        for v in 0..count {
+            let block = self.vertex[v];
+            let above = self.parent[v];
+            let parent = if above == NO_INDEX {
+                NO_INDEX
+            } else {
+                numbers[above as usize]
+            };
+            if v != 0 && gone(block) {
+                self.index[block as usize] = NO_INDEX;
+                numbers[v] = parent;
+                continue;
+            }
+            self.index[block as usize] = kept as u32;
+            self.vertex[kept] = block;
+            self.parent[kept] = parent;
+            numbers[v] = kept as u32;
+            kept += 1;
+        }
+        self.vertex.truncate(kept);
+        self.parent.truncate(kept);
         Ok(())
     }
 
