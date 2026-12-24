@@ -580,6 +580,14 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             Value::none()
         }
     }
+    /// Whether the object at `f` is one that only this function reads and
+    /// writes, at places it knows.
+    fn private_object(&self, f: AddressFacts) -> bool {
+        (f.base == ValueKind::Slot
+            && self.escaped.get(f.index as usize).copied() == Some(0)
+            && self.passed.get(f.index as usize).copied().unwrap_or(0) == 0)
+            || self.private_allocation(f)
+    }
     #[inline(never)]
     fn forward_narrow_load(
         &mut self,
@@ -607,10 +615,7 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             return Ok(None);
         }
         let generation = self.generation;
-        let private = (at.base == ValueKind::Slot
-            && self.escaped.get(at.index as usize).copied() == Some(0)
-            && self.passed.get(at.index as usize).copied().unwrap_or(0) == 0)
-            || self.private_allocation(at);
+        let private = self.private_object(at);
         let resolve = |repl: &[Value], mut v: Value| {
             while v.is(ValueKind::Temp) {
                 let Some(&r) = repl.get(v.index as usize) else {
@@ -922,6 +927,10 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             if moved != kNoId {
                 return Ok(LoadAction::Moved(moved));
             }
+            let joined = inst.r#type.is_vector()
+                && self.c.level >= 2
+                && self.private_object(at)
+                && crate::compat::cpp_try!(self.joined_load((block, prev, i), &inst, at));
             crate::compat::cpp_try!(self.remember_at(
                 at,
                 key,
@@ -930,7 +939,10 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
                 inst.flags & IF_TYPED.0 != 0,
                 false,
             ));
-            Ok(LoadAction::Retained)
+            Ok(match joined {
+                true => LoadAction::Copied,
+                false => LoadAction::Retained,
+            })
         }
     }
     #[inline]
@@ -1244,5 +1256,7 @@ mod facts;
 mod load_forwarding;
 #[path = "memory_forwarding/stores.rs"]
 mod stores;
+#[path = "memory_forwarding/vector_loads.rs"]
+mod vector_loads;
 pub use load_forwarding::forward_memory;
 use load_forwarding::{increment_loads, increment_stores};

@@ -938,6 +938,15 @@ work of the pass. It has to lie well above the number of variants that real
 programs match, or a long match becomes several switches in a row. In
 `length_or_next` a test in the middle asks about another word and stays.
 
+In `728-vector-of-stored-scalars`, functions store the lanes of a private
+array one by one and then load the whole array as a vector. A processor does
+not combine several waiting stores for one load, so the load takes long.
+Where memory forwarding knows a scalar of four or eight bytes for each part
+of the vector, join the scalars with `vector` operations (`fromi64` and
+`punpcklqdq` in `pair`) and drop the load; the stores then have no reader.
+Known lanes make a constant (`reversed`). Keep the load when a later store
+changed a part of a lane, or when another function can write the array.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

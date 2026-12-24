@@ -1,0 +1,110 @@
+global @words : obj<16x4> [binding=internal] = {
+  i32 1
+  i32 2
+  i32 3
+  i32 4
+}
+global @__vector_literal_0000000a00000014fffffff9000003e8 : obj<16x16> [storage=readonly, binding=internal] = {
+  i64 -30064770072
+  i64 42949672980
+}
+
+function @pair(%a : i64, %b : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %t1 = vector fromi64 %a
+    %t2 = vector fromi64 %b
+    %both = vector punpcklqdq %t1, %t2
+    %twice = vector paddq %both, %both
+    %swapped = vector pshufd %twice, 78
+    %sums = vector paddq %twice, %swapped
+    %sum = vector toi64 %sums
+    return i64 %sum
+}
+function @squares(%a : f32, %b : f32, %c : f32, %d : f32) -> f32 [no_inline=yes] {
+  block ^entry:
+    %t1 = vector fromf32 %a
+    %t2 = vector fromf32 %b
+    %t3 = vector unpcklps %t1, %t2
+    %t4 = vector fromf32 %c
+    %t5 = vector fromf32 %d
+    %t6 = vector unpcklps %t4, %t5
+    %all = vector movlhps %t3, %t6
+    %squared = vector mulps %all, %all
+    %upper = vector movhlps %squared, %squared
+    %pairs = vector addps %squared, %upper
+    %odd = vector pshufd %pairs, 1
+    %sum = vector addss %pairs, %odd
+    %result = vector tof32 %sum
+    return f32 %result
+}
+function @reversed(%words : ptr) -> i32 [no_inline=yes] {
+  block ^entry:
+    %t1 = addr @__vector_literal_0000000a00000014fffffff9000003e8
+    %weights = load v128 %t1
+    %values = load v128 %words
+    %sums = vector paddd %weights, %values
+    %last = vector pshufd %sums, 3
+    %high = vector toi32 %last
+    %next = vector pshufd %sums, 1
+    %low = vector toi32 %next
+    %result = binary mul i32 %high, %low
+    return i32 %result
+}
+function @again(%a : i64, %b : i64, %c : u32) -> i64 [no_inline=yes] {
+  slot $lanes : obj<16x16>
+
+  block ^entry:
+    %low = addr $lanes
+    %high = index i8 %low, 8
+    %odd = index i8 %low, 4
+    store i64 %a, %low
+    store i64 %b, %high
+    store u32 %c, %odd
+    %both = load v128 %low
+    %swapped = vector pshufd %both, 78
+    %sums = vector paddq %both, %swapped
+    %sum = vector toi64 %sums
+    return i64 %sum
+}
+function @seen(%a : i64, %b : i64) -> i64 [no_inline=yes] {
+  slot $lanes : obj<16x16>
+
+  block ^entry:
+    %low = addr $lanes
+    %high = index i8 %low, 8
+    store i64 %a, %low
+    store i64 %b, %high
+    call void @negated(%low)
+    %both = load v128 %low
+    %swapped = vector pshufd %both, 78
+    %sums = vector paddq %both, %swapped
+    %sum = vector toi64 %sums
+    return i64 %sum
+}
+function @negated(%lanes : ptr) -> void [no_inline=yes] {
+  block ^entry:
+    %a = load i64 %lanes
+    %b = binary sub i64 0, %a
+    store i64 %b, %lanes
+    return void
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %words = addr @words
+    %pair = call i64 @pair(5000000000, -7)
+    %squares = call f32 @squares(1f, -2f, 3f, 0.5f)
+    %reversed = call i32 @reversed(%words)
+    %again = call i64 @again(-1, 1, 2)
+    %seen = call i64 @seen(3, 10)
+    %a0 = cmp eq i64 %pair, 9999999986
+    %a1 = cmp eq f32 %squares, 14.25f
+    %a2 = cmp eq i32 %reversed, -70
+    %a3 = cmp eq i64 %again, 12884901888
+    %a4 = cmp eq i64 %seen, 7
+    %b0 = binary and i1 %a0, %a1
+    %b1 = binary and i1 %a2, %a3
+    %c0 = binary and i1 %b0, %b1
+    %good = binary and i1 %a4, %c0
+    %t16 = select i32 %good, 0, 1
+    return i32 %t16
+}

@@ -1,0 +1,10 @@
+# The lanes meet in a register, and the array is gone.
+none(slot) in @pair
+none(store) in @pair
+none(slot) in @squares
+none(store) in @squares
+none(slot) in @reversed
+none(store) in @reversed
+# One lane was written in parts; another function wrote one.
+count(load) >= 1 in @again
+count(load) >= 1 in @seen
