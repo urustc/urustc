@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-imported-callable-objects/main.rs": "4c7ae340799f4b8a04c06eba31134aa51a834005309b9b65286913da6e6bdf24",
+    "spec/hosted-imported-callable-objects/orders.rs": "388297aa5bccf302fd21ab5f5f6732de14d91c0c033ad593bf8bcbb16e0a78ad"
+  },
+  "guests": [
+    {
+      "name": "orders",
+      "edition": "2024",
+      "source": "spec/hosted-imported-callable-objects/orders.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-imported-callable-objects/main.rs"
+    }
+  ],
+  "stdout": "Attack([(1, 2)])\nBlock([])\nWait(7)\nDistance(4.5, \"km\") false\nDistance(18.0, \"km\")\n7 3\ntrue\n"
+}
