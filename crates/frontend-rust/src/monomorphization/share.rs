@@ -12,7 +12,8 @@
 //! crate's compilation, as in a shared type identity
 //! ([`crate::types::typeid`]). What the compiling crate numbers itself has
 //! no key: a closure, an opaque type, and so an instance that one of them
-//! is an argument of.
+//! is an argument of. An instance that returns a future is each unit's own,
+//! whose walk plans the future's frame.
 //!
 //! An instance's code depends on nothing else but the overflow checks and
 //! the panic strategy of the crate that compiles it. A library's
@@ -332,6 +333,9 @@ impl Walk<'_> {
         let Some(sig) = self.instance_signature(def, targs) else {
             return false;
         };
+        if self.returns_generated(sig) {
+            return false;
+        }
         let external = External {
             krate,
             number,
@@ -351,6 +355,29 @@ impl Walk<'_> {
         };
         let args: Vec<TyId> = self.typed.types.list(targs).to_vec();
         Some(self.copied_ty(sig, &args, targs))
+    }
+
+    /// Whether the result of signature `sig` holds the value of a generated
+    /// body (a future). The unit plans the frame of one as it walks the body
+    /// that makes it ([`super::generated`]), and has to know the frame of each
+    /// it holds, whether or not it resumes it.
+    fn returns_generated(&mut self, sig: TyId) -> bool {
+        let types = &mut self.typed.types;
+        let TyKind::Function { result, .. } = types.kind(sig) else {
+            return false;
+        };
+        let mut left = vec![result];
+        while let Some(t) = left.pop() {
+            if types.generated(t).is_some() {
+                return true;
+            }
+            if let TyKind::Closure { id, targs, .. } = types.kind(t) {
+                let captured = types.closure_fields(id, targs);
+                left.extend_from_slice(types.list(captured));
+            }
+            types.parts(t, &mut left);
+        }
+        false
     }
 
     /// Instance `i`, demanded again: one that a library has compiled gets

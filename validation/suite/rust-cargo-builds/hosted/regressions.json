@@ -1004,6 +1004,7 @@
     "pa21/tests/hosted-nested-opaque-capture-reject.json",
     "pa21/tests/hosted-nested-opaque-results.json",
     "pa24/tests/hosted-trait-result-inputs.json",
-    "pa29/tests/hosted-shared-type-identities.json"
+    "pa29/tests/hosted-shared-type-identities.json",
+    "pa43/tests/hosted-shared-future-frames.json"
   ]
 }

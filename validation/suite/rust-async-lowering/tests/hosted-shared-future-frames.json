@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-shared-future-frames/jobs.rs": "d18dbff1eba4c79021c49319e123d05dc2a7975e03292dfeedd796a9b85d34ca",
+    "spec/hosted-shared-future-frames/main.rs": "127d5884d71ac9f83804283a2e41cc5731fbe460fe3840ca5f45b6fa133a3475"
+  },
+  "guests": [
+    {
+      "name": "jobs",
+      "edition": "2024",
+      "source": "spec/hosted-shared-future-frames/jobs.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-shared-future-frames/main.rs"
+    }
+  ],
+  "stdout": "a returned\nbc returned\nd returned\ne returned\n5\nload has a size: true\none returned\ntwo returned\nthree returned\nfour waits\nfour returned\nfifth returned\n[4, 5]\n"
+}

@@ -79,6 +79,11 @@ blocks in one body. One suspends twice and the other completes on its first
 poll. Both defer their body effects through construction. A separate
 `async move` case checks two owned scalar captures, including a value used
 after the enclosing binding has changed and the future has suspended twice.
+A unit needs the frame of every future it holds, also of one that it never
+polls. When it calls a function that a library has already compiled, it still
+plans the frame of the future that the call returns
+([test](../../validation/suite/rust-async-lowering/tests/spec/hosted-shared-future-frames/)).
+
 The [hosted async fixture](../../validation/suite/rust-async-lowering/tests/hosted-async.json) checks captured values
 across two suspensions over original std. Its generic functions return and
 await owned async blocks with type and const parameters. The native checks
