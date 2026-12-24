@@ -457,11 +457,14 @@ impl Cx<'_> {
         // written assumptions and their supertraits (rustc normalizes the
         // environment under its elaboration: core's `iterator!`
         // `rposition` keeps `<Iter<'a, T> as Iterator>::Item` rigid under
-        // `Self: DoubleEndedIterator`).
+        // `Self: DoubleEndedIterator`), and under what associated types
+        // declare: with `B: Node` and `trait Node { type Up: Base; }`, no
+        // blanket impl decides `<B::Up as Base>::Family`.
         let env = match first {
             0 => self.close_supers(out.clone()),
             _ => out.clone(),
         };
+        let env = self.close_results(env);
         for (at, mut r) in out.into_iter().enumerate() {
             let n = match at < first {
                 true => 0,

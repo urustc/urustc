@@ -335,6 +335,8 @@ if an impl decides one of its projections.
 So `F: Fn(<T as Wrap>::Full) -> bool` is a bound on `Option<T>` under
 `impl<T> Wrap for T { type Full = Option<T>; }`, unless
 [a premise names `T: Wrap`](../../validation/suite/rust-trait-solving/tests/spec/hosted-callable-bounds-on-members/main.rs).
+What an associated type declares is such a premise too. With `R: Record` and
+`trait Record { type Up: Head; }`, no impl decides `<R::Up as Head>::Family`.
 Equalities that [a trait states](../../validation/suite/rust-trait-solving/tests/spec/hosted-bounds-decided-by-traits/main.rs)
 about its supertrait or its members decide a bound's projections as well.
 

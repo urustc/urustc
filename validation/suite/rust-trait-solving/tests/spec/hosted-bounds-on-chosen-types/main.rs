@@ -84,7 +84,58 @@ fn unknown<S: Storage, C: Consumer<<S as Walk>::Item>>(elem: S::Elem, to: C) -> 
     to.consume((0, elem))
 }
 
+/// The head of a record: another record, or the tag of its family.
+trait Head {
+    type Family;
+}
+
+struct Tag<F>(F);
+
+impl<F> Head for Tag<F> {
+    type Family = F;
+}
+
+trait Record {
+    type Up: Head;
+}
+
+impl<T: Record> Head for T {
+    type Family = <T::Up as Head>::Family;
+}
+
+trait Named<F> {
+    const NAME: &'static str;
+}
+
+/// `type Up: Head` is what decides `<R::Up as Head>`, not the impl for every
+/// record: the bound on `N` keeps the type that it writes, and the family of
+/// `R` is the same.
+fn name_of<R: Record, N: Named<<R::Up as Head>::Family>>() -> &'static str {
+    #[cfg(not(record_for_family))]
+    return <N as Named<<R as Head>::Family>>::NAME;
+    // `R` is no family.
+    #[cfg(record_for_family)]
+    return <N as Named<R>>::NAME;
+}
+
+struct Shape;
+struct Node;
+struct Square;
+
+impl Record for Node {
+    type Up = Tag<Shape>;
+}
+
+impl Record for Square {
+    type Up = Node;
+}
+
+impl Named<Shape> for Text {
+    const NAME: &'static str = "shape";
+}
+
 fn main() {
+    println!("{} {}", name_of::<Node, Text>(), name_of::<Square, Text>());
     println!("{}", first::<Vec<char>, _>('a', Text));
     let count = each(View { items: vec![5, 6], spare: vec![7, 8] }, |a, (at, b)| {
         println!("{at} {a} {b}");

@@ -5,7 +5,7 @@
   "panic_strategy": "abort",
   "also_test_installed_o3": true,
   "source": "spec/hosted-bounds-on-chosen-types/main.rs",
-  "source_sha256": "28a17c3ef99f5bcb6896ee98d664bd60671b9f4c8fd97d8c5859500b0448d951",
+  "source_sha256": "bdb3c7a206cb93acd358e34852ec97f60cabaea9c77f5f059fe9caf7a8bbd87b",
   "opponents": [
     {
       "cfg": "item_without_position",
@@ -14,7 +14,11 @@
     {
       "cfg": "member_of_parameter",
       "oracle": "associated type requires an unambiguous implementation"
+    },
+    {
+      "cfg": "record_for_family",
+      "oracle": "trait obligation requires an unambiguous matching assumption or implementation"
     }
   ],
-  "stdout": "(0, 'a')\n0 7 5\n1 8 6\n2 (2, \"x\")\n"
+  "stdout": "shape shape\n(0, 'a')\n0 7 5\n1 8 6\n2 (2, \"x\")\n"
 }
