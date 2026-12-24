@@ -19,6 +19,7 @@
     "pa18/tests/hosted-repeated-cleanup.json",
     "pa18/tests/hosted-shared-borrows.json",
     "pa18/tests/hosted-shared-leaf.json",
+    "pa18/tests/hosted-update-in-generic-body.json",
     "pa18/tests/hosted-wrong-borrow.json",
     "pa20/tests/hosted-bounds-on-chosen-types.json",
     "pa20/tests/hosted-bounds-relate-members.json",

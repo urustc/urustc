@@ -140,6 +140,11 @@ Resolve a borrowed generic field's instance before checking move and lifetime
 obligations. Reborrowing the field preserves ownership of its referent, including
 its destructor obligation.
 
+A generic body has no instance of the struct that it updates. Substitute the
+type arguments of the base into the declared type of [each inherited field](../../validation/suite/rust-generics/tests/spec/hosted-update-in-generic-body/main.rs)
+before you decide whether the update copies or moves it. Parameter 0 of the
+struct can be the last parameter of the function.
+
 Check bodies with rigid type/const parameters and their own assumptions. The
 built-in Sized, Copy and Clone identities and the existing supported derives
 provide the bounded capability profile; Copy implies Clone, while Clone alone

@@ -1185,6 +1185,7 @@ impl Body<'_, '_> {
                     return Err(self.error(node, PRIVATE_FIELD));
                 }
                 self.expr_coerce(base, adt_ty)?;
+                self.inherited_fields(node, inherited, &targs, &regions)?;
             }
             None => {
                 if !union && (selected.len() as u32) < v.count {
@@ -1214,6 +1215,36 @@ impl Body<'_, '_> {
             self.region_use(node, adt_ty);
         }
         Ok(adt_ty)
+    }
+
+    /// Records the types under `targs` and `regions` of the `fields` that
+    /// struct update `node` takes from its base: a generic body has no
+    /// instance of the aggregate to read them from.
+    fn inherited_fields(
+        &mut self,
+        node: NodeId,
+        fields: impl Iterator<Item = u32>,
+        targs: &[T],
+        regions: &[Region],
+    ) -> TResult<()> {
+        if self.cx.semantics {
+            return Ok(());
+        }
+        for field in fields {
+            let mut template = self.cx.out.records.fields[field as usize].ty;
+            if !self.cx.out.types.has_params(template) {
+                continue;
+            }
+            if !regions.is_empty() {
+                template = self.cx.out.types.substitute(template, regions);
+            }
+            let ty = (self.inf).instantiate(&mut self.cx.out.types, template, targs);
+            self.fact(node, PFact::Inherited { field, ty });
+        }
+        if self.inf.has_projection_work() {
+            self.normalize_projections()?;
+        }
+        Ok(())
     }
 
     /// Pushes the callable bounds of struct expression `node`'s aggregate

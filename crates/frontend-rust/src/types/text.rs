@@ -302,6 +302,7 @@ fn has_row(fact: Fact) -> bool {
         fact,
         Fact::Field(_)
             | Fact::Aggregate(_)
+            | Fact::Inherited { .. }
             | Fact::AutoDeref(_)
             | Fact::Uncoerced
             | Fact::OpenReferent
@@ -713,6 +714,7 @@ fn write_fact(
         Fact::Binding(_) | Fact::Control(_) => unreachable!("written on the node record"),
         Fact::Field(_)
         | Fact::Aggregate(_)
+        | Fact::Inherited { .. }
         | Fact::AutoDeref(_)
         | Fact::Uncoerced
         | Fact::OpenReferent

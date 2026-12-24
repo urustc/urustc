@@ -506,6 +506,12 @@ pub enum Fact {
     Field(u32),
     /// The variant a struct expression constructs.
     Aggregate(u32),
+    /// The type a struct update gives a field that it takes from its base
+    /// and whose declared type names a parameter, in field order.
+    Inherited {
+        field: u32,
+        ty: TyId,
+    },
     /// The references a field or index expression dereferences
     /// automatically before selecting.
     AutoDeref(u32),
@@ -633,6 +639,7 @@ impl Fact {
             | Fact::Assign { .. }
             | Fact::Field(_)
             | Fact::Aggregate(_)
+            | Fact::Inherited { .. }
             | Fact::Uncoerced
             | Fact::OpenReferent
             | Fact::OpenElement

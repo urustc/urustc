@@ -107,6 +107,11 @@ pub enum PFact {
     Field(u32),
     /// The variant a struct expression constructs.
     Aggregate(u32),
+    /// The type of a field a struct update takes from its base.
+    Inherited {
+        field: u32,
+        ty: T,
+    },
     /// The references a field or index expression dereferences first.
     AutoDeref(u32),
     /// A tuple or array expression the region walk meets as a whole.
@@ -2715,6 +2720,10 @@ impl<'c, 'a> Body<'c, 'a> {
             },
             PFact::Field(field) => Fact::Field(field),
             PFact::Aggregate(variant) => Fact::Aggregate(variant),
+            PFact::Inherited { field, ty } => Fact::Inherited {
+                field,
+                ty: self.resolved(ty)?,
+            },
             PFact::AutoDeref(count) => Fact::AutoDeref(count),
             PFact::Uncoerced => Fact::Uncoerced,
             PFact::OpenReferent => Fact::OpenReferent,

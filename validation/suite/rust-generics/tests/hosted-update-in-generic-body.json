@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-update-in-generic-body/main.rs",
+  "source_sha256": "d6f76975fb0a9e37dc880a14814d4fbee378178e7bb06f14b514a59defbd74bc",
+  "opponents": [
+    {
+      "cfg": "moved_step",
+      "oracle": "local may be uninitialized or moved at this read"
+    }
+  ],
+  "stdout": "[\"a\"] 0x100000002 '\\0'\n[\"b\", \"c\"] 0x100000002 '\\0'\ndrop 0x1111\n[1] 0x3333 0x2222\ndrop 0x3333\ndrop 0x2222\n"
+}

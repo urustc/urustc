@@ -2310,6 +2310,12 @@ impl<'a> Builder<'a> {
             values[(field - v.first) as usize] = value;
             written[(field - v.first) as usize] = true;
         }
+        let mut inherited = (self.facts(node).iter())
+            .filter_map(|&(_, fact)| match fact {
+                Fact::Inherited { field, ty } => Some((field, ty)),
+                _ => None,
+            })
+            .peekable();
         for at in 0..v.count {
             if written[at as usize] {
                 continue;
@@ -2318,10 +2324,15 @@ impl<'a> Builder<'a> {
                 unreachable!("type checking reached the initializers");
             };
             let field = v.first + at;
-            // A concrete generic aggregate's field has its instance's type.
+            let applied = inherited.next_if(|&(f, _)| f == field);
+            // A concrete generic aggregate's field has its instance's type,
+            // one of a generic body's the declared type under its arguments.
             let adts = &self.typed.adts;
             let instance = adts.variant_in(self.ty(node), variant);
-            let ty = adts.fields[(adts.variants[instance as usize].first + at) as usize].ty;
+            let ty = match applied {
+                Some((_, ty)) if instance == variant => ty,
+                _ => adts.fields[(adts.variants[instance as usize].first + at) as usize].ty,
+            };
             let p = self.push_projection(ty, base, ProjKind::Field(field - adt_first), node);
             values[at as usize] = if self.live() {
                 self.value(ty, Rvalue::Read(Place::Projection(p)), node)
