@@ -10,6 +10,7 @@
 //! the innermost signature, never through aliases or nested function
 //! pointers.
 
+use super::callsugar::Name;
 use super::foreign::Callable;
 use super::generics::Omitted;
 use super::infer::{Infer, Shape, T};
@@ -116,11 +117,13 @@ pub struct CarriedElision {
     inputs: u32,
 }
 
-/// A region relative to the frames: `'static` or `(frame, index)`.
+/// A region relative to the frames: `'static`, `(frame, index)`, or the
+/// lifetime of a quantifier around them by its definition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum RegionAt {
     Static,
     Bound(u32, u32),
+    Quantified(u32),
 }
 
 struct Frame {
@@ -456,17 +459,20 @@ impl<'l> Lower<'l> {
     ) -> u32 {
         (self.quantifier, self.canonical) = self.outer.pop().expect("an open object");
         let inner = std::mem::replace(&mut self.sugar, sugar);
-        let count = inner.map_or(0, |s| s.count);
-        match (&mut self.sugar, own) {
-            (_, true) => return count,
-            (Some(outer), false) => outer.count = count,
-            (None, false) => {}
+        match (&mut self.sugar, inner) {
+            (_, Some(inner)) if own => return inner.count,
+            (Some(outer), Some(inner)) => {
+                (outer.count, outer.input) = (inner.count, inner.input);
+            }
+            _ => {}
         }
         0
     }
 
-    /// The region of the quantified lifetime `def` of an open quantifier.
-    fn quantified(&self, def: u32) -> Option<Region> {
+    /// The region of the quantified lifetime `def` of an open quantifier,
+    /// how many others opened inside that one, and the frame count when it
+    /// opened.
+    fn quantified(&self, def: u32) -> Option<(Region, u32, usize)> {
         let current = (&self.quantifier, self.canonical);
         let outer = self
             .outer
@@ -483,7 +489,7 @@ impl<'l> Lower<'l> {
                 true => k,
                 false => super::quantified::QDEPTH + k,
             };
-            return Some(Region::bound(d, i as u32));
+            return Some((Region::bound(d, i as u32), level as u32, *at));
         }
         None
     }
@@ -593,7 +599,7 @@ impl<'l> Lower<'l> {
                 RegionAt::Bound(own, index) if own as usize == last => {
                     Some(RegionAt::Bound(0, index))
                 }
-                RegionAt::Bound(..) => None,
+                RegionAt::Bound(..) | RegionAt::Quantified(_) => None,
             },
             Elision::None | Elision::Error => None,
         };
@@ -613,7 +619,7 @@ impl<'l> Lower<'l> {
         frame.input_count = carried.inputs;
         frame.elision = match carried.region {
             Some(RegionAt::Bound(_, index)) => Elision::Region(RegionAt::Bound(last as u32, index)),
-            Some(RegionAt::Static) => Elision::Region(RegionAt::Static),
+            Some(at) => Elision::Region(at),
             None => return,
         };
     }
@@ -1967,58 +1973,61 @@ impl Cx<'_> {
         lifetime: Option<(crate::lexer::Span, NodeId)>,
     ) -> TResult<Region> {
         let file = lower.file;
-        let named = match lifetime {
-            Some((span, name)) => {
-                let text = &self.k.files[file as usize].text;
-                match &text[span.range()] {
-                    "'static" => Some(RegionAt::Static),
-                    "'_" => None,
-                    _ => {
-                        let def = self.reference(file, name, Ns::Lifetime);
-                        // A quantified predicate's own lifetime.
-                        if let Some(region) = def.and_then(|def| lower.quantified(def)) {
-                            return Ok(region);
-                        }
-                        let found = def.and_then(|def| {
-                            lower
-                                .frames
-                                .iter()
-                                .rposition(|frame| frame.lifetimes.iter().any(|&(d, _)| d == def))
-                        });
-                        let (Some(def), Some(at)) = (def, found) else {
-                            return Err(self.error(file, name, UNSUPPORTED));
-                        };
-                        let frame = &mut lower.frames[at];
-                        let slot = frame
-                            .lifetimes
-                            .iter_mut()
-                            .find(|(d, _)| *d == def)
-                            .expect("the frame declares the lifetime");
-                        if slot.1 == NONE {
-                            slot.1 = frame.count;
-                            frame.count += 1;
-                            if frame.in_output {
-                                frame.unconstrained = true;
-                            }
-                        }
-                        Some(RegionAt::Bound(at as u32, slot.1))
+        let mut written = match lifetime {
+            Some((span, name)) => match &self.k.files[file as usize].text[span.range()] {
+                "'static" => Some(Name::Static),
+                "'_" => None,
+                _ => match self.reference(file, name, Ns::Lifetime) {
+                    Some(def) => Some(Name::Written(def)),
+                    None => return Err(self.error(file, name, UNSUPPORTED)),
+                },
+            },
+            None => None,
+        };
+        let depth = lower.frames.len();
+        let quantified = match written {
+            Some(Name::Written(def)) => lower.quantified(def),
+            _ => None,
+        };
+        let sugar = lower.sugar.as_mut().filter(|s| s.depth == depth);
+        // Neither a parenthesized signature's lifetimes nor those of a
+        // binder in the input are the enclosing signature's to elide.
+        let own = sugar.is_none() && quantified.is_none_or(|(_, _, opened)| opened < depth);
+        if let Some(sugar) = sugar {
+            match written {
+                // (Nor is a binder's inside one of its inputs its own.)
+                Some(name) if !sugar.output => {
+                    if quantified.is_none_or(|(_, level, _)| level >= sugar.levels) {
+                        sugar.names(name);
+                    }
+                }
+                Some(_) => {}
+                // A callable bound's elided input lifetime is its binder's.
+                None => match sugar.elided() {
+                    Some(Name::Elided(index)) => return Ok(sugar.region(index)),
+                    Some(name) => written = Some(name),
+                    None => return Err(self.error(file, node, OUTPUT_LIFETIME)),
+                },
+            }
+        }
+        let named = match written {
+            None | Some(Name::Elided(_)) => None,
+            Some(Name::Static) => Some(RegionAt::Static),
+            Some(Name::Written(def)) => {
+                let found = (lower.frames.iter())
+                    .rposition(|frame| frame.lifetimes.iter().any(|&(d, _)| d == def));
+                match (lower.quantified(def), found) {
+                    (Some(_), _) => Some(RegionAt::Quantified(def)),
+                    (None, Some(at)) => {
+                        Some(RegionAt::Bound(at as u32, lower.frames[at].number(def)))
+                    }
+                    (None, None) => {
+                        let name = lifetime.map_or(node, |(_, name)| name);
+                        return Err(self.error(file, name, UNSUPPORTED));
                     }
                 }
             }
-            None => None,
         };
-        // A callable bound's elided input lifetime is its binder's.
-        if named.is_none()
-            && let Some(sugar) = lower
-                .sugar
-                .as_mut()
-                .filter(|s| s.depth == lower.frames.len())
-        {
-            return match sugar.elided() {
-                Some(index) => Ok(sugar.region(index)),
-                None => Err(self.error(file, node, OUTPUT_LIFETIME)),
-            };
-        }
         let at = match named {
             Some(at) => at,
             None => match lower.frames.last_mut() {
@@ -2050,7 +2059,8 @@ impl Cx<'_> {
                 },
             },
         };
-        if let Some(frame) = lower.frames.last_mut()
+        if own
+            && let Some(frame) = lower.frames.last_mut()
             && let Some(candidates) = &mut frame.candidates
             && candidates.len() < 2
             && !candidates.contains(&at)
@@ -2059,6 +2069,12 @@ impl Cx<'_> {
         }
         Ok(match at {
             RegionAt::Static => Region::STATIC,
+            RegionAt::Quantified(def) => {
+                lower
+                    .quantified(def)
+                    .expect("an open quantifier's lifetime")
+                    .0
+            }
             RegionAt::Bound(frame, index) => {
                 // A canonical quantifier's binder sits between its
                 // enclosing frames and the ones it opened.
@@ -3662,6 +3678,19 @@ impl Frame {
             declared: false,
             pointer: false,
         }
+    }
+
+    /// The index of declared lifetime `def`, the next one at its first use.
+    fn number(&mut self, def: u32) -> u32 {
+        let slot = (self.lifetimes.iter_mut())
+            .find(|(d, _)| *d == def)
+            .expect("the frame declares the lifetime");
+        if slot.1 == NONE {
+            slot.1 = self.count;
+            self.count += 1;
+            self.unconstrained |= self.in_output;
+        }
+        slot.1
     }
 }
 

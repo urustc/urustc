@@ -6,8 +6,9 @@
 //! An elided lifetime of an input (`&T`, `'_`) is the bound's own late
 //! lifetime, after any `for<..>` binder's (rustc's `for<'a> Fn(&'a T)`):
 //! the bound is a quantified predicate ([`super::quantified`]) whose
-//! binder also counts them. The output's elided lifetime is the one input
-//! lifetime, when exactly one was elided (fn signature elision).
+//! binder also counts them. The output's elided lifetime is the only one
+//! that the inputs name, written or elided, when one input alone names any
+//! (fn signature elision: `Fn(&'static str, u8) -> &str` gives `'static`).
 //!
 //! A trait object's parenthesized source callable principal (`dyn
 //! Fn(&T) -> &U`) takes its elided input lifetimes into the object's own
@@ -39,7 +40,8 @@ const NO_OUTPUT: &str = "parenthesized callable arguments require the fn_once_ou
 /// indices from `base`; `count` were taken; `output` while its output
 /// lowers; `canonical` for an object's binder (`bound(0, i)`, not a
 /// quantified predicate's slot); `levels` the binders of the objects
-/// being lowered inside it (`FnOnce(&dyn P<'_>)`).
+/// being lowered inside it (`FnOnce(&dyn P<'_>)`); `input` what the input
+/// being lowered names, `elision` what an elided output lifetime is.
 #[derive(Clone, Copy, Debug)]
 pub struct Sugar {
     pub depth: usize,
@@ -48,6 +50,26 @@ pub struct Sugar {
     pub output: bool,
     pub canonical: bool,
     pub levels: u32,
+    pub input: Named,
+    pub elision: Named,
+}
+
+/// A lifetime that a parenthesized input names: one it elides by binder
+/// index, one written by definition, which means the same wherever the
+/// output lowers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Name {
+    Elided(u32),
+    Written(u32),
+    Static,
+}
+
+/// The distinct lifetimes that parenthesized inputs name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Named {
+    None,
+    One(Name),
+    Many,
 }
 
 impl Sugar {
@@ -71,6 +93,8 @@ impl Sugar {
             output: false,
             canonical: false,
             levels: 0,
+            input: Named::None,
+            elision: Named::None,
         }
     }
 
@@ -82,16 +106,41 @@ impl Sugar {
         }
     }
 
-    /// The binder index of the next elided lifetime, or `None` for an
-    /// output's when not exactly one input lifetime was elided.
-    pub fn elided(&mut self) -> Option<u32> {
-        match self.output {
-            false => {
-                self.count += 1;
-                Some(self.base + self.count - 1)
-            }
-            true => (self.count == 1).then_some(self.base),
+    /// The next elided lifetime of the input being lowered, or an output's,
+    /// `None` when the inputs do not decide it.
+    pub fn elided(&mut self) -> Option<Name> {
+        if self.output {
+            return match self.elision {
+                Named::One(name) => Some(name),
+                Named::None | Named::Many => None,
+            };
         }
+        self.count += 1;
+        let name = Name::Elided(self.base + self.count - 1);
+        self.names(name);
+        Some(name)
+    }
+
+    /// Notes that the input being lowered names `name`.
+    pub fn names(&mut self, name: Name) {
+        self.input = match self.input {
+            Named::None => Named::One(name),
+            Named::One(one) if one == name => return,
+            _ => Named::Many,
+        };
+    }
+
+    /// Ends an input: with a second one that names lifetimes an output's
+    /// elided one is undecided, even where both name the same.
+    fn end_input(&mut self) {
+        self.elision = match (
+            self.elision,
+            std::mem::replace(&mut self.input, Named::None),
+        ) {
+            (elision, Named::None) => elision,
+            (Named::None, input) => input,
+            _ => Named::Many,
+        };
     }
 }
 
@@ -124,6 +173,9 @@ impl Cx<'_> {
         let mut items = Vec::with_capacity(inputs.len());
         for input in inputs {
             items.push(self.lower(lower, input)?);
+            if let Some(sugar) = lower.sugar.as_mut() {
+                sugar.end_input();
+            }
         }
         let known: Option<Vec<TyId>> = items.iter().map(|t| t.as_canon()).collect();
         let Some(items) = known else {
@@ -332,6 +384,8 @@ impl Cx<'_> {
             output: false,
             canonical: true,
             levels: 0,
+            input: Named::None,
+            elision: Named::None,
         })
     }
 }

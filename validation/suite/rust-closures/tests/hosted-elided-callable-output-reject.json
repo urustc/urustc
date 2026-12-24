@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-elided-callable-output-reject/main.rs",
+  "source_sha256": "201b679308cdf00864b1027892a44c5f9c093b77154bf8b67823b18281bce3f1",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "cannot infer an output lifetime from these parameters"
+  }
+}

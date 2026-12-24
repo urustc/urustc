@@ -217,6 +217,10 @@ LowIR instances.
   ([example](../../validation/suite/rust-closures/tests/spec/hosted-callable-supertrait-objects/main.rs)).
   A closure passed where a [bound by such a trait](../../validation/suite/rust-closures/tests/spec/hosted-callable-supertrait-bounds/main.rs)
   is expected takes its parameter types, result and kind from the supertrait.
+  An output of `Fn(&'static str, u8) -> &str` elides the one lifetime that its
+  inputs name, [as a function's does](../../validation/suite/rust-closures/tests/spec/hosted-elided-callable-outputs/main.rs).
+  With [a second input](../../validation/suite/rust-closures/tests/spec/hosted-elided-callable-output-reject/main.rs)
+  that names a lifetime it must be written.
   An [inferred collection](../../validation/suite/rust-closures/tests/spec/pending-callback-inputs/collections/)
   may obtain its type from two branches. The empty branch determines
   the container and the other branch supplies the item through a trait

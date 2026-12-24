@@ -47,6 +47,8 @@
     "pa24/tests/hosted-cast-closures.json",
     "pa24/tests/hosted-closure-convention-cast-reject.json",
     "pa24/tests/hosted-closure-object-output-reject.json",
+    "pa24/tests/hosted-elided-callable-output-reject.json",
+    "pa24/tests/hosted-elided-callable-outputs.json",
     "pa24/tests/hosted-expected-input-lifetimes.json",
     "pa24/tests/hosted-family-callbacks.json",
     "pa24/tests/hosted-input-lifetime-bounds.json",

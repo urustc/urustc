@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-elided-callable-outputs/main.rs",
+  "source_sha256": "e83f4fa957155afc0a2fc20e0808eecb1ef97da92d1b4a60fb9629d343d21fd4",
+  "stdout": "fix\n[\"a,b,c\", \"b,c\", \"c\"]\nlife\n6\nname\ntext\n"
+}
