@@ -1,10 +1,10 @@
-<svg data-original-label="Boost runtime CPU vs clang" data-original-message="1.02×" data-original-color="14532d" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Boost runtime CPU vs clang; AMD EPYC 7763 64-Core Processor; measured 866b2b7490585209e7a90994c5bd490d932d2e72; 327 commits behind main: stale">
-  <title>Boost runtime CPU vs clang; AMD EPYC 7763 64-Core Processor; measured 866b2b7490585209e7a90994c5bd490d932d2e72; 327 commits behind main: stale</title>
+<svg data-original-label="Boost runtime CPU vs clang" data-original-message="1.01×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Boost runtime CPU vs clang; AMD EPYC 9V74 80-Core Processor; measured 2e7dce15e3a4d46179119d5de6fefdd3a8e6dd1f; 55 commits behind main: 1.01×*">
+  <title>Boost runtime CPU vs clang; AMD EPYC 9V74 80-Core Processor; measured 2e7dce15e3a4d46179119d5de6fefdd3a8e6dd1f; 55 commits behind main: 1.01×*</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
-    <rect x="64" width="56" height="24" fill="#475569"/>
+    <rect x="64" width="56" height="24" fill="#14532d"/>
   </g>
   <text x="32" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" textLength="31" lengthAdjust="spacingAndGlyphs">EPYC</text>
-  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="39" lengthAdjust="spacingAndGlyphs">stale</text>
+  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="44" lengthAdjust="spacingAndGlyphs">1.01×*</text>
 </svg>
