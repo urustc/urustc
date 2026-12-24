@@ -184,7 +184,50 @@ impl Lower<'_> {
             args: a.start as u32,
             count,
         });
+        // Only a function that enables AVX may name a wide register for more
+        // than a clobber, and only there is it certain that there are any.
+        let wide = |o: &typed_asm::AsmOperand| {
+            matches!(
+                o.reg,
+                AsmReg::Class(RegClass::Ymm | RegClass::Zmm)
+                    | AsmReg::Fixed {
+                        class: RegClass::Ymm | RegClass::Zmm,
+                        ..
+                    }
+            )
+        };
+        if !never && block_operands.iter().any(wide) && self.enables("avx") {
+            self.zero_upper_halves();
+        }
         Ok((None, out))
+    }
+
+    /// Zeroes the upper halves of the vector registers after a block that
+    /// used a wide one, whose results are stored by then. All other vector
+    /// instructions of the program are on `xmm` registers in the encoding
+    /// that keeps the upper half, and a processor stalls at each of them
+    /// while one of the halves is in use.
+    pub(super) fn zero_upper_halves(&mut self) {
+        self.p.inline_asms.push(InlineAsm {
+            att: false,
+            memory: "none",
+            properties: 1,
+            state_read: 0,
+            state_write: 0,
+            args: 0,
+            operands: Vec::new(),
+            clobbers: 0,
+            pieces: vec![AsmPiece::Text("vzeroupper".into())],
+        });
+        let asm = self.p.assemblies.len() as u32;
+        self.p
+            .assemblies
+            .push(Assembly::Inline(self.p.inline_asms.len() as u32 - 1));
+        self.emit(Inst::AsmCall {
+            asm,
+            args: self.p.args.len() as u32,
+            count: 0,
+        });
     }
 
     /// A `const` or `sym` operand: an `i128` immediate, or a function's

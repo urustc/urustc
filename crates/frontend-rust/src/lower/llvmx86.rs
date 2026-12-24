@@ -218,6 +218,7 @@ impl Lower<'_> {
             false => vec![AsmPiece::Text(format!(".byte {}", text.join(", ")).into())],
         };
         let count = (self.p.args.len() - start) as u32;
+        let wide = operands.iter().any(|o| o.bytes > 16);
         self.p.inline_asms.push(InlineAsm {
             att: false,
             memory: row.memory,
@@ -238,6 +239,9 @@ impl Lower<'_> {
             args: start as u32,
             count,
         });
+        if wide && self.enables("avx") {
+            self.zero_upper_halves();
+        }
         self.llvm_results(frame, (result, whole, out), &fields, written, node)
     }
 
