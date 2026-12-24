@@ -23,6 +23,9 @@ case "$suite" in
   wasm-selfbuild)
     python3 "$scripts/wasm_benchmark_results.py" publish-selfbuild artifact --target badge-branch "${provenance[@]}"
     ;;
+  rust-self-build|rust-codegen)
+    python3 tools/rust_benchmarks.py publish artifact badge-branch --suite "$suite" "${provenance[@]}"
+    ;;
   internal|boost|godot|index-cpp|simdjson)
     case "$suite" in
       internal) script=internal_cpp_benchmarks ;;

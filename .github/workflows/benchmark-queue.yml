@@ -11,7 +11,7 @@ on:
       suite:
         type: choice
         description: Measure the most recent tested build of this commit
-        options: [all, public, internal, index-cpp, simdjson, boost, godot, self-build, wasm, wasm-selfbuild, llvm, arm, compiler-performance]
+        options: [all, public, internal, index-cpp, simdjson, boost, godot, self-build, wasm, wasm-selfbuild, llvm, arm, compiler-performance, rust-self-build, rust-codegen]
         default: all
 
 permissions:
@@ -55,7 +55,8 @@ jobs:
               const {data} = await github.rest.actions.listWorkflowRunArtifacts({owner, repo, run_id: run.id, name});
               if (!data.artifacts.some(a => !a.expired && a.name === name)) continue;
               const all = ['public', 'internal', 'index-cpp', 'simdjson', 'boost', 'godot',
-                           'self-build', 'wasm', 'wasm-selfbuild', 'llvm', 'arm', 'compiler-performance'];
+                           'self-build', 'wasm', 'wasm-selfbuild', 'llvm', 'arm', 'compiler-performance',
+                           'rust-self-build', 'rust-codegen'];
               core.setOutput('suites', JSON.stringify(inputs?.suite && inputs.suite !== 'all' ? [inputs.suite] : all));
               core.setOutput('run', String(run.id));
               core.setOutput('revision', revision);

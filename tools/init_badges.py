@@ -31,6 +31,7 @@ def initialize(root):
             benchmark_hosts.library_index(directory, f'{suite} benchmark hosts')
     wasm_benchmark_results.seed(root)
     publish_backend_benchmarks.seed(root)
+    library.rust_badges(root)
 
 
 if __name__ == '__main__':

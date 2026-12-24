@@ -62,12 +62,13 @@ def extract(directory, baseline=False, rust=()):
 
 
 def stage(directory, bins, libraries=False, baseline=False, rust=()):
-    files = {name: name for name in TOOLS}
+    tools = (*TOOLS, 'urustc')
+    files = {name: name for name in tools}
     if libraries:
         files.update(LIBRARIES)
     for name in files:
         path = bins / name
-        if not path.is_file() or (name in TOOLS and not os.access(path, os.X_OK)):
+        if not path.is_file() or (name in tools and not os.access(path, os.X_OK)):
             raise SystemExit(f'Missing built tool or library {path}')
     extract(directory, baseline, rust)
     (directory / 'urc-version').write_text(VERSION + '\n')

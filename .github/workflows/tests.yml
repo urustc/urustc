@@ -170,7 +170,7 @@ jobs:
           mkdir target/tested
           mv "$RUNNER_TEMP/strict.log" "$RUNNER_TEMP/internal-tests.json" target/tested/
           tar -C target/release -czf "$PWD/target/tested/tools.tar.gz" \
-            cppgm pptoken posttoken ppexpr preproc abimangle lowir lowir2native lowiropt
+            cppgm pptoken posttoken ppexpr preproc abimangle lowir lowir2native lowiropt urustc
       - uses: actions/upload-artifact@v6
         if: matrix.ubuntu == '26.04' && matrix.host == 'g++'
         with:

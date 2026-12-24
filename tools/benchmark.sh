@@ -17,6 +17,15 @@ evidence() {
   } >> "$GITHUB_OUTPUT"
 }
 
+# Write a Rust suite's report. A missing publication only omits the comparison with it.
+rust_report() {
+  local history=()
+  if git fetch -q --depth=1 origin benchmark-badges; then
+    history=(--history-ref FETCH_HEAD)
+  fi
+  python3 ../../tools/rust_benchmarks.py report "$1" --summary "$GITHUB_STEP_SUMMARY" "${history[@]}"
+}
+
 case "$1" in
   public)
     evidence <<'FILES'
@@ -241,6 +250,34 @@ FILES
       --summary "$GITHUB_STEP_SUMMARY" \
       --details obj/self-build-benchmarks/details.md \
       --badges obj/self-build-benchmarks/badges
+    ;;
+  rust-self-build)
+    evidence <<'FILES'
+obj/rust-self-build/*.json
+obj/rust-self-build/*.jsonl
+obj/rust-self-build/*.md
+obj/rust-self-build/logs/
+FILES
+    rustup component add rust-src
+    status=0
+    python3 ../../tools/rust_benchmarks.py self-build --compiler dev/urustc \
+      --output obj/rust-self-build --jobs "$(nproc)" || status=$?
+    rust_report obj/rust-self-build
+    exit "$status"
+    ;;
+  rust-codegen)
+    evidence <<'FILES'
+obj/rust-codegen/*.json
+obj/rust-codegen/*.md
+obj/rust-codegen/logs/
+FILES
+    apt-get install -y --no-install-recommends binutils valgrind
+    rustup component add rust-src
+    status=0
+    python3 ../../tools/rust_benchmarks.py codegen --compiler dev/urustc \
+      --output obj/rust-codegen || status=$?
+    rust_report obj/rust-codegen
+    exit "$status"
     ;;
   pa36)
     evidence <<'FILES'

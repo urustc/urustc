@@ -120,6 +120,12 @@ run five identical public programs, linked against the target runtime. Their
 public-subset badges show a geometric mean of the per-program runtime speedups
 against Clang. Each report links the underlying observations.
 
+Two suites measure the Rust compiler against rustc 1.98.0 with the tested `urustc`.
+`rust-self-build` builds the compiler's own Cargo workspace, then compares the
+compilers that rustc and urustc made
+([method](benchmarks/rust-cargo/README.md#building-urustc-itself)). `rust-codegen`
+compiles and runs [21 small cases](benchmarks/rust-codegen/README.md).
+
 <a id="boost-advisory-ci"></a>
 
 ## Boost correctness and performance CI
