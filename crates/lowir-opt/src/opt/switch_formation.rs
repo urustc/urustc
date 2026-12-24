@@ -318,29 +318,6 @@ const EMPTY_TEST: Test = Test {
     on_false: 0,
     cost: 0,
 };
-impl Test {
-    // C++ implicit memberwise copy: all four allocations in declaration order.
-    fn copy(&self) -> Result<Self, BadAlloc> {
-        let yes = sequence::copy(&self.yes)?;
-        let cases = sequence::copy(&self.cases)?;
-        let decides = sequence::copy(&self.decides)?;
-        let hoist = sequence::copy(&self.hoist)?;
-        Ok(Self {
-            x: self.x,
-            r#type: self.r#type,
-            pointer: self.pointer,
-            term: self.term,
-            is_switch: self.is_switch,
-            yes,
-            cases,
-            decides,
-            hoist,
-            on_true: self.on_true,
-            on_false: self.on_false,
-            cost: self.cost,
-        })
-    }
-}
 impl Drop for Test {
     fn drop(&mut self) {
         drop(mem::take(&mut self.hoist));
@@ -366,9 +343,43 @@ struct Exit {
     values: Ranges,
 }
 
+/// One way out of a test, with the range of `Flow::values` that takes it.
+#[derive(Clone, Copy)]
+struct Way {
+    to: BlockId,
+    first: u32,
+    end: u32,
+}
+
+/// Which values reach the tests of a region and which leave each of them where.
+/// All predecessors of a block come before it in the region, so this holds as
+/// well for the smaller regions that are tried when a region makes no switch.
+#[derive(Default)]
+struct Flow {
+    /// The values that enter each test.
+    entry: Vec<Ranges>,
+    /// The ways out of each test, or `None` while no region has asked.
+    rows: Vec<Option<(u32, u32)>>,
+    ways: Vec<Way>,
+    values: Ranges,
+}
+
 struct SwitchFormer<'a, 'ctx> {
     c: &'a mut FunctionContext<'ctx>,
     consumed: Vec<u8>,
+    /// The predecessors of the blocks that a switch made in this run leads to,
+    /// in the order in which a new graph would have them. The rest is read from
+    /// the graph as it was before the run: a switch changes nothing else about
+    /// blocks that are not consumed, and the order of the blocks behind a test
+    /// that only it leads to stays the same.
+    entered: Vec<Vec<BlockId>>,
+    /// One more than a block's place in `entered`, or 0.
+    entered_at: Vec<u32>,
+    flow: Flow,
+    /// The exits of the region being tried, and emptied lists for the values
+    /// of the next ones.
+    exits: Vec<Exit>,
+    spare: Vec<Ranges>,
     exit_at: Vec<u32>,
     /// One more than a block's place in the region, or 0 outside it.
     region_at: Vec<u32>,
@@ -384,6 +395,19 @@ struct SwitchFormer<'a, 'ctx> {
 fn place_in(region_at: &[u32], region: &[BlockId], block: BlockId) -> Option<usize> {
     let at = (region_at[block as usize] as usize).checked_sub(1)?;
     (at < region.len()).then_some(at)
+}
+
+/// The predecessors of a block after the switches made so far.
+fn preds_of<'r>(
+    cfg: &'r Cfg,
+    entered: &'r [Vec<BlockId>],
+    entered_at: &[u32],
+    block: BlockId,
+) -> &'r [BlockId] {
+    match (entered_at[block as usize] as usize).checked_sub(1) {
+        Some(at) => &entered[at],
+        None => cfg.pred.row_slice(block),
+    }
 }
 
 fn searched(exits: &[Exit], def: usize) -> Result<bool, BadAlloc> {
@@ -447,6 +471,11 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
         Self {
             c: context,
             consumed: Vec::new(),
+            entered: Vec::new(),
+            entered_at: Vec::new(),
+            flow: Flow::default(),
+            exits: Vec::new(),
+            spare: Vec::new(),
             exit_at: Vec::new(),
             region_at: Vec::new(),
             short: Vec::new(),
@@ -804,35 +833,77 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
         }
         Ok(true)
     }
-    fn sides<F: FnMut(BlockId, &Ranges) -> Result<bool, BadAlloc>>(
-        t: &Test,
-        entry: &Ranges,
-        tmin: i64,
-        tmax: i64,
-        mut take: F,
-    ) -> Result<bool, BadAlloc> {
-        if !t.is_switch {
-            let yes = intersect(entry, &t.yes)?;
-            return Ok(
-                take(t.on_true, &yes)? && take(t.on_false, &subtract(entry, &yes, tmin, tmax)?)?
-            );
-        }
-        let mut one = Vec::new();
-        let mut taken = Vec::new();
-        for k in 0..t.cases.len() {
-            one.clear();
-            if t.decides[k] != 0 && holds(entry, t.cases[k].0) {
-                vector::push(&mut one, (t.cases[k].0, t.cases[k].0))?;
-                vector::push(&mut taken, one[0])?;
+    fn preds(&self, block: BlockId) -> &[BlockId] {
+        preds_of(&self.c.cfg, &self.entered, &self.entered_at, block)
+    }
+
+    /// Works out the ways that leave test `r` of the region being formed. The
+    /// tests before it have been asked already.
+    fn leave(&mut self, tests: &[Test], r: usize, tmin: i64, tmax: i64) -> Result<(), BadAlloc> {
+        let Flow {
+            entry,
+            rows,
+            ways,
+            values,
+        } = &mut self.flow;
+        let mut entering = mem::take(&mut entry[r]);
+        normalize(&mut entering);
+        let begin = ways.len();
+        let mut add = |to: BlockId, taken: &[(i64, i64)]| -> Result<(), BadAlloc> {
+            let first = values.len() as u32;
+            sequence::insert(values, taken)?;
+            let end = values.len() as u32;
+            vector::push(ways, Way { to, first, end })?;
+            let at = self.region_at[to as usize] as usize;
+            if at > r + 1 {
+                sequence::insert(&mut entry[at - 1], taken)?;
             }
-            if !take(t.cases[k].1, &one)? {
-                return Ok(false);
+            Ok(())
+        };
+        let t = &tests[r];
+        if t.is_switch {
+            let mut taken = Vec::new();
+            for (&(value, to), &decides) in t.cases.iter().zip(&t.decides) {
+                if decides != 0 && holds(&entering, value) {
+                    vector::push(&mut taken, (value, value))?;
+                    add(to, &[(value, value)])?;
+                } else {
+                    add(to, &[])?;
+                }
             }
+            normalize(&mut taken);
+            add(t.on_false, &subtract(&entering, &taken, tmin, tmax)?)?;
+        } else {
+            let yes = intersect(&entering, &t.yes)?;
+            add(t.on_true, &yes)?;
+            add(t.on_false, &subtract(&entering, &yes, tmin, tmax)?)?;
         }
-        normalize(&mut taken);
-        take(t.on_false, &subtract(entry, &taken, tmin, tmax)?)
+        rows[r] = Some((begin as u32, ways.len() as u32));
+        Ok(())
+    }
+    /// Whether a region can grow from `head`: one of the two sides of its test
+    /// ends in a test too and has no other way in. A switch may change alone.
+    fn may_form(&self, head: BlockId) -> bool {
+        let body = self.body();
+        let end = |block: BlockId| {
+            body.instructions
+                .get(body.blocks[block as usize].last as usize)
+        };
+        let Some(term) = end(head) else {
+            return false;
+        };
+        if term.op != Opcode::Branch {
+            return term.op == Opcode::Switch;
+        }
+        [term.ops[1].index, term.ops[2].index].iter().any(|&side| {
+            end(side).is_some_and(|last| matches!(last.op, Opcode::Branch | Opcode::Switch))
+                && self.preds(side).iter().all(|&from| from == head)
+        })
     }
     fn form(&mut self, head: BlockId) -> Result<bool, BadAlloc> {
+        if !self.may_form(head) {
+            return Ok(false);
+        }
         let mut region = Vec::new();
         let formed = self.form_from(head, &mut region);
         for &b in &region {
@@ -853,8 +924,7 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
             kRegionBlocks
         };
         let mut tests = Vec::new();
-        tests.try_reserve_exact(1).map_err(|_| BadAlloc)?;
-        tests.push(first.copy()?);
+        vector::push(&mut tests, first)?;
         {
             // The growth loop only reads the body and graph; the borrows end
             // before form_region edits them.
@@ -885,43 +955,48 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
                             || cfg.flags[s as usize] & BF_HANDLER != 0
                             || s == cfg.rpo[0]
                             || !crate::compat::cpp_try!(self.test_of(s, false, &mut t))
-                            || t.x != first.x
+                            || t.x != tests[0].x
                         {
                             continue;
                         }
-                        let mut all = cfg.pred_count(s) > 0;
-                        let mut p = cfg.pred.offsets()[s as usize];
-                        while p < cfg.pred.offsets()[(s + 1) as usize] && all {
-                            all = self.region_at[cfg.pred.targets()[p as usize] as usize] != 0;
-                            p = p.wrapping_add(1);
-                        }
+                        let preds = self.preds(s);
+                        let all = !preds.is_empty()
+                            && preds.iter().all(|&p| self.region_at[p as usize] != 0);
                         if !all || region.len() >= most {
                             continue;
                         }
                         crate::compat::cpp_try!(vector::push(region, s));
                         self.region_at[s as usize] = region.len() as u32;
-                        // C++ copies the new Test before noexcept relocation.
-                        if tests.len() == tests.capacity() {
-                            let mut grown = Vec::new();
-                            grown
-                                .try_reserve_exact(tests.len().max(1) * 2)
-                                .map_err(|_| BadAlloc)?;
-                            let copy = t.copy()?;
-                            grown.append(&mut tests);
-                            grown.push(copy);
-                            tests = grown;
-                        } else {
-                            tests.push(t.copy()?);
-                        }
+                        vector::push(&mut tests, t)?;
                         grew = true;
                     }
                     r += 1;
                 }
             }
         }
+        self.flow.rows.clear();
+        self.flow.ways.clear();
+        self.flow.values.clear();
+        self.flow.entry.clear();
+        vector::resize(&mut self.flow.rows, region.len(), None)?;
+        self.flow
+            .entry
+            .try_reserve(region.len())
+            .map_err(|_| BadAlloc)?;
+        self.flow.entry.resize_with(region.len(), Vec::new);
+        let mut order = Vec::new();
+        order
+            .try_reserve_exact(region.len())
+            .map_err(|_| BadAlloc)?;
+        order.extend(0..region.len());
+        let cfg = &self.c.cfg;
+        sort::sort(&mut order, |a, b| {
+            cfg.rpo_index[region[a] as usize] < cfg.rpo_index[region[b] as usize]
+        });
         let mut tried = region.len();
         while tried >= 2 {
-            if self.form_region(&region[..tried], &tests[..tried])? {
+            order.retain(|&r| r < tried);
+            if self.form_region(&region[..tried], &tests[..tried], &order)? {
                 return Ok(true);
             }
             tried = if tried > kShortRegion {
@@ -933,7 +1008,7 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
                 tried - 1
             };
         }
-        Ok(first.is_switch && self.reroot(&first)?)
+        Ok(tests[0].is_switch && self.reroot(&tests[0])?)
     }
     fn reroot(&mut self, test: &Test) -> Result<bool, BadAlloc> {
         let c = &mut *self.c;
@@ -996,9 +1071,8 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
         }
         // The recursion below edits the pass's marks, so each read of the
         // graph borrows it again.
-        let mut p = self.c.cfg.pred.offsets()[block as usize];
-        while ok && p < self.c.cfg.pred.offsets()[(block + 1) as usize] {
-            let pred = self.c.cfg.pred.targets()[p as usize];
+        let mut p = 0;
+        while ok && let Some(&pred) = self.preds(block).get(p) {
             ok = place_in(&self.region_at, region, pred).is_some() || self.passes(region, pred)?;
             p += 1;
         }
@@ -1053,6 +1127,51 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
         Ok(true)
     }
 
+    /// The exit that the way from `from` to `to` belongs to, which can be a new
+    /// one, or `None` if the region cannot be left there.
+    fn exit_to(
+        &mut self,
+        region: &[BlockId],
+        from: BlockId,
+        to: BlockId,
+        exits: &mut Vec<Exit>,
+    ) -> Result<Option<usize>, BadAlloc> {
+        let mut exit = Exit {
+            to: kNoId,
+            first: 0,
+            values: Vec::new(),
+        };
+        if !self.destination(region, from, to, &mut exit)? {
+            return Ok(None);
+        }
+        let to = exit.to as usize;
+        let first = exit.first as usize;
+        let phis = self.exit_values.len() - first;
+        let known = (self.exit_at[to] as usize)
+            .checked_sub(1)
+            .unwrap_or(exits.len());
+        for (e, other) in exits.iter().enumerate().skip(known) {
+            let same = other.to == exit.to
+                && (0..phis).all(|k| {
+                    same_input(
+                        self.body(),
+                        self.exit_values[other.first as usize + k],
+                        self.exit_values[first + k],
+                    )
+                });
+            if same {
+                self.exit_values.truncate(first);
+                return Ok(Some(e));
+            }
+        }
+        exit.values = self.spare.pop().unwrap_or_default();
+        vector::push(exits, exit)?;
+        if self.exit_at[to] == 0 {
+            self.exit_at[to] = exits.len() as u32;
+        }
+        Ok(Some(exits.len() - 1))
+    }
+
     fn spread(
         &mut self,
         region: &[BlockId],
@@ -1064,84 +1183,33 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
         let head = region[0];
         let (mut tmin, mut tmax) = (0, 0);
         bounds_of(tests[0].r#type.kind(), &mut tmin, &mut tmax);
-        let mut entry: Vec<Ranges> = Vec::new();
-        entry
-            .try_reserve_exact(region.len())
-            .map_err(|_| BadAlloc)?;
-        entry.resize_with(region.len(), Vec::new);
-        entry[0] = sequence::copy(&[(tmin, tmax)])?;
+        if self.flow.rows[0].is_none() {
+            self.flow.entry[0] = sequence::copy(&[(tmin, tmax)])?;
+        }
         *replaced = 0;
-        for ordered_id in order.iter() {
-            let r = *ordered_id;
+        for &r in order {
             *replaced = replaced.wrapping_add(tests[r].cost);
-            normalize(&mut entry[r]);
-            // A forward edge cannot name this row. Split the outer storage so
-            // the callback edits disjoint rows while preserving owner lifetimes.
-            let (before, rest) = entry.split_at_mut(r);
-            let (values, after) = rest.split_first_mut().unwrap();
-            let whole = Self::sides(&tests[r], values, tmin, tmax, |to, values| {
+            if self.flow.rows[r].is_none() {
+                self.leave(tests, r, tmin, tmax)?;
+            }
+            let (begin, end) = self.flow.rows[r].unwrap_or_default();
+            for way in begin..end {
+                let Way { to, first, end } = self.flow.ways[way as usize];
                 if to == head {
                     return Ok(false);
                 }
-                if let Some(at) = place_in(&self.region_at, region, to) {
+                if place_in(&self.region_at, region, to).is_some() {
                     let cfg = &self.c.cfg;
                     if cfg.rpo_index[to as usize] <= cfg.rpo_index[region[r] as usize] {
                         return Ok(false);
                     }
-                    let into = if at < r {
-                        &mut before[at]
-                    } else {
-                        &mut after[at - r - 1]
-                    };
-                    sequence::insert(into, values)?;
-                    return Ok(true);
+                    continue;
                 }
-                let mut exit = Exit {
-                    to: kNoId,
-                    first: 0,
-                    values: Vec::new(),
-                };
-                if !self.destination(region, region[r], to, &mut exit)? {
+                let Some(e) = self.exit_to(region, region[r], to, exits)? else {
                     return Ok(false);
-                }
-                let to = exit.to as usize;
-                let first = exit.first as usize;
-                let phis = self.exit_values.len() - first;
-                let mut e = if self.exit_at[to] == 0 {
-                    exits.len()
-                } else {
-                    self.exit_at[to] as usize - 1
                 };
-                while e < exits.len() {
-                    let mut same = exits[e].to == exit.to;
-                    let mut k = 0;
-                    while k < phis && same {
-                        same = same_input(
-                            self.body(),
-                            self.exit_values[exits[e].first as usize + k],
-                            self.exit_values[first + k],
-                        );
-                        k += 1;
-                    }
-                    if same {
-                        break;
-                    }
-                    e += 1;
-                }
-                if e < exits.len() {
-                    self.exit_values.truncate(first);
-                } else {
-                    // The C++ lvalue copy of the empty values vector allocates nothing.
-                    vector::push(exits, exit)?;
-                    if self.exit_at[to] == 0 {
-                        self.exit_at[to] = exits.len() as u32;
-                    }
-                }
+                let values = &self.flow.values[first as usize..end as usize];
                 sequence::insert(&mut exits[e].values, values)?;
-                Ok(true)
-            })?;
-            if !whole {
-                return Ok(false);
             }
         }
         for exit in exits {
@@ -1200,12 +1268,12 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
                 let mut from_head = false;
                 let mut keep = kNoId;
                 preds.clear();
-                for p in cfg.pred.offsets()[to as usize]..cfg.pred.offsets()[(to + 1) as usize] {
-                    let pred = cfg.pred.targets()[p as usize];
-                    if (place_in(&self.region_at, region, pred).is_none()
-                        && self.passing[pred as usize] != 1)
-                        || preds.contains(&pred)
+                let mut others = Vec::new();
+                for &pred in preds_of(cfg, &self.entered, &self.entered_at, to) {
+                    if place_in(&self.region_at, region, pred).is_none()
+                        && self.passing[pred as usize] != 1
                     {
+                        vector::push(&mut others, pred)?;
                         continue;
                     }
                     vector::push(&mut preds, pred)?;
@@ -1227,9 +1295,11 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
                     }
                     target[k] = to;
                     if k == direct {
+                        vector::push(&mut others, head)?;
                         continue;
                     }
                     target[k] = append_block(body, BlockKind::SwitchCase)?;
+                    vector::push(&mut others, target[k])?;
                     let layout = &mut body.layout;
                     let at = layout.iter().position(|b| *b == to).unwrap_or(layout.len());
                     vector::reserve_one(layout)?;
@@ -1240,6 +1310,16 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
                     let id = append_instruction(&mut *body, jump)?;
                     insert_after(body, target[k], kNoId, id);
                 }
+                if others.is_empty() && to != cfg.rpo[0] {
+                    // No value goes there, so nothing does any more.
+                    self.consumed[to as usize] = 1;
+                }
+                others.sort_unstable();
+                if self.entered_at[to as usize] == 0 {
+                    vector::push(&mut self.entered, Vec::new())?;
+                    self.entered_at[to as usize] = self.entered.len() as u32;
+                }
+                self.entered[self.entered_at[to as usize] as usize - 1] = others;
                 let mut n = 0;
                 let mut i = body.blocks[to as usize].first;
                 while i != kNoId && body.instructions[i as usize].op == Opcode::Phi {
@@ -1291,6 +1371,7 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
             }
             vector::resize(&mut self.consumed, body.blocks.len(), 1)?;
             vector::resize(&mut self.exit_at, body.blocks.len(), 0)?;
+            vector::resize(&mut self.entered_at, body.blocks.len(), 0)?;
             vector::resize(&mut self.region_at, body.blocks.len(), 0)?;
             vector::resize(&mut self.short, body.blocks.len(), 0)?;
             vector::resize(&mut self.passing, body.blocks.len(), 0)?;
@@ -1304,32 +1385,44 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
         Ok(())
     }
 
-    fn form_region(&mut self, region: &[BlockId], tests: &[Test]) -> Result<bool, BadAlloc> {
-        let head = region[0];
-        let first = &tests[0];
+    /// Tries the first blocks that were grown; `order` names them in the order
+    /// in which control reaches them.
+    fn form_region(
+        &mut self,
+        region: &[BlockId],
+        tests: &[Test],
+        order: &[usize],
+    ) -> Result<bool, BadAlloc> {
         for &b in &self.asked {
             self.passing[b as usize] = 0;
         }
         self.asked.clear();
         self.exit_values.clear();
-        let mut order = Vec::new();
-        vector::assign(&mut order, region.len(), 0usize)?;
-        for (r, ordered_id) in order[..region.len()].iter_mut().enumerate() {
-            *ordered_id = r;
-        }
-        let cfg = &self.c.cfg;
-        sort::sort(&mut order, |a, b| {
-            cfg.rpo_index[region[a] as usize] < cfg.rpo_index[region[b] as usize]
-        });
-        let mut exits = Vec::new();
+        let mut exits = mem::take(&mut self.exits);
         let mut replaced = 0;
-        let whole = self.spread(region, tests, &order, &mut exits, &mut replaced)?;
+        let whole = self.spread(region, tests, order, &mut exits, &mut replaced)?;
         for exit in &exits {
             self.exit_at[exit.to as usize] = 0;
         }
-        if !whole {
-            return Ok(false);
+        let formed = whole && self.form_switch(region, tests, order, &exits, replaced)?;
+        while let Some(mut exit) = exits.pop() {
+            exit.values.clear();
+            vector::push(&mut self.spare, exit.values)?;
         }
+        self.exits = exits;
+        Ok(formed)
+    }
+
+    fn form_switch(
+        &mut self,
+        region: &[BlockId],
+        tests: &[Test],
+        order: &[usize],
+        exits: &[Exit],
+        replaced: u32,
+    ) -> Result<bool, BadAlloc> {
+        let head = region[0];
+        let first = &tests[0];
         let mut def = exits.len();
         for e in 0..exits.len() {
             if def == exits.len()
@@ -1354,13 +1447,13 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
             || runs > replaced as u64
             || (runs == replaced as u64
                 && runs < kTableRuns
-                && !searched(&exits, def)?
-                && !bit_tested(&exits, def))
+                && !searched(exits, def)?
+                && !bit_tested(exits, def))
         {
             return Ok(false);
         }
         let mut target = Vec::new();
-        self.retarget(region, &exits, def, &mut target)?;
+        self.retarget(region, exits, def, &mut target)?;
         // The rest edits the body, its use counts and its block map, which
         // are disjoint members of the context.
         let c = &mut *self.c;
@@ -1523,9 +1616,13 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
     }
     fn run(&mut self) -> Result<bool, BadAlloc> {
         crate::compat::cpp_try!(self.c.ensure_cfg_light());
+        let blocks = self.body().blocks.len();
+        vector::assign(&mut self.entered_at, blocks, 0)?;
+        if !self.c.cfg.rpo.iter().any(|&b| self.may_form(b)) {
+            return Ok(false);
+        }
         crate::compat::cpp_try!(self.c.entry_uses(Some(&FORM_SWITCHES), true));
         crate::compat::cpp_try!(self.c.entry_block_of(Some(&FORM_SWITCHES), true));
-        let blocks = self.body().blocks.len();
         crate::compat::cpp_try!(vector::assign(&mut self.consumed, blocks, 0,));
         vector::assign(&mut self.exit_at, blocks, 0)?;
         vector::assign(&mut self.region_at, blocks, 0)?;
@@ -1539,8 +1636,9 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
                 continue;
             }
             changed = true;
+        }
+        if changed {
             self.c.invalidate_cfg();
-            crate::compat::cpp_try!(self.c.ensure_cfg_light());
         }
         Ok(changed)
     }
