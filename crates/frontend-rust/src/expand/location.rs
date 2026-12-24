@@ -5,6 +5,7 @@
 //! line and its 1-based column in characters.
 
 use super::{INHERIT, State, syntax_context};
+use crate::lexer::{Lexer, Punct, TokenKind};
 use crate::names::{Crate, FxMap};
 use crate::syntax::{Ast, Kind, NodeId};
 
@@ -19,12 +20,31 @@ pub struct Lines(FxMap<u32, Vec<u32>>);
 /// name the `[`). Anything else names its start.
 fn site(ast: &Ast, text: &str, node: NodeId, call: bool) -> (u32, u32) {
     let n = ast.node(node);
-    // The token after `operand`: the operator, `(` or `[`.
+    // The token after `operand`: the operator, `(` or `[`. One that a macro
+    // made stands elsewhere, and the macro's call begins `node`: the token
+    // after the call's group.
     let after = |operand: NodeId| {
-        let from = ast.node(operand).span.hi;
-        let rest = text.as_bytes().get(from as usize..n.span.hi as usize);
-        let space = rest.and_then(|rest| rest.iter().position(|b| !b.is_ascii_whitespace()));
-        from + space.unwrap_or(0) as u32
+        let at = ast.node(operand).span;
+        let inside = n.span.lo <= at.lo && at.hi <= n.span.hi;
+        let from = if inside { at.hi } else { n.span.lo };
+        let mut lexer = Lexer::at(text, from as usize);
+        let (mut depth, mut passed) = (0u32, inside);
+        while let Some(Ok(token)) = lexer.next_significant_token() {
+            if passed {
+                return token.span.lo;
+            }
+            match token.kind {
+                TokenKind::Punct(Punct::OpenParen | Punct::OpenBracket | Punct::OpenBrace) => {
+                    depth += 1
+                }
+                TokenKind::Punct(Punct::CloseParen | Punct::CloseBracket | Punct::CloseBrace) => {
+                    depth = depth.saturating_sub(1);
+                    passed = depth == 0;
+                }
+                _ => {}
+            }
+        }
+        n.span.lo
     };
     let own = match n.kind {
         Kind::MethodCall(id) if call => return (ast.method(id).name.lo, n.span.hi - 1),

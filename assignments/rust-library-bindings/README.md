@@ -215,7 +215,9 @@ actual source signatures and selected bodies.
   feature list. Because an untracked trait method (such as `Into::into`,
   `Mul::mul`, or `BitXor::bitxor`) can dispatch to a `#[track_caller]`
   implementation in the provider, retain caller-site locations on symbolic and
-  overloaded trait calls whenever `Location` is available.
+  overloaded trait calls whenever `Location` is available. An overloaded index
+  is located at [its opening bracket](../../validation/suite/rust-library-bindings/tests/spec/hosted-index-caller-locations/main.rs),
+  which can follow a macro call.
 
 Repeat the rust-closures closure checks with the source library's `Clone` declaration.
 Try a returned opaque wrapper and exercise both the bound and the clone call.
