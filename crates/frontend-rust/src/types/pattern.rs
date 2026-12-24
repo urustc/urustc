@@ -327,9 +327,9 @@ impl Body<'_, '_> {
                 continue;
             }
             self.settle_branch(t, expect)?;
+            self.settle_expected(t, expect)?;
             joined = Some(match joined {
                 None => {
-                    self.settle_expected(t, expect);
                     let at = self.facts.len();
                     plain.push((body, at..at, t));
                     (body, t)

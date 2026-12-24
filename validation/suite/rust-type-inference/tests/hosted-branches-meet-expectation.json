@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-branches-meet-expectation/main.rs",
+  "source_sha256": "3beb7a3e40a41965ea4d1ad2e8290a711098a351d02823b459167f90edd11a92",
+  "opponents": [
+    {
+      "cfg": "ones_first",
+      "oracle": "no applicable method for this receiver"
+    },
+    {
+      "cfg": "no_expectation",
+      "oracle": "incompatible types"
+    }
+  ],
+  "stdout": "4\n[] [\"line\"]\nNone None Some(\"7\")\n200 3\n0\n\"\"\n[1, 2]\n[7]\n[3, 4, 5]\n[]\n[1, 2] [3, 4] \"five\"\n[3, 4] [1, 2]\n5 'x'\n"
+}

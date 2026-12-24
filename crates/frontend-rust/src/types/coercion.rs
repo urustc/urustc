@@ -261,6 +261,97 @@ impl<'c, 'a> Body<'c, 'a> {
         self.settle_source(t, to).map(|_| ())
     }
 
+    /// Settles what the value `t` of a branch and the expected type leave
+    /// open in each other, before the later branches are typed: rustc's
+    /// `CoerceMany` coerces each branch to the expectation as it is typed
+    /// (`state = match &state { Empty => Ready(next), Ready(old) =>
+    /// Ready(old.add(next)) }` decides `Ready`'s argument, `if c { v }
+    /// else { v.len() }` as `String` the type of `v`). A mismatch is left
+    /// to the join's own coercion. The value of an associated type
+    /// normalizes first, as at that coercion.
+    pub(super) fn settle_expected(&mut self, t: T, expect: Expect) -> TResult<()> {
+        let Expect::Has(target) = expect else {
+            return Ok(());
+        };
+        if !self.has_vars(t) && !self.has_vars(target) {
+            return Ok(());
+        }
+        if self.inf.has_projection_work()
+            && (self.pending_source(t) || self.unsizes_pending(t, target))
+        {
+            self.normalize_projections()?;
+        }
+        let t = self.inf.shallow(t);
+        let pairs = self.expected_pairs(t, target);
+        self.inf.probe();
+        let met = self.unify_pairs(&pairs);
+        self.inf.rollback();
+        if met {
+            self.unify_pairs(&pairs);
+        }
+        Ok(())
+    }
+
+    /// Whether a coercion of reference `from` to `to` may unsize the value
+    /// of an associated type still pending, or a value that holds one.
+    fn unsizes_pending(&mut self, from: T, to: T) -> bool {
+        let (View::Reference(_, _, x), View::Reference(_, _, y)) = (self.view(from), self.view(to))
+        else {
+            return false;
+        };
+        (self.pending_projection(x) || self.inf.holds_pending_projection(x, &self.cx.out.types))
+            && self.unsized_tail(y)
+    }
+
+    /// Whether `x`, not known yet, may become the object `y`. rustc takes
+    /// it for `y` itself if that is a slice.
+    fn may_be_object(&mut self, x: T, y: T) -> bool {
+        let y = self.inf.shallow(y);
+        matches!(self.view(x), View::Var(_))
+            && self.inf.object_targs(y, &self.cx.out.types).is_some()
+    }
+
+    /// The types that a coercion of `t` to `target` makes equal: the
+    /// referents of pointers, but an array's element and a slice's, or the
+    /// whole types. A referent or an argument (`Box<_>` for `Box<dyn A>`)
+    /// that may become an object decides nothing.
+    fn expected_pairs(&mut self, t: T, target: T) -> Vec<(T, T)> {
+        match (self.view(t), self.view(target)) {
+            // A branch has a sized value: an unsized expectation is a hint.
+            (View::Var(_), _) if self.unsized_tail(target) => Vec::new(),
+            (View::Reference(m, _, x) | View::Pointer(m, x), View::Pointer(n, y))
+            | (View::Reference(m, _, x), View::Reference(n, _, y))
+                if m || !n =>
+            {
+                if self.may_be_object(x, y) {
+                    return Vec::new();
+                }
+                let derefs = self.deref_depth(x, y);
+                let x = self.dereferenced(x, derefs);
+                match self.tail_unsizing(x, y) {
+                    Some((mut pairs, element, expected)) => {
+                        pairs.push((element, expected));
+                        pairs
+                    }
+                    None => vec![(y, x)],
+                }
+            }
+            (View::Adt(d, xs), View::Adt(def, ys)) if d == def => {
+                let types = &self.cx.out.types;
+                let count = (self.inf.child_count(xs, types)).min(self.inf.child_count(ys, types));
+                for at in 0..count {
+                    let types = &self.cx.out.types;
+                    let (x, y) = (self.inf.child(xs, types, at), self.inf.child(ys, types, at));
+                    if self.may_be_object(x, y) {
+                        return Vec::new();
+                    }
+                }
+                vec![(target, t)]
+            }
+            _ => vec![(target, t)],
+        }
+    }
+
     fn coerce_at(&mut self, node: NodeId, from: T, to: T) -> TResult<()> {
         // A where-clause pick's path coerced as a value consults the
         // assumptions there (`bound-argument-function-value-accept`).
@@ -352,13 +443,7 @@ impl<'c, 'a> Body<'c, 'a> {
         // receiver was known (core `array::IntoIter::unsize`'s
         // `self.inner.deref()` for `&PolymorphicIter<[_]>`). So does one
         // holding it (core `FlatMap`'s `&self.inner` for `&dyn Debug`).
-        if self.inf.has_projection_work()
-            && let (View::Reference(_, _, x), View::Reference(_, _, y)) =
-                (self.view(from), self.view(to))
-            && (self.pending_projection(x)
-                || self.inf.holds_pending_projection(x, &self.cx.out.types))
-            && self.unsized_tail(y)
-        {
+        if self.inf.has_projection_work() && self.unsizes_pending(from, to) {
             self.normalize_projections()?;
         }
         let mut source = self.view(from);

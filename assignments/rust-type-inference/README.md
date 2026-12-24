@@ -77,6 +77,9 @@ expected function-pointer type. Compatible different function items can join
 in `if` expressions. Propagate expected types through local initializers,
 blocks, branches, returns, assignments and call arguments; in particular,
 function-item loop results may require an explicit function-pointer expectation.
+Coerce [each branch](../../validation/suite/rust-type-inference/tests/spec/hosted-branches-meet-expectation/main.rs) to the
+expected type as soon as it is checked. What this decides is known in the next
+branch, and the branches need no common type.
 Numeric conversions require `as`; boolean/character casts follow Rust's
 restricted conversion set. Explicit function-item-to-function-pointer casts
 check the signature. Other pointer casts and unsafe operations arrive later.

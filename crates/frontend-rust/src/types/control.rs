@@ -381,7 +381,7 @@ impl Body<'_, '_> {
             let then_ty = self.expr(then, expect)?;
             if els.is_some() {
                 self.settle_branch(then_ty, expect)?;
-                self.settle_expected(then_ty, expect);
+                self.settle_expected(then_ty, expect)?;
             }
             let then_div = self.div;
             steps.push(IfStep {
@@ -398,6 +398,7 @@ impl Body<'_, '_> {
                     self.div = false;
                     let t = self.expr(els, expect)?;
                     self.settle_branch(t, expect)?;
+                    self.settle_expected(t, expect)?;
                     break Some((els, t, self.div));
                 }
                 None => break None,
@@ -444,29 +445,6 @@ impl Body<'_, '_> {
                 _ => Expect::Has(t),
             },
             Expect::Cast(_) | Expect::None => Expect::None,
-        }
-    }
-
-    /// Settles the open arguments of an expected nominal type by the
-    /// first branch's value `t` of the same family, before the later
-    /// branches are typed (rustc's `CoerceMany` coerces the first branch
-    /// to the expectation: `state = match &state { Empty => Ready(next),
-    /// Ready(old) => Ready(old.add(next)) }`). A mismatch is left to the
-    /// join's own coercion.
-    pub(super) fn settle_expected(&mut self, t: T, expect: Expect) {
-        let Expect::Has(target) = expect else {
-            return;
-        };
-        if let (View::Adt(want, _), View::Adt(got, _)) = (self.view(target), self.view(t))
-            && want == got
-            && self.has_vars(target)
-        {
-            self.inf.probe();
-            let met = self.inf.unify(target, t, &self.cx.out.types).is_ok();
-            self.inf.rollback();
-            if met {
-                let _ = self.inf.unify(target, t, &self.cx.out.types);
-            }
         }
     }
 
@@ -858,7 +836,7 @@ impl Body<'_, '_> {
                 if let Some(joined) = self.reference_join(node, (a, ta), (b, tb), expect)? {
                     return Ok(joined);
                 }
-                if let Some(joined) = self.mixed_join(node, (a, ta), (b, tb))? {
+                if let Some(joined) = self.mixed_join(node, (a, ta), (b, tb), expect)? {
                     return Ok(joined);
                 }
                 if let Some(target) = self.deref_join(ta, tb, expect) {
@@ -885,6 +863,15 @@ impl Body<'_, '_> {
                     return Ok(target);
                 }
                 if let Some(target) = self.expected_reference_join(ta, tb, expect) {
+                    self.coerce(a, ta, target)?;
+                    self.coerce(b, tb, target)?;
+                    return Ok(target);
+                }
+                // Branches that nothing above joins each coerce to the
+                // expected type (`&mut [u8; 2]` and `&[u8; 1]` as `&[u8]`).
+                if let Expect::Has(target) = expect
+                    && !self.referents_unify(ta, tb)
+                {
                     self.coerce(a, ta, target)?;
                     self.coerce(b, tb, target)?;
                     return Ok(target);
@@ -1227,6 +1214,7 @@ impl Body<'_, '_> {
         node: NodeId,
         (a, ta): (NodeId, T),
         (b, tb): (NodeId, T),
+        expect: Expect,
     ) -> TResult<Option<T>> {
         let types = &mut self.cx.out.types;
         let (Some(xa), Some(xb)) = (self.inf.resolve(ta, types), self.inf.resolve(tb, types))
@@ -1271,14 +1259,24 @@ impl Body<'_, '_> {
         };
         let types = &self.cx.out.types;
         let shared = match (types.kind(xa), types.kind(xb)) {
-            (TyKind::Reference { mutable: m1, .. }, TyKind::Reference { mutable: m2, .. })
-                if m1 != m2 =>
-            {
-                if m1 {
-                    xb
-                } else {
-                    xa
+            (
+                TyKind::Reference {
+                    mutable: m1,
+                    referent: x,
+                    ..
+                },
+                TyKind::Reference {
+                    mutable: m2,
+                    referent: y,
+                    ..
+                },
+            ) if m1 != m2 => {
+                // Neither has the other's referent: an expected reference
+                // is what both can become ([`Self::deref_join`]).
+                if matches!(expect, Expect::Has(_)) && !self.same_shape(T::canon(x), T::canon(y)) {
+                    return Ok(None);
                 }
+                if m1 { xb } else { xa }
             }
             // Raw pointers join as the const one, the mutable one
             // weakened, and a reference with a raw pointer as the pointer
