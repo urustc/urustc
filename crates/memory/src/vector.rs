@@ -94,7 +94,7 @@ pub fn swap<T>(left: &mut Vec<T>, right: &mut Vec<T>) {
 // T makes no request. A failed request, or a capacity whose size overflows,
 // leaves the vector unchanged and reports BadAlloc. Three capacity rules
 // apply:
-// * single: max(2 * len, 1);
+// * single: max(2 * len, the elements that fit FIRST_BLOCK bytes, 1);
 // * range: len + max(len, added);
 // * exact: the requested count.
 // The no-growth paths are one capacity test, the stores and the length
@@ -109,9 +109,15 @@ fn exact<T>(capacity: usize) -> Result<Vec<T>, BadAlloc> {
 
 /// The single rule's capacity for a full vector of `len` elements.
 #[inline]
-fn single_capacity(len: usize) -> Result<usize, BadAlloc> {
-    Ok(len.checked_mul(2).ok_or(BadAlloc)?.max(1))
+fn single_capacity<T>(len: usize) -> Result<usize, BadAlloc> {
+    let first = FIRST_BLOCK / size_of::<T>().max(1);
+    Ok(len.checked_mul(2).ok_or(BadAlloc)?.max(first).max(1))
 }
+
+/// The bytes that the first element of a vector asks for. Most vectors get a
+/// few elements; without a smallest block each of the first ones would move
+/// the vector to a new block.
+const FIRST_BLOCK: usize = 64;
 
 /// The range rule's capacity for adding `added` elements to `len`.
 fn range_capacity(len: usize, added: usize) -> Result<usize, BadAlloc> {
@@ -304,7 +310,7 @@ pub fn reserve_one<T>(values: &mut Vec<T>) -> Result<(), BadAlloc> {
 #[inline(never)]
 fn grow_single<T>(values: &mut Vec<T>) -> Result<(), BadAlloc> {
     let len = values.len();
-    reallocate(values, single_capacity(len)?, len)
+    reallocate(values, single_capacity::<T>(len)?, len)
 }
 
 /// push_back: grows by the single rule when full, then appends. Always
@@ -626,7 +632,7 @@ fn push_with_grow<T, E: From<BadAlloc>>(
     values: &mut Vec<T>,
     copy: impl FnOnce() -> Result<T, E>,
 ) -> Result<(), E> {
-    let mut grown = exact(single_capacity(values.len())?)?;
+    let mut grown = exact(single_capacity::<T>(values.len())?)?;
     let item = copy()?;
     grown.append(values);
     grown.push(item);
