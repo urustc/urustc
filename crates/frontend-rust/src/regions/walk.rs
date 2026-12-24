@@ -627,6 +627,11 @@ impl<'r, 'a> Walk<'r, 'a> {
     /// Evaluates `node`, coerced to `target` when given, and records the
     /// value's region type for the loan check.
     fn eval(&mut self, node: NodeId, target: Option<RTy>) -> Val {
+        if let Kind::Literal(_) = self.ast.node(node).kind
+            && let Some(v) = self.scalar_literal(node, target)
+        {
+            return v;
+        }
         let v = self.eval_node(node, target);
         if let Some(n) = self.note(node)
             && n.value == NONE
@@ -634,6 +639,42 @@ impl<'r, 'a> Walk<'r, 'a> {
             n.value = v.ty;
         }
         v
+    }
+
+    /// The value of number, character or `bool` literal `node`, unless its
+    /// target needs a coercion. Its type has no region, so there is nothing
+    /// to relate: only the walk's state and the node's record are as
+    /// [`Walk::eval_node`] leaves them.
+    fn scalar_literal(&mut self, node: NodeId, target: Option<RTy>) -> Option<Val> {
+        let ty = super::node_type(self.rx.typed, self.file, node)?;
+        if !ty::is_scalar(ty)
+            || target.is_some_and(|t| t != ty)
+            || self.waiting.is_some()
+            || self.in_place != NONE
+        {
+            return None;
+        }
+        self.extending = false;
+        self.ext_place = false;
+        self.hint = None;
+        self.join_target = None;
+        let mut site = self.site_of(node);
+        site.known |= self.expects(target);
+        self.site = site;
+        let v = Val {
+            ty,
+            place: Place::Const,
+        };
+        if target.is_some() {
+            self.leaf = Some(v);
+        }
+        if let Some(n) = self.note(node) {
+            n.value = ty;
+            if target.is_some() && n.coerced == NONE {
+                n.coerced = ty;
+            }
+        }
+        Some(v)
     }
 
     fn eval_node(&mut self, node: NodeId, target: Option<RTy>) -> Val {

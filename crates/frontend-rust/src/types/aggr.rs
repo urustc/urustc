@@ -390,6 +390,15 @@ impl Body<'_, '_> {
         let hint = elem;
         for (at, &item) in items.iter().enumerate() {
             let t = self.expr(item, Expect::Has(hint))?;
+            // A literal of the element type meets it as it is: most
+            // elements of a long table.
+            if t == elem
+                && t.as_canon().is_some_and(ty::is_scalar)
+                && matches!(self.ast.node(item).kind, Kind::Literal(_))
+            {
+                earlier.push((item, t, 0..0));
+                continue;
+            }
             let target = if expected {
                 Expect::Has(hint)
             } else {

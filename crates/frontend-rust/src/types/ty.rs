@@ -89,6 +89,12 @@ pub fn float_ty(ty: FloatTy) -> TyId {
     }
 }
 
+/// Whether `ty` is a number type, `bool` or `char`.
+#[inline]
+pub fn is_scalar(ty: TyId) -> bool {
+    matches!(ty, BOOL | CHAR | 5..=F128)
+}
+
 /// Whether a const parameter of type `ty` is a scalar: an integer,
 /// `bool` or `char` (not a constant evaluation aggregate).
 #[inline]
