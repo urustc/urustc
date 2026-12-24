@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "sources": {
+    "spec/hosted-library-open-literal-reject/main.rs": "c67e65c2c87242a0e1e6bd746031f02d3eb3569dc7fa9e77ddcdbf25f082d26c",
+    "spec/hosted-library-open-literal-reject/shapes.rs": "b28a4a5fa1bd24d7672a591ae1afdd270017ae8240fc499d5a51f9fb7ad3015f"
+  },
+  "guests": [
+    {
+      "name": "shapes",
+      "edition": "2024",
+      "source": "spec/hosted-library-open-literal-reject/shapes.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-library-open-literal-reject/main.rs"
+    }
+  ],
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "cannot construct another crate's non-exhaustive type"
+  }
+}

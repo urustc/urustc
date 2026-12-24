@@ -18,7 +18,7 @@ use crate::attr::{AttrInput, AttrKind};
 use crate::lexer::{Punct, TokenKind};
 use crate::literal::IntTy;
 use crate::names::intern::Interner;
-use crate::names::{DefKind, FxMap, NONE, Ns, PUBLIC, node_key, walk};
+use crate::names::{DEF_OPEN, DefKind, FxMap, NONE, Ns, PUBLIC, node_key, walk};
 use crate::short::Short;
 use crate::syntax::{ItemKind, Kind, ListId, NodeId, Shape, Vis};
 use crate::tree::NodeKind;
@@ -109,8 +109,6 @@ struct ReprAttrs {
     packed_conflict: bool,
     /// A valid `#[rustc_simd_monomorphize_lane_limit]`.
     lane_limit: Option<u64>,
-    /// `#[non_exhaustive]`.
-    non_exhaustive: bool,
 }
 
 /// One struct or enum.
@@ -141,6 +139,18 @@ pub struct Adt {
     pub drop: u32,
 }
 
+impl Adt {
+    /// Whether this is another crate's `#[non_exhaustive]` enum, for code of
+    /// `module`: it may get variants, so it is never empty, and only a
+    /// pattern that takes any value completes a match of it.
+    pub fn may_grow(&self, k: &crate::names::Crate, module: u32) -> bool {
+        let krate = |module: u32| k.modules.get(module as usize).map(|m| m.krate);
+        self.is_enum
+            && self.non_exhaustive
+            && (self.node == NONE || krate(self.module) != krate(module))
+    }
+}
+
 /// One variant; a struct has exactly one.
 #[derive(Clone, Copy, Debug)]
 pub struct Variant {
@@ -155,6 +165,10 @@ pub struct Variant {
     pub node: u32,
     /// The explicit discriminant expression, or [`NONE`].
     pub discr_node: u32,
+    /// Another crate's `#[non_exhaustive]` struct or variant, which may get
+    /// more fields: no literal makes one here, and a pattern of it ends in
+    /// `..`.
+    pub open: bool,
 }
 
 /// One field: 8 bytes; a record field's name is in [`Adts::field_named`].
@@ -1123,7 +1137,7 @@ impl Cx<'_> {
                 node: node.index(),
                 module: k.scopes[d.scope as usize].module,
                 castable: false,
-                non_exhaustive: false,
+                non_exhaustive: d.flags & DEF_OPEN != 0,
                 drop: NONE,
             });
         }
@@ -1300,7 +1314,6 @@ impl Cx<'_> {
         adt.first = first;
         adt.count = count;
         adt.repr = repr;
-        adt.non_exhaustive = attrs.non_exhaustive;
         adt.derives = derives;
         if adt.is_enum && repr.int.is_none() && self.data_discriminants(at) {
             return Err(self.error(file, node, DATA_DISCRIMINANT));
@@ -1620,6 +1633,7 @@ impl Cx<'_> {
         discr_node: u32,
     ) {
         let index = self.out.records.variants.len() as u32;
+        let open = self.k.defs[def as usize].flags & DEF_OPEN != 0;
         self.out.records.variants.push(Variant {
             adt,
             ctor,
@@ -1628,6 +1642,7 @@ impl Cx<'_> {
             count: 0,
             node,
             discr_node,
+            open: open && self.k.imported.contains(def),
         });
         self.out.records.discrs.push(0);
         self.out.records.variant_of.insert(def, index);
@@ -2086,7 +2101,6 @@ impl Cx<'_> {
             written: false,
             packed_conflict: false,
             lane_limit: None,
-            non_exhaustive: false,
         };
         let Some(&wrapper) = self.wrappers.get(&node_key(file, node.index())) else {
             return Ok((out, 0));
@@ -2106,9 +2120,7 @@ impl Cx<'_> {
             let AttrKind::Normal(item) = effect.attr.kind else {
                 continue;
             };
-            if item.path.is_word(forest, src, "non_exhaustive") {
-                out.non_exhaustive = true;
-            } else if item.path.is_word(forest, src, PASS_INDIRECTLY) {
+            if item.path.is_word(forest, src, PASS_INDIRECTLY) {
                 out.repr.indirect = true;
             } else if item.path.is_word(forest, src, "repr") {
                 let at = effect.attr.span.lo;

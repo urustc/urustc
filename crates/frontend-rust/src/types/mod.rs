@@ -1490,12 +1490,13 @@ impl Typed {
                     return true;
                 };
                 let a = &adts.adts[adt as usize];
-                (a.first..a.first + a.count).any(|v| {
-                    adts.variant_fields(v).iter().all(|f| {
-                        (!a.is_enum && !k.accessible(f.access, module))
-                            || self.inhabited_from(k, module, f.ty)
+                a.may_grow(k, module)
+                    || (a.first..a.first + a.count).any(|v| {
+                        adts.variant_fields(v).iter().all(|f| {
+                            (!a.is_enum && !k.accessible(f.access, module))
+                                || self.inhabited_from(k, module, f.ty)
+                        })
                     })
-                })
             }
             _ => true,
         }

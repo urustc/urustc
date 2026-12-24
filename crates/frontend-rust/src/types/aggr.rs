@@ -38,6 +38,7 @@ pub(super) const PRIVATE_FIELD: &str = "aggregate field is private";
 pub(super) const NOT_ARRAY: &str = "indexing requires a known array type";
 const TUPLE_INDEX: &str = "tuple field index is out of range";
 pub(super) const NO_CONSTRUCTOR: &str = "aggregate path requires a resolved constructor";
+const OPEN_LITERAL: &str = "cannot construct another crate's non-exhaustive type";
 /// A range form other than `a..b` (the library declares `Range` alone).
 const RANGE_FORM: &str = "this range form requires actual source range declarations";
 pub(super) const REPEAT_COPY: &str = "repeated array element must implement Copy";
@@ -953,6 +954,9 @@ impl Body<'_, '_> {
         else {
             return Err(self.error(node, NO_CONSTRUCTOR));
         };
+        if self.cx.out.records.variants[variant as usize].open {
+            return Err(self.error(node, OPEN_LITERAL));
+        }
         // The literal's aggregate against a known expectation, before its
         // fields.
         if let View::Adt(def, _) = self.view(adt_ty) {

@@ -651,8 +651,11 @@ pub fn publish(k: &mut Crate, graph: Graph) {
                     super::HEAD_TUPLE => crate::names::DEF_TUPLE,
                     _ => 0,
                 };
-                if vflags != 0 {
-                    k.defs[def as usize].flags = vflags;
+                let open = flags & super::HEAD_OPEN != 0;
+                let marked = if open { crate::names::DEF_OPEN } else { 0 };
+                k.defs[def as usize].flags = vflags | marked;
+                // A `#[non_exhaustive]` one's constructor is its crate's.
+                if vflags != 0 && !open {
                     k.bind(Binding {
                         scope,
                         name,
@@ -675,6 +678,11 @@ pub fn publish(k: &mut Crate, graph: Graph) {
             let def = k.new_def(ns, kind, name, parent, access, None, members);
             if matches!(kind_tag, DeclKind::Enum | DeclKind::Trait) {
                 k.scopes[members as usize].owner = def;
+            }
+            if matches!(kind_tag, DeclKind::Struct | DeclKind::Enum)
+                && flags & super::HEAD_OPEN != 0
+            {
+                k.defs[def as usize].flags |= crate::names::DEF_OPEN;
             }
         }
         // Pre-size `scope_bindings` for the scopes created above so `k.bind`

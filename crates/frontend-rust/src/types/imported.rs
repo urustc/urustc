@@ -24,7 +24,7 @@ use super::ty::{self, List, Region, TyId, TyKind};
 use super::{Cx, LifetimeParam, TResult, TypeError};
 use crate::literal::FloatTy;
 use crate::metadata::{Decl, DeclKind, PredRecord, TypeRecord, value};
-use crate::names::{FxMap, NONE, PUBLIC, Target};
+use crate::names::{DEF_OPEN, FxMap, NONE, PUBLIC, Target};
 use crate::syntax::Shape;
 
 /// A nominal type, its crate and its outlives records.
@@ -807,7 +807,7 @@ impl Cx<'_> {
             node: NONE,
             module: 0,
             castable: false,
-            non_exhaustive: false,
+            non_exhaustive: self.k.defs[def as usize].flags & DEF_OPEN != 0,
             drop: NONE,
         });
         self.push_variant(at, def, ctor, shape, NONE, NONE);
@@ -883,7 +883,7 @@ impl Cx<'_> {
             node: NONE,
             module: 0,
             castable: false,
-            non_exhaustive: false,
+            non_exhaustive: self.k.defs[def as usize].flags & DEF_OPEN != 0,
             drop: NONE,
         });
         let imported = &self.k.imported;
@@ -941,8 +941,10 @@ impl Cx<'_> {
         let explicit = variants
             .iter()
             .any(|v| v.explicit && v.shape != Shape::Unit);
+        let a = self.out.records.adts[at as usize];
+        let open = (a.first..a.first + a.count).any(|v| self.out.records.variants[v as usize].open);
         self.out.records.adts[at as usize].castable =
-            self.out.records.payload_free(at) && !explicit;
+            self.out.records.payload_free(at) && !explicit && !open;
         Ok(())
     }
 

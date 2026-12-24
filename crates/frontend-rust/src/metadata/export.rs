@@ -1436,6 +1436,11 @@ impl Encoder<'_> {
             if matches!(kind, DeclKind::Struct | DeclKind::Enum | DeclKind::Trait) {
                 head.flags |= coherence.and_then(|c| c.get(&def)).copied().unwrap_or(0);
             }
+            if matches!(kind, DeclKind::Struct | DeclKind::Enum | DeclKind::Variant)
+                && d.flags & crate::names::DEF_OPEN != 0
+            {
+                head.flags |= super::HEAD_OPEN;
+            }
             heads.push(head);
         }
         if let Some(inlines) = records.get(published.decls.len()..)

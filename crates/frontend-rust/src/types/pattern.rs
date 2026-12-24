@@ -42,6 +42,7 @@ pub(super) const TUPLE_TYPE: &str = "tuple pattern requires a tuple type";
 pub(super) const ARRAY_TYPE: &str = "array pattern requires an array or slice type";
 const DUPLICATE_FIELD: &str = "pattern binds a field more than once";
 const MISSING_FIELD: &str = "pattern does not mention every field";
+const OPEN_FIELDS: &str = "a pattern of another crate's non-exhaustive type requires `..`";
 const UNION_FIELDS: &str = "union pattern requires exactly one field";
 const UNION_REST: &str = "union patterns cannot contain rest";
 const NOT_CONSTRUCTOR: &str = "pattern requires a resolved constructor";
@@ -2057,8 +2058,9 @@ impl Body<'_, '_> {
             if selected.iter().any(|&(sub, _, _)| self.reads_value(sub)) {
                 self.unsafe_op(pat, super::foreign::UNION_PATTERN);
             }
-        } else if !rest && written < v.count {
-            return Err(self.error(pat, MISSING_FIELD));
+        } else if !rest && (v.open || written < v.count) {
+            let message = if v.open { OPEN_FIELDS } else { MISSING_FIELD };
+            return Err(self.error(pat, message));
         }
         Ok((variant, selected))
     }

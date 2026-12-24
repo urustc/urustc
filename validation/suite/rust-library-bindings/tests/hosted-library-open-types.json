@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-library-open-types/main.rs": "7a791e73397cc6b661cc633fe45f8ef0b14cfb0207e91b91192b82dca69837eb",
+    "spec/hosted-library-open-types/shapes.rs": "f276dadf65047e564349e0ec99d2a22ace549e17130d3d4bf1277388ac5e4b33"
+  },
+  "guests": [
+    {
+      "name": "shapes",
+      "edition": "2024",
+      "source": "spec/hosted-library-open-types/shapes.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-library-open-types/main.rs"
+    }
+  ],
+  "stdout": "Size { width: 5, height: 0 } Id(101)\n3x4\nclose 8\ntick\ncircle 12\npoint\n3\n6\n"
+}

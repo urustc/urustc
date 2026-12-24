@@ -249,6 +249,9 @@ impl DefKind {
 pub const DEF_UNIT: u8 = 1;
 /// `Def::flags`: a tuple constructor.
 pub const DEF_TUPLE: u8 = 2;
+/// `Def::flags`: a `#[non_exhaustive]` struct, enum or variant, which other
+/// crates neither construct nor match as complete.
+pub const DEF_OPEN: u8 = 4;
 
 /// One definition: 28 bytes.
 #[derive(Clone, Copy, Debug)]

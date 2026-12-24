@@ -20,8 +20,8 @@ use super::intern::NameId;
 use super::load::{self, Body, Loaded};
 use super::walk::{self, chain_head, node_id};
 use super::{
-    Crate, DEF_TUPLE, DEF_UNIT, DefKind, FxMap, Module, NONE, NameError, Ns, PRIMITIVES, PUBLIC,
-    ScopeKind, node_key,
+    Crate, DEF_OPEN, DEF_TUPLE, DEF_UNIT, DefKind, FxMap, Module, NONE, NameError, Ns, PRIMITIVES,
+    PUBLIC, ScopeKind, node_key,
 };
 use crate::diagnostics::SourceError;
 use crate::expand::imported::MacroUse;
@@ -29,6 +29,8 @@ use crate::expand::{InvPos, State, attrs};
 use crate::syntax::generated::ItemContext;
 use crate::syntax::{BlockFlavor, GenericKind, ItemKind, Kind, ListId, NodeId, Shape, Vis};
 
+/// The attribute of a type or variant other crates may not take as complete.
+const NON_EXHAUSTIVE: &str = "non_exhaustive";
 /// A visibility on an impl, an extern block, a trait or trait-impl
 /// member, an enum variant or a variant field (rustc's E0449, AST
 /// validation).
@@ -763,6 +765,34 @@ impl Collector {
         Ok(())
     }
 
+    /// Marks nominal type or variant `def` as `#[non_exhaustive]` when
+    /// attributed node `outer` says so, and gives its constructor's widest
+    /// access: other crates cannot name the constructor of a marked one.
+    fn record_open(
+        &mut self,
+        ctx: Ctx,
+        attributed: bool,
+        outer: NodeId,
+        def: u32,
+    ) -> Result<u32, NameError> {
+        let Some(state) = self.pa8.as_deref().filter(|_| attributed) else {
+            return Ok(PUBLIC);
+        };
+        let source = &self.krate.files[ctx.file as usize];
+        let (ast, text) = (&source.ast, source.text.as_str());
+        if !crate::expand::attrs::mentions(ast, text, outer, NON_EXHAUSTIVE) {
+            return Ok(PUBLIC);
+        }
+        let attrs = state
+            .effective_attrs(ast, text, ctx.file, outer)
+            .map_err(|error| NameError::new(ctx.file, error.offset, error.message))?;
+        if !walk::has_word_attr(ast, text, &attrs, NON_EXHAUSTIVE) {
+            return Ok(PUBLIC);
+        }
+        self.krate.defs[def as usize].flags |= DEF_OPEN;
+        Ok(self.krate.crate_root(ctx.module))
+    }
+
     /// `ctx` under attributed node `outer` once its `#[deprecated]` and
     /// lint attributes are checked (expansion only): the reference parses
     /// a node's attributes as collection reaches it, and the first error
@@ -1256,6 +1286,7 @@ impl Collector {
                 );
                 self.bind_item(ctx, def, member, span.lo)?;
                 self.record_lang_struct(ctx, outer != node, outer, def)?;
+                self.record_open(ctx, outer != node, outer, def)?;
                 let mut scope = self.open(ctx, node, ScopeKind::Adt, true);
                 self.krate.scopes[scope as usize].owner = def;
                 self.krate.defs[def as usize].members = scope;
@@ -1455,9 +1486,11 @@ impl Collector {
         );
         self.bind_item(ctx, def, member, lo)?;
         self.record_lang_struct(ctx, outer != node, outer, def)?;
+        let widest = self.record_open(ctx, outer != node, outer, def)?;
         let fields_access = self.field_accesses(ctx, fields)?;
         if shape != Shape::Record {
             let ctor_access = self.krate.narrower(access, fields_access);
+            let ctor_access = self.krate.narrower(ctor_access, widest);
             let ctor = self.krate.new_def(
                 Ns::Value,
                 DefKind::Constructor,
@@ -2482,13 +2515,14 @@ impl Collector {
         self.bind_item(inner, ty, true, vspan.lo)?;
         // A language variant (`Continue`, `Break`: the `?` operator's).
         self.record_lang_struct(inner, outer != variant, outer, ty)?;
+        let widest = self.record_open(inner, outer != variant, outer, ty)?;
         if v.shape != Shape::Record {
             let value = self.krate.new_def(
                 Ns::Value,
                 DefKind::Variant,
                 vname,
                 scope,
-                access,
+                self.krate.narrower(access, widest),
                 vsource,
                 NONE,
             );

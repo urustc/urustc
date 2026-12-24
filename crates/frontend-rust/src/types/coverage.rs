@@ -490,12 +490,8 @@ impl<'a> Graph<'a> {
             return None;
         };
         let adt = &self.t.adts.adts[self.t.adts.of_ty(&self.t.types, ty)? as usize];
-        let krate = |module: u32| self.k.modules.get(module as usize).map(|m| m.krate);
-        let other = match adt.non_exhaustive {
-            true => krate(adt.module) != krate(self.module),
-            false => def != NONE && def == self.k.library.atomic_ordering,
-        };
-        (other && adt.is_enum).then_some(u128::from(adt.count))
+        let ordering = def != NONE && def == self.k.library.atomic_ordering;
+        (ordering || adt.may_grow(self.k, self.module)).then_some(u128::from(adt.count))
     }
 
     /// The rank bits of a decided place.
@@ -929,12 +925,14 @@ impl<'a> Graph<'a> {
                 let start = args.len();
                 args.extend_from_slice(types.list(targs));
                 frames.push((start, args.len() - start));
-                let inhabited = (a.first..a.first + a.count).any(|v| {
-                    adts.variant_fields(v).iter().all(|f| {
-                        (!a.is_enum && !self.k.accessible(f.access, self.module))
-                            || self.generic_inhabited(f.ty, args, frames, facts)
-                    })
-                });
+                let grows = a.may_grow(self.k, self.module);
+                let inhabited = grows
+                    || (a.first..a.first + a.count).any(|v| {
+                        adts.variant_fields(v).iter().all(|f| {
+                            (!a.is_enum && !self.k.accessible(f.access, self.module))
+                                || self.generic_inhabited(f.ty, args, frames, facts)
+                        })
+                    });
                 frames.pop();
                 args.truncate(start);
                 inhabited
@@ -1558,11 +1556,13 @@ fn build_error(k: &Crate, file: u32, node: u32, e: BuildError) -> TypeError {
 /// Whether the root type has no constructors, `!` or an enum without
 /// variants, which an empty match covers even through a reference
 /// (rustc's top-level exception: std's `match p._never {}` for a
-/// `ref p` of a `PoisonError` under `panic = "abort"`).
-fn is_empty_enum(t: &Typed, ty: TyId) -> bool {
+/// `ref p` of a `PoisonError` under `panic = "abort"`). An enum that may
+/// still get variants is not one.
+fn is_empty_enum(k: &Crate, t: &Typed, module: u32, ty: TyId) -> bool {
     ty == super::ty::NEVER
         || t.adts.of_ty(&t.types, ty).is_some_and(|adt| {
-            t.adts.adts[adt as usize].is_enum && t.adts.adts[adt as usize].count == 0
+            let a = &t.adts.adts[adt as usize];
+            a.is_enum && a.count == 0 && !a.may_grow(k, module)
         })
 }
 
@@ -1576,7 +1576,7 @@ fn check_match(k: &Crate, typed: &mut Typed, m: u32) -> TResult<()> {
             (arm.pat, arm.guard != NONE)
         })
         .collect();
-    let empty_enum = is_empty_enum(typed, root_ty);
+    let empty_enum = is_empty_enum(k, typed, rec.module, root_ty);
     let (useful, missing, work, inhabited) = {
         let t: &Typed = typed;
         let mut g = Graph::new(k, t, rec.module, root_ty, valid);

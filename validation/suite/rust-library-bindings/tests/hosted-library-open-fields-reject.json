@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "sources": {
+    "spec/hosted-library-open-fields-reject/main.rs": "33195c5416007993eb679029a4808a66461a1c247362e347c9bb567c221a5976",
+    "spec/hosted-library-open-fields-reject/shapes.rs": "7ebb07f4681b23719f7ab8675e24dcb9af884720d8020a1c389dc7e5d3b25ab6"
+  },
+  "guests": [
+    {
+      "name": "shapes",
+      "edition": "2024",
+      "source": "spec/hosted-library-open-fields-reject/shapes.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-library-open-fields-reject/main.rs"
+    }
+  ],
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "a pattern of another crate's non-exhaustive type requires `..`"
+  }
+}

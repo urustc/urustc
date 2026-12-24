@@ -638,7 +638,8 @@ pub struct Head {
     /// [`HEAD_WAS_SAFE`], [`HEAD_INHERITS`], [`HEAD_HINTS`],
     /// [`HEAD_COPIED`] and [`HEAD_FOLLOWS`].
     pub sub: u8,
-    /// [`HEAD_VALUE`], [`HEAD_PRIVATE`], [`HEAD_UNIT`], [`HEAD_TUPLE`].
+    /// [`HEAD_VALUE`], [`HEAD_PRIVATE`], [`HEAD_UNIT`], [`HEAD_TUPLE`],
+    /// [`HEAD_OPEN`].
     pub flags: u8,
     /// Whether it is in the value namespace.
     pub value_ns: bool,
@@ -662,6 +663,10 @@ pub const HEAD_PRIVATE: u8 = 2;
 /// A unit variant, and a tuple variant: its value is its constructor.
 pub const HEAD_UNIT: u8 = 4;
 pub const HEAD_TUPLE: u8 = 8;
+/// A `#[non_exhaustive]` struct, enum or variant (version 46; the bit is a
+/// function's other): a client neither constructs it nor matches it as
+/// complete.
+pub const HEAD_OPEN: u8 = 16;
 /// A function its provider's unit defines under its symbol (version 38,
 /// a source core's concrete function): a client calls the symbol, and
 /// only its constant evaluator instantiates the template, which a

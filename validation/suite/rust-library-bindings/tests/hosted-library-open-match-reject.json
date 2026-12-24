@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "sources": {
+    "spec/hosted-library-open-match-reject/main.rs": "64cc4ea4bc40571d9255b50414b4cd44704a300521c060ae273bd7673b688538",
+    "spec/hosted-library-open-match-reject/shapes.rs": "24cdade3170f226bf9e912eee157af0722919906c4deb269ef30aadee8c63468"
+  },
+  "guests": [
+    {
+      "name": "shapes",
+      "edition": "2024",
+      "source": "spec/hosted-library-open-match-reject/shapes.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-library-open-match-reject/main.rs"
+    }
+  ],
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "non-exhaustive match; missing { $ = _ }"
+  }
+}
