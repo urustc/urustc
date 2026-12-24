@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-default-by-configuration/main.rs",
+  "source_sha256": "c8807c0280bf661e4d1d0e09cefc7ee63f51f6563c3e68ce77cf57245991a701",
+  "stdout": "Settings { backend: Fast, level: Low, limit: None }\nfalse\n"
+}

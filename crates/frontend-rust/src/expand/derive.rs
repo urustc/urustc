@@ -31,7 +31,8 @@ use super::declared::Declared;
 use super::imported::Dollar;
 use super::procedural::interface::EntryKind;
 use super::{
-    ExpandError, INHERIT, InvPos, InvRec, MacroKind, OriginRec, Pending, Session, syntax_context,
+    ExpandError, INHERIT, InvPos, InvRec, MacroKind, OriginRec, Pending, Session, State,
+    syntax_context,
 };
 use crate::attr::{AttrInput, AttrKind};
 use crate::lexer::{Lexer, Punct, Span, Token, TokenKind};
@@ -1012,20 +1013,13 @@ fn read_site(rest: &str) -> Option<Dollar> {
     }
 }
 
-/// Whether list entry `raw` carries a `#[default]` attribute.
-fn marked_default(ast: &Ast, src: &str, raw: u32) -> bool {
-    let Kind::Attributed { first, end, .. } = ast.node(NodeId::from_index(raw)).kind else {
-        return false;
-    };
-    let forest = ast.attr_forest();
-    ast.attr_captures()[first as usize..end as usize]
-        .iter()
-        .any(|capture| {
-            matches!(
-                super::attrs::peek_name(forest, src, capture.first, capture.after),
-                Some(("default", false))
-            )
-        })
+/// Whether list entry `raw` carries a `#[default]` attribute, which a
+/// `cfg_attr` may select.
+fn marked_default(ast: &Ast, src: &str, (state, file): (&State, u32), raw: u32) -> bool {
+    let entry = NodeId::from_index(raw);
+    super::attrs::mentions(ast, src, entry, "default")
+        && (state.effective_attrs(ast, src, file, entry))
+            .is_ok_and(|attrs| walk::has_word_attr(ast, src, &attrs, "default"))
 }
 
 /// The syntax an attribute's own expansion reports at: its start.
@@ -1042,6 +1036,7 @@ fn target(
     ast: &Ast,
     configured: &crate::syntax::config::Configured,
     src: &str,
+    unit: (&State, u32),
     node: NodeId,
 ) -> Option<Target> {
     let Kind::Item(id) = ast.node(node).kind else {
@@ -1125,7 +1120,7 @@ fn target(
                         name: unraw(&variant).to_owned(),
                         shape: v.shape,
                         fields: fields_of(&cx, v.fields, &mut projections),
-                        default: marked_default(ast, src, raw),
+                        default: marked_default(ast, src, unit, raw),
                     })
                 }
                 _ => None,
@@ -1158,7 +1153,8 @@ impl Session<'_> {
             |s: &Self, message: &'static str| s.name_error(NameError::new(file, at, message));
         let source = &self.c.krate.files[file as usize];
         let item = unwrapped_entry(&source.ast, w.outer);
-        let target = target(&source.ast, &source.configured, &source.text, item);
+        let unit = (self.c.pa8.as_deref().expect("expansion state"), file);
+        let target = target(&source.ast, &source.configured, &source.text, unit, item);
         let paths = self.derive_paths(w).ok_or_else(|| error(self, PATH_LIST))?;
         // Each derive with its macro and its path.
         let mut derives: Vec<(Derivable, u32, Span)> = Vec::with_capacity(paths.len());
