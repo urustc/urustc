@@ -287,8 +287,38 @@ impl<'a, 'ctx> StoreMotion<'a, 'ctx> {
         )) || (self.calls.is_empty() && self.each_pass(r#loop, exiting, location, false)))
     }
 
+    // How many vectors the loop can keep in registers beside the floating
+    // values it already keeps, in phis or in the slots of earlier rounds:
+    // half of the registers are for the values within a round.
+    fn vector_room(&self, r#loop: u32) -> usize {
+        let body = self.body();
+        let floating = |t: Type| t.is_float() || t.is_vector();
+        let mut room = usize::from(self.c.costs.floating_registers) / 2;
+        for (k, a) in self.accesses.iter().enumerate() {
+            let slot = a.at.root;
+            if floating(a.r#type)
+                && slot.is(ValueKind::Slot)
+                && body.slots[slot.index as usize].kind == SlotKind::Demote
+                && !self.accesses[..k].iter().any(|b| b.at.root == slot)
+            {
+                room = room.saturating_sub(1);
+            }
+        }
+        let header = self.forest.loops[r#loop as usize].header;
+        let mut i = body.blocks[header as usize].first;
+        while i != kNoId && body.instructions[i as usize].op == Opcode::Phi {
+            let phi = &body.instructions[i as usize];
+            if floating(phi.r#type) {
+                room = room.saturating_sub(1);
+            }
+            i = phi.next;
+        }
+        room
+    }
+
     fn find_locations(&mut self, r#loop: u32) -> Result<(), BadAlloc> {
         self.locations.clear();
+        let mut vectors = None;
         let exiting = crate::compat::cpp_try!(self.exiting_blocks(r#loop));
         for s in &self.accesses {
             let kind = s.r#type.kind();
@@ -296,7 +326,6 @@ impl<'a, 'ctx> StoreMotion<'a, 'ctx> {
                 || !self.invariant(r#loop, s.at.root)
                 || self.locations.len() == kLoopLocations
                 || s.r#type.is_object()
-                || s.r#type.is_vector()
                 || kind == TypeKind::F80
                 || kind == TypeKind::I128
             {
@@ -324,6 +353,13 @@ impl<'a, 'ctx> StoreMotion<'a, 'ctx> {
                 }
             }
             if alone && self.each_pass(r#loop, &exiting, s, true) {
+                if s.r#type.is_vector() {
+                    let room = vectors.get_or_insert_with(|| self.vector_room(r#loop));
+                    if *room == 0 {
+                        continue;
+                    }
+                    *room -= 1;
+                }
                 crate::compat::cpp_try!(vector::push(
                     &mut self.locations,
                     Location {

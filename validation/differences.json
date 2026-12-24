@@ -276,8 +276,8 @@
     "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",
     "path": "lowir-optimization/tests/regression/o3/500-interchange-rows.ref",
     "before": "5ea37c90d6454dcc7964bb16b07b555c2cd98c19",
-    "after": "97b7a9fb60b9f6412c3b136403c84e0740fd50f7",
-    "reason": "At O3 jump threading runs again after the loop passes, and the values it leaves are simplified: the index the exactly unrolled row copy ends at is the literal 32 on its only edge, and the add after it takes the literal."
+    "after": "fe53a4bdac32057ac359be7b7142a2893f1b9dda",
+    "reason": "At O3 jump threading runs again after the loop passes, and the values it leaves are simplified: the index the exactly unrolled row copy ends at is the literal 32 on its only edge, and the add after it takes the literal. Half of the row's vectors stay in registers through the loop over the terms."
   },
   {
     "test": "lowir-optimization/tests/o3/694-thread-tag-tests-past-chained-joins.t",

@@ -1441,6 +1441,7 @@ fn finish_loops(
         }
         context.split_integer_reductions =
             options.split_integer_reductions && !options.minimize_size;
+        let mut reshaped = false;
         if level >= 3
             && copies
             && options.vectorize
@@ -1472,6 +1473,7 @@ fn finish_loops(
                 }
             }
             run_pass(context, &HOIST_LOOP_INVARIANTS, c"hoist_loop_invariants")?;
+            reshaped = true;
             changed = true;
         }
         // O2: products of a counter, after everything that reads a loop's shape.
@@ -1490,7 +1492,17 @@ fn finish_loops(
                 crate::compat::cpp_try!(run_pass(context, &CLEANUP_CFG, c"cleanup_cfg"));
             }
             crate::compat::cpp_try!(run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code"));
+            reshaped = level >= 3;
             changed = true;
+        }
+        // O3: an inner loop over a small array is now straight code, and what a
+        // round of the outer loop stores there the next one loads.
+        if reshaped && run_pass(context, &PROMOTE_LOOP_MEMORY, c"promote_loop_memory")? {
+            run_pass(context, &PROMOTE_SLOTS, c"promote_slots")?;
+            run_pass(context, &FORWARD_MEMORY, c"forward_memory")?;
+            run_pass(context, &SIMPLIFY_VALUES, c"simplify_values")?;
+            run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code")?;
+            run_pass(context, &CLEANUP_CFG, c"cleanup_cfg")?;
         }
         if crate::compat::cpp_try!(run_pass(context, &WIDEN_COUNTERS, c"widen_counters")) {
             if level >= 3 {

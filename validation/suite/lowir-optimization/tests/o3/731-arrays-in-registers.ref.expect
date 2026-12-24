@@ -1,0 +1,7 @@
+# explicit-outcomes
+
+# No round reads or writes the arrays.
+none(load) in @orbits ^rounds
+none(store) in @orbits ^rounds
+# Here @last reads the array in each round.
+count(store) >= 1 in @shown ^rounds

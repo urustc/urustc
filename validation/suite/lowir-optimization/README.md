@@ -960,6 +960,19 @@ before the loop that loads them as a vector. In the loop those stores are long
 done and the load costs no more than any operand, so do not join the lanes
 there. In `mixed` one lane is stored in the round that loads it: join.
 
+In `731-arrays-in-registers`, a loop over four elements inside `orbits`
+becomes straight vector code. After that, each round of the outer loop loads
+what the round before stored in the arrays. Look at the memory of a loop again
+once its inner loops are gone: keep the vectors in registers and store them
+after the last round. In `shown` a function reads the array in each round, so
+it stays in memory.
+
+Count the registers before you do this. The inner loop of
+`500-interchange-rows` updates a row of 16 vectors, and x86-64 has 16 vector
+registers in all. With every one of them kept, the loop saves and restores
+registers on the stack instead. Leave half of the registers to the values
+within a round: keep 8 of the vectors, and the other 8 in memory.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

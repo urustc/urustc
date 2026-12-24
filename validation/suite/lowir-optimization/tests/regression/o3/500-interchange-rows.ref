@@ -21,249 +21,279 @@ global @__vector_literal_00000005000000050000000500000005 : obj<16x16> [storage=
 function @product(%i : i64) -> void [no_inline=yes] {
   block ^entry:
     %r = addr @out
-    %a = addr @left
-    %b = addr @right
     %row = binary mul i64 %i, 256
     %ri = index i8 %r, %row
-    %ai = index i8 %a, %row
-    %t7 = vector fromf64 0
-    %t8 = vector pshufd %t7, 68
+    %t4 = vector fromf64 0
+    %t5 = vector pshufd %t4, 68
     jump ^unrolled_1
 
   block ^unrolled_1:
-    %t9 = phi i64 [^unrolled_1: %t18, ^entry: 0]
-    %t10 = index f64 %ri, %t9
-    store v128 %t8, %t10
-    %t11 = index f64 %t10, 2
-    store v128 %t8, %t11
-    %t12 = index f64 %t10, 4
-    store v128 %t8, %t12
-    %t13 = index f64 %t10, 6
-    store v128 %t8, %t13
-    %t14 = index f64 %t10, 8
-    store v128 %t8, %t14
-    %t15 = index f64 %t10, 10
-    store v128 %t8, %t15
-    %t16 = index f64 %t10, 12
-    store v128 %t8, %t16
-    %t17 = index f64 %t10, 14
-    store v128 %t8, %t17
-    %t18 = binary add nowrap i64 %t9, 16
-    %t19 = cmp ne i64 %t18, 32
-    branch %t19, ^unrolled_1, ^terms
+    %t6 = phi i64 [^unrolled_1: %t15, ^entry: 0]
+    %t7 = index f64 %ri, %t6
+    store v128 %t5, %t7
+    %t8 = index f64 %t7, 2
+    store v128 %t5, %t8
+    %t9 = index f64 %t7, 4
+    store v128 %t5, %t9
+    %t10 = index f64 %t7, 6
+    store v128 %t5, %t10
+    %t11 = index f64 %t7, 8
+    store v128 %t5, %t11
+    %t12 = index f64 %t7, 10
+    store v128 %t5, %t12
+    %t13 = index f64 %t7, 12
+    store v128 %t5, %t13
+    %t14 = index f64 %t7, 14
+    store v128 %t5, %t14
+    %t15 = binary add nowrap i64 %t6, 16
+    %t16 = cmp ne i64 %t15, 32
+    branch %t16, ^unrolled_1, ^loop_preheader_2
+
+  block ^loop_preheader_2:
+    %t17 = load v128 %ri
+    %t18 = index i8 %ri, 16
+    %t19 = load v128 %t18
+    %t20 = index i8 %ri, 32
+    %t21 = load v128 %t20
+    %t22 = index i8 %ri, 48
+    %t23 = load v128 %t22
+    %t24 = index i8 %ri, 64
+    %t25 = load v128 %t24
+    %t26 = index i8 %ri, 80
+    %t27 = load v128 %t26
+    %t28 = index i8 %ri, 96
+    %t29 = load v128 %t28
+    %t30 = index i8 %ri, 112
+    %t31 = load v128 %t30
+    %t32 = index f64 %ri, 16
+    %t33 = load v128 %t32
+    %a = addr @left
+    %b = addr @right
+    %ai = index i8 %a, %row
+    jump ^terms
 
   block ^terms:
-    %t20 = phi i64 [^terms: %t123, ^unrolled_1: 0]
-    %k = phi i64 [^terms: %k1, ^unrolled_1: 0]
+    %t37 = phi v128 [^terms: %t89, ^loop_preheader_2: %t33]
+    %t38 = phi v128 [^terms: %t85, ^loop_preheader_2: %t31]
+    %t39 = phi v128 [^terms: %t81, ^loop_preheader_2: %t29]
+    %t40 = phi v128 [^terms: %t77, ^loop_preheader_2: %t27]
+    %t41 = phi v128 [^terms: %t73, ^loop_preheader_2: %t25]
+    %t42 = phi v128 [^terms: %t69, ^loop_preheader_2: %t23]
+    %t43 = phi v128 [^terms: %t65, ^loop_preheader_2: %t21]
+    %t44 = phi v128 [^terms: %t61, ^loop_preheader_2: %t19]
+    %t45 = phi v128 [^terms: %t57, ^loop_preheader_2: %t17]
+    %t46 = phi i64 [^terms: %t132, ^loop_preheader_2: 0]
+    %k = phi i64 [^terms: %k1, ^loop_preheader_2: 0]
     %p = index f64 %ai, %k
-    %rowk = index i8 %b, %t20
+    %rowk = index i8 %b, %t46
     %v = load typed f64 %p
     %k1 = binary add nowrap i64 %k, 1
     %c = cmp lt i64 %k1, 32
-    %t27 = vector fromf64 %v
-    %t28 = vector pshufd %t27, 68
-    %t29 = load v128 %ri
-    %t30 = load v128 %rowk
-    %t31 = vector mulpd %t28, %t30
-    %t32 = vector addpd %t29, %t31
-    store v128 %t32, %ri
-    %t33 = index f64 %ri, 2
-    %t34 = load v128 %t33
-    %t35 = index f64 %rowk, 2
-    %t36 = load v128 %t35
-    %t37 = vector mulpd %t28, %t36
-    %t38 = vector addpd %t34, %t37
-    store v128 %t38, %t33
-    %t39 = index f64 %ri, 4
-    %t40 = load v128 %t39
-    %t41 = index f64 %rowk, 4
-    %t42 = load v128 %t41
-    %t43 = vector mulpd %t28, %t42
-    %t44 = vector addpd %t40, %t43
-    store v128 %t44, %t39
-    %t45 = index f64 %ri, 6
-    %t46 = load v128 %t45
-    %t47 = index f64 %rowk, 6
-    %t48 = load v128 %t47
-    %t49 = vector mulpd %t28, %t48
-    %t50 = vector addpd %t46, %t49
-    store v128 %t50, %t45
-    %t51 = index f64 %ri, 8
-    %t52 = load v128 %t51
-    %t53 = index f64 %rowk, 8
-    %t54 = load v128 %t53
-    %t55 = vector mulpd %t28, %t54
-    %t56 = vector addpd %t52, %t55
-    store v128 %t56, %t51
-    %t57 = index f64 %ri, 10
-    %t58 = load v128 %t57
-    %t59 = index f64 %rowk, 10
-    %t60 = load v128 %t59
-    %t61 = vector mulpd %t28, %t60
-    %t62 = vector addpd %t58, %t61
-    store v128 %t62, %t57
-    %t63 = index f64 %ri, 12
-    %t64 = load v128 %t63
-    %t65 = index f64 %rowk, 12
-    %t66 = load v128 %t65
-    %t67 = vector mulpd %t28, %t66
-    %t68 = vector addpd %t64, %t67
-    store v128 %t68, %t63
-    %t69 = index f64 %ri, 14
-    %t70 = load v128 %t69
-    %t71 = index f64 %rowk, 14
-    %t72 = load v128 %t71
-    %t73 = vector mulpd %t28, %t72
-    %t74 = vector addpd %t70, %t73
-    store v128 %t74, %t69
-    %t75 = index f64 %ri, 16
-    %t76 = load v128 %t75
-    %t77 = index f64 %rowk, 16
-    %t78 = load v128 %t77
-    %t79 = vector mulpd %t28, %t78
-    %t80 = vector addpd %t76, %t79
-    store v128 %t80, %t75
-    %t81 = index f64 %ri, 18
-    %t82 = load v128 %t81
-    %t83 = index f64 %rowk, 18
-    %t84 = load v128 %t83
-    %t85 = vector mulpd %t28, %t84
-    %t86 = vector addpd %t82, %t85
-    store v128 %t86, %t81
-    %t87 = index f64 %ri, 20
-    %t88 = load v128 %t87
-    %t89 = index f64 %rowk, 20
-    %t90 = load v128 %t89
-    %t91 = vector mulpd %t28, %t90
-    %t92 = vector addpd %t88, %t91
-    store v128 %t92, %t87
-    %t93 = index f64 %ri, 22
-    %t94 = load v128 %t93
-    %t95 = index f64 %rowk, 22
-    %t96 = load v128 %t95
-    %t97 = vector mulpd %t28, %t96
-    %t98 = vector addpd %t94, %t97
-    store v128 %t98, %t93
-    %t99 = index f64 %ri, 24
-    %t100 = load v128 %t99
-    %t101 = index f64 %rowk, 24
-    %t102 = load v128 %t101
-    %t103 = vector mulpd %t28, %t102
-    %t104 = vector addpd %t100, %t103
-    store v128 %t104, %t99
-    %t105 = index f64 %ri, 26
-    %t106 = load v128 %t105
-    %t107 = index f64 %rowk, 26
-    %t108 = load v128 %t107
-    %t109 = vector mulpd %t28, %t108
-    %t110 = vector addpd %t106, %t109
-    store v128 %t110, %t105
-    %t111 = index f64 %ri, 28
-    %t112 = load v128 %t111
-    %t113 = index f64 %rowk, 28
-    %t114 = load v128 %t113
-    %t115 = vector mulpd %t28, %t114
-    %t116 = vector addpd %t112, %t115
-    store v128 %t116, %t111
-    %t117 = index f64 %ri, 30
-    %t118 = load v128 %t117
-    %t119 = index f64 %rowk, 30
-    %t120 = load v128 %t119
-    %t121 = vector mulpd %t28, %t120
-    %t122 = vector addpd %t118, %t121
-    store v128 %t122, %t117
-    %t123 = binary add i64 %t20, 256
-    branch %c, ^terms, ^done
+    %t53 = vector fromf64 %v
+    %t54 = vector pshufd %t53, 68
+    %t55 = load v128 %rowk
+    %t56 = vector mulpd %t54, %t55
+    %t57 = vector addpd %t45, %t56
+    %t58 = index f64 %rowk, 2
+    %t59 = load v128 %t58
+    %t60 = vector mulpd %t54, %t59
+    %t61 = vector addpd %t44, %t60
+    %t62 = index f64 %rowk, 4
+    %t63 = load v128 %t62
+    %t64 = vector mulpd %t54, %t63
+    %t65 = vector addpd %t43, %t64
+    %t66 = index f64 %rowk, 6
+    %t67 = load v128 %t66
+    %t68 = vector mulpd %t54, %t67
+    %t69 = vector addpd %t42, %t68
+    %t70 = index f64 %rowk, 8
+    %t71 = load v128 %t70
+    %t72 = vector mulpd %t54, %t71
+    %t73 = vector addpd %t41, %t72
+    %t74 = index f64 %rowk, 10
+    %t75 = load v128 %t74
+    %t76 = vector mulpd %t54, %t75
+    %t77 = vector addpd %t40, %t76
+    %t78 = index f64 %rowk, 12
+    %t79 = load v128 %t78
+    %t80 = vector mulpd %t54, %t79
+    %t81 = vector addpd %t39, %t80
+    %t82 = index f64 %rowk, 14
+    %t83 = load v128 %t82
+    %t84 = vector mulpd %t54, %t83
+    %t85 = vector addpd %t38, %t84
+    %t86 = index f64 %rowk, 16
+    %t87 = load v128 %t86
+    %t88 = vector mulpd %t54, %t87
+    %t89 = vector addpd %t37, %t88
+    store v128 %t89, %t32
+    %t90 = index f64 %ri, 18
+    %t91 = load v128 %t90
+    %t92 = index f64 %rowk, 18
+    %t93 = load v128 %t92
+    %t94 = vector mulpd %t54, %t93
+    %t95 = vector addpd %t91, %t94
+    store v128 %t95, %t90
+    %t96 = index f64 %ri, 20
+    %t97 = load v128 %t96
+    %t98 = index f64 %rowk, 20
+    %t99 = load v128 %t98
+    %t100 = vector mulpd %t54, %t99
+    %t101 = vector addpd %t97, %t100
+    store v128 %t101, %t96
+    %t102 = index f64 %ri, 22
+    %t103 = load v128 %t102
+    %t104 = index f64 %rowk, 22
+    %t105 = load v128 %t104
+    %t106 = vector mulpd %t54, %t105
+    %t107 = vector addpd %t103, %t106
+    store v128 %t107, %t102
+    %t108 = index f64 %ri, 24
+    %t109 = load v128 %t108
+    %t110 = index f64 %rowk, 24
+    %t111 = load v128 %t110
+    %t112 = vector mulpd %t54, %t111
+    %t113 = vector addpd %t109, %t112
+    store v128 %t113, %t108
+    %t114 = index f64 %ri, 26
+    %t115 = load v128 %t114
+    %t116 = index f64 %rowk, 26
+    %t117 = load v128 %t116
+    %t118 = vector mulpd %t54, %t117
+    %t119 = vector addpd %t115, %t118
+    store v128 %t119, %t114
+    %t120 = index f64 %ri, 28
+    %t121 = load v128 %t120
+    %t122 = index f64 %rowk, 28
+    %t123 = load v128 %t122
+    %t124 = vector mulpd %t54, %t123
+    %t125 = vector addpd %t121, %t124
+    store v128 %t125, %t120
+    %t126 = index f64 %ri, 30
+    %t127 = load v128 %t126
+    %t128 = index f64 %rowk, 30
+    %t129 = load v128 %t128
+    %t130 = vector mulpd %t54, %t129
+    %t131 = vector addpd %t127, %t130
+    store v128 %t131, %t126
+    %t132 = binary add i64 %t46, 256
+    branch %c, ^terms, ^loop_exit_4
 
-  block ^done:
+  block ^loop_exit_4:
+    %t133 = index i8 %ri, 112
+    %t134 = index i8 %ri, 96
+    %t135 = index i8 %ri, 80
+    %t136 = index i8 %ri, 64
+    %t137 = index i8 %ri, 48
+    %t138 = index i8 %ri, 32
+    %t139 = index i8 %ri, 16
+    store v128 %t85, %t133
+    store v128 %t81, %t134
+    store v128 %t77, %t135
+    store v128 %t73, %t136
+    store v128 %t69, %t137
+    store v128 %t65, %t138
+    store v128 %t61, %t139
+    store v128 %t57, %ri
     return void
 }
 function @started() -> void [no_inline=yes] {
   block ^entry:
     %r = addr @counts
-    %b = addr @ints
-    %t3 = addr @__vector_literal_00000005000000050000000500000005
-    %t4 = load v128 %t3
+    %t2 = addr @__vector_literal_00000005000000050000000500000005
+    %t3 = load v128 %t2
     jump ^unrolled_1
 
   block ^unrolled_1:
-    %t5 = phi i64 [^unrolled_1: %t14, ^entry: 0]
-    %t6 = index i32 %r, %t5
-    store v128 %t4, %t6
-    %t7 = index i32 %t6, 4
-    store v128 %t4, %t7
-    %t8 = index i32 %t6, 8
-    store v128 %t4, %t8
-    %t9 = index i32 %t6, 12
-    store v128 %t4, %t9
-    %t10 = index i32 %t6, 16
-    store v128 %t4, %t10
-    %t11 = index i32 %t6, 20
-    store v128 %t4, %t11
-    %t12 = index i32 %t6, 24
-    store v128 %t4, %t12
-    %t13 = index i32 %t6, 28
-    store v128 %t4, %t13
-    %t14 = binary add nowrap i64 %t5, 32
-    %t15 = cmp ne i64 %t14, 32
-    branch %t15, ^unrolled_1, ^terms
+    %t4 = phi i64 [^unrolled_1: %t13, ^entry: 0]
+    %t5 = index i32 %r, %t4
+    store v128 %t3, %t5
+    %t6 = index i32 %t5, 4
+    store v128 %t3, %t6
+    %t7 = index i32 %t5, 8
+    store v128 %t3, %t7
+    %t8 = index i32 %t5, 12
+    store v128 %t3, %t8
+    %t9 = index i32 %t5, 16
+    store v128 %t3, %t9
+    %t10 = index i32 %t5, 20
+    store v128 %t3, %t10
+    %t11 = index i32 %t5, 24
+    store v128 %t3, %t11
+    %t12 = index i32 %t5, 28
+    store v128 %t3, %t12
+    %t13 = binary add nowrap i64 %t4, 32
+    %t14 = cmp ne i64 %t13, 32
+    branch %t14, ^unrolled_1, ^loop_preheader_2
+
+  block ^loop_preheader_2:
+    %t15 = load v128 @counts
+    %t16 = index i8 @counts, 16
+    %t17 = load v128 %t16
+    %t18 = index i8 @counts, 32
+    %t19 = load v128 %t18
+    %t20 = index i8 @counts, 48
+    %t21 = load v128 %t20
+    %t22 = index i8 @counts, 64
+    %t23 = load v128 %t22
+    %t24 = index i8 @counts, 80
+    %t25 = load v128 %t24
+    %t26 = index i8 @counts, 96
+    %t27 = load v128 %t26
+    %t28 = index i8 @counts, 112
+    %t29 = load v128 %t28
+    %b = addr @ints
+    jump ^terms
 
   block ^terms:
-    %t16 = phi i64 [^terms: %t58, ^unrolled_1: 0]
-    %k = phi i64 [^terms: %k1, ^unrolled_1: 0]
-    %rowk = index i8 %b, %t16
+    %t31 = phi v128 [^terms: %t67, ^loop_preheader_2: %t29]
+    %t32 = phi v128 [^terms: %t63, ^loop_preheader_2: %t27]
+    %t33 = phi v128 [^terms: %t60, ^loop_preheader_2: %t25]
+    %t34 = phi v128 [^terms: %t57, ^loop_preheader_2: %t23]
+    %t35 = phi v128 [^terms: %t54, ^loop_preheader_2: %t21]
+    %t36 = phi v128 [^terms: %t51, ^loop_preheader_2: %t19]
+    %t37 = phi v128 [^terms: %t48, ^loop_preheader_2: %t17]
+    %t38 = phi v128 [^terms: %t45, ^loop_preheader_2: %t15]
+    %t39 = phi i64 [^terms: %t66, ^loop_preheader_2: 0]
+    %k = phi i64 [^terms: %k1, ^loop_preheader_2: 0]
+    %rowk = index i8 %b, %t39
     %k1 = binary add nowrap i64 %k, 1
     %c = cmp lt i64 %k1, 32
-    %t21 = load v128 %r
-    %t22 = load v128 %rowk
-    %t23 = vector paddd %t21, %t22
-    store v128 %t23, %r
-    %t24 = index i32 %r, 4
-    %t25 = load v128 %t24
-    %t26 = index i32 %rowk, 4
-    %t27 = load v128 %t26
-    %t28 = vector paddd %t25, %t27
-    store v128 %t28, %t24
-    %t29 = index i32 %r, 8
-    %t30 = load v128 %t29
-    %t31 = index i32 %rowk, 8
-    %t32 = load v128 %t31
-    %t33 = vector paddd %t30, %t32
-    store v128 %t33, %t29
-    %t34 = index i32 %r, 12
-    %t35 = load v128 %t34
-    %t36 = index i32 %rowk, 12
-    %t37 = load v128 %t36
-    %t38 = vector paddd %t35, %t37
-    store v128 %t38, %t34
-    %t39 = index i32 %r, 16
-    %t40 = load v128 %t39
-    %t41 = index i32 %rowk, 16
-    %t42 = load v128 %t41
-    %t43 = vector paddd %t40, %t42
-    store v128 %t43, %t39
-    %t44 = index i32 %r, 20
-    %t45 = load v128 %t44
-    %t46 = index i32 %rowk, 20
+    %t44 = load v128 %rowk
+    %t45 = vector paddd %t38, %t44
+    %t46 = index i32 %rowk, 4
     %t47 = load v128 %t46
-    %t48 = vector paddd %t45, %t47
-    store v128 %t48, %t44
-    %t49 = index i32 %r, 24
+    %t48 = vector paddd %t37, %t47
+    %t49 = index i32 %rowk, 8
     %t50 = load v128 %t49
-    %t51 = index i32 %rowk, 24
-    %t52 = load v128 %t51
-    %t53 = vector paddd %t50, %t52
-    store v128 %t53, %t49
-    %t54 = index i32 %r, 28
-    %t55 = load v128 %t54
-    %t56 = index i32 %rowk, 28
-    %t57 = load v128 %t56
-    %t58 = binary add i64 %t16, 128
-    %t59 = vector paddd %t55, %t57
-    store v128 %t59, %t54
-    branch %c, ^terms, ^done
+    %t51 = vector paddd %t36, %t50
+    %t52 = index i32 %rowk, 12
+    %t53 = load v128 %t52
+    %t54 = vector paddd %t35, %t53
+    %t55 = index i32 %rowk, 16
+    %t56 = load v128 %t55
+    %t57 = vector paddd %t34, %t56
+    %t58 = index i32 %rowk, 20
+    %t59 = load v128 %t58
+    %t60 = vector paddd %t33, %t59
+    %t61 = index i32 %rowk, 24
+    %t62 = load v128 %t61
+    %t63 = vector paddd %t32, %t62
+    %t64 = index i32 %rowk, 28
+    %t65 = load v128 %t64
+    %t66 = binary add i64 %t39, 128
+    %t67 = vector paddd %t31, %t65
+    branch %c, ^terms, ^loop_exit_4
 
-  block ^done:
+  block ^loop_exit_4:
+    store v128 %t67, %t28
+    store v128 %t63, %t26
+    store v128 %t60, %t24
+    store v128 %t57, %t22
+    store v128 %t54, %t20
+    store v128 %t51, %t18
+    store v128 %t48, %t16
+    store v128 %t45, @counts
     return void
 }
 function @reads_cell() -> void [no_inline=yes] {

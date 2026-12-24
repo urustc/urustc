@@ -1,0 +1,169 @@
+global @starts : obj<32x8> [binding=internal] = {
+  f64 0.25
+  f64 0.5
+  f64 0.125
+  f64 0.375
+}
+
+function @orbits(%starts : ptr, %step : f64, %count : i64) -> f64 [no_inline=yes] {
+  slot $starts : obj<32x16>
+  slot $reals : obj<32x16>
+  slot $others : obj<32x16>
+
+  block ^entry:
+    %s = addr $starts
+    %r = addr $reals
+    %o = addr $others
+    %t4 = load typed f64 %starts
+    %t5 = binary add f64 %t4, %t4
+    %t6 = binary sub f64 %t5, 1
+    store typed f64 %t6, %s
+    store typed f64 %t6, %r
+    store typed f64 %step, %o
+    %t7 = index f64 %starts, 1
+    %t8 = load typed f64 %t7
+    %t9 = binary add f64 %t8, %t8
+    %t10 = binary sub f64 %t9, 1
+    %t11 = index f64 %s, 1
+    store typed f64 %t10, %t11
+    %t12 = index f64 %r, 1
+    store typed f64 %t10, %t12
+    %t13 = index f64 %o, 1
+    store typed f64 %step, %t13
+    %t14 = index f64 %starts, 2
+    %t15 = load typed f64 %t14
+    %t16 = binary add f64 %t15, %t15
+    %t17 = binary sub f64 %t16, 1
+    %t18 = index f64 %s, 2
+    store typed f64 %t17, %t18
+    %t19 = index f64 %r, 2
+    store typed f64 %t17, %t19
+    %t20 = index f64 %o, 2
+    store typed f64 %step, %t20
+    %t21 = index f64 %starts, 3
+    %t22 = load typed f64 %t21
+    %t23 = binary add f64 %t22, %t22
+    %t24 = binary sub f64 %t23, 1
+    %t25 = index f64 %s, 3
+    store typed f64 %t24, %t25
+    %t26 = index f64 %r, 3
+    store typed f64 %t24, %t26
+    %t27 = index f64 %o, 3
+    store typed f64 %step, %t27
+    %t28 = vector fromf64 %step
+    %t29 = vector pshufd %t28, 68
+    %t30 = vector movlhps %t28, %t28
+    %t31 = vector fromf64 %t6
+    %t32 = vector fromf64 %t10
+    %t33 = vector movlhps %t31, %t32
+    %t34 = vector fromf64 %t17
+    %t35 = vector fromf64 %t24
+    %t36 = vector movlhps %t34, %t35
+    %t37 = load v128 %s
+    %t38 = load v128 %t18
+    jump ^rounds
+
+  block ^rounds:
+    %t39 = phi v128 [^entry: %t36, ^rounds: %t54]
+    %t40 = phi v128 [^entry: %t30, ^rounds: %t57]
+    %t41 = phi v128 [^entry: %t33, ^rounds: %t47]
+    %t42 = phi v128 [^entry: %t30, ^rounds: %t50]
+    %i = phi i64 [^entry: 0, ^rounds: %i_next]
+    %t44 = vector mulpd %t41, %t41
+    %t45 = vector mulpd %t42, %t42
+    %t46 = vector subpd %t44, %t45
+    %t47 = vector addpd %t37, %t46
+    %t48 = vector mulpd %t41, %t42
+    %t49 = vector addpd %t48, %t48
+    %t50 = vector addpd %t29, %t49
+    %t51 = vector mulpd %t39, %t39
+    %t52 = vector mulpd %t40, %t40
+    %t53 = vector subpd %t51, %t52
+    %t54 = vector addpd %t38, %t53
+    %t55 = vector mulpd %t39, %t40
+    %t56 = vector addpd %t55, %t55
+    %t57 = vector addpd %t29, %t56
+    %i_next = binary add i64 %i, 1
+    %i_more = cmp ult i64 %i_next, %count
+    branch %i_more, ^rounds, ^loop_exit_2
+
+  block ^loop_exit_2:
+    %t60 = index f64 %o, 1
+    %t61 = index f64 %r, 2
+    %t62 = index f64 %o, 3
+    %t63 = index i8 %r, 16
+    store v128 %t54, %t63
+    %t64 = index i8 %o, 16
+    store v128 %t57, %t64
+    store v128 %t47, %r
+    store v128 %t50, %o
+    %a = load typed f64 %r
+    %b = load typed f64 %t60
+    %c = load typed f64 %t61
+    %d = load typed f64 %t62
+    %ab = binary add f64 %a, %b
+    %cd = binary sub f64 %c, %d
+    %all = binary add f64 %ab, %cd
+    return f64 %all
+}
+function @shown(%steps : ptr, %count : i64) -> f64 [no_inline=yes] {
+  slot $sums : obj<32x16>
+
+  block ^entry:
+    %s = addr $sums
+    zeroinit 32x8 %s
+    %t2 = load typed f64 %steps
+    %t3 = index f64 %steps, 1
+    %t4 = load typed f64 %t3
+    %t5 = index f64 %steps, 2
+    %t6 = load typed f64 %t5
+    %t7 = index f64 %steps, 3
+    %t8 = load typed f64 %t7
+    jump ^rounds
+
+  block ^rounds:
+    %t9 = phi f64 [^entry: 0, ^rounds: %t12]
+    %i = phi i64 [^entry: 0, ^rounds: %i_next]
+    %total = phi f64 [^entry: 0, ^rounds: %total_next]
+    %t12 = binary add f64 %t2, %t9
+    store typed f64 %t12, %s
+    %t13 = index f64 %s, 1
+    %t14 = load v128 %t13
+    %t15 = vector fromf64 %t4
+    %t16 = vector fromf64 %t6
+    %t17 = vector unpcklpd %t15, %t16
+    %t18 = vector addpd %t14, %t17
+    store v128 %t18, %t13
+    %t19 = index f64 %s, 3
+    %t20 = load typed f64 %t19
+    %t21 = binary add f64 %t20, %t8
+    store typed f64 %t21, %t19
+    %seen = call f64 @last(%s)
+    %total_next = binary add f64 %total, %seen
+    %i_next = binary add i64 %i, 1
+    %i_more = cmp ult i64 %i_next, %count
+    branch %i_more, ^rounds, ^done
+
+  block ^done:
+    return f64 %total_next
+}
+function @last(%sums : ptr) -> f64 [no_inline=yes] {
+  block ^entry:
+    %at = index f64 %sums, 3
+    %last = load f64 %at
+    return f64 %last
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %starts = addr @starts
+    %one = call f64 @orbits(%starts, 0.25, 1)
+    %three = call f64 @orbits(%starts, 0.25, 3)
+    %shown = call f64 @shown(%starts, 3)
+    %a0 = cmp eq f64 %one, -0.4375
+    %a1 = cmp eq f64 %three, -0.7033538818359375
+    %a2 = cmp eq f64 %shown, 2.25
+    %b0 = binary and i1 %a0, %a1
+    %good = binary and i1 %a2, %b0
+    %t10 = select i32 %good, 0, 1
+    return i32 %t10
+}
