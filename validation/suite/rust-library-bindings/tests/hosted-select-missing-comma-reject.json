@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-select-missing-comma-reject/main.rs",
+  "source_sha256": "986ebdd9f77850a9984619cc5289ad80caabf1ac8e0344f21ad1482c0f5f2327",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "cfg_select branch requires a comma"
+  }
+}

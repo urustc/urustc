@@ -76,6 +76,7 @@ pub enum ErrorKind {
     /// open delimiter.
     CaptureUnclosed,
     MatchArmComma,
+    SelectArmComma,
     NegativePattern,
     /// A `.` not followed by a name, `await` or a canonical tuple index.
     FieldName,
@@ -264,6 +265,7 @@ impl ErrorKind {
             ScopedMacroBody => "scoped macro requires a braced body",
             CaptureUnclosed => "unclosed captured delimiter",
             MatchArmComma => "expected comma after match arm",
+            SelectArmComma => "cfg_select branch requires a comma",
             NegativePattern => "negative pattern requires a numeric literal",
             FieldName => "expected field name or canonical tuple index",
             StructField => "expected struct field",

@@ -162,6 +162,30 @@ pub fn parse_generated<'a>(
     result
 }
 
+/// Where the expression that starts `list` (spelled in `src`, ending at
+/// `eof`) ends and what follows its comma starts: a `cfg_select!` branch
+/// without braces is an expression as a match arm's is, and needs a comma
+/// after it unless it ends in a block or ends the input. Its syntax goes
+/// into the arena `scratch`.
+pub fn after_branch<'a>(
+    src: &'a str,
+    list: &'a [Tok],
+    eof: u32,
+    scratch: &mut Ast,
+    opaques: Option<&'a Opaques<'a>>,
+    edition: crate::edition::Edition,
+) -> Result<(u32, u32), ParseError> {
+    let mut owned = std::mem::replace(scratch, Ast::empty());
+    let forest = std::mem::replace(&mut owned.attr_forest, Forest::empty());
+    let first = list.first().copied().unwrap_or(Cursor::eof_tok(eof));
+    let mut cursor = Cursor::over_tokens(src, list, 0, first, eof);
+    cursor.set_edition(edition);
+    let mut parser = Parser::generated(src, cursor, owned, TreeBuilder::resume(forest), opaques);
+    let result = parser.select_branch();
+    *scratch = parser.finish_generated(eof);
+    result
+}
+
 /// What an included source supplies: the grammar context of its
 /// `include!` and the key of its cached syntax.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -304,6 +328,23 @@ impl Parser<'_> {
                 Ok(self.expansion_node(start.unwrap_or(lo), items, None))
             }
         }
+    }
+
+    /// The expression of a `cfg_select!` branch with its comma: its end and
+    /// the start of what follows.
+    fn select_branch(&mut self) -> PResult<(u32, u32)> {
+        let res = Res {
+            stmt: true,
+            ..Res::NONE
+        };
+        // It takes no attributes.
+        let body = self.statement_expr(res, super::attrs::Attrs::NONE)?.id;
+        let end = self.prev_hi();
+        let next = self.tok()?;
+        if !self.eat(Punct::Comma)? && !next.is_eof() && !self.is_complete(body, res) {
+            return Err(self.error_at(next, ErrorKind::SelectArmComma));
+        }
+        Ok((end, self.tok()?.span.lo))
     }
 
     fn expansion_node(&mut self, lo: u32, items: ListId, tail: Option<NodeId>) -> NodeId {

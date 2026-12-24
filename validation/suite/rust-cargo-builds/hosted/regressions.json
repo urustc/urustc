@@ -1018,6 +1018,8 @@
     "pa31/tests/hosted-reach-through-impls.json",
     "pa31/tests/hosted-record-tail-drop.json",
     "pa31/tests/hosted-reexport-chains.json",
+    "pa31/tests/hosted-select-branch-ends.json",
+    "pa31/tests/hosted-select-missing-comma-reject.json",
     "pa31/tests/hosted-shared-pointer-metadata.json",
     "pa31/tests/hosted-sized-slice.json",
     "pa31/tests/hosted-wide-drop.json",

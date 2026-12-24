@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-select-branch-ends/main.rs",
+  "source_sha256": "2c89f651f33dcbbe62434bdb2d298b3c1af0696e64fbe80b8228ac700abf7254",
+  "stdout": "10 14\n9\n(1, 2)\n23 64\n"
+}

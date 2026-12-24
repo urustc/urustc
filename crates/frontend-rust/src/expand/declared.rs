@@ -18,11 +18,11 @@ use super::{Builtin, ExpandError, InvPos, Pending, Session};
 use crate::attr::{AttrInput, AttrKind};
 use crate::configuration::AttrEffect;
 use crate::diagnostics::SourceError;
-use crate::lexer::TokenKind;
+use crate::lexer::{Punct, Span, TokenKind};
 use crate::names::NONE;
 use crate::syntax::config;
-use crate::syntax::generated::{Grammar, Opaques, parse_generated};
-use crate::syntax::{Ast, Kind};
+use crate::syntax::generated::{Grammar, Opaques, after_branch, parse_generated};
+use crate::syntax::{Ast, Kind, NodeId, Tok};
 use crate::tree::NodeKind;
 
 /// rustc 1.98's `register_builtin_macros` names, sorted (bang, attribute
@@ -156,8 +156,6 @@ pub(super) enum Part<'a> {
     /// site's hygiene context (a `format_args!` capture).
     Spelled(TokenKind, crate::lexer::Span, &'a str),
 }
-
-use crate::lexer::Punct;
 
 const PATH_SEP: Part<'static> = Part::Text(TokenKind::Punct(Punct::PathSep), "::");
 const BANG: Part<'static> = Part::Text(TokenKind::Punct(Punct::Not), "!");
@@ -322,27 +320,55 @@ impl Session<'_> {
     /// `parse_cfg_select`): the first branch whose predicate holds, or
     /// the first wildcard's, parses in place as the invocation's
     /// position. A branch is a brace group (its contents, with an
-    /// optional comma after it) or the tokens before the next comma.
+    /// optional comma after it) or an expression ([`after_branch`]). The
+    /// branches that are not taken must parse in that position as well.
     fn expand_cfg_select(&mut self, p: Pending, mac: u32) -> Result<(), ExpandError> {
         let id = self.commit(&p, mac, NONE, 1);
-        let file = p.ctx.file;
         let mut toks = std::mem::take(&mut self.toks);
+        let mut demanded = Vec::new();
+        let branches = self.select_branches(&p, &mut toks, &mut demanded);
+        let placed = branches.and_then(|branches| self.parse_branches(&p, &toks, &branches));
+        self.toks = toks;
+        let file = p.ctx.file;
+        let state = self.state();
+        state.hold_unexpected(p.ctx.lint, file, Some(demanded));
+        match placed {
+            Ok((root, generated, first_node)) => {
+                self.place(&p, id, root, generated, first_node, None)
+            }
+            Err(error) => Err(self.config_error(id, file, error)),
+        }
+    }
+
+    /// The branches of `cfg_select!` invocation `p`: the source range of
+    /// each and whether its predicate holds. `toks` becomes the input's
+    /// tokens, and `demanded` the options the predicates ask for.
+    fn select_branches(
+        &mut self,
+        p: &Pending,
+        toks: &mut Vec<Tok>,
+        demanded: &mut Vec<crate::configuration::Demand>,
+    ) -> Result<Vec<(bool, Span)>, SourceError> {
+        let file = p.ctx.file;
         let (k, state) = self.parts();
         let edition = k.edition_of(file);
-        let source = &mut k.files[file as usize];
+        let source = &k.files[file as usize];
+        let slot_lo = source.ast.node(p.node).span.lo;
         let Kind::Macro { capture, .. } = source.ast.node(p.node).kind else {
             unreachable!("an invocation is a macro node");
         };
-        let slot_lo = source.ast.node(p.node).span.lo;
-        let capture = source.ast.capture(capture);
-        let forest = &capture.forest;
+        let forest = &source.ast.capture(capture).forest;
+        super::builtins::flatten(forest, &source.text, toks);
+        let opaques = Opaques {
+            source: Some(state.engine.macros.fragments.source()),
+            refs: &state.files[file as usize].opaques,
+            meta_toks: &state.engine.macros.meta_toks,
+            whole_statements: state.engine.macros.fragments.whole_statements,
+        };
         let children = forest.children(0);
-        let close = capture.span.hi - 1;
-        // The selected branch's source range.
-        let mut selected: Option<(u32, u32)> = None;
+        let mut scratch = Ast::empty();
+        let mut branches = Vec::new();
         let mut at = children.start;
-        let mut failure: Option<SourceError> = None;
-        let mut demanded = Vec::new();
         while at < children.end {
             let node = *forest.node(at);
             let wildcard = node.kind == NodeKind::Token(TokenKind::Ident)
@@ -359,66 +385,73 @@ impl Session<'_> {
                     crate::configuration::Evaluator::new(forest, &source.text, &state.config)
                         .with_ext(ext)
                         .demanding(state.checks_options());
-                let end = forest.find_sibling(at, children.end, crate::lexer::Punct::FatArrow);
+                let end = forest.find_sibling(at, children.end, Punct::FatArrow);
                 let predicate = evaluator.predicate(at, end, 1);
                 demanded.extend(evaluator.demanded.take().unwrap_or_default());
-                match predicate {
-                    Ok((value, after)) if after == end => (value, end),
-                    Ok((_, after)) => {
-                        failure = Some(SourceError::new(forest.offset(after), SELECT_ARROW));
-                        break;
-                    }
-                    Err(error) => {
-                        failure = Some(SourceError::from(error));
-                        break;
+                match predicate.map_err(SourceError::from)? {
+                    (value, after) if after == end => (value, end),
+                    (_, after) => {
+                        return Err(SourceError::new(forest.offset(after), SELECT_ARROW));
                     }
                 }
             };
-            if arrow >= children.end || !forest.node(arrow).is_punct(crate::lexer::Punct::FatArrow)
-            {
-                failure = Some(SourceError::new(forest.offset(arrow), SELECT_ARROW));
-                break;
+            if arrow >= children.end || !forest.node(arrow).is_punct(Punct::FatArrow) {
+                return Err(SourceError::new(forest.offset(arrow), SELECT_ARROW));
             }
             let body = arrow + 1;
             if body >= children.end {
-                failure = Some(SourceError::new(forest.offset(body), SELECT_BRANCH));
-                break;
+                return Err(SourceError::new(forest.offset(body), SELECT_BRANCH));
             }
-            let body_node = *forest.node(body);
-            let (range, next) = if body_node.kind == NodeKind::Group(crate::tree::Delim::Brace) {
-                let after = body_node.after;
-                let next = if after < children.end
-                    && forest.node(after).is_punct(crate::lexer::Punct::Comma)
-                {
-                    after + 1
-                } else {
-                    after
-                };
-                ((body_node.span.lo + 1, body_node.span.hi - 1), next)
-            } else {
-                let comma = forest.find_sibling(body, children.end, crate::lexer::Punct::Comma);
-                let hi = if comma < children.end {
-                    forest.node(comma).span.lo
-                } else {
-                    forest.node(comma - 1).span.hi
-                };
-                ((body_node.span.lo, hi), (comma + 1).min(children.end))
-            };
-            if value && selected.is_none() {
-                selected = Some(range);
+            let Span { lo, hi } = forest.node(body).span;
+            at = forest.node(body).after;
+            if forest.node(body).kind == NodeKind::Group(crate::tree::Delim::Brace) {
+                branches.push((
+                    value,
+                    Span {
+                        lo: lo + 1,
+                        hi: hi - 1,
+                    },
+                ));
+                if at < children.end && forest.node(at).is_punct(Punct::Comma) {
+                    at += 1;
+                }
+                continue;
             }
-            at = next;
+            let rest = &toks[toks.partition_point(|tok| tok.span.lo < lo)..];
+            let eof = forest.offset(children.end);
+            let (hi, next) = after_branch(
+                &source.text,
+                rest,
+                eof,
+                &mut scratch,
+                Some(&opaques),
+                edition,
+            )?;
+            while at < children.end && forest.node(at).span.lo < next {
+                at = forest.node(at).after;
+            }
+            branches.push((value, Span { lo, hi }));
         }
-        if let Some(error) = failure {
-            return Err(self.config_error(id, file, error));
-        }
-        let Some((lo, hi)) = selected else {
-            let error = SourceError::new(slot_lo, SELECT_NONE);
-            return Err(self.config_error(id, file, error));
+        Ok(branches)
+    }
+
+    /// Parses `branches`, source ranges of the tokens `toks`, in the
+    /// position of invocation `p`, and configures the one taken: its root,
+    /// its range and the first node of its unit's arena that is its.
+    fn parse_branches(
+        &mut self,
+        p: &Pending,
+        toks: &[Tok],
+        branches: &[(bool, Span)],
+    ) -> Result<(NodeId, Span, u32), SourceError> {
+        let file = p.ctx.file;
+        let (k, state) = self.parts();
+        let edition = k.edition_of(file);
+        let source = &mut k.files[file as usize];
+        let slot_lo = source.ast.node(p.node).span.lo;
+        let Some(taken) = branches.iter().position(|&(value, _)| value) else {
+            return Err(SourceError::new(slot_lo, SELECT_NONE));
         };
-        super::builtins::flatten(forest, &source.text, &mut toks);
-        let first = toks.partition_point(|tok| tok.span.lo < lo);
-        let last = toks.partition_point(|tok| tok.span.lo < hi);
         let first_node = source.ast.nodes().len() as u32;
         let owners_from = source.ast.owner_count();
         let opaques = Opaques {
@@ -427,43 +460,43 @@ impl Session<'_> {
             meta_toks: &state.engine.macros.meta_toks,
             whole_statements: state.engine.macros.fragments.whole_statements,
         };
-        let body = &toks[first..last];
-        let lo = body.first().map_or(hi, |tok| tok.span.lo);
-        let parsed = parse_generated(
-            &source.text,
-            body,
-            lo,
-            hi,
-            &mut source.ast,
-            p.pos.grammar(),
-            Some(&opaques),
-            edition,
-            state.config.skip_docs,
-        )
-        .map_err(SourceError::from)
-        .and_then(|root| {
-            let allowance = |offset, feature: &str| state.allows_cfg(file, offset, feature);
-            let ext = state.cfg_ext(file, slot_lo, &allowance);
-            config::configure_more(
-                &mut source.ast,
+        let mut scratch = Ast::empty();
+        let mut placed = None;
+        for (at, &(_, Span { lo, hi })) in branches.iter().enumerate() {
+            let first = toks.partition_point(|tok| tok.span.lo < lo);
+            let last = toks.partition_point(|tok| tok.span.lo < hi);
+            let body = &toks[first..last];
+            let lo = body.first().map_or(hi, |tok| tok.span.lo);
+            let into = match at == taken {
+                true => &mut source.ast,
+                false => &mut scratch,
+            };
+            let root = parse_generated(
                 &source.text,
-                &state.config,
-                &mut source.configured,
-                owners_from,
-                Some(ext),
-            )
-            .map(|()| root)
-        });
-        self.toks = toks;
-        self.state()
-            .hold_unexpected(p.ctx.lint, file, Some(demanded));
-        let root = match parsed {
-            Ok(root) => root,
-            Err(error) => return Err(self.config_error(id, file, error)),
-        };
-        let _ = close;
-        let generated = crate::lexer::Span { lo, hi };
-        self.place(&p, id, root, generated, first_node, None)
+                body,
+                lo,
+                hi,
+                into,
+                p.pos.grammar(),
+                Some(&opaques),
+                edition,
+                state.config.skip_docs,
+            )?;
+            if at == taken {
+                placed = Some((root, Span { lo, hi }, first_node));
+            }
+        }
+        let allowance = |offset, feature: &str| state.allows_cfg(file, offset, feature);
+        let ext = state.cfg_ext(file, slot_lo, &allowance);
+        config::configure_more(
+            &mut source.ast,
+            &source.text,
+            &state.config,
+            &mut source.configured,
+            owners_from,
+            Some(ext),
+        )?;
+        Ok(placed.expect("a branch is taken"))
     }
 
     /// Expands invocation `p` of `mac` to the tokens `parts` (rustc's
