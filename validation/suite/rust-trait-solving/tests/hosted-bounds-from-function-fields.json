@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-bounds-from-function-fields/main.rs",
+  "source_sha256": "d3bcf9640c58937e54a30ed957963f8cb43290d1c4a972182c8a88acd2718824",
+  "opponents": [
+    {
+      "cfg": "no_struct",
+      "oracle": "required lifetime does not outlive its target"
+    },
+    {
+      "cfg": "own_lifetime",
+      "oracle": "required lifetime does not outlive its target"
+    }
+  ],
+  "stdout": "<259>false\n5 260 false\n"
+}

@@ -23,6 +23,7 @@
     "pa18/tests/hosted-update-in-generic-body.json",
     "pa18/tests/hosted-wrong-borrow.json",
     "pa20/tests/hosted-bounds-decided-by-traits.json",
+    "pa20/tests/hosted-bounds-from-function-fields.json",
     "pa20/tests/hosted-bounds-on-chosen-types.json",
     "pa20/tests/hosted-bounds-relate-members.json",
     "pa20/tests/hosted-callable-bounds-on-members.json",

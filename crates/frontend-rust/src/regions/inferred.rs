@@ -14,12 +14,11 @@
 //!
 //! As in rustc only a parameter bound counts (`&'static T` infers
 //! nothing: `infer_static_outlives_requirements` is a nightly feature),
-//! a region bound by a function pointer inside the field is no
-//! component, and a projection naming one is skipped. Course limits: a
-//! field aggregate's type predicates and a projection component are
-//! taken only outside function pointers, and the trait predicates of
-//! trait objects and projections (rustc's `check_explicit_predicates`
-//! of their traits) are not inferred. The predicates are a monotone
+//! a region bound by a function pointer or trait object inside the field
+//! is no component, and a projection naming one is skipped. Course limit:
+//! the trait predicates of trait objects and projections (rustc's
+//! `check_explicit_predicates` of their traits) are not inferred. The
+//! predicates are a monotone
 //! fixed point over the aggregates, run as a worklist from the
 //! aggregates their fields name ([`dependency_worklist`]): an aggregate
 //! is revisited only when one its fields name changed after it.
@@ -253,7 +252,7 @@ impl Rx<'_> {
                         out.push((Ok(Region::bound(0, j)), k));
                     }
                 }
-                Err(t) if depth == 0 => {
+                Err(t) => {
                     let items: Vec<RTy> = self.rt.list(targs).to_vec();
                     let t = self.rt.t.subst(
                         t,
@@ -262,16 +261,15 @@ impl Rx<'_> {
                             types: &items,
                         },
                     );
-                    self.fact_components(t, 0, k, out);
+                    self.fact_components(t, depth, k, out);
                 }
-                Err(_) => {}
             }
         }
     }
 
     /// Pushes `ty: bound(0, k)`'s outlives components (`ty` met `depth`
     /// binders down) as facts (rustc's `insert_outlives_predicate`).
-    fn fact_components(&self, ty: RTy, depth: u32, k: u32, out: &mut Vec<Fact>) {
+    fn fact_components(&mut self, ty: RTy, depth: u32, k: u32, out: &mut Vec<Fact>) {
         let mut stack = vec![(ty, depth)];
         let region = |r: Region, d: u32, out: &mut Vec<Fact>| {
             if let Some(j) = param(r, d)
@@ -284,8 +282,10 @@ impl Rx<'_> {
             match self.rt.kind(ty) {
                 TyKind::Param { .. } => out.push((Err(ty), k)),
                 TyKind::Projection { .. } => {
-                    if d == 0 && !self.names_binder(ty) {
+                    if d == 0 {
                         out.push((Err(ty), k));
+                    } else if !self.rt.t.binds_within(ty, d) {
+                        out.push((Err(self.rt.t.unshift(ty, d)), k));
                     }
                     continue;
                 }
@@ -315,16 +315,5 @@ impl Rx<'_> {
             }
             self.children(ty, d, &mut |t, d| stack.push((t, d)));
         }
-    }
-
-    /// Whether `ty` (at the aggregate's level) names a region bound
-    /// outside it other than the aggregate's parameters (rustc's escaping
-    /// bound variables).
-    fn names_binder(&self, ty: RTy) -> bool {
-        let mut found = false;
-        self.rt.visit(ty, 0, &mut |r, depth| {
-            found |= r.as_bound().is_some_and(|(d, _)| d > depth);
-        });
-        found
     }
 }

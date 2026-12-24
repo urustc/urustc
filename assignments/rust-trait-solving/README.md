@@ -214,6 +214,9 @@ when normalizing projections. Suppose the default argument for
 `Row<S>` is `S::Item`. If `S: Storage<Item = A>`, an input
 `&'a Row<S>` implies `A: 'a`. This holds for both the receiver type
 and a trait argument. A different lifetime still needs its own proof.
+A projection in a field requires this without a clause, also
+[inside a function pointer](../../validation/suite/rust-trait-solving/tests/spec/hosted-bounds-from-function-fields/main.rs):
+a field `&'a fn(R::Value)` requires `R::Value: 'a`.
 
 An implementation can require `S::Item: 'static`. Where it is
 [used](../../validation/suite/rust-trait-solving/tests/spec/hosted-projected-lifetime-conditions/main.rs),
