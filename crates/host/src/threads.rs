@@ -10,10 +10,9 @@ use crate::static_destructors;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread::Scope;
 
-/// The most threads a job server's tokens are taken for, and the most that
-/// run where none says how busy the machine is.
-const MOST: usize = 16;
-const MOST_ALONE: usize = 8;
+/// The most threads one compilation takes. The largest programs measured
+/// gain nothing from more, which other compilers of the build can use.
+const MOST: usize = 8;
 
 /// A worker's stack, as large as the one the compilers give themselves:
 /// passes recurse over the program's nesting. Only touched pages cost.
@@ -54,10 +53,11 @@ impl Threads {
     /// machine's processors where there is no job server.
     pub fn spare() -> Self {
         let machine = std::thread::available_parallelism().map_or(1, usize::from);
+        let machine = machine.min(MOST);
         let (most, asks) = match job_server::found() {
-            job_server::Found::Server(_) => (machine.min(MOST), true),
+            job_server::Found::Server(_) => (machine, true),
             job_server::Found::Closed => (1, false),
-            job_server::Found::None => (machine.min(MOST_ALONE), false),
+            job_server::Found::None => (machine, false),
         };
         Self {
             most: most as u16,
