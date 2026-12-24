@@ -265,6 +265,9 @@ pub(crate) struct Lower<'a> {
     body_of: Vec<u32>,
     /// Per constant or static definition, its initializer body or [`NONE`].
     init_of: Vec<u32>,
+    /// The definitions with one, in definition order: the crate's own, and
+    /// the imported statics whose value a constant reads.
+    initialized: Vec<u32>,
     /// Per closure, its concrete body or [`NONE`].
     closure_body: Vec<u32>,
     /// The materialized constants.
@@ -509,9 +512,12 @@ pub fn lower_crate(
     // A generic associated constant's instance reads as the constant
     // after the definitions.
     init_of.extend(mono.const_inits.iter().map(|&(_, at)| at));
+    let mut with_statics = initialized.clone();
     for (&def, &at) in &mono.static_inits {
         init_of[def as usize] = at;
+        with_statics.push(def);
     }
+    with_statics.sort_unstable();
     let mut lower = Lower {
         k,
         typed,
@@ -527,6 +533,7 @@ pub fn lower_crate(
         },
         body_of,
         init_of,
+        initialized: with_statics,
         closure_body,
         data: data::Data::default(),
         f: func::Scratch::default(),

@@ -979,16 +979,14 @@ impl Published {
                     DefKind::Parameter | DefKind::Local
                 )
             };
-            let sourced = (0..k.defs.len() as u32).filter(|&def| {
+            let sourced = k.own_defs().filter(|&def| {
                 def != k.root_def
                     && k.defs[def as usize].file != NONE
                     && !unnumbered_def(def)
                     && (bindings || !binding(def))
             });
             (merged, decls) = sourced.partition(|&def| is_variant_value(k, def));
-            unnumbered = (0..k.defs.len() as u32)
-                .filter(|&def| unnumbered_def(def))
-                .collect();
+            unnumbered = k.own_defs().filter(|&def| unnumbered_def(def)).collect();
         }
         let mut ordinal: FxMap<u32, u32> = decls
             .iter()

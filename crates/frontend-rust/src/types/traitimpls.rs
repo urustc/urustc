@@ -48,8 +48,17 @@ impl Cx<'_> {
         for &at in &sourced {
             self.check_library_orphan(at)?;
         }
+        // A library's impls are coherent among themselves: one is compared
+        // only where the crate implements its trait. (The semantic view
+        // states the library's proofs too.)
+        let implemented: FxMap<u32, ()> = (sourced.iter())
+            .map(|&at| (self.out.traits.impls[at as usize].tref.def, ()))
+            .collect();
         for at in 0..self.out.traits.impls.len() as u32 {
-            self.check_impl_overlap(at)?;
+            let trait_def = self.out.traits.impls[at as usize].tref.def;
+            if self.semantics || implemented.contains_key(&trait_def) {
+                self.check_impl_overlap(at)?;
+            }
             if !self.is_library_impl(at) {
                 self.check_reference_overlap(at)?;
             }

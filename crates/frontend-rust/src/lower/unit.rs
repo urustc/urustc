@@ -381,9 +381,8 @@ impl Lower<'_> {
         // (`static-initializer-closure`: `table()`'s `&TABLE`).
         if let (true, Some((name, disambiguator))) = (unit.source_core, unit.library) {
             let id = symbol_prefix(name, disambiguator);
-            for def in 0..k.defs.len() as u32 {
+            for &def in &self.initialized {
                 if k.defs[def as usize].kind == DefKind::Static
-                    && self.init_of[def as usize] != NONE
                     && !self.data.static_names.contains_key(&def)
                     && !k.foreign.contains_key(&def)
                 {

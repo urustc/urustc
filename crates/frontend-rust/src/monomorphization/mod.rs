@@ -825,8 +825,8 @@ pub fn instantiate(
     }
     // Every closed constant and static initializer is evaluated, used or
     // not: an unused one's demands are walked last, so their instances
-    // number after every used one's.
-    for def in 0..k.defs.len() as u32 {
+    // number after every used one's. An imported one is a template.
+    for def in k.own_defs() {
         if !matches!(k.defs[def as usize].kind, DefKind::Const | DefKind::Static)
             || walk.typed.is_assoc_const(k, def)
         {

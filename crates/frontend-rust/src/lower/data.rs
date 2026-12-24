@@ -702,10 +702,9 @@ impl Lower<'_> {
         if !unit.source_core || unit.library.is_none() {
             return;
         }
-        for def in 0..self.k.defs.len() as u32 {
+        for def in self.initialized.clone() {
             let at = self.init_of[def as usize];
-            if at == NONE
-                || self.k.defs[def as usize].kind != crate::names::DefKind::Const
+            if self.k.defs[def as usize].kind != crate::names::DefKind::Const
                 || !self.typed.inherent_headers.contains_key(&def)
                 || self.data.values.contains_key(&def)
             {
