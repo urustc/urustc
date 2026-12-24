@@ -317,7 +317,10 @@ impl Cx<'_> {
         let equalities = self.decided(&out);
         let written = out.len();
         let mut out = self.close_supers_deciding(out, &equalities);
-        self.decide_results(&mut out, written);
+        // `T: A` with `trait A: B<Out = u32>` decides `F: C<T::Out>`.
+        if let Some(equalities) = self.decide_results(&mut out, written) {
+            self.decide_written(&mut out, written, &equalities);
+        }
         // `T: B<K>` with `trait B<X: Own>: A<X::In>` assumes `T: A<u32>` for
         // `<K as Own>::In = u32`; the semantic view prints the written form.
         match self.semantics || out.len() == written {
@@ -768,18 +771,20 @@ impl Cx<'_> {
         out
     }
 
-    /// Adds to `out`, with its supertraits, the normal form of each of its
-    /// first `written` applications that an associated type's own bound
-    /// decides: `<Self::K as J>::I: Clone` with `type K: J<I = A>` assumes
-    /// `A: Clone` (rustc normalizes the environment under its item bounds).
+    /// Normalizes each of the first `written` applications of `out` that an
+    /// associated type's own bound decides, as rustc normalizes the
+    /// environment under its item bounds: `F: Call<<Self::K as J>::I>` with
+    /// `type K: J<I = A>` is `F: Call<A>`. One that is about another type
+    /// then, `<Self::K as J>::I: Clone`, is added with its supertraits
+    /// beside the written one.
     fn decide_written(&mut self, out: &mut Vec<TraitRef>, written: usize, equalities: &[TraitRef]) {
         let mut normal = Vec::new();
         let mut decisions = Decisions::new(&mut self.out.types, equalities.iter());
-        for r in &out[..written] {
+        for (at, r) in out[..written].iter().enumerate() {
             let items = self.out.types.list(r.targs);
             let inputs = items.len() - usize::from(self.out.traits.is_equality(r.def));
             if (items[..inputs].iter()).any(|&t| decisions.names(&self.out.types, t)) {
-                normal.push((*r, inputs));
+                normal.push((at, inputs));
             }
         }
         if normal.is_empty() {
@@ -787,13 +792,22 @@ impl Cx<'_> {
         }
         let env = out.clone();
         let mut added = Vec::with_capacity(normal.len());
-        for (mut r, inputs) in normal {
+        for (at, inputs) in normal {
+            let written = out[at];
+            let mut r = written;
             let mut items: Vec<TyId> = self.out.types.list(r.targs).to_vec();
+            let subject = items.first().copied();
             for t in &mut items[..inputs] {
                 *t = self.normalize_keeping(*t, &env);
             }
             r.targs = self.out.types.intern_list(&items);
-            added.push(r);
+            if let Some(&n) = self.out.traits.quantified_refs.get(&written) {
+                self.out.traits.quantified_refs.entry(r).or_insert(n);
+            }
+            match items.first().copied() == subject {
+                true => out[at] = r,
+                false => added.push(r),
+            }
         }
         let mut seen: FxMap<TraitRef, ()> = out.iter().map(|&r| (r, ())).collect();
         for r in self.close_supers(added) {

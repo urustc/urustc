@@ -330,6 +330,8 @@ if an impl decides one of its projections.
 So `F: Fn(<T as Wrap>::Full) -> bool` is a bound on `Option<T>` under
 `impl<T> Wrap for T { type Full = Option<T>; }`, unless
 [a premise names `T: Wrap`](../../validation/suite/rust-trait-solving/tests/spec/hosted-callable-bounds-on-members/main.rs).
+Equalities that [a trait states](../../validation/suite/rust-trait-solving/tests/spec/hosted-bounds-decided-by-traits/main.rs)
+about its supertrait or its members decide a bound's projections as well.
 
 The receiver can also be an array, tuple or reference. For example,
 if `impl<T: Element> Element for [T; 2]` defines `Word = T::Word`, a

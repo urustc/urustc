@@ -475,7 +475,8 @@ impl Cx<'_> {
         }
         let memo = (generation, own.clone().into());
         self.callable_supers.decided.insert(def, memo);
-        let env = self.direct_assumptions(def);
+        // (The bounds of associated types are among these.)
+        let env = self.assumptions(def);
         for c in &mut own {
             if self.sig_decided(c.sig, &env) {
                 c.sig = self.normalize_keeping(c.sig, &env);
