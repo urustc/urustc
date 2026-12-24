@@ -460,7 +460,14 @@ impl Cx<'_> {
             return Err(self.error(file, node, m));
         }
         self.out.records.enter_body(own);
-        let formed = self.definition_formed(own, defined);
+        let mut formed = self.definition_formed(own, defined);
+        if !formed && self.out.types.has_projections(defined) {
+            for def in [self_def, own] {
+                self.assume_sized_wheres(def);
+                self.assume_environment(def);
+            }
+            formed = self.definition_formed(own, defined);
+        }
         self.out.records.enter_body(super::NONE);
         if !formed {
             return Err(self.error(file, node, super::assoc::ILL_FORMED));

@@ -1998,7 +1998,10 @@ impl Cx<'_> {
             {
                 self.relate(input, raw[1], &[], &mut [], None);
             }
-            return Ok(holds);
+            // The projection of a `?Sized` associated type has the sized
+            // bit of any.
+            let sized = self.out.traits.lang_of(trait_def) == Some(super::traits::Lang::Sized);
+            return Ok(holds && (!sized || self.tail_sized_here(raw[0])));
         }
         // A source core's function items, pointers and closures.
         if let Some(holds) = self.source_callable_proves(trait_def, raw) {

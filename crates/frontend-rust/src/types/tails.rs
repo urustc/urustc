@@ -23,7 +23,10 @@
 
 use super::Cx;
 use super::adt::{Adts, CLONE, COPY, aggregates_named, last_unsized, tail_of};
+use super::body::Body;
 use super::generics::SIZED_BOUND;
+use super::infer::{T, VarKind, View};
+use super::solve::Outcome;
 use super::ty::{self, List, Subst, TyId, TyKind, Types};
 use crate::names::FxMap;
 
@@ -738,5 +741,41 @@ impl Cx<'_> {
             _ => return t,
         };
         self.out.types.intern(kind)
+    }
+}
+
+impl Body<'_, '_> {
+    /// Whether `t` is sized, as far as its open parts tell: an aggregate or
+    /// tuple is as its last field is, and a parameter as the body's clauses
+    /// say (`where Self: Default`).
+    pub(super) fn sized_outcome(&mut self, mut t: T) -> Outcome {
+        loop {
+            t = self.inf.shallow(t);
+            if let Some(c) = t.as_canon() {
+                let sized = match self.cx.out.types.is_sized(c) {
+                    true => self.cx.tail_sized_here(c),
+                    false => self.sized_by_clause(c),
+                };
+                return if sized {
+                    Outcome::Proved
+                } else {
+                    Outcome::Failed
+                };
+            }
+            let types = &self.cx.out.types;
+            let (children, at) = match self.inf.view(t, types) {
+                View::Var(var) if self.inf.var_kind(var) == VarKind::General => {
+                    return Outcome::Ambiguous;
+                }
+                View::Slice(_) => return Outcome::Failed,
+                View::Tuple(items) => (items, self.inf.child_count(items, types).checked_sub(1)),
+                View::Adt(def, items) => (items, types.tail_param(def).map(|at| at as usize)),
+                _ => return Outcome::Proved,
+            };
+            match at {
+                Some(at) => t = self.inf.child(children, types, at),
+                None => return Outcome::Proved,
+            }
+        }
     }
 }

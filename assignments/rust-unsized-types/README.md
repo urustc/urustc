@@ -32,6 +32,8 @@ Support the following storage tails and conversions.
   A type argument such as `[T::Out; N]`, where `Out: ?Sized`, is well-formed
   only where the signature, field or body that writes it bounds
   `T::Out: Sized`; prove it there, not at the generic nominal's own field.
+  A bound on the member, a supertrait or an equality
+  [can give its size](../../validation/suite/rust-unsized-types/tests/spec/hosted-members-sized-by-bounds/main.rs) as well.
 - Apply rust-trait-solving's projection lifetime rule to borrowed unsized results as well.
   A constructor storing `&'a T::Source` can take a slice through that
   projection when the borrow lasts for `'a`

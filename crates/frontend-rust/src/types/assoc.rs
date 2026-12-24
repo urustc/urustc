@@ -791,10 +791,16 @@ impl Cx<'_> {
             };
             let (file, node, _) = self.item_of(own);
             self.out.records.enter_body(self_def);
-            let failed = match self.definition_formed(self_def, defined) {
+            let judge = |cx: &mut Self| match cx.definition_formed(self_def, defined) {
                 false => Some(ILL_FORMED),
-                true => (!self.meets_builtin_in(self_def, defined, bits)).then_some(BOUNDS),
+                true => (!cx.meets_builtin_in(self_def, defined, bits)).then_some(BOUNDS),
             };
+            let mut failed = judge(self);
+            if failed.is_some() && self.out.types.has_projections(defined) {
+                self.assume_sized_wheres(self_def);
+                self.assume_environment(self_def);
+                failed = judge(self);
+            }
             self.out.records.enter_body(NONE);
             if let Some(message) = failed {
                 // An earlier member's failing bound is reported first.

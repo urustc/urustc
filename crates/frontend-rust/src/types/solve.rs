@@ -1855,12 +1855,7 @@ impl Body<'_, '_> {
             Lang::Unsized | Lang::Destruct | Lang::Pointee | Lang::DiscriminantKind => {
                 Outcome::Proved
             }
-            Lang::Sized => match self_ty.as_canon() {
-                Some(c) if self.cx.out.types.is_sized(c) => Outcome::Proved,
-                Some(_) => Outcome::Failed,
-                None if matches!(self.view(self_ty), View::Var(_)) => Outcome::Ambiguous,
-                None => Outcome::Proved,
-            },
+            Lang::Sized => self.sized_outcome(self_ty),
             Lang::Tuple => match self.view(self_ty) {
                 View::Tuple(_) => Outcome::Proved,
                 View::Var(_) => Outcome::Ambiguous,

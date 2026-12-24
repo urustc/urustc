@@ -1,6 +1,7 @@
-//! `Copy` and `Clone` a declaration's environment gives its projections.
+//! `Copy`, `Clone` and `Sized` a declaration's environment gives its
+//! projections.
 //!
-//! With a source core the two are traits with predicates of their own.
+//! With a source core the three are traits with predicates of their own.
 //! The bits of a clause on a projection ([`super::assume`]) are read where
 //! its item is lowered, which for a function with lifetimes, an aggregate
 //! and a trait is before the predicates are recorded. And no clause states
@@ -12,6 +13,7 @@
 
 use super::adt::{CLONE, COPY};
 use super::assume::Assumption;
+use super::generics::SIZED_BOUND;
 use super::traits::{Lang, TraitRef};
 use super::ty::{List, Region, TyId, TyKind};
 use super::{Cx, Predicate};
@@ -37,9 +39,10 @@ impl Cx<'_> {
         traits.lang_trait(Lang::Copy).is_some() || traits.lang_trait(Lang::Clone).is_some()
     }
 
-    /// The types with parameters that `env` gives `Copy` or `Clone` and
-    /// the built-in rules, asked within `def`, do not.
-    fn unmet_copies(&self, def: u32, env: &[TraitRef]) -> Vec<(TyId, u8)> {
+    /// The types with parameters that `env` gives `Copy`, `Clone` or, a
+    /// parameter aside, `Sized` and the built-in rules, asked within `def`,
+    /// do not.
+    fn unmet_bounds(&self, def: u32, env: &[TraitRef]) -> Vec<(TyId, u8)> {
         let (traits, types) = (&self.out.traits, &self.out.types);
         let mut unmet = Vec::new();
         let outer = self.out.records.enter_within(def);
@@ -47,16 +50,25 @@ impl Cx<'_> {
             let flag = match traits.lang_of(r.def) {
                 Some(Lang::Copy) => COPY | CLONE,
                 Some(Lang::Clone) => CLONE,
+                Some(Lang::Sized) => SIZED_BOUND,
                 _ => continue,
             };
             let Some(&subject) = types.list(r.targs).first() else {
                 continue;
             };
+            let met = |flag: u8| match flag {
+                SIZED_BOUND => {
+                    matches!(types.kind(subject), TyKind::Param { .. })
+                        || types.is_sized(subject) && !self.tail_may_unsize(subject)
+                        || self.out.records.sizing_assumed(types, subject)
+                }
+                _ => self.out.records.implements(types, subject, flag),
+            };
             let known = !types.has_params(subject)
                 || traits.quantified_refs.contains_key(r)
                 || super::quantified::ref_has_local(types, r)
                 || unmet.contains(&(subject, flag))
-                || self.out.records.implements(types, subject, flag);
+                || met(flag);
             if !known {
                 unmet.push((subject, flag));
             }
@@ -119,23 +131,23 @@ impl Cx<'_> {
         self.states_copies() && targs.iter().any(|&t| self.out.types.has_params(t))
     }
 
-    /// Assumes what the environment of `def` says of `Copy` and `Clone`
-    /// beyond its recorded assumptions. What its trait or impl says holds
-    /// in each of its members and is recorded once.
+    /// Assumes what the environment of `def` says of `Copy`, `Clone` and
+    /// `Sized` beyond its recorded assumptions. What its trait or impl says
+    /// holds in each of its members and is recorded once.
     pub(super) fn assume_environment(&mut self, def: u32) {
         if self.semantics || self.params_of(def).is_empty() || !self.states_copies() {
             return;
         }
         let env = self.assumptions(def);
-        let mut unmet = self.unmet_copies(def, &env);
+        let mut unmet = self.unmet_bounds(def, &env);
         if unmet.is_empty() {
             return;
         }
         if let Some((owner, shared)) = self.owner_environment(def) {
-            let of_owner = self.unmet_copies(owner, &shared);
+            let of_owner = self.unmet_bounds(owner, &shared);
             if !of_owner.is_empty() {
                 self.assume_copies(owner, NONE, of_owner);
-                unmet = self.unmet_copies(def, &env);
+                unmet = self.unmet_bounds(def, &env);
             }
         }
         self.assume_copies(def, self.member_scope(def), unmet);

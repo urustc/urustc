@@ -1521,9 +1521,11 @@ impl Typed {
     }
 }
 
-/// An aggregate use `(declaration, file, node, aggregate, arguments)` of a
-/// declaration ([`Cx::deferred_uses`]).
-type DeferredUse = (u32, u32, NodeId, u32, Vec<TyId>);
+/// An aggregate use `(declaration, file, nodes, aggregate, arguments)` of a
+/// declaration ([`Cx::deferred_uses`]): an argument without a size is
+/// reported at the first node, one that is not `Copy` or `Clone` at the
+/// second.
+type DeferredUse = (u32, u32, (NodeId, NodeId), u32, Vec<TyId>);
 
 /// A union field `(union, file, node, type)` whose `Copy` its union's
 /// environment may give ([`Cx::deferred_unions`]).
@@ -1589,11 +1591,11 @@ pub(crate) struct Cx<'a> {
     /// `ExtractIf<'_, K, V, R, F>` defaults `A: Clone` to `Global`,
     /// whose derived impl follows); `None` after.
     pub(super) deferred_nominals: Option<Vec<DeferredNominal>>,
-    /// Declarations' aggregate uses failing built-in Copy or Clone
-    /// `(declaration, file, node, aggregate, arguments)` where it or its
-    /// owner has a where-clause on a composite subject, or an argument
-    /// names a projection: judged once those clauses are assumptions and
-    /// the impls are indexed ([`Cx::judge_deferred_uses`]); `None` after.
+    /// Declarations' aggregate uses failing built-in Copy or Clone where
+    /// it or its owner has a where-clause on a composite subject, or an
+    /// argument names a projection, which may also fail to be Sized until
+    /// then: judged once those clauses are assumptions and the impls are
+    /// indexed ([`Cx::judge_deferred_uses`]); `None` after.
     pub(super) deferred_uses: Option<Vec<DeferredUse>>,
     /// Union fields not known to be free of destruction, judged with
     /// those, and the crate's NoDrop declarations that decide them.
@@ -1684,6 +1686,9 @@ pub(crate) struct Cx<'a> {
     /// Function signatures whose types' sizes are checked after the
     /// fields' ([`Cx::check_signature_sizes`]).
     signature_sizes: Vec<sizecheck::SignatureSizes>,
+    /// Those of both that a clause or bound of their declaration may still
+    /// size ([`Cx::judge_late_sizes`]).
+    late_sizes: Vec<sizecheck::LateSize>,
     /// Field uses waiting for their aggregate's late where-clauses (the
     /// semantic view, [`Cx::check_field_uses`]).
     pub late_field_uses: FxMap<u32, Vec<(u32, u32, u32, elab::NominalUse)>>,
@@ -2242,6 +2247,7 @@ impl<'a> Cx<'a> {
             field_uses: Vec::new(),
             field_sizes: Vec::new(),
             signature_sizes: Vec::new(),
+            late_sizes: Vec::new(),
             late_field_uses: FxMap::default(),
             proofs: declproof::DeclProofs::default(),
             semantics: false,

@@ -1285,65 +1285,6 @@ impl Cx<'_> {
         }
     }
 
-    /// Records what [`Cx::assume_sized_wheres`] later finds of `def` and
-    /// its impl, from their syntax: a signature's sizes are checked
-    /// before any predicate is recorded. Whether there was something to
-    /// record; only a signature that would be refused asks.
-    pub(super) fn early_sized_wheres(&mut self, def: u32) -> bool {
-        let imp = self.impl_of_member(def);
-        let mut found = false;
-        for owner in imp.into_iter().chain([def]) {
-            let (file, _, item) = self.item_of(owner);
-            let lifetimes = match self.impl_frames.get(&owner) {
-                Some(frame) => frame.lifetimes.clone(),
-                None => self.declared_lifetimes(file, &item),
-            };
-            let mut subjects = Vec::new();
-            for subject in self.sizing_subjects(file, &item) {
-                let mut nodes = Vec::new();
-                let mut lower = Lower::new(file, super::elab::Mode::Signature, None, &mut nodes);
-                lower.declare(lifetimes.clone());
-                // One that does not lower is its own clause's error.
-                if let Ok(t) = self.lower(&mut lower, subject)
-                    && let Some(t) = t.as_canon()
-                    && self.out.types.has_params(t)
-                {
-                    subjects.push(t);
-                }
-            }
-            found |= !subjects.is_empty();
-            self.assume_sized(owner, subjects);
-        }
-        found
-    }
-
-    /// The composite subjects of `item`'s where-clauses a bound sizes.
-    fn sizing_subjects(&self, file: u32, item: &Item) -> Vec<NodeId> {
-        let ast = &self.k.files[file as usize].ast;
-        let clauses = ast.list(item.where_clause).iter();
-        clauses
-            .filter_map(|&raw| {
-                let Kind::Where {
-                    has_binder: false,
-                    subject,
-                    bounds,
-                    ..
-                } = ast.node(NodeId::from_index(raw)).kind
-                else {
-                    return None;
-                };
-                let bare = self
-                    .reference(file, subject, Ns::Type)
-                    .is_some_and(|d| self.k.defs[d as usize].kind == DefKind::Generic);
-                let mut bounds = ast.list(bounds).iter();
-                (!bare
-                    && !self.is_lifetime(file, subject)
-                    && bounds.any(|&b| self.bound_sizes(file, NodeId::from_index(b))))
-                .then_some(subject)
-            })
-            .collect()
-    }
-
     /// Assumes the built-in bounds of projections an equality of the same
     /// environment decides of their values too (`I: Iterator<Item = T>,
     /// I::Item: Clone` makes `T` Clone), as rustc normalizes the
@@ -1518,7 +1459,10 @@ impl Cx<'_> {
         {
             return Some(super::solve::UNPROVED);
         }
-        if need & SIZED_BOUND != 0 && !self.out.types.sized_given(ty, given.sized) {
+        if need & SIZED_BOUND != 0
+            && !self.out.types.sized_given(ty, given.sized)
+            && !self.out.records.sized_assumed(&self.out.types, ty)
+        {
             return Some(ARGUMENT_SIZED);
         }
         None
@@ -1685,6 +1629,13 @@ impl Cx<'_> {
         Ok(())
     }
 
+    /// Whether `def`, or the impl or trait whose member it is, writes a
+    /// where-clause on a composite subject.
+    pub(super) fn has_composite_clauses(&self, def: u32) -> bool {
+        let mut owners = self.clause_owners(def).into_iter().flatten();
+        owners.any(|def| self.composite_clauses(def))
+    }
+
     /// Whether declaration `owner` writes a where-clause whose subject is
     /// neither a bare type parameter nor a lifetime.
     fn composite_clauses(&self, owner: u32) -> bool {
@@ -1708,8 +1659,10 @@ impl Cx<'_> {
     /// once.
     pub(super) fn judge_deferred_uses(&mut self) -> TResult<()> {
         let mut decided = 0;
-        let mut env = Vec::new();
-        for (owner, file, node, def, mut targs) in self.deferred_uses.take().unwrap_or_default() {
+        let (mut env, mut sized) = (Vec::new(), Vec::new());
+        for (owner, file, (node, at), def, mut targs) in
+            self.deferred_uses.take().unwrap_or_default()
+        {
             // (One declaration's uses are deferred together.)
             if std::mem::replace(&mut decided, owner) != owner {
                 for def in self.clause_owners(owner).into_iter().flatten() {
@@ -1719,6 +1672,10 @@ impl Cx<'_> {
                 }
                 self.assume_environment(owner);
                 env = self.assumptions(owner);
+                sized = match self.is_item_def(owner) {
+                    true => self.sized_params(owner),
+                    false => Vec::new(),
+                };
             }
             let types = &self.out.types;
             if (targs.iter()).any(|&t| types.has_projections(t) && types.has_params(t)) {
@@ -1729,13 +1686,15 @@ impl Cx<'_> {
             let outer = self.out.records.member.replace(Some(owner));
             let given = Given {
                 env: &env,
+                sized: &sized,
                 ..Given::default()
             };
             let failed = self.obligation_given(def, &targs, given);
             self.out.records.member.set(outer);
             match failed {
-                Some(ARGUMENT_COPY) => return Err(self.error(file, node, NOMINAL_COPY)),
-                Some(ARGUMENT_CLONE) => return Err(self.error(file, node, NOMINAL_CLONE)),
+                Some(ARGUMENT_COPY) => return Err(self.error(file, at, NOMINAL_COPY)),
+                Some(ARGUMENT_CLONE) => return Err(self.error(file, at, NOMINAL_CLONE)),
+                Some(ARGUMENT_SIZED) => return Err(self.error(file, node, NOMINAL_SIZED)),
                 _ => {}
             }
         }
@@ -1817,7 +1776,9 @@ impl Cx<'_> {
                     env: &env,
                     ..Given::default()
                 };
-                failed = self.obligation_given(u.def, &u.targs, given);
+                let targs = u.targs.iter().map(|&t| self.normalize_assuming(t, &env));
+                let targs: Vec<TyId> = targs.collect();
+                failed = self.obligation_given(u.def, &targs, given);
             }
         }
         // A declaration is well formed under its own and its owner's
@@ -1826,15 +1787,20 @@ impl Cx<'_> {
         // normalize to as well, only once every predicate is recorded. So
         // is what its item bounds give (`I: Source<Item: Clone>`), and a
         // projection an impl defines what it stands for only once the
-        // impls are indexed (`W<<u8 as Tr>::Out>` for `struct W<T: Copy>`).
-        if matches!(failed, Some(ARGUMENT_COPY | ARGUMENT_CLONE))
-            && self.deferred_uses.is_some()
-            && (self.awaits_environment(&u.targs)
-                || (u.targs.iter()).any(|&t| self.out.types.has_projections(t))
-                || (self.clause_owners(owner).into_iter().flatten())
-                    .any(|def| self.composite_clauses(def)))
-        {
-            let deferred = (owner, file, at, u.def, u.targs.clone());
+        // impls are indexed (`W<<u8 as Tr>::Out>` for `struct W<T: Copy>`),
+        // which its size may need as well (`type Out: ?Sized`).
+        let projected = |cx: &Self| (u.targs.iter()).any(|&t| cx.out.types.has_projections(t));
+        let awaits = match failed {
+            Some(ARGUMENT_SIZED) => self.deferred_uses.is_some() && projected(self),
+            Some(ARGUMENT_COPY | ARGUMENT_CLONE) if self.deferred_uses.is_some() => {
+                self.awaits_environment(&u.targs)
+                    || projected(self)
+                    || self.has_composite_clauses(owner)
+            }
+            _ => false,
+        };
+        if awaits {
+            let deferred = (owner, file, (node, at), u.def, u.targs.clone());
             self.deferred_uses.get_or_insert_default().push(deferred);
             return self.nominal_traits(owner, file, at, u);
         }
@@ -1933,7 +1899,14 @@ impl Cx<'_> {
                 sized,
                 ..Given::default()
             };
-            if self.missing_trait_given(arg, SIZED_BOUND, given).is_some() {
+            if self.missing_trait_given(arg, SIZED_BOUND, given).is_none() {
+                continue;
+            }
+            let normal = match self.out.types.has_projections(arg) {
+                true => self.normal_field(owner, arg),
+                false => arg,
+            };
+            if normal == arg || (self.missing_trait_given(normal, SIZED_BOUND, given)).is_some() {
                 return false;
             }
         }
@@ -1943,15 +1916,13 @@ impl Cx<'_> {
     /// Checks the aggregate uses of field types (rustc's well-formedness
     /// of each field type), in declaration order.
     pub(super) fn check_field_uses(&mut self) -> TResult<()> {
-        let sizes = std::mem::take(&mut self.field_sizes);
-        let mut next = 0;
+        let mut sizes = std::mem::take(&mut self.field_sizes).into_iter().peekable();
         for (at, (owner, file, node, u)) in
             std::mem::take(&mut self.field_uses).into_iter().enumerate()
         {
             // A field's size after its own uses, before the next field's.
-            while let Some(size) = sizes.get(next).filter(|s| s.after as usize <= at) {
-                self.check_field_size(size)?;
-                next += 1;
+            while let Some(size) = sizes.next_if(|s| s.after as usize <= at) {
+                self.field_size(size)?;
             }
             let checked = self.field_obligation(owner, file, NodeId::from_index(node), &u);
             // The semantic view records an aggregate's projected built-in
@@ -1966,8 +1937,8 @@ impl Cx<'_> {
             }
             checked?;
         }
-        for size in &sizes[next..] {
-            self.check_field_size(size)?;
+        for size in sizes {
+            self.field_size(size)?;
         }
         Ok(())
     }

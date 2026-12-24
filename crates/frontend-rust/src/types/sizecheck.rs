@@ -81,6 +81,13 @@ pub struct SignatureSizes {
     pub nominal: Box<[(u32, Box<[TyId]>)]>,
 }
 
+/// A size check that failed before the predicates of its declaration were
+/// recorded.
+pub enum LateSize {
+    Field(FieldSize),
+    Signature(SignatureSizes),
+}
+
 /// The aggregate applications `ty` holds (definition, arguments), for
 /// an impl target its header never checked against completed fields.
 pub(super) fn adt_uses(types: &Types, ty: TyId) -> Box<[(u32, Box<[TyId]>)]> {
@@ -127,6 +134,46 @@ pub(super) fn size_pending(types: &Types, ty: TyId) -> bool {
 }
 
 impl Cx<'_> {
+    /// Checks field `size`'s type ([`Cx::check_field_size`]), later if its
+    /// aggregate may size it.
+    pub(super) fn field_size(&mut self, size: FieldSize) -> TResult<()> {
+        let checked = self.check_field_size(&size);
+        if checked.is_err() && self.awaits_sizes(size.owner, &[size.ty]) {
+            self.late_sizes.push(LateSize::Field(size));
+            return Ok(());
+        }
+        checked
+    }
+
+    /// Whether a clause or bound of `owner`, or of the impl or trait whose
+    /// member it is, may size what a failed check of `tys` found unsized: a
+    /// projection, or the subject of a clause.
+    fn awaits_sizes(&self, owner: u32, tys: &[TyId]) -> bool {
+        let types = &self.out.types;
+        (tys.iter()).any(|&t| types.has_projections(t) && types.has_params(t))
+            || self.has_composite_clauses(owner)
+    }
+
+    /// Judges the size checks that waited for the predicates of their
+    /// declarations, under what those say.
+    pub(super) fn judge_late_sizes(&mut self) -> TResult<()> {
+        for late in std::mem::take(&mut self.late_sizes) {
+            match late {
+                LateSize::Field(size) => {
+                    self.assume_environment(size.owner);
+                    self.check_field_size(&size)?;
+                }
+                LateSize::Signature(s) => {
+                    self.assume_environment(s.def);
+                    if let Some(message) = self.signature_fits(&s, &mut FxMap::default())? {
+                        return Err(self.error(s.file, NodeId::from_index(s.node), message));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Checks field `size`'s type: well formed, and sized unless it is a
     /// struct's last field.
     pub(super) fn check_field_size(&mut self, size: &FieldSize) -> TResult<()> {
@@ -518,20 +565,20 @@ impl Cx<'_> {
             }
         }
         all.sort_by_key(|s| s.def);
-        for s in &all {
-            // A clause of the function or its impl may size what its
-            // signature leaves open; those on composite subjects are
-            // recorded after these checks, so a signature that needs one
-            // is judged again once they are.
-            self.out.records.enter_body(s.def);
-            let mut checked = self.signature_fits(s, &mut receivers)?;
-            if checked.is_some() && !s.item && self.early_sized_wheres(s.def) {
-                checked = self.signature_fits(s, &mut receivers)?;
-            }
-            self.out.records.enter_body(NONE);
-            if let Some(message) = checked {
+        for s in all {
+            let Some(message) = self.signature_fits(&s, &mut receivers)? else {
+                continue;
+            };
+            // A clause of the function, its impl or its trait may size what
+            // its signature leaves open; the predicates are recorded after
+            // these checks, so a signature that needs one waits for them.
+            if s.item || !self.awaits_sizes(s.def, &s.types) {
                 return Err(self.error(s.file, NodeId::from_index(s.node), message));
             }
+            if let Some(error) = receivers.remove(&s.def) {
+                return Err(error);
+            }
+            self.late_sizes.push(LateSize::Signature(s));
         }
         Ok(())
     }
@@ -539,6 +586,18 @@ impl Cx<'_> {
     /// What signature or item type `s` violates, if anything
     /// ([`Cx::check_signature_sizes`]).
     fn signature_fits(
+        &mut self,
+        s: &SignatureSizes,
+        receivers: &mut FxMap<u32, super::TypeError>,
+    ) -> TResult<Option<&'static str>> {
+        self.out.records.enter_body(s.def);
+        let fits = self.signature_fits_within(s, receivers);
+        self.out.records.enter_body(NONE);
+        fits
+    }
+
+    /// [`Cx::signature_fits`] under what holds in the function alone.
+    fn signature_fits_within(
         &mut self,
         s: &SignatureSizes,
         receivers: &mut FxMap<u32, super::TypeError>,

@@ -2777,7 +2777,7 @@ impl Cx<'_> {
             }
         }
         // Impls' built-in where-clauses on composite subjects, once the
-        // impls are indexed.
+        // impls are indexed, and what every declaration's clauses size.
         for def in k.own_defs() {
             let d = &k.defs[def as usize];
             if d.file != NONE
@@ -2790,12 +2790,17 @@ impl Cx<'_> {
             if d.file != NONE
                 && matches!(
                     d.kind,
-                    DefKind::Function | DefKind::SelfType | DefKind::Trait
+                    DefKind::Function
+                        | DefKind::SelfType
+                        | DefKind::Trait
+                        | DefKind::Struct
+                        | DefKind::Enum
                 )
             {
                 self.assume_sized_wheres(def);
             }
         }
+        self.judge_late_sizes()?;
         self.judge_deferred_uses()?;
         self.judge_deferred_unions()?;
         // Functions' predicate nodes, normalized once the impls are indexed
