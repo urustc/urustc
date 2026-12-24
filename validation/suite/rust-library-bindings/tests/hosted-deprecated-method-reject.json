@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-deprecated-method-reject/main.rs",
+  "source_sha256": "b805ef38baa235808968b6824960804ec97bf36ba7f36cf794fda7a3eea22a6b",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "use of deprecated declaration: use `is_open`"
+  }
+}

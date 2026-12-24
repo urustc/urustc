@@ -2549,7 +2549,8 @@ pub fn printed_type_ids(t: &Typed) -> Vec<u32> {
 /// A lint typing reports as it reaches its site.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SiteLint {
-    /// A value path naming a possibly deprecated declaration.
+    /// A value path or a method call naming a possibly deprecated
+    /// declaration.
     Deprecated(u32),
     /// An inclusive range pattern written with `...` before edition 2021
     /// (`ellipsis_inclusive_range_patterns`).
@@ -2570,8 +2571,8 @@ pub enum SiteLint {
 pub type DeprecatedUses<'a> = dyn FnMut(&foreign::UnsafeLint, SiteLint) -> TResult<()> + 'a;
 
 impl Cx<'_> {
-    /// Reports value path `node` of body `root` (owned by `def`) of
-    /// `file` naming `target`, once per node.
+    /// Reports the value path or method call at `site` naming `target`,
+    /// once per node.
     pub(crate) fn deprecated_use(&mut self, site: foreign::UnsafeLint, target: u32) -> TResult<()> {
         self.site_lint(site, SiteLint::Deprecated(target))
     }

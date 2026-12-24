@@ -451,6 +451,7 @@ impl Body<'_, '_> {
             for (derefs, &step) in steps.iter().enumerate().skip(from) {
                 for borrow in 0..3u8 {
                     if let Some(c) = self.probe_adjusted(node, step, borrow, &cands)? {
+                        self.deprecated_method(node, c.method)?;
                         return self.apply_method(
                             node,
                             c,
@@ -485,6 +486,7 @@ impl Body<'_, '_> {
                 };
                 for borrow in 1..3u8 {
                     if let Some(c) = self.probe_adjusted(node, slice, borrow, &cands)? {
+                        self.deprecated_method(node, c.method)?;
                         return self.apply_method(
                             node,
                             c,

@@ -636,12 +636,29 @@ impl Body<'_, '_> {
         if self.cx.deprecated.is_none() {
             return Ok(());
         }
+        self.deprecated_at(node, self.ast.node(node).span.lo, def)
+    }
+
+    /// Reports method call `node` of `def` likewise, at the method's name.
+    pub(super) fn deprecated_method(&mut self, node: NodeId, def: u32) -> TResult<()> {
+        if self.cx.deprecated.is_none() {
+            return Ok(());
+        }
+        let offset = match self.ast.node(node).kind {
+            Kind::MethodCall(id) => self.ast.method(id).name.lo,
+            Kind::GenericMethodCall { method, .. } => self.ast.node(method).span.lo,
+            _ => self.ast.node(node).span.lo,
+        };
+        self.deprecated_at(node, offset, def)
+    }
+
+    fn deprecated_at(&mut self, node: NodeId, offset: u32, def: u32) -> TResult<()> {
         let site = UnsafeLint {
             file: self.file,
             def: self.def,
             root: self.root.index(),
             node: node.index(),
-            offset: self.ast.node(node).span.lo,
+            offset,
         };
         self.cx.deprecated_use(site, def)
     }

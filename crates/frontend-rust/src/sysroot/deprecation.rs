@@ -19,9 +19,9 @@
 //!   fulfilling an `expect` over it ([`check_imports`]);
 //! - each value path naming a deprecated declaration (a function,
 //!   constant, static, constructor or variant, an associated item through
-//!   its type or trait included) as typing resolves it, before that
-//!   body's later typing errors ([`crate::types`]); a method call, a type
-//!   or a field is not linted.
+//!   its type or trait included) and each call of a deprecated method, at
+//!   its name, as typing resolves it, before that body's later typing
+//!   errors ([`crate::types`]); a type or a field is not linted.
 //!
 //! A missing note reads `use of deprecated declaration`. A use inside an
 //! item that inherits the same deprecation (a deprecated module's own
@@ -462,7 +462,8 @@ pub fn check_imports(linter: &mut Linter<'_>, deprecations: &Deprecations) -> LR
     Ok(())
 }
 
-/// The reporter of the value paths typing reaches (in body order).
+/// The reporter of the value paths and method calls typing reaches (in
+/// body order).
 pub struct Reporter<'a> {
     deprecations: &'a Deprecations,
     /// The latest reported body's node parents.
@@ -477,8 +478,8 @@ impl<'a> Reporter<'a> {
         }
     }
 
-    /// Reports value path `site` naming `target` when the declaration is
-    /// deprecated in effect, at the levels of the path's node.
+    /// Reports `site` naming `target` when the declaration is deprecated in
+    /// effect, at the levels of the site's node.
     pub fn report(
         &mut self,
         linter: &mut Linter<'_>,
