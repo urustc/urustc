@@ -28,17 +28,19 @@ pub struct Inputs<'i> {
 /// the linker wrote.
 pub fn run(options: &Options, inputs: &Inputs<'_>) -> Result<(), String> {
     // The linker reads the object, and what a shared object shows, from
-    // files beside the output.
-    let beside = |extension: &str| {
-        let mut path = inputs.output.as_os_str().to_owned();
-        path.push(format!(".urustc-{}.{extension}", std::process::id()));
-        PathBuf::from(path)
-    };
-    let (object, script, interface) = (beside("o"), beside("map"), beside("meta.o"));
+    // files in a folder beside the output. GNU ld writes the names of objects
+    // to its output, so they are the same at every link.
+    let mut folder = inputs.output.as_os_str().to_owned();
+    folder.push(format!(".urustc-{}", std::process::id()));
+    let folder = PathBuf::from(folder);
+    let [object, script, interface] =
+        ["unit.o", "exports.map", "metadata.o"].map(|name| folder.join(name));
     let write = |path: &Path, bytes: &[u8]| {
         std::fs::write(path, bytes)
             .map_err(|error| format!("cannot write {}: {error}", path.display()))
     };
+    std::fs::create_dir_all(&folder)
+        .map_err(|error| format!("cannot create {}: {error}", folder.display()))?;
     let linked = write(&object, inputs.object).and_then(|()| {
         let mut args = arguments(options, inputs, &object);
         if let Some(metadata) = inputs.interface {
@@ -54,10 +56,8 @@ pub fn run(options: &Options, inputs: &Inputs<'_>) -> Result<(), String> {
         }
         spawn(options, args)
     });
-    // A file that was never made is no error.
-    let _ = std::fs::remove_file(&object);
-    let _ = std::fs::remove_file(&script);
-    let _ = std::fs::remove_file(&interface);
+    // What stays of it does no harm.
+    let _ = std::fs::remove_dir_all(&folder);
     linked
 }
 
