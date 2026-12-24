@@ -8,6 +8,7 @@
 //! The answers name interned types and lists, so they are part of the type
 //! table: a rollback forgets those that name something it forgets.
 
+use super::Typed;
 use super::traits::TraitRef;
 use super::ty::{List, TyId, Types};
 use crate::names::FxMap;
@@ -39,6 +40,8 @@ pub struct Settled {
     /// Whether answers are kept: once the crate's impls and predicates are
     /// recorded, and not in a view that lists what each selection interns.
     pub(super) kept: bool,
+    /// Whether the crate's instances are formed ([`Typed::form_instances`]).
+    pub(super) instances: bool,
     /// By a trait and its goal's types, or an associated type and its trait
     /// application's.
     known: FxMap<(u32, List), Answer>,
@@ -75,6 +78,16 @@ impl Settled {
             }
         }
         self.order.truncate(kept);
+    }
+}
+
+impl Typed {
+    /// Says whether the crate's instances are being formed. Every body is
+    /// typed then, so that closures are settled, and the lifetimes that are
+    /// left are bound in a type itself, as a function item's are.
+    pub fn form_instances(&mut self, forming: bool) {
+        self.concrete_outputs = forming;
+        self.types.settled.instances = forming;
     }
 }
 

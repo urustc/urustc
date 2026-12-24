@@ -2905,7 +2905,7 @@ impl Traits {
         };
         insert_sorted(self.by_head.entry((trait_def, key)).or_default(), at);
         match first_child(types, self_ty).and_then(|c| head_key(types, c)) {
-            Some(sub) if types.is_settled(self_ty) => {
+            Some(sub) if types.is_plain(self_ty) => {
                 let list = self.settled_arg.entry((trait_def, key, sub));
                 insert_sorted(list.or_default(), at);
                 insert_sorted(self.by_self.entry((trait_def, self_ty)).or_default(), at);
@@ -2996,7 +2996,7 @@ impl Traits {
         };
         let sub = first_child(types, self_ty).and_then(|c| head_key(types, c));
         match sub {
-            Some(sub) if types.is_settled(self_ty) => {
+            Some(sub) if types.is_plain(self_ty) => {
                 let own = self.by_self.get(&(trait_def, self_ty));
                 self.narrowed((trait_def, key, sub), listed(own))
             }

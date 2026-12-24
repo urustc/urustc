@@ -1390,9 +1390,20 @@ impl Types {
 
     /// Whether the type names only finished declarations and no region: no
     /// parameter, projection, opaque type or closure.
-    pub fn is_settled(&self, ty: TyId) -> bool {
+    pub fn is_plain(&self, ty: TyId) -> bool {
         const OPEN: u8 = PARAMS | REGIONS | PROJECTIONS | OPAQUES | TRAIT_RESULTS | CLOSURES;
         self.flags[ty as usize] & OPEN == 0
+    }
+
+    /// Whether what selection finds for the type is kept: it is plain, or
+    /// as good as plain to an instance, for which a closure and the regions
+    /// left in a type change no answer ([`Typed::form_instances`]).
+    pub fn is_settled(&self, ty: TyId) -> bool {
+        const OPEN: u8 = PARAMS | PROJECTIONS | OPAQUES | TRAIT_RESULTS;
+        match self.settled.instances {
+            true => self.flags[ty as usize] & OPEN == 0,
+            false => self.is_plain(ty),
+        }
     }
 
     /// Whether the type holds an opaque type.

@@ -2252,6 +2252,7 @@ impl super::Typed {
             |a: &TraitRef| (a.def == def || a.def == owner) && self.types.is_closed_assumption(a);
         self.types.settled.kept
             && self.types.are_settled(self.types.list(targs))
+            && !(nx.regions && self.types.settled.instances)
             && nx.imp.is_none()
             && !nx.env.is_some_and(|env| env.iter().any(assumed))
             && self.selections.is_none()

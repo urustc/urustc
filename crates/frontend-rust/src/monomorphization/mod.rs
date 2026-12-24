@@ -719,7 +719,7 @@ pub fn instantiate(
         _ => None,
     };
     let sharing = (!matches!(share, Share::No)).then(|| Sharing::new(k, library, (checks, unwind)));
-    typed.concrete_outputs = true;
+    typed.form_instances(true);
     typed.types.keep_erased();
     let mut walk = Walk {
         k,
@@ -862,7 +862,7 @@ pub fn instantiate(
     }
     walk.forward_relays();
     let Walk { typed, out, .. } = walk;
-    typed.concrete_outputs = false;
+    typed.form_instances(false);
     typed
         .instantiate_own_records()
         .map_err(|e| LowerError::new(e.file, e.offset, e.message))?;
