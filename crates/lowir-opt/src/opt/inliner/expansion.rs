@@ -374,7 +374,8 @@ fn native_inline_instruction_cost(
             return Ok(match super::lowir_model_h::shape_of(VectorOp(inst.sub)) {
                 VectorShape::Binary
                 | VectorShape::BinaryImmediate
-                | VectorShape::UnaryImmediate => 2,
+                | VectorShape::UnaryImmediate
+                | VectorShape::Fused => 2,
                 VectorShape::Blend | VectorShape::Test => 3,
                 VectorShape::FromScalar => {
                     if VectorOp(inst.sub) == VectorOp::Fromf32 {

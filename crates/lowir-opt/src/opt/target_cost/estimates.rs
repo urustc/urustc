@@ -24,7 +24,8 @@ fn vector_cost(op: VectorOp) -> u32 {
         VectorShape::UnaryImmediate
         | VectorShape::BinaryImmediate
         | VectorShape::Blend
-        | VectorShape::Test => 8,
+        | VectorShape::Test
+        | VectorShape::Fused => 8,
         _ => u32::MAX,
     }
 }

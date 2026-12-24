@@ -839,6 +839,9 @@ impl VectorShape {
     pub const Zero: Self = Self(7);
     pub const FromScalar: Self = Self(8);
     pub const ToScalar: Self = Self(9);
+    /// Three vectors: the product of the first two and the sum with the
+    /// third, rounded once.
+    pub const Fused: Self = Self(10);
 }
 
 #[repr(transparent)]
@@ -1060,9 +1063,11 @@ impl VectorOp {
     pub const Tof64: Self = Self(211);
     pub const Toi32: Self = Self(212);
     pub const Toi64: Self = Self(213);
+    pub const Fmaddps: Self = Self(214);
+    pub const Fmaddpd: Self = Self(215);
 }
 
-pub const kVectorOpCount: u32 = VectorOp::Toi64.0 as u32 + 1;
+pub const kVectorOpCount: u32 = VectorOp::Fmaddpd.0 as u32 + 1;
 
 pub fn spelling_VectorOp(op: VectorOp) -> &'static CStr {
     static kVectorOps: [&CStr; kVectorOpCount as usize] = [
@@ -1280,6 +1285,8 @@ pub fn spelling_VectorOp(op: VectorOp) -> &'static CStr {
         c"tof64",
         c"toi32",
         c"toi64",
+        c"fmaddps",
+        c"fmaddpd",
     ];
     kVectorOps[op.0 as usize]
 }
@@ -1315,6 +1322,9 @@ pub fn shape_of(op: VectorOp) -> VectorShape {
     if op == VectorOp::Roundps || op == VectorOp::Roundpd {
         return VectorShape::UnaryImmediate;
     }
+    if op >= VectorOp::Fmaddps {
+        return VectorShape::Fused;
+    }
     if op >= VectorOp::Tof32 {
         return VectorShape::ToScalar;
     }
@@ -1343,6 +1353,36 @@ pub fn shape_of(op: VectorOp) -> VectorShape {
         return VectorShape::Unary;
     }
     VectorShape::Binary
+}
+/// Whether every x86-64 processor has the operation (SSE2). Any other is
+/// only for code that runs after a test of the processor's features, so it
+/// may not move ahead of a branch.
+pub fn vector_is_baseline(op: VectorOp) -> bool {
+    let within = |first: VectorOp, last: VectorOp| op >= first && op <= last;
+    !(matches!(
+        op,
+        VectorOp::Pmulld
+            | VectorOp::Pmulhrsw
+            | VectorOp::Pmuldq
+            | VectorOp::Pmaddubsw
+            | VectorOp::Pmaxsb
+            | VectorOp::Pmaxsd
+            | VectorOp::Pmaxuw
+            | VectorOp::Pmaxud
+            | VectorOp::Pminsb
+            | VectorOp::Pminsd
+            | VectorOp::Pminuw
+            | VectorOp::Pminud
+            | VectorOp::Pcmpeqq
+            | VectorOp::Pcmpgtq
+            | VectorOp::Packusdw
+    ) || within(VectorOp::Addsubps, VectorOp::Hsubpd)
+        || within(VectorOp::Pshufb, VectorOp::Phsubsw)
+        || within(VectorOp::Movshdup, VectorOp::Pmovzxdq)
+        || within(VectorOp::Palignr, VectorOp::Roundsd)
+        || within(VectorOp::Blendvps, VectorOp::Pblendvb)
+        || within(VectorOp::Ptestz, VectorOp::Ptestnzc)
+        || op >= VectorOp::Fmaddps)
 }
 pub fn vector_scalar_kind(op: VectorOp) -> TypeKind {
     match op {

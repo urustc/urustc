@@ -199,7 +199,20 @@ impl LoopMotion<'_, '_> {
     }
 
     #[inline(always)]
-    fn speculable_in(body: &FunctionBody, inst: &Instruction) -> bool {
+    /// Whether `inst` may run where the program would not have reached it:
+    /// it cannot trap, and every processor of `target` has it. (A program
+    /// reaches another instruction by testing the processor's features.)
+    fn speculable_in(
+        target: target_model_h::Target,
+        body: &FunctionBody,
+        inst: &Instruction,
+    ) -> bool {
+        if target_model_h::is_x86_64(target)
+            && (inst.op == Opcode::FusedMultiplyAdd
+                || inst.op == Opcode::Vector && !vector_is_baseline(VectorOp(inst.sub)))
+        {
+            return false;
+        }
         if inst.op != Opcode::Binary || !inst.r#type.is_integer() {
             return true;
         }
@@ -320,6 +333,7 @@ impl LoopMotion<'_, '_> {
         self.fed.clear();
         // The body is read-only throughout this analysis; feeds and fed are
         // disjoint scratch owners.
+        let target = self.c.context().program().target;
         let body = self.c.lent_body();
         if self.feeds.len() < body.temps.len() {
             crate::compat::cpp_try!(vector::resize(&mut self.feeds, body.temps.len(), 0));
@@ -337,7 +351,7 @@ impl LoopMotion<'_, '_> {
                 && inst.r#type.kind() != TypeKind::I128
                 && !(inst.op == Opcode::Convert
                     && convert_source_type(inst).kind() == TypeKind::I128)
-                && Self::speculable_in(body, inst)
+                && Self::speculable_in(target, body, inst)
         };
         let inst_n = body.instructions.len().min(self.c.context().block_of.len());
         IndexSpace::with3(
@@ -883,7 +897,12 @@ impl LoopMotion<'_, '_> {
                                             )) || feeds_d.is_some_and(|f| {
                                                 f[tmps.expect(inst.result)] & 2 != 0
                                             }))
-                                            && (certain || Self::speculable_in(body, inst));
+                                            && (certain
+                                                || Self::speculable_in(
+                                                    ctx.program().target,
+                                                    body,
+                                                    inst,
+                                                ));
                                         if r#move {
                                             let Ok(()) = for_each_operand_const(
                                                 body,

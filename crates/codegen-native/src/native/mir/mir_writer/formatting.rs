@@ -525,6 +525,8 @@ impl MirWriter<'_> {
             if shape == VectorShape::BinaryImmediate || shape == VectorShape::UnaryImmediate {
                 crate::compat::cpp_try!(self.text_.append(b", "));
                 crate::compat::cpp_try!(append_int(&mut self.text_, inst.aux as i64));
+            } else if shape == VectorShape::Fused && inst.aux == kFusedAccumulates {
+                crate::compat::cpp_try!(self.text_.append(b", accumulates"));
             }
         } else if op == Op::Call {
             crate::compat::cpp_try!(self.call_facts(inst));

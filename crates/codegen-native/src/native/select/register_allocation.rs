@@ -25,6 +25,13 @@ fn ties_first_operand(inst: &Instruction) -> bool {
         && inst.r#type.kind() != TypeKind::F80
         && inst.r#type.kind() != TypeKind::I128
 }
+/// A fused multiply-add's result can take the register of any operand.
+fn ties_any_operand(inst: &Instruction) -> bool {
+    inst.op == Opcode::FusedMultiplyAdd
+        || inst.op == Opcode::Vector
+            && super::lowir_types_h::shape_of(VectorOp(inst.sub))
+                == super::lowir_types_h::VectorShape::Fused
+}
 /// Whether the result can take the register of the second operand as well.
 fn either_operand_ties(inst: &Instruction) -> bool {
     match inst.op {
@@ -228,7 +235,9 @@ fn local_pressure(state: &mut SelectorState, body: &FunctionBody) -> Result<(), 
                 && state.temps_[user.result as usize].flags
                     & (TF_FOLDED | TF_FUSED | TF_TESTED | TF_ROTATED | TF_RMW)
                     != 0;
-            if !deferred && ties_first_operand(user) {
+            if !deferred && ties_any_operand(user) {
+                tied_last = true;
+            } else if !deferred && ties_first_operand(user) {
                 let resolved = |mut v: Value| {
                     while v.kind == ValueKind::Temp
                         && state.alias_[v.index as usize].kind != ValueKind::None
@@ -790,6 +799,12 @@ impl<'q> Selecting<'q> {
                     }
                     return Ok(());
                 }
+                if ties_any_operand(inst) {
+                    for operand in inst.ops {
+                        record(s, operand, b, early, late, true, false)?;
+                    }
+                    return Ok(());
+                }
                 if s.forms_address(inst) {
                     crate::compat::cpp_try!(record(s, inst.ops[0], b, early, late, true, false));
                     crate::compat::cpp_try!(record(s, inst.ops[1], b, early, late, true, false));
@@ -1201,6 +1216,10 @@ impl<'q> Selecting<'q> {
                 let f = self.resolve(inst.ops[2]);
                 return (t.kind == ValueKind::Temp && t.index == from)
                     || (f.kind == ValueKind::Temp && f.index == from);
+            }
+            if ties_any_operand(inst) {
+                let source = Value::temp(from);
+                return inst.ops.iter().any(|&v| self.resolve(v) == source);
             }
             let first = self.resolve(inst.ops[0]);
             if inst.op == Opcode::Load
@@ -2424,6 +2443,16 @@ impl<'q> Selecting<'q> {
                         arriving[c] = self.incoming_reg(v.index);
                     }
                     k += 2;
+                }
+            } else if ties_any_operand(def) {
+                // The sum's register, or the first factor's when the
+                // result does not end the sum's life.
+                let at = self.state_.pos_[body.temps[temp as usize].def as usize];
+                let held = |v: &Value| v.kind == ValueKind::Temp && cand[v.index as usize] >= 0;
+                let operands = [2, 0, 1].map(|k| self.resolve(def.ops[k]));
+                let ends = |v: &&Value| held(v) && self.state_.temps_[v.index as usize].last == at;
+                if let Some(v) = operands.iter().find(ends) {
+                    tie[c] = cand[v.index as usize];
                 }
             } else if ties_first_operand(def) || self.forms_address(def) {
                 let v = self.resolve(def.ops[0]);

@@ -1,0 +1,10 @@
+# explicit-outcomes
+count(/fmadd/) == 1 in @sum_of_products
+none(/^\s*fmov\.v128 xmm\d+, xmm/) in @sum_of_products
+count(/fmadd/) == 2 in @polynomial
+none(/^\s*fmov/) in @polynomial
+count(/fmadd/) == 1 in @all_live
+count(/fmadd/) == 2 in @scalars
+count(/fmadd/) == 1 in @doubles
+count(/fmadd/) == 1 in @where_available
+none(/fmadd/) in @where_available ^entry

@@ -585,7 +585,7 @@ impl Parse<'_> {
                 inst.ops[1] = crate::compat::cpp_try!(next(self, builder, v128));
                 inst.ops[2] = crate::compat::cpp_try!(next(self, builder, TypeKind::I32));
             }
-            VectorShape::Blend => {
+            VectorShape::Blend | VectorShape::Fused => {
                 inst.ops[0] = crate::compat::cpp_try!(self.parse_value(builder, v128));
                 inst.ops[1] = crate::compat::cpp_try!(next(self, builder, v128));
                 inst.ops[2] = crate::compat::cpp_try!(next(self, builder, v128));

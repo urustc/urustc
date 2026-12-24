@@ -433,6 +433,12 @@ impl<S: CodeSink> AssemblerCore<S> {
             k -= 1;
             crate::compat::cpp_try!(self.byte((opcode >> (8 * k)) as u8));
         }
+        self.register_or_memory(reg, rm, imm_bytes)
+    }
+    /// The bytes after an opcode that name register `reg` and operand `rm`,
+    /// before an immediate of `imm_bytes`.
+    #[inline(always)]
+    fn register_or_memory(&mut self, reg: u32, rm: &RM, imm_bytes: u32) -> Result<(), Error> {
         let r = (reg & 7) << 3;
         if rm.is_reg {
             crate::compat::cpp_try!(self.byte((0xc0 | r | (rm.reg as u32 & 7)) as u8));
@@ -504,6 +510,30 @@ impl<S: CodeSink> AssemblerCore<S> {
             crate::compat::cpp_try!(self.displacement32(rm));
         }
         Ok(())
+    }
+    /// A VEX instruction of the `0f38` opcodes with prefix `66` over xmm
+    /// registers `reg` and `second` and operand `rm`.
+    pub fn vex_0f38(
+        &mut self,
+        opcode: u8,
+        wide: bool,
+        reg: Reg,
+        second: Reg,
+        rm: &RM,
+    ) -> Result<(), Error> {
+        let extended = |r: Reg| r != kNoReg && r & 8 != 0;
+        let (index, base) = if rm.is_reg {
+            (false, extended(rm.reg))
+        } else {
+            (extended(rm.index), extended(rm.base))
+        };
+        // The register extension bits are stored inverted.
+        let field = |set: bool, bit: u8| if set { 0 } else { bit };
+        self.byte(0xc4)?;
+        self.byte(field(extended(reg), 0x80) | field(index, 0x40) | field(base, 0x20) | 2)?;
+        self.byte((u8::from(wide) << 7) | ((!second & 15) << 3) | 1)?;
+        self.byte(opcode)?;
+        self.register_or_memory(u32::from(reg), rm, 0)
     }
     pub fn op_plus(
         &mut self,

@@ -1602,8 +1602,10 @@ impl<'a, 'd> Validator<'a, 'd> {
             | Opcode::FenvCompare
             | Opcode::FenvCompareSignal => {
                 let fused = inst.op == Opcode::FusedMultiplyAdd;
-                if fused && !target::is_aarch64(self.program_.target) {
-                    return self.fail(c"fma requires an AArch64 target", 0);
+                let has_fused = target::is_aarch64(self.program_.target)
+                    || target::is_x86_64(self.program_.target);
+                if fused && !has_fused {
+                    return self.fail(c"fma requires an AArch64 or x86-64 target", 0);
                 }
                 if !inst.r#type.is_float() || inst.flags != 0 {
                     return self.fail(
@@ -1752,14 +1754,18 @@ impl<'a, 'd> Validator<'a, 'd> {
         if inst.r#type != vector_result_type(op) {
             return self.fail(c"vector result type mismatch", 0);
         }
+        if shape == VectorShape::Fused && !target::is_x86_64(self.program_.target) {
+            return self.fail(c"fused vector operations require an x86-64 target", 0);
+        }
         let immediate =
             shape == VectorShape::BinaryImmediate || shape == VectorShape::UnaryImmediate;
+        let three = shape == VectorShape::Blend || shape == VectorShape::Fused;
         let needed = if shape == VectorShape::Zero {
             0
         } else if shape == VectorShape::Binary
             || shape == VectorShape::Test
             || shape == VectorShape::BinaryImmediate
-            || shape == VectorShape::Blend
+            || three
         {
             2
         } else {
@@ -1767,7 +1773,7 @@ impl<'a, 'd> Validator<'a, 'd> {
         };
         for i in 0..3 {
             let mut r#type = Type::scalar(TypeKind::Void);
-            let used = i < needed || (i == 2 && (immediate || shape == VectorShape::Blend));
+            let used = i < needed || (i == 2 && (immediate || three));
             if !used {
                 if !inst.ops[i].is(ValueKind::None) {
                     return self.fail(c"too many vector operands", 0);

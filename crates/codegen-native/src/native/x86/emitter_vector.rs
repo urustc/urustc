@@ -2,8 +2,10 @@ use crate::assembler_h::RM;
 use crate::emitter_cpp::Error;
 use crate::emitter_h::Emitting;
 use crate::internal_error_h::InternalError;
-use crate::lowir_model_h::{VectorOp, VectorShape, kVectorOpCount, shape_of, vector_commutes};
-use crate::mir_h::{Inst, Operand, OperandKind};
+use crate::lowir_model_h::{
+    TypeKind, VectorOp, VectorShape, kVectorOpCount, shape_of, vector_commutes,
+};
+use crate::mir_h::{Inst, Operand, OperandKind, kFusedAccumulates};
 use crate::registers_h::{Reg, XMM0, kNoReg};
 
 const kX15: Reg = XMM0 + 15;
@@ -1083,6 +1085,16 @@ const kVectorEncodings: [VectorEncoding; kVectorOpCount as usize] = [
         opcode: 0x0000,
         digit: 0,
     },
+    VectorEncoding {
+        prefix: 0x00,
+        opcode: 0x0000,
+        digit: 0,
+    },
+    VectorEncoding {
+        prefix: 0x00,
+        opcode: 0x0000,
+        digit: 0,
+    },
 ];
 
 pub(crate) fn vector_integer_domain(op: VectorOp) -> bool {
@@ -1196,6 +1208,30 @@ impl<'q> Emitting<'q> {
         }
         Ok(())
     }
+    /// The destination is read as well: `d = d * b + c`, or with
+    /// [`kFusedAccumulates`] `d = b * c + d`.
+    fn fused_multiply_add(&mut self, inst: &Inst) -> Result<(), Error> {
+        let packed = inst.r#type == TypeKind::V128;
+        let opcode = match (inst.aux == kFusedAccumulates, packed) {
+            (false, true) => 0xa8,
+            (false, false) => 0xa9,
+            (true, true) => 0xb8,
+            (true, false) => 0xb9,
+        };
+        let last = if inst.ops[2].kind == OperandKind::FImm {
+            self.constant_rm(&inst.ops[2])?
+        } else {
+            self.rm(&inst.ops[2])?
+        };
+        let wide = VectorOp(inst.sub) == VectorOp::Fmaddpd;
+        self.asm_.vex_0f38(
+            opcode,
+            wide,
+            inst.ops[0].reg & 15,
+            inst.ops[1].reg & 15,
+            &last,
+        )
+    }
     pub(crate) fn vector_op(&mut self, inst: &Inst) -> Result<(), Error> {
         let op = VectorOp(inst.sub);
         let e = &kVectorEncodings[inst.sub as usize];
@@ -1211,6 +1247,7 @@ impl<'q> Emitting<'q> {
             )
         };
         match shape_of(op) {
+            VectorShape::Fused => crate::compat::cpp_try!(self.fused_multiply_add(inst)),
             VectorShape::Binary | VectorShape::Blend => {
                 let src = crate::compat::cpp_try!(self.vector_operands(inst));
                 crate::compat::cpp_try!(encode(self, inst.ops[0].reg as u32, src));

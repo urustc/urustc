@@ -27,6 +27,9 @@ pub struct Inst {
     pub eh: u32,
     pub ops: [Operand; 3],
 }
+/// The `aux` of a fused multiply-add ([`Op::Vector`]) whose destination is
+/// the addend, not the first factor.
+pub const kFusedAccumulates: u32 = 1;
 impl Inst {
     /// The opcode, read by value as the C++ reads the member.
     #[inline(always)]

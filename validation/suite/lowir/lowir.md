@@ -1688,6 +1688,7 @@ an `obj` as `v128` values and compute them with `vector`.
 %r = vector <op> %a, %b, <imm>    ; binary with an immediate
 %r = vector <op> %a, <imm>        ; unary with an immediate
 %r = vector <op> %a, %b, %mask    ; blend
+%r = vector <op> %a, %b, %c       ; fused
 %i = vector <op> %a               ; mask: the i32 of the sign bits
 %i = vector <op> %a, %b           ; test: the i32 0 or 1
 %r = vector pzero                 ; zero
@@ -1711,6 +1712,7 @@ destination. `vector` reads no memory, has no side effect and does not trap.
 | binary with an immediate | `cmpps` `cmppd` `cmpss` `cmpsd` `shufps` `shufpd` `palignr` `blendps` `blendpd` `pblendw` `pclmulqdq` `dpps` `dppd` `insertps` `roundss` `roundsd` |
 | unary with an immediate | `roundps` `roundpd` `pshufd` `pshuflw` `pshufhw` `psllwi` `pslldi` `psllqi` `psrlwi` `psrldi` `psrlqi` `psrawi` `psradi` `pslldq` `psrldq` |
 | blend | `blendvps` `blendvpd` `pblendvb` |
+| fused | `fmaddps` `fmaddpd` |
 | mask | `movmskps` `movmskpd` `pmovmskb` |
 | test | `ptestz` `ptestc` `ptestnzc` |
 
@@ -1730,6 +1732,9 @@ These forms have no single SSE name:
 - `roundps` and `roundpd` round packed lanes using the immediate's SSE rounding
   controls; `roundss` and `roundsd` round the low lane of the second operand
   and retain the first operand's upper lanes. Callers ensure SSE4.1 support.
+- `fmaddps` and `fmaddpd` give `%a * %b + %c` in each lane, rounded once. Only
+  an x86-64 target has them. Callers ensure FMA support, so an optimizer must
+  not move one ahead of the branch that tests for it.
 - The native blends use `xmm0` as their mask register. Other targets preserve
   the lane selections using their own representation.
 - `movss` and `movsd` are the register forms: the low lane of `%b` above the
@@ -2663,8 +2668,9 @@ for equality, inequality, and quiet comparison builtins.
 
 ## Fused multiply-add
 
-On AArch64, `%result = fma <float-type> <left>, <right>, <addend>`
+On AArch64 and x86-64, `%result = fma <float-type> <left>, <right>, <addend>`
 rounds the product plus the addend once. All operands and the result have
-the same type, either `f32` or `f64`. The instruction records a contraction
-chosen during PA38 source lowering. Preserve the single rounding when
-optimizing or selecting instructions.
+the same type, either `f32` or `f64`. On AArch64 the instruction records a
+contraction chosen during PA38 source lowering. On x86-64 it needs a processor
+with FMA, like the [fused vector operations](#vector-operations). Preserve the
+single rounding when optimizing or selecting instructions.

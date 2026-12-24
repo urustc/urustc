@@ -1,0 +1,161 @@
+machine_ir x86_64 linux
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @sum_of_products
+  abi
+    param %n -> rdi : i64
+    param %x -> rsi : ptr
+    param %y -> rdx : ptr
+    return v128 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov rax, 0
+    vector.pzero xmm0
+
+  block ^loop
+    fmov.v128 xmm1, [rsi+rax*8]
+    fmov.v128 xmm2, [rdx+rax*8]
+    vector.fmaddps xmm0, xmm1, xmm2, accumulates
+    add rax, 2
+    cmp.i64 rax, rdi
+    jb ^loop
+    ret xmm0
+
+  block ^done
+    ret xmm0
+
+function @polynomial
+  abi
+    param %x -> xmm0 : v128
+    param %a -> xmm1 : v128
+    param %b -> xmm2 : v128
+    param %c -> xmm3 : v128
+    return v128 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    vector.fmaddpd xmm2, xmm1, xmm0, accumulates
+    vector.fmaddpd xmm0, xmm2, xmm3
+    ret xmm0
+
+function @all_live
+  abi
+    param %a -> xmm0 : v128
+    param %b -> xmm1 : v128
+    param %c -> xmm2 : v128
+    return v128 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    fmov.v128 xmm3, xmm0
+    vector.fmaddps xmm3, xmm1, xmm2
+    vector.addps xmm0, xmm0, xmm1
+    vector.addps xmm0, xmm0, xmm2
+    vector.mulps xmm0, xmm3, xmm0
+    ret xmm0
+
+function @scalars
+  abi
+    param %a -> xmm0 : f32
+    param %b -> xmm1 : f32
+    param %c -> xmm2 : f32
+    return f32 -> xmm0
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    vector.fmaddps xmm2, xmm0, xmm1, accumulates
+    vector.fmaddps xmm2, xmm2, 1.0f
+    ret xmm2
+
+function @doubles
+  abi
+    param %a -> xmm0 : f64
+    param %b -> xmm1 : f64
+    return f64 -> xmm0
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    vector.fmaddpd xmm0, xmm0, xmm1
+    ret xmm0
+
+function @where_available
+  abi
+    param %has -> rdi : i32
+    param %n -> rsi : i64
+    param %a -> xmm0 : v128
+    param %p -> rdx : ptr
+    return void -> void
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov rax, 0
+
+  block ^loop
+    cmp.i32 rdi, 0
+    je ^plain
+
+  block ^fused
+    fmov.v128 xmm1, xmm0
+    vector.fmaddps xmm1, xmm0, xmm0
+    fmov.v128 [rdx+rax*8], xmm1
+
+  block ^rest
+    add rax, 2
+    cmp.i64 rax, rsi
+    jae ^done
+
+  block ^rest~loop
+    cmp.i32 rdi, 0
+    jne ^fused
+
+  block ^plain
+    fmov.v128 [rdx+rax*8], xmm0
+    add rax, 2
+    cmp.i64 rax, rsi
+    jb ^rest~loop
+    ret
+
+  block ^done
+    ret
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov rax, 0
+    ret rax

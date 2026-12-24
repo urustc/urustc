@@ -96,6 +96,75 @@ impl<'q> Selecting<'q> {
         }
         Ok(())
     }
+    /// The product of the first two operands plus the third, rounded once,
+    /// of a vector or a scalar: `vfmadd213` or `vfmadd231`, whichever
+    /// overwrites an operand that the result replaces. The last operand of
+    /// either may stay in memory.
+    pub fn emit_fused_multiply_add(&mut self, inst: &Instruction) -> Result<(), Error> {
+        let ty = inst.r#type;
+        let place = |this: &mut Self, at: usize| this.rm_operand(inst.ops[at], ty, kX15);
+        let mut a = place(self, 0)?;
+        let mut b = place(self, 1)?;
+        let mut c = place(self, 2)?;
+        let dying = |this: &Self, at: usize| this.dying_reg(inst.ops[at]);
+        let first = match dying(self, 2) {
+            kNoReg => dying(self, 0),
+            reg => reg,
+        };
+        let d = self.result_reg(inst, first, dying(self, 1), 0)?;
+        let held = |operand: &Operand| operand.kind == OperandKind::Reg;
+        let is_d = |operand: &Operand| held(operand) && operand.reg == d;
+        let into = |this: &mut Self, reg: Reg, operand: &mut Operand| -> Result<(), Error> {
+            this.load_into(reg, *operand, ty.kind())?;
+            *operand = Operand::make_reg(reg);
+            Ok(())
+        };
+        // The zero vector is the only constant that has no address.
+        let zero = |operand: &Operand| operand.kind == OperandKind::Imm;
+        let accumulates = is_d(&c) || (zero(&c) && !is_d(&a) && !is_d(&b));
+        let (second, last) = if accumulates {
+            if !is_d(&c) {
+                into(self, d, &mut c)?;
+            }
+            if !held(&a) && (held(&b) || zero(&b)) {
+                std::mem::swap(&mut a, &mut b);
+            }
+            if !held(&a) {
+                into(self, kX15, &mut a)?;
+            }
+            if zero(&b) {
+                // `a` is a register from the start, or was zero as well.
+                match a.reg == kX15 {
+                    true => b = a,
+                    false => into(self, kX15, &mut b)?,
+                }
+            }
+            (a, b)
+        } else {
+            if is_d(&b) {
+                std::mem::swap(&mut a, &mut b);
+            }
+            if !is_d(&a) {
+                into(self, d, &mut a)?;
+            }
+            if !held(&b) {
+                into(self, kX15, &mut b)?;
+            }
+            if zero(&c) {
+                into(self, kX14, &mut c)?;
+            }
+            (b, c)
+        };
+        let double = VectorOp(inst.sub) == VectorOp::Fmaddpd || ty.kind() == TypeKind::F64;
+        let mir = self.emit3(Op::Vector, ty.kind(), Operand::make_reg(d), second, last)?;
+        mir.sub = if double {
+            VectorOp::Fmaddpd.0
+        } else {
+            VectorOp::Fmaddps.0
+        };
+        mir.aux = u32::from(accumulates) * kFusedAccumulates;
+        self.finish_result(inst, d)
+    }
     pub fn low_lane_only(&self, inst: &Instruction) -> bool {
         {
             let single_user = |def: &Instruction| {
@@ -225,6 +294,7 @@ impl<'q> Selecting<'q> {
             VectorShape::Binary | VectorShape::BinaryImmediate | VectorShape::Blend => {
                 crate::compat::cpp_try!(self.emit_vector_two_operand(inst))
             }
+            VectorShape::Fused => self.emit_fused_multiply_add(inst)?,
             VectorShape::FromScalar => {
                 crate::compat::cpp_try!(self.emit_vector_from_scalar(inst))
             }

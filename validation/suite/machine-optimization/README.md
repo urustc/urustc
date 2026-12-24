@@ -173,6 +173,13 @@ no comparison. In `shown` the new value is used in the middle, so the step
 stays where it is, and in `ordered` the flags of the step and the sign of the
 result differ when the step overflows.
 
+In `520-fused-multiply-add` at O3, each fused multiply-add is one instruction
+of the forms `vfmadd213` and `vfmadd231`. One writes its result over a factor
+and the other over the addend. Take the one whose operand is no longer needed,
+so that neither `sum_of_products` nor `polynomial` copies a register. The
+processor may lack these instructions, so `where_available` must compute its
+unchanging product behind the branch that says it has them.
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;

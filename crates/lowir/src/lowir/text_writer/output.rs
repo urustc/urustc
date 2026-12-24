@@ -1198,7 +1198,10 @@ impl<'a> Writer<'a> {
                         inst.ops[i],
                         if i == 0 {
                             first
-                        } else if i == 2 && shape != VectorShape::Blend {
+                        } else if i == 2
+                            && shape != VectorShape::Blend
+                            && shape != VectorShape::Fused
+                        {
                             TypeKind::I32
                         } else {
                             TypeKind::V128

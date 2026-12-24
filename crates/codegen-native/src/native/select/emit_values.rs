@@ -2802,6 +2802,7 @@ impl<'q> Selecting<'q> {
                 crate::compat::cpp_try!(self.emit_convert(inst))
             }
             Opcode::Vector => crate::compat::cpp_try!(self.emit_vector(inst)),
+            Opcode::FusedMultiplyAdd => self.emit_fused_multiply_add(inst)?,
             Opcode::Asm => crate::compat::cpp_try!(self.emit_assembly(id)),
             Opcode::Call => crate::compat::cpp_try!(self.emit_call(id)),
             Opcode::FrameAddress => {

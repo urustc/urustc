@@ -149,6 +149,9 @@ pub const fn is_bare_wasm(target: Target) -> bool {
 pub const fn is_aarch64(target: Target) -> bool {
     target.0 == Target::AArch64Linux.0 || target.0 == Target::AArch64MacOS.0
 }
+pub const fn is_x86_64(target: Target) -> bool {
+    matches!(describe(target).architecture, Architecture::X86_64)
+}
 pub const fn is_i386(target: Target) -> bool {
     target.0 == Target::I386Linux.0
 }
