@@ -121,11 +121,16 @@ impl Cx<'_> {
         // normalizes in the comparison's environment (core's `impl<'a, I, T: 'a>
         // DoubleEndedIterator for Cloned<I> where I:
         // DoubleEndedIterator<Item = &'a T>`: `Self::Item` selects
-        // `Cloned`'s `Iterator` impl, whose `T` the equality binds).
-        if !same && projected {
+        // `Cloned`'s `Iterator` impl, whose `T` the equality binds). Then
+        // with what the bounds of associated types say, too (ndarray's
+        // `type Ptr: Offset<Stride = Self::Stride>`).
+        for results in [false, true] {
+            if same || !projected {
+                break;
+            }
             let self_def =
                 self.out.traits.impls[self.out.traits.impl_member[&own] as usize].self_def;
-            let env = self.promised_env(self_def, declared, &args);
+            let env = self.promised_env(self_def, declared, &args, results);
             let mark = self.out.types.mark();
             (same, projected, binders) = self.same_signature(declared, own, tref, Some(&env));
             self.out.types.rollback(mark);
@@ -1010,8 +1015,22 @@ impl Cx<'_> {
     /// `declared`'s own under the impl's application `args`, normalized
     /// as the impl's (`F: FnMut(B, Self::Item)` under `impl Iterator for
     /// IndexRange` promises `F: FnMut<(B, usize)>`, as the impl writes
-    /// it), with their supertraits.
-    fn promised_env(&mut self, self_def: u32, declared: u32, args: &[TyId]) -> Vec<TraitRef> {
+    /// it), with their supertraits and, with `results`, the bounds of their
+    /// associated types.
+    fn promised_env(
+        &mut self,
+        self_def: u32,
+        declared: u32,
+        args: &[TyId],
+        results: bool,
+    ) -> Vec<TraitRef> {
+        let close = |cx: &mut Self, env: Vec<TraitRef>| {
+            let env = cx.close_supers(env);
+            match results {
+                true => cx.close_results(env),
+                false => env,
+            }
+        };
         let mut env: Vec<TraitRef> = self
             .out
             .traits
@@ -1039,7 +1058,7 @@ impl Cx<'_> {
                 }
                 if self.out.types.has_projections(*t) {
                     if header.is_none() {
-                        header = Some(self.close_supers(env.clone()));
+                        header = Some(close(self, env.clone()));
                     }
                     *t = self.normalize_assuming(*t, header.as_deref().unwrap_or_default());
                 }
@@ -1050,7 +1069,7 @@ impl Cx<'_> {
                 targs: self.out.types.intern_list(&targs),
             });
         }
-        self.close_supers(env)
+        close(self, env)
     }
 
     /// The subjects of trait member `declared`'s built-in bounds that name
@@ -1082,7 +1101,7 @@ impl Cx<'_> {
         tref: TraitRef,
     ) -> TResult<Option<&'static str>> {
         let args = self.trait_to_impl(own, tref);
-        let env = self.promised_env(self_def, declared, &args);
+        let env = self.promised_env(self_def, declared, &args, false);
         let pairs: Vec<(ParamDecl, ParamDecl)> = self
             .own_params(declared)
             .iter()
@@ -1156,6 +1175,15 @@ impl Cx<'_> {
                 if self.out.types.has_projections(*t) {
                     *t = self.normalize_in(*t, imp);
                 }
+            }
+            if self.proves(&env, p.def, &goal, &[], 0, file, node)? {
+                continue;
+            }
+            // An associated type's bound may say what the promise is about
+            // ([`Cx::conform_signature`]).
+            let env = self.promised_env(self_def, declared, &args, true);
+            for t in &mut goal {
+                *t = self.normalize_assuming(*t, &env);
             }
             if !self.proves(&env, p.def, &goal, &[], 0, file, node)? {
                 return Ok(Some(STRONGER));

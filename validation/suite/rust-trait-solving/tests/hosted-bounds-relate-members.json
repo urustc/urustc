@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-bounds-relate-members/main.rs",
+  "source_sha256": "ae13e233bd7022b5bec5468c7b9ea49637c54a39944dff56f124b35910e451d4",
+  "opponents": [
+    {
+      "cfg": "cursor_for_step",
+      "oracle": "implementation method signature does not match its trait declaration"
+    }
+  ],
+  "stdout": "15 [4, 1]\n10\n"
+}

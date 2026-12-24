@@ -133,6 +133,9 @@ When a [method](../../validation/suite/rust-trait-solving/tests/spec/projections
 If it defines `type Part = Self`, both spellings supply the same result
 for `F::Item`. Use that result when comparing signatures. An implementation
 that requires a different item type adds an invalid restriction.
+The bound of an associated type can state such an equality too. With
+`type Cursor: Cursor<Step = Self::Step>`, an adapter's signature may name
+[either member](../../validation/suite/rust-trait-solving/tests/spec/hosted-bounds-relate-members/main.rs).
 
 An associated constructor can name a projection with a freshly inferred
 trait lifetime. Once that lifetime and the caller's lifetime must outlive
