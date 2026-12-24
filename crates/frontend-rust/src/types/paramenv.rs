@@ -991,7 +991,9 @@ impl Cx<'_> {
                     {
                         self.out.traits.quantified_refs.entry(new).or_insert(n);
                     }
-                    if self.out.traits.assoc_of.contains_key(&new.def) && self.unmapped_value(new) {
+                    if self.out.traits.assoc_of.contains_key(&new.def)
+                        && self.unmapped_value(new, false)
+                    {
                         self.out.traits.unmapped_equated.insert(new.def, ());
                     }
                     out.push(new);

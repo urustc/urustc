@@ -145,7 +145,7 @@ impl Cx<'_> {
                     args: app.args,
                     targs,
                 });
-                if self.quantifier.is_some() && self.unmapped_value(eq) {
+                if self.quantifier.is_some() && self.unmapped_value(eq, true) {
                     return Err(self.error(file, bound, UNNAMED_LIFETIME));
                 }
                 // Its projection's environment form prints as its

@@ -40,6 +40,9 @@ compare a [universal impl](../../validation/suite/rust-generic-bounds/tests/spec
 [one for `'static`](../../validation/suite/rust-generic-bounds/tests/spec/binders/nested/impl-static.rs). Reject
 [a binder used only in an associated equality's result](../../validation/suite/rust-generic-bounds/tests/spec/binders/nested/missing-input.rs).
 Its lifetime must also appear in the trait's inputs.
+A projection's own inputs do not count: the value of `S::Item<'a>` need not name
+`'a`, so [`for<'a> Fn(S::Item<'a>) -> S::Item<'a>`](../../validation/suite/rust-generic-bounds/tests/spec/hosted-projected-output-reject/main.rs)
+is an error too.
 
 A quantified equality determines a callee parameter the same way when its
 result does not name the binder's lifetimes: `F: for<'a> Apply<&'a T, Out = X>`

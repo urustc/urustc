@@ -23,7 +23,7 @@
 //! ([`super::callable`]); this one serves the source traits, whose
 //! declarations are the pinned core's.
 
-use super::elab::{Lower, Mode};
+use super::elab::{CALL_OUTPUT, Lower, Mode};
 use super::infer::T;
 use super::traits::{Lang, TraitPred, TraitRef};
 use super::ty::{TyId, TyKind};
@@ -184,6 +184,9 @@ impl Cx<'_> {
             args: app.args,
             targs,
         });
+        if self.quantifier.is_some() && self.unmapped_value(eq, true) {
+            return Err(self.error(file, at, CALL_OUTPUT));
+        }
         self.out.traits.push_pred(TraitPred {
             tref: eq,
             file,
@@ -225,13 +228,14 @@ impl Cx<'_> {
 
     /// An object principal's output equality `(Output, R)` (`()` without
     /// an output) when path `value` writes source callable trait `def`
-    /// parenthesized; `apps` is the principal's supertrait closure.
+    /// parenthesized; `apps` is the principal's supertrait closure, `known`
+    /// when no input of it is inferred.
     pub(super) fn sugar_binding(
         &mut self,
         lower: &mut Lower<'_>,
         value: NodeId,
         def: u32,
-        apps: &[TraitRef],
+        (apps, known): (&[TraitRef], bool),
     ) -> TResult<Option<(u32, T)>> {
         let file = lower.file;
         let Some(segment) = self.callable_sugar(file, value, def) else {
@@ -241,10 +245,15 @@ impl Cx<'_> {
         else {
             return Ok(None);
         };
-        let Some((decl, _)) = self.output_among(apps) else {
-            return Err(self.error(file, output.unwrap_or(segment), NO_OUTPUT));
+        let at = output.unwrap_or(segment);
+        let Some((decl, app)) = self.output_among(apps) else {
+            return Err(self.error(file, at, NO_OUTPUT));
         };
         let value = self.sugar_result(lower, value, def)?;
+        let written = value.and_then(|t| t.as_canon()).filter(|_| known);
+        if written.is_some_and(|t| !self.binding_constrained(t, app)) {
+            return Err(self.error(file, at, CALL_OUTPUT));
+        }
         Ok(value.map(|value| (decl, value)))
     }
 

@@ -18,6 +18,7 @@
 
 use super::declregions::{ALIAS_EQUATIONS, ARGUMENT_LIFETIME, Need, RNode};
 use super::elab::NominalUse;
+use super::quantified::{local_slot, own_regions};
 use super::regionnorm::bind_kept;
 use super::settled::Lifetimes;
 use super::solve::{DEPTH, EXHAUSTED};
@@ -1158,26 +1159,20 @@ impl Cx<'_> {
 
     /// Whether assumed equality `a` (environment form) names in its value
     /// an own region of its quantifier that its inputs (lifetime and type
-    /// arguments) do not.
-    pub(super) fn unmapped_value(&mut self, a: TraitRef) -> bool {
+    /// arguments) do not, or, with `constrained`, name only as an input of
+    /// a projection.
+    pub(super) fn unmapped_value(&self, a: TraitRef, constrained: bool) -> bool {
         let types = &self.out.types;
-        let x = types.list(a.targs);
-        let Some((&value, inputs)) = x.split_last() else {
+        let Some((&value, inputs)) = types.list(a.targs).split_last() else {
             return false;
         };
         if !super::quantified::has_local(types, value) {
             return false;
         }
-        let inputs = inputs.to_vec();
-        let mut slots: Vec<u32> = types
-            .list(a.args)
+        let inputs = own_regions(types, (types.list(a.args), inputs), constrained, local_slot);
+        own_regions(types, (&[], &[value]), false, local_slot)
             .iter()
-            .filter_map(|&r| super::quantified::local_slot(Region::from_raw(r), 0))
-            .collect();
-        slots.extend(own_slots(&mut self.out.types, &inputs));
-        own_slots(&mut self.out.types, &[value])
-            .iter()
-            .any(|i| !slots.contains(i))
+            .any(|i| !inputs.contains(i))
     }
 
     /// Whether projection use `u` selects an assumed quantified equality
@@ -1198,7 +1193,7 @@ impl Cx<'_> {
         });
         // Several make the projection ambiguous instead.
         match (selected.next().copied(), selected.next()) {
-            (Some(a), None) => self.unmapped_value(a),
+            (Some(a), None) => self.unmapped_value(a, false),
             _ => false,
         }
     }
@@ -3410,21 +3405,4 @@ impl Cx<'_> {
         }
         self.check_needs(method, &needs)
     }
-}
-
-/// The own region slots of a quantified predicate that types `ts`
-/// (environment form) name, at any function pointer depth.
-fn own_slots(types: &mut Types, ts: &[TyId]) -> Vec<u32> {
-    let found = std::cell::RefCell::new(Vec::new());
-    let note = |x: Region, depth: u32| {
-        if let Some(i) = super::quantified::local_slot(x, depth) {
-            found.borrow_mut().push(i);
-        }
-        x
-    };
-    let mut memo = FxMap::default();
-    for &t in ts {
-        map_outer::<true, true>(types, t, 0, &note, &mut memo);
-    }
-    found.into_inner()
 }

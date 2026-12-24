@@ -52,6 +52,80 @@ pub fn local_slot(r: Region, depth: u32) -> Option<u32> {
     }
 }
 
+/// The own lifetimes of a binder that lifetimes `args` and types `targs`
+/// under it name, by number: `own` tells the number of a region some binders
+/// down. With `constrained` not those a projection or an opaque type takes:
+/// its value need not name them, so it decides none (rustc's
+/// `ConstrainedCollector`).
+pub fn own_regions(
+    types: &Types,
+    (args, targs): (&[u32], &[TyId]),
+    constrained: bool,
+    own: impl Fn(Region, u32) -> Option<u32>,
+) -> Vec<u32> {
+    let mut out: Vec<u32> = Vec::new();
+    let mut note = |r: Region, depth: u32| {
+        if let Some(i) = own(r, depth).filter(|i| !out.contains(i)) {
+            out.push(i);
+        }
+    };
+    for &raw in args {
+        note(Region::from_raw(raw), 0);
+    }
+    let mut stack: Vec<(TyId, u32)> = targs.iter().map(|&t| (t, 0)).collect();
+    // A type without regions names none; a shared component is walked
+    // once per binder depth (a nested tuple alias is a DAG).
+    let mut seen: FxMap<(TyId, u32), ()> = FxMap::default();
+    while let Some((t, depth)) = stack.pop() {
+        if !types.has_regions(t) || seen.insert((t, depth), ()).is_some() {
+            continue;
+        }
+        match types.kind(t) {
+            TyKind::Projection { .. } | TyKind::Opaque { .. } if constrained => {}
+            TyKind::Reference {
+                region, referent, ..
+            } => {
+                note(region, depth);
+                stack.push((referent, depth));
+            }
+            TyKind::Function { params, result, .. } => {
+                stack.extend(types.list(params).iter().map(|&p| (p, depth + 1)));
+                stack.push((result, depth + 1));
+            }
+            TyKind::Dynamic {
+                shape,
+                args,
+                targs,
+                region,
+            } => {
+                note(region, depth);
+                let inner = depth + types.object_level(types.list(shape));
+                for &raw in types.list(args) {
+                    note(Region::from_raw(raw), inner);
+                }
+                stack.extend(types.list(targs).iter().map(|&p| (p, inner)));
+            }
+            TyKind::Adt { args, targs, .. }
+            | TyKind::Projection { args, targs, .. }
+            | TyKind::Opaque { args, targs, .. }
+            | TyKind::FnItem { args, targs, .. } => {
+                for &raw in types.list(args) {
+                    note(Region::from_raw(raw), depth);
+                }
+                stack.extend(types.list(targs).iter().map(|&p| (p, depth)));
+            }
+            TyKind::Tuple(items) => stack.extend(types.list(items).iter().map(|&p| (p, depth))),
+            TyKind::Array { elem, .. }
+            | TyKind::ArrayN { elem, .. }
+            | TyKind::Slice(elem)
+            | TyKind::Pattern { base: elem, .. }
+            | TyKind::Pointer { pointee: elem, .. } => stack.push((elem, depth)),
+            _ => {}
+        }
+    }
+    out
+}
+
 /// Environment-form region `r`, `depth` binders down, in canonical
 /// form: an own region bound by the innermost binder, an enclosing one
 /// a binder further out.

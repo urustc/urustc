@@ -30,7 +30,7 @@ pub(super) const OUTPUT_LIFETIME: &str = "cannot infer an output lifetime from t
 const UNCONSTRAINED: &str = "function pointer output lifetime is unconstrained by its inputs";
 /// A callable bound's output names a binder lifetime its inputs do not
 /// (rustc's E0582 on the sugar's `Output` binding).
-const CALL_OUTPUT: &str = "call output lifetime is unconstrained by the trait inputs";
+pub(super) const CALL_OUTPUT: &str = "call output lifetime is unconstrained by the trait inputs";
 const MISSING_LIFETIME: &str = "missing lifetime specifier";
 pub const LIFETIME_COUNT: &str = "incorrect number of lifetime arguments";
 const LIFETIME_SYNTAX: &str = "invalid lifetime syntax";

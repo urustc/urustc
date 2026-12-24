@@ -23,6 +23,7 @@
 use super::declproof::map_outer;
 use super::elab::{Lower, Mode};
 use super::infer::T;
+use super::quantified::own_regions;
 use super::traits::TraitRef;
 use super::ty::{self, Region, TyId, TyKind, Types};
 use super::{Cx, TResult, UNSUPPORTED};
@@ -604,7 +605,7 @@ impl Cx<'_> {
             }
             let t = self.lower(lower, eq)?;
             match t.as_canon() {
-                Some(t) if !self.binding_constrained(t, apps[owner]) => {
+                Some(t) if local.is_none() && !self.binding_constrained(t, apps[owner]) => {
                     return Err(self.error(file, arg, UNCONSTRAINED_BINDING));
                 }
                 // (A lifetime of the object's own beside a `_` is not
@@ -617,7 +618,7 @@ impl Cx<'_> {
             bindings.push((decl, t));
         }
         // A source callable principal's parenthesized output.
-        if let Some(output) = self.sugar_binding(lower, value, def, &apps)? {
+        if let Some(output) = self.sugar_binding(lower, value, def, (&apps, local.is_none()))? {
             bindings.push(output);
         }
         bindings.sort_unstable_by_key(|&(d, _)| d);
@@ -628,12 +629,18 @@ impl Cx<'_> {
     /// Whether every lifetime of the object's own binder that equality
     /// value `value` names appears in the inputs of `owner`, the trait
     /// application declaring the associated type (rustc E0582).
-    fn binding_constrained(&self, value: TyId, owner: TraitRef) -> bool {
-        let named = own_regions(&self.out.types, value, None);
+    pub(super) fn binding_constrained(&self, value: TyId, owner: TraitRef) -> bool {
+        let types = &self.out.types;
+        let own = |r: Region, depth: u32| match r.as_bound() {
+            Some((d, i)) if d == depth => Some(i),
+            _ => None,
+        };
+        let named = own_regions(types, (&[], &[value]), false, own);
         if named.is_empty() {
             return true;
         }
-        let inputs = own_regions(&self.out.types, NONE, Some(owner));
+        let inputs = (types.list(owner.args), types.list(owner.targs));
+        let inputs = own_regions(types, inputs, true, own);
         named.iter().all(|i| inputs.contains(i))
     }
 
@@ -1116,80 +1123,4 @@ impl Cx<'_> {
         }
         false
     }
-}
-
-/// The lifetimes of an object's own binder that `ty` names (outside an
-/// owner: at depth 0, deeper under nested binders), or that trait
-/// application `owner`'s inputs name.
-fn own_regions(types: &super::ty::Types, ty: TyId, owner: Option<TraitRef>) -> Vec<u32> {
-    let mut out: Vec<u32> = Vec::new();
-    let mut stack: Vec<(TyId, u32)> = Vec::new();
-    let region = |r: Region, depth: u32, out: &mut Vec<u32>| {
-        if let Some((d, i)) = r.as_bound()
-            && d == depth
-            && !out.contains(&i)
-        {
-            out.push(i);
-        }
-    };
-    match owner {
-        Some(app) => {
-            for &raw in types.list(app.args) {
-                region(Region::from_raw(raw), 0, &mut out);
-            }
-            stack.extend(types.list(app.targs).iter().map(|&t| (t, 0)));
-        }
-        None => stack.push((ty, 0)),
-    }
-    // A type without regions names none; a shared component is walked
-    // once per binder depth (a nested tuple alias is a DAG).
-    let mut seen: crate::names::FxMap<(TyId, u32), ()> = crate::names::FxMap::default();
-    while let Some((t, depth)) = stack.pop() {
-        if !types.has_regions(t) || seen.insert((t, depth), ()).is_some() {
-            continue;
-        }
-        match types.kind(t) {
-            TyKind::Reference {
-                region: r,
-                referent,
-                ..
-            } => {
-                region(r, depth, &mut out);
-                stack.push((referent, depth));
-            }
-            TyKind::Function { params, result, .. } => {
-                stack.extend(types.list(params).iter().map(|&p| (p, depth + 1)));
-                stack.push((result, depth + 1));
-            }
-            TyKind::Dynamic {
-                shape,
-                args,
-                targs,
-                region: r,
-            } => {
-                region(r, depth, &mut out);
-                let inner = depth + types.object_level(types.list(shape));
-                for &raw in types.list(args) {
-                    region(Region::from_raw(raw), inner, &mut out);
-                }
-                stack.extend(types.list(targs).iter().map(|&p| (p, inner)));
-            }
-            TyKind::Adt { args, targs, .. }
-            | TyKind::Projection { args, targs, .. }
-            | TyKind::Opaque { args, targs, .. }
-            | TyKind::FnItem { args, targs, .. } => {
-                for &raw in types.list(args) {
-                    region(Region::from_raw(raw), depth, &mut out);
-                }
-                stack.extend(types.list(targs).iter().map(|&p| (p, depth)));
-            }
-            TyKind::Tuple(items) => stack.extend(types.list(items).iter().map(|&p| (p, depth))),
-            TyKind::Array { elem, .. }
-            | TyKind::ArrayN { elem, .. }
-            | TyKind::Slice(elem)
-            | TyKind::Pointer { pointee: elem, .. } => stack.push((elem, depth)),
-            _ => {}
-        }
-    }
-    out
 }

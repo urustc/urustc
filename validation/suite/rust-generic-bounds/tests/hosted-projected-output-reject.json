@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-projected-output-reject/main.rs",
+  "source_sha256": "23f45b7212c0fb649b103634296a612045dfc25268be72892925816216ddfdda",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "call output lifetime is unconstrained by the trait inputs"
+  }
+}
