@@ -305,8 +305,8 @@ pub(crate) struct Lower<'a> {
     /// Each classified C boundary type, and each checked C struct's
     /// fields ([`cabi`]).
     c_reprs: FxMap<ty::TyId, cabi::CRepr>,
-    /// The scalars small aggregates cross Rust calls as ([`compact`]).
-    compact: std::cell::RefCell<FxMap<ty::TyId, Option<Ty>>>,
+    /// The representation of each type asked for ([`compact`]).
+    reprs: compact::Reprs,
     /// The types found to be `Unpin`, or not ([`facts`]).
     unpinned: std::cell::RefCell<FxMap<ty::TyId, bool>>,
     /// The types whose impls pin them, once asked for ([`facts`]).
@@ -555,7 +555,7 @@ pub fn lower_crate(
         link_error: None,
         foreign_alias: FxMap::default(),
         c_reprs: FxMap::default(),
-        compact: Default::default(),
+        reprs: compact::Reprs::new(typed.types.len()),
         unpinned: Default::default(),
         pinned: Default::default(),
         c_checked: FxMap::default(),

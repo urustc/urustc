@@ -26,6 +26,8 @@
 //! that were lowered without this one. The C convention's classes are
 //! the platform's everywhere ([`super::cabi`]).
 
+use std::cell::{Cell, RefCell};
+
 use super::Lower;
 use super::aggr::Repr;
 use crate::lowered::{BinOp, ConvOp, Inst, Operand, Ty};
@@ -43,6 +45,25 @@ enum Leaf {
     One(Ty),
     /// Several parts, or one whose bytes are not a scalar's.
     Many,
+}
+
+/// The representations found so far. Nothing makes a type or lays one out
+/// while a unit is lowered, so a type's first answer holds; most of a
+/// body's operations ask for the ones of their operands.
+pub(super) struct Reprs {
+    /// Per type, one past its place in `found`, or zero.
+    of: Vec<Cell<u32>>,
+    found: RefCell<Vec<Option<Repr>>>,
+}
+
+impl Reprs {
+    /// None found of `types` types.
+    pub(super) fn new(types: usize) -> Reprs {
+        Reprs {
+            of: vec![Cell::new(0); types],
+            found: RefCell::default(),
+        }
+    }
 }
 
 /// The unsigned integer of `size` bytes, if there is one.
@@ -64,6 +85,18 @@ impl Lower<'_> {
     /// How values of type `t` are represented, and pass between Rust
     /// functions; `None` when lowering does not support the type.
     pub(super) fn repr(&self, t: TyId) -> Option<Repr> {
+        let known = &self.reprs.of[t as usize];
+        if let Some(at) = known.get().checked_sub(1) {
+            return self.reprs.found.borrow()[at as usize];
+        }
+        let repr = self.find_repr(t);
+        let mut found = self.reprs.found.borrow_mut();
+        found.push(repr);
+        known.set(found.len() as u32);
+        repr
+    }
+
+    fn find_repr(&self, t: TyId) -> Option<Repr> {
         match self.plain_repr(t)? {
             Repr::Obj {
                 size,
@@ -94,9 +127,6 @@ impl Lower<'_> {
     /// The scalar an object of type `t` and `size` bytes crosses a Rust
     /// call as.
     fn compact_abi(&self, t: TyId, size: u64) -> Option<Ty> {
-        if let Some(&known) = self.compact.borrow().get(&t) {
-            return known;
-        }
         let whole = match compactlayout::held_size(size) {
             1 => Some(Ty::U8),
             2 => Some(Ty::U16),
@@ -105,12 +135,10 @@ impl Lower<'_> {
             16 => Some(Ty::I128),
             _ => None,
         };
-        let abi = whole.map(|whole| match self.leaf(t) {
+        whole.map(|whole| match self.leaf(t) {
             Leaf::One(ty) if ty.size() == size => ty,
             _ => whole,
-        });
-        self.compact.borrow_mut().insert(t, abi);
-        abi
+        })
     }
 
     /// The bytes of the slot of an object of `size` bytes.
