@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-documentation-owed/main.rs",
+  "source_sha256": "76d50db46bead68c8af41027f33adb521fb9bcec31926686092b482967a85a46",
+  "opponents": [
+    {
+      "cfg": "asked_again",
+      "oracle": "exported declaration is missing documentation"
+    },
+    {
+      "cfg": "undocumented_field",
+      "oracle": "exported declaration is missing documentation"
+    },
+    {
+      "cfg": "unused_foreign_function",
+      "oracle": "never used"
+    }
+  ],
+  "stdout": "5 3\n7 4\nready\nreserved 5\n"
+}

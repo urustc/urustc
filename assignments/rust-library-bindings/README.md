@@ -71,7 +71,9 @@ the source bodies that use those declarations.
   Include types exposed by checked associated-type implementations and use
   the actual `Debug` trait identity for `missing_debug_implementations`.
   Use the exported names and retained documentation attributes for
-  `missing_docs`. For `multiple_supertrait_upcastable`, reuse typed direct
+  `missing_docs`. An item under `doc(hidden)`
+  [owes no documentation](../../validation/suite/rust-library-bindings/tests/spec/hosted-documentation-owed/main.rs),
+  and a lint attribute on an `extern` block or a field applies there. For `multiple_supertrait_upcastable`, reuse typed direct
   bounds and dyn compatibility.
 - Preserve exact declaration and member identities across aliases and imports.
   A source provider must supply the actual declaration. Keep an explicitly

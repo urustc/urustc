@@ -547,6 +547,8 @@ pub struct Linter<'a> {
     /// Each impl or trait block's scope to its `Self` definition, whose
     /// item carries the block's attributes: its members' lint parent.
     blocks: FxMap<u32, u32>,
+    /// The levels at the foreign block last asked for, by its node.
+    foreign_block: Option<(u64, Levels)>,
     /// The `#[must_use]` functions, types and traits (a projection's
     /// bound) and their messages.
     pub must_use: FxMap<u32, Option<String>>,
@@ -661,6 +663,7 @@ impl<'a> Linter<'a> {
             memo: FxMap::default(),
             module_files,
             blocks,
+            foreign_block: None,
             must_use: FxMap::default(),
             linkage: linkage::Linkage::default(),
             features,
@@ -848,18 +851,56 @@ impl<'a> Linter<'a> {
             .iter()
             .any(|effect| match effect.attr.kind {
                 AttrKind::Doc(_) => true,
-                AttrKind::Normal(item) if item.path.is_word(forest, src, "doc") => match item.input
-                {
-                    AttrInput::Value { .. } => true,
-                    AttrInput::Group(group) => forest.children(group).any(|id| {
-                        let node = forest.node(id);
-                        matches!(node.kind, NodeKind::Token(TokenKind::Ident))
-                            && &src[node.span.range()] == "hidden"
-                    }),
-                    AttrInput::Word => false,
-                },
-                AttrKind::Normal(_) => false,
+                AttrKind::Normal(item) if matches!(item.input, AttrInput::Value { .. }) => {
+                    item.path.is_word(forest, src, "doc")
+                }
+                AttrKind::Normal(_) => self.hides_docs(file, effect),
             }))
+    }
+
+    /// Whether attribute `effect` of `file` is a `doc(hidden)`.
+    fn hides_docs(&self, file: u32, effect: &AttrEffect) -> bool {
+        let source = &self.k.files[file as usize];
+        let (forest, src) = (source.ast.attr_forest(), source.text.as_str());
+        let AttrKind::Normal(item) = effect.attr.kind else {
+            return false;
+        };
+        let AttrInput::Group(group) = item.input else {
+            return false;
+        };
+        item.path.is_word(forest, src, "doc")
+            && forest.children(group).any(|id| {
+                let node = forest.node(id);
+                matches!(node.kind, NodeKind::Token(TokenKind::Ident))
+                    && &src[node.span.range()] == "hidden"
+            })
+    }
+
+    /// `levels` under the attributes of node `node` of `file`, which is no
+    /// definition: a field or a foreign block.
+    pub fn levels_at(&mut self, levels: Levels, file: u32, node: NodeId) -> LResult<Levels> {
+        let attrs = self.node_attrs(file, node)?;
+        self.apply_each(levels, attrs.iter().map(|effect| (file, effect)))
+    }
+
+    /// `levels`, those around foreign item `def`, under the attributes of
+    /// its `extern` block, which its items share.
+    fn foreign_levels(&mut self, levels: Levels, def: u32) -> LResult<Levels> {
+        let Some(&block) = self.k.foreign.get(&def) else {
+            return Ok(levels);
+        };
+        let key = node_key(self.k.defs[def as usize].file, block);
+        if let Some(&(known, levels)) = self.foreign_block.as_ref()
+            && known == key
+        {
+            return Ok(levels);
+        }
+        let levels = match self.wrappers.get(&key) {
+            Some(&wrapper) => self.levels_at(levels, (key >> 32) as u32, wrapper)?,
+            None => levels,
+        };
+        self.foreign_block = Some((key, levels));
+        Ok(levels)
     }
 
     /// The attributed body of a function, the owner of its inner
@@ -998,7 +1039,8 @@ impl<'a> Linter<'a> {
 
     /// Applies a definition's lint attributes over its parent's levels and
     /// memoizes the result.
-    fn apply_all(&mut self, mut levels: Levels, def: u32, attrs: &[AttrEffect]) -> LResult<Levels> {
+    fn apply_all(&mut self, levels: Levels, def: u32, attrs: &[AttrEffect]) -> LResult<Levels> {
+        let levels = self.foreign_levels(levels, def)?;
         let file = if def == self.k.root_def {
             0
         } else {
@@ -1017,17 +1059,30 @@ impl<'a> Linter<'a> {
             }
             _ => (attrs.len(), file),
         };
+        let effects = attrs.iter().enumerate();
+        let effects = effects.map(|(at, e)| (if at < outer { file } else { inner_file }, e));
+        let levels = self.apply_each(levels, effects)?;
+        self.memo.insert(def, levels);
+        Ok(levels)
+    }
+
+    /// `levels` under the attributes of one item, each with its file.
+    fn apply_each<'e>(
+        &mut self,
+        mut levels: Levels,
+        effects: impl Iterator<Item = (u32, &'e AttrEffect)> + Clone,
+    ) -> LResult<Levels> {
         let mut touched = Vec::new();
-        for (at, effect) in attrs.iter().enumerate() {
-            self.apply(
-                &mut levels,
-                if at < outer { file } else { inner_file },
-                effect,
-                &mut touched,
-            )?;
+        for (file, effect) in effects.clone() {
+            self.apply(&mut levels, file, effect, &mut touched)?;
         }
         self.settle_expectations(&touched, &levels);
-        self.memo.insert(def, levels);
+        // A hidden item owes no documentation, nor does what it holds,
+        // whatever its own lint attributes say; what is in it can ask again.
+        let owed = &mut levels.levels[Lint::MissingDocs as usize];
+        if *owed != Level::Allow && { effects }.any(|(file, e)| self.hides_docs(file, e)) {
+            *owed = Level::Allow;
+        }
         Ok(levels)
     }
 

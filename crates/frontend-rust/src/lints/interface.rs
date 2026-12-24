@@ -591,6 +591,7 @@ fn report_missing(linter: &mut Linter<'_>, interface: &Interface) -> LResult<()>
                 && !linter.documented_at(d.file, wrapper)?
             {
                 let at = ast.node(field).span.lo;
+                let levels = linter.levels_at(levels, d.file, wrapper)?;
                 linter.report(
                     &levels,
                     Lint::MissingDocs,
