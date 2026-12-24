@@ -106,13 +106,17 @@ int main(void) {
 
 def check_rust(root):
     """Build the Rust libraries as the download's README says, then programs that use them."""
-    def run(*args):
+    def run(*args, cwd=root):
         env = {name: os.environ[name] for name in ('PATH', 'HOME') if name in os.environ}
-        return subprocess.run(args, check=True, cwd=root, env=env, stdout=subprocess.PIPE,
+        return subprocess.run(args, check=True, cwd=cwd, env=env, stdout=subprocess.PIPE,
                               text=True).stdout
 
     folder = os.environ.get('RUST_SRC')
-    folder = Path(folder or run('rustc', '--print', 'sysroot').strip() + '/lib/rustlib/src/rust')
+    if not folder:
+        # In this repository rustup takes the pinned toolchain, elsewhere the user's default.
+        pinned = run('rustc', '--print', 'sysroot', cwd=Path(__file__).resolve().parent)
+        folder = pinned.strip() + '/lib/rustlib/src/rust'
+    folder = Path(folder)
     require((folder / 'library/std/src/lib.rs').is_file(), f'{folder} has no Rust sources')
     (root / 'lib/rustlib/src').mkdir(parents=True)
     (root / 'lib/rustlib/src/rust').symlink_to(folder, target_is_directory=True)
