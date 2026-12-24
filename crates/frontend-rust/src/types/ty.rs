@@ -620,6 +620,9 @@ pub struct Types {
     /// The same extent for the semantic view's contract memo
     /// ([`Types::take_rolled_contracts`]).
     rolled_contracts: usize,
+    /// The least extent the lists were truncated to since
+    /// [`Types::take_rolled_lists`] last asked.
+    rolled_lists: usize,
     /// How many rollbacks the table has seen ([`Types::rollbacks`]).
     rollbacks: u32,
     /// Types the semantic view does not list where they were interned
@@ -823,6 +826,7 @@ impl Types {
             opaque_order: FxMap::default(),
             rolled: usize::MAX,
             rolled_contracts: usize::MAX,
+            rolled_lists: usize::MAX,
             rollbacks: 0,
             quiet: false,
             hidden: FxMap::default(),
@@ -891,6 +895,14 @@ impl Types {
         (rolled != usize::MAX).then_some(rolled)
     }
 
+    /// The least extent of the lists rolled back to since the last call: a
+    /// memo of lists keeps those that end below it, whose types are older
+    /// still ([`super::paramenv::EnvCache`]).
+    pub fn take_rolled_lists(&mut self) -> Option<u32> {
+        let rolled = std::mem::replace(&mut self.rolled_lists, usize::MAX);
+        (rolled != usize::MAX).then_some(rolled as u32)
+    }
+
     /// How many rollbacks the table has seen: a memo of interned ids
     /// taken at one count is valid while it stays the same.
     pub fn rollbacks(&self) -> u32 {
@@ -930,6 +942,7 @@ impl Types {
         self.rollbacks = self.rollbacks.wrapping_add(1);
         self.rolled = self.rolled.min(mark.kinds);
         self.rolled_contracts = self.rolled_contracts.min(mark.kinds);
+        self.rolled_lists = self.rolled_lists.min(mark.lists);
         // Newest first: an aggregate's instance list is ascending, so its
         // rolled-back instances are its last ones (in ascending order, a
         // scratch `Y<u8>` before `Y<<u8 as P>::Out>` stayed listed, and

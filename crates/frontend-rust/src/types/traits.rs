@@ -359,6 +359,9 @@ pub struct Traits {
     /// then does a missing candidate refute a nested where-clause
     /// ([`Typed::where_may_hold_under`]).
     pub all_indexed: bool,
+    /// How often recorded predicates or families were taken back: the other
+    /// tables' lengths alone do not tell ([`super::paramenv::EnvCache`]).
+    pub withdrawn: u32,
     /// The first source trait that is each language item ([`Lang`]).
     langs: Langs,
     /// The language traits of [`super::opcall::SOURCE_LANGS`] a `no_core`
@@ -2490,7 +2493,8 @@ impl Cx<'_> {
     /// Drops scratch range `range` (a closed frame's) when nothing was
     /// pushed after it; otherwise it stays, unreferenced.
     pub(super) fn drop_preds(&mut self, range: (u32, u32)) {
-        if range.1 as usize == self.out.traits.preds.len() {
+        if range.0 < range.1 && range.1 as usize == self.out.traits.preds.len() {
+            self.out.traits.withdrawn += 1;
             self.out.traits.preds.truncate(range.0 as usize);
         }
     }

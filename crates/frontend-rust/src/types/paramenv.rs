@@ -7,13 +7,14 @@
 use super::Cx;
 use super::traits::TraitRef;
 use super::ty::{List, Region, Subst, TyId, TyKind, Types};
-use crate::names::{DefKind, FxMap, NONE};
+use crate::names::{DefKind, FxHasher, FxMap, NONE};
+use std::hash::{BuildHasher, BuildHasherDefault};
 
 /// Generation counters guarding [`EnvCache`]: any structural change to trait
-/// predicates, impls, members, or type rollbacks invalidates cached environments.
+/// predicates, impls or members invalidates cached environments.
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 struct EnvEpoch {
-    rollbacks: u32,
+    withdrawn: u32,
     all_indexed: bool,
     preds: usize,
     pred_ranges: usize,
@@ -27,15 +28,16 @@ struct EnvEpoch {
     members: usize,
 }
 
-/// Per-owner assumption cache and reusable scratch buffers for supertrait closure.
+/// The environments made, and reusable scratch buffers for supertrait closure.
 #[derive(Default)]
 pub(super) struct EnvCache {
     epoch: EnvEpoch,
-    /// Flat arena of cached `TraitRef`s: for each owner, `arena[start..start+direct_len]`
-    /// is `direct_assumptions(def)` and `arena[start..start+full_len]` is `assumptions(def)`
-    /// (`full_len == u32::MAX` when only `direct` has been computed).
+    /// The environments' applications, one after another.
     arena: Vec<TraitRef>,
-    entries: FxMap<u32, (u32, u32, u32)>,
+    entries: FxMap<Of, Entry>,
+    /// The entries in the order they were made: a rollback of the type
+    /// table ends the ones that name a list it dropped.
+    made: Vec<Made>,
     seen: FxMap<TraitRef, ()>,
     targs: Vec<TyId>,
     regions: Vec<Region>,
@@ -43,6 +45,92 @@ pub(super) struct EnvCache {
     items: Vec<TyId>,
     subst: Vec<TyId>,
     raw_args: Vec<u32>,
+}
+
+/// What an environment is of.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Of {
+    /// An owner.
+    Owner(u32),
+    /// The assumptions with this hash, closed under their results'
+    /// contracts: an impl's members that state no bounds have the impl's.
+    Closure(u64),
+}
+
+impl Of {
+    fn closure(direct: &[TraitRef]) -> Self {
+        Self::Closure(BuildHasherDefault::<FxHasher>::default().hash_one(direct))
+    }
+}
+
+/// An environment's place in the arena: the assumptions it was made from,
+/// then what their results' contracts add, once known.
+#[derive(Clone, Copy)]
+struct Entry {
+    start: u32,
+    direct: u32,
+    full: Option<u32>,
+}
+
+/// An entry made, the one it replaced and the arena before it, and the
+/// extent of the type table's lists that it and those before it name.
+struct Made {
+    of: Of,
+    before: Option<Entry>,
+    arena: u32,
+    lists: u32,
+}
+
+impl EnvCache {
+    fn direct(&self, entry: Entry) -> &[TraitRef] {
+        &self.arena[entry.start as usize..][..entry.direct as usize]
+    }
+
+    fn full(&self, entry: Entry) -> Option<&[TraitRef]> {
+        Some(&self.arena[entry.start as usize..][..entry.full? as usize])
+    }
+
+    /// Adds `refs` to the arena as an environment made from its first
+    /// `direct`.
+    fn keep(&mut self, of: Of, refs: &[TraitRef], direct: usize, full: bool) {
+        let entry = Entry {
+            start: self.arena.len() as u32,
+            direct: direct as u32,
+            full: full.then_some(refs.len() as u32),
+        };
+        let lists = refs.iter().map(|r| r.args.0.max(r.targs.0) + 1).max();
+        self.record(of, entry, lists.unwrap_or_default());
+        self.arena.extend_from_slice(refs);
+    }
+
+    /// Records that `of` has `entry`, whose lists end below `lists`.
+    fn record(&mut self, of: Of, entry: Entry, lists: u32) {
+        let before = self.entries.insert(of, entry);
+        self.made.push(Made {
+            of,
+            before,
+            arena: self.arena.len() as u32,
+            lists: self.made.last().map_or(0, |m| m.lists).max(lists),
+        });
+    }
+
+    /// Forgets the environments made since one named a list at or past
+    /// `extent`.
+    fn forget(&mut self, extent: u32) {
+        while let Some(last) = self.made.pop_if(|m| m.lists > extent) {
+            self.arena.truncate(last.arena as usize);
+            match last.before {
+                Some(entry) => self.entries.insert(last.of, entry),
+                None => self.entries.remove(&last.of),
+            };
+        }
+    }
+
+    fn clear(&mut self) {
+        self.entries.clear();
+        self.made.clear();
+        self.arena.clear();
+    }
 }
 
 /// The equalities of an environment by the projection each one decides: a
@@ -124,7 +212,7 @@ impl Cx<'_> {
     fn env_epoch(&self) -> EnvEpoch {
         let tr = &self.out.traits;
         EnvEpoch {
-            rollbacks: self.out.types.rollbacks(),
+            withdrawn: tr.withdrawn,
             all_indexed: tr.all_indexed,
             preds: tr.preds.len(),
             pred_ranges: tr.pred_range.len(),
@@ -134,7 +222,7 @@ impl Cx<'_> {
             by_trait: tr.by_trait.len(),
             assoc_of: tr.assoc_of.len(),
             assoc_ty: tr.assoc_ty.len(),
-            families: tr.families.len(),
+            families: tr.families.len() + self.family_params.len(),
             members: tr.member_of.len()
                 + tr.impl_member.len()
                 + tr.impl_assoc.len()
@@ -143,12 +231,15 @@ impl Cx<'_> {
         }
     }
 
+    /// The current epoch, the environments that no longer hold forgotten.
     fn sync_env_cache(&mut self) -> EnvEpoch {
         let epoch = self.env_epoch();
+        let rolled = self.out.types.take_rolled_lists();
         if self.env_cache.epoch != epoch {
-            self.env_cache.entries.clear();
-            self.env_cache.arena.clear();
+            self.env_cache.clear();
             self.env_cache.epoch = epoch;
+        } else if let Some(extent) = rolled {
+            self.env_cache.forget(extent);
         }
         epoch
     }
@@ -161,32 +252,19 @@ impl Cx<'_> {
             let out = self.direct_assumptions(def);
             return self.close_results(out);
         }
-        let epoch = self.sync_env_cache();
-        if let Some(&(start, _, full_len)) = self.env_cache.entries.get(&def)
-            && full_len != u32::MAX
-        {
-            return self.env_cache.arena[start as usize..(start + full_len) as usize].to_vec();
+        self.sync_env_cache();
+        let of = Of::Owner(def);
+        let known = self.env_cache.entries.get(&of).copied();
+        if let Some(full) = known.and_then(|e| self.env_cache.full(e)) {
+            return full.to_vec();
         }
-        let direct = match self.env_cache.entries.get(&def) {
-            Some(&(start, direct_len, _)) => {
-                self.env_cache.arena[start as usize..(start + direct_len) as usize].to_vec()
-            }
-            None => self.compute_direct_assumptions(def),
-        };
-        let direct_len = direct.len() as u32;
+        let direct = self.direct_assumptions(def);
+        let closure = Of::closure(&direct);
         let full = self.close_results(direct);
-        if self.env_epoch() == epoch {
-            let full_len = full.len() as u32;
-            let start = if full_len == 0 {
-                0
-            } else {
-                let s = self.env_cache.arena.len() as u32;
-                self.env_cache.arena.extend_from_slice(&full);
-                s
-            };
-            self.env_cache
-                .entries
-                .insert(def, (start, direct_len, full_len));
+        if let Some(&entry) = self.env_cache.entries.get(&closure)
+            && self.env_cache.full(entry) == Some(&full)
+        {
+            self.env_cache.record(of, entry, 0);
         }
         full
     }
@@ -198,23 +276,13 @@ impl Cx<'_> {
             return self.compute_direct_assumptions(def);
         }
         let epoch = self.sync_env_cache();
-        if let Some(&(start, direct_len, _)) = self.env_cache.entries.get(&def) {
-            return self.env_cache.arena[start as usize..(start + direct_len) as usize].to_vec();
+        let of = Of::Owner(def);
+        if let Some(&entry) = self.env_cache.entries.get(&of) {
+            return self.env_cache.direct(entry).to_vec();
         }
         let out = self.compute_direct_assumptions(def);
-        if self.env_epoch() == epoch {
-            let direct_len = out.len() as u32;
-            let start = if direct_len == 0 {
-                0
-            } else {
-                let s = self.env_cache.arena.len() as u32;
-                self.env_cache.arena.extend_from_slice(&out);
-                s
-            };
-            let full_len = if direct_len == 0 { 0 } else { u32::MAX };
-            self.env_cache
-                .entries
-                .insert(def, (start, direct_len, full_len));
+        if self.sync_env_cache() == epoch {
+            self.env_cache.keep(of, &out, out.len(), false);
         }
         out
     }
@@ -500,7 +568,23 @@ impl Cx<'_> {
     /// item bounds and `SelfAndAssociatedTypeBounds`), two levels deep
     /// (a result's own results), closed under supertraits.
     pub fn close_results(&mut self, out: Vec<TraitRef>) -> Vec<TraitRef> {
-        self.close_results_to(out, 2)
+        if self.semantics || out.is_empty() {
+            return self.close_results_to(out, 2);
+        }
+        let epoch = self.sync_env_cache();
+        let of = Of::closure(&out);
+        if let Some(&entry) = self.env_cache.entries.get(&of)
+            && self.env_cache.direct(entry) == out
+            && let Some(full) = self.env_cache.full(entry)
+        {
+            return full.to_vec();
+        }
+        let direct = out.len();
+        let full = self.close_results_to(out, 2);
+        if self.sync_env_cache() == epoch {
+            self.env_cache.keep(of, &full, direct, true);
+        }
+        full
     }
 
     /// [`Cx::close_results`] `levels` deep (1: the applications' own

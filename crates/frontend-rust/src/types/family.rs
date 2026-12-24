@@ -127,6 +127,7 @@ impl Cx<'_> {
         if let Err(e) = done {
             self.drop_preds(preds);
             self.out.traits.families.remove(&def);
+            self.out.traits.withdrawn += 1;
             return Err(e);
         }
         let outlives = {
@@ -137,6 +138,7 @@ impl Cx<'_> {
         };
         let Ok(outlives) = outlives else {
             self.out.traits.families.remove(&def);
+            self.out.traits.withdrawn += 1;
             return outlives.map(|_| ());
         };
         let f = self

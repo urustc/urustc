@@ -93,6 +93,7 @@ impl Cx<'_> {
                 super::body::declaration_goals(self, &mut scratch, *def, (fields, &defaults, &[]));
             }
         }
+        self.out.traits.withdrawn += 1;
         for def in ranged {
             self.out.traits.pred_range.remove(&def);
         }
