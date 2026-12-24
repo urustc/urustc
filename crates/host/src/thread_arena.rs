@@ -336,6 +336,11 @@ unsafe impl GlobalAlloc for Arena {
 #[cfg(test)]
 mod tests {
     use super::{GRAIN, LARGEST, class, in_region, on};
+    use std::hint::black_box;
+
+    /// The tests' allocator, as an executable installs it.
+    #[global_allocator]
+    static ARENA: super::Arena = super::Arena;
 
     #[test]
     fn classes_step_by_the_grain() {
@@ -351,8 +356,10 @@ mod tests {
         let thread = std::thread::Builder::new().stack_size(8 << 20);
         let reused = thread.spawn(|| {
             on(8 << 20, || {
+                // The optimizer takes two blocks for two addresses.
+                let address = |block: &[u64; 5]| black_box(&raw const *block as usize);
                 let first = Box::new([7u64; 5]);
-                let at = &raw const *first as usize;
+                let at = address(&first);
                 let inside = in_region(at as *mut u8);
                 drop(first);
                 let second = Box::new([9u64; 5]);
@@ -361,12 +368,11 @@ mod tests {
                     grown.push(value);
                 }
                 let sum: u64 = grown.iter().sum();
-                // Only a block of the region is known to be reused.
-                let again = &raw const *second as usize == at;
+                let again = address(&second) == at;
                 (
-                    inside == again,
+                    inside && again,
                     sum,
-                    std::hint::black_box(vec![0u8; 100]).iter().all(|&b| b == 0),
+                    black_box(vec![0u8; 100]).iter().all(|&b| b == 0),
                 )
             })
         });
