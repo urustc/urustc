@@ -908,5 +908,12 @@
     "before": "4f56c7b39deee796e7e215917fbe9952fd4be9b3",
     "after": "318b9d8627b7ffa645abcf996bd82f74383435e1",
     "reason": "Describes the added program that moves large objects and says when `memmove` is declared."
+  },
+  {
+    "test": "rust-target-features/tests/spec/hosted-vector-operations/main.rs",
+    "path": "rust-target-features/tests/hosted-vector-operations.json",
+    "before": "43147b5648bbbf8a1dbf5f351170027ae0c18f50",
+    "after": "a1d7e3718ff891c4cdd44fe981f75854498256fd",
+    "reason": "Repeating a 32-bit integer in the four lanes of a vector takes a move to a vector register and one shuffle, and a byte shift takes the shift instruction. RustGM multiplies the widened integer by a 64-bit constant, and copies the eleven bytes that stay. The results are the same."
   }
 ]
