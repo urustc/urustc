@@ -876,6 +876,7 @@ impl<'c, 'a> Body<'c, 'a> {
         cx.next_region = 1;
         scratch.infer.clear();
         scratch.infer.defer_projections = cx.semantics;
+        scratch.infer.keeps_outer = cx.semantics;
         scratch.infer.unit_fallback = !k.edition_of(file).at_least_2024();
         scratch.nodes.clear();
         scratch.facts.clear();

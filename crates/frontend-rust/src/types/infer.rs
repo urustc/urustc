@@ -224,7 +224,7 @@ pub enum Children {
 /// related through their items and inputs, merely distinct when those
 /// differ (release repair: `pending-projections/unrelated-variant-
 /// error`). The canonical types of `items`, each canonical.
-fn canon_items(items: &[T]) -> Short<TyId, 16> {
+pub(super) fn canon_items(items: &[T]) -> Short<TyId, 16> {
     let mut out = Short::new(0);
     out.extend(items.iter().map(|t| t.0));
     out
@@ -588,6 +588,10 @@ pub struct Infer {
     /// kept in [`Self::deferred`] until the projection's normalization
     /// binds it (`Body::flush_deferred`; linear: keyed by projection).
     pub defer_projections: bool,
+    /// Whether a variable's value keeps the lifetimes the body names it with
+    /// where a function pointer's binder is around the variable, as the
+    /// semantic view records it.
+    pub keeps_outer: bool,
     /// Diverging variables fall back to `()`, not `!`: the body belongs to
     /// a crate before edition 2024 (rustc's `DivergingFallbackBehavior::
     /// ToUnit` by the session edition).
@@ -3447,6 +3451,27 @@ impl Infer {
         }
     }
 
+    /// Moves the resolved children `items` of a local structure under its
+    /// own `level` binders, where they name a lifetime: a variable's value
+    /// is the body's, and names none of theirs ([`Self::resolve_shifted`]).
+    fn shift_children(
+        &mut self,
+        children: (u32, u32),
+        items: &mut [TyId],
+        level: u32,
+        types: &mut Types,
+    ) {
+        if !items.iter().any(|&t| types.has_regions(t)) {
+            return;
+        }
+        for (at, item) in (children.0..).zip(items) {
+            let child = self.children[at as usize];
+            if let Some(shifted) = self.resolve_shifted(child, level, types) {
+                *item = shifted;
+            }
+        }
+    }
+
     /// Interns a local structure whose children are resolved.
     fn intern_shape(&mut self, shape: u32, types: &mut Types) -> TyId {
         let kind = match self.shapes[shape as usize] {
@@ -3464,9 +3489,17 @@ impl Infer {
                 params,
                 result,
             } => {
-                let items = self.resolved_list(params);
-                let result = self.resolved_child(result);
-                let ty = types.function_abi(binders, &items, result, is_unsafe, c_abi);
+                let mut items = self.resolved_list(params);
+                let mut output = self.resolved_child(result);
+                let shifts = binders > 0 && !self.keeps_outer;
+                if shifts {
+                    self.shift_children(params, &mut items, 1, types);
+                }
+                if shifts && types.has_regions(output) {
+                    let shifted = self.resolve_shifted(result, 1, types);
+                    output = shifted.unwrap_or(output);
+                }
+                let ty = types.function_abi(binders, &items, output, is_unsafe, c_abi);
                 self.items = items;
                 return ty;
             }
@@ -3523,13 +3556,8 @@ impl Infer {
                 // impl `A<&'a u8> for S<'a>` decides `?T`) but a
                 // projection's that stands there.
                 let level = types.object_level(types.list(shape));
-                if level > 0 && items.iter().any(|&t| types.has_regions(t)) {
-                    let children = self.local_children(targs);
-                    for (item, child) in items.iter_mut().zip(children) {
-                        if let Some(shifted) = self.resolve_shifted(child, level, types) {
-                            *item = shifted;
-                        }
-                    }
+                if level > 0 {
+                    self.shift_children(targs, &mut items, level, types);
                 }
                 let targs = types.intern_list(&items);
                 self.items = items;

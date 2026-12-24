@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-object-and-pointer-inputs/main.rs",
+  "source_sha256": "c453fa2b651964b0600c2c0c42ba42b05fe2911d550bebdc59bbfe532c2da0cc",
+  "stdout": "one 1\nthree 2\ntwo 7\n4\n7\ntrue\nfalse\nSome(0)\n"
+}

@@ -7,7 +7,7 @@
 
 use super::TResult;
 use super::body::Body;
-use super::infer::{Shape, T, View};
+use super::infer::{Shape, T, VarKind, View, canon_items};
 use super::ty::{self, Region, TyKind};
 
 impl Body<'_, '_> {
@@ -88,11 +88,12 @@ impl Body<'_, '_> {
         let mut objects: Vec<(u32, T)> = Vec::new();
         // The variables an unsized type decides.
         let mut unsized_vars: Vec<u32> = Vec::new();
-        let mut stack = vec![(result, expected)];
+        // Each pair is `under` function binders deep.
+        let mut stack = vec![(result, expected, 0)];
         // Signatures nest at most the expression parser's nesting
         // budget.
         let mut budget = 4096u32;
-        while let Some((f, e)) = stack.pop() {
+        while let Some((f, e, under)) = stack.pop() {
             budget = budget.saturating_sub(1);
             if budget == 0 {
                 break;
@@ -116,6 +117,9 @@ impl Body<'_, '_> {
                     if binds.iter().any(|b| b.0 == var) {
                         continue;
                     }
+                    let Some(e) = self.out_of_binders(e, under) else {
+                        continue;
+                    };
                     binds.push((var, e));
                     // A closure argument still deduces its signature from
                     // the object (rustc's `deduce_closure_signature`:
@@ -135,7 +139,8 @@ impl Body<'_, '_> {
                 (View::Adt(a, fa), View::Adt(b, ea)) if a == b => {
                     let n = self.inf.child_count(fa, types);
                     for at in 0..n.min(self.inf.child_count(ea, types)) {
-                        stack.push((self.inf.child(fa, types, at), self.inf.child(ea, types, at)));
+                        let (f, e) = (self.inf.child(fa, types, at), self.inf.child(ea, types, at));
+                        stack.push((f, e, under));
                     }
                 }
                 (View::Tuple(fa), View::Tuple(ea)) => {
@@ -145,15 +150,16 @@ impl Body<'_, '_> {
                             stack.push((
                                 self.inf.child(fa, types, at),
                                 self.inf.child(ea, types, at),
+                                under,
                             ));
                         }
                     }
                 }
                 (View::Reference(m, _, a), View::Reference(n, _, b)) if m == n => {
-                    stack.push((a, b))
+                    stack.push((a, b, under))
                 }
-                (View::Pointer(m, a), View::Pointer(n, b)) if m == n => stack.push((a, b)),
-                (View::Slice(a), View::Slice(b)) => stack.push((a, b)),
+                (View::Pointer(m, a), View::Pointer(n, b)) if m == n => stack.push((a, b, under)),
+                (View::Slice(a), View::Slice(b)) => stack.push((a, b, under)),
                 (
                     View::Function {
                         is_unsafe: ua,
@@ -171,21 +177,35 @@ impl Body<'_, '_> {
                     let n = self.inf.child_count(fa, types);
                     if n == self.inf.child_count(ea, types) {
                         let child = |list, at| self.inf.child(list, types, at);
-                        stack.extend((0..n).map(|at| (child(fa, at), child(ea, at))));
-                        stack.push((ra, rb));
+                        stack.extend((0..n).map(|at| (child(fa, at), child(ea, at), under + 1)));
+                        stack.push((ra, rb, under + 1));
                     }
                 }
-                (View::Array(a, n), View::Array(b, m)) if n == m => stack.push((a, b)),
+                (View::Array(a, n), View::Array(b, m)) if n == m => stack.push((a, b, under)),
                 // A const-generic length meets the expected one
                 // (`vec![..]` under `Vec<Box<dyn Shape>>` is
                 // `box_assume_init_into_vec_unsafe::<T, N>`'s `[T; N]`).
                 (View::ArrayN(a, n), View::Array(b, m)) => {
                     let len = T::canon(self.cx.out.types.const_value(ty::USIZE, u128::from(m)));
-                    stack.extend([(a, b), (n, len)]);
+                    stack.extend([(a, b, under), (n, len, under)]);
                 }
-                (View::ArrayN(a, n), View::ArrayN(b, m)) => stack.extend([(a, b), (n, m)]),
-                (View::Array(a, _), View::ArrayN(b, _)) => stack.push((a, b)),
-                _ => {}
+                (View::ArrayN(a, n), View::ArrayN(b, m)) => {
+                    stack.extend([(a, b, under), (n, m, under)])
+                }
+                (View::Array(a, _), View::ArrayN(b, _)) => stack.push((a, b, under)),
+                // Objects of one trait (`Box<dyn Fn(M)>` under `Box<dyn
+                // Fn(u8)>`).
+                _ => {
+                    let (f, e) = (self.inf.shallow(f), self.inf.shallow(e));
+                    if f.as_canon().is_none()
+                        && let Some((shape, fa)) = self.inf.object_targs(f, types)
+                        && let Some((other, ea)) = self.inf.object_targs(e, types)
+                        && shape == other
+                    {
+                        let under = under + types.object_level(types.list(shape));
+                        stack.extend(fa.into_iter().zip(ea).map(|(f, e)| (f, e, under)));
+                    }
+                }
             }
         }
         // rustc relates the expectation to the formal result by
@@ -233,7 +253,7 @@ impl Body<'_, '_> {
             // An unsized expectation is no argument hint (rustc's
             // `ExpectRvalueLikeUnsized`: `Box::new(x)` for `Box<dyn Tr>`);
             // a pointer to one is (`V(&x)` for `V<dyn Tr>`).
-            let input = self.bind_formal(p, &binds, 0);
+            let input = self.bind_formal(p, &binds, (0, 0));
             inputs
                 .push(input.filter(|&input| unsized_vars.is_empty() || !self.unsized_tail(input)));
         }
@@ -293,45 +313,55 @@ impl Body<'_, '_> {
     /// formal's argument sees its expectation too (`V(Some(&mut n))`
     /// under `V<&u8>` checks `Some(&mut n)` against `Option<&u8>`, and
     /// `&mut n` coerces to `&u8`). `None` when nothing is replaced.
-    fn bind_formal(&mut self, formal: T, binds: &[(u32, T)], depth: u32) -> Option<T> {
+    /// It is `depth` types deep, under `under` function binders.
+    fn bind_formal(
+        &mut self,
+        formal: T,
+        binds: &[(u32, T)],
+        (depth, under): (u32, u32),
+    ) -> Option<T> {
         // A canonical formal names no variable; signatures nest at most
         // a few levels deep where an expectation can still help.
         if formal.as_canon().is_some() || binds.is_empty() || depth > 64 {
             return None;
         }
+        let inner = (depth + 1, under);
         match self.view(formal) {
-            View::Var(var) => binds.iter().find(|b| b.0 == var).map(|b| b.1),
+            View::Var(var) => {
+                let &(_, bound) = binds.iter().find(|b| b.0 == var)?;
+                Some(self.under_binders(bound, under))
+            }
             View::Tuple(children) => {
-                let items = self.bind_children(children, binds, depth)?;
+                let items = self.bind_children(children, binds, (depth, under))?;
                 Some(self.inf.tuple(&items))
             }
             View::Adt(def, children) => {
                 let args = self.inf.adt_args(formal, &self.cx.out.types)?;
-                let items = self.bind_children(children, binds, depth)?;
+                let items = self.bind_children(children, binds, (depth, under))?;
                 Some(self.inf.adt(def, args, &items))
             }
             View::Reference(mutable, region, referent) => {
-                let referent = self.bind_formal(referent, binds, depth + 1)?;
+                let referent = self.bind_formal(referent, binds, inner)?;
                 Some(self.inf.shape(Shape::Reference(mutable, region, referent)))
             }
             View::Pointer(mutable, pointee) => {
-                let pointee = self.bind_formal(pointee, binds, depth + 1)?;
+                let pointee = self.bind_formal(pointee, binds, inner)?;
                 Some(self.inf.shape(Shape::Pointer(mutable, pointee)))
             }
             View::Array(element, n) => {
-                let element = self.bind_formal(element, binds, depth + 1)?;
+                let element = self.bind_formal(element, binds, inner)?;
                 Some(self.inf.shape(Shape::Array(element, n)))
             }
             View::Slice(element) => {
-                let element = self.bind_formal(element, binds, depth + 1)?;
+                let element = self.bind_formal(element, binds, inner)?;
                 Some(self.inf.shape(Shape::Slice(element)))
             }
             // A const-generic array's element and length (`vec![..]`
             // elements under `Vec<Box<dyn Shape>>` coerce to the object).
             View::ArrayN(element, len) => {
                 let (e, n) = (
-                    self.bind_formal(element, binds, depth + 1),
-                    self.bind_formal(len, binds, depth + 1),
+                    self.bind_formal(element, binds, inner),
+                    self.bind_formal(len, binds, inner),
                 );
                 if e.is_none() && n.is_none() {
                     return None;
@@ -348,8 +378,8 @@ impl Body<'_, '_> {
                 params,
                 result,
             } => {
-                let inputs = self.bind_children(params, binds, depth);
-                let output = self.bind_formal(result, binds, depth + 1);
+                let inputs = self.bind_children(params, binds, (depth, under + 1));
+                let output = self.bind_formal(result, binds, (depth + 1, under + 1));
                 if inputs.is_none() && output.is_none() {
                     return None;
                 }
@@ -364,8 +394,36 @@ impl Body<'_, '_> {
                 let output = output.unwrap_or(result);
                 Some((self.inf).function_abi(binders, &inputs, output, is_unsafe, c_abi))
             }
-            _ => None,
+            _ => self.bind_object(formal, binds, (depth, under)),
         }
+    }
+
+    /// [`Body::bind_formal`] of a trait object: a closure behind it reads its
+    /// inputs there (`H(Box::new(|m| m.1))` under `H<(u8, u8)>` for `struct
+    /// H<M>(Box<dyn Fn(M) -> u8>)`).
+    fn bind_object(
+        &mut self,
+        formal: T,
+        binds: &[(u32, T)],
+        (depth, under): (u32, u32),
+    ) -> Option<T> {
+        let object = self.inf.shallow(formal);
+        let (args, region) = self.inf.object_regions(object)?;
+        let types = &self.cx.out.types;
+        let (shape, targs) = self.inf.object_targs(object, types)?;
+        let under = under + types.object_level(types.list(shape));
+        let targs = self.bind_each(targs, binds, (depth, under))?;
+        if targs.iter().any(|t| t.as_canon().is_none()) {
+            return Some(self.inf.dynamic((shape, args, region), &targs));
+        }
+        let types = &mut self.cx.out.types;
+        let targs = types.intern_list(&canon_items(&targs));
+        Some(T::canon(types.intern(TyKind::Dynamic {
+            shape,
+            args,
+            targs,
+            region,
+        })))
     }
 
     /// The children of a formal with [`Body::bind_formal`] applied to
@@ -374,16 +432,27 @@ impl Body<'_, '_> {
         &mut self,
         children: super::infer::Children,
         binds: &[(u32, T)],
-        depth: u32,
+        (depth, under): (u32, u32),
     ) -> Option<Vec<T>> {
         let types = &self.cx.out.types;
         let items: Vec<T> = (0..self.inf.child_count(children, types))
             .map(|at| self.inf.child(children, types, at))
             .collect();
+        self.bind_each(items, binds, (depth, under))
+    }
+
+    /// `items` with [`Body::bind_formal`] applied to each, when it replaces
+    /// any.
+    fn bind_each(
+        &mut self,
+        items: Vec<T>,
+        binds: &[(u32, T)],
+        (depth, under): (u32, u32),
+    ) -> Option<Vec<T>> {
         let mut changed = false;
         let mut out = Vec::with_capacity(items.len());
         for t in items {
-            match self.bind_formal(t, binds, depth + 1) {
+            match self.bind_formal(t, binds, (depth + 1, under)) {
                 Some(b) => {
                     changed = true;
                     out.push(b);
@@ -392,5 +461,31 @@ impl Body<'_, '_> {
             }
         }
         changed.then_some(out)
+    }
+
+    /// A part `t` of an expectation, `under` function binders deep, as a
+    /// type of the body, if it names none of those binders' lifetimes: a
+    /// parameter never captures one. The semantic view keeps its regions.
+    fn out_of_binders(&mut self, t: T, under: u32) -> Option<T> {
+        let types = &mut self.cx.out.types;
+        if under == 0 || self.cx.semantics || !self.inf.holds_regions(t, types) {
+            return Some(t);
+        }
+        let ty = t.as_canon()?;
+        (!types.binds_within(ty, under)).then(|| T::canon(types.unshift(ty, under)))
+    }
+
+    /// Type `t` of the body as a part `under` function binders deep: what
+    /// is not known of it yet stands there as a variable does.
+    fn under_binders(&mut self, t: T, under: u32) -> T {
+        if under == 0 || self.cx.semantics || !self.inf.holds_regions(t, &self.cx.out.types) {
+            return t;
+        }
+        if let Some(ty) = t.as_canon() {
+            return T::canon(self.cx.out.types.shift(ty, under));
+        }
+        let placed = self.inf.new_var(VarKind::General);
+        let _ = self.inf.unify(placed, t, &self.cx.out.types);
+        placed
     }
 }

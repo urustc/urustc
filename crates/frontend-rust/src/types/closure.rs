@@ -206,6 +206,9 @@ pub struct Closures {
 pub struct Pending {
     pub id: u32,
     pub sig: T,
+    /// Whether `sig` is its expectation's signature, a callable bound's or
+    /// an object's: under a binder that is not the body's.
+    pub deduced: bool,
     /// The expectation's signature of an annotated closure.
     pub expected: Option<T>,
     /// A generated body's yielded type and a coroutine's resume input.
@@ -415,9 +418,12 @@ impl Body<'_, '_> {
                 self.cx.out.closures.open_inputs.insert(id, open);
             }
         }
-        let (sig, expected) = match exp_sig {
-            Some(sig) if !annotated && exp_params.len() == nodes.len() => (sig, None),
-            _ => (self.inf.function(0, &inputs, result, false), exp_sig),
+        let (sig, deduced, expected) = match exp_sig {
+            Some(sig) if !annotated && exp_params.len() == nodes.len() => (sig, true, None),
+            _ => {
+                let own = self.inf.function(0, &inputs, result, false);
+                (own, false, exp_sig)
+            }
         };
         // An async closure's call gives the future whose body is written.
         let (body, sig, written) = match is_async {
@@ -433,6 +439,7 @@ impl Body<'_, '_> {
         self.closures.push(Pending {
             id,
             sig,
+            deduced,
             expected,
             yields: None,
             resume: None,
@@ -1284,7 +1291,8 @@ impl Body<'_, '_> {
                 self.cx.out.types.hide(sig);
             }
             self.finish_generated(&p)?;
-            if let Some(written) = p.written.and_then(|w| self.resolve(w)) {
+            let written = (p.written).and_then(|w| self.resolved_signature(w, p.deduced));
+            if let Some(written) = written {
                 self.cx.out.closures.recs[p.id as usize].written = written;
             }
             // The body's lifetimes in it are not its binder's
@@ -1339,9 +1347,7 @@ impl Body<'_, '_> {
     /// Pending closure `p`'s signature once inference ends; one it left
     /// open is the body's error, a generated body's its own.
     fn resolved_closure_sig(&mut self, p: &Pending) -> TResult<TyId> {
-        let deduced = self.cx.out.closures.recs[p.id as usize].bound_sig;
-        let resolved = self.resolved_signature(p.sig, deduced);
-        if let Some(ty) = resolved {
+        if let Some(ty) = self.resolved_signature(p.sig, p.deduced) {
             return Ok(ty);
         }
         let generated = self.cx.out.types.closures[p.id as usize].generated;

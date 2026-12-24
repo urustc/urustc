@@ -255,6 +255,7 @@ impl Body<'_, '_> {
             self.closures.push(Pending {
                 id,
                 sig,
+                deduced: false,
                 expected: None,
                 yields: None,
                 resume: None,
