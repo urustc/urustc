@@ -884,6 +884,11 @@ round, and `option` returns one whose number is the same on both paths. Leave
 the word whole where every round hands it on (`moved_whole`), and where a
 part is smaller than a half (`smaller_piece`).
 
+In `721-zero-behind-an-address`, the comparison `0 > byte` of `620-byte-mask`
+finds its zero through the address of a constant. Recognize it there too, in
+`signs` and in the loop of `count_signs`. The constant that `further_on`
+loads lies behind the zeros, and `main` writes the global of `below_limit`.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

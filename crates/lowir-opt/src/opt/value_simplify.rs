@@ -1292,14 +1292,20 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         if def.op == Opcode::Vector {
             return VectorOp(def.sub) == VectorOp::Pzero;
         }
-        if def.op != Opcode::Load
-            || def.flags & IF_VOLATILE.0 != 0
-            || !def.ops[0].is(ValueKind::Symbol)
+        if def.op != Opcode::Load || def.flags & IF_VOLATILE.0 != 0 {
+            return false;
+        }
+        let mut from = def.ops[0];
+        if let Some(address) = self.producer_view(from)
+            && address.op == Opcode::Addr
         {
+            from = address.ops[0];
+        }
+        if !from.is(ValueKind::Symbol) {
             return false;
         }
         let program = self.c.program();
-        let symbol = def.ops[0].index;
+        let symbol = from.index;
         let entry = &program.symbols[symbol as usize];
         if entry.metadata.facts.binding != SBM_INTERNAL || !constant_contents(program, symbol, None)
         {

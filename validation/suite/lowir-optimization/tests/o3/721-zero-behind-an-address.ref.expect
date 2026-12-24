@@ -1,0 +1,8 @@
+# explicit-outcomes
+
+count(vector) == 1 in @signs
+count(load) == 1 in @signs
+none(vector pcmpgtb) in @count_signs
+# These compare with something else than zero.
+count(vector pcmpgtb) == 1 in @further_on
+count(vector pcmpgtb) == 1 in @below_limit

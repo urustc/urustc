@@ -1,0 +1,130 @@
+global @zeroes : obj<16x16> [storage=readonly, binding=internal] = {
+  zero 16
+}
+global @table : obj<32x16> [storage=readonly, binding=internal] = {
+  zero 16
+  i64 72340172838076673
+  i64 72340172838076673
+}
+global @limit : obj<16x16> [binding=internal] = {
+  zero 16
+}
+global @input : obj<16x16> = {
+  u8 128
+  u8 127
+  u8 255
+  zero 12
+  u8 129
+}
+
+function @signs(%p : ptr) -> i32 [no_inline=yes] {
+  block ^entry:
+    %bytes = load v128 %p
+    %bits = vector pmovmskb %bytes
+    return i32 %bits
+}
+function @count_signs(%p : ptr, %rounds : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    branch %rounds, ^loop_preheader_1, ^done
+
+  block ^loop_preheader_1:
+    %t1 = binary and i64 %rounds, -4
+    branch %t1, ^loop_preheader_2, ^wide_tail_5
+
+  block ^loop_preheader_2:
+    %t2 = binary sub i64 %rounds, %t1
+    jump ^unrolled_3
+
+  block ^unrolled_3:
+    %t3 = phi i64 [^loop_preheader_2: 0, ^unrolled_3: %t20]
+    %t4 = phi i64 [^loop_preheader_2: %rounds, ^unrolled_3: %t21]
+    %t5 = load volatile v128 %p
+    %t6 = vector pmovmskb %t5
+    %t7 = convert zext i64 i32 %t6
+    %t8 = binary add i64 %t3, %t7
+    %t9 = load volatile v128 %p
+    %t10 = vector pmovmskb %t9
+    %t11 = convert zext i64 i32 %t10
+    %t12 = binary add i64 %t8, %t11
+    %t13 = load volatile v128 %p
+    %t14 = vector pmovmskb %t13
+    %t15 = convert zext i64 i32 %t14
+    %t16 = binary add i64 %t12, %t15
+    %t17 = load volatile v128 %p
+    %t18 = vector pmovmskb %t17
+    %t19 = convert zext i64 i32 %t18
+    %t20 = binary add i64 %t16, %t19
+    %t21 = binary sub i64 %t4, 4
+    %t22 = cmp ne i64 %t2, %t21
+    branch %t22, ^unrolled_3, ^loop_exit_4
+
+  block ^loop_exit_4:
+    branch %t21, ^wide_tail_5, ^done
+
+  block ^wide_tail_5:
+    %t23 = phi i64 [^loop_preheader_1: 0, ^loop_exit_4: %t20]
+    %t24 = phi i64 [^loop_preheader_1: %rounds, ^loop_exit_4: %t21]
+    jump ^body
+
+  block ^body:
+    %t25 = phi i64 [^body: %more, ^wide_tail_5: %t23]
+    %t26 = phi i64 [^body: %less, ^wide_tail_5: %t24]
+    %bytes = load volatile v128 %p
+    %bits = vector pmovmskb %bytes
+    %wide = convert zext i64 i32 %bits
+    %more = binary add i64 %wide, %t25
+    %less = binary sub i64 %t26, 1
+    branch %less, ^body, ^done
+
+  block ^done:
+    %t32 = phi i64 [^entry: 0, ^body: %more, ^loop_exit_4: %t20]
+    return i64 %t32
+}
+function @further_on(%p : ptr) -> i32 [no_inline=yes] {
+  block ^entry:
+    %start = addr @table
+    %where = index u8 %start, 16
+    %ones = load v128 %where
+    %bytes = load v128 %p
+    %small = vector pcmpgtb %ones, %bytes
+    %bits = vector pmovmskb %small
+    return i32 %bits
+}
+function @below_limit(%p : ptr) -> i32 [no_inline=yes] {
+  block ^entry:
+    %where = addr @limit
+    %limit = load v128 %where
+    %bytes = load v128 %p
+    %small = vector pcmpgtb %limit, %bytes
+    %bits = vector pmovmskb %small
+    return i32 %bits
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %p = addr @input
+    %limit = addr @limit
+    store i64 72340172838076673, %limit
+    %a = call i32 @signs(%p)
+    %b = call i64 @count_signs(%p, 3)
+    %c = call i32 @further_on(%p)
+    %d = call i32 @below_limit(%p)
+    %a_wrong = cmp ne i32 %a, 32773
+    branch %a_wrong, ^x1, ^b2
+
+  block ^b2:
+    %b_wrong = cmp ne i64 %b, 98319
+    branch %b_wrong, ^x2, ^b3
+
+  block ^b3:
+    %d_wrong = cmp ne i32 %d, 33021
+    %t10 = select i32 %d_wrong, 4, 0
+    %t11 = cmp ne i32 %c, 65533
+    %t12 = select i32 %t11, 3, %t10
+    return i32 %t12
+
+  block ^x1:
+    return i32 1
+
+  block ^x2:
+    return i32 2
+}
