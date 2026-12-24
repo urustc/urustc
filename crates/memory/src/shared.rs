@@ -8,14 +8,34 @@
 //! * `InplaceShared<T>` models `std::make_shared<T>()`: one request holds the
 //!   counts and then T. The value is a single non-null pointer.
 //!
-//! Counts are plain single-thread counters; neither owner is Send or Sync.
+//! The counts are atomic, so owners on several threads may share an object that
+//! those threads may use.
 
 use super::BadAlloc;
 use super::owned::Owned;
-use std::cell::Cell;
 use std::marker::PhantomData;
 use std::mem::MaybeUninit;
 use std::ptr::NonNull;
+use std::sync::atomic::{AtomicI32, Ordering, fence};
+
+/// Counts one more owner. The caller is an owner, so the count is positive
+/// and the object stays live meanwhile.
+fn retain(strong: &AtomicI32) {
+    let count = strong.fetch_add(1, Ordering::Relaxed);
+    if count <= 0 || count == i32::MAX {
+        std::process::abort();
+    }
+}
+
+/// Counts one owner less; whether it was the last. Everything the other
+/// owners did with the object then happened before this returns.
+fn release(strong: &AtomicI32) -> bool {
+    let last = strong.fetch_sub(1, Ordering::Release) == 1;
+    if last {
+        fence(Ordering::Acquire);
+    }
+    last
+}
 
 /// The control block of `Shared<T>`, laid out as the C++ one: a dispatch
 /// word, the strong count, the weak count and the object pointer.
@@ -23,7 +43,7 @@ use std::ptr::NonNull;
 struct Control {
     /// The C++ dispatch-table word. It is never read, so it is left unwritten.
     _dispatch: MaybeUninit<usize>,
-    strong: Cell<i32>,
+    strong: AtomicI32,
     /// Starts at 1 and never changes, so it is never read.
     _weak: i32,
     /// The owned object, recorded as in the C++ block; drops use the owner's
@@ -44,6 +64,13 @@ pub struct Shared<T> {
     control: *mut Control,
     _owns: PhantomData<T>,
 }
+
+// SAFETY: owners on several threads read one T, so T is Sync, and the last of
+// them drops it, so T is Send; the count is atomic. The object is reached
+// mutably only by the sole owner.
+unsafe impl<T: Send + Sync> Send for Shared<T> {}
+// SAFETY: as for Send; a shared owner gives out only &T and further owners.
+unsafe impl<T: Send + Sync> Sync for Shared<T> {}
 
 impl<T> Default for Shared<T> {
     fn default() -> Self {
@@ -66,7 +93,7 @@ impl<T> Shared<T> {
         let control = Owned::try_new_with(|| {
             Ok::<_, BadAlloc>(Control {
                 _dispatch: MaybeUninit::uninit(),
-                strong: Cell::new(1),
+                strong: AtomicI32::new(1),
                 _weak: 1,
                 _object: object.as_ptr().cast(),
             })
@@ -84,7 +111,7 @@ impl<T> Shared<T> {
 
     fn control(&self) -> Option<&Control> {
         // SAFETY: by the type invariant a non-null control block is live
-        // while this owner is. Its count is only changed through its Cell.
+        // while this owner is. Its count is only changed as an atomic.
         unsafe { self.control.as_ref() }
     }
 
@@ -110,7 +137,8 @@ impl<T> Shared<T> {
 
     /// The object, only while this is its sole strong owner.
     pub fn get_mut(&mut self) -> Option<&mut T> {
-        if self.control()?.strong.get() != 1 {
+        // Acquire: the owners there were have finished with the object.
+        if self.control()?.strong.load(Ordering::Acquire) != 1 {
             return None;
         }
         // SAFETY: the object is live, and no other owner exists, so the
@@ -122,11 +150,7 @@ impl<T> Shared<T> {
 impl<T> Clone for Shared<T> {
     fn clone(&self) -> Self {
         if let Some(control) = self.control() {
-            let strong = control.strong.get();
-            if strong <= 0 || strong == i32::MAX {
-                std::process::abort();
-            }
-            control.strong.set(strong + 1);
+            retain(&control.strong);
         }
         Self {
             object: self.object,
@@ -143,9 +167,7 @@ impl<T> Drop for Shared<T> {
         let Some(control) = self.control() else {
             return;
         };
-        let strong = control.strong.get() - 1;
-        control.strong.set(strong);
-        if strong != 0 {
+        if !release(&control.strong) {
             return;
         }
         // SAFETY: this was the last strong owner, so nothing else reaches
@@ -166,7 +188,7 @@ impl<T> Drop for Shared<T> {
 struct Inplace<T> {
     /// The C++ dispatch-table word. It is never read, so it is left unwritten.
     _dispatch: MaybeUninit<usize>,
-    strong: Cell<i32>,
+    strong: AtomicI32,
     /// Starts at 1 and never changes, so it is never read.
     _weak: i32,
     value: T,
@@ -179,6 +201,12 @@ pub struct InplaceShared<T> {
     _owns: PhantomData<T>,
 }
 
+// SAFETY: as for Shared: T may be read from and dropped on any owner's
+// thread, and the count is atomic.
+unsafe impl<T: Send + Sync> Send for InplaceShared<T> {}
+// SAFETY: as for Send; a shared owner gives out only &T and further owners.
+unsafe impl<T: Send + Sync> Sync for InplaceShared<T> {}
+
 impl<T> InplaceShared<T> {
     /// Requests the block, then runs `constructor`; if it fails, the block
     /// is released.
@@ -188,7 +216,7 @@ impl<T> InplaceShared<T> {
         let block = Owned::try_new_with(|| {
             Ok::<_, E>(Inplace {
                 _dispatch: MaybeUninit::uninit(),
-                strong: Cell::new(1),
+                strong: AtomicI32::new(1),
                 _weak: 1,
                 value: constructor()?,
             })
@@ -203,7 +231,7 @@ impl<T> InplaceShared<T> {
 
     fn inner(&self) -> &Inplace<T> {
         // SAFETY: by the type invariant the block is live and initialized
-        // while this owner is. The count is only changed through its Cell,
+        // while this owner is. The count is only changed as an atomic,
         // and the value is reached only through shared references.
         unsafe { self.block.as_ref() }
     }
@@ -219,12 +247,7 @@ impl<T> std::ops::Deref for InplaceShared<T> {
 
 impl<T> Clone for InplaceShared<T> {
     fn clone(&self) -> Self {
-        let strong = &self.inner().strong;
-        let count = strong.get();
-        if count == i32::MAX {
-            std::process::abort();
-        }
-        strong.set(count + 1);
+        retain(&self.inner().strong);
         Self {
             block: self.block,
             _owns: PhantomData,
@@ -235,10 +258,7 @@ impl<T> Clone for InplaceShared<T> {
 impl<T> Drop for InplaceShared<T> {
     /// The last owner drops T and then releases the block.
     fn drop(&mut self) {
-        let strong = &self.inner().strong;
-        let count = strong.get() - 1;
-        strong.set(count);
-        if count != 0 {
+        if !release(&self.inner().strong) {
             return;
         }
         // SAFETY: this was the last owner, so nothing else reaches the

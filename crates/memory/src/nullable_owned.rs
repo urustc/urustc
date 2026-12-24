@@ -10,6 +10,12 @@ pub struct NullableOwned<T> {
     pointer: *mut T,
 }
 
+// SAFETY: this is the sole owner of its T, as Option<Box> is; moving or
+// sharing the owner moves or shares T.
+unsafe impl<T: Send> Send for NullableOwned<T> {}
+// SAFETY: as above; safe code reads T through a shared owner and nothing more.
+unsafe impl<T: Sync> Sync for NullableOwned<T> {}
+
 impl<T> Default for NullableOwned<T> {
     fn default() -> Self {
         Self {

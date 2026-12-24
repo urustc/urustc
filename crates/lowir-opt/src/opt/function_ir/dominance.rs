@@ -2163,8 +2163,11 @@ fn seek_data_item(
         return Ok(0);
     }
     let key = u64::from(global.first_item) << 32 | u64::from(global.item_count);
-    let mut cache = program.data_item_offsets.borrow_mut();
-    let offsets = cache.subscript(key)?;
+    let mut cache = program
+        .data_item_offsets
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let offsets = cache.entry(key).or_default();
     if offsets.is_empty() {
         vector::reserve(offsets, ((global.item_count - 1) / stride + 1) as usize)?;
         let mut cursor = 0u64;

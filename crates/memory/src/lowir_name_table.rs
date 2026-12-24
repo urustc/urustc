@@ -12,6 +12,13 @@ pub struct NameTable<A = Owned<Arena>> {
     pub(super) arena_: A,
 }
 
+// SAFETY: the spellings lie in the arena the table owns and moves with, and
+// nothing outside the table keeps a pointer into it that safe code can use.
+unsafe impl Send for NameTable {}
+// SAFETY: a shared table is only read: its entries, its index and the
+// spellings, which no operation changes once they are written.
+unsafe impl Sync for NameTable {}
+
 #[repr(C)]
 pub(super) struct Entry {
     pub(super) spelling: *const u8,

@@ -34,6 +34,8 @@ pub struct BorrowedCStr<'a>(NonNull<c_char>, PhantomData<&'a CStr>);
 // SAFETY: the referent is immutable and live for 'a, just as for &'a CStr.
 // Cross-thread shared access to the handle only permits immutable reads.
 unsafe impl Sync for BorrowedCStr<'_> {}
+// SAFETY: as above: the handle is a shared borrow of immutable bytes.
+unsafe impl Send for BorrowedCStr<'_> {}
 
 impl<'a> BorrowedCStr<'a> {
     /// Retain the provenance of the entire C string, not just its first byte.

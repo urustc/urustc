@@ -6,7 +6,6 @@ use super::lowir_name_table_h::{NameId, NameTable};
 use super::lowir_program_h::*;
 use super::lowir_types_h::{ExceptionAbi, IF_SIGNATURE, Opcode, ValueKind, is_terminator};
 use super::target_model_h as target_model;
-use crate::compat::integer_map::IntegerMap;
 use crate::compat::owned::Owned;
 use crate::compat::{BadAlloc, vector};
 use std::ffi::CStr;
@@ -142,7 +141,7 @@ impl Program {
             order: Vec::new(),
             globals: Vec::new(),
             data_items: Vec::new(),
-            data_item_offsets: IntegerMap::new().into(),
+            data_item_offsets: Default::default(),
             functions: Vec::new(),
             signatures: Vec::new(),
             parameters: Vec::new(),
@@ -680,10 +679,7 @@ impl Drop for Program {
         drop(std::mem::take(&mut self.parameters));
         drop(std::mem::take(&mut self.signatures));
         drop(std::mem::take(&mut self.functions));
-        drop(std::mem::replace(
-            self.data_item_offsets.get_mut(),
-            IntegerMap::new(),
-        ));
+        drop(std::mem::take(&mut self.data_item_offsets));
         drop(std::mem::take(&mut self.data_items));
         drop(std::mem::take(&mut self.globals));
         drop(std::mem::take(&mut self.order));

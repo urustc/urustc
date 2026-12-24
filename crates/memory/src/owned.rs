@@ -8,6 +8,12 @@ pub struct Owned<T> {
     pointer: *mut T,
 }
 
+// SAFETY: this is the sole owner of its T, as Box is; moving or sharing the
+// owner moves or shares T.
+unsafe impl<T: Send> Send for Owned<T> {}
+// SAFETY: as above; safe code reads T through a shared owner and nothing more.
+unsafe impl<T: Sync> Sync for Owned<T> {}
+
 impl<T> Owned<T> {
     pub fn try_new_with<E: From<BadAlloc>>(
         constructor: impl FnOnce() -> Result<T, E>,

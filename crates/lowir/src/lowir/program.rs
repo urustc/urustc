@@ -6,10 +6,10 @@ use super::lowir_name_table_h::{NameId, NameTable};
 pub use super::lowir_records_h::{BoundaryMetadata, Parameter, Signature, Slot};
 use super::lowir_types_h::{DataItemKind, GlobalInit, Type, data_alignment};
 use super::target_model_h as target_model;
-use crate::compat::integer_map::IntegerMap;
 use crate::compat::nullable_owned::NullableOwned;
-use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::convert::Infallible;
+use std::sync::Mutex;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -380,7 +380,7 @@ pub struct Program {
     pub globals: Vec<Global>,
     pub data_items: Vec<DataItem>,
     // Lazy sparse byte offsets for an immutable initializer range.
-    pub data_item_offsets: RefCell<IntegerMap<Vec<u64>, u64>>,
+    pub data_item_offsets: Mutex<BTreeMap<u64, Vec<u64>>>,
     pub functions: Vec<Function>,
     pub signatures: Vec<Signature>,
     pub parameters: Vec<Parameter>,
@@ -486,6 +486,12 @@ impl Program {
         }
     }
 }
+
+// The phases of a backend read one program from several threads.
+const _: () = {
+    const fn shared<T: Send + Sync>() {}
+    shared::<Program>();
+};
 
 pub trait DefinitionSink {
     type Error;
