@@ -1,0 +1,54 @@
+function @turn(%x : u32) -> u32 [no_inline=yes] {
+  block ^entry:
+    %up = binary shl u32 %x, 5
+    %down = binary ushr u32 %x, 27
+    %r = binary or u32 %up, %down
+    return u32 %r
+}
+function @weight(%at : ptr, %scale : f32) -> f32 [no_inline=yes] {
+  block ^entry:
+    %word = load f32 %at
+    %r = binary mul f32 %scale, %word
+    return f32 %r
+}
+function @both(%at : ptr, %out : ptr) -> f32 [no_inline=yes] {
+  block ^entry:
+    %word = load u32 %at
+    %value = copy f32 %word
+    %exponent = binary ushr u32 %word, 23
+    store u32 %exponent, %out
+    %r = binary add f32 %value, %value
+    return f32 %r
+}
+function @main() -> i32 [role=entry] {
+  slot $number : obj<4x4>
+  slot $part : obj<4x4>
+
+  block ^entry:
+    %t = call u32 @turn(2309737967)
+    %good_t = cmp eq u32 %t, 897170929
+    branch %good_t, ^load, ^bad
+
+  block ^load:
+    %n = addr $number
+    store u32 1075838976, %n
+    %w = call f32 @weight(%n, 2f)
+    %good_w = cmp eq f32 %w, 5f
+    branch %good_w, ^double, ^bad
+
+  block ^double:
+    %p = addr $part
+    %d = call f32 @both(%n, %p)
+    %good_d = cmp eq f32 %d, 5f
+    branch %good_d, ^stored, ^bad
+
+  block ^stored:
+    %stored = load u32 %p
+    %t10 = cmp eq u32 %stored, 128
+    %t11 = cmp eq i64 %t10, 0
+    %t12 = convert trunc i32 i64 %t11
+    return i32 %t12
+
+  block ^bad:
+    return i32 1
+}

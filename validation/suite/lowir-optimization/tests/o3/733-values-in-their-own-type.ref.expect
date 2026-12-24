@@ -1,0 +1,9 @@
+# explicit-outcomes
+
+# Both halves of the rotate are shifts of the word itself.
+none(convert) in @turn
+count(binary ushr) == 1 in @turn
+# The load has the type of its use.
+none(copy) in @weight
+# The integer is stored as well.
+count(load) == 1 in @both

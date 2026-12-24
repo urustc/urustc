@@ -973,6 +973,12 @@ registers in all. With every one of them kept, the loop saves and restores
 registers on the stack instead. Leave half of the registers to the values
 within a round: keep 8 of the vectors, and the other 8 in memory.
 
+In `733-values-in-their-own-type`, a value takes a way through another type
+and comes back. The low half of a shift of a zero-extended word is the shift
+of the word when no higher bit can reach it, so `turn` needs no conversion.
+In `weight` the only use of a loaded integer needs its bits as a float: load
+a float. In `both` the integer is needed as well, so the load stays as it is.
+
 In `740-address-in-each-thread` (`tests/host/o2`), a switch chooses one of
 several thread-local variables, and a global is set to the address of another.
 Each thread has its own copy of the variables, so none of these addresses is

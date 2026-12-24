@@ -136,6 +136,9 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         let (Some(a), Some(b)) = (outer_count, inner_count) else {
             return Ok(false);
         };
+        if self.turns(*prev, id, inner_width - b) {
+            return Ok(false);
+        }
         if a + inner_width > width {
             return Ok(false);
         }
@@ -173,6 +176,27 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         narrow.ops[0] = Value::temp(temp);
         *result = narrow;
         Ok(true)
+    }
+    /// Whether the right shift `id` is one half of a rotate: an instruction
+    /// beside it shifts the same value left by the other `count` bits.
+    fn turns(&self, prev: InstId, id: InstId, count: u64) -> bool {
+        const NEAR: usize = 4;
+        let body = self.body();
+        let value = body.instructions[id as usize].ops[0];
+        let other_half = |at: InstId| {
+            body.instructions.get(at as usize).is_some_and(|shift| {
+                shift.op == Opcode::Binary
+                    && BinaryOp(shift.sub) == BinaryOp::Shl
+                    && shift.ops[0] == value
+                    && shift.ops[1].is(ValueKind::Integer)
+                    && body.literals[shift.ops[1].index as usize].low == count
+            })
+        };
+        let next = |at: &InstId| Some(body.instructions.get(*at as usize)?.next);
+        other_half(prev)
+            || std::iter::successors(next(&id), next)
+                .take(NEAR)
+                .any(other_half)
     }
     pub(super) fn project_or(
         &mut self,
@@ -794,9 +818,12 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                 let Some(load) = load else {
                     return Ok(false);
                 };
+                // The bits of a loaded float stay a copy: a target may have an
+                // instruction for what follows, as for an absolute value.
+                let same_class = typ.is_integer();
                 let ok = load.op == Opcode::Load
                     && load.flags & IF_VOLATILE.0 == 0
-                    && typ.is_integer()
+                    && (same_class || matches!(typ.kind(), TypeKind::F32 | TypeKind::F64))
                     && load.r#type.is_integer()
                     && storage_bytes(load.r#type) == storage_bytes(typ)
                     && typ.kind() != TypeKind::I128
@@ -817,7 +844,12 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                 let temp = body.temps.get_mut(loaded as usize).must();
                 let def = temp.def;
                 temp.r#type = typ;
-                body.instructions.get_mut(def as usize).must().r#type = typ;
+                let load = body.instructions.get_mut(def as usize).must();
+                load.r#type = typ;
+                if !same_class {
+                    // They are different types to a typed access.
+                    load.flags &= !IF_TYPED.0;
+                }
                 self.uses[loaded as usize] = kManyReaders;
                 *out = source;
                 Ok(true)

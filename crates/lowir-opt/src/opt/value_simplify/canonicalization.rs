@@ -1001,6 +1001,33 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             self.changed = true;
             return false;
         }
+        // The low half of a wider shift of a zero-extended value.
+        if let Some(def) = def
+            && def.op == Opcode::Binary
+            && BinaryOp(def.sub) == BinaryOp::UShr
+            && def.r#type == from
+            && def.ops[1].is(ValueKind::Integer)
+            && let Some(wide) = self.producer(def.ops[0])
+            && wide.op == Opcode::Convert
+            && ConvertOp(wide.sub) == ConvertOp::ZExt
+            && convert_source_type(&wide) == inst.r#type
+            && wide.ops[0].is(ValueKind::Temp)
+            && self.c.body.temps[wide.ops[0].index as usize].r#type == inst.r#type
+        {
+            let count = self.c.body.literals[def.ops[1].index as usize];
+            let bits = super::super::lowir_types_h::integer_bits(inst.r#type.kind());
+            if count.high == 0 && count.low < u64::from(bits) {
+                let slot = self.inst_mut(id);
+                slot.op = Opcode::Binary;
+                slot.sub = BinaryOp::UShr.0;
+                slot.flags = 0;
+                slot.immediate = 0;
+                slot.ops[0] = wide.ops[0];
+                slot.ops[1] = def.ops[1];
+                self.changed = true;
+                return false;
+            }
+        }
         if let Some(def) = def
             && def.op == Opcode::Convert
             && matches!(ConvertOp(def.sub), ConvertOp::ZExt | ConvertOp::SExt)
