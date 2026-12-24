@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-family-reborrows/main.rs",
+  "source_sha256": "1739c9b979e45fb1212a71066fa28bfa2e03cb30317c2d189061d6c7c5321d99",
+  "stdout": "key 3\nkey 3 ey 3\n"
+}

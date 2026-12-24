@@ -93,7 +93,7 @@ impl Body<'_, '_> {
                     TyKind::Projection {
                         def: y, targs: b, ..
                     },
-                ) if x == y && self.cx.semantics => {
+                ) if x == y => {
                     let (a, b) = (types.list(a), types.list(b));
                     if a.len() != b.len() {
                         return false;
