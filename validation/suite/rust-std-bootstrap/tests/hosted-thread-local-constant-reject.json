@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-thread-local-constant-reject/main.rs",
+  "source_sha256": "941150d96d80e6ecdcd5060ba00db95431aeb1e7f62643b36ea532e2b85a3491",
+  "rustc_bootstrap": true,
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "thread-local static cannot be used in a constant context"
+  }
+}

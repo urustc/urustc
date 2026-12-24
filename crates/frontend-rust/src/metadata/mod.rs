@@ -331,7 +331,7 @@ pub const TARGET: u32 = 1;
 /// is loaded, before anything links.
 pub const ABI: u8 = 1;
 /// The artifact schema version, at bytes 13..15.
-pub const VERSION: u16 = 46;
+pub const VERSION: u16 = 47;
 pub const GENERATED_ROW: u16 = 16;
 
 /// The version word of an artifact with source descriptor `profile`.
@@ -682,6 +682,9 @@ pub const HEAD_TUPLE: u8 = 8;
 /// function's other): a client neither constructs it nor matches it as
 /// complete.
 pub const HEAD_OPEN: u8 = 16;
+/// A `#[thread_local]` static (version 47; the bit is a variant's other),
+/// which a client's code addresses in the running thread's storage.
+pub const HEAD_THREAD_LOCAL: u8 = 4;
 /// A function its provider's unit defines under its symbol (version 38,
 /// a source core's concrete function): a client calls the symbol, and
 /// only its constant evaluator instantiates the template, which a

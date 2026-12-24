@@ -82,7 +82,9 @@ impl LayerIndex {
                 let requests = |feature: &str| requested.iter().any(|word| word == feature);
                 let mut set = crate::names::FxSet::default();
                 for &(name, feature) in &super::internal::GATED {
+                    // (`thread_local` has an owner and a form to check too.)
                     let ok = requests(feature)
+                        && name != "thread_local"
                         && (name != "rustc_paren_sugar" || requests("unboxed_closures"));
                     if !ok {
                         set.insert(name);

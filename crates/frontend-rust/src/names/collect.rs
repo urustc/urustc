@@ -20,8 +20,8 @@ use super::intern::NameId;
 use super::load::{self, Body, Loaded};
 use super::walk::{self, chain_head, node_id};
 use super::{
-    Crate, DEF_OPEN, DEF_TUPLE, DEF_UNIT, DefKind, FxMap, Module, NONE, NameError, Ns, PRIMITIVES,
-    PUBLIC, ScopeKind, node_key,
+    Crate, DEF_OPEN, DEF_THREAD_LOCAL, DEF_TUPLE, DEF_UNIT, DefKind, FxMap, Module, NONE,
+    NameError, Ns, PRIMITIVES, PUBLIC, ScopeKind, node_key,
 };
 use crate::diagnostics::SourceError;
 use crate::expand::imported::MacroUse;
@@ -31,6 +31,7 @@ use crate::syntax::{BlockFlavor, GenericKind, ItemKind, Kind, ListId, NodeId, Sh
 
 /// The attribute of a type or variant other crates may not take as complete.
 const NON_EXHAUSTIVE: &str = "non_exhaustive";
+const THREAD_LOCAL: &str = "thread_local";
 /// A visibility on an impl, an extern block, a trait or trait-impl
 /// member, an enum variant or a variant field (rustc's E0449, AST
 /// validation).
@@ -795,6 +796,26 @@ impl Collector {
         Ok(self.krate.crate_root(ctx.module))
     }
 
+    /// Marks static `def` as `#[thread_local]` when attributed node `outer`
+    /// says so.
+    fn record_thread_local(&mut self, ctx: Ctx, outer: NodeId, def: u32) -> Result<(), NameError> {
+        let Some(state) = self.pa8.as_deref() else {
+            return Ok(());
+        };
+        let source = &self.krate.files[ctx.file as usize];
+        let (ast, text) = (&source.ast, source.text.as_str());
+        if !crate::expand::attrs::mentions(ast, text, outer, THREAD_LOCAL) {
+            return Ok(());
+        }
+        let attrs = state
+            .effective_attrs(ast, text, ctx.file, outer)
+            .map_err(|error| NameError::new(ctx.file, error.offset, error.message))?;
+        if walk::has_word_attr(ast, text, &attrs, THREAD_LOCAL) {
+            self.krate.defs[def as usize].flags |= DEF_THREAD_LOCAL;
+        }
+        Ok(())
+    }
+
     /// `ctx` under attributed node `outer` once its `#[deprecated]` and
     /// lint attributes are checked (expansion only): the reference parses
     /// a node's attributes as collection reaches it, and the first error
@@ -1353,6 +1374,9 @@ impl Collector {
                     .new_def(Ns::Value, kind, name, home, access, source, NONE);
                 if !unnamed {
                     self.bind_item(ctx, def, member, span.lo)?;
+                }
+                if is_static && outer != node {
+                    self.record_thread_local(ctx, outer, def)?;
                 }
                 if let Assoc::Extern(block) = ctx.assoc {
                     self.krate.foreign.insert(def, block);

@@ -1405,6 +1405,17 @@ impl Typed {
             || self.imported_mut_statics.binary_search(&def).is_ok()
     }
 
+    /// Whether a borrow of static `def` is one of the running thread's own
+    /// storage, which may end once the borrowing body has: a
+    /// `#[thread_local]` static. A `static mut` or a foreign one is reached
+    /// through a raw pointer, whose borrows nothing bounds.
+    pub fn is_threads_own(&self, k: &Crate, def: u32) -> bool {
+        k.is_thread_local(def)
+            && !self.is_static_mut(def)
+            && !k.foreign.contains_key(&def)
+            && !k.imported.foreign_static(def)
+    }
+
     /// The definition a path node names in the value namespace.
     pub fn value_ref(&self, file: u32, node: NodeId) -> Option<u32> {
         self.refs

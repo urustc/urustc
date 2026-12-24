@@ -200,7 +200,10 @@ impl Body<'_, '_> {
                     || self.cx.anon.depth > 0
                     || matches!(
                         owner,
-                        crate::names::DefKind::Const | crate::names::DefKind::Static
+                        crate::names::DefKind::Const
+                            | crate::names::DefKind::Static
+                            | crate::names::DefKind::Enum
+                            | crate::names::DefKind::Variant
                     )
                     || owner == crate::names::DefKind::Function
                         && (fn_is_const(self.cx.k, &self.cx.out, self.def) || self.in_const_trait())

@@ -47,6 +47,17 @@ serves the whole program, with std and `alloc`. A
 [failed allocation](../../validation/suite/rust-std-bootstrap/tests/spec/hosted-allocation-failure/main.rs)
 is reported and aborts the process. No destructor runs.
 
+### Thread-local statics
+
+Each thread has its own copy of a `#[thread_local]` static, which the library
+uses under the feature `thread_local`. Its type needs no `Sync`. The copy ends
+with the thread, so a [borrow of it](../../validation/suite/rust-std-bootstrap/tests/spec/hosted-thread-local-borrow-reject/main.rs)
+ends with the function or closure that takes it. A `static mut` and a foreign
+static are reached through a raw pointer, whose borrows nothing bounds. A
+constant and the [initial value of a static](../../validation/suite/rust-std-bootstrap/tests/spec/hosted-thread-local-constant-reject/main.rs)
+are the same in every thread and cannot name such a static. The attribute
+belongs on [nothing but a static](../../validation/suite/rust-std-bootstrap/tests/spec/hosted-thread-local-owner-reject/main.rs).
+
 ## Tool surface
 
 Build the original Rust sources and all selected target Rust dependencies

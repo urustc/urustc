@@ -85,7 +85,10 @@ impl Walk<'_, '_> {
             }
             DefKind::Static => Val {
                 ty: self.node_type(node),
-                place: Place::Static,
+                place: match typed.is_threads_own(self.rx.k, def) {
+                    true => Place::Local,
+                    false => Place::Static,
+                },
             },
             // A function item is a constant (zero-sized) value.
             DefKind::Function | DefKind::Constructor | DefKind::Variant

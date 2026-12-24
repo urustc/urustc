@@ -253,6 +253,9 @@ pub const DEF_TUPLE: u8 = 2;
 /// `Def::flags`: a `#[non_exhaustive]` struct, enum or variant, which other
 /// crates neither construct nor match as complete.
 pub const DEF_OPEN: u8 = 4;
+/// `Def::flags`: a `#[thread_local]` static, of which every thread has its
+/// own.
+pub const DEF_THREAD_LOCAL: u8 = 8;
 
 /// One definition: 28 bytes.
 #[derive(Clone, Copy, Debug)]
@@ -788,6 +791,12 @@ impl Crate {
             members,
         });
         id
+    }
+
+    /// Whether static `def` is `#[thread_local]`: every thread has its own,
+    /// for as long as it runs.
+    pub fn is_thread_local(&self, def: u32) -> bool {
+        self.defs[def as usize].flags & DEF_THREAD_LOCAL != 0
     }
 
     /// The definitions outside the imported crates': the crate's own

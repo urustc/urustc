@@ -1463,6 +1463,9 @@ impl Encoder<'_> {
             {
                 head.flags |= super::HEAD_OPEN;
             }
+            if kind == DeclKind::Static && k.is_thread_local(def) {
+                head.flags |= super::HEAD_THREAD_LOCAL;
+            }
             heads.push(head);
         }
         if let Some(inlines) = records.get(published.decls.len()..)

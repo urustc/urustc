@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-thread-local-owner-reject/main.rs",
+  "source_sha256": "12f41f53bdc6db3a26b30a4a8b7386c0a0a881129551c4629e2f23b0d3ca1a55",
+  "rustc_bootstrap": true,
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "`#[thread_local]` requires a static"
+  }
+}

@@ -692,12 +692,20 @@ fn define(k: &mut Crate, artifact: &Artifact, root_scope: u32, named: &[NameId])
                 };
             }
         }
-        let nominal = matches!(
-            DeclKind::of(head[0]),
-            Ok(DeclKind::Struct | DeclKind::Enum | DeclKind::Variant)
-        );
-        if nominal && flags & super::HEAD_OPEN != 0 {
-            def_flags |= crate::names::DEF_OPEN;
+        // Few declarations have either bit, which other kinds use for
+        // something else.
+        if flags & (super::HEAD_OPEN | super::HEAD_THREAD_LOCAL) != 0 {
+            match DeclKind::of(head[0]) {
+                Ok(DeclKind::Struct | DeclKind::Enum | DeclKind::Variant)
+                    if flags & super::HEAD_OPEN != 0 =>
+                {
+                    def_flags |= crate::names::DEF_OPEN;
+                }
+                Ok(DeclKind::Static) if flags & super::HEAD_THREAD_LOCAL != 0 => {
+                    def_flags |= crate::names::DEF_THREAD_LOCAL;
+                }
+                _ => {}
+            }
         }
         Def {
             ns,

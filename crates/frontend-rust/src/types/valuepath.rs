@@ -18,6 +18,7 @@ const SELF_STRUCT: &str = "Self value requires a tuple or unit struct";
 const SELF_CTOR: &str = "Self value requires a tuple or unit constructor";
 const SELF_PRIVATE: &str = "Self constructor is private";
 const NO_ASSOCIATED: &str = "no associated item of this name";
+const CONST_THREAD_LOCAL: &str = "thread-local static cannot be used in a constant context";
 
 /// How an inherent impl's bounds fail under a candidate's arguments.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,6 +75,11 @@ impl<'c, 'a> Body<'c, 'a> {
             return Err(self.error(node, NO_ASSOCIATED));
         }
         if self.cx.k.defs[def as usize].kind == DefKind::Static {
+            // A constant's value is the same in every thread, and it is known
+            // before any runs.
+            if self.cx.k.is_thread_local(def) && self.const_context() {
+                return Err(self.error(node, CONST_THREAD_LOCAL));
+            }
             self.static_access(node, def);
         }
         self.deprecated_path(node, def)?;

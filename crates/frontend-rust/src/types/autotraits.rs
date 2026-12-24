@@ -546,15 +546,15 @@ impl Cx<'_> {
         })
     }
 
-    /// Requires each shared (not `mut`, not foreign) static's type to be
-    /// `Sync`, in definition order, at the item (rustc's wfcheck; the
-    /// reference checks it after the trait declarations and before dyn
-    /// compatibility and the impls). Without a published `Sync` no impl,
-    /// bound or object names it: the structural walk alone decides. A source
-    /// client's `Sync` is its source core's, whose impls the impl checks
-    /// index: its statics are checked after them (`late`, `static COUNTER:
-    /// AtomicUsize` through `unsafe impl<T: AtomicPrimitive> Sync for
-    /// Atomic<T>`).
+    /// Requires the type of each static that threads share (not `mut`, not
+    /// foreign, not `#[thread_local]`) to be `Sync`, in definition order, at
+    /// the item (rustc's wfcheck; the reference checks it after the trait
+    /// declarations and before dyn compatibility and the impls). Without a
+    /// published `Sync` no impl, bound or object names it: the structural walk
+    /// alone decides. A source client's `Sync` is its source core's, whose
+    /// impls the impl checks index: its statics are checked after them
+    /// (`late`, `static COUNTER: AtomicUsize` through `unsafe impl<T:
+    /// AtomicPrimitive> Sync for Atomic<T>`).
     pub(super) fn check_static_sync(&mut self, late: bool) -> TResult<()> {
         // A source core's statics owe its own `sync` trait (its `unsafe
         // impl Sync` declarations hold).
@@ -579,6 +579,7 @@ impl Cx<'_> {
             let d = &self.k.defs[def as usize];
             if d.kind != crate::names::DefKind::Static
                 || d.file == NONE
+                || d.flags & crate::names::DEF_THREAD_LOCAL != 0
                 || self.k.foreign.contains_key(&def)
             {
                 continue;

@@ -12,11 +12,11 @@
 //! `feature_err` explanation.
 
 use super::{LResult, LintError, Linter, docattrs, linkage};
-use crate::attr::{AttrInput, AttrKind};
+use crate::attr::{AttrInput, AttrKind, Safety};
 use crate::expand::State;
 use crate::expand::values::{DIAGNOSTIC, DIAGNOSTIC_GATE};
 use crate::names::{Crate, walk};
-use crate::syntax::Kind;
+use crate::syntax::{Ast, ItemKind, Kind, NodeId};
 
 /// Each gated builtin attribute and its feature, by name (`coroutine`'s
 /// gate is its own contract, [`super::coroutines`]).
@@ -168,6 +168,11 @@ pub(super) const GATED: [(&str, &str); 145] = [
     ("unstable_removed", "staged_api"),
 ];
 
+const THREAD_LOCAL: &str = "thread_local";
+const THREAD_LOCAL_OWNER: &str = "`#[thread_local]` requires a static";
+const THREAD_LOCAL_FORM: &str = "`#[thread_local]` takes no argument and no `unsafe`";
+const THREAD_LOCAL_TWICE: &str = "duplicate thread_local attribute";
+
 const PAREN_SUGAR: &str = "the `#[rustc_paren_sugar]` attribute is a temporary means of \
      controlling which traits can use parenthetical notation";
 
@@ -221,6 +226,7 @@ pub fn check(linter: &Linter<'_>) -> LResult<()> {
         let source = &k.files[file as usize];
         let forest = source.ast.attr_forest();
         let src = source.text.as_str();
+        let mut thread_local = false;
         for effect in attrs {
             let AttrKind::Normal(item) = effect.attr.kind else {
                 continue;
@@ -252,6 +258,18 @@ pub fn check(linter: &Linter<'_>) -> LResult<()> {
                     false => LintError::new(file, at, explain(name, feature)),
                 });
             }
+            if name == THREAD_LOCAL {
+                let message = if !owns_static(&source.ast, owner) {
+                    THREAD_LOCAL_OWNER
+                } else if item.safety == Safety::Unsafe || item.input != AttrInput::Word {
+                    THREAD_LOCAL_FORM
+                } else if std::mem::replace(&mut thread_local, true) {
+                    THREAD_LOCAL_TWICE
+                } else {
+                    continue;
+                };
+                return Err(LintError::new(file, at, message));
+            }
             // rustc's trait collection also needs the crate's
             // `unboxed_closures` for parenthesized sugar, at the item.
             if name == "rustc_paren_sugar" && !linter.requests(file, "unboxed_closures") {
@@ -265,6 +283,14 @@ pub fn check(linter: &Linter<'_>) -> LResult<()> {
         }
         Ok(())
     })
+}
+
+/// Whether the attributed node `owner` is a static, defined or foreign.
+fn owns_static(ast: &Ast, mut owner: NodeId) -> bool {
+    while let Kind::Attributed { owned, .. } = ast.node(owner).kind {
+        owner = owned;
+    }
+    matches!(ast.node(owner).kind, Kind::Item(id) if matches!(ast.item(id).kind, ItemKind::Static { .. }))
 }
 
 /// The features crate `krate` requests ([`Linter::requests`]).
