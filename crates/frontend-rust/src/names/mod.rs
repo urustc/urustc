@@ -576,6 +576,12 @@ pub struct Crate {
     /// paths: a source client declares the provider's primitive inherent
     /// members of those names alone.
     pub member_names: FxMap<u32, ()>,
+    /// The names that the crate's constant code (`const fn` bodies, the
+    /// values of constants, statics and discriminants, anonymous
+    /// constants) gives members and imported declarations: a client decodes
+    /// the bodies of its providers' `const fn`s of those names before an
+    /// evaluation asks.
+    pub const_names: FxMap<u32, ()>,
     /// The crates a client imports: their published declarations are
     /// definitions without syntax ([`crate::metadata::import`]).
     pub imported: crate::metadata::import::Imported,
@@ -705,6 +711,7 @@ impl Crate {
             associated_rest: FxMap::default(),
             anon_scopes: FxMap::default(),
             member_names: FxMap::default(),
+            const_names: FxMap::default(),
             imported: Default::default(),
             guests: Vec::new(),
             graph_root_name: None,

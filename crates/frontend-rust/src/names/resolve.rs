@@ -116,6 +116,8 @@ struct Resolver<'k> {
     /// in a scope at or below this ID lies outside the constant, whose
     /// locals and labels it cannot use.
     const_floor: u32,
+    /// Inside constant code: [`Crate::const_names`].
+    constant: bool,
     /// The expansion facts when resolving an expanded crate.
     pa8: Option<&'k State>,
     contexts: Contexts,
@@ -179,6 +181,7 @@ fn resolve_bodies_with(k: &mut Crate, pa8: Option<&State>) -> Result<(), NameErr
         forward: None,
         self_name,
         const_floor: NONE,
+        constant: false,
         predefined: FxMap::default(),
         needs_cmp: 0,
         associated_at: 0,
@@ -524,6 +527,9 @@ impl Resolver<'_> {
             && d.file == NONE
         {
             self.k.library.note_use(def);
+            if self.constant && self.k.imported.contains(def) {
+                self.k.const_names.insert(d.name.0, ());
+            }
         }
         self.k.refs.push(Ref {
             file: ctx.file,
@@ -808,6 +814,15 @@ impl Resolver<'_> {
         stack.extend(parts);
     }
 
+    /// Resolves an item's body or value, which is constant code or not
+    /// whatever its item is nested in.
+    fn code(&mut self, constant: bool, ctx: Ctx, node: NodeId) -> Result<(), NameError> {
+        let outer = std::mem::replace(&mut self.constant, constant);
+        let result = self.expr(ctx, node);
+        self.constant = outer;
+        result
+    }
+
     fn item(&mut self, ctx: Ctx, node: NodeId) -> Result<(), NameError> {
         let Some(node) = self.active(ctx.file, node) else {
             return Ok(());
@@ -834,7 +849,7 @@ impl Resolver<'_> {
                     self.where_clause(inner, item.where_clause)?;
                 }
                 if let Some(body) = sig.body {
-                    self.expr(inner, body)?;
+                    self.code(sig.is_const, inner, body)?;
                 }
             }
             ItemKind::Struct { fields, .. } | ItemKind::Union { fields } => {
@@ -857,7 +872,7 @@ impl Resolver<'_> {
                     let v = *self.ast(ctx.file).variant(vid);
                     self.fields(inner, v.fields)?;
                     if let Some(discriminant) = v.discriminant {
-                        self.expr(inner, discriminant)?;
+                        self.code(true, inner, discriminant)?;
                     }
                 }
             }
@@ -894,7 +909,7 @@ impl Resolver<'_> {
                 self.generics(inner, item.generics)?;
                 self.ty(inner, ty)?;
                 if let Some(value) = value {
-                    self.expr(inner, value)?;
+                    self.code(true, inner, value)?;
                 }
             }
             ItemKind::TypeAlias { bounds, ty } => {
@@ -1261,8 +1276,10 @@ impl Resolver<'_> {
         resolve: impl FnOnce(&mut Self) -> Result<(), NameError>,
     ) -> Result<(), NameError> {
         let saved = std::mem::replace(&mut self.const_floor, ctx.scope);
+        let constant = std::mem::replace(&mut self.constant, true);
         let result = resolve(self);
         self.const_floor = saved;
+        self.constant = constant;
         result
     }
 
@@ -2266,6 +2283,9 @@ impl Resolver<'_> {
             let text = &self.k.files[ctx.file as usize].text[name.lo as usize..name.hi as usize];
             if let Some(id) = self.k.names.find(text.strip_prefix("r#").unwrap_or(text)) {
                 self.k.member_names.insert(id.0, ());
+                if self.constant {
+                    self.k.const_names.insert(id.0, ());
+                }
             }
         }
         if self.pa8.is_none() {

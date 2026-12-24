@@ -1951,8 +1951,9 @@ impl Cx<'_> {
     /// templates name. A body is decoded when an instance demands it
     /// ([`super::Typed::demand_body`]): a client pays for the bodies it
     /// instantiates, not for those its provider's declarations reach.
-    /// Those the constant evaluator may activate while the crate is typed
-    /// are decoded with their declarations ([`Cx::evaluable`]).
+    /// Those that the crate's constant code names are decoded with their
+    /// declarations ([`Cx::evaluable`]): an evaluation that asks for one
+    /// starts again once it is ([`Cx::demand_const_body`]).
     fn declare_callees(&mut self) -> TResult<()> {
         while let Some(def) = self.out.decoding.callees.pop() {
             if self.out.decoding.imported.insert(def, ()).is_some() {
@@ -1960,9 +1961,11 @@ impl Cx<'_> {
             }
             self.declare_import(def)?;
             let named = self.out.decoding.named.contains_key(&def);
-            // Only a named function's refusal and a nameable one's
-            // template are asked for here.
-            if !named && (self.out.decoding.late || !self.nameable(def)) {
+            let evaluated = !self.out.decoding.late
+                && (self.k.const_names).contains_key(&self.k.defs[def as usize].name.0);
+            // Only a named function's refusal and the template of one that
+            // constant code names are asked for here.
+            if !named && !evaluated {
                 continue;
             }
             match self.body_of_import(def) {
@@ -1973,9 +1976,7 @@ impl Cx<'_> {
                 Some((_, crate::metadata::BodyRef::Refused(missing), _)) if named => {
                     crate::diagnostics::give_up(missing);
                 }
-                Some((_, crate::metadata::BodyRef::Template(_), true))
-                    if !self.out.decoding.late && self.nameable(def) =>
-                {
+                Some((_, crate::metadata::BodyRef::Template(_), true)) if evaluated => {
                     self.out.decoding.bodies.push(def);
                 }
                 _ => {}
@@ -2008,13 +2009,6 @@ impl Cx<'_> {
             }
             _ => None,
         }
-    }
-
-    /// Whether the crate's own constant contexts may name imported `def`:
-    /// by a path, or as a member of a name it writes.
-    fn nameable(&self, def: u32) -> bool {
-        self.out.decoding.named.contains_key(&def)
-            || (self.k.member_names).contains_key(&self.k.defs[def as usize].name.0)
     }
 
     /// Decodes the bodies that wait: the evaluable ones and the decoded
