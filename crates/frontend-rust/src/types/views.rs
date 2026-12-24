@@ -143,71 +143,63 @@ impl Cx<'_> {
         }
     }
 
-    /// Records free function `def`'s early lifetimes' declaration ranks
-    /// in binder order when the two orders differ: its binder numbers
-    /// lifetimes as its signature names them, and a path's lifetime
-    /// arguments (written or fresh `item-argument` regions) follow the
-    /// declaration (`erased-input-lifetime`: `f<'a, 'b: 'a, ..>(x: <&'b
-    /// T as P<'a>>::Value)` takes `'1` for `'a`, `'2` for `'b`;
-    /// `b1`..`b4`). `declared` lists the lifetimes in declaration order
-    /// with their binder indices.
+    /// Records function `def`'s own early lifetimes in declaration order
+    /// when its binder has them in another one: it numbers lifetimes as
+    /// the signature names them, and a path's lifetime arguments (written
+    /// or fresh `item-argument` regions) follow the declaration
+    /// (`erased-input-lifetime`: `f<'a, 'b: 'a, ..>(x: <&'b T as
+    /// P<'a>>::Value)` takes `'1` for `'a`, `'2` for `'b`; `b1`..`b4`).
+    /// `declared` lists its own lifetimes in declaration order with their
+    /// binder indices.
     pub(super) fn record_early_order(&mut self, def: u32, declared: &[(u32, u32)]) {
+        if declared.is_sorted_by_key(|&(_, i)| i) {
+            return;
+        }
+        let params = self.out.generics_of(def).0;
+        let order: Vec<u32> = (declared.iter().map(|&(_, i)| i))
+            .filter(|&i| params.get(i as usize).is_some_and(|p| p.early))
+            .collect();
+        if !order.is_sorted() {
+            self.out.early_order.insert(def, order);
+        }
+    }
+
+    /// The position in declaration order of each early lifetime of free
+    /// function `def`, of which it has `count`, when its binder has them
+    /// in another order.
+    fn early_ranks(&self, def: u32, count: usize) -> Option<Vec<usize>> {
+        let order = self.out.early_order.get(&def)?;
         let traits = &self.out.traits;
-        if traits.member_of.contains_key(&def)
+        let member = traits.member_of.contains_key(&def)
             || traits.impl_member.contains_key(&def)
-            || self.out.inherent.members.contains_key(&def)
-        {
-            return;
+            || self.out.inherent.members.contains_key(&def);
+        if member || order.len() != count {
+            return None;
         }
-        let early: Vec<bool> = self
-            .out
-            .generics_of(def)
-            .0
-            .iter()
-            .map(|p| p.early)
-            .collect();
-        let decl: Vec<u32> = declared
-            .iter()
-            .map(|&(_, i)| i)
-            .filter(|&i| early.get(i as usize) == Some(&true))
-            .collect();
-        if decl.windows(2).all(|w| w[0] < w[1]) {
-            return;
-        }
-        let mut binder = decl.clone();
-        binder.sort_unstable();
-        let ranks: Vec<u32> = binder
-            .iter()
-            .filter_map(|b| decl.iter().position(|x| x == b))
-            .map(|k| k as u32)
-            .collect();
-        self.early_decl.insert(def, ranks);
+        let mut ranks: Vec<usize> = (0..count).collect();
+        ranks.sort_unstable_by_key(|&k| order[k]);
+        Some(ranks)
     }
 
     /// Function `def`'s early lifetime arguments `decl` (in declaration
     /// order) in its binder order ([`Cx::record_early_order`]).
     pub(super) fn early_in_binder_order(&self, def: u32, decl: Vec<Region>) -> Vec<Region> {
-        match self.early_decl.get(&def) {
-            Some(ranks) if ranks.len() == decl.len() => {
-                ranks.iter().map(|&k| decl[k as usize]).collect()
-            }
-            _ => decl,
+        match self.early_ranks(def, decl.len()) {
+            Some(ranks) => ranks.iter().map(|&k| decl[k]).collect(),
+            None => decl,
         }
     }
 
     /// Function `def`'s early lifetime arguments `binder` (in its binder
     /// order) in declaration order, as its item lists them.
     pub(super) fn early_in_declaration_order(&self, def: u32, binder: &[Region]) -> Vec<Region> {
-        match self.early_decl.get(&def) {
-            Some(ranks) if ranks.len() == binder.len() => {
-                let mut decl = binder.to_vec();
-                for (j, &k) in ranks.iter().enumerate() {
-                    decl[k as usize] = binder[j];
-                }
-                decl
+        let mut decl = binder.to_vec();
+        if let Some(ranks) = self.early_ranks(def, binder.len()) {
+            for (&k, &r) in ranks.iter().zip(binder) {
+                decl[k] = r;
             }
-            _ => binder.to_vec(),
         }
+        decl
     }
 
     /// Interns a tuple constructor's early view: every aggregate
@@ -380,34 +372,6 @@ impl Cx<'_> {
             result,
             Callable { c_abi, is_unsafe },
         ))
-    }
-
-    /// The binder indices of member function `def`'s own early-bound
-    /// lifetimes in declaration order.
-    pub(super) fn own_early_indices(&self, def: u32) -> Vec<u32> {
-        // An imported trait's method has its provider's flags, after its
-        // trait's lifetimes (core's `Pattern::is_suffix_of<'a>`, whose
-        // where-clause names `'a`); a stated library's has none.
-        if self.k.defs[def as usize].file == crate::names::NONE {
-            let traits = &self.out.traits;
-            let Some(&t) = traits.member_of.get(&def) else {
-                return Vec::new();
-            };
-            let parent = traits.decls[t as usize].lifetimes;
-            return (0u32..)
-                .zip(self.out.generics_of(def).0)
-                .filter(|&(at, p)| at >= parent && p.early)
-                .map(|(at, _)| at)
-                .collect();
-        }
-        let (file, _, item) = self.item_of(def);
-        let lifetimes = self.out.generics_of(def).0;
-        self.lifetime_params(file, item.generics)
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|&(d, _)| lifetimes.iter().position(|p| p.def == d && p.early))
-            .map(|at| at as u32)
-            .collect()
     }
 
     /// The semantic view's [`Self::promised_projections`] of trait member
@@ -1164,8 +1128,8 @@ impl Cx<'_> {
             .get(&declared)
             .map_or(0, |&t| self.out.traits.decls[t as usize].lifetimes);
         let impl_args: Vec<u32> = self.out.types.list(tref.args).to_vec();
-        let their_early = self.own_early_indices(declared);
-        let my_early = self.own_early_indices(own);
+        let their_early = self.out.own_early(declared);
+        let my_early = self.out.own_early(own);
         let flags: Vec<bool> = self
             .out
             .generics_of(declared)

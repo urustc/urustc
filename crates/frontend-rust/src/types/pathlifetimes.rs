@@ -1,9 +1,9 @@
 //! Lifetime arguments written on value and struct paths: which segment
 //! may carry them and how many a definition takes.
 
-use super::TResult;
 use super::body::Body;
 use super::ty::TyKind;
+use super::{TResult, Typed};
 use crate::names::DefKind;
 use crate::syntax::{Kind, NodeId};
 
@@ -14,6 +14,34 @@ const ENUM_AND_VARIANT: &str = "lifetime arguments cannot occur on both enum and
 const NO_LIFETIME_ARGS: &str = "function does not accept lifetime arguments";
 pub(super) const LATE_EXPLICIT: &str =
     "explicit lifetime arguments must match early-bound parameters";
+
+impl Typed {
+    /// How many of member function `def`'s lifetimes are its impl's or
+    /// trait's: its signature binds them first.
+    pub fn outer_lifetimes(&self, def: u32) -> u32 {
+        let traits = &self.traits;
+        match (traits.member_of.get(&def), traits.impl_member.get(&def)) {
+            (Some(&t), _) => traits.decls[t as usize].lifetimes,
+            (_, Some(&i)) => traits.impls[i as usize].lifetimes,
+            _ => self.generics.get(&def).map_or(0, |g| g.outer),
+        }
+    }
+
+    /// The indices of the early lifetimes function `def` declares itself,
+    /// in declaration order. Written lifetime arguments stand for them,
+    /// and so do those of an implementation's method for its trait's.
+    pub fn own_early(&self, def: u32) -> Vec<u32> {
+        if let Some(order) = self.early_order.get(&def) {
+            return order.clone();
+        }
+        let outer = self.outer_lifetimes(def);
+        (0u32..)
+            .zip(self.generics_of(def).0)
+            .filter(|&(at, p)| at >= outer && p.early)
+            .map(|(at, _)| at)
+            .collect()
+    }
+}
 
 impl Body<'_, '_> {
     /// Checks the lifetime arguments written on a value or struct path

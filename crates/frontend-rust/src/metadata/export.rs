@@ -2063,9 +2063,8 @@ impl Encoder<'_> {
         Ok(records)
     }
 
-    /// A function's lifetimes (each one's early-bound flag; a trait or
-    /// impl member's signature binds its parent's first, early) and its
-    /// outlives predicates (version 12).
+    /// A function's lifetimes ([`nominal::ItemRegions`]) and its outlives
+    /// predicates (version 12).
     fn item_regions(&mut self, def: u32) -> Result<nominal::ItemRegions, Refused> {
         let typed = self.typed;
         let g = typed.generics.get(&def).copied().unwrap_or_default();
@@ -2075,6 +2074,8 @@ impl Encoder<'_> {
             .collect();
         Ok(nominal::ItemRegions {
             early,
+            outer: typed.outer_lifetimes(def),
+            order: typed.early_order.get(&def).cloned().unwrap_or_default(),
             outlives: self.outlives(g.predicates)?,
         })
     }

@@ -2853,10 +2853,16 @@ impl<'r, 'a> Walk<'r, 'a> {
     fn method_item(&mut self, node: NodeId, def: u32, targs: ty::List) -> RTy {
         let item = self.rx.item(def);
         let early: Vec<bool> = self.rx.decls.early(item).to_vec();
-        let args: Vec<Rg> = early.iter().filter(|&&e| e).map(|_| self.var()).collect();
-        if let Some(rec) = self.rx.rec.as_mut() {
-            rec.per_use.extend_from_slice(&args);
-        }
+        let args = match self.written_lifetimes(node, def, &early) {
+            Some(args) => args,
+            None => {
+                let args: Vec<Rg> = early.iter().filter(|&&e| e).map(|_| self.var()).collect();
+                if let Some(rec) = self.rx.rec.as_mut() {
+                    rec.per_use.extend_from_slice(&args);
+                }
+                args
+            }
+        };
         let mut next = args.iter();
         let full: Vec<Rg> = early
             .iter()

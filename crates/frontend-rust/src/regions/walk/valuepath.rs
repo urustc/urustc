@@ -625,18 +625,8 @@ impl Walk<'_, '_> {
         let item = self.rx.item(def);
         let early: Vec<bool> = self.rx.decls.early(item).to_vec();
         let count = early.iter().filter(|&&e| e).count();
-        let args: Vec<Rg> = match self.explicit_args(node) {
-            Some(explicit) => {
-                let named = explicit.iter().any(|&a| {
-                    let span = self.ast.node(a).span;
-                    &self.rx.k.files[self.file as usize].text[span.range()] != "'static"
-                });
-                if named {
-                    self.aliases();
-                }
-                let written: Vec<Rg> = explicit.iter().map(|&a| self.lifetime_arg(a)).collect();
-                self.declaration_order(def, written)
-            }
+        let args: Vec<Rg> = match self.item_lifetimes(node) {
+            Some((outer, own)) => self.written_early(def, &early, outer, &own),
             None => {
                 let written = self.trait_lifetimes(node);
                 let g = &mut self.rx.g;
@@ -926,23 +916,98 @@ impl Walk<'_, '_> {
         self.own_arguments(node, def, targs, &written);
     }
 
-    fn declaration_order(&self, def: u32, written: Vec<Rg>) -> Vec<Rg> {
-        let (params, _) = self.rx.typed.generics_of(def);
-        let mut early: Vec<(u32, usize)> = params
-            .iter()
-            .filter(|p| p.early)
-            .enumerate()
-            .map(|(at, p)| (p.def, at))
-            .collect();
-        if early.len() != written.len() || early.windows(2).all(|w| w[0].0 < w[1].0) {
-            return written;
+    /// The lifetime arguments that a use `node` of an item writes: those
+    /// for the impl or trait around it, then its own, which its last
+    /// segment has. `None` when it writes none, but for a trait's in a
+    /// qualified path ([`Walk::trait_lifetimes`]).
+    fn item_lifetimes(&mut self, node: NodeId) -> Option<(Vec<Option<Rg>>, Vec<NodeId>)> {
+        let (path, qualified) = match self.ast.node(node).kind {
+            Kind::GenericMethodCall { method, .. } => {
+                let own = self.segment_lifetimes(method);
+                return (!own.is_empty()).then(|| (Vec::new(), own));
+            }
+            Kind::Qualified { rest, .. } => (rest, true),
+            _ => (node, false),
+        };
+        let Kind::Path { segments, .. } = self.ast.node(path).kind else {
+            return None;
+        };
+        let (&last, before) = self.ast.list(segments).split_last()?;
+        let own = self.segment_lifetimes(NodeId::from_index(last));
+        let outer = (before.iter().rev())
+            .map(|&raw| self.segment_lifetimes(NodeId::from_index(raw)))
+            .find(|written| !written.is_empty())
+            .unwrap_or_default();
+        if own.is_empty() && outer.is_empty() {
+            return None;
         }
-        early.sort_unstable();
-        let mut args = written.clone();
-        for (&(_, at), &arg) in early.iter().zip(&written) {
-            args[at] = arg;
+        if qualified {
+            let shared = self.trait_lifetimes(node).into_iter();
+            let shared = shared.map(|r| r.map(|r| self.rx.g.shared_var(r, Shared::Blame)));
+            return Some((shared.collect(), own));
         }
-        args
+        let named = |&a: &NodeId| {
+            let span = self.ast.node(a).span;
+            &self.rx.k.files[self.file as usize].text[span.range()] != "'static"
+        };
+        if own.iter().chain(&outer).any(named) {
+            self.aliases();
+        }
+        let outer = outer.into_iter().map(|a| Some(self.lifetime_arg(a)));
+        Some((outer.collect(), own))
+    }
+
+    /// Method `def`'s early lifetimes at call `node` when the call writes
+    /// lifetime arguments ([`Walk::written_early`]).
+    pub(super) fn written_lifetimes(
+        &mut self,
+        node: NodeId,
+        def: u32,
+        early: &[bool],
+    ) -> Option<Vec<Rg>> {
+        if self.use_step != 0 || !matches!(self.ast.node(node).kind, Kind::GenericMethodCall { .. })
+        {
+            return None;
+        }
+        let (outer, own) = self.item_lifetimes(node)?;
+        Some(self.written_early(def, early, outer, &own))
+    }
+
+    /// The lifetime arguments of path segment `segment` (none for an
+    /// alias's, which are not the item's).
+    fn segment_lifetimes(&self, segment: NodeId) -> Vec<NodeId> {
+        match self.ast.node(segment).kind {
+            Kind::Applied { args, .. } if !self.is_aliased(segment) => {
+                let args = self.ast.list(args).iter().map(|&a| NodeId::from_index(a));
+                args.filter(|&a| self.is_lifetime_arg(a)).collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Function `def`'s early lifetimes (`early` flags all of its
+    /// lifetimes) at a use that writes `own` for those it declares itself,
+    /// in declaration order, and `outer` for its impl's or trait's. One
+    /// without an argument is inferred.
+    fn written_early(
+        &mut self,
+        def: u32,
+        early: &[bool],
+        outer: Vec<Option<Rg>>,
+        own: &[NodeId],
+    ) -> Vec<Rg> {
+        let mut args: Vec<Option<Rg>> = vec![None; early.len()];
+        for (slot, given) in args.iter_mut().zip(outer) {
+            *slot = given;
+        }
+        for (&at, &arg) in self.rx.typed.own_early(def).iter().zip(own) {
+            if let Some(slot) = args.get_mut(at as usize) {
+                *slot = Some(self.lifetime_arg(arg));
+            }
+        }
+        (args.into_iter().zip(early).filter(|&(_, &early)| early))
+            .map(|(given, _)| given.unwrap_or_else(|| self.var()))
+            .collect()
     }
 
     /// The type of unit struct or variant path `node`, whose written type

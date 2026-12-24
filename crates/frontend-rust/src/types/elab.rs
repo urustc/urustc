@@ -2878,6 +2878,7 @@ impl Cx<'_> {
             Some(frame) => frame.lifetimes.clone(),
             None => Vec::new(),
         };
+        let outer_named = lifetimes.len();
         lifetimes.extend(self.lifetime_params(file, item.generics)?);
         let params: Vec<u32> = ast.list(sig.params).to_vec();
         let mut nodes = Vec::new();
@@ -3032,9 +3033,12 @@ impl Cx<'_> {
             early: is_early(uses[index as usize]),
         });
         self.record_generics(def, params, predicates);
-        if self.semantics && drop.is_none() {
-            self.record_early_order(def, &lifetimes);
+        if impl_count != 0
+            && let Some(generics) = self.out.generics.get_mut(&def)
+        {
+            generics.outer = impl_count;
         }
+        self.record_early_order(def, &lifetimes[outer_named..]);
         self.record_unconstrained_late(def, binders, |i| uses[i as usize] == 0);
         // The normalized signature and item come first and are the
         // definition's type, the written one normalizes to it.
@@ -3622,6 +3626,7 @@ impl Cx<'_> {
         let params = out.generics.get(&def).map_or((0, 0), |g| g.params);
         let generics = Generics {
             lifetimes: (first, out.lifetimes.len() as u32),
+            outer: 0,
             predicates: (preds, out.predicates.len() as u32),
             variances: (0, 0),
             params,

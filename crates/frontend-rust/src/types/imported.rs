@@ -598,11 +598,11 @@ impl Cx<'_> {
                 // Its lifetimes as its provider declared them, early or
                 // late (version 12), with its outlives predicates; else
                 // each binder region is a late-bound lifetime.
-                let early = match regions.early.is_empty() {
-                    true => vec![false; usize::from(binders)],
-                    false => regions.early,
-                };
-                self.import_item_regions(c, def, &early, regions.outlives)?;
+                let mut regions = regions;
+                if regions.early.is_empty() {
+                    regions.early = vec![false; usize::from(binders)];
+                }
+                self.import_item_regions(c, def, regions)?;
                 self.member_by_def(def);
             }
             Decl::Struct { .. } | Decl::Enum { .. } => {
@@ -638,7 +638,7 @@ impl Cx<'_> {
                     self.param_bits(c, &params);
                 }
                 self.out.def_ty[def as usize] = self.import_type(c, ty)?;
-                self.import_item_regions(c, def, &regions.early, regions.outlives)?;
+                self.import_item_regions(c, def, regions)?;
                 if value.is_none() && init.is_some() {
                     self.out.decoding.callees.push(def);
                 }
@@ -1011,20 +1011,21 @@ impl Cx<'_> {
         &mut self,
         c: u32,
         def: u32,
-        early: &[bool],
-        outlives: Vec<(crate::metadata::nominal::OutlivesSubject, u32)>,
+        regions: crate::metadata::nominal::ItemRegions,
     ) -> TResult<()> {
-        if !early.is_empty() {
+        if !regions.early.is_empty() {
             let at = self.out.lifetimes.len() as u32;
-            let declared = early
-                .iter()
-                .map(|&early| LifetimeParam { def: NONE, early });
+            let declared = (regions.early.iter()).map(|&early| LifetimeParam { def: NONE, early });
             self.out.lifetimes.extend(declared);
-            self.out.generics.entry(def).or_default().lifetimes =
-                (at, self.out.lifetimes.len() as u32);
+            let generics = self.out.generics.entry(def).or_default();
+            generics.lifetimes = (at, self.out.lifetimes.len() as u32);
+            generics.outer = regions.outer;
         }
-        if !outlives.is_empty() {
-            let range = self.import_outlives(c, outlives)?;
+        if !regions.order.is_empty() {
+            self.out.early_order.insert(def, regions.order);
+        }
+        if !regions.outlives.is_empty() {
+            let range = self.import_outlives(c, regions.outlives)?;
             self.out.generics.entry(def).or_default().predicates = range;
         }
         Ok(())

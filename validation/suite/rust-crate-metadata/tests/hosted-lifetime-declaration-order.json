@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-lifetime-declaration-order/main.rs": "7f02687ea6fb920b071d1714e5eca33c6026d59d84385a1a8c49e2d46407a2d9",
+    "spec/hosted-lifetime-declaration-order/rules.rs": "c525ff747bf2d958ef417b8803dd2152e5b01a4f7f23fa305bb2b18eb5c5a10f"
+  },
+  "guests": [
+    {
+      "name": "rules",
+      "edition": "2024",
+      "source": "spec/hosted-lifetime-declaration-order/rules.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-lifetime-declaration-order/main.rs"
+    }
+  ],
+  "opponents": [
+    {
+      "cfg": "reversed_bound",
+      "oracle": "implementation method lifetime contract does not satisfy trait"
+    },
+    {
+      "cfg": "swapped_function_arguments",
+      "oracle": "required lifetime does not outlive its target"
+    },
+    {
+      "cfg": "swapped_method_arguments",
+      "oracle": "required lifetime does not outlive its target"
+    }
+  ],
+  "stdout": "[\"name\", \"fixed\"]\n[\"text\", \"long\"]\n"
+}

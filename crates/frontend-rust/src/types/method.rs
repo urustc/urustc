@@ -2685,7 +2685,7 @@ impl Body<'_, '_> {
             .iter()
             .take_while(|&&a| self.cx.is_lifetime(self.file, a))
             .count();
-        if lifetimes > 0 && lifetimes != self.cx.own_early_indices(method).len() {
+        if lifetimes > 0 && lifetimes != self.cx.out.own_early(method).len() {
             return Err(self.error(node, super::pathlifetimes::LATE_EXPLICIT));
         }
         let written: Vec<NodeId> = written

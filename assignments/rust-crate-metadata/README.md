@@ -149,7 +149,11 @@ Design the artifact and reader so separate compilation scales to `core`:
 - **Carry the full generic and callable frame.** Record early-bound versus
   late-bound lifetimes and distinguish impl- or trait-captured lifetimes from a
   method's own lifetimes so concrete dispatch reconstructs method arguments
-  accurately. Preserve const parameter types and defaults, calling conventions
+  accurately. Keep the order in which a function declares its own lifetimes when
+  its signature names them in another one: lifetime arguments and an
+  implementation in another crate follow the
+  [declaration](../../validation/suite/rust-crate-metadata/tests/spec/hosted-lifetime-declaration-order/).
+  Preserve const parameter types and defaults, calling conventions
   (`Rust`, `rust-call`, `C`, `C-unwind`, `unadjusted`), `#[track_caller]`
   policies, and field templates needed to normalize associated-type projections
   on concrete aggregates without forcing uninstantiated types behind raw

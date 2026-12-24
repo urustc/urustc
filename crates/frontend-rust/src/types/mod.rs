@@ -656,6 +656,9 @@ impl Fact {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Generics {
     pub lifetimes: (u32, u32),
+    /// How many of a member function's lifetimes are its impl's or
+    /// trait's. They come first.
+    pub outer: u32,
     pub predicates: (u32, u32),
     /// An aggregate's parameter variances: a range of
     /// [`Typed::variances`].
@@ -1025,6 +1028,10 @@ pub struct Typed {
     /// The lifetime generics of each function, aggregate and alias with
     /// lifetime parameters or predicates, by definition.
     pub generics: FxMap<u32, Generics>,
+    /// The functions whose own early lifetimes are not declared in index
+    /// order, with the indices in declaration order
+    /// ([`Typed::own_early`]).
+    pub early_order: FxMap<u32, Vec<u32>>,
     pub lifetimes: Vec<LifetimeParam>,
     pub predicates: Vec<Predicate>,
     pub variances: Vec<variance::Variance>,
@@ -1801,10 +1808,6 @@ pub(crate) struct Cx<'a> {
     /// views, [`quantified`]): its predicates convert to their
     /// environment form as they are recorded.
     pub canonical_quantifier: bool,
-    /// The semantic view's free functions whose early lifetimes' binder
-    /// order differs from their declaration order: each early lifetime's
-    /// declaration rank, in binder order ([`Cx::record_early_order`]).
-    pub early_decl: FxMap<u32, Vec<u32>>,
     /// The semantic view's functions whose signature names late-bound
     /// lifetimes only inside projections: their binder indices as a
     /// mask (the views read them as `'static`).
@@ -2064,6 +2067,7 @@ impl Typed {
             layouts: layout::Layouts::new(),
             patterns: select::Patterns::default(),
             generics: FxMap::default(),
+            early_order: FxMap::default(),
             lifetimes: Vec::new(),
             predicates: Vec::new(),
             variances: Vec::new(),
@@ -2275,7 +2279,6 @@ impl<'a> Cx<'a> {
             quantifiers: true,
             generic_semantics: false,
             canonical_quantifier: false,
-            early_decl: FxMap::default(),
             unconstrained_late: FxMap::default(),
             family_aliases: FxMap::default(),
             family_lifetime: None,

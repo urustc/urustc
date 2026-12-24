@@ -2402,7 +2402,7 @@ impl super::body::Body<'_, '_> {
         if !self.cx.semantics || self.cx.k.defs[def as usize].kind != DefKind::Function {
             return;
         }
-        let own = self.cx.own_early_indices(def);
+        let own = self.cx.out.own_early(def);
         if own.is_empty() {
             return;
         }

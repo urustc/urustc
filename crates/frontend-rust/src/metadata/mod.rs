@@ -258,6 +258,10 @@
 //! Version 45: the generic instances the library's object defines for its
 //! clients ([`instances`]).
 //!
+//! Version 46: a function's lifetimes say which are its impl's or trait's,
+//! and list the declaration order of its own early ones where its signature
+//! names them in another ([`nominal::ItemRegions`]).
+//!
 //! A source core's roles bind its language and diagnostic items to its
 //! own declarations: a role naming another crate's declaration is
 //! refused at admission.
@@ -315,7 +319,7 @@ pub const TARGET: u32 = 1;
 /// is loaded, before anything links.
 pub const ABI: u8 = 1;
 /// The artifact schema version, at bytes 13..15.
-pub const VERSION: u16 = 45;
+pub const VERSION: u16 = 46;
 pub const GENERATED_ROW: u16 = 16;
 
 /// The version word of an artifact with source descriptor `profile`.

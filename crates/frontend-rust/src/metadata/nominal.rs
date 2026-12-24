@@ -100,27 +100,59 @@ fn write_variance(w: &mut Writer, v: Variance) {
     });
 }
 
-/// A function's lifetimes (version 12), or a constant's (version 43):
-/// each one's early-bound flag, in its generics' order (its type binds
-/// them by index), and its outlives predicates.
+/// A function's lifetimes (version 12), or a constant's (version 43), in
+/// its generics' order (its type binds them by index), and its outlives
+/// predicates. On the wire each lifetime is 0 (late bound), 1 (early
+/// bound) or 2 (early bound, its impl's or trait's). [`REORDERED`] in
+/// their count says that `order` follows them (version 46).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ItemRegions {
+    /// Each one's early-bound flag.
     pub early: Vec<bool>,
+    /// How many are its impl's or trait's, which come first.
+    pub outer: u32,
+    /// Its own early ones in declaration order, when their indices are
+    /// not in that order.
+    pub order: Vec<u32>,
     pub outlives: Vec<(OutlivesSubject, u32)>,
 }
 
+const REORDERED: u32 = 1 << 31;
+
 pub(super) fn read_item_regions(r: &mut Reader<'_>) -> WResult<ItemRegions> {
-    let n = r.count(1)?;
-    let early = (0..n).map(|_| r.bool()).collect::<WResult<Vec<_>>>()?;
+    let count = r.u32()?;
+    let flags = r.take((count & !REORDERED) as usize)?;
+    let outer = flags.iter().take_while(|&&f| f == 2).count() as u32;
+    if flags.iter().any(|&f| f > 2) {
+        return Err(Malformed("invalid lifetime"));
+    }
+    let mut order = Vec::new();
+    if count & REORDERED != 0 {
+        let own = (flags.iter()).filter(|&&f| f == 1).count();
+        order = (0..own).map(|_| r.u32()).collect::<WResult<Vec<_>>>()?;
+        let early = |&i: &u32| flags.get(i as usize) == Some(&1);
+        if !order.iter().all(early) {
+            return Err(Malformed("invalid lifetime order"));
+        }
+    }
     Ok(ItemRegions {
-        early,
+        early: flags.iter().map(|&f| f != 0).collect(),
+        outer,
+        order,
         outlives: read_outlives(r)?,
     })
 }
 
 pub fn write_item_regions(w: &mut Writer, regions: &ItemRegions) {
-    w.u32(regions.early.len() as u32);
-    regions.early.iter().for_each(|&e| w.u8(u8::from(e)));
+    let reordered = match regions.order.is_empty() {
+        true => 0,
+        false => REORDERED,
+    };
+    w.u32(regions.early.len() as u32 | reordered);
+    for (at, &early) in (0u32..).zip(&regions.early) {
+        w.u8(u8::from(early) + u8::from(early && at < regions.outer));
+    }
+    regions.order.iter().for_each(|&at| w.u32(at));
     write_outlives(w, &regions.outlives);
 }
 

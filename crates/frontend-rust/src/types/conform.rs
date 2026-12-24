@@ -471,8 +471,8 @@ impl Cx<'_> {
             .map_or(0, |&t| self.out.traits.decls[t as usize].lifetimes as usize);
         let count = self.out.generics_of(declared).0.len();
         let own_count = self.out.generics_of(own).0.len() as u32;
-        let their_early = self.own_early_indices(declared);
-        let my_early = self.own_early_indices(own);
+        let their_early = self.out.own_early(declared);
+        let my_early = self.out.own_early(own);
         let impl_args = self.out.types.list(tref.args);
         let mut late = 0;
         let map = (0..count)
