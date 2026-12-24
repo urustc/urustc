@@ -1470,6 +1470,9 @@ impl Lower<'_> {
         if let Some(lowered) = self.spin_hint_call(frame, (callee_ty, result), args, node)? {
             return Ok(lowered);
         }
+        if let Some(lowered) = self.library_vector_call((frame, node), callee_ty, args, result)? {
+            return Ok(lowered);
+        }
         // A value of a type with its own callable impl calls the impl's
         // member, its arguments passed as one tuple (rust-call).
         let own_impl = self

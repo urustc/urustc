@@ -1034,6 +1034,7 @@
     "pa42/tests/hosted-fused-kernels.json",
     "pa42/tests/hosted-lanes-of-wide-vectors.json",
     "pa42/tests/hosted-timestamp-pair.json",
+    "pa42/tests/hosted-vector-lane-arithmetic.json",
     "pa42/tests/hosted-vector-lane-moves.json",
     "pa42/tests/hosted-vector-operations.json",
     "pa43/tests/hosted-async-alias.json",
