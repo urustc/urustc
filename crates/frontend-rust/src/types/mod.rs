@@ -273,6 +273,7 @@ pub use infer::binders_differ;
 pub use pattern_text::write_patterns;
 pub use refcast::cast_operand;
 pub use semantic_text::{SemanticLevel, write_semantics};
+pub(crate) use specialize::is_default;
 pub use text::{op_name, write_layouts, write_region, write_region_mapped, write_view};
 use ty::{Region, TyId, Types};
 pub use useneeds::{

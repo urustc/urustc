@@ -20,12 +20,13 @@ enum Held {
 
 /// Replaces call `v`, statement `at` of block `block`, by the blocks of
 /// `callee` over `targs`, and gives the caller's next statement in that
-/// block. The caller is unchanged where it refuses.
+/// block. The caller is unchanged where it refuses. The calls of a callee
+/// that `tracks` its caller report the place of `v`.
 pub fn splice(
     typed: &mut Typed,
     d: &mut Draft,
     (block, at, v): (u32, usize, u32),
-    callee: &Body,
+    (callee, tracks): (&Body, bool),
     targs: &[TyId],
 ) -> Option<usize> {
     let mut returns = 0;
@@ -58,6 +59,10 @@ pub fn splice(
         values: d.values.len() as u32,
         projections: d.projections.len() as u32,
         nodes: d.nodes.len() as u32,
+        place: match tracks {
+            true => d.blocks[block as usize].stmts[at].source,
+            false => NONE,
+        },
     };
     splice.hold(d, callee, &args);
     splice.arenas(d, callee);
@@ -114,12 +119,14 @@ struct Splice<'a> {
     values: u32,
     projections: u32,
     nodes: u32,
+    /// The place that the callee's calls report, or [`NONE`] for their own.
+    place: u32,
 }
 
 impl Draft {
     /// Where an unwind out of the call at statement `at` of `block` goes:
     /// its cleanup and the body's resume block.
-    fn edge(&self, block: u32, at: usize) -> Option<(u32, u32)> {
+    pub fn edge(&self, block: u32, at: usize) -> Option<(u32, u32)> {
         let part = &self.blocks[block as usize];
         let calls = |s: &Stmt| match s.kind {
             StmtKind::Value(v) => matches!(self.values[v as usize].rvalue, Rvalue::Call { .. }),
@@ -287,6 +294,7 @@ impl Splice<'_> {
     fn stmt(&self, callee: &Body, d: &Draft, stmt: Stmt) -> Option<Stmt> {
         let source = match stmt.source {
             NONE => NONE,
+            _ if self.place != NONE && calls(callee, stmt) => self.place,
             node => node + self.nodes,
         };
         let kind = match stmt.kind {
@@ -487,6 +495,14 @@ impl Splice<'_> {
         };
         d.args[(args + 1 + at) as usize]
     }
+}
+
+/// Whether `stmt` of `callee` calls a function it names.
+fn calls(callee: &Body, stmt: Stmt) -> bool {
+    let rvalue = |v: u32| callee.values[v as usize].rvalue;
+    matches!(stmt.kind, StmtKind::Value(v)
+        if matches!(rvalue(v), Rvalue::Call { callee, .. }
+            if matches!(rvalue(callee), Rvalue::Function(_))))
 }
 
 /// The operands of list `at` of `callee`, as a list of `d`.

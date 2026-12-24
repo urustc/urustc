@@ -96,7 +96,7 @@ mod views;
 mod wide;
 
 pub use caller::{Sites, reified_tracked};
-pub use declintrinsic::{declared_intrinsic, intrinsic_decl};
+pub use declintrinsic::{caller_location, declared_intrinsic, intrinsic_decl};
 pub use evalselect::is_eval_select;
 pub use runtime::RUNTIME_PANICS;
 pub use unit::{

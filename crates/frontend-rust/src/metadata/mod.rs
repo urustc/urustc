@@ -265,7 +265,8 @@
 //! types ([`results::ResultRecord`], before only a trait method's); one
 //! with a bound that no record can name still has its hidden type in the
 //! signature. A trait has a `#[must_use]` contract, and the head of a
-//! `#[non_exhaustive]` struct, enum or variant says so ([`HEAD_OPEN`]).
+//! `#[non_exhaustive]` struct, enum or variant says so ([`HEAD_OPEN`]). A
+//! `default` member of an implementation is marked ([`HEAD_DEFAULT`]).
 //!
 //! A source core's roles bind its language and diagnostic items to its
 //! own declarations: a role naming another crate's declaration is
@@ -687,6 +688,10 @@ pub const HEAD_CONST: u8 = 32;
 /// A source core's bodiless declared intrinsic (version 39): its
 /// payload's intrinsic byte is 1.
 pub const HEAD_INTRINSIC: u8 = 64;
+/// A `default` member of an implementation (version 46; the bit is a
+/// variant's other): one that specializes it in another crate may override
+/// it.
+pub const HEAD_DEFAULT: u8 = 4;
 /// A `#[fundamental]` type or trait (version 41): coherence sees through
 /// the type to its first argument and takes the trait's implementations
 /// for known.

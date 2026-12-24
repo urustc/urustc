@@ -38,7 +38,7 @@ const FINAL_TYPE: &str = "specializing implementation overrides a final parent a
 const ENDPOINT: &str = "source specialization endpoint is not a positive trait implementation";
 
 /// Whether sourced definition `def`'s item has the `default` modifier.
-fn is_default(k: &Crate, def: u32) -> bool {
+pub fn is_default(k: &Crate, def: u32) -> bool {
     let d = &k.defs[def as usize];
     if d.file == NONE {
         return false;

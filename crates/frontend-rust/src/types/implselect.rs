@@ -10,7 +10,7 @@ use super::overlap::{impl_binds, may_match_impl, names_unbound};
 use super::settled::Lifetimes;
 use super::traits::{Lang, TraitRef, match_concrete, match_deferring};
 use super::ty::{List, TyId, TyKind, Types};
-use crate::names::NONE;
+use crate::names::{Crate, NONE};
 
 impl super::Typed {
     /// The associated equalities of impl `self_def` that fix a parameter
@@ -830,5 +830,82 @@ impl super::Typed {
             return Some(item);
         }
         None
+    }
+
+    /// The callable that trait member item `item` of a checked body selects
+    /// at every instance of the parameters its type names, as
+    /// [`Self::resolve_member`] gives a concrete one's; `None` where an
+    /// instance decides it.
+    ///
+    /// Some implementation applies at each instance. It is the one whose
+    /// header matches the types as they are, if no other known one may
+    /// match them. One that another crate adds would overlap with it, which
+    /// only a specialization of a `default` member may.
+    pub fn settled_member(&mut self, k: &Crate, item: TyId) -> Option<TyId> {
+        let TyKind::FnItem { def, targs, .. } = self.types.kind(item) else {
+            return None;
+        };
+        let &t = self.traits.member_of.get(&def)?;
+        let trait_def = self.traits.decls[t as usize].def;
+        let n = self.params_of(trait_def).len();
+        let args: Vec<TyId> = self.types.list(targs).to_vec();
+        let goal = args.get(..n)?;
+        let &first = goal.first()?;
+        // An object's member is its vtable's, and a rule gives those of some
+        // traits.
+        let ruled = match self.traits.lang_of(trait_def) {
+            Some(Lang::Clone | Lang::TrivialClone) => {
+                !matches!(self.types.kind(first), TyKind::Adt { .. })
+            }
+            Some(lang) => lang.is_callable(),
+            None => false,
+        };
+        if ruled
+            || self.library_traits.contains_key(&trait_def)
+            || self.generated_holds(trait_def, first).is_some()
+            || matches!(
+                self.types.kind(first),
+                TyKind::Param { .. }
+                    | TyKind::Projection { .. }
+                    | TyKind::Opaque { .. }
+                    | TyKind::Dynamic { .. }
+            )
+        {
+            return None;
+        }
+        if !goal.iter().any(|&t| self.types.has_params(t)) {
+            return match goal.iter().any(|&t| self.types.has_projections(t)) {
+                true => None,
+                false => self.resolve_member(item),
+            };
+        }
+        let candidates = self.traits.candidates(&self.types, trait_def, first);
+        let mut candidates =
+            (candidates.iter().copied()).filter(|&c| self.candidate_may_hold(c, goal, 0, None));
+        let (imp, None) = (candidates.next()?, candidates.next()) else {
+            return None;
+        };
+        let (found, mut out) =
+            (self.matching_impls(trait_def, goal).into_iter()).find(|&(found, _)| found == imp)?;
+        let members = &self.traits.impls[found as usize].members;
+        let member = members.iter().find(|m| m.0 == def)?.1;
+        if member == NONE {
+            // The trait's own body, or that of the implementation it
+            // specializes.
+            let inherits = self.traits.spec_parent.contains_key(&found);
+            return (!inherits).then_some(item);
+        }
+        if super::specialize::is_default(k, member) || k.imported.specializable(member) {
+            return None;
+        }
+        out.extend_from_slice(&args[n..]);
+        self.demand_member(member);
+        let template = self.def_type(member)?;
+        let under = super::ty::Subst {
+            regions: None,
+            types: &out,
+        };
+        let resolved = self.types.subst(template, under);
+        Some(self.types.erase_regions(resolved))
     }
 }

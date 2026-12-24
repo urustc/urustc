@@ -372,30 +372,33 @@ pub struct BodyView<'a> {
 }
 
 impl BodyView<'_> {
-    /// Whether evaluating `rvalue` may fail a check: an integer division,
-    /// and an operation that may overflow.
     fn checks(&self, rvalue: Rvalue) -> bool {
-        use crate::syntax::BinOp;
-        use crate::types::ty::as_int;
-        let ty = |v: u32| self.values.get(v as usize).map_or(NONE, |v| v.ty);
-        match rvalue {
-            Rvalue::Binary { op, left, .. } => {
-                let fails = match op {
-                    BinOp::Div | BinOp::Rem => true,
-                    BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Shl | BinOp::Shr => {
-                        self.overflows
-                    }
-                    _ => false,
-                };
-                fails && as_int(ty(left)).is_some()
-            }
-            Rvalue::Unary {
-                negate: true,
-                literal: false,
-                operand,
-            } => self.overflows && as_int(ty(operand)).is_some_and(|i| i.is_signed()),
-            _ => false,
+        checks(self.values, self.overflows, rvalue)
+    }
+}
+
+/// Whether evaluating `rvalue`, of a body with `values`, may fail a check:
+/// an integer division, and an operation that may overflow if the body
+/// checks that.
+pub fn checks(values: &[Value], overflows: bool, rvalue: Rvalue) -> bool {
+    use crate::syntax::BinOp;
+    use crate::types::ty::as_int;
+    let ty = |v: u32| values.get(v as usize).map_or(NONE, |v| v.ty);
+    match rvalue {
+        Rvalue::Binary { op, left, .. } => {
+            let fails = match op {
+                BinOp::Div | BinOp::Rem => true,
+                BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Shl | BinOp::Shr => overflows,
+                _ => false,
+            };
+            fails && as_int(ty(left)).is_some()
         }
+        Rvalue::Unary {
+            negate: true,
+            literal: false,
+            operand,
+        } => overflows && as_int(ty(operand)).is_some_and(|i| i.is_signed()),
+        _ => false,
     }
 }
 

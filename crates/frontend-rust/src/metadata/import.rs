@@ -209,6 +209,13 @@ impl Imported {
         self.head_flags(def) & super::HEAD_PROVIDED != 0
     }
 
+    /// Whether `def` is an imported `default` member of an implementation
+    /// ([`super::HEAD_DEFAULT`]).
+    pub fn specializable(&self, def: u32) -> bool {
+        self.kind(def) == Some(DeclKind::Function)
+            && self.head_flags(def) & super::HEAD_DEFAULT != 0
+    }
+
     /// Whether `def` is an imported `#[fundamental]` type or trait.
     pub fn fundamental(&self, def: u32) -> bool {
         self.head_flags(def) & super::HEAD_FUNDAMENTAL != 0

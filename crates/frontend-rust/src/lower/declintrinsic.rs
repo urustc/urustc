@@ -57,6 +57,11 @@ use crate::lowered::{Assembly, BinOp, ConvOp, Inst, Operand, Pred, Ty, UnOp};
 use crate::names::{Crate, NONE};
 use crate::types::ty::{TyId, TyKind};
 
+/// Whether function `def` is the declared intrinsic `caller_location`.
+pub fn caller_location(k: &Crate, def: u32) -> bool {
+    k.name(k.defs[def as usize].name) == "caller_location" && declared_intrinsic(k, def)
+}
+
 /// Whether function `def` is a source core's bodiless declared intrinsic:
 /// an imported one by its record's flag, a local one by its item (a
 /// bodiless module function of a `no_core` crate, which the parser admits

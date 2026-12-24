@@ -186,7 +186,7 @@ pub fn with_list(rvalue: Rvalue, args: u32) -> Rvalue {
 
 /// The blocks `term` goes to: those execution takes, then those an unwind
 /// does.
-fn targets(term: &mut Term) -> ([Option<&mut u32>; 2], [Option<&mut u32>; 2]) {
+pub fn targets(term: &mut Term) -> ([Option<&mut u32>; 2], [Option<&mut u32>; 2]) {
     match term {
         Term::Jump(to) => ([Some(to), None], [None, None]),
         Term::Branch { then, els, .. } => ([Some(then), Some(els)], [None, None]),
@@ -318,6 +318,14 @@ impl Draft {
         v
     }
 
+    /// The function that value `v` names.
+    pub fn function(&self, v: u32) -> Option<u32> {
+        match self.values[self.is(v) as usize].rvalue {
+            Rvalue::Function(def) => Some(def),
+            _ => None,
+        }
+    }
+
     /// The first call of a function from statement `from` of block `block`,
     /// and its value.
     pub fn next_call(&self, block: usize, from: usize) -> Option<(usize, u32)> {
@@ -334,65 +342,8 @@ impl Draft {
         })
     }
 
-    /// Joins the blocks that execution passes one after the other, and
-    /// drops the destructions of locals whose values have been moved.
-    pub fn simplify(&mut self) {
-        loop {
-            self.straighten();
-            if !self.drop_moved() {
-                return;
-            }
-        }
-    }
-
-    fn straighten(&mut self) {
-        for part in &mut self.blocks {
-            let destroys = |s: &Stmt| matches!(s.kind, StmtKind::Drop { .. });
-            part.term = match part.term {
-                // Nothing before the point unwinds.
-                Term::Cleanup { next, .. } if !part.stmts.iter().any(destroys) => Term::Jump(next),
-                Term::FalseEdge { real, .. } => Term::Jump(real),
-                term => term,
-            };
-        }
-        // An empty block is where it goes.
-        for at in 0..self.blocks.len() {
-            let mut term = self.blocks[at].term;
-            let (taken, unwound) = targets(&mut term);
-            for to in taken.into_iter().chain(unwound).flatten() {
-                *to = self.passed(*to);
-            }
-            self.blocks[at].term = term;
-        }
-        let mut ways = vec![0u32; self.blocks.len()];
-        let order = self.reached(true);
-        ways[0] = 1;
-        for &at in &order {
-            let mut term = self.blocks[at as usize].term;
-            let (taken, unwound) = targets(&mut term);
-            for to in taken.into_iter().chain(unwound).flatten() {
-                ways[*to as usize] += 1;
-            }
-        }
-        for &at in &order {
-            while let Term::Jump(to) = self.blocks[at as usize].term
-                && to != at
-                && ways[to as usize] == 1
-                && !matches!(self.blocks[to as usize].term, Term::Resume)
-            {
-                let next = &mut self.blocks[to as usize];
-                let (stmts, term) = (std::mem::take(&mut next.stmts), next.term);
-                next.term = Term::Unreachable;
-                ways[to as usize] = 0;
-                let part = &mut self.blocks[at as usize];
-                part.stmts.extend(stmts);
-                part.term = term;
-            }
-        }
-    }
-
     /// The block that execution reaches from `at` without a statement.
-    fn passed(&self, mut at: u32) -> u32 {
+    pub fn passed(&self, mut at: u32) -> u32 {
         for _ in 0..self.blocks.len() {
             match &self.blocks[at as usize] {
                 Part {
@@ -452,80 +403,9 @@ impl Draft {
         order
     }
 
-    /// Drops the destructions of the locals that were moved out of on every
-    /// way there; whether there were any. A value that is read whole either
-    /// moves or is of a type that nothing destroys.
-    fn drop_moved(&mut self) -> bool {
-        let order = self.reached(true);
-        let mut moved: Vec<Option<Vec<u32>>> = Vec::new();
-        moved.resize_with(self.blocks.len(), || None);
-        moved[0] = Some(Vec::new());
-        // A block that a later one leads back to starts with nothing moved.
-        let mut place = vec![u32::MAX; self.blocks.len()];
-        for (n, &at) in order.iter().enumerate() {
-            place[at as usize] = n as u32;
-        }
-        for (n, &at) in order.iter().enumerate() {
-            let mut term = self.blocks[at as usize].term;
-            let (taken, unwound) = targets(&mut term);
-            for to in taken.into_iter().chain(unwound).flatten() {
-                if place[*to as usize] <= n as u32 {
-                    moved[*to as usize] = Some(Vec::new());
-                }
-            }
-        }
-        let mut changed = false;
-        for &at in &order {
-            let mut state = moved[at as usize].take().unwrap_or_default();
-            let mut stmts = std::mem::take(&mut self.blocks[at as usize].stmts);
-            stmts.retain(|s| {
-                match s.kind {
-                    StmtKind::Value(v) => match self.values[v as usize].rvalue {
-                        Rvalue::Read(Place::Local(l)) => state.push(l),
-                        Rvalue::Borrow(p) => self.unmoved(p, &mut state),
-                        _ => {}
-                    },
-                    StmtKind::Store { place, .. } => self.unmoved(place, &mut state),
-                    StmtKind::Live(l) => state.retain(|&m| m != l),
-                    StmtKind::Drop {
-                        place: Place::Local(l),
-                        ..
-                    } if state.contains(&l) => {
-                        changed = true;
-                        return false;
-                    }
-                    _ => {}
-                }
-                true
-            });
-            self.blocks[at as usize].stmts = stmts;
-            state.sort_unstable();
-            state.dedup();
-            let mut term = self.blocks[at as usize].term;
-            let (taken, unwound) = targets(&mut term);
-            for to in taken.into_iter().chain(unwound).flatten() {
-                match &mut moved[*to as usize] {
-                    Some(known) => known.retain(|l| state.binary_search(l).is_ok()),
-                    unset => *unset = Some(state.clone()),
-                }
-            }
-        }
-        changed
-    }
-
-    /// Forgets that the local `place` is part of was moved.
-    fn unmoved(&self, mut place: Place, state: &mut Vec<u32>) {
-        while let Place::Projection(p) = place {
-            place = self.projections[p as usize].base;
-        }
-        if let Place::Local(l) = place {
-            state.retain(|&m| m != l);
-        }
-    }
-
-    /// The body as it is published.
-    pub fn finish(self) -> Body {
-        let used = self.uses();
+    /// The body as it is published. A call of a function that is `free` is
+    /// an instruction of the body's own.
+    pub fn finish(self, free: &dyn Fn(u32) -> bool) -> Body {
         let order = self.reached(true);
         let mut out = Numbering {
             locals: vec![NONE; self.locals.len()],
@@ -550,17 +430,8 @@ impl Draft {
             let part = &self.blocks[at as usize];
             let first = out.body.stmts.len() as u32;
             for &stmt in &part.stmts {
-                if let StmtKind::Value(v) = stmt.kind
-                    && !used[v as usize]
-                    && matches!(
-                        self.values[v as usize].rvalue,
-                        Rvalue::Function(_) | Rvalue::Scalar(_)
-                    )
-                {
-                    continue;
-                }
                 if n < main {
-                    cost += self.cost(stmt);
+                    cost += self.cost(stmt, free);
                 }
                 out.stmt(stmt);
             }
@@ -590,68 +461,14 @@ impl Draft {
         out.finish(cost)
     }
 
-    /// Per value, whether anything uses it.
-    fn uses(&self) -> Vec<bool> {
-        let used = std::cell::RefCell::new(vec![false; self.values.len()]);
-        let mark = |v: u32| {
-            used.borrow_mut()[self.is(v) as usize] = true;
-            v
-        };
-        let place = |p: Place| {
-            if let Place::Temporary(v) = p {
-                mark(v);
-            }
-            p
-        };
-        for p in &self.projections {
-            place(p.base);
-            p.kind.operands().for_each(|v| {
-                mark(v);
-            });
-        }
-        for at in self.reached(true) {
-            let part = &self.blocks[at as usize];
-            for s in &part.stmts {
-                match s.kind {
-                    StmtKind::Value(v) => {
-                        let rvalue = self.values[v as usize].rvalue;
-                        renamed(rvalue, &mut { mark }, &mut { place });
-                        if let Some(at) = list_of(rvalue) {
-                            let at = at as usize;
-                            let list = &self.args[at + 1..=at + self.args[at] as usize];
-                            list.iter().for_each(|&v| {
-                                mark(v);
-                            });
-                        }
-                    }
-                    StmtKind::Store { place: p, value } => {
-                        place(p);
-                        mark(value);
-                    }
-                    StmtKind::Drop { place: p, .. } => {
-                        place(p);
-                    }
-                    _ => {}
-                }
-            }
-            match part.term {
-                Term::Branch { cond: v, .. } | Term::Return(v) if v != NONE => {
-                    mark(v);
-                }
-                _ => {}
-            }
-        }
-        for view in &self.view_binds {
-            place(view.place);
-        }
-        used.into_inner()
-    }
-
     /// About how many instructions `stmt` takes.
-    fn cost(&self, stmt: Stmt) -> u32 {
+    fn cost(&self, stmt: Stmt, free: &dyn Fn(u32) -> bool) -> u32 {
         match stmt.kind {
             StmtKind::Value(v) => match self.values[v as usize].rvalue {
-                Rvalue::Call { args, .. } => 4 + self.args[args as usize],
+                Rvalue::Call { callee, args, .. } => match self.function(callee) {
+                    Some(def) if free(def) => 1,
+                    _ => 4 + self.args[args as usize],
+                },
                 Rvalue::Unit
                 | Rvalue::Function(_)
                 | Rvalue::Scalar(_)

@@ -1654,7 +1654,8 @@ impl Encoder<'_> {
                     || self.published.row_zero && self.published.defines(k, self.typed, def);
                 let head = (u8::from(provided) * super::HEAD_PROVIDED)
                     | (u8::from(evaluated) * super::HEAD_CONST)
-                    | (u8::from(bodiless) * super::HEAD_INTRINSIC);
+                    | (u8::from(bodiless) * super::HEAD_INTRINSIC)
+                    | (u8::from(crate::types::is_default(k, def)) * super::HEAD_DEFAULT);
                 let hints = lowered.linkage.hints.get(&def).copied().unwrap_or(0);
                 let mut marks = lowered
                     .coherence
@@ -3402,12 +3403,11 @@ impl super::template::Encode for Encoder<'_> {
         }
         let k = self.k;
         let traits = &self.typed.traits;
-        let intrinsic = || {
-            (callee as usize) < k.defs.len()
-                && k.name(k.defs[callee as usize].name) == "caller_location"
-                && crate::lower::declared_intrinsic(k, callee)
-        };
-        if !self.typed.callers.tracked.contains_key(&callee)
+        let intrinsic =
+            || (callee as usize) < k.defs.len() && crate::lower::caller_location(k, callee);
+        // A provider placed what it expanded.
+        if at.0 < crate::bodies::IMPORTED_FILE
+            && !self.typed.callers.tracked.contains_key(&callee)
             && !traits.member_of.contains_key(&callee)
             && !intrinsic()
         {
