@@ -131,7 +131,7 @@ impl ObjectCompiler<'_> {
             });
         }
         let selection = self.selection_;
-        in_order(
+        let emitted = in_order(
             threads,
             pending.len(),
             || None,
@@ -153,7 +153,14 @@ impl ObjectCompiler<'_> {
                 selected.done = selector.select(p, function.symbol, mir, extra).is_ok();
             },
             |index, selected| self.take_selected(p, &pending[index], selected),
-        )
+        );
+        // The threads read the program up to the last function; the object
+        // is written without the bodies.
+        for function in &pending {
+            let detail = program.symbols[function.symbol as usize].detail as usize;
+            program.functions[detail].body.reset(None);
+        }
+        emitted
     }
 
     /// Emits a function in its turn, selecting it here if no thread has.
