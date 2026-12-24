@@ -1,0 +1,202 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @tags
+  abi
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov <gpr0>, -9223372036854775808
+    add <gpr0>, rdi
+    cmp.i64 <gpr0>, 15
+    ja ^other
+    mov <gpr1>, 33891
+    bt.i64 <gpr1>, <gpr0>
+    jae ^other
+
+  block ^t0
+    lea rax, [rsi+rsi]
+    ret rax
+
+  block ^other
+    ret rsi
+
+function @two
+  abi
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov <gpr0>, -1099511627776
+    add <gpr0>, rdi
+    cmp.i64 <gpr0>, 30
+    ja ^other
+    mov <gpr1>, 85
+    bt.i64 <gpr1>, <gpr0>
+    jb ^t0
+    mov <gpr1>, 1073742338
+    bt.i64 <gpr1>, <gpr0>
+    jae ^other
+
+  block ^t1
+    lea rax, [rsi+rsi*2+<off0>]
+    ret rax
+
+  block ^other
+    ret rsi
+
+  block ^t0
+    lea rax, [rsi+rsi]
+    ret rax
+
+function @word
+  abi
+    param %x -> rdi : u32
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov <gpr0>, -4294967280
+    add <gpr0>, rdi
+    cmp.i64 <gpr0>, 15
+    ja ^other
+    mov <gpr1>, 32905
+    bt.i64 <gpr1>, <gpr0>
+    jae ^other
+
+  block ^t0
+    lea rax, [rsi+rsi]
+    ret rax
+
+  block ^other
+    ret rsi
+
+function @ends
+  abi
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.i64 rdi, -9223372036854775808
+    je ^t0
+    cmp.i64 rdi, 9223372036854775807
+    je ^t0
+    ret rsi
+
+  block ^other
+    ret rsi
+
+  block ^t0
+    lea rax, [rsi+rsi]
+    ret rax
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve <gpr2> <gpr3>
+
+  block ^entry
+    mov <gpr2>, -1
+    mov <gpr3>, 0
+
+  block ^next
+    mov rdi, <gpr2>
+    add rdi, -9223372036854775808
+    mov rsi, 7
+    call @tags [args=(rsi,rdi)]
+    mov rcx, <gpr3>
+    shl rcx, 5
+    sub rcx, <gpr3>
+    lea <gpr3>, [rcx+rax]
+    mov rdi, <gpr2>
+    add rdi, -9223372032559808512
+    mov rsi, 7
+    call @tags [args=(rsi,rdi)]
+    mov rcx, <gpr3>
+    shl rcx, 5
+    sub rcx, <gpr3>
+    lea <gpr3>, [rcx+rax]
+    mov rdi, <gpr2>
+    add rdi, 1099511627776
+    mov rsi, 7
+    call @two [args=(rsi,rdi)]
+    mov rcx, <gpr3>
+    shl rcx, 5
+    sub rcx, <gpr3>
+    lea <gpr3>, [rcx+rax]
+    mov rdi, <gpr2>
+    add rdi, 1103806595072
+    mov rsi, 7
+    call @two [args=(rsi,rdi)]
+    mov rcx, <gpr3>
+    shl rcx, 5
+    sub rcx, <gpr3>
+    lea <gpr3>, [rcx+rax]
+    zext.i32 rax, <gpr2>
+    add.u32 rax, 0x0000000000000000fffffffffffffff0
+    zext.i32 rax
+    mov rdi, rax
+    mov rsi, 7
+    call @word [args=(rsi,rdi)]
+    mov rcx, <gpr3>
+    shl rcx, 5
+    sub rcx, <gpr3>
+    lea <gpr3>, [rcx+rax]
+    mov rdi, <gpr2>
+    add rdi, 9223372036854775807
+    mov rsi, 7
+    call @ends [args=(rsi,rdi)]
+    mov rcx, <gpr3>
+    shl rcx, 5
+    sub rcx, <gpr3>
+    lea <gpr3>, [rcx+rax]
+    mov rdi, <gpr2>
+    add rdi, -9223372032559808513
+    mov rsi, 7
+    call @ends [args=(rsi,rdi)]
+    mov rcx, <gpr3>
+    shl rcx, 5
+    sub rcx, <gpr3>
+    lea <gpr3>, [rcx+rax]
+    add <gpr2>, 1
+    cmp.i64 <gpr2>, 33
+    jne ^next
+
+  block ^done
+    mov rax, 0
+    cmp.i64 <gpr3>, -9202218453917843585
+    setne rax
+    ret rax

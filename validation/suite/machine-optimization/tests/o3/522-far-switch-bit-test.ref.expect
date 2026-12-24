@@ -1,0 +1,8 @@
+# explicit-outcomes
+has(/^\s*bt/) in @tags
+count(/^\s*cmp/) <= 1 in @tags
+has(/^\s*bt/) in @two
+count(/^\s*cmp/) <= 1 in @two
+has(/^\s*bt/) in @word
+count(/^\s*cmp/) <= 1 in @word
+none(/^\s*bt/) in @ends

@@ -180,6 +180,15 @@ so that neither `sum_of_products` nor `polynomial` copies a register. The
 processor may lack these instructions, so `where_available` must compute its
 unchanging product behind the branch that says it has them.
 
+In `521-far-switch-table` and `522-far-switch-bit-test` at O3, the case values
+of a switch lie close together but far from zero, as the tags of an enum do
+that are stored in the unused values of a length. No comparison has room for
+such a value. Subtract the first one from the selector: the difference wraps,
+and the values outside are above the last distance as unsigned numbers. A
+jump table or a bit test then works as it does for values near zero, with one
+range test. In `ends` the two values are the least and the greatest one and
+have no small distance.
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;

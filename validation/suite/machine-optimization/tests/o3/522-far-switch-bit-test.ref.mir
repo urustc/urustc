@@ -1,0 +1,202 @@
+machine_ir x86_64 linux
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @tags
+  abi
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov r10, -9223372036854775808
+    add r10, rdi
+    cmp.i64 r10, 15
+    ja ^other
+    mov r11, 33891
+    bt.i64 r11, r10
+    jae ^other
+
+  block ^t0
+    lea rax, [rsi+rsi]
+    ret rax
+
+  block ^other
+    ret rsi
+
+function @two
+  abi
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov r10, -1099511627776
+    add r10, rdi
+    cmp.i64 r10, 30
+    ja ^other
+    mov r11, 85
+    bt.i64 r11, r10
+    jb ^t0
+    mov r11, 1073742338
+    bt.i64 r11, r10
+    jae ^other
+
+  block ^t1
+    lea rax, [rsi+rsi*2+1]
+    ret rax
+
+  block ^other
+    ret rsi
+
+  block ^t0
+    lea rax, [rsi+rsi]
+    ret rax
+
+function @word
+  abi
+    param %x -> rdi : u32
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov r10, -4294967280
+    add r10, rdi
+    cmp.i64 r10, 15
+    ja ^other
+    mov r11, 32905
+    bt.i64 r11, r10
+    jae ^other
+
+  block ^t0
+    lea rax, [rsi+rsi]
+    ret rax
+
+  block ^other
+    ret rsi
+
+function @ends
+  abi
+    param %x -> rdi : i64
+    param %y -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    cmp.i64 rdi, -9223372036854775808
+    je ^t0
+    cmp.i64 rdi, 9223372036854775807
+    je ^t0
+    ret rsi
+
+  block ^other
+    ret rsi
+
+  block ^t0
+    lea rax, [rsi+rsi]
+    ret rax
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size 16
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    preserve rbx r14
+
+  block ^entry
+    mov rbx, -1
+    mov r14, 0
+
+  block ^next
+    mov rdi, rbx
+    add rdi, -9223372036854775808
+    mov rsi, 7
+    call @tags [args=(rsi,rdi)]
+    mov rcx, r14
+    shl rcx, 5
+    sub rcx, r14
+    lea r14, [rcx+rax]
+    mov rdi, rbx
+    add rdi, -9223372032559808512
+    mov rsi, 7
+    call @tags [args=(rsi,rdi)]
+    mov rcx, r14
+    shl rcx, 5
+    sub rcx, r14
+    lea r14, [rcx+rax]
+    mov rdi, rbx
+    add rdi, 1099511627776
+    mov rsi, 7
+    call @two [args=(rsi,rdi)]
+    mov rcx, r14
+    shl rcx, 5
+    sub rcx, r14
+    lea r14, [rcx+rax]
+    mov rdi, rbx
+    add rdi, 1103806595072
+    mov rsi, 7
+    call @two [args=(rsi,rdi)]
+    mov rcx, r14
+    shl rcx, 5
+    sub rcx, r14
+    lea r14, [rcx+rax]
+    zext.i32 rax, rbx
+    add.u32 rax, 0x0000000000000000fffffffffffffff0
+    zext.i32 rax
+    mov rdi, rax
+    mov rsi, 7
+    call @word [args=(rsi,rdi)]
+    mov rcx, r14
+    shl rcx, 5
+    sub rcx, r14
+    lea r14, [rcx+rax]
+    mov rdi, rbx
+    add rdi, 9223372036854775807
+    mov rsi, 7
+    call @ends [args=(rsi,rdi)]
+    mov rcx, r14
+    shl rcx, 5
+    sub rcx, r14
+    lea r14, [rcx+rax]
+    mov rdi, rbx
+    add rdi, -9223372032559808513
+    mov rsi, 7
+    call @ends [args=(rsi,rdi)]
+    mov rcx, r14
+    shl rcx, 5
+    sub rcx, r14
+    lea r14, [rcx+rax]
+    add rbx, 1
+    cmp.i64 rbx, 33
+    jne ^next
+
+  block ^done
+    mov rax, 0
+    cmp.i64 r14, -9202218453917843585
+    setne rax
+    ret rax

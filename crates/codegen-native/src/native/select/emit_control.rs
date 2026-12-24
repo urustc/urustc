@@ -1966,6 +1966,21 @@ impl<'q> Selecting<'q> {
             &mut targets,
             bit_target_limit
         ));
+        let rebased = self.rebases_switch(kind, &cases, clusters.len(), targets.len());
+        if rebased {
+            crate::compat::cpp_try!(canonicalize(self, &mut selector, false));
+            let first = cases.first().must().0;
+            selector = crate::compat::cpp_try!(self.distance_from(selector, first));
+            for case in &mut cases {
+                case.0 = case.0.wrapping_sub(first);
+            }
+            for cluster in &mut clusters {
+                cluster.lo = cluster.lo.wrapping_sub(first);
+                cluster.hi = cluster.hi.wrapping_sub(first);
+            }
+        }
+        // The distance has all 64 bits, also of a narrower selector.
+        let kind = if rebased { TypeKind::I64 } else { kind };
         let low = cases.first().must().0;
         let high = cases.last().must().0;
         let span = (high as u64).wrapping_sub(low as u64);
@@ -1992,7 +2007,9 @@ impl<'q> Selecting<'q> {
             && native_table(&cases, clusters.len() as u32, targets.len() as u32)
             && fits_i32(low)
         {
-            crate::compat::cpp_try!(canonicalize(self, &mut selector, false));
+            if !rebased {
+                crate::compat::cpp_try!(canonicalize(self, &mut selector, false));
+            }
             let entries = (span + 1) as u32;
             let first = self.output().jump_targets.len() as u32;
             crate::compat::cpp_try!(vector::resize(
@@ -2085,11 +2102,50 @@ impl<'q> Selecting<'q> {
                 .r#type
                 .kind()
                 == kind;
-        if !narrow {
+        if !narrow && !rebased {
             crate::compat::cpp_try!(canonicalize(self, &mut selector, word));
         }
         let test_kind = if word { TypeKind::U32 } else { kind };
         self.emit_switch_tree(&clusters, fallback, selector, test_kind, prefix, narrow)
+    }
+
+    /// Whether a switch over the sorted `cases` takes the selector's distance
+    /// from the first one: no comparison has room for the values themselves,
+    /// but they lie together. An enum whose tag lies in the unused values of
+    /// a length has such cases, which begin at the least `i64`. Without
+    /// optimization only a table is made of a switch.
+    fn rebases_switch(
+        &self,
+        kind: TypeKind,
+        cases: &[(i64, u32)],
+        clusters: usize,
+        targets: usize,
+    ) -> bool {
+        let (first, last) = (cases.first().must().0, cases.last().must().0);
+        let table =
+            || self.state_.jump_tables_ && native_table(cases, clusters as u32, targets as u32);
+        (kind == TypeKind::I64 || kind == TypeKind::U32)
+            && !self.state_.i386_
+            && cases.len() > 1
+            && !(fits_i32(first) && fits_i32(last))
+            && (last as u64).wrapping_sub(first as u64) <= i32::MAX as u64
+            && (self.state_.level_ >= 1 || table())
+    }
+
+    /// `selector - first`, which wraps, in a scratch register.
+    fn distance_from(&mut self, selector: Operand, first: i64) -> Result<Operand, Error> {
+        let result = Operand::make_reg(self.state_.select_scratch_);
+        let (constant, added) = if selector.reg == result.reg {
+            (Operand::make_reg(self.state_.emit_scratch_), true)
+        } else {
+            (result, false)
+        };
+        let negated = first.wrapping_neg();
+        let immediate = Operand::make_imm(negated, if negated < 0 { -1 } else { 0 });
+        crate::compat::cpp_try!(self.emit2(Op::Mov, TypeKind::I64, constant, immediate));
+        let other = if added { constant } else { selector };
+        crate::compat::cpp_try!(self.emit2(Op::Add, TypeKind::I64, result, other));
+        Ok(result)
     }
 
     fn emit_switch_tree(

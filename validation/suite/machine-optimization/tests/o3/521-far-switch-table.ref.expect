@@ -1,0 +1,7 @@
+# explicit-outcomes
+count(jump_table) == 1 in @tags
+count(/^\s*j[a-z]+ /) <= 1 in @tags
+count(jump_table) == 1 in @last
+count(/^\s*j[a-z]+ /) <= 1 in @last
+count(jump_table) == 1 in @word
+count(/^\s*j[a-z]+ /) <= 1 in @word
