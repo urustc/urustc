@@ -59,6 +59,8 @@
     "pa24/tests/hosted-object-field-with-associated-input.json",
     "pa24/tests/hosted-opaque-callable-output-reject.json",
     "pa24/tests/hosted-parameter-object-output-reject.json",
+    "pa24/tests/hosted-repeated-closure-reject.json",
+    "pa24/tests/hosted-repeated-closures.json",
     "pa24/tests/hosted-returned-callable-lifetimes.json",
     "pa25/tests/hosted-borrowed-table-fill.json",
     "pa25/tests/hosted-c-string-lengths.json",

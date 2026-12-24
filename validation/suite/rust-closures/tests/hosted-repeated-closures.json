@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-repeated-closures/main.rs",
+  "source_sha256": "1ed37367c3ad4a7bb260b5c7082bee76a70559d80c7785e89118bc8daec8f251",
+  "stdout": "[5, 5, 5, 5]\n30\n['c', 'c']\nnext 15\n0 4\n"
+}

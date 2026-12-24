@@ -41,7 +41,7 @@ pub(super) const NO_CONSTRUCTOR: &str = "aggregate path requires a resolved cons
 const OPEN_LITERAL: &str = "cannot construct another crate's non-exhaustive type";
 /// A range form other than `a..b` (the library declares `Range` alone).
 const RANGE_FORM: &str = "this range form requires actual source range declarations";
-pub(super) const REPEAT_COPY: &str = "repeated array element must implement Copy";
+const REPEAT_COPY: &str = "repeated array element must implement Copy";
 
 impl Body<'_, '_> {
     /// The canonical or local array type.
@@ -827,15 +827,28 @@ impl Body<'_, '_> {
     fn require_copy(&mut self, node: NodeId, elem: T) -> TResult<()> {
         let elem = self.inf.shallow(elem);
         match elem.as_canon() {
-            Some(ty) if !self.cx.out.records.is_copy(&self.cx.out.types, ty) => {
-                Err(self.error(node, REPEAT_COPY))
-            }
-            Some(_) => Ok(()),
+            Some(ty) => self.repeat_copy(node, ty),
             None => {
                 self.fact(node, PFact::Copy(elem));
                 Ok(())
             }
         }
+    }
+
+    /// Requires that element type `ty` repeated at `node` is Copy: a closure
+    /// in it is as its captures are, once they are known
+    /// ([`super::capture::Owed`]).
+    pub(super) fn repeat_copy(&mut self, node: NodeId, ty: ty::TyId) -> TResult<()> {
+        let types = &self.cx.out.types;
+        if self.cx.out.records.is_copy(types, ty) {
+            return Ok(());
+        }
+        if !types.unstated_closure(ty) {
+            return Err(self.error(node, REPEAT_COPY));
+        }
+        let at = (self.def, self.file, node);
+        (self.cx.closure_owed).repeat(at, ty, &self.aliases, REPEAT_COPY);
+        Ok(())
     }
 
     /// The field text of a field expression or initializer.

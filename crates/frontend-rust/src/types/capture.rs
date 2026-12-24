@@ -58,6 +58,8 @@ pub struct Owed {
 struct OwedCopy {
     ty: TyId,
     need: u8,
+    /// A repeated array element's failure, `None` for a generic argument's.
+    failure: Option<&'static str>,
     body: u32,
     file: u32,
     node: NodeId,
@@ -72,12 +74,33 @@ impl Owed {
             self.copies.push(OwedCopy {
                 ty,
                 need,
+                failure: None,
                 body,
                 file,
                 node,
                 aliases,
             });
         }
+    }
+
+    /// Records that element `ty`, repeated at `node` of body `body`, must be
+    /// Copy, or fail with `failure`.
+    pub fn repeat(
+        &mut self,
+        (body, file, node): (u32, u32, NodeId),
+        ty: TyId,
+        aliases: &[Region],
+        failure: &'static str,
+    ) {
+        self.copies.push(OwedCopy {
+            ty,
+            need: super::adt::COPY,
+            failure: Some(failure),
+            body,
+            file,
+            node,
+            aliases: aliases.to_vec(),
+        });
     }
 
     /// Records proved goal `trait_def` of `targs`, whose proof met an
@@ -365,7 +388,7 @@ impl Cx<'_> {
             let message = self.missing_trait_given(c.ty, c.need, given);
             self.out.records.enter_body(NONE);
             if let Some(message) = message {
-                fail(self.error(c.file, c.node, message));
+                fail(self.error(c.file, c.node, c.failure.unwrap_or(message)));
             }
         }
         Ok(first)

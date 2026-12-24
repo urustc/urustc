@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-repeated-closure-reject/main.rs",
+  "source_sha256": "32419391e9ede0daf9bfb48da2dfa9a7bcb7000d41f2a0bbf56f1e5fb50f68b4",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "repeated array element must implement Copy"
+  }
+}

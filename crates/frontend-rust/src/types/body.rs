@@ -2837,9 +2837,7 @@ impl<'c, 'a> Body<'c, 'a> {
             }
             PFact::Copy(elem) => {
                 let ty = self.resolved(elem)?;
-                if !self.cx.out.records.is_copy(&self.cx.out.types, ty) {
-                    return Err(self.error(node, super::aggr::REPEAT_COPY));
-                }
+                self.repeat_copy(node, ty)?;
                 return Ok(None);
             }
             PFact::Retracted => return Ok(None),
