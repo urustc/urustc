@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "unwind",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-results-in-place/main.rs",
+  "source_sha256": "19070a4dcb46fe894259c0e2c37620fd55c9db021cd9d18c833892ab8b66700c",
+  "stdout": "Table { cells: [5, 5, 7, 5, 5, 5, 5, 5, 5] } 3\npanic at 0\n  moved: Some(1), dropped [1]\n  first arm: Some(1), dropped [1]\n  other arm: Some(2), dropped [20, 2]\n  reassigned: Some(2), dropped [1, 2]\n  looped: Some(2), dropped [1, 10, 3, 2]\n  replaced: true [4, 4, 4, 4, 4, 4, 4, 4, 4]\npanic at 1\n  moved: None, dropped []\n  first arm: None, dropped []\n  other arm: Some(2), dropped [20, 2]\n  reassigned: None, dropped []\n  looped: None, dropped [10]\n  replaced: true [4, 4, 4, 4, 4, 4, 4, 4, 4]\npanic at 2\n  moved: None, dropped [1]\n  first arm: Some(1), dropped [1]\n  other arm: None, dropped [20]\n  reassigned: None, dropped [1]\n  looped: None, dropped [1, 10]\n  replaced: true [4, 4, 4, 4, 4, 4, 4, 4, 4]\npanic at 3\n  moved: None, dropped [1]\n  first arm: None, dropped [1]\n  other arm: None, dropped [20, 2]\n  reassigned: None, dropped [1, 2]\n  looped: None, dropped [1, 10, 2]\n  replaced: true [4, 4, 4, 4, 4, 4, 4, 4, 4]\npanic at 4\n  moved: Some(1), dropped [1]\n  first arm: Some(1), dropped [1]\n  other arm: Some(2), dropped [20, 2]\n  reassigned: Some(2), dropped [1, 2]\n  looped: Some(2), dropped [1, 10, 3, 2]\n  replaced: false [3, 3, 3, 3, 3, 3, 3, 3, 3]\n",
+  "lowir_checks": [
+    "@u_named lacks obj<",
+    "@u_moved lacks obj<",
+    "@u_arms lacks copyobj",
+    "@u_two lacks copyobj",
+    "@u_replaced has copyobj 36x4 \\$s\\d+, %t\\d+"
+  ]
+}

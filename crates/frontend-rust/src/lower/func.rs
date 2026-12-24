@@ -261,6 +261,7 @@ impl Lower<'_> {
         // Only paths execution can take keep storage: a local made live
         // only behind a false edge's imaginary successor has no slot.
         self.order(frame, blocks.len(), &[0]);
+        self.runs_on(frame, blocks.len());
         self.eh_prepare(frame, blocks.len(), unwinds);
         self.survey(frame, at);
         let object = (result_repr.out_pointer() && !c_abi).then_some(result_repr);
@@ -273,7 +274,6 @@ impl Lower<'_> {
         if self.naked_body(frame, at, (params, param_count, ret), (objs, ret_obj))? {
             return Ok(());
         }
-        self.runs_on(frame, blocks.len());
         let order = std::mem::take(&mut self.f.order);
         let mut visited = std::mem::take(&mut self.f.visited);
         let lowered = order

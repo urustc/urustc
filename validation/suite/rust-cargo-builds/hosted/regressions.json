@@ -1000,6 +1000,7 @@
     "pa40/tests/hosted-many-moved-fields.json",
     "pa40/tests/hosted-partial-record.json",
     "pa40/tests/hosted-replacement-unwind.json",
+    "pa40/tests/hosted-results-in-place.json",
     "pa40/tests/hosted-resume.json",
     "pa40/tests/hosted-stack-cleanup.json",
     "pa40/tests/hosted-static-field-reads.json",

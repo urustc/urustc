@@ -3,7 +3,8 @@
 //! An object value has a slot of its own: a read copies its place there,
 //! an aggregate is built there and a call fills it, and the value's use
 //! copies it on. In a source core with its guests ([`super::compact`]) a
-//! value with one use in its own block goes straight there instead:
+//! value with one use in its own block, or in one that this block alone
+//! runs on into ([`Span`]), goes straight there instead:
 //!
 //! * **At home.** The value of a binding just made live (`live l; store l
 //!   v`), and a returned value, is evaluated into the binding's slot or
@@ -46,6 +47,7 @@ use super::generated::FRAME_SLOT;
 use super::held::From;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::bodies::{Place, ProjKind, Role, Rvalue, StmtKind, Term};
+use crate::drops::Op;
 use crate::lowered::{Inst, Operand};
 use crate::names::NONE;
 use crate::types::adt::Adt;
@@ -73,14 +75,19 @@ const NEAR: usize = 256;
 /// A use that keeps a value in a slot of its own: its place is used.
 pub(super) const KEPT: u8 = 2;
 
+/// Marks a value that a cleanup destroys, in whatever slot it is.
+const CLEANED: u8 = 0x80;
+
 /// Where the current body's object values are made.
 #[derive(Default)]
 pub struct Direct {
     /// Whether the body has a plan at all.
     on: bool,
-    /// How often each value is used, up to [`KEPT`].
+    /// How often each value is used, up to more than [`KEPT`], and whether
+    /// it is [`CLEANED`].
     pub(super) uses: Vec<u8>,
-    /// The block and statement of each value.
+    /// The block, the first of its [`Span`], and the statement of each
+    /// value.
     pub(super) defs: Vec<(u32, u32)>,
     /// The first late read among an aggregate's fields or a call's
     /// arguments, or [`NONE`].
@@ -144,7 +151,12 @@ impl Direct {
 
     fn count(&mut self, v: u32, uses: u8) {
         let at = &mut self.uses[v as usize];
-        *at = at.saturating_add(uses);
+        *at = (*at & CLEANED) | ((*at & !CLEANED) + uses).min(KEPT + 1);
+    }
+
+    /// Whether value `v` has one use but for cleanups.
+    fn used_once(&self, v: u32) -> bool {
+        self.uses[v as usize] & !CLEANED == 1
     }
 
     fn count_place(&mut self, place: Place) {
@@ -164,8 +176,13 @@ impl Direct {
     }
 }
 
-/// The block being planned.
+/// The block being planned, with those before it that run on into it: a
+/// call that may unwind ends its block, and what follows it is entered from
+/// nowhere else. On the way out of such a call only destructors run, and a
+/// value they destroy has more than one use.
+#[derive(Default)]
 pub(super) struct Span {
+    /// The first of the blocks.
     pub(super) block: u32,
     first: u32,
     /// The statement after the last one that may have written memory.
@@ -207,18 +224,24 @@ impl Lower<'_> {
         // The local every return so far reads whole.
         let mut returned = None;
         let mut agreed = true;
+        let mut span = Span::default();
+        // The end of the block before, if that runs on into this one.
+        let mut run = None;
         for &block in &self.f.order {
             let b = self.b.blocks[frame.blocks + block as usize];
-            let mut span = Span {
-                block,
-                first: b.first,
-                written: b.first,
-                stored: b.first,
-            };
+            if run != Some(b.first) {
+                span = Span {
+                    block,
+                    first: b.first,
+                    written: b.first,
+                    stored: b.first,
+                };
+            }
+            run = self.f.runs_on[block as usize].then_some(b.end);
             for at in b.first..b.end {
                 match self.b.stmts[at as usize].kind {
                     StmtKind::Value(v) => {
-                        plan.defs[v as usize] = (block, at);
+                        plan.defs[v as usize] = (span.block, at);
                         match self.b.values[frame.values + v as usize].rvalue {
                             _ if let Some((_, args)) = self.built(frame, v) => {
                                 self.plan_fields(frame, &span, (v, args), &mut plan);
@@ -241,7 +264,7 @@ impl Lower<'_> {
                     }
                     StmtKind::Store { place, value } => {
                         if let Place::Local(l) = place {
-                            plan.given[l as usize] = (block, value);
+                            plan.given[l as usize] = (span.block, value);
                         }
                         self.plan_store(frame, &span, (at, place, value), &mut plan);
                         span.written = at + 1;
@@ -315,9 +338,17 @@ impl Lower<'_> {
                 plan.count(v, 1);
             }
         }
-        for b in &self.b.blocks[blocks] {
+        let first = blocks.start as u32;
+        let cleanups = self.cleanups(frame, blocks.len());
+        let ordered = self.f.order.iter().map(|&block| (block, false));
+        for (block, cleans) in ordered.chain(cleanups.iter().map(|&block| (block, true))) {
+            let b = &self.b.blocks[(first + block) as usize];
             for stmt in &self.b.stmts[b.first as usize..b.end as usize] {
                 match stmt.kind {
+                    StmtKind::Drop {
+                        place: Place::Temporary(v),
+                        ..
+                    } if cleans => plan.uses[v as usize] |= CLEANED,
                     StmtKind::Store { place, value } => {
                         plan.count_place(place);
                         plan.count(value, 1);
@@ -337,7 +368,41 @@ impl Lower<'_> {
                 _ => {}
             }
         }
-        let _ = frame;
+    }
+
+    /// The blocks of the cleanups that the ordered blocks go to when they
+    /// unwind. Of those before a cleanup point, only destructors do.
+    fn cleanups(&self, frame: Frame, count: usize) -> Vec<u32> {
+        let mut found = Vec::new();
+        if self.f.eh.chains.is_empty() {
+            return found;
+        }
+        let mut seen = vec![false; count];
+        for &block in &self.f.order {
+            let b = self.b.blocks[frame.blocks + block as usize];
+            let mut at = match b.term {
+                Term::Unwind { cleanup, .. } => cleanup,
+                Term::Cleanup { cleanup, .. } if self.destroys(b.first..b.end) => cleanup,
+                _ => continue,
+            };
+            while !std::mem::replace(&mut seen[at as usize], true) {
+                found.push(at);
+                match self.b.blocks[frame.blocks + at as usize].term {
+                    Term::Jump(next) => at = next,
+                    _ => break,
+                }
+            }
+        }
+        found
+    }
+
+    /// Whether one of the current body's statements `range` runs a
+    /// destructor.
+    fn destroys(&self, mut range: std::ops::Range<u32>) -> bool {
+        range.any(|at| {
+            matches!(self.b.stmts[at as usize].kind, StmtKind::Drop { .. })
+                && !matches!(self.plan.op(self.f.body, at), None | Some(Op::Nothing))
+        })
     }
 
     /// Notes which of body `at`'s locals are borrowed, and which are only
@@ -480,16 +545,32 @@ impl Lower<'_> {
 
     /// The object value that `v` is through region-only retypings, when
     /// this use is its only one and it is evaluated in this block.
-    fn sole_source(&self, frame: Frame, span: &Span, mut v: u32, plan: &Direct) -> Option<u32> {
+    fn sole_source(&self, frame: Frame, span: &Span, v: u32, plan: &Direct) -> Option<u32> {
+        self.source_of(frame, span, v, plan)
+            .filter(|&(_, cleaned)| !cleaned)
+            .map(|(source, _)| source)
+    }
+
+    /// [`Lower::sole_source`], also of what a cleanup destroys: it does so
+    /// where the value is made, which so must be known from the start.
+    fn source_of(
+        &self,
+        frame: Frame,
+        span: &Span,
+        mut v: u32,
+        plan: &Direct,
+    ) -> Option<(u32, bool)> {
+        let mut cleaned = false;
         let record = |v: u32| self.b.values[frame.values + v as usize];
         let repr = self.repr(record(v).ty);
         if !matches!(repr, Some(Repr::Obj { .. })) {
             return None;
         }
         loop {
-            if plan.uses[v as usize] != 1 || plan.defs[v as usize].0 != span.block {
+            if !plan.used_once(v) || plan.defs[v as usize].0 != span.block {
                 return None;
             }
+            cleaned |= plan.uses[v as usize] & CLEANED != 0;
             match record(v).rvalue {
                 Rvalue::Constrain(inner) if self.repr(record(inner).ty) == repr => v = inner,
                 Rvalue::Constrain(_) => return None,
@@ -499,7 +580,7 @@ impl Lower<'_> {
                 {
                     return None;
                 }
-                _ => return Some(v),
+                _ => return Some((v, cleaned)),
             }
         }
     }
@@ -885,7 +966,7 @@ impl Lower<'_> {
         if self.exact(frame, value) && self.plan_held(frame, span, value, from, plan) {
             return;
         }
-        let Some(source) = self.sole_source(frame, span, value, plan) else {
+        let Some((source, cleaned)) = self.source_of(frame, span, value, plan) else {
             return;
         };
         let record = self.b.values[frame.values + source as usize];
@@ -901,11 +982,14 @@ impl Lower<'_> {
             return;
         }
         // A local no one else can reach, unnamed since the value's first
-        // read. An old value a call's panic would destroy stays.
+        // read. An old value a call's panic would destroy stays; a
+        // `match`'s result has none.
+        let role = |l: u32| self.b.locals[frame.locals + l as usize].role;
         if let Place::Local(l) = place
             && !plan.borrowed[l as usize]
             && self.holds(frame, l, record.ty)
-            && !(self.unwind && self.typed.layouts.get(record.ty).needs_drop())
+            && (role(l) == Role::Merge
+                || !(self.unwind && self.typed.layouts.get(record.ty).needs_drop()))
         {
             let first = plan.defs[source as usize]
                 .1
@@ -917,11 +1001,13 @@ impl Lower<'_> {
                     .any(|s| self.names_local(frame, s.kind, l, plan))
             {
                 plan.home[source as usize] = l;
-                let role = self.b.locals[frame.locals + l as usize].role;
-                plan.vacant[source as usize] = role == Role::Merge;
+                plan.vacant[source as usize] = role(l) == Role::Merge;
                 self.join(frame, span, source, plan);
                 return;
             }
+        }
+        if cleaned {
+            return;
         }
         let late = match self.copied(frame, source, plan) {
             Some(from) if !self.unwritten(frame, span, (source, from), plan) => false,
@@ -984,7 +1070,7 @@ impl Lower<'_> {
         (v, result): (u32, Repr),
         plan: &mut Direct,
     ) -> Option<u32> {
-        let source = self.sole_source(frame, span, v, plan)?;
+        let (source, _) = self.source_of(frame, span, v, plan)?;
         let record = self.b.values[frame.values + source as usize];
         if self.repr(record.ty) != Some(result) {
             return None;
