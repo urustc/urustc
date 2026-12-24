@@ -1,3 +1,5 @@
+#[path = "aggregate_slots/halves.rs"]
+mod halves;
 #[path = "aggregate_slots/packed.rs"]
 mod packed;
 use super::function_ir_h::*;
@@ -2603,6 +2605,11 @@ impl<'a, 'ctx> AggregateSlots<'a, 'ctx> {
                 self.analysis
                     .analyze(self.function.context(), self.function.body())
             );
+        }
+        if self.function.context().level >= 2 && self.part_words()? {
+            rewritten = true;
+            self.analysis
+                .analyze(self.function.context(), self.function.body())?;
         }
         if self.function.context().level >= 3
             && self.function.context().program().target == super::target_model_h::Target::Linux

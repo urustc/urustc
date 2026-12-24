@@ -1,0 +1,12 @@
+# explicit-outcomes
+
+# The number and the end of the range stay apart in the loop.
+none(/binary (and|or|shl)/) in @fold
+count(/binary ushr/) == 1 in @fold
+# The option does not travel as one word.
+none(/binary (and|or|shl|ushr) i64/) in @checked_steps
+# Only the tag of the returned option is chosen.
+none(phi) in @option
+count(select) == 1 in @option
+# This word leaves the loop's body whole in every round.
+none(/binary shl/) in @moved_whole

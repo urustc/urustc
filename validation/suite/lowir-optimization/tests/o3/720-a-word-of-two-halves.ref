@@ -1,0 +1,233 @@
+declare function @abort() -> void [return=noreturn]
+
+global @count : i32 [binding=internal] = zero
+
+function @fold(%given : i64) -> void [no_inline=yes] {
+  block ^entry:
+    %t1 = convert trunc i32 i64 %given
+    %t2 = binary ushr i64 %given, 32
+    %t3 = convert trunc i32 i64 %t2
+    %more_4 = cmp lt i32 %t1, %t3
+    branch %more_4, ^full_1, ^done
+
+  block ^full_1:
+    %t5 = phi i32 [^full_1: %next_6, ^entry: %t1]
+    eh_cleanup ^clean
+    call void @add(%t5)
+    %next_6 = binary add nowrap i32 %t5, 1
+    eh_end
+    %t7 = cmp lt i32 %next_6, %t3
+    branch %t7, ^full_1, ^done
+
+  block ^done:
+    return void
+
+  block ^clean:
+    store i32 0, @count
+    eh_end
+    resume
+}
+function @add(%number : i32) -> void [binding=internal, no_inline=yes] {
+  block ^entry:
+    %old = load i32 @count
+    %twice = binary mul i32 %old, 2
+    %new = binary add i32 %number, %twice
+    store i32 %new, @count
+    %wrong = cmp eq i32 %number, -100
+    branch %wrong, ^stop, ^good
+
+  block ^stop:
+    call void @abort()
+    unreachable
+
+  block ^good:
+    return void
+}
+function @checked_steps(%rounds : i32) -> i32 [no_inline=yes] {
+  block ^entry:
+    %more = cmp gt i32 %rounds, 0
+    branch %more, ^body, ^done
+
+  block ^body:
+    %t2 = phi i32 [^body: %t5, ^entry: 0]
+    %next = binary add i32 %t2, 1
+    %over = cmp lt i32 %next, %t2
+    %t5 = select i32 %over, %t2, %next
+    %odd = binary and i32 %t5, 1
+    call void @add(%odd)
+    %t7 = cmp lt i32 %t5, %rounds
+    branch %t7, ^body, ^done
+
+  block ^done:
+    %t8 = phi i32 [^entry: 0, ^body: %t5]
+    return i32 %t8
+}
+function @option(%a : i32, %b : i32) -> i64 [no_inline=yes] {
+  block ^entry:
+    %sum = binary add i32 %a, %b
+    %none = cmp lt i32 %sum, 0
+    %t3 = select i32 %none, 0, 1
+    %t4 = convert zext i64 i32 %t3
+    %t5 = convert zext i64 i32 %sum
+    %t6 = binary shl i64 %t5, 32
+    %word = binary or i64 %t4, %t6
+    return i64 %word
+}
+function @seen(%word : i64) -> i64 [binding=internal, no_inline=yes] {
+  block ^entry:
+    %high = binary ushr i64 %word, 32
+    %sum = binary add i64 %word, %high
+    %low = binary and i64 %sum, 65535
+    return i64 %low
+}
+function @moved_whole(%start : i64, %rounds : i32) -> i64 [no_inline=yes] {
+  block ^entry:
+    branch %rounds, ^body, ^done
+
+  block ^body:
+    %t1 = phi i64 [^body: %new, ^entry: 0]
+    %t2 = phi i32 [^body: %less, ^entry: %rounds]
+    %t3 = phi i64 [^body: %t8, ^entry: %start]
+    %low = convert trunc i32 i64 %t3
+    %next = binary add i32 %low, 1
+    %t6 = binary and i64 %t3, -4294967296
+    %t7 = convert zext i64 i32 %next
+    %t8 = binary or i64 %t6, %t7
+    %part = call i64 @seen(%t8)
+    %new = binary add i64 %part, %t1
+    %less = binary sub i32 %t2, 1
+    branch %less, ^body, ^done
+
+  block ^done:
+    %t12 = phi i64 [^entry: 0, ^body: %new]
+    return i64 %t12
+}
+function @smaller_piece(%start : i64, %rounds : i32) -> i64 [no_inline=yes] {
+  block ^entry:
+    branch %rounds, ^loop_preheader_1, ^done
+
+  block ^loop_preheader_1:
+    %t1 = binary and i32 %rounds, -2
+    branch %t1, ^loop_preheader_2, ^wide_tail_5
+
+  block ^loop_preheader_2:
+    %t2 = binary sub i32 %rounds, %t1
+    %t3 = copy i64 -4294967296
+    %t4 = copy i64 281474976710655
+    jump ^unrolled_3
+
+  block ^unrolled_3:
+    %t5 = phi i32 [^loop_preheader_2: %rounds, ^unrolled_3: %t29]
+    %t6 = phi i64 [^loop_preheader_2: %start, ^unrolled_3: %t28]
+    %t7 = convert trunc i32 i64 %t6
+    %t8 = binary add i32 %t7, 1
+    %t9 = binary and i64 %t6, %t3
+    %t10 = convert zext i64 i32 %t8
+    %t11 = binary or i64 %t9, %t10
+    %t12 = binary ushr i64 %t6, 48
+    %t13 = convert trunc u16 i64 %t12
+    %t14 = binary add u16 %t13, 1
+    %t15 = binary and i64 %t11, %t4
+    %t16 = convert zext i64 u16 %t14
+    %t17 = binary shl i64 %t16, 48
+    %t18 = binary or i64 %t15, %t17
+    %t19 = convert trunc i32 i64 %t15
+    %t20 = binary add i32 %t19, 1
+    %t21 = binary and i64 %t18, %t3
+    %t22 = convert zext i64 i32 %t20
+    %t23 = binary or i64 %t21, %t22
+    %t24 = binary add u16 %t13, 2
+    %t25 = binary and i64 %t23, %t4
+    %t26 = convert zext i64 u16 %t24
+    %t27 = binary shl i64 %t26, 48
+    %t28 = binary or i64 %t25, %t27
+    %t29 = binary sub i32 %t5, 2
+    %t30 = cmp ne i32 %t2, %t29
+    branch %t30, ^unrolled_3, ^loop_exit_4
+
+  block ^loop_exit_4:
+    branch %t29, ^wide_tail_5, ^done
+
+  block ^wide_tail_5:
+    %t31 = phi i32 [^loop_preheader_1: %rounds, ^loop_exit_4: %t29]
+    %t32 = phi i64 [^loop_preheader_1: %start, ^loop_exit_4: %t28]
+    jump ^body
+
+  block ^body:
+    %t33 = phi i32 [^body: %less, ^wide_tail_5: %t31]
+    %t34 = phi i64 [^body: %t46, ^wide_tail_5: %t32]
+    %low = convert trunc i32 i64 %t34
+    %next = binary add i32 %low, 1
+    %t37 = binary and i64 %t34, -4294967296
+    %t38 = convert zext i64 i32 %next
+    %t39 = binary or i64 %t37, %t38
+    %t40 = binary ushr i64 %t34, 48
+    %piece = convert trunc u16 i64 %t40
+    %more = binary add u16 %piece, 1
+    %t43 = binary and i64 %t39, 281474976710655
+    %t44 = convert zext i64 u16 %more
+    %t45 = binary shl i64 %t44, 48
+    %t46 = binary or i64 %t43, %t45
+    %less = binary sub i32 %t33, 1
+    branch %less, ^body, ^done
+
+  block ^done:
+    %t48 = phi i64 [^entry: %start, ^body: %t46, ^loop_exit_4: %t28]
+    return i64 %t48
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    call void @fold(21474836480)
+    %r1 = load i32 @count
+    %c1 = cmp eq i32 %r1, 26
+    branch %c1, ^b2, ^x1
+
+  block ^b2:
+    %r2 = call i32 @checked_steps(-5)
+    %c2 = cmp eq i32 %r2, 0
+    branch %c2, ^b3, ^x2
+
+  block ^b3:
+    %r3 = call i32 @checked_steps(100)
+    %c3 = cmp eq i32 %r3, 100
+    branch %c3, ^b4, ^x3
+
+  block ^b4:
+    %r4 = call i64 @option(40, 2)
+    %c4 = cmp eq i64 %r4, 180388626433
+    branch %c4, ^b5, ^x4
+
+  block ^b5:
+    %r5 = call i64 @option(-40, 2)
+    %tag = convert trunc i32 i64 %r5
+    branch %tag, ^x5, ^b6
+
+  block ^b6:
+    %r6 = call i64 @moved_whole(12884901889, 3)
+    %c6 = cmp eq i64 %r6, 18
+    branch %c6, ^b7, ^x6
+
+  block ^b7:
+    %r7 = call i64 @smaller_piece(281474976710657, 2)
+    %c7 = cmp eq i64 %r7, 844424930131971
+    %t15 = select i32 %c7, 0, 7
+    return i32 %t15
+
+  block ^x1:
+    return i32 1
+
+  block ^x2:
+    return i32 2
+
+  block ^x3:
+    return i32 3
+
+  block ^x4:
+    return i32 4
+
+  block ^x5:
+    return i32 5
+
+  block ^x6:
+    return i32 6
+}

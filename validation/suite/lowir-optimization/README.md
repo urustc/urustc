@@ -876,6 +876,14 @@ number then needs no choice in `one_value` and `twice_the_same`. In
 number comes from a call on one path only, and in `written_on_both` nothing
 is missing.
 
+In `720-a-word-of-two-halves`, two 32-bit numbers are passed and returned in
+one 64-bit word. Keep them in two values where a loop uses them one by one:
+`fold` then counts with one addition instead of taking the word apart and
+joining it again in every round. `checked_steps` makes an option in each
+round, and `option` returns one whose number is the same on both paths. Leave
+the word whole where every round hands it on (`moved_whole`), and where a
+part is smaller than a half (`smaller_piece`).
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes
