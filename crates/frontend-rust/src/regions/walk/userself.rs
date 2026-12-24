@@ -32,9 +32,7 @@ impl Walk<'_, '_> {
         targs: ty::List,
     ) {
         let user = match self.ast.node(node).kind {
-            Kind::Qualified { ty, .. } if self.written_user_type(ty) => {
-                Some(self.annotation(ty, 0))
-            }
+            Kind::Qualified { ty, .. } if self.names_region(ty) => Some(self.annotation(ty, 0)),
             Kind::Qualified { .. } => None,
             _ if self.rooted_at_self(node) => self.impl_self(),
             _ => match self.aliased_segment(node) {
@@ -49,6 +47,7 @@ impl Walk<'_, '_> {
             false => None,
         };
         if let (Some(user), Some(actual)) = (user, actual) {
+            let user = self.rx.rt.fill(user, actual);
             match self.rx.k.defs[def as usize].kind {
                 DefKind::Const => self.constant_self((node, site), def, actual, user),
                 _ => self.rx.relate(actual, user, Variance::Inv, site.index()),
@@ -192,12 +191,18 @@ impl Walk<'_, '_> {
     }
 
     /// Whether type `ty` written in a path is a user type to keep: it
-    /// names a lifetime or `Self` and has no hole.
-    fn written_user_type(&self, ty: NodeId) -> bool {
+    /// names a lifetime or `Self`.
+    fn names_region(&self, ty: NodeId) -> bool {
         let text = &self.rx.k.files[self.file as usize].text[self.ast.node(ty).span.range()];
         (names_lifetime(text) || names_self(text))
-            && !self.has_hole_syntax(ty)
             && super::super::node_type(self.rx.typed, self.file, ty).is_some()
+    }
+
+    /// The type written at `node` for type `item` of a use, whose parts its
+    /// `_` parts are: `id::<&'a _>(x)` needs `x` to be a `&'a`.
+    pub(super) fn written_type(&mut self, node: NodeId, item: RTy) -> RTy {
+        let user = self.annotation(node, 0);
+        self.rx.rt.fill(user, item)
     }
 
     /// Whether path `node` starts with the `Self` keyword.
@@ -318,9 +323,9 @@ impl Walk<'_, '_> {
         let items: Vec<RTy> = self.rx.rt.list(targs).to_vec();
         for (at, arg) in written.into_iter().enumerate() {
             if let Some(&item) = items.get(1 + at)
-                && self.written_user_type(arg)
+                && self.names_region(arg)
             {
-                let user = self.annotation(arg, 0);
+                let user = self.written_type(arg, item);
                 match self.rx.k.defs[def as usize].kind {
                     DefKind::Const => self.constant_argument((node, site), item, user),
                     _ => {
@@ -374,9 +379,9 @@ impl Walk<'_, '_> {
         let items: Vec<RTy> = self.rx.rt.list(targs).to_vec();
         for (at, arg) in types.into_iter().enumerate() {
             if let Some(&item) = items.get(at)
-                && self.written_user_type(arg)
+                && self.names_region(arg)
             {
-                let user = self.annotation(arg, 0);
+                let user = self.written_type(arg, item);
                 // (As a function's: [`Walk::constant_self`].)
                 match self.rx.k.defs[def as usize].kind {
                     DefKind::Const => self.constant_argument((node, site), item, user),

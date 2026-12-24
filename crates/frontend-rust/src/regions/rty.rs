@@ -1079,6 +1079,10 @@ impl RTypes {
             (TyKind::Slice(elem), TyKind::Slice(e) | TyKind::Array { elem: e, .. }) => {
                 TyKind::Slice(self.fill(elem, e))
             }
+            (TyKind::ArrayN { elem, len }, TyKind::ArrayN { elem: e, .. }) => TyKind::ArrayN {
+                elem: self.fill(elem, e),
+                len,
+            },
             (TyKind::Pointer { mutable, pointee }, TyKind::Pointer { pointee: p, .. }) => {
                 TyKind::Pointer {
                     mutable,

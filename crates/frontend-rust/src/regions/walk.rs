@@ -3563,6 +3563,10 @@ impl<'r, 'a> Walk<'r, 'a> {
                             len_hi,
                         }
                     }
+                    (TyFlavor::Array, Some(TyKind::ArrayN { len, .. })) => TyKind::ArrayN {
+                        elem: self.annotation(children[0], depth),
+                        len: self.import_type(len, &mut false),
+                    },
                     (TyFlavor::PointerConst | TyFlavor::PointerMut, _) => TyKind::Pointer {
                         mutable: flavor == TyFlavor::PointerMut,
                         pointee: self.annotation(last, depth),

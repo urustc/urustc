@@ -834,7 +834,8 @@ impl Walk<'_, '_> {
 
     /// Requires written type `arg` well formed at its node when it names
     /// the body's parameters: an elided lifetime is the body's to choose,
-    /// so a type with one requires nothing of its own.
+    /// so a type with one requires nothing of its own. The lifetimes of its
+    /// `_` parts are inferred too ([`Walk::fresh_holes`]).
     pub(super) fn written_wf(&mut self, arg: NodeId) {
         let typed = self.rx.typed;
         let Some(t) = crate::regions::node_type(typed, self.file, arg) else {
@@ -847,6 +848,7 @@ impl Walk<'_, '_> {
         let mut pending = false;
         let ty = self.import_type(t, &mut pending);
         if !pending {
+            let ty = self.fresh_holes(arg, ty, 0);
             self.rx.require_wf(ty, arg.index());
         }
     }
@@ -865,10 +867,10 @@ impl Walk<'_, '_> {
         let span = self.ast.node(arg).span;
         let names = names_lifetime(&self.rx.k.files[self.file as usize].text[span.range()])
             || (typed.types.has_projections(t) && typed.types.has_regions(t));
-        if !names || self.has_hole_syntax(arg) {
+        if !names {
             return;
         }
-        let user = self.annotation(arg, 0);
+        let user = self.written_type(arg, item);
         for var in self.give_argument(node, item, user) {
             self.written.vars.push((var, term));
         }
@@ -889,7 +891,9 @@ impl Walk<'_, '_> {
         }
         let mut given = Vec::new();
         for (var, region) in own.into_iter().zip(stated) {
-            if let (Some(var), Some(region)) = (var, region) {
+            if let (Some(var), Some(region)) = (var, region)
+                && var != region
+            {
                 self.rx.g.share(var, region);
                 given.push(var);
             }

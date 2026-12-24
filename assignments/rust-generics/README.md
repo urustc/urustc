@@ -32,6 +32,9 @@ original input obligations. Distinguish early lifetime arguments from late funct
 binders: supplying a late lifetime explicitly is invalid. Resolution of a bare
 path in an argument follows Rust's type/const ambiguity rules; a const block can
 select the value namespace explicitly.
+A `_` leaves the lifetimes of its part to inference as well. The use must have
+[a lifetime written beside it](../../validation/suite/rust-generics/tests/spec/hosted-lifetimes-beside-placeholders/main.rs):
+`same::<&'a _>(x)` needs an `x` that lives for `'a`.
 
 A fixed [array pattern in a local binding](../../validation/suite/rust-generics/tests/spec/arguments/array-pattern/local.rs)
 can tell a generic initializer the array length and leave the element type

@@ -16,6 +16,7 @@
     "pa18/tests/hosted-discarded-sure-results.json",
     "pa18/tests/hosted-growing-function.json",
     "pa18/tests/hosted-later-parameter-default.json",
+    "pa18/tests/hosted-lifetimes-beside-placeholders.json",
     "pa18/tests/hosted-nested-substitutions.json",
     "pa18/tests/hosted-repeated-cleanup.json",
     "pa18/tests/hosted-shared-borrows.json",
