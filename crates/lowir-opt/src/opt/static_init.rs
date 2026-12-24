@@ -257,7 +257,7 @@ impl<'a> StaticInit<'a> {
     fn storable(&self, r#type: Type, v: &mut Known) -> Result<bool, BadAlloc> {
         let kind = r#type.kind();
         if v.kind == KnownKind::Address {
-            return Ok(r#type.is_pointer());
+            return Ok(r#type.is_pointer() && !self.program.is_thread_local(v.symbol));
         }
         if v.kind != KnownKind::Literal {
             return Ok(false);

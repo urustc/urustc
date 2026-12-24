@@ -1,5 +1,6 @@
 use super::ir_symbol_model_h::{
-    CRM_NORETURN, LLM_C, SBM_INTERNAL, SBM_WEAK, SF_COLD, SF_OBJECT_ROOT, SV_DEFAULT,
+    CRM_NORETURN, GSM_THREAD_LOCAL, LLM_C, SBM_INTERNAL, SBM_WEAK, SF_COLD, SF_OBJECT_ROOT,
+    SV_DEFAULT,
 };
 use super::lowir_instruction_h::*;
 use super::lowir_name_table_h::{NameId, NameTable};
@@ -375,6 +376,16 @@ impl Program {
         } else {
             0
         }
+    }
+    /// Whether each thread has its own `symbol`: the address is a value of
+    /// the running thread, and no constant that data could hold.
+    pub fn is_thread_local(&self, symbol: SymbolId) -> bool {
+        let known = &self.symbols[symbol as usize];
+        let storage = match known.kind {
+            SymbolKind::Unresolved => self.forward_storage(symbol),
+            _ => known.metadata.facts.storage.0,
+        };
+        storage == GSM_THREAD_LOCAL.0
     }
     pub fn forward_defined(&self, symbol: SymbolId) -> bool {
         (symbol as usize) < self.forward_globals.len()

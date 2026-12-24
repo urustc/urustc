@@ -891,7 +891,7 @@ impl<'a, 'ctx> ReturnTables<'a, 'ctx> {
         }
         if value.is(ValueKind::Symbol) {
             *bits = u64::from(value.index) + 1;
-            return true;
+            return !self.c.program().is_thread_local(value.index);
         }
         *bits = 0;
         value.is(ValueKind::Integer)

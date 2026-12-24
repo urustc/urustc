@@ -973,6 +973,12 @@ registers in all. With every one of them kept, the loop saves and restores
 registers on the stack instead. Leave half of the registers to the values
 within a round: keep 8 of the vectors, and the other 8 in memory.
 
+In `740-address-in-each-thread` (`tests/host/o2`), a switch chooses one of
+several thread-local variables, and a global is set to the address of another.
+Each thread has its own copy of the variables, so none of these addresses is
+the same in the whole program. Do not put them in a table or in the initial
+value of a global: compute them in the thread that uses them.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

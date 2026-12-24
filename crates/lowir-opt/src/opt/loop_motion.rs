@@ -1,5 +1,4 @@
 use super::function_ir_h::*;
-use super::ir_symbol_model_h::GSM_THREAD_LOCAL;
 use super::loops_cpp::{find_loops, make_loop_preheader};
 use super::loops_h::LoopForest;
 use super::lowir_instruction_h::*;
@@ -274,11 +273,7 @@ impl LoopMotion<'_, '_> {
                     if calls
                         && target_model_h::is_aarch64(c.program().target)
                         && inst.ops[0].is(ValueKind::Symbol)
-                        && c.program().symbols[inst.ops[0].index as usize]
-                            .metadata
-                            .facts
-                            .storage
-                            != GSM_THREAD_LOCAL
+                        && !c.program().is_thread_local(inst.ops[0].index)
                         && !in_register.is_empty()
                         && in_register[inst.result as usize] != 0
                     {

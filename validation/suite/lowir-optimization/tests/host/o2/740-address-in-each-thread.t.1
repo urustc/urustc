@@ -1,0 +1,35 @@
+#include <cstdio>
+#include <pthread.h>
+
+static thread_local int apples = 10, pears = 20, plums = 30, figs = 40;
+static int others = 50;
+static int* const first = &apples;
+
+__attribute__((noinline)) int count(int kind, int more) {
+  int* at;
+  switch (kind) {
+    case 0: at = &apples; break;
+    case 1: at = &pears; break;
+    case 2: at = &plums; break;
+    case 3: at = &figs; break;
+    default: at = &others; break;
+  }
+  return *at += more;
+}
+
+static void* show(void* name) {
+  std::printf("%s", static_cast<const char*>(name));
+  for (int kind = 0; kind < 5; ++kind) std::printf(" %d", count(kind, 1));
+  std::printf(", first %d %s\n", *first, first == &apples ? "here" : "elsewhere");
+  return 0;
+}
+
+int main() {
+  char main_name[] = "main", other_name[] = "other";
+  show(main_name);
+  show(main_name);
+  pthread_t thread;
+  pthread_create(&thread, 0, show, other_name);
+  pthread_join(thread, 0);
+  show(main_name);
+}
