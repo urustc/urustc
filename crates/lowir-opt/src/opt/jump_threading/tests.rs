@@ -68,8 +68,10 @@ fn thread_only_fully_determined_low_bits() {
         let output = optimize(&source);
         assert_eq!(output.matches("branch ").count(), 1, "{output}");
         assert!(output.contains("24") && output.contains("shl"), "{output}");
+        // The tag is still tested, by a branch or by a select.
         let output = optimize(&make(partial));
-        assert_eq!(output.matches("branch ").count(), 2, "{output}");
+        let tests = output.matches("branch ").count() + output.matches("select ").count();
+        assert_eq!(tests, 2, "{output}");
     }
 }
 

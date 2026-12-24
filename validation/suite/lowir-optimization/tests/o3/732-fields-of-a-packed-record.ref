@@ -1,0 +1,77 @@
+function @first(%from : ptr, %bytes : i64) -> u32 [no_inline=yes] {
+  block ^entry:
+    %fits_1 = cmp eq i64 %bytes, 4
+    branch %fits_1, ^copy_1, ^fail_2
+
+  block ^copy_1:
+    %t2 = load u32 %from
+    %t = binary mul u32 %t2, 3
+    return u32 %t
+
+  block ^fail_2:
+    return u32 7
+}
+function @number(%from : ptr, %bytes : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %fits_1 = cmp eq i64 %bytes, 4
+    branch %fits_1, ^copy_1, ^fail_2
+
+  block ^copy_1:
+    %t2 = load u32 %from
+    %t3 = convert zext i64 u32 %t2
+    %moved = binary shl i64 %t3, 32
+    %out = binary or i64 %moved, 1
+    return i64 %out
+
+  block ^fail_2:
+    return i64 0
+}
+function @whole(%word : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %r = binary ushr i64 %word, 60
+    return i64 %r
+}
+function @kept(%from : ptr) -> i64 [no_inline=yes] {
+  block ^entry:
+    %word = load i64 %from
+    %w = call i64 @whole(%word)
+    %low = convert trunc u32 i64 %word
+    %l = convert zext i64 u32 %low
+    %sum = binary add i64 %w, %l
+    return i64 %sum
+}
+function @main() -> i32 [role=entry] {
+  slot $bytes : obj<8x8>
+
+  block ^entry:
+    %b = addr $bytes
+    store i64 1311768467463790320, %b
+    %f = call u32 @first(%b, 4)
+    %good_f = cmp eq u32 %f, 3493240016
+    branch %good_f, ^short, ^bad
+
+  block ^short:
+    %s = call u32 @first(%b, 3)
+    %good_s = cmp eq u32 %s, 7
+    branch %good_s, ^numbers, ^bad
+
+  block ^numbers:
+    %n = call i64 @number(%b, 4)
+    %good_n = cmp eq i64 %n, -7296712173873528831
+    branch %good_n, ^nothing, ^bad
+
+  block ^nothing:
+    %z = call i64 @number(%b, 5)
+    %good_z = cmp eq i64 %z, 0
+    branch %good_z, ^words, ^bad
+
+  block ^words:
+    %k = call i64 @kept(%b)
+    %good_k = cmp eq i64 %k, 2596069105
+    %t12 = cmp eq i64 %good_k, 0
+    %t13 = convert trunc i32 i64 %t12
+    return i32 %t13
+
+  block ^bad:
+    return i32 1
+}

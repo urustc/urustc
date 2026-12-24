@@ -973,6 +973,14 @@ registers in all. With every one of them kept, the loop saves and restores
 registers on the stack instead. Leave half of the registers to the values
 within a round: keep 8 of the vectors, and the other 8 in memory.
 
+In `732-fields-of-a-packed-record`, a record of a tag and four bytes is passed
+in one integer. The word that packs it holds the tag and three of the bytes,
+so no field has a load of its own, and memory forwarding and slot splitting
+both stop. Follow each field from where it is cut out of the integer, through
+the shifts, extensions and `or`s, to the bytes it was loaded from, and load
+just those. A phi with a literal on one way in gets a phi per field
+(`number`). Keep the word where a call takes it whole (`kept`).
+
 In `733-values-in-their-own-type`, a value takes a way through another type
 and comes back. The low half of a shift of a zero-extended word is the shift
 of the word when no higher bit can reach it, so `turn` needs no conversion.

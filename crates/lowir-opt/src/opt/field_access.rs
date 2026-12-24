@@ -1635,6 +1635,10 @@ pub fn narrow_field_loads(context: &mut FunctionContext) -> Result<bool, BadAllo
 mod compare;
 pub(super) use compare::JOIN_FIELD_TESTS;
 
+#[path = "field_access/packed.rs"]
+mod packed;
+pub(super) use packed::READ_PACKED_FIELDS;
+
 #[path = "field_access/snapshot.rs"]
 mod snapshot;
 #[path = "field_access/store_runs.rs"]

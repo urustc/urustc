@@ -1,0 +1,13 @@
+# explicit-outcomes
+
+# The record is never in memory: the number is loaded from where it is.
+none(store) in @first
+count(load) == 1 in @first
+none(binary or) in @first
+none(store) in @number
+count(load) == 1 in @number
+# The tag and the number of the result are packed once.
+count(binary or) == 1 in @number
+none(phi) in @number
+# The word is needed whole.
+count(load) == 1 in @kept

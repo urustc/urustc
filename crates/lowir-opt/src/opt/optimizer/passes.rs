@@ -7,7 +7,7 @@ use super::call_graph_h::{
 use super::code_sinking_cpp::PLACE_STEPS;
 use super::field_access_cpp::{
     JOIN_FIELD_MOVES, JOIN_FIELD_TESTS, JOIN_VECTOR_FIELD_MOVES, NARROW_FIELD_LOADS,
-    NARROW_FIELD_STORES,
+    NARROW_FIELD_STORES, READ_PACKED_FIELDS,
 };
 use super::function_ir_h::*;
 use super::ir_symbol_model_h::*;
@@ -922,14 +922,21 @@ fn simplify_function(
             object_slots = object_slots || slot.r#type.is_object();
         }
         if object_slots {
+            // Before a word over two fields is forwarded from their stores.
+            if level >= 3 {
+                run_pass(context, &READ_PACKED_FIELDS, c"read_packed_fields")?;
+            }
             crate::compat::cpp_try!(scalar_rounds(context));
         }
         for round in (if object_slots { 1 } else { 0 })..4 {
-            let mut changed = crate::compat::cpp_try!(run_pass(
+            let mut changed = level >= 3
+                && object_slots
+                && run_pass(context, &READ_PACKED_FIELDS, c"read_packed_fields")?;
+            changed = crate::compat::cpp_try!(run_pass(
                 context,
                 &SPLIT_AGGREGATE_SLOTS,
                 c"split_aggregate_slots",
-            ));
+            )) || changed;
             if changed {
                 crate::compat::cpp_try!(run_pass(context, &REMOVE_DEAD_CODE, c"remove_dead_code",));
             }
