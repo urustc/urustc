@@ -344,6 +344,11 @@ impl Cx<'_> {
                 };
                 let projection = self.out.types.intern(projection);
                 let Some(known) = self.closed_normal(projection, now) else {
+                    // What is open may show already that the two differ.
+                    let [a, b] = [projection, value].map(|t| self.open_normal(t, now));
+                    if !may_unify(&self.out.types, a, b, &|t| self.resolve_param(t, now)) {
+                        return None;
+                    }
                     open.push(p);
                     continue;
                 };
@@ -375,14 +380,126 @@ impl Cx<'_> {
         (!self.out.types.has_projections(t)).then_some(t)
     }
 
-    /// Whether trait goal `p` cannot hold under `subst`.
-    fn goal_refuted(&mut self, p: TraitRef, subst: &FxMap<u32, TyId>, depth: u32) -> bool {
-        let mut goal: Vec<TyId> = self.out.types.list(p.targs).to_vec();
-        for t in &mut goal {
+    /// Replaces each of `list` that names projections by its
+    /// [`Self::closed_normal`], if it has one.
+    fn close_projections(&mut self, list: &mut [TyId], subst: &FxMap<u32, TyId>) {
+        for t in list {
             if self.out.types.has_projections(*t) {
                 *t = self.closed_normal(*t, subst).unwrap_or(*t);
             }
         }
+    }
+
+    /// What `t` is under `subst`, as far as it is a projection that
+    /// [`Self::sole_definition`] knows, another perhaps in turn.
+    fn open_normal(&mut self, mut t: TyId, subst: &FxMap<u32, TyId>) -> TyId {
+        for _ in 0..REFUTE_DEPTH {
+            t = self.resolve_param(t, subst);
+            match self.sole_definition(t, subst) {
+                Some(known) => t = known,
+                None => break,
+            }
+        }
+        t
+    }
+
+    /// What projection `t`, open under `subst`, stands for: the definition in
+    /// the one impl that may match its application, whatever that impl's
+    /// where-clauses ask, as only the crate itself could add another. What the
+    /// match leaves open stays a parameter of that impl.
+    fn sole_definition(&mut self, t: TyId, subst: &FxMap<u32, TyId>) -> Option<TyId> {
+        let TyKind::Projection {
+            def, owner, targs, ..
+        } = self.out.types.kind(t)
+        else {
+            return None;
+        };
+        let mut goal = self.out.types.list(targs).to_vec();
+        self.close_projections(&mut goal, subst);
+        if self.out.traits.families.contains_key(&def) || !self.goal_known(owner, &goal, subst) {
+            return None;
+        }
+        let mut matching = self.matching_impls(owner, &goal, subst).into_iter();
+        let (Some((at, binds)), None) = (matching.next(), matching.next()) else {
+            return None;
+        };
+        let imp = &self.out.traits.impls[at as usize];
+        let own = imp.assoc.iter().find(|m| m.0 == def)?.1;
+        if super::specialize::is_default(self.k, own) {
+            return None;
+        }
+        let template = self.out.defined_template(at, own)?;
+        let binds = self.closed_binds(binds, subst)?;
+        // `subst` may bind the impl's parameters, for another use of it.
+        let mut named = FxMap::default();
+        self.params_in(template, &mut named);
+        if (named.keys()).any(|d| subst.contains_key(d) && !binds.contains_key(d)) {
+            return None;
+        }
+        Some(self.resolve_deep(template, &binds, 0))
+    }
+
+    /// Whether no other crate may implement goal `goal` of trait `def`
+    /// (rustc's `trait_ref_is_knowable`): one that a downstream crate could
+    /// (an unresolved parameter in an input, through references) and one of
+    /// a remote trait are ambiguous, never refuted. A library trait's goal
+    /// is knowable when the crate alone may implement it
+    /// (`iteration/explicit-into-iterator`'s `Seq: Iterator`; alloc's `&str:
+    /// From<&ByteString>`). A `#[fundamental]` trait's impls are its crate's
+    /// to add as a breaking change alone.
+    fn goal_known(&self, def: u32, goal: &[TyId], subst: &FxMap<u32, TyId>) -> bool {
+        let resolve = |t: TyId| self.resolve_param(t, subst);
+        let library = self.k.defs[def as usize].file == NONE && !self.k.imported.fundamental(def);
+        (!library || self.local_header(goal.iter().map(|&t| resolve(t))))
+            && knowable(&self.out.types, goal, &resolve)
+    }
+
+    /// The impls of trait `def` whose header may match `goal`, a known one
+    /// ([`Self::goal_known`]), with what each binds. Its `Self` resolves to a
+    /// constructor, whose head indexes them.
+    fn matching_impls(
+        &self,
+        def: u32,
+        goal: &[TyId],
+        subst: &FxMap<u32, TyId>,
+    ) -> Vec<(u32, FxMap<u32, TyId>)> {
+        let Some(&first) = goal.first() else {
+            return Vec::new();
+        };
+        let resolve = |t: TyId| self.resolve_param(t, subst);
+        let (types, traits) = (&self.out.types, &self.out.traits);
+        let candidates = traits.candidates(types, def, resolve(first));
+        let reserved = traits.reserved_of.get(&def);
+        (candidates.iter().chain(reserved.into_iter().flatten()))
+            .filter_map(|&c| Some((c, impl_binds(traits, types, c, goal, &resolve)?)))
+            .collect()
+    }
+
+    /// What a match bound the parameters of its impl to, closed under
+    /// `subst`: a map of their own, so an impl met again deeper (the blanket
+    /// `Into` of syn's `From<T: Into<PathSegment>> for Path` beside `impl<T>
+    /// From<T> for T`, through `PathSegment: From<T: Into<Ident>>`) binds its
+    /// parameters afresh. `None` if they name the impl's own parameters,
+    /// which would cycle.
+    fn closed_binds(
+        &mut self,
+        binds: FxMap<u32, TyId>,
+        subst: &FxMap<u32, TyId>,
+    ) -> Option<FxMap<u32, TyId>> {
+        let mut inner = FxMap::default();
+        let mut named = FxMap::default();
+        for (d, t) in binds {
+            let t = self.resolve_deep(t, subst, 0);
+            inner.insert(d, t);
+            self.params_in(t, &mut named);
+        }
+        (!inner.keys().any(|d| named.contains_key(d))).then_some(inner)
+    }
+
+    /// Whether trait goal `p` cannot hold under `subst`.
+    fn goal_refuted(&mut self, p: TraitRef, subst: &FxMap<u32, TyId>, depth: u32) -> bool {
+        let mut goal: Vec<TyId> = self.out.types.list(p.targs).to_vec();
+        self.close_projections(&mut goal, subst);
         if let Some(refuted) = self.declared_call_refuted(p.def, &goal, subst) {
             return refuted;
         }
@@ -411,54 +528,17 @@ impl Cx<'_> {
                 return true;
             }
         }
-        // rustc's `trait_ref_is_knowable`: a goal a downstream crate could
-        // implement (an unresolved parameter in an input, through
-        // references) or a remote trait's goal is ambiguous, never
-        // refuted. A library trait's goal is knowable when the crate alone
-        // may implement it (`iteration/explicit-into-iterator`'s `Seq:
-        // Iterator`; alloc's `&str: From<&ByteString>`). A
-        // `#[fundamental]` trait's impls are its crate's to add as a
-        // breaking change alone.
-        let library =
-            self.k.defs[p.def as usize].file == NONE && !self.k.imported.fundamental(p.def);
-        let known = !library || self.local_header(goal.iter().map(|&t| resolve(t)));
-        if !known || !knowable(&self.out.types, &goal, &resolve) {
+        if !self.goal_known(p.def, &goal, subst) {
             return self.features.any(Feature::WithNegativeCoherence)
                 && self.goal_negated(p.def, &goal, subst);
         }
-        // Knowable: `Self` resolves to a constructor, its head indexes the
-        // impls that may match.
-        let Some(&first) = goal.first() else {
-            return false;
-        };
-        let candidates = self
-            .out
-            .traits
-            .candidates(&self.out.types, p.def, resolve(first));
-        let mut matching: Vec<(u32, FxMap<u32, TyId>)> = Vec::new();
-        let reserved = self.out.traits.reserved_of.get(&p.def);
-        for &c in candidates.iter().chain(reserved.into_iter().flatten()) {
-            if let Some(binds) = impl_binds(&self.out.traits, &self.out.types, c, &goal, &resolve) {
-                matching.push((c, binds));
-            }
-        }
+        let matching = self.matching_impls(p.def, &goal, subst);
         !matching.into_iter().any(|(c, binds)| {
             // A matching impl whose own where-clause cannot hold does not
             // apply (bounded: past the depth it may).
             let nested = self.out.traits.impls[c as usize].self_def;
             if depth >= REFUTE_DEPTH || self.out.traits.reserved.contains_key(&c) {
                 return true;
-            }
-            // Its where-clauses name only its own parameters, bound here
-            // to types closed under `subst`: a map of their own, so an
-            // impl met again deeper (the blanket `Into` of syn's
-            // `From<T: Into<PathSegment>> for Path` beside `impl<T>
-            // From<T> for T`, through `PathSegment: From<T: Into<Ident>>`)
-            // binds its parameters afresh.
-            let mut inner = FxMap::default();
-            for (d, t) in binds {
-                let t = self.resolve_deep(t, subst, 0);
-                inner.insert(d, t);
             }
             // A `Sized` parameter meets no unsized type (alloc's `impl<E:
             // Error> Error for Box<E>` is none of `Box<dyn Error>`'s).
@@ -467,17 +547,12 @@ impl Cx<'_> {
                 t == super::ty::STR
                     || matches!(types.kind(t), TyKind::Slice(_) | TyKind::Dynamic { .. })
             };
-            if (inner.iter()).any(|(&d, &t)| is_unsized(t) && !types.is_unsized_param(d)) {
+            if (binds.iter()).any(|(&d, &t)| is_unsized(t) && !types.is_unsized_param(d)) {
                 return false;
             }
-            // Bindings naming the impl's own parameters would cycle.
-            let mut named = FxMap::default();
-            for &t in inner.values() {
-                self.params_in(t, &mut named);
-            }
-            if inner.keys().any(|d| named.contains_key(d)) {
+            let Some(inner) = self.closed_binds(binds, subst) else {
                 return true;
-            }
+            };
             !self.preds_refuted(nested, &inner, depth + 1)
         })
     }

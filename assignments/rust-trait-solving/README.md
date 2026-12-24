@@ -635,7 +635,9 @@ can still produce a conflict.
 A condition can rule out a shared input when its projection has a known
 value. If `<u8 as Erase>::Repr` is `u8`, then
 `impl<T: Erase<Repr = Handle>> Write for T` can coexist with
-`impl Write for u8`. A matching member causes a conflict. When both
+`impl Write for u8`. A matching member causes a conflict. An implementation
+for `Months<T>` can give a member [the same value for every `T`](../../validation/suite/rust-trait-solving/tests/spec/hosted-conditions-on-generic-types/main.rs).
+That value is known too. When both
 subjects remain open, two different required values alone cannot establish
 disjointness (`tests/spec/coherence/member-conditions/`).
 
