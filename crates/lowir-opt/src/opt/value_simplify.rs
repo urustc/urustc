@@ -1744,10 +1744,8 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
 }
 
 const kDiamondPairs: u32 = 1024;
-// How many of the innermost edges a bound is looked for on, and how many
-// values of a loop a counter is looked for among.
+// How many of the innermost edges a bound is looked for on.
 const kBounds: usize = 16;
-const kCounters: usize = 8;
 const kBulkCallBytes: i64 = 128;
 const kRegion: u32 = 12;
 
@@ -1853,3 +1851,5 @@ mod canonicalization;
 mod identities;
 #[path = "value_simplify/replacements.rs"]
 mod replacements;
+#[path = "value_simplify/walks.rs"]
+mod walks;

@@ -20,16 +20,6 @@ fn range_of(pred: ComparePredicate, limit: u64, bits: u32) -> Option<(u64, u64)>
     }
 }
 
-/// The answer of a test of `a` against `n` where `a` is less than `n`,
-/// unsigned.
-pub(super) fn truth_below(pred: ComparePredicate) -> Option<bool> {
-    match pred {
-        ComparePredicate::Ult | ComparePredicate::Ule | ComparePredicate::Ne => Some(true),
-        ComparePredicate::Uge | ComparePredicate::Ugt | ComparePredicate::Eq => Some(false),
-        _ => None,
-    }
-}
-
 impl Simplifier<'_, '_> {
     /// Records what the edge into the current block says `value` is at most.
     pub(super) fn bound_at_edge(
@@ -59,7 +49,7 @@ impl Simplifier<'_, '_> {
             })
     }
     /// Whether `v * factor` is less than 2^64 in the current block.
-    fn product_fits(&self, v: Value, r#type: Type, factor: u64) -> bool {
+    pub(super) fn product_fits(&self, v: Value, r#type: Type, factor: u64) -> bool {
         self.upper_bound(v, r#type) <= u64::MAX / factor
     }
     /// `n * c / d` is `n * (c / d)` where the product does not wrap and `d`
@@ -330,110 +320,5 @@ impl Simplifier<'_, '_> {
         self.count_reader(old, always);
         self.changed = true;
         Ok(true)
-    }
-    /// Whether `a` counts up from zero while another value of the loop counts
-    /// down from `n` and is not zero here. The two add up to `n` in every
-    /// round, so `a` is less than `n`.
-    pub(super) fn counts_below(&self, a: Value, n: Value) -> bool {
-        let body = self.body();
-        let phi_of = |v: Value| {
-            let phi = self.producer_view(v)?;
-            (phi.op == Opcode::Phi && phi.extra_count == 4).then_some(phi)
-        };
-        // The inputs of a phi from outside the loop and from its last block.
-        let inputs = |phi: &Instruction| {
-            let at = phi.extra_first as usize;
-            let row = &body.operands[at..at + 4];
-            [(row[0].index, row[1]), (row[2].index, row[3])]
-        };
-        let same = |x: Value, y: Value| {
-            let literal = |v: Value| {
-                v.is(ValueKind::Integer)
-                    .then(|| body.literals[v.index as usize].low)
-            };
-            x == y || (literal(x).is_some() && literal(x) == literal(y))
-        };
-        // Whether `next` is `v` plus one, or minus one when `down`.
-        let steps = |next: Value, v: Value, down: bool| {
-            let Some(step) = self.producer_view(next) else {
-                return false;
-            };
-            if step.op != Opcode::Binary || step.ops[0] != v || !step.ops[1].is(ValueKind::Integer)
-            {
-                return false;
-            }
-            let by = body.literals[step.ops[1].index as usize].low;
-            match BinaryOp(step.sub) {
-                BinaryOp::Add => by == if down { u64::MAX } else { 1 },
-                BinaryOp::Sub => by == if down { 1 } else { u64::MAX },
-                _ => false,
-            }
-        };
-        let Some(up) = phi_of(a).filter(|up| up.r#type.kind() == TypeKind::I64) else {
-            return false;
-        };
-        let rows = inputs(up);
-        let Some(last) = [0, 1].into_iter().find(|&k| {
-            let first = rows[1 - k].1;
-            steps(rows[k].1, a, false)
-                && first.is(ValueKind::Integer)
-                && body.literals[first.index as usize].low == 0
-        }) else {
-            return false;
-        };
-        let def = body.temps[a.index as usize].def as usize;
-        let Some(header) = (self.c.block_of.get(def)).and_then(|&b| body.blocks.get(b as usize))
-        else {
-            return false;
-        };
-        let end = &body.instructions[header.last as usize];
-        let mut id = header.first;
-        for _ in 0..kCounters {
-            let phi = &body.instructions[id as usize];
-            if phi.op != Opcode::Phi {
-                break;
-            }
-            id = phi.next;
-            let down = Value::temp(phi.result);
-            if phi.extra_count != 4 || phi.r#type != up.r#type || !self.known_nonzero(down) {
-                continue;
-            }
-            let from = inputs(phi);
-            let Some(k) = [0, 1].into_iter().find(|&k| from[k].0 == rows[last].0) else {
-                continue;
-            };
-            if steps(from[k].1, down, true)
-                && same(from[1 - k].1, n)
-                && self
-                    .leaves_at_zero(end, down)
-                    .is_some_and(|goes_on| self.c.cfg.dominates(goes_on, rows[last].0))
-            {
-                return true;
-            }
-        }
-        false
-    }
-    /// Where the branch `end` goes only when `v` is not zero.
-    fn leaves_at_zero(&self, end: &Instruction, v: Value) -> Option<BlockId> {
-        if end.op != Opcode::Branch || end.ops[1].index == end.ops[2].index {
-            return None;
-        }
-        // A test for not zero is a branch on the value itself by now.
-        let side = if end.ops[0] == v {
-            1
-        } else {
-            let test = self.producer_view(end.ops[0])?;
-            let zero = test.ops[1].is(ValueKind::Integer)
-                && self.body().literals[test.ops[1].index as usize].low == 0;
-            let equal = test.op == Opcode::Compare
-                && ComparePredicate(test.sub) == ComparePredicate::Eq
-                && test.ops[0] == v;
-            if !(equal && zero) {
-                return None;
-            }
-            2
-        };
-        let goes_on = end.ops[side].index;
-        (self.c.cfg.pred_count(goes_on) == 1).then_some(goes_on)
     }
 }

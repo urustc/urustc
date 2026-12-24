@@ -224,6 +224,10 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             let slot = self.inst(id);
             (x, y) = (slot.ops[0], slot.ops[1]);
         }
+        if let Some(truth) = self.truth_of_walks(pred, x, y) {
+            *out = self.literal(truth_constant(truth))?;
+            return Ok(true);
+        }
         if crate::compat::cpp_try!(self.integer_comparison_identity(r#type, pred, x, y, right, out))
         {
             return Ok(true);
@@ -728,13 +732,6 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                 let base = if side == 0 { y } else { x };
                 let p = if side == 0 { pred } else { swapped(pred) };
                 let dec = self.producer(d);
-                if dec.is_some_and(|dec| dec.op == Opcode::Phi)
-                    && let Some(below) = bounds::truth_below(p)
-                    && self.counts_below(d, base)
-                {
-                    *out = self.literal(truth_constant(below))?;
-                    return Ok(true);
-                }
                 let mut one = right;
                 if let Some(dec) = dec
                     && dec.op == Opcode::Binary

@@ -896,6 +896,16 @@ may overlap. The slot can be named by its address, or be two slots in a row.
 Keep the slot where the source changes in between or where it is read again.
 A small object stays with the two copies in place.
 
+In `723-walks-of-one-loop`, several values move by a constant in every round:
+one counts up from zero, one counts down to zero, and a pointer walks to an
+end. Two that need the same number of rounds are at their ends in the same
+round. Where the loop's test found that one is not at its end, the other is
+not either, so at O3 `copied` tests only `left`, and `by_end` only the
+pointer. Keep the other test where the steps need fewer rounds
+(`two_at_a_time`), where the product that gives the end can wrap
+(`product_wraps`), and where the limit is not the same in every round
+(`limit_moves`).
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes

@@ -1,0 +1,10 @@
+# explicit-outcomes
+
+# The test of %left answers the two others.
+none(cmp eq) in @copied
+none(cmp uge) in @copied
+none(/return i64 -1/) in @by_end
+# These tests can turn out either way.
+count(cmp eq) >= 1 in @two_at_a_time
+count(cmp eq) >= 1 in @product_wraps
+count(/return i64 -1/) == 1 in @limit_moves
