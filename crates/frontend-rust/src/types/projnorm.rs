@@ -1026,18 +1026,25 @@ impl Body<'_, '_> {
     /// and `From<u8> for u32` for `u32: From<_>`). Which one is known once
     /// the unknowns are, so none is matched before: a use of such a trait
     /// asks for each argument, and `From` has a dozen impls for a number.
-    /// The semantic view records what it matches.
+    ///
+    /// One unknown that is two arguments (`u16: Two<T, T>`) tells impls
+    /// apart, so its goal is matched. Two unknowns that a value's coercion
+    /// to both made one (`two(x, x)`) do not: the types they stand for may
+    /// still differ. The semantic view records what it matches.
     pub(super) fn open_between(&mut self, impls: &[u32], targs: &[T]) -> bool {
         if impls.len() < 2 || self.cx.semantics {
             return false;
         }
         let mut known = Short::<TyId, 8>::new(NONE);
         let mut open = false;
-        for &t in targs {
-            let t = self.inf.shallow(t);
+        for (at, &argument) in targs.iter().enumerate() {
+            let t = self.inf.shallow(argument);
             known.push(match (t.as_canon(), self.view(t)) {
                 (Some(ty), _) => ty,
-                (None, View::Var(var)) if self.inf.var_kind(var) == VarKind::General => {
+                (None, View::Var(var))
+                    if self.inf.var_kind(var) == VarKind::General
+                        && !targs[..at].contains(&argument) =>
+                {
                     open = true;
                     NONE
                 }

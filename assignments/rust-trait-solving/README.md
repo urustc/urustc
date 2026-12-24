@@ -478,7 +478,9 @@ lookup, but cannot authorize the completed body. Retrying after inference must
 use the completed goal without retaining assignments from failed probes.
 
 Check every compatible assumption. A blocked opaque equation must not hide an
-independent complete match; two complete matches remain ambiguous. Unresolved
+independent complete match; two complete matches remain ambiguous. A header that
+gives [one unknown argument](../../validation/suite/rust-trait-solving/tests/spec/hosted-one-type-for-two-arguments/main.rs)
+two types, as `Joined<u8, char>` does for `u16: Joined<T, T>`, is no match. Unresolved
 inputs cannot be chosen by ignoring an alternative. Method-name ambiguity remains
 a lookup error: later call arguments or expected return types cannot choose between
 different applicable methods. Selected lifetime equations remain obligations of
