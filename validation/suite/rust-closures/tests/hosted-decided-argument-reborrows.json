@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-decided-argument-reborrows/main.rs",
+  "source_sha256": "b4f3a091d074a38103e056774305074ef2905d844eec22ad6ee7a78cd8936534",
+  "stdout": "3\n34\n"
+}

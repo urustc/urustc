@@ -842,6 +842,13 @@ LowIR instances.
   but the borrow must remain valid until its last use
   (`tests/spec/nested-filter/`).
   Cache completed results only after caller terms are settled.
+- Before an argument coerces to a parameter whose type is still open, ask the
+  call's bounds for that type. When a function or closure passed beside it, or
+  the only implementation, makes the parameter `&mut T`,
+  [the call reborrows](../../validation/suite/rust-closures/tests/spec/hosted-decided-argument-reborrows/main.rs)
+  the argument and the caller keeps it. When the
+  [argument itself decides](../../validation/suite/rust-closures/tests/spec/hosted-undecided-argument-moves-reject/main.rs)
+  the parameter, it moves.
 - Settle a generic call's actual callable-output constraints before consuming
   its result as a tuple, nominal, array or callable. Retain complete argument,
   receiver, ownership, lifetime and quantified proof; a field use supplies no

@@ -14,6 +14,7 @@
 use super::body::Body;
 use super::infer::{T, VarKind, View};
 use super::solve::{Outcome, UNPROVED};
+use super::traits::Lang;
 use super::ty::{List, TyId, TyKind};
 use super::{INCOMPATIBLE, TResult, TypeError};
 use crate::names::NONE;
@@ -96,6 +97,11 @@ impl Body<'_, '_> {
                 Some(t) if !self.env().is_empty() => self.premise_mismatch(t, target),
                 _ => Ok(None),
             };
+        }
+        let reference = t.is_some_and(|t| matches!(self.view(t), View::Reference(..)));
+        if reference && self.callable_input(target) {
+            self.argument_target(target)?;
+            return Ok(None);
         }
         let Some((decision, assumed)) = self.bare_decision(t, target)? else {
             return Ok(None);
@@ -553,10 +559,47 @@ impl Body<'_, '_> {
         matches!(self.view(t), View::Var(v) if self.inf.var_kind(v) == VarKind::General)
     }
 
-    /// Whether `target` is known, and not as a type `t` already has.
+    /// Whether `target` is known, and not as a type `t` already has. A
+    /// mutable reference is reborrowed for one of its own type, too: the
+    /// caller keeps it.
     fn coerces_to(&mut self, t: Option<T>, target: T) -> bool {
-        !matches!(self.view(target), View::Var(_))
-            && t.is_none_or(|t| self.inf.unify(t, target, &self.cx.out.types).is_err())
+        let reference = match self.view(target) {
+            View::Var(_) => return false,
+            View::Reference(..) => true,
+            _ => false,
+        };
+        t.is_none_or(|t| {
+            reference && matches!(self.view(t), View::Reference(true, ..))
+                || self.inf.unify(t, target, &self.cx.out.types).is_err()
+        })
+    }
+
+    /// Whether a pending bound of the call on a known callable has open
+    /// variable `target` in its inputs: the callable's own then decide it
+    /// (`call(add, v)` for `F: FnMut(A)`, `a: A` and `add: fn(&mut
+    /// Vec<u8>)`).
+    fn callable_input(&mut self, target: T) -> bool {
+        let View::Var(var) = self.view(target) else {
+            return false;
+        };
+        let mut vars = Vec::new();
+        for at in (0..self.goals.len()).rev() {
+            let goal = &self.goals[at];
+            if goal.serial < self.arg_mark {
+                break;
+            }
+            let lang = self.cx.out.traits.lang_of(goal.def);
+            if self.cx.k.callable_kind(goal.def).is_none()
+                && lang.and_then(Lang::callable_kind).is_none()
+            {
+                continue;
+            }
+            let (subject, inputs) = (goal.targs[0], goal.targs[1]);
+            if !matches!(self.view(subject), View::Var(_)) {
+                self.unbound_vars(inputs, &mut vars);
+            }
+        }
+        vars.contains(&var)
     }
 }
 
