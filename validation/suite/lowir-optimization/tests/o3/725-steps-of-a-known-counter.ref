@@ -1,0 +1,196 @@
+global @room : obj<32x8> [binding=internal] = {
+  zero 32
+}
+global @values : obj<64x8> [binding=internal] = {
+  i64 1
+  i64 2
+  i64 0
+  i64 4
+  i64 5
+  i64 6
+  i64 7
+  i64 8
+}
+global @ones : obj<64x8> [binding=internal] = {
+  i64 1
+  i64 1
+  i64 1
+  i64 1
+  i64 1
+  i64 1
+  i64 1
+  i64 1
+}
+global @five : obj<48x8> [binding=internal] = {
+  i64 1
+  i64 1
+  i64 1
+  i64 1
+  i64 1
+  i64 0
+}
+
+function @tenth_power(%x : f64) -> f64 [no_inline=yes] {
+  block ^entry:
+    %t1 = binary mul f64 %x, %x
+    %t2 = binary mul f64 %t1, %t1
+    %t3 = binary mul f64 %t2, %t2
+    %t4 = binary mul f64 %t1, %t3
+    return f64 %t4
+}
+function @digits(%to : ptr) -> i64 [no_inline=yes] {
+  block ^entry:
+    store i64 6, %to
+    %t1 = index i64 %to, 1
+    store i64 9, %t1
+    %t2 = index i64 %to, 2
+    store i64 0, %t2
+    %t3 = index i64 %to, 3
+    store i64 4, %t3
+    return i64 4
+}
+function @doubled(%values : ptr) -> i64 [no_inline=yes] {
+  block ^entry:
+    %t1 = load i64 %values
+    %t2 = binary mul i64 %t1, 3
+    %t3 = index i64 %values, 1
+    %t4 = load i64 %t3
+    %t5 = binary mul i64 %t4, 6
+    %t6 = binary add i64 %t2, %t5
+    %t7 = index i64 %values, 2
+    %t8 = load i64 %t7
+    %t9 = binary mul i64 %t8, 12
+    %t10 = binary add i64 %t6, %t9
+    %t11 = index i64 %values, 3
+    %t12 = load i64 %t11
+    %t13 = binary mul i64 %t12, 24
+    %t14 = binary add i64 %t10, %t13
+    %t15 = index i64 %values, 4
+    %t16 = load i64 %t15
+    %t17 = binary mul i64 %t16, 48
+    %t18 = binary add i64 %t14, %t17
+    %t19 = index i64 %values, 5
+    %t20 = load i64 %t19
+    %t21 = binary mul i64 %t20, 96
+    %t22 = binary add i64 %t18, %t21
+    %t23 = index i64 %values, 6
+    %t24 = load i64 %t23
+    %t25 = binary mul i64 %t24, 192
+    %t26 = binary add i64 %t22, %t25
+    %t27 = index i64 %values, 7
+    %t28 = load i64 %t27
+    %t29 = binary mul i64 %t28, 128
+    %t30 = binary add i64 %t26, %t29
+    return i64 %t30
+}
+function @until_zero(%values : ptr) -> i64 [no_inline=yes] {
+  block ^entry:
+    %t1 = index i64 %values, 5
+    %t2 = load i64 %t1
+    branch %t2, ^unrolled_1, ^unrolled_2
+
+  block ^unrolled_1:
+    %t3 = index i64 %values, 2
+    %t4 = load i64 %t3
+    branch %t4, ^unrolled_3, ^unrolled_4
+
+  block ^unrolled_2:
+    return i64 5
+
+  block ^unrolled_3:
+    %t5 = index i64 %values, 1
+    %t6 = load i64 %t5
+    %t7 = select i64 %t6, -1, 1
+    return i64 %t7
+
+  block ^unrolled_4:
+    return i64 2
+}
+function @around(%values : ptr) -> i64 [no_inline=yes] {
+  block ^entry:
+    %value = load i64 %values
+    %zero = cmp eq i64 %value, 0
+    branch %zero, ^done, ^loop_preheader_1
+
+  block ^loop_preheader_1:
+    jump ^round
+
+  block ^round:
+    %t3 = phi i64 [^split_3: %t14, ^loop_preheader_1: %value]
+    %t4 = phi i64 [^split_3: %sum_next, ^loop_preheader_1: 0]
+    %t5 = phi i64 [^split_3: %at_next, ^loop_preheader_1: 0]
+    %t6 = phi i64 [^split_3: %turn_next, ^loop_preheader_1: 1]
+    %part = binary mul i64 %t6, %t3
+    %sum_next = binary add i64 %part, %t4
+    %twice = binary mul i64 %t6, 2
+    %turn_next = binary umod i64 %twice, 7
+    %t11 = cmp eq i64 %turn_next, 0
+    branch %t11, ^done, ^split_3
+
+  block ^split_3:
+    %at_next = binary add i64 %t5, 1
+    %t13 = index i64 %values, %at_next
+    %t14 = load i64 %t13
+    %t15 = cmp eq i64 %t14, 0
+    branch %t15, ^done, ^round
+
+  block ^done:
+    %t16 = phi i64 [^entry: 0, ^round: %sum_next, ^split_3: %sum_next]
+    return i64 %t16
+}
+function @halvings(%start : i64) -> i64 [no_inline=yes] {
+  block ^entry:
+    %more = cmp ugt i64 %start, 1
+    branch %more, ^round, ^done
+
+  block ^round:
+    %t2 = phi i64 [^round: %count_next, ^entry: 0]
+    %t3 = phi i64 [^round: %half, ^entry: %start]
+    %half = binary ushr i64 %t3, 1
+    %count_next = binary add i64 %t2, 1
+    %t6 = cmp ugt i64 %half, 1
+    branch %t6, ^round, ^done
+
+  block ^done:
+    %t7 = phi i64 [^entry: 0, ^round: %count_next]
+    return i64 %t7
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %room = addr @room
+    %values = addr @values
+    %ones = addr @ones
+    %five = addr @five
+    %power = call f64 @tenth_power(-2.0)
+    %count = call i64 @digits(%room)
+    %first = load i64 %room
+    %last_at = index i64 %room, 3
+    %last = load i64 %last_at
+    %sum = call i64 @doubled(%ones)
+    %weighted = call i64 @doubled(%values)
+    %found = call i64 @until_zero(%values)
+    %none = call i64 @until_zero(%ones)
+    %around = call i64 @around(%five)
+    %halved = call i64 @halvings(1000)
+    %a0 = cmp eq f64 %power, 1024
+    %a1 = cmp eq i64 %count, 4
+    %a2 = cmp eq i64 %first, 6
+    %a3 = cmp eq i64 %last, 4
+    %a4 = cmp eq i64 %sum, 509
+    %a5 = cmp eq i64 %weighted, 3295
+    %a6 = cmp eq i64 %found, 2
+    %a7 = cmp eq i64 %none, -1
+    %a8 = cmp eq i64 %around, 10
+    %a9 = cmp eq i64 %halved, 9
+    %b0 = binary and i1 %a0, %a1
+    %b1 = binary and i1 %a2, %a3
+    %b2 = binary and i1 %a4, %a5
+    %b3 = binary and i1 %a6, %a7
+    %b4 = binary and i1 %a8, %a9
+    %c0 = binary and i1 %b0, %b1
+    %c1 = binary and i1 %b2, %b3
+    %d0 = binary and i1 %c0, %c1
+    %good = binary and i1 %b4, %d0
+    %t35 = select i32 %good, 0, 1
+    return i32 %t35
+}

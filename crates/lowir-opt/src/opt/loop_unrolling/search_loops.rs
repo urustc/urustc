@@ -564,6 +564,79 @@ pub(super) fn induction_constant(
         )
     }
 }
+/// The bound of an innermost loop whose exit test follows from one counter
+/// that starts at a constant, whatever constant arithmetic makes its next
+/// value: the bits of an exponent are shifted out, a size is halved. The
+/// counter is followed through at most `most` passes. Also the counter, and
+/// whether the test is neither in the loop's header nor in its latch.
+pub fn recurrence_bound(
+    c: &FunctionContext,
+    forest: &LoopForest,
+    lp: u32,
+    most: i64,
+) -> Result<Option<(i64, TempId, bool)>, BadAlloc> {
+    let body = &*c.body;
+    let l = &forest.loops[lp as usize];
+    let latch = l.latches[0];
+    let mut member = Vec::new();
+    for &b in &l.blocks {
+        // Most loops with an unknown bound have no counter from a constant, or
+        // test something else: they are done after a few looks.
+        let term = r!(body, instructions, r!(body, blocks, b).last);
+        if term.op != Opcode::Branch
+            || !term.ops[0].is(ValueKind::Temp)
+            || in_loop(forest, lp, term.ops[1].index) == in_loop(forest, lp, term.ops[2].index)
+            || !c.cfg.dominates(b, latch)
+        {
+            continue;
+        }
+        let on_true = in_loop(forest, lp, term.ops[1].index);
+        let mut i = r!(body, blocks, l.header).first;
+        while i != kNoId && r!(body, instructions, i).op == Opcode::Phi {
+            let phi = r!(body, instructions, i);
+            i = phi.next;
+            let first = phi.extra_first;
+            let entry = first + 2 * u32::from(r!(body, operands, first).index == latch);
+            let mut at = EMPTY_CONSTANT;
+            if phi.extra_count != 4
+                || !phi.r#type.is_integer()
+                || !literal_constant(body, r!(body, operands, entry + 1), &mut at)
+            {
+                continue;
+            }
+            if member.is_empty() {
+                vector::assign(&mut member, body.blocks.len(), 0u8)?;
+                for &b in &l.blocks {
+                    member[b as usize] = u8::from(forest.innermost[b as usize] == lp);
+                }
+            }
+            let next = phi_incoming(body, &phi, latch);
+            let iv = phi.result;
+            let follows = |v| from_induction(body, &c.block_of, &member, iv, v, kFoldDepth);
+            if !follows(term.ops[0]) || !follows(next) {
+                continue;
+            }
+            for pass in 0..=most {
+                let mut stays = EMPTY_CONSTANT;
+                let mut then = EMPTY_CONSTANT;
+                let depth = kFoldDepth;
+                if !induction_constant(c, &member, iv, &at, term.ops[0], depth, &mut stays)? {
+                    break;
+                }
+                if ((stays.bits.low | stays.bits.high) != 0) != on_true {
+                    let inside = b != l.header;
+                    return Ok(Some((pass + i64::from(inside), iv, inside && b != latch)));
+                }
+                if !induction_constant(c, &member, iv, &at, next, depth, &mut then)? {
+                    break;
+                }
+                at = then;
+            }
+        }
+    }
+    Ok(None)
+}
+
 pub fn from_induction(
     body: &FunctionBody,
     block_of: &[BlockId],

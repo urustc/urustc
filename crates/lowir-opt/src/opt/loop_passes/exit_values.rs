@@ -1500,6 +1500,15 @@ impl<'a, 'ctx> LoopPass<'a, 'ctx> {
                     }
                 }
             }
+            if trips < 0
+                && !several
+                && self.c.level >= 3
+                && !target_model_h::is_wasm(self.c.program().target)
+                && self.forest.loops[lp as usize].blocks.len() <= kUnrollBody as usize
+                && let Some(walked) = recurrence_bound(self.c, &self.forest, lp, kSearchTrips)?
+            {
+                (trips, iv_temp, interior) = walked;
+            }
             if !(1..=kSearchTrips).contains(&trips) {
                 return Ok(false);
             }

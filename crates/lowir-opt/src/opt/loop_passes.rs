@@ -3,7 +3,8 @@ use super::function_ir_h::*;
 use super::ir_symbol_model_h as ir_model;
 use super::loop_unrolling_cpp::{
     clone_counted_loop, from_induction, has_contiguous_float_work, indexes_local_array,
-    indirect_word_reduction, loop_uses_vectors, straighten_single_pass_loop, unrolled_size,
+    indirect_word_reduction, loop_uses_vectors, recurrence_bound, straighten_single_pass_loop,
+    unrolled_size,
 };
 use super::loops_cpp::{
     counted_trips, find_loops, fold_header_phis, in_loop, locate, locate_offset, make_loop_latch,

@@ -2685,4 +2685,4 @@ mod byte_copies;
 #[path = "loop_unrolling/search_loops.rs"]
 mod search_loops;
 use search_loops::fold_instruction;
-pub use search_loops::{from_induction, unroll_short_loops, unrolled_size};
+pub use search_loops::{from_induction, recurrence_bound, unroll_short_loops, unrolled_size};

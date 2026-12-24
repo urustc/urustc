@@ -1,0 +1,8 @@
+# The rounds are written out one after the other.
+instructions <= 5 in @tenth_power
+instructions <= 8 in @digits
+none(phi) in @doubled
+none(phi) in @until_zero
+# These loops stay: another test ends the first, a parameter the second.
+count(phi) >= 1 in @around
+count(phi) >= 1 in @halvings

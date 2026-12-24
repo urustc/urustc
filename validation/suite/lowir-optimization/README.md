@@ -914,6 +914,15 @@ tells the same words apart, so its default can answer the range test. In
 `one_more` one word passes the range test and has no case. It needs a case of
 its own, since the default now stands for the words outside.
 
+In `725-steps-of-a-known-counter`, each loop has a counter that starts at a
+constant and changes by constant arithmetic other than an addition: the bits
+of an exponent are shifted out, a number is divided by ten, a byte doubles
+until it wraps to zero. Follow the counter from round to round, in its own
+width, to find the number of rounds. Where it is small, write the rounds out
+at O3 as in a counted loop, also when the loop has a second way out
+(`until_zero`). Give up after a fixed number of rounds: the counter of
+`around` returns to its start.
+
 The guarded-publication fixture (`600-guarded-record-publication`) asks
 `publish` to write the result without a whole-object staging copy. One
 approach writes the final fields directly on the fast arm and initializes
