@@ -2902,7 +2902,13 @@ impl Cx<'_> {
             // projection's normal form; an unconstrained one is rejected
             // elsewhere.
             if out.contains(&NONE)
-                && !self.bind_from_equalities(env, (self_def, &params), &mut out, None)
+                && !self.bind_from_equalities(
+                    env,
+                    (self_def, &params),
+                    &mut out,
+                    None,
+                    (depth, file, node),
+                )?
             {
                 continue;
             }
@@ -2962,7 +2968,8 @@ impl Cx<'_> {
             // Map<I, F>` at core's `LinesMap` (`impl<'a> FnOnce<(&'a
             // str,)>`) is `&'2 str`, not the erased match's `&'static str`.
             if types.contains(&NONE) {
-                self.bind_from_equalities(env, (self_def, &params), &mut types, Some(&slots));
+                let at = (depth, file, node);
+                self.bind_from_equalities(env, (self_def, &params), &mut types, Some(&slots), at)?;
                 self.bind_from_callables(env, (self_def, &params), &mut types, Some(&slots));
             }
             for (t, &o) in types.iter_mut().zip(out.iter()) {
@@ -3070,7 +3077,10 @@ impl Cx<'_> {
     /// (`I: Source<Out = U>`, `I: It<Item = (U, u16)>`) to what they
     /// match in the equality's projection normalized under `env`, once
     /// its inputs are bound; false when a concrete normal form cannot
-    /// match the value (`Item = (U, U)` for `(u8, u16)`, rustc E0271).
+    /// match the value (`Item = (U, U)` for `(u8, u16)`, rustc E0271), or
+    /// when nothing implements the projection's trait: `T: Deref<Target =
+    /// C>` names no `C` for a `T` that is not `Deref`, and `C: Ct` before
+    /// it would ask the same impl of `Ct` again, for ever.
     /// `keep` keeps the normal form's regions (the region proof's
     /// bindings, [`Cx::impl_proves`]), the impl's lifetimes bound to its.
     fn bind_from_equalities(
@@ -3079,7 +3089,8 @@ impl Cx<'_> {
         (self_def, params): (u32, &[u32]),
         out: &mut [TyId],
         keep: Option<&[Option<Region>]>,
-    ) -> bool {
+        (depth, file, node): (u32, u32, NodeId),
+    ) -> TResult<bool> {
         let preds: Vec<TraitRef> = self
             .out
             .traits
@@ -3142,6 +3153,19 @@ impl Cx<'_> {
                 if keep.is_some() && self.out.types.names_local(normal) {
                     continue;
                 }
+                if let (None, TyKind::Projection { def, targs, .. }) =
+                    (keep, self.out.types.kind(normal))
+                    && def == p.def
+                {
+                    let mut goal = self.out.types.list(targs).to_vec();
+                    goal.truncate(goal.len() - self.out.types.family_counts(def).1);
+                    let needs = self.proofs.needs.take();
+                    let held = self.proves(env, owner, &goal, &[], depth + 1, file, node);
+                    self.proofs.needs = needs;
+                    if !held? {
+                        return Ok(false);
+                    }
+                }
                 match index {
                     Some(index) => out[index as usize] = normal,
                     None => {
@@ -3160,7 +3184,7 @@ impl Cx<'_> {
                         };
                         if !matched {
                             if !types.has_projections(normal) && !types.has_params(normal) {
-                                return false;
+                                return Ok(false);
                             }
                             continue;
                         }
@@ -3168,7 +3192,7 @@ impl Cx<'_> {
                 }
             }
             if out.iter().filter(|&&t| t == NONE).count() == unbound_before {
-                return true;
+                return Ok(true);
             }
         }
     }

@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-conditions-ask-again/main.rs",
+  "source_sha256": "5646c919aad064a1dca8f2b9b9aa32433f5ab3093eff685dc5a6876e38874215",
+  "opponents": [
+    {
+      "cfg": "no_pointer",
+      "oracle": "nominal type argument must implement its declared trait"
+    },
+    {
+      "cfg": "unknown_target",
+      "oracle": "nominal type argument must implement its declared trait"
+    }
+  ],
+  "stdout": "shift 1 Some(4)\nto shift 2 Some(5)\nto shift 3 None\nto shift 6\n"
+}

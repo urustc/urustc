@@ -650,6 +650,10 @@ obligation still needs a finite answer even if the variables make every
 query look different. Check the fully typed input and a concrete proof
 as controls. Preserve rust-trait-objects's separate rules for auto traits.
 
+An equality such as `T: Deref<Target = C>` decides `C` only if `T: Deref` holds.
+Check that before [an earlier condition on `C`](../../validation/suite/rust-trait-solving/tests/spec/hosted-conditions-ask-again/main.rs),
+which could ask for the same implementation again.
+
 Traverse recursive obligations iteratively, with explicit pending, active and
 completed states and bounded work. An inductive cycle is not a proof. A cycle
 cutoff is also not a reusable negative answer for its ancestors. Cache only
