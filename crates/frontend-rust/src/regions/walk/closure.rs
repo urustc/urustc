@@ -3,12 +3,11 @@
 //!
 //! The walk evaluates each capture's place from its root binding's
 //! region type, in environment order: a by-value capture's field is the
-//! place's type, a by-reference one's a reference to it of the closure's
-//! borrow region, which every by-reference capture shares (the closure
-//! keeps them all live together) and whose storage constraints each
-//! captured place adds. The closure's region type lists the regions of
-//! its fields in fold order as its arguments, so a live closure keeps
-//! its captures' loans live.
+//! place's type, a by-reference one's a reference to it of a borrow region
+//! of its own, with the storage constraints of the captured place. The
+//! closure's region type lists the regions of its fields in fold order as
+//! its arguments, so a live closure keeps its captures' loans live. Until it
+//! is made, one region that all of them outlive keeps them.
 //!
 //! The closure's body is walked in the enclosing body's graph, under a
 //! scope region of its own ([`crate::regions::graph::Graph::scope`]):
@@ -104,19 +103,18 @@ impl Walk<'_, '_> {
                 mode => {
                     let mutable = mode >= CaptureMode::Unique;
                     let place = self.borrowed(v.place, mutable, v.ty);
-                    let r = match borrow {
-                        Some(r) => r,
+                    let held = match borrow {
+                        Some(held) => held,
                         None => *borrow.insert(self.var()),
                     };
-                    self.constrain_borrow(r, node, place);
                     let own = self.var();
-                    self.require(own, r, node);
+                    self.require(own, held, node);
                     self.constrain_borrow(own, node, place);
                     loans.push(own);
                     behind |= mutable;
                     self.rx.rt.t.intern(TyKind::Reference {
                         mutable,
-                        region: rty::region(r),
+                        region: rty::region(own),
                         referent: v.ty,
                     })
                 }

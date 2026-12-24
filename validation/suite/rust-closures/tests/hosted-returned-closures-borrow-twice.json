@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-returned-closures-borrow-twice/main.rs",
+  "source_sha256": "5974be2597a11a44ceae62b7300df08f56018f3a956311d6e8a51c8eccccb531",
+  "stdout": "[2, 0]\n12 9\n[1, 10, 20] [2, 11, 21]\n21\n"
+}

@@ -23,6 +23,9 @@ LowIR instances.
   whether capturing that access conflicts with an existing loan.
   Coercing a captured `&mut T` to a [discarded shared reference](../../validation/suite/rust-closures/tests/spec/captures/discard-reborrow-reject.rs)
   also borrows the referent. Keep that loan live through the closure's last use.
+  Each capture has a lifetime of its own. A function can therefore return a closure
+  that [borrows through two references](../../validation/suite/rust-closures/tests/spec/hosted-returned-closures-borrow-twice/main.rs)
+  whose lifetimes are unrelated.
 - Give each closure expression a distinct anonymous identity. Infer its inputs
   and result from annotations, calls and contextual callable requirements.
   A [match assigned back to a capture](../../validation/suite/rust-closures/tests/spec/match-write/write-back.rs)
