@@ -63,11 +63,14 @@ impl Cx<'_> {
             // the bits take for any type.
             let projected = (types.list(i.tref.targs).iter()).any(|&t| types.has_projections(t));
             let conditional = projected
-                || traits.preds_of(i.self_def).iter().any(|p| {
-                    !matches!(
-                        traits.lang_of(p.tref.def),
-                        Some(Lang::Copy | Lang::Clone | Lang::Sized)
-                    )
+                || (traits.preds_of(i.self_def).iter()).any(|p| match traits.lang_of(p.tref.def) {
+                    // The bits state such a bound on a parameter only, not
+                    // `where [T; 2]: Copy`.
+                    Some(Lang::Copy | Lang::Clone) => {
+                        let subject = types.list(p.tref.targs).first();
+                        subject.is_none_or(|&t| !matches!(types.kind(t), TyKind::Param { .. }))
+                    }
+                    lang => lang != Some(Lang::Sized),
                 });
             let i = i.clone();
             let lifetimes = self.at_lifetimes(&i);

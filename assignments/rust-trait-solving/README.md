@@ -28,6 +28,12 @@ the promised result under its actual parameter environment. A caller can use tha
 promise only after proving the parent trait application. A requirement on an
 associated result does not imply the same requirement on its inputs.
 
+A read copies or moves by the whole condition of the type's `Copy` impl, not by
+its parameters' own bounds. With `impl<T> Copy for Window<T> where [T; 2]: Copy`,
+prove `[T; 2]: Copy` for each `Window<T>` that is read:
+[`Window<char>` copies](../../validation/suite/rust-trait-solving/tests/spec/hosted-copy-under-composite-bounds/main.rs)
+and [`Window<String>` moves](../../validation/suite/rust-trait-solving/tests/spec/hosted-copy-under-composite-bounds-reject/main.rs).
+
 Normalize each element of a composite result before checking its storage.
 For [`type Result = (T::Out, u16)`](../../validation/suite/rust-trait-solving/tests/spec/associated-types/equality-formation/tuple-result.rs),
 the impl's `T: Slot<Out = u8>` proves that the first element is sized
