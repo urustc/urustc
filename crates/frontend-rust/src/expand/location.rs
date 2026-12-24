@@ -11,7 +11,13 @@ use crate::syntax::{Ast, Kind, NodeId};
 
 /// The line starts of each physical file located so far.
 #[derive(Default)]
-pub struct Lines(FxMap<u32, Vec<u32>>);
+pub struct Lines {
+    starts: FxMap<u32, Vec<u32>>,
+    /// The last position found: its file, line start, offset and the
+    /// characters before it on its line. Generated source may be one line
+    /// of thousands of calls, whose positions follow each other.
+    last: (u32, u32, u32, usize),
+}
 
 /// What a location of the expression at `node` is found by: the offset it
 /// names, and that of the token which makes the expression what it is. A
@@ -141,16 +147,23 @@ impl State {
         } else {
             let src_len = (self.files[physical as usize].src_len as usize).min(text.len());
             lines
-                .0
+                .starts
                 .entry(physical)
                 .or_insert_with(|| crate::source::line_starts(&text.as_bytes()[..src_len]))
         };
         let line = starts.partition_point(|&start| start <= offset);
-        let start = starts[line - 1] as usize;
-        let column = text
-            .get(start..offset as usize)
-            .map_or(0, |s| s.chars().count())
-            + 1;
-        (line as u32, column as u32)
+        let start = starts[line - 1];
+        let (from, before) = match lines.last {
+            (file, on, at, before) if (file, on) == (physical, start) && at <= offset => {
+                (at, before)
+            }
+            _ => (start, 0),
+        };
+        let Some(passed) = text.get(from as usize..offset as usize) else {
+            return (line as u32, 1);
+        };
+        let before = before + passed.chars().count();
+        lines.last = (physical, start, offset, before);
+        (line as u32, before as u32 + 1)
     }
 }
