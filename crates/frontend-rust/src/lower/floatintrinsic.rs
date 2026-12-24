@@ -112,6 +112,11 @@ impl Lower<'_> {
         operands: &[Operand],
     ) -> Option<Operand> {
         let k = FLOAT_KERNELS.iter().position(|k| k.0 == name)?;
+        if let ("fmaf32" | "fmaf64", &[a, b, c]) = (name, operands)
+            && self.enables("fma")
+        {
+            return Some(self.fused(FLOAT_KERNELS[k].2, name == "fmaf64", [a, b, c]));
+        }
         let sym = SYM_FLOAT + k as u32;
         self.demand_proc(sym);
         self.p.args.extend_from_slice(operands);

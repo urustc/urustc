@@ -7,7 +7,7 @@
 //! of the text [`crate::lowered::text`] writes, so both ways compile one
 //! program.
 
-use crate::lowered::{BinOp, Classes, ConvOp, Lit, LitKind, Pred, Ty, UnOp, VecOp};
+use crate::lowered::{BinOp, Classes, ConvOp, Lit, LitKind, Pred, Ty, UnOp};
 use urc_lowir::lowir_instruction_h::Literal;
 use urc_lowir::lowir_types_h::{
     BinaryOp, ComparePredicate, ConvertOp, EB_INTEGER, EB_NONE, EB_SSE, EB_SSEUP, IF_EXACT,
@@ -116,22 +116,6 @@ pub fn scalar(ty: Ty) -> Type {
 #[inline]
 pub fn object((size, align): (u64, u32)) -> Type {
     Type::object(size, align.trailing_zeros())
-}
-
-/// The number of vector operation `op`.
-pub fn vector(op: VecOp) -> u8 {
-    match op {
-        VecOp::Add(size) => 52 + size,
-        VecOp::Sub(size) => 56 + size,
-        VecOp::And => 92,
-        VecOp::Or => 94,
-        VecOp::Xor => 95,
-        VecOp::Eq(size) => 96 + size,
-        VecOp::Gt(size) => 100 + size,
-        VecOp::SignBits => 201,
-        VecOp::Word => 209,
-        VecOp::Halves => 119,
-    }
 }
 
 /// The `classes=` byte of a parameter's or result's `classes`: zero when

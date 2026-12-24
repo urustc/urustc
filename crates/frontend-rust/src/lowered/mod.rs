@@ -12,6 +12,9 @@ pub mod refs;
 pub mod text;
 
 use crate::types::Bits;
+use urc_lowir::lowir_types_h::{
+    TypeKind, VectorOp, VectorShape, shape_of, vector_result_type, vector_scalar_kind,
+};
 
 /// A LowIR scalar type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,73 +88,71 @@ impl Ty {
     }
 }
 
-/// A 128-bit integer vector operation of the machine, stated for a
+/// An operation of the LowIR library over 128-bit vectors, stated for a
 /// `simd_*` intrinsic in place of its lanes' scalar operations
-/// ([`crate::lower`]'s `simdvector`). A lane operation carries its
-/// lanes' size as a power of two bytes.
+/// ([`crate::lower`]'s `simdvector`), and its immediate byte, zero where
+/// it has none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum VecOp {
-    And,
-    Or,
-    Xor,
-    /// The lanes' wrapping sum and difference.
-    Add(u8),
-    Sub(u8),
-    /// Each lane all ones where the lanes are equal, or where `a`'s is
-    /// the greater as signed.
-    Eq(u8),
-    Gt(u8),
-    /// The sixteen bytes' sign bits as an `i32`; `b` is unused.
-    SignBits,
-    /// `a`, an `i64`, in the low half and zeros in the high; `b` is
-    /// unused.
-    Word,
-    /// `a`'s low half and then `b`'s.
-    Halves,
+pub struct VecOp {
+    pub op: VectorOp,
+    pub immediate: u8,
 }
 
 impl VecOp {
-    /// The machine operation's name, as the LowIR library spells it.
-    pub fn name(self) -> &'static str {
-        const SIZES: [[&str; 4]; 4] = [
-            ["paddb", "paddw", "paddd", "paddq"],
-            ["psubb", "psubw", "psubd", "psubq"],
-            ["pcmpeqb", "pcmpeqw", "pcmpeqd", ""],
-            ["pcmpgtb", "pcmpgtw", "pcmpgtd", ""],
-        ];
-        match self {
-            VecOp::And => "pand",
-            VecOp::Or => "por",
-            VecOp::Xor => "pxor",
-            VecOp::Add(size) => SIZES[0][size as usize],
-            VecOp::Sub(size) => SIZES[1][size as usize],
-            VecOp::Eq(size) => SIZES[2][size as usize],
-            VecOp::Gt(size) => SIZES[3][size as usize],
-            VecOp::SignBits => "pmovmskb",
-            VecOp::Word => "fromi64",
-            VecOp::Halves => "punpcklqdq",
+    pub fn new(op: VectorOp) -> VecOp {
+        VecOp { op, immediate: 0 }
+    }
+
+    pub fn with(op: VectorOp, immediate: u8) -> VecOp {
+        VecOp { op, immediate }
+    }
+
+    /// The number of its operands besides an immediate.
+    pub fn arity(self) -> usize {
+        match shape_of(self.op) {
+            VectorShape::Zero => 0,
+            VectorShape::Binary | VectorShape::BinaryImmediate | VectorShape::Test => 2,
+            _ => 1,
         }
     }
 
-    /// Whether `b` is unused.
-    pub fn unary(self) -> bool {
-        matches!(self, VecOp::SignBits | VecOp::Word)
+    pub fn takes_immediate(self) -> bool {
+        let shape = shape_of(self.op);
+        shape == VectorShape::BinaryImmediate || shape == VectorShape::UnaryImmediate
     }
 
     /// The operands' type.
     pub fn operand(self) -> Ty {
-        match self {
-            VecOp::Word => Ty::I64,
+        match shape_of(self.op) {
+            VectorShape::FromScalar => native(vector_scalar_kind(self.op)),
             _ => Ty::V128,
         }
     }
 
     /// The result's type.
     pub fn result(self) -> Ty {
-        match self {
-            VecOp::SignBits => Ty::I32,
-            _ => Ty::V128,
-        }
+        native(vector_result_type(self.op).kind())
+    }
+}
+
+/// The library's fused multiply-add of `f64` lanes (`double`) or `f32`
+/// lanes.
+pub fn fused(double: bool) -> VectorOp {
+    match double {
+        true => VectorOp::Fmaddpd,
+        false => VectorOp::Fmaddps,
+    }
+}
+
+/// The type of a vector operation's scalar or vector of the library's
+/// `kind`.
+fn native(kind: TypeKind) -> Ty {
+    match kind {
+        TypeKind::I32 => Ty::I32,
+        TypeKind::I64 => Ty::I64,
+        TypeKind::F32 => Ty::F32,
+        TypeKind::F64 => Ty::F64,
+        _ => Ty::V128,
     }
 }
 
@@ -669,13 +670,22 @@ pub enum Inst {
         base: Operand,
         offset: Operand,
     },
-    /// `%dst = vector OP a[, b]`: [`VecOp`] of `v128` values, itself a
-    /// `v128` or a mask's `i32`.
+    /// `%dst = vector OP a[, b][, immediate]`: [`VecOp`]; operands past
+    /// its arity are unused.
     Vector {
         dst: u32,
         op: VecOp,
         a: Operand,
         b: Operand,
+    },
+    /// The product of `args[0]` and `args[1]` plus `args[2]`, rounded once
+    /// (operands of [`Program::args`]): of the scalar type `ty`, or of the
+    /// lanes of a `v128`, which are `f64` where `double`.
+    Fused {
+        dst: u32,
+        ty: Ty,
+        double: bool,
+        args: u32,
     },
     /// `%dst = load ty ptr`.
     LoadPtr {

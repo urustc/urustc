@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-lanes-of-wide-vectors/main.rs",
+  "source_sha256": "04f4d31a53e3085876b3d9403a9ba409efb6f25c7aad84a99afca5715258c823",
+  "rustc_bootstrap": true,
+  "stdout": "[-1999, -9000, 999, 4000, 19004, -8004, 40007, -17007]\n"
+}

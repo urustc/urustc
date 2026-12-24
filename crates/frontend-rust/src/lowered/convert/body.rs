@@ -145,6 +145,7 @@ impl Scratch {
                     | Inst::LoadVolatile { dst, .. }
                     | Inst::VaArg { dst, .. }
                     | Inst::Vector { dst, .. }
+                    | Inst::Fused { dst, .. }
                     | Inst::Exception { dst, .. } => (dst, false),
                     Inst::Atomic { dst, at }
                         if p.atomics[at as usize].kind != AtomicKind::Store =>
@@ -389,10 +390,26 @@ impl Encoder<'_, '_, '_> {
             }
             Inst::Vector { dst, op, a, b } => {
                 let mut record = self.body.defining(Opcode::Vector, op.result(), dst);
-                record.sub = values::vector(op);
-                let operands = [a, b];
-                let count = if op.unary() { 1 } else { 2 };
-                return self.typed(record, op.operand(), &operands[..count]);
+                record.sub = op.op.0;
+                if op.takes_immediate() {
+                    record.ops[2] = (self.body)
+                        .literal(values::integer(u128::from(op.immediate), Ctx::of(Ty::I32)));
+                }
+                return self.typed(record, op.operand(), &[a, b][..op.arity()]);
+            }
+            Inst::Fused {
+                dst,
+                ty,
+                double,
+                args,
+            } => {
+                let mut record = self.body.defining(Opcode::FusedMultiplyAdd, ty, dst);
+                if ty == Ty::V128 {
+                    let op = crate::lowered::fused(double);
+                    (record.op, record.sub) = (Opcode::Vector, op.0);
+                }
+                let args = &p.args[args as usize..args as usize + 3];
+                return self.typed(record, ty, args);
             }
             Inst::Cmp {
                 dst,

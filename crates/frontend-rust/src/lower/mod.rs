@@ -79,6 +79,7 @@ mod simdhalf;
 mod simdintrinsic;
 mod simdkernel;
 mod simdmemory;
+mod simdshuffle;
 mod simdvector;
 mod sliceiter;
 mod softfloat;
@@ -94,6 +95,7 @@ mod unsize;
 mod unwind;
 mod views;
 mod wide;
+mod x86vector;
 
 pub use caller::{Sites, reified_tracked};
 pub use declintrinsic::{caller_location, declared_intrinsic, intrinsic_decl};
@@ -315,6 +317,8 @@ pub(crate) struct Lower<'a> {
     lines: crate::expand::location::Lines,
     /// [`Unit::unwind`].
     unwind: bool,
+    /// Whether the unit is the core library itself.
+    core: bool,
     /// Whether the unit has no overflow checks ([`Unit::overflow_checks`]).
     unchecked: bool,
     /// Whether integer arithmetic wraps in the body being lowered
@@ -557,6 +561,7 @@ pub fn lower_crate(
         sites: unit.sites,
         lines: Default::default(),
         unwind: unit.unwind,
+        core: k.no_core && unit.library.is_some_and(|(name, _)| name == "core"),
         unchecked: !unit.overflow_checks,
         wrapping: !unit.overflow_checks,
         tolerant: false,

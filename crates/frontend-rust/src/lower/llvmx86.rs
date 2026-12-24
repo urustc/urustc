@@ -79,6 +79,11 @@ impl Lower<'_> {
         {
             constants[1] = Some(0);
         }
+        if let Some(lowered) =
+            self.x86_vector_call((frame, node), name, &constants, &values, result)?
+        {
+            return Ok(Some(lowered));
+        }
         let value = |param: u8| constants.get(usize::from(param)).copied().flatten();
         let Some(row) = rows.iter().find(|row| row.applies(value)) else {
             return Err(error(self, llvmx86::CONSTANT));
@@ -425,7 +430,7 @@ impl Lower<'_> {
     /// stores; a wrapper's `let
     /// b = B as u8;`, `(STRATEGY >> 2) & 1`), folded at their types'
     /// widths.
-    fn folded(&self, operand: Operand) -> Option<u128> {
+    pub(super) fn folded(&self, operand: Operand) -> Option<u128> {
         let end = self.p.insts.len();
         self.fold_in(end, operand, 8)
     }

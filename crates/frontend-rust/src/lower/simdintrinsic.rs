@@ -67,7 +67,7 @@ impl Lower<'_> {
             return Ok(None);
         }
         let unsupported = |this: &Self| this.error(frame, node, UNSUPPORTED);
-        if let Some(lowered) = self.simd_vector_call(name, (targs, result), args) {
+        if let Some(lowered) = self.simd_vector_call(frame, name, (targs, result), args) {
             return Ok(Some(lowered));
         }
         if let Some(lowered) = self.simd_kernel_call(frame, name, (targs, result), args, node)? {
@@ -113,12 +113,20 @@ impl Lower<'_> {
             {
                 return Err(self.error(frame, node, SHUFFLE_INDEX));
             }
-            let (x, y, idx) = (addr(self, x)?, addr(self, y)?, addr(self, idx)?);
             let picks: Vec<u64> = (known.iter().flatten())
                 .take(out_lanes.count as usize)
                 .map(|&i| i as u64)
                 .collect();
-            if picks.len() as u64 == out_lanes.count && known.iter().all(Option::is_some) {
+            let all = picks.len() as u64 == out_lanes.count && known.iter().all(Option::is_some);
+            if all
+                && let Some(from) = self.shuffled_pieces(t, lanes)
+                && let Some(to) = self.shuffled_pieces(v, out_lanes)
+                && let Some(lowered) = self.vector_shuffle((from, to), (x, y), &picks)
+            {
+                return Ok(Some(lowered));
+            }
+            let (x, y, idx) = (addr(self, x)?, addr(self, y)?, addr(self, idx)?);
+            if all {
                 let slot = self.obj_slot(size, align);
                 let out = self.slot_addr(slot);
                 self.picked_lanes((x, y, out), lanes, &picks);

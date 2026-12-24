@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-fused-kernels/main.rs",
+  "source_sha256": "050c54dd41f8c105403b727b4c411afb7bb6f76dfad6962d9eb966eb12cc79a9",
+  "stdout": "1.8626451500983188e-9 1.862645149230957e-9\n[-16.800138, -8.940559, -6.17682, -4.7076793, -3.7684338, -3.1017134, -2.5957484, -2.1937363]\n[0.22763768, 0.3295588, 0.4771139, 0.6907335, 1.0, 1.4477316, 2.0959356, 3.034356]\ntrue\n"
+}

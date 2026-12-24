@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-wide-float-predicates/main.rs",
+  "source_sha256": "0b8ba5e87ff670f5390e7ee839f552f7731b46b483f0248922f1ad621b17b7f8",
+  "stdout": "256 of 256 comparisons\n"
+}

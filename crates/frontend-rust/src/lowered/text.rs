@@ -13,6 +13,7 @@ use super::{
     SYM_ABORT, SYM_MAIN, SYM_REM_F32, SYM_REM_F64, Sym, Term, Ty, UnOp,
 };
 use crate::records::CHUNK;
+use urc_lowir::lowir_types_h::{VectorOp, spelling_VectorOp};
 
 /// Writes the program: the data globals, then the functions in order.
 pub fn write_program(program: &Program, out: &mut impl Write) -> io::Result<()> {
@@ -938,12 +939,37 @@ impl<W: Write> Writer<'_, '_, W> {
             Inst::Vector { dst, op, a, b } => {
                 self.dst(dst);
                 self.push("vector ");
-                self.push(op.name());
-                self.push(" ");
-                self.operand(a);
-                if !op.unary() {
+                self.push(vector_name(op.op));
+                for (at, &operand) in [a, b][..op.arity()].iter().enumerate() {
+                    self.push(if at == 0 { " " } else { ", " });
+                    self.operand(operand);
+                }
+                if op.takes_immediate() {
                     self.push(", ");
-                    self.operand(b);
+                    self.num(u128::from(op.immediate));
+                }
+            }
+            Inst::Fused {
+                dst,
+                ty,
+                double,
+                args,
+            } => {
+                self.dst(dst);
+                match ty {
+                    Ty::V128 => {
+                        self.push("vector ");
+                        self.push(vector_name(crate::lowered::fused(double)));
+                    }
+                    _ => {
+                        self.push("fma ");
+                        self.push(ty.name());
+                    }
+                }
+                let args = &self.p.args[args as usize..args as usize + 3];
+                for (at, &operand) in args.iter().enumerate() {
+                    self.push(if at == 0 { " " } else { ", " });
+                    self.operand(operand);
                 }
             }
             Inst::LoadPtr { dst, ty, ptr } => {
@@ -1337,6 +1363,11 @@ impl<W: Write> Writer<'_, '_, W> {
             let _ = write!(self.buf, "{value:.17e}");
         }
     }
+}
+
+/// The LowIR library's name of vector operation `op`.
+fn vector_name(op: VectorOp) -> &'static str {
+    (spelling_VectorOp(op).to_str()).expect("the vocabulary is ASCII")
 }
 
 fn bin_name(op: BinOp) -> &'static str {
