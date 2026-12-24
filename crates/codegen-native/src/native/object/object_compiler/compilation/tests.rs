@@ -2675,3 +2675,74 @@ function @window_with_fields(%fields : ptr, %pair : i128) -> i64 {
         "each branch should read the low word from a register"
     );
 }
+
+#[test]
+fn a_sum_keeps_its_register_as_either_operand() {
+    // The number of instructions for a loop that adds to a running value and
+    // reads another value in between.
+    let instructions = |ty: &str, start: &str, operation: &str, sum: &str| {
+        let source = format!(
+            r#"
+function @total(%from : ptr, %count : i64, %limit : i64) -> {ty} [no_inline=yes] {{
+  block ^entry:
+    %start = {start}
+    jump ^loop
+  block ^loop:
+    %at = phi i64 [^entry: 0, ^next: %after]
+    %sum = phi {ty} [^entry: %start, ^next: %new]
+    %place = index u32 %from, %at
+    %id = load u32 %place
+    %wide = convert zext i64 u32 %id
+    %outside = cmp uge i64 %wide, %limit
+    branch %outside, ^stop, ^next
+  block ^next:
+    %item = index v128 %from, %wide
+    %first = load {ty} %item
+    %behind = index u8 %item, 16
+    %second = load {ty} %behind
+    %both = {operation} %first, %second
+    %new = {operation} {sum}
+    %after = binary add i64 %at, 1
+    %more = cmp ne i64 %after, %count
+    branch %more, ^loop, ^done
+  block ^done:
+    return {ty} %new
+  block ^stop:
+    return {ty} %start
+}}
+"#
+        );
+        let mut program = Program::new().unwrap();
+        let mut error = ByteString::new();
+        let text = ByteString::from_bytes(source.as_bytes()).unwrap();
+        let name = ByteString::from_bytes(b"sum.lowir").unwrap();
+        assert!(
+            matches!(
+                read_program_text(&mut program, &text, &name, &mut error),
+                Ok(true)
+            ),
+            "{}",
+            String::from_utf8_lossy(error.as_bytes())
+        );
+        program.target = Target::Linux;
+        let mut selector = Selector::create().unwrap();
+        selector.set_target(Target::Linux);
+        selector.set_eh_model(EhModel::Host);
+        selector.set_optimization_level(3);
+        let mut mir = Function::default();
+        selector
+            .select(&program, program.order[0], &mut mir, 0)
+            .unwrap();
+        mir.blocks.iter().map(|block| block.count).sum::<u32>()
+    };
+    for (ty, start, operation) in [
+        ("i64", "copy i64 0", "binary add i64"),
+        ("i32", "copy i32 0", "binary xor i32"),
+        ("f64", "convert sitofp f64 i64 %count", "binary add f64"),
+        ("v128", "vector pzero", "vector paddq"),
+    ] {
+        let first = instructions(ty, start, operation, "%sum, %both");
+        let second = instructions(ty, start, operation, "%both, %sum");
+        assert_eq!(first, second, "{operation}: the sum is copied in the loop");
+    }
+}

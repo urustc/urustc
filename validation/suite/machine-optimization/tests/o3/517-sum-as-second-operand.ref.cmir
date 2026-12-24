@@ -1,0 +1,249 @@
+machine_ir x86_64 <host-target>
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+function @words
+  abi
+    param %from -> rdi : ptr
+    param %count -> rsi : i64
+    param %limit -> rdx : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov rax, 0
+    mov r8, 0
+
+  block ^loop
+    load.u32 rcx, [rdi+rax*4]
+    cmp.i64 rcx, rdx
+    jae ^stop
+
+  block ^next
+    imul rcx, 16
+    add rcx, rdi
+    load.i64 r9, [rcx]
+    add r9, [rcx+<off0>]
+    add r8, r9
+    add rax, 1
+    cmp.i64 rax, rsi
+    je ^done
+
+  block ^next~loop
+    load.u32 rcx, [rdi+rax*4]
+    cmp.i64 rcx, rdx
+    jb ^next
+
+  block ^stop
+    mov rax, 0
+    ret rax
+
+  block ^done
+    ret r8
+
+function @lanes
+  abi
+    param %from -> rdi : ptr
+    param %count -> rsi : i64
+    param %limit -> rdx : i64
+    return v128 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    vector.pzero xmm1
+    mov rax, 0
+    fmov.v128 xmm0, xmm1
+
+  block ^loop
+    load.u32 rcx, [rdi+rax*4]
+    cmp.i64 rcx, rdx
+    jae ^stop
+
+  block ^next
+    imul rcx, 16
+    add rcx, rdi
+    fmov.v128 <xmm0>, [rcx]
+    fmov.v128 <xmm1>, [rcx+<off0>]
+    vector.paddq <xmm0>, <xmm0>, <xmm1>
+    vector.paddq xmm0, <xmm0>, xmm0
+    add rax, 1
+    cmp.i64 rax, rsi
+    je ^done
+
+  block ^next~loop
+    load.u32 rcx, [rdi+rax*4]
+    cmp.i64 rcx, rdx
+    jb ^next
+
+  block ^stop
+    ret xmm1
+
+  block ^done
+    ret xmm0
+
+function @turns
+  abi
+    param %from -> rdi : ptr
+    param %count -> rsi : i64
+    param %limit -> rdx : i64
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov rax, 0
+    mov r8, 0
+
+  block ^loop
+    load.u32 rcx, [rdi+rax*4]
+    cmp.i64 rcx, rdx
+    jae ^stop
+
+  block ^next
+    imul rcx, 16
+    add rcx, rdi
+    load.i64 r9, [rcx]
+    sub r9, [rcx+<off0>]
+    mov rcx, r9
+    sub rcx, r8
+    add rax, 1
+    mov r8, rcx
+    cmp.i64 rax, rsi
+    je ^done
+
+  block ^next~loop
+    load.u32 rcx, [rdi+rax*4]
+    cmp.i64 rcx, rdx
+    jb ^next
+
+  block ^stop
+    mov rax, 0
+    ret rax
+
+  block ^done
+    ret rcx
+
+function @trace
+  abi
+    param %from -> rdi : ptr
+    param %count -> rsi : i64
+    param %out -> rdx : ptr
+    return i64 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+
+  block ^entry
+    mov rax, 0
+    mov r8, 0
+
+  block ^loop
+    mov rcx, r8
+    add rcx, [rdi+rax*8]
+    store.i64 [rdx+rax*8], rcx
+    store.i64 [rdx+rax*8], r8
+    add rax, 1
+    mov r8, rcx
+    cmp.i64 rax, rsi
+    jne ^loop
+    ret rcx
+
+  block ^done
+    ret rcx
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size N
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues duplicated
+    slot $data -> [rbp-<off0>] : obj<64x16>
+    slot $out -> [rbp-<off1>] : obj<32x8>
+
+  block ^entry
+    store.i64 [rbp-<off0>], 4294967298
+    store.i64 [rbp-<off2>], 0
+    store.i64 [rbp-<off3>], 40
+    store.i64 [rbp-<off4>], 500
+    store.i64 [rbp-<off5>], 6000
+    store.i64 [rbp-<off6>], 70000
+    store.i64 [rbp-<off7>], 800000
+    store.i64 [rbp-<off8>], 9000000
+    lea rdi, [rbp-<off0>]
+    mov rsi, 3
+    mov rdx, 3
+    call @words [args=(rdx,rsi,rdi)]
+    cmp.i64 rax, 4295779378
+    jne ^one
+
+  block ^second
+    lea rdi, [rbp-<off0>]
+    mov rsi, 3
+    mov rdx, 3
+    call @lanes [args=(rdx,rsi,rdi)]
+    vector.pshufd xmm0, xmm0, 78
+    vector.toi64 rax, xmm0
+    cmp.i64 rax, 9141000
+    jne ^two
+
+  block ^third
+    lea rdi, [rbp-<off0>]
+    mov rsi, 3
+    mov rdx, 3
+    call @turns [args=(rdx,rsi,rdi)]
+    cmp.i64 rax, 4294179218
+    jne ^three
+
+  block ^fourth
+    lea rdi, [rbp-<off2>]
+    mov rsi, 4
+    lea rdx, [rbp-<off1>]
+    call @trace [args=(rdx,rsi,rdi)]
+    cmp.i64 rax, 6540
+    jne ^four
+
+  block ^fifth
+    cmp.i64 [rbp-<off9>], 540
+    je ^good
+
+  block ^five
+    mov rax, 5
+    ret rax
+
+  block ^good
+    mov rax, 0
+    ret rax
+
+  block ^four
+    mov rax, 4
+    ret rax
+
+  block ^three
+    mov rax, 3
+    ret rax
+
+  block ^two
+    mov rax, 2
+    ret rax
+
+  block ^one
+    mov rax, 1
+    ret rax

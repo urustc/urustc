@@ -8,13 +8,13 @@ use crate::compat::{BadAlloc, vector};
 use super::function_selector_h::Selecting;
 use super::lowir_instruction_h::{Instruction, Value, kNoId};
 use super::lowir_program_h::FunctionBody;
-use super::lowir_types_h::{Opcode, TypeKind, ValueKind};
+use super::lowir_types_h::{Opcode, TypeKind, ValueKind, VectorOp, vector_commutes};
 use super::mir_h::{Reg, is_xmm, kNoReg};
 use super::selector_facts_h::*;
 use super::selector_state_h::AllocationRange;
 fn ties_first_operand(inst: &Instruction) -> bool {
     if inst.op == Opcode::Vector {
-        use super::lowir_types_h::{VectorOp, VectorShape, shape_of};
+        use super::lowir_types_h::{VectorShape, shape_of};
         let shape = shape_of(VectorOp(inst.sub));
         return shape == VectorShape::Binary
             || shape == VectorShape::Unary
@@ -24,6 +24,14 @@ fn ties_first_operand(inst: &Instruction) -> bool {
     (inst.op == Opcode::Binary || inst.op == Opcode::Unary)
         && inst.r#type.kind() != TypeKind::F80
         && inst.r#type.kind() != TypeKind::I128
+}
+/// Whether the result can take the register of the second operand as well.
+fn either_operand_ties(inst: &Instruction) -> bool {
+    match inst.op {
+        Opcode::Binary => commutes(inst),
+        Opcode::Vector => vector_commutes(VectorOp(inst.sub)),
+        _ => false,
+    }
 }
 fn commutes(inst: &Instruction) -> bool {
     let op = BinaryOp(inst.sub);
@@ -764,6 +772,11 @@ impl<'q> Selecting<'q> {
                 let late = write_slot(s.state_.ra_base_[b as usize], pos);
                 if ties_first_operand(inst) {
                     crate::compat::cpp_try!(record(s, inst.ops[0], b, early, late, true, false,));
+                    // The result may take either register. A loop's sum is
+                    // often the second operand.
+                    let either = s.state_.level_ >= 3
+                        && either_operand_ties(inst)
+                        && s.resolve(inst.ops[0]) != s.resolve(inst.ops[1]);
                     for k in 1..3 {
                         crate::compat::cpp_try!(record(
                             s,
@@ -771,7 +784,7 @@ impl<'q> Selecting<'q> {
                             b,
                             early,
                             late,
-                            false,
+                            either && k == 1,
                             false,
                         ));
                     }

@@ -154,6 +154,12 @@ materialized via `copy` in registers at O3 (`hold_wide_pair`) instead of
 aliasing them back into repeated ALU immediates, while still folding small
 32-bit-encodable literals (`small_imm_still_folded`).
 
+In `517-sum-as-second-operand` at O3, the running value of a loop is the
+second operand of the addition. Give the sum that operand's register, for
+numbers and for vectors, so that nothing is moved for the next round. This
+holds only for operations whose operands can be swapped (`turns`), and only
+if the old value is not needed after the operation (`trace`).
+
 When combining scaled arithmetic with an address calculation, preserve the
 operation width, wrapped bits, live intermediate values and any observed flags.
 Include both the base and index when considering reuse at a scalar load;

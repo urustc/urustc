@@ -1,0 +1,5 @@
+# explicit-outcomes
+# One instruction adds the pair to the running value, and nothing is moved
+# for the next round.
+instructions <= 19 in @words
+instructions <= 20 in @lanes
