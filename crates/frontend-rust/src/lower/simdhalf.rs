@@ -7,14 +7,19 @@
 //!   `f32` are one instruction in a function that enables `f16c`: it is what
 //!   the function is written for (`_mm256_cvtph_ps`), and a runtime function
 //!   would be called for each lane.
+//! - An operator, comparison, function or ordered fold computes each lane as
+//!   the scalar one computes an `f16`. A sum or product is rounded before
+//!   the next lane joins it.
 
 use super::aggr::Repr;
 use super::func::Frame;
 use super::simdintrinsic::Lanes;
-use super::simdkernel::Lowered;
-use super::{LResult, Lower};
+use super::simdkernel::{Lowered, MATH};
+use super::{LResult, Lower, UNSUPPORTED};
 use crate::literal::FloatTy;
-use crate::lowered::{Operand, Ty};
+use crate::lowered::{BinOp, Operand, Ty};
+use crate::names::NONE;
+use crate::syntax::BinOp as Op;
 use crate::types::ty::{self, TyId};
 
 /// `vcvtph2ps` and `vcvtps2ph` of four and of eight lanes, as
@@ -26,6 +31,24 @@ const CONVERSIONS: [(u64, bool, &str, &str); 4] = [
     (4, false, "c4e3791dc804", "xmm0=o xmm1=i0"),
     (8, false, "c4e37d1dc804", "xmm0=o xmm1=i0"),
 ];
+
+/// The operator that intrinsic `name` applies to each pair of lanes.
+fn operator(name: &str) -> Option<Op> {
+    Some(match name {
+        "simd_add" => Op::Add,
+        "simd_sub" => Op::Sub,
+        "simd_mul" => Op::Mul,
+        "simd_div" => Op::Div,
+        "simd_rem" => Op::Rem,
+        "simd_eq" => Op::Eq,
+        "simd_ne" => Op::Ne,
+        "simd_lt" => Op::Lt,
+        "simd_le" => Op::Le,
+        "simd_gt" => Op::Gt,
+        "simd_ge" => Op::Ge,
+        _ => return None,
+    })
+}
 
 impl Lower<'_> {
     /// The lanes of vector type `t` for an intrinsic that only moves them.
@@ -91,6 +114,98 @@ impl Lower<'_> {
             this.converted_lane(saturating, (single, to), elem, x)
         })
         .map(Some)
+    }
+
+    /// Intrinsic `name` when it computes with the `f16` lanes of its
+    /// arguments `args`, the first of type `t`; `None` for another.
+    pub(super) fn half_kernel(
+        &mut self,
+        at: (Frame, u32),
+        name: &str,
+        (t, result): (TyId, TyId),
+        args: &[u32],
+    ) -> LResult<Option<Lowered>> {
+        let Some(lanes) = self.half_lanes(t) else {
+            return Ok(None);
+        };
+        if let ("simd_neg" | "simd_fabs", &[v]) = (name, args) {
+            let (op, with) = match name {
+                "simd_neg" => (BinOp::Xor, 0x8000),
+                _ => (BinOp::And, 0x7fff),
+            };
+            return self
+                .lane_map(at, (lanes, t), &[(v, lanes)], |this, l| {
+                    Some(this.bin(op, Ty::U16, l[0], Operand::Int(with)))
+                })
+                .map(Some);
+        }
+        let fold = match name {
+            "simd_reduce_add_ordered" | "simd_reduce_add_unordered" => Some(Op::Add),
+            "simd_reduce_mul_ordered" | "simd_reduce_mul_unordered" => Some(Op::Mul),
+            _ => None,
+        };
+        if let (Some(op), &[v, ref seed @ ..]) = (fold, args) {
+            return self.half_fold(at, op, (v, lanes), seed.first().copied());
+        }
+        let inputs: Vec<(u32, Lanes)> = args.iter().map(|&v| (v, lanes)).collect();
+        if let Some(op) = operator(name) {
+            let out = match op.is_comparison() {
+                true => self.lanes(result),
+                false => Some(lanes),
+            };
+            let out = out.ok_or_else(|| self.error(at.0, at.1, UNSUPPORTED))?;
+            return self
+                .lane_map(at, (out, result), &inputs, |this, l| {
+                    let (a, b) = (this.half_slot(l[0]), this.half_slot(l[1]));
+                    let computed =
+                        this.soft_binary(ty::F16, op, Operand::Slot(a), Operand::Slot(b))?;
+                    Some(match computed {
+                        (Some(truth), _) => {
+                            let truth = this.resize(Ty::I1, false, Ty::I64, truth);
+                            this.all_ones(out.ty, truth)
+                        }
+                        (None, slot) => this.load(Ty::U16, slot),
+                    })
+                })
+                .map(Some);
+        }
+        let Some(kernel) = MATH.iter().find(|m| m.0 == name) else {
+            return Ok(None);
+        };
+        let stem = kernel.1.strip_suffix("f32").expect("a kernel of `f32`");
+        self.lane_map(at, (lanes, t), &inputs, |this, l| {
+            let halves = (l.iter().map(|&bits| Operand::Slot(this.half_slot(bits)))).collect();
+            let (_, slot) = this.half_function(stem, halves, None)?;
+            Some(this.load(Ty::U16, slot))
+        })
+        .map(Some)
+    }
+
+    /// The lanes of vector `v` folded with `op` in order, from `seed` or the
+    /// first lane.
+    fn half_fold(
+        &mut self,
+        at: (Frame, u32),
+        op: Op,
+        (v, lanes): (u32, Lanes),
+        seed: Option<u32>,
+    ) -> LResult<Option<Lowered>> {
+        let base = self.vector_addr(at.0, v, at.1)?;
+        let mut acc = match seed {
+            Some(seed) => Some(self.soft_argument(at.0, seed, at.1)?),
+            None => None,
+        };
+        let mut slot = NONE;
+        for k in 0..lanes.count {
+            let bits = self.lane(base, lanes, k);
+            slot = self.half_slot(bits);
+            if let Some(acc) = acc {
+                let step = self.soft_binary(ty::F16, op, acc, Operand::Slot(slot));
+                slot = step.ok_or_else(|| self.error(at.0, at.1, UNSUPPORTED))?.1;
+            }
+            acc = Some(Operand::Slot(slot));
+        }
+        Ok((slot != NONE).then_some((None, slot)))
     }
 
     /// The bits of `x`, a lane of `from`, converted to `f16`. An integer

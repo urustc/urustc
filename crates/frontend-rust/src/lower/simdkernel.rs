@@ -50,7 +50,7 @@ pub(super) type Lowered = (Option<Operand>, u32);
 
 /// The C library kernels of the float lane maps: SIMD name, `f32` and
 /// `f64` kernel ([`crate::lowered::FLOAT_KERNELS`]).
-const MATH: [(&str, &str, &str); 15] = [
+pub(super) const MATH: [(&str, &str, &str); 15] = [
     ("simd_ceil", "ceilf32", "ceilf64"),
     ("simd_floor", "floorf32", "floorf64"),
     ("simd_round", "roundf32", "roundf64"),
@@ -100,7 +100,7 @@ impl Lower<'_> {
             return Ok(Some(lowered));
         }
         let Some(lanes) = self.lanes(t) else {
-            return Ok(None);
+            return self.half_kernel(at, name, (t, result), args);
         };
         if let Some(lowered) = self.simd_fold(at, name, (lanes, result), args)? {
             return Ok(Some(lowered));

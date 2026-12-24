@@ -44,7 +44,8 @@ storage flags. A 128-bit vector returned directly still uses XMM0.
 For [vectors of `f16`](../../validation/suite/rust-target-features/tests/spec/hosted-half-lanes/main.rs),
 move lanes as their bits and convert each lane as the scalar cast does.
 In a function that enables `f16c`, use its instruction for four or eight
-lanes to or from `f32`.
+lanes to or from `f32`. [Compute each lane](../../validation/suite/rust-target-features/tests/spec/hosted-half-arithmetic/main.rs)
+as a single `f16`, and round each step of an ordered sum or product.
 
 ## Tool surface
 

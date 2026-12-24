@@ -121,7 +121,12 @@ impl Lower<'_> {
     }
 
     /// `f16` or `f128` value `value` as a function's argument.
-    fn soft_argument(&mut self, frame: Frame, value: u32, node: u32) -> LResult<Operand> {
+    pub(super) fn soft_argument(
+        &mut self,
+        frame: Frame,
+        value: u32,
+        node: u32,
+    ) -> LResult<Operand> {
         let slot = self.soft_slot(frame, value, node)?;
         let ty = self.b.values[frame.values + value as usize].ty;
         Ok(Operand::Slot(self.plain_slot(ty, slot)))
@@ -145,7 +150,13 @@ impl Lower<'_> {
     }
 
     /// Operator `op` of arguments `a` and `b`, two `t`s.
-    fn soft_binary(&mut self, t: TyId, op: Op, a: Operand, b: Operand) -> Option<Computed> {
+    pub(super) fn soft_binary(
+        &mut self,
+        t: TyId,
+        op: Op,
+        a: Operand,
+        b: Operand,
+    ) -> Option<Computed> {
         if ty::as_float(t) == Some(FloatTy::F16) {
             let (a, b) = (self.half_to_single(a), self.half_to_single(b));
             let single = |operand| (ty::F32, Ty::F32, operand);
@@ -352,19 +363,29 @@ impl Lower<'_> {
             let known = SOFT_KERNELS.iter().any(|k| k.0 == kernel);
             return Ok(known.then(|| self.soft_call(&kernel, &operands)));
         }
-        let mut singles: Vec<Operand> = (floats.into_iter())
+        Ok(self.half_function(stem, floats, exponent))
+    }
+
+    /// Function `stem` of `f16`s `halves`, and the `exponent` of `powi`.
+    pub(super) fn half_function(
+        &mut self,
+        stem: &str,
+        halves: Vec<Operand>,
+        exponent: Option<Operand>,
+    ) -> Option<Computed> {
+        let mut singles: Vec<Operand> = (halves.into_iter())
             .map(|half| self.half_to_single(half))
             .collect();
         if stem == "fma" {
             for single in &mut singles {
                 *single = self.convert(ConvOp::FpExt, Ty::F64, Ty::F32, *single);
             }
-            let double = self.float_kernel_call("fmaf64", &singles);
-            return Ok(double.map(|double| self.soft_call("__truncdfhf2", &[double])));
+            let double = self.float_kernel_call("fmaf64", &singles)?;
+            return Some(self.soft_call("__truncdfhf2", &[double]));
         }
         singles.extend(exponent);
-        let single = self.float_kernel_call(&format!("{stem}f32"), &singles);
-        Ok(single.map(|single| self.soft_call("__truncsfhf2", &[single])))
+        let single = self.float_kernel_call(&format!("{stem}f32"), &singles)?;
+        Some(self.soft_call("__truncsfhf2", &[single]))
     }
 
     /// The scalar that runtime function `name` gives.

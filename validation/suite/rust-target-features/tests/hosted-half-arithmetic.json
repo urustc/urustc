@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "rustc_bootstrap": true,
+  "source": "spec/hosted-half-arithmetic/main.rs",
+  "source_sha256": "eead972db9f78219c724c8b17c1e10fb570f2ee2a7a0b65dc6cf09d647bb8dcb",
+  "stdout": "[3f33, 44c0, 7c00, 34cc, 0000, 4480, 6400, 4600]\n[3ccd, c8a0, 7bfe, ae66, 8000, 4780, 63ff, 0000]\n[3734, cbe0, 7c00, 251e, 8000, c880, 6000, 4880]\n[4500, b525, 67ff, 3800, fe00, c400, 6800, 3c00]\n[34cd, 3996, 37dc, 3266, 0000, ae60, 3800, 3260]\n[3a00, c860, 7c00, 330a, 0000, c940, 6001, 4a00]\n[3862, 414b, 45a8, 3728, 0000, 3ce6, 39a8, 3eee] [3c00, c200, 7bff, 0000, 8000, 4600, 6400, 4200]\n[8000, fd01, 7e00, 7c00] [0000, 7d01, 7e00, 7c00]\n[true, false, false, true] [false, true, true, false]\n[false, false, false, false] [true, false, false, true]\n2048.0 NaN\n"
+}
