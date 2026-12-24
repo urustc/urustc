@@ -19,7 +19,7 @@ This workspace builds a C, C++ and Rust compiler in Rust. C and C++ programs run
 
 ## Downloads
 
-[Download v0.16.0](https://github.com/urustc/urustc/releases/tag/v0.16.0) for Linux x86-64 or AArch64, Intel or Apple Silicon Macs, or WASI. Choose the source archive for an offline build or source-with-tests for the compliance suite, benchmarks and lesson exports. See the [release guide](doc/releases.md) for package contents and checksum verification.
+[Download v0.16.1](https://github.com/urustc/urustc/releases/tag/v0.16.1) for Linux x86-64 or AArch64, Intel or Apple Silicon Macs, or WASI. Choose the source archive for an offline build or source-with-tests for the compliance suite, benchmarks and lesson exports. See the [release guide](doc/releases.md) for package contents and checksum verification.
 
 ## Build and run
 
@@ -33,6 +33,8 @@ target/release/urc -c /tmp/twice.cpp -o /tmp/twice.o
 ```
 
 `target/release/urustc` takes the options of rustc. It first builds the standard library from its sources. See [compile Rust](doc/releases.md#compile-rust-on-x86-64-linux) for that step and for use with Cargo.
+
+**v0.16.1** compiles a large Rust crate on up to eight threads when the build has processors to spare. The object is the same for any number of threads. Rust thread-local statics use the platform's thread-local storage, and the WASI package contains `urustc`. At `-O3`, small records passed in one integer are read field by field, and loops keep short arrays in registers. Rust byte swaps are a single instruction. The LowIR library retains ABI 7.
 
 **v0.16.0** compiles Rust. On Linux x86-64, `urustc` takes the options of rustc 1.98.0, builds the original standard library from its sources and serves Cargo as its compiler. The optimizer answers longer chains of tests with one switch, unrolls loops with a known number of rounds and builds more results in place. The LowIR library reports [ABI 7](doc/releases.md#lowir-library-and-linker-garbage-collection), which adds fused multiply-add for x86-64.
 
