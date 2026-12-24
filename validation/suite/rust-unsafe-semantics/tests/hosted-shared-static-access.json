@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-shared-static-access/main.rs",
+  "source_sha256": "cc15ec01c08bcab0e7f4014666d6181146f13f30896a452d2dc6eca79acf85f8",
+  "stdout": "111\n(7, 5)\n[9, 2, 3, 4]\n"
+}

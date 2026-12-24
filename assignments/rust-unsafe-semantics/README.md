@@ -98,6 +98,12 @@ denied. A raw address is a distinct operation. When an assignment overwrites
 an initialized mutable static, run the applicable destruction before storing
 the replacement.
 
+Where the lint allows a reference to a mutable static, the borrow checker keeps
+no loan of the static: rustc reaches it through a raw pointer. Two references
+and a store by name may overlap in the source, as in
+[access through several references](../../validation/suite/rust-unsafe-semantics/tests/spec/hosted-shared-static-access/main.rs).
+They name one object, so each sees what the others wrote.
+
 Keep packed by-value operations separate from creating references to packed
 fields. Form a reference only where its required alignment is guaranteed.
 Capture paths stop before a packed field, at a union, or before a raw-pointer

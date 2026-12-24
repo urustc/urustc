@@ -225,7 +225,10 @@ impl<'a> Context<'a> {
             b.intern_index_sources();
             b.ends = origin::Ends::of(&b, rt);
         }
-        b.region_values(rt);
+        // (Without a loan nothing asks for a region's points.)
+        if render || !b.loans.is_empty() {
+            b.region_values(rt);
+        }
         // An exceeded region cap leaves no region values to flow over.
         if b.error.is_none() {
             b.flow();

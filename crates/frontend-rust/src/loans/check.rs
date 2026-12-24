@@ -323,7 +323,8 @@ impl Body<'_> {
                 Access::Activation(own) => own != l,
                 Access::Write | Access::StorageDead => true,
             };
-            if !conflicting {
+            let root = self.places.places[loan.place as usize].root;
+            if !conflicting || matches!(root, Root::Static(_)) {
                 continue;
             }
             if id == NONE {
@@ -339,7 +340,7 @@ impl Body<'_> {
                 if matches!(access, Access::Tag(v) if self.knows_tag(v, loan.borrow)) {
                     continue;
                 }
-                let temp = matches!(self.places.places[loan.place as usize].root, Root::Temp(_));
+                let temp = matches!(root, Root::Temp(_));
                 return Some(if access == Access::StorageDead && temp {
                     TEMPORARY
                 } else {

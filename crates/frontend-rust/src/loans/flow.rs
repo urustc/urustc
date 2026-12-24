@@ -722,6 +722,13 @@ impl Body<'_> {
                 NONE => 0,
                 r => r,
             };
+            let promoted = self
+                .facts
+                .node(self.b.stmts[at].source)
+                .is_some_and(|n| n.promoted() || n.const_ref());
+            if !self.trace && Self::is_lasting(place.root, promoted) {
+                continue;
+            }
             self.loan_of[v as usize] = self.loans.len() as u32;
             let listed = id;
             let view = self.behind_view(borrowed);
@@ -740,10 +747,6 @@ impl Body<'_> {
                     .or_default()
                     .push(self.loans.len() as u32);
             }
-            let promoted = self
-                .facts
-                .node(self.b.stmts[at].source)
-                .is_some_and(|n| n.promoted() || n.const_ref());
             self.loans.push(Loan {
                 borrow: v,
                 place: id,
@@ -753,6 +756,19 @@ impl Body<'_> {
                 kind,
                 promoted,
             });
+        }
+    }
+
+    /// Whether no access conflicts with a borrow of a place rooted at
+    /// `root`: of a promoted temporary, which nothing else names, or of a
+    /// static, which rustc reaches through a pointer (a `static mut`
+    /// through a raw one). A table of thousands of `&CARD` would carry each
+    /// through every later block.
+    fn is_lasting(root: Root, promoted: bool) -> bool {
+        match root {
+            Root::Static(_) => true,
+            Root::Temp(_) => promoted,
+            Root::Local(_) => false,
         }
     }
 
