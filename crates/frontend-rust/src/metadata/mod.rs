@@ -264,9 +264,11 @@
 //! opaque results are records of their own, with their bounds and hidden
 //! types ([`results::ResultRecord`], before only a trait method's); one
 //! with a bound that no record can name still has its hidden type in the
-//! signature. A trait has a `#[must_use]` contract, and the head of a
-//! `#[non_exhaustive]` struct, enum or variant says so ([`HEAD_OPEN`]). A
-//! `default` member of an implementation is marked ([`HEAD_DEFAULT`]).
+//! signature. A trait has a `#[must_use]` contract and lists after its
+//! supertraits its predicates on other subjects, which its applications
+//! and impls must meet, and the head of a `#[non_exhaustive]` struct, enum
+//! or variant says so ([`HEAD_OPEN`]). A `default` member of an
+//! implementation is marked ([`HEAD_DEFAULT`]).
 //!
 //! A source core's roles bind its language and diagnostic items to its
 //! own declarations: a role naming another crate's declaration is
@@ -1022,6 +1024,9 @@ pub enum Decl<'a> {
         lifetimes: u32,
         params: Vec<ParamRecord>,
         supers: Vec<PredRecord>,
+        /// Its predicates on other subjects than `Self` (`A: B` of `trait
+        /// T<A: B>`, `where Self::Out: B`; version 46).
+        wheres: Vec<PredRecord>,
         /// The outlives predicates of its header, `Self`'s bounds too
         /// (version 41: core's `trait Any: 'static`).
         outlives: Vec<(nominal::OutlivesSubject, u32)>,
@@ -1929,6 +1934,7 @@ impl Artifact {
                     self_ordinal,
                     params,
                     supers,
+                    wheres,
                     outlives,
                     lifetimes,
                     members,
@@ -1974,6 +1980,7 @@ impl Artifact {
                     }
                     supers
                         .iter()
+                        .chain(&wheres)
                         .try_for_each(|p| p.targs.iter().try_for_each(|&t| ty_ok(t)))?;
                     self.check_members(&inherent)?;
                 }
@@ -2235,6 +2242,7 @@ impl Artifact {
                 }
                 let params = read_params(&mut r)?;
                 let supers = read_preds(&mut r)?;
+                let wheres = read_preds(&mut r)?;
                 let outlives = nominal::read_outlives(&mut r)?;
                 let n = r.count(5)?;
                 let members = r.list(n, |r| Ok((r.u32()?, r.u8()?)))?;
@@ -2262,6 +2270,7 @@ impl Artifact {
                     lifetimes,
                     params,
                     supers,
+                    wheres,
                     outlives,
                     members,
                     assoc,

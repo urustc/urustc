@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "sources": {
+    "spec/hosted-library-supertrait-reject/main.rs": "065ca556352c7d3bcb25390e8ed89bc6ab939f1e3dddff7594456b7890bc72f8",
+    "spec/hosted-library-supertrait-reject/shapes.rs": "ac099905a5494208e7f9e268ee3a26cf5b5fbc463d23de94c9077d51b3d689da"
+  },
+  "guests": [
+    {
+      "name": "shapes",
+      "edition": "2024",
+      "source": "spec/hosted-library-supertrait-reject/shapes.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-library-supertrait-reject/main.rs"
+    }
+  ],
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "trait implementation does not satisfy the trait's requirements"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "sources": {
+    "spec/hosted-library-trait-argument-reject/main.rs": "f68eb311ded0806cc52f0fd71086926b7adab5d5d82a1642881aed9f0b2d3249",
+    "spec/hosted-library-trait-argument-reject/reports.rs": "710b3a856ed98167dc2547ec60f943d5ee500091c7ced1ff14121443e3d22e76"
+  },
+  "guests": [
+    {
+      "name": "reports",
+      "edition": "2024",
+      "source": "spec/hosted-library-trait-argument-reject/reports.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-library-trait-argument-reject/main.rs"
+    }
+  ],
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "trait implementation does not satisfy the trait's requirements"
+  }
+}

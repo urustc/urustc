@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-copy-without-clone-reject/main.rs",
+  "source_sha256": "bc628ab494109b2a679944cf96d82267aec68b8462e03d778400e6942e87e1bd",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "trait implementation does not satisfy the trait's requirements"
+  }
+}

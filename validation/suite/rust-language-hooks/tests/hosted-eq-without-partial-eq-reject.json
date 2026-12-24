@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-eq-without-partial-eq-reject/main.rs",
+  "source_sha256": "f87846d9279f956e38e06c1fe28fc18372f37daa8c8e8b552140d7b104a769ee",
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "trait implementation does not satisfy the trait's requirements"
+  }
+}

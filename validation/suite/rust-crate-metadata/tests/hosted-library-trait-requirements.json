@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-library-trait-requirements/contracts.rs": "d7960aae8b75aba0793d55ad4529b7cdf053650402e530e45b7ac323bc19afd5",
+    "spec/hosted-library-trait-requirements/main.rs": "6a6011ef342f09e80faefa6b084ebc71bb3594cf36f78358bcec6b1241c1f345"
+  },
+  "guests": [
+    {
+      "name": "contracts",
+      "edition": "2024",
+      "source": "spec/hosted-library-trait-requirements/contracts.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-library-trait-requirements/main.rs"
+    }
+  ],
+  "stdout": "square and square with 8 sides\n195\n[1, 2]\n[4, 1]\n"
+}

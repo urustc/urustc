@@ -34,7 +34,8 @@ impl Cx<'_> {
                 deny_explicit,
                 lifetimes,
                 params,
-                supers,
+                mut supers,
+                wheres,
                 outlives,
                 members: flagged,
                 assoc,
@@ -224,14 +225,19 @@ impl Cx<'_> {
                 bounded.push((a, preds));
             }
         }
-        let range = self.import_preds(c, &supers)?;
-        self.out.traits.supers.insert(def, range);
+        // Its predicates, the supertraits first, as a source trait's: an
+        // application or impl of it must meet them all. (An alias holds by
+        // its own, version 24, `super::traitalias`.)
+        let count = supers.len() as u32;
+        supers.extend(wheres);
+        let (start, end) = self.import_preds(c, &supers)?;
+        self.out.traits.supers.insert(def, (start, start + count));
+        let alias = self.k.defs[def as usize].kind == crate::names::DefKind::TraitAlias;
+        if start != end || alias {
+            self.out.traits.pred_range.insert(def, (start, end));
+        }
         if !outlives.is_empty() {
             self.import_trait_outlives(c, def, outlives)?;
-        }
-        // An alias holds by its bounds (version 24, `super::traitalias`).
-        if self.k.defs[def as usize].kind == crate::names::DefKind::TraitAlias {
-            self.out.traits.pred_range.insert(def, range);
         }
         // Its associated types' user-trait bounds, once it is declared.
         for (a, preds) in bounded {

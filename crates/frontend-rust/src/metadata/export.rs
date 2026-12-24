@@ -2331,10 +2331,14 @@ impl Encoder<'_> {
             .get(&def)
             .copied()
             .unwrap_or((0, 0));
-        // A `where Self: B` states a supertrait too.
-        let wheres = self.typed.traits.where_supers.get(&def);
-        let wheres = wheres.into_iter().flatten().copied();
-        let supers = self.pred_records((a..b).chain(wheres), lowered)?;
+        // A `where Self: B` states a supertrait too; the rest are on other
+        // subjects.
+        let traits = &self.typed.traits;
+        let own = (traits.where_supers.get(&def)).map_or(&[][..], Vec::as_slice);
+        let supers = self.pred_records((a..b).chain(own.iter().copied()), lowered)?;
+        let (from, to) = traits.pred_range.get(&def).copied().unwrap_or((a, b));
+        let rest = (from..to).filter(|at| !(a..b).contains(at) && !own.contains(at));
+        let wheres = self.pred_records(rest, lowered)?;
         let outlives = self.header_outlives(def)?;
         let k = self.k;
         let members = members
@@ -2382,6 +2386,7 @@ impl Encoder<'_> {
         w.u32(lifetimes);
         super::write_params(w, &params);
         super::write_preds(w, &supers);
+        super::write_preds(w, &wheres);
         nominal::write_outlives(w, &outlives);
         w.u32(members.len() as u32);
         let own = self.published.ordinal[&def];

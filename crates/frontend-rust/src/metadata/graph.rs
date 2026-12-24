@@ -347,7 +347,9 @@ impl Graph {
                     .chain(results.iter().flat_map(|r| &r.preds))
                     .try_for_each(trait_ok)?,
                 Decl::AssocType { preds, .. } => preds.iter().try_for_each(trait_ok)?,
-                Decl::Trait { supers, .. } => supers.iter().try_for_each(trait_ok)?,
+                Decl::Trait { supers, wheres, .. } => {
+                    supers.iter().chain(&wheres).try_for_each(trait_ok)?
+                }
                 Decl::Struct { regions, .. } | Decl::Enum { regions, .. } => {
                     regions.preds.iter().try_for_each(trait_ok)?
                 }

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-negative-impl-requirements/main.rs",
+  "source_sha256": "37bd6d4400dd9b8716d738218d95132fb1bb774f5df51d7489e53a7ac6b1570b",
+  "rustc_bootstrap": true,
+  "stdout": "7\n"
+}

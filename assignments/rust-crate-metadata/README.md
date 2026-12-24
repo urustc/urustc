@@ -192,6 +192,15 @@ equalities with the supertraits: `dyn Numbers` needs no `Item` of its own
 A bound in a [`where Self:` clause](../../validation/suite/rust-crate-metadata/tests/spec/hosted-library-self-clauses/main.rs)
 of the trait is a supertrait too.
 
+Publish everything else a trait requires as well: the bounds on its parameters,
+as in `trait Report<T: Debug>`, and its `where` clauses on other types. A
+client's impl must meet them and the supertraits, just as for a local trait. It
+rejects without the [supertrait](../../validation/suite/rust-crate-metadata/tests/spec/hosted-library-supertrait-reject/main.rs),
+with another [associated type](../../validation/suite/rust-crate-metadata/tests/spec/hosted-library-supertrait-output-reject/main.rs)
+than the supertrait fixes, or with an [argument](../../validation/suite/rust-crate-metadata/tests/spec/hosted-library-trait-argument-reject/main.rs)
+that lacks the bound. An [impl that meets them](../../validation/suite/rust-crate-metadata/tests/spec/hosted-library-trait-requirements/main.rs)
+may do so only under its own bounds.
+
 An imported alias can project from its own parameters, as crypto-common's
 `Block<B> = Array<u8, <B as BlockSizeUser>::BlockSize>`. Its provider cannot
 normalize that projection, because only a use names `B`. Apply it as a local

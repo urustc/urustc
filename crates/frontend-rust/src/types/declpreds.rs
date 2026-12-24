@@ -1121,7 +1121,11 @@ impl Cx<'_> {
                 return Err(self.error(p.file, node, ARGUMENT));
             }
         }
-        if let Some(imp) = is_impl {
+        // (A negative impl claims nothing of its trait: `impl !Sub for X`
+        // beside no `X: Sup`.)
+        if let Some(imp) = is_impl
+            && !self.out.traits.negative.contains_key(&imp)
+        {
             let tref = self.out.traits.impls[imp as usize].tref;
             let (file, node, _) = self.item_of(owner);
             let env = match env {
