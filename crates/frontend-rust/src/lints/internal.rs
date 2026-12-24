@@ -210,7 +210,7 @@ fn explain(name: &str, feature: &str) -> String {
              crate which contains the profiler runtime and will never be stable"
         }
         "thread_local" => {
-            "`#[thread_local]` is an experimental feature, and does not currently handle destructors"
+            "the `#[thread_local]` attribute requires thread_local or its actual macro allowance"
         }
         _ => return format!("the `#[{name}]` attribute is an experimental feature"),
     };

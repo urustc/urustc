@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "source": "spec/hosted-thread-local-feature-reject/main.rs",
+  "source_sha256": "0dc0eaa590c905ae8974406af80af8b491ff06336a8c9a7af1d409311fb69ca0",
+  "rustc_bootstrap": true,
+  "compile_error": {
+    "rustc_status": 1,
+    "rustgm": "the `#[thread_local]` attribute requires thread_local or its actual macro allowance"
+  }
+}

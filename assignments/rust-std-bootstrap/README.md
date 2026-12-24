@@ -49,8 +49,9 @@ is reported and aborts the process. No destructor runs.
 
 ### Thread-local statics
 
-Each thread has its own copy of a `#[thread_local]` static, which the library
-uses under the feature `thread_local`. Its type needs no `Sync`. The copy ends
+Each thread has its own copy of a `#[thread_local]` static. The attribute needs
+the [feature `thread_local`](../../validation/suite/rust-std-bootstrap/tests/spec/hosted-thread-local-feature-reject/main.rs),
+which the library enables. The static's type needs no `Sync`. The copy ends
 with the thread, so a [borrow of it](../../validation/suite/rust-std-bootstrap/tests/spec/hosted-thread-local-borrow-reject/main.rs)
 ends with the function or closure that takes it. A `static mut` and a foreign
 static are reached through a raw pointer, whose borrows nothing bounds. A
