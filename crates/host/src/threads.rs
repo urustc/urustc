@@ -138,6 +138,11 @@ impl Crew<'_, '_> {
 /// Runs `lead` on this thread while up to `helpers` others run `work`, as
 /// far as `threads` allows. `lead` starts them with [`Crew::grow`]. Returns
 /// once all have finished; a worker's panic goes on here.
+///
+/// The passes keep scratch tables for the life of their thread, and which
+/// functions a thread gets, after which others, differs from run to run. So
+/// a function's result must never depend on what an earlier one has left in
+/// a reused table, not even on its length or its capacity.
 pub fn crew<R>(
     threads: Threads,
     helpers: usize,

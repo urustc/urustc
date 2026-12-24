@@ -79,7 +79,8 @@ impl<T: Default> Drop for End<'_, T> {
 /// Makes the items `0..count` with `make` on up to `threads` threads and
 /// passes each to `take` on this one, in order. A thread calls `state` first
 /// and keeps what it returns for all it makes; `make` finds in an item what
-/// an earlier one left there. The first failure is returned, and nothing
+/// an earlier one left there. Neither may show in what it makes, for which
+/// items came before differs from run to run. The first failure is returned, and nothing
 /// after it is taken. What `make` cannot do it leaves to `take`.
 pub fn in_order<S, T: Default + Send, E>(
     threads: Threads,

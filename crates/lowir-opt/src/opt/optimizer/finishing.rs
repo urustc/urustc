@@ -161,7 +161,9 @@ fn finish_side_by_side<'a>(
 }
 
 /// A thread's own copies. The names and tables of its own that a function
-/// asks for exist only in the function's turn.
+/// asks for exist only in the function's turn. A thread keeps its copies,
+/// and the passes' reused tables, for whichever functions it gets: what one
+/// leaves there must not show in the result of another.
 struct Copy {
     program: Program,
     stats: OptimizerStats,
