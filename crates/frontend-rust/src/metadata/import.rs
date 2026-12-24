@@ -150,6 +150,12 @@ impl Imported {
         self.graph.crates.iter().any(|a| a.provides())
     }
 
+    /// Graph crate `c`'s identity word ([`identity_word`]).
+    pub fn word_of(&self, c: u32) -> u32 {
+        let artifact = self.artifact(c);
+        identity_word(&artifact.name, &artifact.disambiguator)
+    }
+
     /// A providing core's definition `def`'s identity across units
     /// ([`crate::types::typeid`]): its number in its provider's
     /// compilation (its head's link) and its crate's identity word; a
@@ -161,7 +167,7 @@ impl Imported {
             return None;
         }
         let head = artifact.head_at(ordinal)?;
-        let word = identity_word(&artifact.name, &artifact.disambiguator);
+        let word = self.word_of(c);
         if head.kind == DeclKind::Variant {
             let owner = artifact.head_at(head.link)?;
             return Some([owner.link, variant_word(word, artifact.name(head.name))]);

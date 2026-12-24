@@ -141,6 +141,11 @@ Design the artifact and reader so separate compilation scales to `core`:
   uniform local-or-imported item identities rather than local AST nodes. The
   client has the artifact and the provider's native output and instantiates
   bodies without reopening the provider's Rust source.
+  A type has one `TypeId` in every crate of a program, and no two types share
+  one. Take an object type's associated types and auto traits in an order that
+  every crate computes alike, and a closure or an `async` block with the crate
+  that declares it
+  ([test](../../validation/suite/rust-crate-metadata/tests/spec/hosted-shared-type-identities/)).
 - **Carry the full generic and callable frame.** Record early-bound versus
   late-bound lifetimes and distinguish impl- or trait-captured lifetimes from a
   method's own lifetimes so concrete dispatch reconstructs method arguments

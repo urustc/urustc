@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-shared-type-identities/handlers.rs": "23b5341f7feb5025dc2ab52490b4df647a1940209865622d14b9a6d06a487f33",
+    "spec/hosted-shared-type-identities/main.rs": "ccdfd84f34bbd36acbb17a90d4241db6cbf8b04debd36e6d51d961a79a9066e0"
+  },
+  "guests": [
+    {
+      "name": "handlers",
+      "edition": "2024",
+      "source": "spec/hosted-shared-type-identities/handlers.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-shared-type-identities/main.rs"
+    }
+  ],
+  "stdout": "Some(\"main greets left and right\")\nSome(\"2 words\")\nNone\ntrue\ntrue\nfalse\n[false, false, false, false]\n[false, false, false, false]\n[false, false, false, false]\n[false, false, false, true]\ntrue\n"
+}
