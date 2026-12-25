@@ -24,14 +24,20 @@ pub struct Ordinals {
 }
 
 impl Ordinals {
+    /// The place of each of `decls` there.
     pub fn new(k: &Crate, decls: &[u32]) -> Ordinals {
+        Ordinals::of(k, (0..).zip(decls.iter().copied()))
+    }
+
+    /// Those that `places` lists before their definitions.
+    pub fn of(k: &Crate, places: impl IntoIterator<Item = (u32, u32)>) -> Ordinals {
         let imported = k.imported.start..k.imported.end;
         let own = k.defs.len() - imported.len();
         let mut ordinals = Ordinals {
             places: vec![NONE; own],
             imported,
         };
-        for (place, &def) in (0..).zip(decls) {
+        for (place, def) in places {
             ordinals.set(def, place);
         }
         ordinals

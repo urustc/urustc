@@ -58,7 +58,7 @@ use crate::bodies::{
     Value, ViewBind,
 };
 use crate::literal::FloatTy;
-use crate::names::{FxMap, NONE};
+use crate::names::NONE;
 use crate::syntax::AsmDir;
 use crate::syntax::BinOp;
 use crate::types::asm::{AsmOperand, AsmPiece, AsmRecord, AsmReg, RegClass};
@@ -279,6 +279,8 @@ const ASM_DISCARDED: u8 = 0x10;
 /// The provider's identities for a template's types, definitions and
 /// variants.
 pub trait Encode {
+    /// Where the body being written keeps its numbers for nodes.
+    fn nodes(&mut self) -> &mut Nodes;
     fn ty(&mut self, t: TyId) -> Result<u32, Refused>;
     /// A definition's identity, or `None` for one without (a primitive).
     fn def(&mut self, def: u32) -> Result<Option<(u32, u32)>, Refused>;
@@ -414,24 +416,57 @@ pub fn checks(value: Value, overflows: bool) -> bool {
 /// order it first names them, as [`crate::bodies::IMPORTED_NODE`] is the
 /// body itself. A provider's syntax numbers would change with every edit
 /// before the body.
-struct Nodes {
+#[derive(Default)]
+pub struct Nodes {
     /// Whether the body has such numbers already ([`BodyView::numbered`]).
     given: bool,
-    numbers: FxMap<u32, u32>,
+    /// The nodes in the order of their numbers.
+    nodes: Vec<u32>,
+    /// Each node's place in `nodes`, if it is there: the places of earlier
+    /// bodies stay.
+    places: Vec<u32>,
     /// The node numbered last and its number: runs of records share one.
     last: (u32, u32),
 }
 
 impl Nodes {
+    /// More nodes than a file has: a larger one is a mark such as [`NONE`].
+    const MOST: usize = 1 << 28;
+
+    fn start(&mut self, given: bool) {
+        self.given = given;
+        self.nodes.clear();
+        self.last = (NONE, NONE);
+    }
+
     fn number(&mut self, node: u32) -> u32 {
         if self.given {
             return node;
         }
         if node != self.last.0 {
-            let next = self.numbers.len() as u32 + 1;
-            self.last = (node, *self.numbers.entry(node).or_insert(next));
+            self.last = (node, self.place(node) + 1);
         }
         self.last.1
+    }
+
+    fn place(&mut self, node: u32) -> u32 {
+        let (at, held) = (node as usize, self.places.len());
+        if at >= held && at < Self::MOST {
+            self.places.resize((at + 1).max(held * 2), 0);
+        }
+        let place = match self.places.get(at) {
+            Some(&place) => place as usize,
+            None => (self.nodes.iter().position(|&known| known == node)).unwrap_or(usize::MAX),
+        };
+        if self.nodes.get(place) == Some(&node) {
+            return place as u32;
+        }
+        let place = self.nodes.len() as u32;
+        self.nodes.push(node);
+        if let Some(known) = self.places.get_mut(at) {
+            *known = place;
+        }
+        place
     }
 }
 
@@ -443,11 +478,8 @@ pub fn write(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode) -> Result<(),
         signature => e.ty(signature)?,
     };
     let result = e.ty(b.result)?;
-    let mut nodes = Nodes {
-        given: b.numbered,
-        numbers: FxMap::default(),
-        last: (NONE, NONE),
-    };
+    let mut nodes = std::mem::take(e.nodes());
+    nodes.start(b.numbered);
     w.vu32(b.body);
     w.vu32_opt(signature);
     w.vu32(result);
@@ -602,6 +634,7 @@ pub fn write(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode) -> Result<(),
         write_place(w, e, v.place)?;
     }
     write_sites(w, b, e, &mut nodes);
+    *e.nodes() = nodes;
     Ok(())
 }
 

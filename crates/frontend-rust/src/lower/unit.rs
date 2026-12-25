@@ -212,7 +212,8 @@ fn path_from(k: &Crate, def: u32) -> String {
         names.push(k.names.get(m.name));
         module = m.parent;
     }
-    let mut path = String::new();
+    let length = names.iter().map(|name| name.len() + 1).sum();
+    let mut path = String::with_capacity(length);
     let krate = k.modules[module as usize].krate;
     if krate > 0 {
         let guest = &k.guests[krate as usize - 1];
@@ -347,7 +348,7 @@ impl Lower<'_> {
                     && let Some(path) = defining_path(k, def)
                 {
                     roots.push(def);
-                    named.push((def, format!("{id}f${path}")));
+                    named.push((def, [id.as_str(), "f$", &path].concat()));
                 }
             }
         }
@@ -422,7 +423,8 @@ impl Lower<'_> {
             let provided = unit.provided.roots.iter().chain(&unit.provided.offered);
             let declarations = crate::metadata::numbers::in_symbols(self.k, self.typed);
             let number = |def: u32| declarations.map_or(def, |all| all.number(def));
-            named.extend(provided.map(|&def| (def, format!("{id}p${}", number(def)))));
+            let name = |def| [id.as_str(), "p$", &number(def).to_string()].concat();
+            named.extend(provided.map(|&def| (def, name(def))));
         }
         let mut spellings: Vec<(&str, u32)> = named.iter().map(|(d, s)| (s.as_str(), *d)).collect();
         spellings.sort_unstable();

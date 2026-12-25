@@ -275,30 +275,34 @@ fn attempt(
     let mut published = Published::collect(k, typed, (all, bindings), lowered.pointers, later)?;
     published.row_zero = row_zero;
     let prefix = crate::lower::symbol_prefix(name, disambiguator);
-    let body_of: FxMap<u32, u32> = match &lowered.templates {
-        Some(t) if all => (0..t.count)
-            .filter(|&at| {
-                // A constant's initializer too (version 24).
-                let b = &t.bodies.bodies[at];
-                use crate::bodies::BodyKind;
-                // Row version zero templates every function but the
-                // procedures its unit defines under their paths.
-                let defined =
-                    || published.defines(k, typed, b.def) || lowered.linkage.is_exported(b.def);
-                b.closure == NONE
-                    && b.inline == NONE
-                    && match b.kind {
-                        // A defined `const fn` runs in its clients'
-                        // constants (`object-references`).
-                        BodyKind::Function { .. } => {
-                            !row_zero || !defined() || is_const_fn(k, b.def)
+    let body_of = match &lowered.templates {
+        Some(t) if all => {
+            let bodies = (0..t.count)
+                .filter(|&at| {
+                    // A constant's initializer too (version 24).
+                    let b = &t.bodies.bodies[at];
+                    use crate::bodies::BodyKind;
+                    // Row version zero templates every function but the
+                    // procedures its unit defines under their paths.
+                    let defined =
+                        || published.defines(k, typed, b.def) || lowered.linkage.is_exported(b.def);
+                    b.closure == NONE
+                        && b.inline == NONE
+                        && match b.kind {
+                            // A defined `const fn` runs in its clients'
+                            // constants (`object-references`).
+                            BodyKind::Function { .. } => {
+                                !row_zero || !defined() || is_const_fn(k, b.def)
+                            }
+                            BodyKind::Initializer(kind) => {
+                                kind != crate::types::InitKind::StaticMut
+                            }
                         }
-                        BodyKind::Initializer(kind) => kind != crate::types::InitKind::StaticMut,
-                    }
-            })
-            .map(|at| (t.bodies.bodies[at].def, at as u32))
-            .collect(),
-        _ => FxMap::default(),
+                })
+                .map(|at| (at as u32, t.bodies.bodies[at].def));
+            Ordinals::of(k, bodies)
+        }
+        _ => Ordinals::default(),
     };
     // Its closures' bodies (version 26).
     let closure_body: FxMap<u32, u32> = match &lowered.templates {
@@ -1062,7 +1066,7 @@ struct Encoder<'a> {
     templates: bodies::Bodies,
     scratch: Vec<u8>,
     /// A source core's function bodies by definition.
-    body_of: &'a FxMap<u32, u32>,
+    body_of: &'a Ordinals,
     /// Its closures' bodies by closure, and the bodies (version 26).
     closure_body: &'a FxMap<u32, u32>,
     bodies: Option<&'a Templates<'a>>,
@@ -1344,12 +1348,14 @@ impl Encoder<'_> {
                     name.clone()
                 } else if let Some(path) = crate::lower::defining_path(k, def).or_else(member_path)
                 {
-                    format!("{prefix}f${path}")
+                    [prefix, "f$", &path].concat()
                 } else if let Some(&at) = self.body_of.get(&def) {
                     // The reference spells a body's number too, which every
                     // body before it changes.
                     match super::numbers::in_symbols(k, self.typed) {
-                        Some(declarations) => format!("{prefix}d${}", declarations.number(def)),
+                        Some(declarations) => {
+                            [prefix, "d$", &declarations.number(def).to_string()].concat()
+                        }
                         None => format!(
                             "{prefix}b${}$d${}",
                             self.body_number[at as usize],
@@ -1587,7 +1593,7 @@ impl Encoder<'_> {
                 let symbol = match (path, nested) {
                     (None, None) => return Err("published nested statics in crate metadata"),
                     _ if exact => lowered.linkage.symbol(k, def).to_owned(),
-                    (Some(path), _) => format!("{prefix}s${path}"),
+                    (Some(path), _) => [prefix, "s$", &path].concat(),
                     (None, Some(t)) => {
                         crate::lower::nested_static_symbol(k, prefix, t.unnumbered, def)
                     }
@@ -3087,6 +3093,10 @@ impl Encoder<'_> {
 }
 
 impl super::template::Encode for Encoder<'_> {
+    fn nodes(&mut self) -> &mut super::template::Nodes {
+        &mut self.named.as_mut().expect("a body").nodes
+    }
+
     fn ty(&mut self, t: TyId) -> Result<u32, Refused> {
         self.name_type(t)
     }

@@ -1,14 +1,14 @@
 //! The bodies of an artifact and the types that they and its declarations
 //! name ([`crate::metadata::bodies`]).
 
-use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
 
 use super::{Encoder, Refused};
 use crate::metadata::bodies::{Key, OF_BODIES};
 use crate::metadata::section;
+use crate::metadata::template::Nodes;
 use crate::metadata::wire::Writer;
-use crate::names::FxMap;
+use crate::names::{FxMap, NONE};
 use crate::types::ty::TyId;
 
 /// A hash that does not depend on where the bodies and types are.
@@ -142,13 +142,14 @@ impl Memo {
     }
 }
 
-/// The types and files that the body being written names.
+/// The types, files and nodes that the body being written names.
 #[derive(Default)]
 pub(super) struct Named {
     types: Vec<(TyId, TypeRef)>,
     /// Each type's place in `types`, if that is there.
     places: Vec<u32>,
     files: Vec<u32>,
+    pub(super) nodes: Nodes,
 }
 
 impl Named {
@@ -194,19 +195,23 @@ impl Named {
 #[derive(Default)]
 pub(super) struct Bodies {
     templates: Writer,
-    /// Each one's offset and hash.
-    rows: BTreeMap<Key, (u32, u64)>,
+    /// Each one's offset and hash. The last row of a key counts, and says
+    /// with the offset [`NONE`] that it has none.
+    rows: Vec<(Key, u32, u64)>,
 }
 
 impl Bodies {
     /// Drops the body for `key`, if there is one.
     pub(super) fn forget(&mut self, key: Key) {
-        self.rows.remove(&key);
+        self.rows.push((key, NONE, 0));
     }
 
     pub(super) fn sections(&mut self, sections: &mut [Vec<u8>; section::COUNT]) {
         let (mut rows, mut hashes) = (Writer::default(), Writer::default());
-        for (&(ordinal, place), &(offset, hash)) in &self.rows {
+        self.rows.sort_by_key(|&(key, ..)| key);
+        let last = |rows: &&[(Key, u32, u64)]| rows.last().is_some_and(|row| row.1 != NONE);
+        let kept = self.rows.chunk_by(|a, b| a.0 == b.0).filter(last);
+        for &((ordinal, place), offset, hash) in kept.flat_map(<[_]>::last) {
             rows.u32(ordinal);
             rows.u32(place);
             rows.u32(offset);
@@ -313,7 +318,7 @@ impl Encoder<'_> {
         templates.buf.extend_from_slice(bytes);
         let length = templates.position() - offset - 4;
         templates.buf[offset as usize..][..4].copy_from_slice(&length.to_le_bytes());
-        self.templates.rows.insert(key, (offset, hash.0));
+        self.templates.rows.push((key, offset, hash.0));
     }
 }
 

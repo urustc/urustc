@@ -19,7 +19,7 @@ use crate::bodies::{Bodies, BodyKind, Place, Rvalue, StmtKind};
 use crate::names::{Crate, DefKind, FxMap, NONE, Ns, PUBLIC};
 use crate::syntax::{AsmDir, ItemKind, Kind, NodeId};
 use crate::types::traits::TraitRef;
-use crate::types::ty::{List, TyId, TyKind};
+use crate::types::ty::{List, TyId, TyKind, Types};
 use crate::types::{Subject, Typed};
 
 /// The most values of a function whose calls an optimized crate may expand
@@ -116,7 +116,7 @@ struct Walk<'a> {
     types: Vec<TyId>,
     /// The types that were met.
     seen: Vec<bool>,
-    /// The parts of the type at hand.
+    /// The types whose names [`Walk::named`] looks for.
     parts: Vec<TyId>,
     headers: Vec<Header>,
     /// The headers that name each definition.
@@ -125,6 +125,8 @@ struct Walk<'a> {
     members: FxMap<u32, Vec<u32>>,
     /// The type definition of each variant.
     variants: FxMap<u32, u32>,
+    /// The type that is stated for each definition.
+    stated: Vec<TyId>,
     /// Each definition's bodies: its own, its closures' and its inline
     /// constants'.
     bodies: Lists,
@@ -164,6 +166,37 @@ impl Lists {
     }
 }
 
+/// Calls `each` with the types that `ty` is built of.
+#[inline]
+fn parts(types: &Types, ty: TyId, mut each: impl FnMut(TyId)) {
+    match types.kind(ty) {
+        TyKind::Never | TyKind::Prim(_) | TyKind::Foreign { .. } | TyKind::Param { .. } => {}
+        TyKind::Tuple(items) => types.list(items).iter().for_each(|&part| each(part)),
+        TyKind::Array { elem, .. } | TyKind::Slice(elem) => each(elem),
+        TyKind::ArrayN { elem, len } => {
+            each(elem);
+            each(len);
+        }
+        TyKind::Pattern { base, .. } => each(base),
+        TyKind::Pointer { pointee, .. } => each(pointee),
+        TyKind::Reference { referent, .. } => each(referent),
+        TyKind::Function { params, result, .. } => {
+            types.list(params).iter().for_each(|&part| each(part));
+            each(result);
+        }
+        TyKind::ConstParam { ty, .. } | TyKind::ConstValue { ty, .. } => each(ty),
+        TyKind::FnItem { sig, targs, .. } => {
+            each(sig);
+            types.list(targs).iter().for_each(|&part| each(part));
+        }
+        TyKind::Adt { targs, .. }
+        | TyKind::Dynamic { targs, .. }
+        | TyKind::Projection { targs, .. }
+        | TyKind::Closure { targs, .. }
+        | TyKind::Opaque { targs, .. } => types.list(targs).iter().for_each(|&part| each(part)),
+    }
+}
+
 impl<'a> Walk<'a> {
     fn new(k: &'a Crate, typed: &'a Typed, templates: Templates<'a>) -> Walk<'a> {
         let mut bodies = Lists::new(k.defs.len());
@@ -180,6 +213,10 @@ impl<'a> Walk<'a> {
         let variants = (typed.adts.variant_of.iter())
             .filter(|&(def, _)| own(def) && k.defs[*def as usize].ns == Ns::Type)
             .map(|(&def, &variant)| (variant, def));
+        let mut stated = vec![NONE; k.defs.len()];
+        for &(def, ty) in &typed.def_types {
+            stated[def as usize] = ty;
+        }
         let mut walk = Walk {
             k,
             typed,
@@ -193,6 +230,7 @@ impl<'a> Walk<'a> {
             waiting: Lists::new(k.defs.len()),
             variants: variants.collect(),
             members,
+            stated,
             bodies,
         };
         let mut named = Vec::new();
@@ -247,38 +285,10 @@ impl<'a> Walk<'a> {
                     named.extend(shape.autos);
                     stack.extend(types_of.list(targs));
                 }
-                _ => self.parts(ty, &mut stack),
+                _ => parts(types_of, ty, |part| stack.push(part)),
             }
         }
         self.parts = stack;
-    }
-
-    /// The types that `ty` is built of.
-    fn parts(&self, ty: TyId, out: &mut Vec<TyId>) {
-        let types = &self.typed.types;
-        match types.kind(ty) {
-            TyKind::Never | TyKind::Prim(_) | TyKind::Foreign { .. } | TyKind::Param { .. } => {}
-            TyKind::Tuple(items) => out.extend(types.list(items)),
-            TyKind::Array { elem, .. } | TyKind::Slice(elem) => out.push(elem),
-            TyKind::ArrayN { elem, len } => out.extend([elem, len]),
-            TyKind::Pattern { base, .. } => out.push(base),
-            TyKind::Pointer { pointee, .. } => out.push(pointee),
-            TyKind::Reference { referent, .. } => out.push(referent),
-            TyKind::Function { params, result, .. } => {
-                out.extend(types.list(params));
-                out.push(result);
-            }
-            TyKind::ConstParam { ty, .. } | TyKind::ConstValue { ty, .. } => out.push(ty),
-            TyKind::FnItem { sig, targs, .. } => {
-                out.push(sig);
-                out.extend(types.list(targs));
-            }
-            TyKind::Adt { targs, .. }
-            | TyKind::Dynamic { targs, .. }
-            | TyKind::Projection { targs, .. }
-            | TyKind::Closure { targs, .. }
-            | TyKind::Opaque { targs, .. } => out.extend(types.list(targs)),
-        }
     }
 
     fn reach(&mut self, def: u32) {
@@ -332,10 +342,7 @@ impl<'a> Walk<'a> {
     /// Reaches what type `ty` names.
     fn name(&mut self, ty: TyId) {
         let typed = self.typed;
-        let mut parts = std::mem::take(&mut self.parts);
-        self.parts(ty, &mut parts);
-        parts.drain(..).for_each(|ty| self.ty(ty));
-        self.parts = parts;
+        parts(&typed.types, ty, |part| self.ty(part));
         match typed.types.kind(ty) {
             TyKind::Adt { def, .. }
             | TyKind::Foreign { def }
@@ -394,9 +401,8 @@ impl<'a> Walk<'a> {
                 self.header(at);
             }
         }
-        let stated = (typed.def_types.binary_search_by_key(&def, |&(d, _)| d).ok())
-            .map(|at| typed.def_types[at].1);
-        self.ty(stated.unwrap_or(NONE));
+        let stated = self.stated[def as usize];
+        self.ty(stated);
         self.generics(def);
         match kind {
             DefKind::Struct | DefKind::Enum => self.record(def),
@@ -422,7 +428,7 @@ impl<'a> Walk<'a> {
             }
             DefKind::Function => self.function(def),
             DefKind::Const | DefKind::Static => {
-                let valued = stated.is_some_and(super::export::scalar_const);
+                let valued = stated != NONE && super::export::scalar_const(stated);
                 // (An associated constant that nothing here reads has none.)
                 if !valued || !crate::lower::module_level(k, def) {
                     self.bodies(def, |_| true);

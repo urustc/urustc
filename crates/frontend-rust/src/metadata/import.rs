@@ -680,6 +680,52 @@ impl Scopes {
     }
 }
 
+/// Word `at` of a declaration's head.
+#[inline(always)]
+fn word(head: &[u8; super::HEAD_BYTES], at: usize) -> u32 {
+    u32::from_le_bytes(head.as_chunks::<4>().0[at])
+}
+
+/// The definition with head `head` where that adds nothing else, as most do.
+#[inline(always)]
+fn plain(
+    head: &[u8; super::HEAD_BYTES],
+    named: &[NameId],
+    own: &[u32],
+    accesses: [u32; 2],
+) -> Option<Def> {
+    let &(mut ns, mut kind, shape) = KINDS.get(usize::from(head[0]))?;
+    let flags = head[2];
+    match shape {
+        Shape::Plain => {}
+        Shape::Listed(kinds) => {
+            kind = *kinds.get(usize::from(head[1]))?;
+            if flags & super::HEAD_VALUE != 0 {
+                ns = Ns::Value;
+            }
+        }
+        _ => return None,
+    }
+    // Other kinds use these bits for what is no matter of theirs here.
+    if flags & (super::HEAD_OPEN | super::HEAD_THREAD_LOCAL) != 0
+        && matches!(kind, DefKind::Struct | DefKind::Static)
+    {
+        return None;
+    }
+    let scope = *own.get(word(head, 2) as usize)?;
+    (scope != NONE).then_some(Def {
+        ns,
+        kind,
+        flags: 0,
+        name: *named.get(word(head, 1) as usize)?,
+        scope,
+        access: accesses[usize::from(flags & super::HEAD_PRIVATE != 0)],
+        file: NONE,
+        node: NONE,
+        members: NONE,
+    })
+}
+
 /// Defines `artifact`'s declarations, whose names are `named`, below its root
 /// module's scope `root_scope`.
 fn define(k: &mut Crate, artifact: &Artifact, root_scope: u32, named: &[NameId]) -> Scopes {
@@ -701,19 +747,17 @@ fn define(k: &mut Crate, artifact: &Artifact, root_scope: u32, named: &[NameId])
         .heads_bytes()
         .as_chunks::<{ super::HEAD_BYTES }>()
         .0;
-    defs.extend(heads.iter().enumerate().map(|(ordinal, head)| {
-        let word =
-            |at: usize| u32::from_le_bytes([head[at], head[at + 1], head[at + 2], head[at + 3]]);
+    let mut other = |ordinal: usize, head: &[u8; super::HEAD_BYTES], out: &mut Scopes| {
         let flags = head[2];
         let Some(&(mut ns, mut kind, shape)) = KINDS.get(usize::from(head[0])) else {
             super::refuse(super::wire::Malformed("invalid declaration kind"))
         };
-        let Some(&name) = named.get(word(4) as usize) else {
+        let Some(&name) = named.get(word(head, 1) as usize) else {
             super::refuse(super::wire::Malformed("invalid metadata string"))
         };
         // A scope's declarations follow it: a later or missing one's is
         // no scope.
-        let mut scope = match word(8) {
+        let mut scope = match word(head, 2) {
             ROOT => root_scope,
             parent => out.of(parent),
         };
@@ -757,7 +801,7 @@ fn define(k: &mut Crate, artifact: &Artifact, root_scope: u32, named: &[NameId])
             // A variant is one definition in both namespaces (a tuple or
             // unit variant's value is its constructor).
             Shape::Variant => {
-                scope = out.of(word(16));
+                scope = out.of(word(head, 4));
                 access = PUBLIC;
                 out.variants.push(ordinal as u32);
                 def_flags = match flags & (super::HEAD_UNIT | super::HEAD_TUPLE) {
@@ -793,6 +837,10 @@ fn define(k: &mut Crate, artifact: &Artifact, root_scope: u32, named: &[NameId])
             node: NONE,
             members,
         }
+    };
+    let accesses = [PUBLIC, private];
+    defs.extend(heads.iter().enumerate().map(|(ordinal, head)| {
+        plain(head, named, &out.own, accesses).unwrap_or_else(|| other(ordinal, head, &mut out))
     }));
     out
 }

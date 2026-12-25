@@ -12,7 +12,7 @@ pub(super) struct Published {
     pub(super) modules: Vec<u32>,
     /// A source core's definitions reachable through public bindings,
     /// when it publishes every definition.
-    pub(super) public: Option<FxMap<u32, ()>>,
+    pub(super) public: Option<Ordinals>,
     /// The exported `macro_rules!` definitions, by name (version 17).
     pub(super) macros: Vec<u32>,
     /// Each published module's public macro bindings: `(module, name,
@@ -192,7 +192,7 @@ impl Published {
         }
         decls.sort_unstable();
         decls.dedup();
-        let public = all.then(|| decls.iter().map(|&def| (def, ())).collect());
+        let public = all.then(|| Ordinals::new(k, &decls));
         let declarations = match all {
             true => typed.declarations.clone(),
             false => Some(Arc::new(Declarations {
