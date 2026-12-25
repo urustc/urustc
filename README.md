@@ -71,7 +71,7 @@ printf 'int twice(int i) { return i + i; }\n' > /tmp/twice.cpp
 target/release/urc -c /tmp/twice.cpp -o /tmp/twice.o
 ```
 
-`target/release/urustc` accepts rustc options and builds the standard library from `rust-src`; see [compile Rust](doc/releases.md#compile-rust-on-x86-64-linux). Prebuilt binaries and source archives are published on the [v0.16.1 release](https://github.com/urustc/urustc/releases/tag/v0.16.1) (see the [release guide](doc/releases.md)). Build the static and shared [LowIR C library](crates/c-api/include/lowir_interface.h) (ABI 7) with `make library`, or run the compiler in Wasmtime/browsers via the [WASI guide](doc/wasm.md).
+`target/release/urustc` accepts rustc options and builds the standard library from `rust-src`; see [compile Rust](doc/releases.md#compile-rust-on-x86-64-linux). Prebuilt binaries and source archives are published on the [v0.16.2 release](https://github.com/urustc/urustc/releases/tag/v0.16.2) (see the [release guide](doc/releases.md)). Build the static and shared [LowIR C library](crates/c-api/include/lowir_interface.h) (ABI 7) with `make library`, or run the compiler in Wasmtime/browsers via the [WASI guide](doc/wasm.md).
 
 More documents:
 
