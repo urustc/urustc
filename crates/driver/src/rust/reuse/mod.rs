@@ -1,7 +1,8 @@
 //! Units that are not compiled again. With `-C incremental=DIR` a unit
 //! leaves a state in `DIR`: a [`record`] of what it read and its outputs. If
 //! every line of the record still holds, the next compilation would give the
-//! same bytes, so its files are put back and its messages written again.
+//! same bytes, so its files are put back and its messages written again. A
+//! file that it read is not read again while its [mark](sources) is the same.
 //!
 //! Whatever a compilation reads passes through [`super::files`] and the
 //! metadata reader, which note it. A unit counts a crate it uses by its
@@ -11,21 +12,23 @@
 //! that it ran counts by its file.
 //!
 //! A program, a shared library and a macro crate are linked from the stored
-//! object, unless their file is what a link would write ([`linked`]). A unit with an error leaves no state, and one that
-//! cannot be used is no error: the unit is compiled.
+//! object, unless their file is what a link would write ([`linked`]). A unit
+//! with an error leaves no state, and one that cannot be used is no error: the
+//! unit is compiled.
 
 mod linked;
 pub mod record;
 mod report;
+mod sources;
 pub mod store;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use urc_frontend_rust::metadata::asked::Change;
 use urc_frontend_rust::metadata::extent::{Extent, Stat};
 use urc_frontend_rust::metadata::pack::{hash, hash_file};
-use urc_frontend_rust::metadata::{self, Artifact, Graph, section_name};
+use urc_frontend_rust::metadata::{self, Artifact, Build, Graph, section_name};
 
 use super::files::{Trace, Value};
 use super::libraries::{self, Set};
@@ -33,7 +36,7 @@ use super::link;
 use super::options::{CrateType, Emit, Options};
 use super::outputs::Outputs;
 use super::unit::{Outcome, Unit};
-use linked::Note;
+use linked::{Note, Plan};
 use record::{Event, Linkable, Record, Used};
 use report::{Action, Report};
 use store::{Content, State, Store};
@@ -56,6 +59,10 @@ pub struct Reuse {
     compiler: u128,
     command: String,
     links: bool,
+    /// The outputs that a linker writes.
+    linked: Vec<(PathBuf, CrateType)>,
+    /// How the unit is linked ([`Record::key`]), once that is known.
+    key: Option<u128>,
     pub report: Report,
     /// `URUSTC_REUSE_CHECK`: compile what would be reused, and compare.
     checks: bool,
@@ -97,11 +104,15 @@ impl Reuse {
         let store = Store::new(folder, &folder_name(options, unit, types));
         let links = unit.wants.links;
         let compiler = store.hash_of(&std::env::current_exe().ok()?).ok()?;
+        let linked = types.iter().filter(|&&kind| kind != CrateType::Rlib);
+        let linked = linked.map(|&kind| (outputs.linked(kind), kind));
         Some(Reuse {
             store,
             compiler,
             command,
             links,
+            linked: linked.filter(|_| links).collect(),
+            key: None,
             report: Report::new(&unit.name, types, options.test),
             checks: std::env::var("URUSTC_REUSE_CHECK").as_deref() == Ok("1"),
         })
@@ -114,7 +125,8 @@ impl Reuse {
         let mut why = None;
         for state in self.store.states() {
             let fits = state.record().and_then(|record| {
-                let changed = self.holds(&record)?;
+                let (changed, key) = self.holds(&state, &record)?;
+                self.key = key;
                 Ok((record, changed))
             });
             match fits {
@@ -125,8 +137,7 @@ impl Reuse {
                 Ok((record, changed)) => match self.put_back(&state, &record, (unit, set)) {
                     Ok(outcome) => {
                         self.store.renew(&state);
-                        self.report
-                            .done(Action::Reused, &changed, started.elapsed());
+                        self.report.done(Action::Reused, &changed, started);
                         return Found::Reused(outcome);
                     }
                     Err(reason) => drop(why.get_or_insert(reason)),
@@ -138,8 +149,9 @@ impl Reuse {
     }
 
     /// Why `record` does not say what a compilation would give now, or which
-    /// crates are new without a difference to the unit.
-    fn holds(&self, record: &Record) -> Result<String, String> {
+    /// crates are new without a difference to the unit, and how it is linked
+    /// with them.
+    fn holds(&self, state: &State, record: &Record) -> Result<(String, Option<u128>), String> {
         if record.compiler != self.compiler {
             return Err("another compiler".into());
         }
@@ -169,37 +181,37 @@ impl Reuse {
                 return Err(format!("the variable {name}"));
             }
         }
-        for (path, expected) in &trace.files {
-            let bytes = std::fs::read(path);
-            if !bytes.is_ok_and(|bytes| hash(&[&bytes]) == *expected) {
-                return Err(format!("the file {}", path.display()));
-            }
-        }
-        if let Some(path) = trace.absent.iter().find(|path| path.is_file()) {
-            return Err(format!("the new file {}", path.display()));
+        let known = state.marks();
+        let marks = known.renewed(trace)?;
+        if marks != known {
+            state.keep_marks(&marks);
         }
         let mut again = Vec::new();
+        let mut builds = Vec::with_capacity(record.crates.len());
         for (at, used) in (0..).zip(&record.crates) {
-            if self.answers(record, at, used)? {
+            let new = self.answers(record, at, used)?;
+            if new.is_some() {
                 again.push(used.identity.name.as_str());
             }
+            builds.push(new.unwrap_or(used.build));
         }
         let same = "written again, with the same interface";
-        Ok(match again.as_slice() {
+        let changed = match again.as_slice() {
             [] => "no crate it uses was written again".into(),
             [one] => format!("{one} was {same}"),
             [one, two] => format!("{one} and {two} were {same}"),
             [one, two, more @ ..] => format!("{one}, {two} and {} more were {same}", more.len()),
-        })
+        };
+        Ok((changed, record.key(&builds)))
     }
 
     /// Why crate `at` of `record`'s graph is not the one it was compiled
-    /// against, as far as the unit can tell. Gives whether its file is new.
-    fn answers(&self, record: &Record, at: u32, used: &Used) -> Result<bool, String> {
+    /// against, as far as the unit can tell. Gives the build of a new file.
+    fn answers(&self, record: &Record, at: u32, used: &Used) -> Result<Option<Build>, String> {
         let path = &used.path;
         let about = std::fs::metadata(path);
         if about.is_ok_and(|about| Stat::of(&about) == used.stat) {
-            return Ok(false);
+            return Ok(None);
         }
         let changed = |what: &str| format!("the crate {}: {what}", used.identity.name);
         let (identity, build) = Artifact::stamp(path).map_err(|why| changed(&why))?;
@@ -208,7 +220,7 @@ impl Reuse {
         }
         if let Some(program) = used.program {
             return match self.store.hash_of(path) {
-                Ok(found) if found == program => Ok(true),
+                Ok(found) if found == program => Ok(Some(build)),
                 _ => Err(changed("its macros")),
             };
         }
@@ -225,7 +237,39 @@ impl Reuse {
                 }));
             }
         }
-        Ok(true)
+        Ok(Some(build))
+    }
+
+    /// Puts the files that a linker wrote in place, if they are what a link
+    /// of the unit of `record` would write now. The crates are asked for no
+    /// more than their code.
+    fn stands(&self, options: &Options, record: &Record) -> Option<()> {
+        let (link, key) = (record.link.as_ref()?, self.key?);
+        let mut notes = Vec::new();
+        for (output, kind) in &self.linked {
+            let note = self.store.link(output)?;
+            let plan = note.plan.as_ref().filter(|plan| plan.key == key)?;
+            let inputs = link::Inputs {
+                output,
+                shared: *kind == CrateType::Cdylib,
+                exports: (*kind == CrateType::Cdylib).then_some(&link.contract.exports),
+                object: &[],
+                interface: None,
+                archives: &plan.archives,
+                kept: &plan.kept,
+                native: &plan.native,
+            };
+            let interface = match kind {
+                CrateType::ProcMacro => link.interface.1,
+                _ => hash(&[&[]]),
+            };
+            let own = [link.object.1, interface];
+            let parts = linked::parts(&self.store, options, &inputs, own)?;
+            let file = self.store.linked(output);
+            note.holds(&self.store, &parts, &file).ok()?;
+            notes.push((output, note));
+        }
+        (notes.iter_mut()).try_for_each(|(output, note)| self.store.put_link(output, note).ok())
     }
 
     /// Puts the files of `state` in place, and gives what a link needs. It
@@ -241,7 +285,8 @@ impl Reuse {
             checked: true,
             ..Outcome::default()
         };
-        if let Some(link) = &record.link {
+        outcome.linked = self.stands(options, record).is_some();
+        if let Some(link) = record.link.as_ref().filter(|_| !outcome.linked) {
             let read = |name: &str, extent| state.read(name, extent).ok_or_else(|| damaged(name));
             outcome.code = read(OBJECT, link.object)?;
             outcome.metadata = read(INTERFACE, link.interface)?;
@@ -263,6 +308,8 @@ impl Reuse {
         for (file, output) in staged.iter().zip(record.outputs()) {
             let place = |error| format!("{} cannot be written: {error}", output.path.display());
             file.place().map_err(place)?;
+            self.store
+                .carry(&output.path, (&file.stats.0, &file.stats.1));
         }
         for event in &record.events {
             match event {
@@ -284,19 +331,24 @@ impl Reuse {
         used: Option<(State, Record)>,
         started: Instant,
     ) -> Result<(), String> {
-        let Some(record) = self.record(outcome) else {
+        let record = self.record(outcome);
+        self.key = record.as_ref().and_then(|record| {
+            let builds: Vec<_> = record.crates.iter().map(|used| used.build).collect();
+            record.key(&builds)
+        });
+        let Some(record) = record else {
             self.report
-                .done(Action::Compiled, "it cannot be recorded", started.elapsed());
+                .done(Action::Compiled, "it cannot be recorded", started);
             return Ok(());
         };
         let files = self.files(&record, outcome);
         if let Some((state, stored)) = used {
             let Some(what) = difference(&state, &stored, &record, outcome) else {
                 self.store.renew(&state);
-                self.report.done(Action::Checked, "", started.elapsed());
+                self.report.done(Action::Checked, "", started);
                 return Ok(());
             };
-            self.report.done(Action::Differs, &what, started.elapsed());
+            self.report.done(Action::Differs, &what, started);
             let kept = self.store.quarantine(&state, &files);
             let kept = kept.map_or_else(|error| error.to_string(), |at| at.display().to_string());
             let name = &self.report.name;
@@ -309,15 +361,27 @@ impl Reuse {
         if let Err(error) = kept {
             reason.push_str(&format!("; it cannot be kept: {error}"));
         }
-        self.report
-            .done(Action::Compiled, &reason, started.elapsed());
+        self.report.done(Action::Compiled, &reason, started);
         Ok(())
     }
 
-    /// Links `inputs`, unless the output has what a link would write.
-    pub fn link(&mut self, options: &Options, inputs: &link::Inputs<'_>) -> Result<(), String> {
+    /// Links `inputs`, unless the output has what a link would write. If they
+    /// are `settled`, they follow from the unit and its crates.
+    pub fn link(
+        &mut self,
+        options: &Options,
+        inputs: &link::Inputs<'_>,
+        settled: bool,
+    ) -> Result<(), String> {
         let output = inputs.output;
-        let parts = linked::parts(&self.store, options, inputs);
+        let own = [inputs.object, inputs.interface.unwrap_or_default()].map(|own| hash(&[own]));
+        let parts = linked::parts(&self.store, options, inputs, own);
+        let plan = self.key.filter(|_| settled).map(|key| Plan {
+            key,
+            archives: inputs.archives.to_vec(),
+            kept: inputs.kept.to_vec(),
+            native: inputs.native.to_vec(),
+        });
         let note = self.store.link(output);
         let holds = match (&parts, &note) {
             (None, _) => Err("its link cannot be recorded".into()),
@@ -327,6 +391,7 @@ impl Reuse {
         let mut before = None;
         match (holds, note) {
             (Ok(()), Some(mut note)) => {
+                note.plan.clone_from(&plan);
                 if self.checks {
                     before = content(&self.store.linked(output));
                 } else if self.store.put_link(output, &mut note).is_ok() {
@@ -346,7 +411,8 @@ impl Reuse {
             ));
         }
         let note = files.zip(parts);
-        let note = note.and_then(|(files, parts)| Note::new(&self.store, inputs, parts, &files));
+        let note =
+            note.and_then(|(files, parts)| Note::new(&self.store, inputs, (parts, plan), &files));
         // Without a note the next link is done.
         if note.is_none_or(|note| self.store.keep_link(output, &note).is_err()) {
             self.store.forget_link(output);

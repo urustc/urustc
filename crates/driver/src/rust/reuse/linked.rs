@@ -7,12 +7,15 @@
 //!
 //! An archive counts by its object, as a linker takes nothing from the
 //! metadata beside it. What else the linker read, it says itself
-//! ([`link::run`]).
+//! ([`link::run`]). Which archives there are follows from the metadata of the
+//! unit's crates, so a note has that as well: a [`Plan`] for as long as these
+//! are the same.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use urc_frontend_rust::metadata::extent::Stat;
+use urc_frontend_rust::metadata::link::{Link, NativeLibrary};
 use urc_frontend_rust::metadata::pack::hash;
 use urc_frontend_rust::metadata::wire::{Malformed, Reader, WResult, Writer};
 
@@ -50,6 +53,17 @@ const VARIABLES: [&str; 8] = [
 /// What goes into an output: why another hash needs a link, and the hash.
 type Parts = Vec<(String, u128)>;
 
+/// What a link takes from the metadata of the unit's crates. To ask them
+/// again takes longer than all else that puts a program back.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Plan {
+    /// Which unit and crates it is of ([`super::record::Record::key`]).
+    pub key: u128,
+    pub archives: Vec<PathBuf>,
+    pub kept: Vec<String>,
+    pub native: Vec<NativeLibrary>,
+}
+
 /// What is known about a file that a linker wrote.
 #[derive(Debug, PartialEq)]
 pub struct Note {
@@ -58,11 +72,19 @@ pub struct Note {
     parts: Parts,
     /// What the linker read besides the unit's object and its crates.
     files: Vec<(PathBuf, u128)>,
+    /// Kept if it follows from the crates alone.
+    pub plan: Option<Plan>,
 }
 
-/// The parts of the link of `inputs`, or nothing if it may do more than write
-/// its output, or a file cannot be read.
-pub fn parts(store: &Store, options: &Options, inputs: &Inputs<'_>) -> Option<Parts> {
+/// The parts of the link of `inputs`, whose object and interface have the
+/// hashes `own`, or nothing if it may do more than write its output, or a
+/// file cannot be read.
+pub fn parts(
+    store: &Store,
+    options: &Options,
+    inputs: &Inputs<'_>,
+    own: [u128; 2],
+) -> Option<Parts> {
     let command = link::arguments(options, inputs, Path::new("unit.o"));
     if !options.codegen.link_args.iter().all(|arg| plain(arg)) {
         return None;
@@ -87,11 +109,8 @@ pub fn parts(store: &Store, options: &Options, inputs: &Inputs<'_>) -> Option<Pa
             "the native libraries are others".into(),
             text(format!("{folders:?}")),
         ),
-        ("it has new code".into(), hash(&[inputs.object])),
-        (
-            "it has a new interface".into(),
-            hash(&[inputs.interface.unwrap_or_default()]),
-        ),
+        ("it has new code".into(), own[0]),
+        ("it has a new interface".into(), own[1]),
     ];
     for path in inputs.archives {
         let why = format!("{} has new code", crate_name(path));
@@ -165,7 +184,7 @@ impl Note {
     pub fn new(
         store: &Store,
         inputs: &Inputs<'_>,
-        parts: Parts,
+        (parts, plan): (Parts, Option<Plan>),
         files: &[PathBuf],
     ) -> Option<Note> {
         let others = files.iter().filter(|path| !inputs.archives.contains(path));
@@ -174,6 +193,7 @@ impl Note {
             files: files.collect::<Option<_>>()?,
             output: state(&store.second_name(inputs.output)?)?,
             parts,
+            plan,
         })
     }
 
@@ -214,6 +234,20 @@ impl Note {
             w.str(path.to_str()?);
             wide(&mut w, *file);
         }
+        w.u8(u8::from(self.plan.is_some()));
+        if let Some(plan) = &self.plan {
+            wide(&mut w, plan.key);
+            w.u32(plan.archives.len() as u32);
+            for path in &plan.archives {
+                w.str(path.to_str()?);
+            }
+            let contract = Link {
+                libraries: plan.native.clone(),
+                kept: plan.kept.clone(),
+                ..Link::default()
+            };
+            contract.write(&mut w);
+        }
         let end = hash(&[&w.buf]);
         wide(&mut w, end);
         Some(w.buf)
@@ -226,7 +260,7 @@ impl Note {
         if hash(&[stated]) != u128::from_le_bytes(*end) || r.take(MAGIC.len())? != MAGIC {
             return Err(DAMAGED);
         }
-        Ok(Note {
+        let note = Note {
             output: read_stat(r)?,
             parts: {
                 let n = r.count(16)?;
@@ -236,15 +270,35 @@ impl Note {
                 let n = r.count(16)?;
                 r.list(n, |r| Ok((r.str()?.into(), read_wide(r)?)))?
             },
-        })
+            plan: match r.bool()? {
+                false => None,
+                true => {
+                    let key = read_wide(r)?;
+                    let n = r.count(4)?;
+                    let archives = r.list(n, |r| Ok(r.str()?.into()))?;
+                    let contract = Link::read(r)?;
+                    Some(Plan {
+                        key,
+                        archives,
+                        kept: contract.kept,
+                        native: contract.libraries,
+                    })
+                }
+            },
+        };
+        match r.is_done() {
+            true => Ok(note),
+            false => Err(DAMAGED),
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::record::{Record, tests::sample};
     use super::super::{Report, Reuse};
     use super::*;
-    use crate::rust::options::parse;
+    use crate::rust::options::{CrateType, parse};
 
     /// The object of a unit whose linker is a shell: it counts its runs, and
     /// says that it read `native`.
@@ -261,45 +315,94 @@ mod tests {
         [ -z "$list" ] || printf 'out: \\\n %s \\\n\n' "$out.native" > "$list"
     "#;
 
-    #[test]
-    fn a_link_that_would_write_the_same_is_left_out() {
-        let name = format!("urustc-linked-{}", std::process::id());
-        let folder = std::env::temp_dir().join(name);
-        let _ = fs::remove_dir_all(&folder);
-        fs::create_dir_all(&folder).expect("a folder for the test");
-        let output = folder.join("app");
-        let beside = |end: &str| folder.join(format!("app.{end}"));
-        let write = |path: &Path, text: &str| fs::write(path, text).expect("a file of the test");
-        write(&beside("text"), "program");
-        write(&beside("native"), "library");
-        let archive = folder.join("libleaf-1.rlib");
-        write(&archive, "leaf");
-        // Links as a new compiler would, and says whether a linker ran.
-        let link = |object: &str, args: &[&str], checks: bool| {
+    /// A folder with a program that is linked with one archive.
+    struct Bench {
+        folder: PathBuf,
+        output: PathBuf,
+        archive: PathBuf,
+    }
+
+    impl Drop for Bench {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.folder);
+        }
+    }
+
+    fn write(path: &Path, text: &str) {
+        fs::write(path, text).expect("a file of the test");
+    }
+
+    impl Bench {
+        fn new(test: &str) -> Bench {
+            let name = format!("urustc-linked-{test}-{}", std::process::id());
+            let folder = std::env::temp_dir().join(name);
+            let _ = fs::remove_dir_all(&folder);
+            fs::create_dir_all(&folder).expect("a folder for the test");
+            let bench = Bench {
+                output: folder.join("app"),
+                archive: folder.join("libleaf-1.rlib"),
+                folder,
+            };
+            write(&bench.beside("text"), "program");
+            write(&bench.beside("native"), "library");
+            write(&bench.archive, "leaf");
+            bench
+        }
+
+        fn beside(&self, end: &str) -> PathBuf {
+            self.folder.join(format!("app.{end}"))
+        }
+
+        /// What a new compiler starts with. The unit's crates are `key`.
+        fn reuse(&self, key: Option<u128>) -> Reuse {
+            Reuse {
+                store: Store::new(&self.folder.join("incremental"), "app"),
+                compiler: 0,
+                command: String::new(),
+                links: true,
+                linked: vec![(self.output.clone(), CrateType::Bin)],
+                key,
+                report: Report::new("app", &[], false),
+                checks: false,
+            }
+        }
+
+        fn options(args: &[&str]) -> Options {
             let args = args.iter().chain(&["-Clinker=/bin/sh"]).map(Into::into);
-            let options = parse(&args.collect::<Vec<_>>()).expect("a valid command line");
+            parse(&args.collect::<Vec<_>>()).expect("a valid command line")
+        }
+
+        /// Links as `reuse`'s compiler, and says whether a linker ran.
+        fn link(&self, mut reuse: Reuse, object: &str, args: &[&str]) -> Result<bool, String> {
             let inputs = Inputs {
-                output: &output,
+                output: &self.output,
                 shared: false,
                 exports: None,
                 object: object.as_bytes(),
                 interface: None,
-                archives: std::slice::from_ref(&archive),
+                archives: std::slice::from_ref(&self.archive),
                 kept: &[],
                 native: &[],
             };
-            let mut reuse = Reuse {
-                store: Store::new(&folder.join("incremental"), "app"),
-                compiler: 0,
-                command: String::new(),
-                links: true,
-                report: Report::new("app", &[], false),
-                checks,
-            };
-            let runs = || fs::read_to_string(beside("runs")).map_or(0, |text| text.len());
+            let runs = || fs::read_to_string(self.beside("runs")).map_or(0, |text| text.len());
             let before = runs();
-            let done = reuse.link(&options, &inputs);
+            let settled = reuse.key.is_some();
+            let done = reuse.link(&Bench::options(args), &inputs, settled);
             done.map(|()| runs() != before)
+        }
+    }
+
+    #[test]
+    fn a_link_that_would_write_the_same_is_left_out() {
+        let bench = Bench::new("same");
+        let (output, archive) = (&bench.output, &bench.archive);
+        let beside = |end: &str| bench.beside(end);
+        let link = |object: &str, args: &[&str], checks: bool| {
+            let reuse = Reuse {
+                checks,
+                ..bench.reuse(None)
+            };
+            bench.link(reuse, object, args)
         };
         assert_eq!(link(OBJECT, &[], false), Ok(true));
         assert_eq!(link(OBJECT, &[], false), Ok(false));
@@ -307,15 +410,15 @@ mod tests {
         let (other, strip) = (format!("{OBJECT}#"), ["-Cstrip=symbols"]);
         assert_eq!(link(&other, &[], false), Ok(true));
         assert_eq!(link(&other, &strip, false), Ok(true));
-        for path in [&archive, &beside("native"), &output] {
+        for path in [archive, &beside("native"), output] {
             write(path, "changed");
             assert_eq!(link(&other, &strip, false), Ok(true), "{}", path.display());
             assert_eq!(link(&other, &strip, false), Ok(false), "{}", path.display());
         }
         // Cargo removes the output before it runs the compiler.
-        fs::remove_file(&output).expect("the output");
+        fs::remove_file(output).expect("the output");
         assert_eq!(link(&other, &strip, false), Ok(false));
-        assert_eq!(fs::read_to_string(&output).expect("the output"), "program");
+        assert_eq!(fs::read_to_string(output).expect("the output"), "program");
         // A check links, and finds a file that would be wrong.
         assert_eq!(link(&other, &strip, true), Ok(true));
         write(&beside("text"), "something else");
@@ -323,11 +426,41 @@ mod tests {
         assert!(link(&other, &strip, true).is_err());
         // It may write more than its output, or not say what it read.
         assert_eq!(link(OBJECT, &["-Clink-arg=-Wl,-Map=x"], false), Ok(true));
-        let kept = || fs::read_dir(folder.join("incremental/app")).map_or(0, Iterator::count);
+        let kept = || fs::read_dir(bench.folder.join("incremental/app")).map_or(0, Iterator::count);
         assert_eq!(kept(), 0);
         assert!(link("true", &[], false).is_ok());
         assert_eq!(kept(), 0);
-        fs::remove_dir_all(&folder).expect("the test's folder");
+    }
+
+    #[test]
+    fn a_program_is_put_back_without_a_look_at_its_crates() {
+        let bench = Bench::new("stands");
+        let (output, archive) = (&bench.output, &bench.archive);
+        let mut record = sample(Vec::new());
+        let object = |text: &str| (text.len() as u64, hash(&[text.as_bytes()]));
+        record.link.as_mut().expect("a linked unit").object = object(OBJECT);
+        let options = Bench::options(&[]);
+        let stands = |key, record: &Record| bench.reuse(key).stands(&options, record).is_some();
+        assert!(!stands(Some(1), &record));
+        // What its crates do not settle is planned again each time.
+        assert_eq!(bench.link(bench.reuse(None), OBJECT, &[]), Ok(true));
+        assert!(!stands(Some(1), &record));
+        assert_eq!(bench.link(bench.reuse(Some(1)), OBJECT, &[]), Ok(false));
+        fs::remove_file(output).expect("the output");
+        assert!(stands(Some(1), &record));
+        assert_eq!(fs::read_to_string(output).expect("the output"), "program");
+        // Other crates, no known ones, other code and another archive.
+        assert!(!stands(Some(2), &record));
+        assert!(!stands(None, &record));
+        let mut other = record.clone();
+        other.link.as_mut().expect("a linked unit").object = object("true");
+        assert!(!stands(Some(1), &other));
+        write(archive, "branch");
+        assert!(!stands(Some(1), &record));
+        assert_eq!(bench.link(bench.reuse(Some(1)), OBJECT, &[]), Ok(true));
+        assert!(stands(Some(1), &record));
+        fs::remove_file(archive).expect("the archive");
+        assert!(!stands(Some(1), &record));
     }
 
     #[test]
@@ -340,6 +473,16 @@ mod tests {
             },
             parts: vec![("it has new code".into(), 1 << 100)],
             files: vec![("/lib/é.so".into(), 9)],
+            plan: Some(Plan {
+                key: 1 << 90,
+                archives: vec!["/deps/liba.rlib".into()],
+                kept: vec!["TABLE".into()],
+                native: vec![NativeLibrary {
+                    name: "z".into(),
+                    as_needed: true,
+                    ..NativeLibrary::default()
+                }],
+            }),
         };
         let bytes = note.write().expect("a Unicode path");
         assert_eq!(Note::read(&bytes).ok(), Some(note));

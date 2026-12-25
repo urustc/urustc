@@ -4,6 +4,7 @@
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
@@ -56,11 +57,56 @@ impl Value {
     }
 }
 
+/// What a file or a folder was. Nobody can set the time of its last change,
+/// so one with the same mark has the same bytes or entries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mark {
+    pub device: u64,
+    pub inode: u64,
+    pub length: u64,
+    /// The time of its last change, in nanoseconds.
+    pub changed: u64,
+}
+
+impl Mark {
+    /// The mark of what `about` tells of, where the host has such a time. A
+    /// second change within a tick of its clock has the time of the first,
+    /// so what changed just now has no mark yet.
+    #[cfg(unix)]
+    pub fn new(about: &Metadata) -> Option<Mark> {
+        use std::os::unix::fs::MetadataExt;
+        let nanoseconds = u32::try_from(about.ctime_nsec()).ok()?;
+        let changed = Duration::new(u64::try_from(about.ctime()).ok()?, nanoseconds);
+        // Some file systems count in whole seconds, or in two.
+        let coarse = nanoseconds.is_multiple_of(1_000_000);
+        let tick = Duration::from_millis(if coarse { 2_000 } else { 100 });
+        let now = std::time::UNIX_EPOCH.elapsed().ok()?;
+        (now.checked_sub(changed)? > tick).then_some(Mark {
+            device: about.dev(),
+            inode: about.ino(),
+            length: about.len(),
+            changed: u64::try_from(changed.as_nanos()).ok()?,
+        })
+    }
+
+    #[cfg(not(unix))]
+    pub fn new(_: &Metadata) -> Option<Mark> {
+        None
+    }
+
+    pub fn of(path: &Path) -> Option<Mark> {
+        Mark::new(&std::fs::metadata(path).ok()?)
+    }
+}
+
 /// What decides the unit's result beside its command line and its crates.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Trace {
     /// The files read and the hashes of the bytes that were used.
     pub files: Vec<(PathBuf, u128)>,
+    /// What each file was before it was read. A record leaves it out, and a
+    /// state keeps it apart ([`super::reuse::sources`]).
+    pub marks: Vec<Option<Mark>>,
     /// The files looked for that were not there.
     pub absent: BTreeSet<PathBuf>,
     /// The variables that `env!` and `option_env!` read.
@@ -99,7 +145,7 @@ pub struct Sources {
     /// sources are: their paths are [`hosted::RELEASED`]'s.
     library: Option<(&'static Library, PathBuf)>,
     /// Whether reads are the unit's: its root is loaded.
-    reading: Cell<bool>,
+    counts: Cell<bool>,
     reads: RefCell<Reads>,
     /// Kept for a unit that may be used again.
     trace: Option<RefCell<Trace>>,
@@ -137,10 +183,27 @@ impl Sources {
         }
     }
 
-    /// Notes what was read at `path`, or that nothing could be.
-    fn found(&self, path: &Path, bytes: Option<&[u8]>) {
-        self.traces(|trace| match bytes {
-            Some(bytes) => trace.files.push((path.to_owned(), hash(&[bytes]))),
+    /// Reads the file `path`, which is at `place`, with `read`, and notes its
+    /// bytes or that it has none.
+    fn reading(
+        &self,
+        path: &Path,
+        place: &Path,
+        read: impl FnOnce() -> std::io::Result<Vec<u8>>,
+    ) -> std::io::Result<Vec<u8>> {
+        // A change after this shows as another mark.
+        let mark = self.trace.as_ref().and_then(|_| Mark::of(place));
+        let bytes = read();
+        self.found(path, bytes.as_deref().ok().map(|bytes| (bytes, mark)));
+        bytes
+    }
+
+    fn found(&self, path: &Path, read: Option<(&[u8], Option<Mark>)>) {
+        self.traces(|trace| match read {
+            Some((bytes, mark)) => {
+                trace.files.push((path.to_owned(), hash(&[bytes])));
+                trace.marks.push(mark);
+            }
             None => {
                 trace.absent.insert(path.to_owned());
             }
@@ -159,11 +222,10 @@ impl Sources {
 
     /// Reads the root: the unit's reads start.
     pub fn read_root(&self) -> std::io::Result<Vec<u8>> {
-        self.reading.set(true);
-        self.note(&self.root.path);
-        let bytes = self.root.read();
-        self.found(&self.root.path, bytes.as_deref().ok());
-        bytes
+        self.counts.set(true);
+        let path = &self.root.path;
+        self.note(path);
+        self.reading(path, path, || self.root.read())
     }
 
     pub fn reads(&self) -> Reads {
@@ -176,7 +238,7 @@ impl Sources {
     }
 
     fn note(&self, path: &Path) {
-        if self.reading.get() {
+        if self.counts.get() {
             self.reads.borrow_mut().file(path);
         }
     }
@@ -203,7 +265,7 @@ impl<'a> Files<'a> {
     /// crate when `records`.
     pub fn graph(records: bool) -> Files<'a> {
         let sources = Sources::default();
-        sources.reading.set(true);
+        sources.counts.set(true);
         Files {
             sources: records.then(|| Rc::new(sources)),
             ..Files::default()
@@ -225,9 +287,12 @@ impl<'a> Files<'a> {
         }
     }
 
-    fn found(&self, path: &Path, bytes: Option<&[u8]>) {
-        if let Some(sources) = &self.sources {
-            sources.found(path, bytes);
+    /// Reads the file `path`, which is at `place`.
+    fn read(&self, path: &Path, place: &Path) -> std::io::Result<Vec<u8>> {
+        let read = || std::fs::read(place);
+        match &self.sources {
+            Some(sources) => sources.reading(path, place, read),
+            None => read(),
         }
     }
 
@@ -242,8 +307,8 @@ impl<'a> Files<'a> {
 impl SourceProvider for Files<'_> {
     fn exists(&mut self, requested: &Path) -> bool {
         let exists = self.locate(requested).is_file();
-        if !exists {
-            self.found(requested, None);
+        if !exists && let Some(sources) = &self.sources {
+            sources.found(requested, None);
         }
         exists
     }
@@ -260,8 +325,7 @@ impl SourceProvider for Files<'_> {
             });
         }
         let path = self.locate(requested);
-        let bytes = std::fs::read(&path);
-        self.found(requested, bytes.as_deref().ok());
+        let bytes = self.read(requested, &path);
         let bytes = bytes.map_err(|error| error.to_string())?;
         let identity = std::fs::canonicalize(&path).map_err(|error| error.to_string())?;
         Ok(Provided { identity, bytes })
@@ -288,7 +352,7 @@ impl ExpandProvider for Files<'_> {
             }
         };
         if let Some(sources) = &self.sources
-            && sources.reading.get()
+            && sources.counts.get()
         {
             let text = value.clone().and_then(Result::ok);
             sources.reads.borrow_mut().variable(name, text);
@@ -297,8 +361,7 @@ impl ExpandProvider for Files<'_> {
     }
 
     fn read_raw(&mut self, path: &Path) -> Result<Vec<u8>, String> {
-        let bytes = std::fs::read(self.locate(path));
-        self.found(path, bytes.as_deref().ok());
+        let bytes = self.read(path, &self.locate(path));
         let bytes = bytes.map_err(|error| error.to_string())?;
         self.note(path);
         Ok(bytes)

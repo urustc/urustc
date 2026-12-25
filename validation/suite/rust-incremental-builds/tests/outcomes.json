@@ -125,6 +125,13 @@
       {"edit": "private-body", "compiled": ["leaf"], "linked": ["app"]},
       {"undo": "private-body", "open_links": ["app"]}
     ]},
+    {"name": "edited-after-reuse", "steps": [
+      {"touch": ["leaf/src/lib.rs", "mid/src/note.txt"], "open_links": ["app"]},
+      {"touch": ["leaf/src/lib.rs"], "open_links": ["app"]},
+      {"edit": "private-body", "compiled": ["leaf"], "linked": ["app"]},
+      {"touch": ["app/src/main.rs"], "open_links": ["app"]},
+      {"undo": "private-body", "open_links": ["app"]}
+    ]},
     {"name": "public-body", "steps": [
       {"edit": "public-body", "compiled": ["leaf"], "linked": ["app"]}
     ]},

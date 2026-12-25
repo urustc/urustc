@@ -15,12 +15,16 @@ use urc_frontend_rust::metadata::wire::Writer;
 
 use super::linked::Note;
 use super::record::{self, Record};
+use super::sources::Marks;
 
 /// How many states of a unit are kept: the current one and the one before,
 /// for an edit that is undone.
 const KEPT: usize = 2;
 
 const RECORD: &str = "record";
+
+/// What the files were that the record lists.
+const MARKS: &str = "marks";
 
 /// Ends the name of what a stored file was when it had its hash.
 const SEEN: &str = "seen";
@@ -58,6 +62,8 @@ pub struct State {
 pub struct Staged {
     from: PathBuf,
     to: PathBuf,
+    /// What the stored file was, and what the new one is.
+    pub stats: (Stat, Stat),
 }
 
 /// A new state's file: bytes, or another file that has them.
@@ -108,6 +114,7 @@ impl Store {
                 }
             })
             .and_then(|()| fs::write(new.join(RECORD), &bytes))
+            .map(|()| write_marks(&new, &Marks::new(&record.trace)))
             .and_then(|()| self.publish(&new));
         if written.is_err() {
             let _ = fs::remove_dir_all(&new);
@@ -223,6 +230,21 @@ impl Store {
         Ok(found)
     }
 
+    /// Notes that the file at `path`, which was `before`, is `now` without a
+    /// change to its bytes: what is kept of them still holds.
+    pub fn carry(&self, path: &Path, (before, now): (&Stat, &Stat)) {
+        let named = hash(&[path.as_os_str().as_encoded_bytes()]);
+        for kind in [HASH, CODE] {
+            let kept = self.root.join(format!("{kind}{named:032x}"));
+            if let Ok(bytes) = fs::read(&kept)
+                && let Some(found) = bytes.strip_prefix(stat_bytes(before).as_slice())
+            {
+                let bytes = [&stat_bytes(now), found].concat();
+                let _ = replace(&kept, |new| fs::write(new, &bytes));
+            }
+        }
+    }
+
     /// The note about the link of `output`.
     pub fn link(&self, output: &Path) -> Option<Note> {
         Note::read(&fs::read(self.beside_states(LINK, output)).ok()?).ok()
@@ -249,13 +271,16 @@ impl Store {
         let staged = Staged {
             from: beside(output),
             to: output.to_owned(),
+            stats: Default::default(),
         };
         fs::hard_link(self.linked(output), &staged.from)?;
         let file = File::open(&staged.from)?;
         file.set_modified(SystemTime::now())?;
-        note.output = Stat::of(&file.metadata()?);
+        let before = std::mem::replace(&mut note.output, Stat::of(&file.metadata()?));
         self.keep_link(output, note)?;
-        staged.place()
+        staged.place()?;
+        self.carry(output, (&before, &note.output));
+        Ok(())
     }
 
     pub fn keep_link(&self, output: &Path, note: &Note) -> io::Result<()> {
@@ -321,6 +346,17 @@ impl State {
         Record::read(&bytes).map_err(|error| error.0.to_owned())
     }
 
+    /// What the files of its record were, as far as that is known.
+    pub fn marks(&self) -> Marks {
+        let bytes = fs::read(self.folder.join(MARKS)).ok();
+        let marks = bytes.and_then(|bytes| Marks::read(&bytes).ok());
+        marks.unwrap_or_default()
+    }
+
+    pub fn keep_marks(&self, marks: &Marks) {
+        write_marks(&self.folder, marks);
+    }
+
     pub fn path(&self, name: &str) -> PathBuf {
         self.folder.join(name)
     }
@@ -349,22 +385,24 @@ impl State {
         if !self.is_whole(name, extent).ok()? {
             return None;
         }
-        let from = beside(to);
-        let staged = share(&self.path(name), &from)
-            .and_then(|()| File::open(&from))
-            .and_then(|file| {
-                file.set_modified(SystemTime::now())?;
-                // A copy leaves the stored file as it was.
-                see(&self.folder, name, &File::open(self.path(name))?)
-            });
-        let staged = staged.is_ok().then(|| Staged {
-            from: from.clone(),
+        // Dropped, it removes what is not placed.
+        let mut staged = Staged {
+            from: beside(to),
             to: to.to_owned(),
-        });
-        if staged.is_none() {
-            let _ = fs::remove_file(&from);
-        }
-        staged
+            stats: Default::default(),
+        };
+        let mut fill = || {
+            let stored = self.path(name);
+            let before = Stat::of(&fs::metadata(&stored)?);
+            share(&stored, &staged.from)?;
+            let file = File::open(&staged.from)?;
+            file.set_modified(SystemTime::now())?;
+            staged.stats = (before, Stat::of(&file.metadata()?));
+            // A copy leaves the stored file as it was.
+            see(&self.folder, name, &File::open(stored)?)
+        };
+        fill().ok()?;
+        Some(staged)
     }
 }
 
@@ -379,6 +417,13 @@ impl Drop for Staged {
     fn drop(&mut self) {
         // It is gone once it is placed.
         let _ = fs::remove_file(&self.from);
+    }
+}
+
+/// Without them the files are read again.
+fn write_marks(folder: &Path, marks: &Marks) {
+    if let Some(bytes) = marks.write() {
+        let _ = fs::write(folder.join(MARKS), bytes);
     }
 }
 
@@ -634,6 +679,40 @@ mod tests {
         prune(&folder.0, day);
         assert!(used.folder.is_dir() && other.is_dir() && output.is_file());
         assert!(!unused.folder.exists());
+    }
+
+    #[test]
+    fn a_hash_goes_with_a_file_that_is_put_back() {
+        let folder = Folder::new("carried");
+        let output = folder.0.join("out");
+        let store = Store::new(&folder.0, "unit");
+        let extent = keep(&store, &output, b"first");
+        let first = store.code_of(&output).expect("a hash");
+        // A hash that no file has shows whether it is asked for again.
+        let note = |entry: fs::DirEntry| {
+            let name = entry.file_name();
+            (name.to_string_lossy().starts_with(CODE)).then(|| entry.path())
+        };
+        let entries = fs::read_dir(&folder.0).expect("the folder").flatten();
+        let notes: Vec<PathBuf> = entries.filter_map(note).collect();
+        let [note] = notes.as_slice() else {
+            panic!("one note: {notes:?}");
+        };
+        let mut bytes = fs::read(note).expect("the note");
+        let end = bytes.len() - 16;
+        bytes[end..].fill(7);
+        fs::write(note, bytes).expect("the note");
+        let mark = u128::from_le_bytes([7; 16]);
+        assert_eq!(store.code_of(&output).expect("a hash"), mark);
+        let state = &store.states()[0];
+        let staged = state.stage(NAME, extent, &output).expect("a whole file");
+        staged.place().expect("the output's place");
+        store.carry(&output, (&staged.stats.0, &staged.stats.1));
+        assert_eq!(store.code_of(&output).expect("a hash"), mark);
+        // Another file at the same place is asked for its own.
+        replace(&output, |new| fs::write(new, b"first")).expect("an output");
+        store.carry(&output, (&staged.stats.0, &staged.stats.1));
+        assert_eq!(store.code_of(&output).expect("a hash"), first);
     }
 
     #[test]

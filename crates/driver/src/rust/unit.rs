@@ -100,6 +100,8 @@ pub struct Outcome {
     pub trace: Option<Trace>,
     pub used: Vec<Used>,
     pub asked: Asked,
+    /// Whether what a linker writes for it is in place already.
+    pub linked: bool,
     /// Total number of crates in the admitted metadata graph (matches `section::DEPS`).
     pub graph_len: usize,
 }

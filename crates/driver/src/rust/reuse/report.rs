@@ -3,7 +3,7 @@
 
 use std::io::Write;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::Instant;
 
 use super::super::options::CrateType;
 use super::super::render::quote;
@@ -29,7 +29,7 @@ pub struct Report {
     linked: bool,
     /// Why the newest state does not fit.
     pub reason: String,
-    done: Option<(Action, String, Duration)>,
+    done: Option<(Action, String, Instant)>,
 }
 
 impl Report {
@@ -47,9 +47,9 @@ impl Report {
         }
     }
 
-    /// What was done with the unit, before it is linked.
-    pub fn done(&mut self, action: Action, reason: &str, took: Duration) {
-        self.done = Some((action, reason.to_owned(), took));
+    /// What was done with the unit since it `started`, before it is linked.
+    pub fn done(&mut self, action: Action, reason: &str, started: Instant) {
+        self.done = Some((action, reason.to_owned(), started));
     }
 
     /// A linker runs, and `why`. A unit that is compiled has a reason already.
@@ -60,9 +60,9 @@ impl Report {
         }
     }
 
-    /// Writes the unit's line, unless it has an error.
+    /// Writes the line of the unit, which is all done, unless it has an error.
     pub fn write(&self) {
-        let (Some(path), Some((action, reason, took))) = (&self.path, &self.done) else {
+        let (Some(path), Some((action, reason, started))) = (&self.path, &self.done) else {
             return;
         };
         let action = match action {
@@ -84,7 +84,7 @@ impl Report {
             quote(&mut line, value);
             line.push(',');
         }
-        let (test, links, took) = (self.test, self.linked, took.as_micros());
+        let (test, links, took) = (self.test, self.linked, started.elapsed().as_micros());
         line.push_str(&format!(
             "\"test\":{test},\"linked\":{links},\"microseconds\":{took}}}\n"
         ));

@@ -192,7 +192,8 @@ give the same libraries and programs.
 1. `touched`, `comment`, `damaged` and `cut-short`. The store works, and a unit
    is put back if no input has changed.
 2. `private-body`, `public-body` and `constant-through`, with a hash of the whole
-   metadata.
+   metadata. `edited-after-reuse` fails if a unit that was put back is taken for
+   unchanged from then on.
 3. The other edits after which a dependent must be compiled: `const-fn`,
    `private-field`, `drop-added`, `impl-added`, `exported-macro`, `generic-body`.
 4. The other inputs, and messages: `data-file`, `variable`, `module-moved`,

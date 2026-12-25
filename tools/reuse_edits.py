@@ -154,7 +154,7 @@ class Workspace:
         shutil.copytree(args.workspace, self.source, symlinks=True, ignore=ignored)
         self.report = self.folder / 'report'
         self.results, self.reasons = collections.Counter(), collections.Counter()
-        self.kinds, self.refused, self.slowest = collections.Counter(), 0, 0
+        self.kinds, self.refused, self.times = collections.Counter(), 0, []
         self.log = []
 
     def cargo(self, *args):
@@ -186,8 +186,9 @@ class Workspace:
             if unit['action'] == 'compiled':
                 reason = re.sub(r'the crate \w+', 'the crate X', unit['reason'])
                 self.reasons[re.sub(r'(file|variable) \S+', r'\1 X', reason)] += 1
-            if unit['action'] == 'reused' and 'rlib' in unit['types']:
-                self.slowest = max(self.slowest, unit['microseconds'])
+            # A linker runs for longer than all else.
+            if unit['action'] == 'reused' and not unit['linked']:
+                self.times.append(unit['microseconds'] / 1000)
             if unit['action'] == 'differs':
                 self.fail(f'{unit["crate"]}: {unit["reason"]}\n{done.stderr[-2000:]}')
         if done.returncode and ('internal' in done.stderr or 'panicked at' in done.stderr or 'link' in done.stderr):
@@ -269,7 +270,12 @@ class Workspace:
                 print(f'{n} edits, {time.monotonic() - started:.0f} s, {dict(self.results)}', flush=True)
         print(json.dumps(dict(edits=dict(self.kinds), refused=self.refused, units=dict(self.results),
                               reasons=dict(self.reasons.most_common()), outputs_compared=compared,
-                              slowest_library_ms=self.slowest / 1000), indent=1))
+                              milliseconds_to_reuse=dict(zip(('median', '99 %', 'slowest'), self.spread()))), indent=1))
+
+    def spread(self):
+        """The time in which half, 99 % and all of the reused units were put back."""
+        times = sorted(self.times) or [0]
+        return [times[int(part * (len(times) - 1))] for part in (0.5, 0.99, 1)]
 
 
 def main():

@@ -23,7 +23,7 @@ pub struct Inputs<'i> {
     /// The archives of the crates it needs, dependents first.
     pub archives: &'i [PathBuf],
     /// The statics the crates keep with `#[used]`.
-    pub kept: &'i [&'i str],
+    pub kept: &'i [String],
     /// The native libraries the crates' `#[link]` attributes name.
     pub native: &'i [NativeLibrary],
 }
@@ -284,7 +284,7 @@ mod tests {
             object: &[],
             interface: None,
             archives: &["l.rlib".into()],
-            kept: &["k"],
+            kept: &["k".into()],
             native: std::slice::from_ref(&own),
         };
         let shown: Vec<_> = (arguments(&options, &inputs, "p.o".as_ref()).iter())

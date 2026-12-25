@@ -49,7 +49,9 @@ reused    mid   leaf was written again, with the same interface
 * Another compiler or sysroot, another working folder, or another command line. The
   folder `DIR` and the form of the messages do not count.
 * A source file, or a file that `include!`, `include_str!` or `include_bytes!`
-  read, with other content. Its time does not matter.
+  read, with other content. Its time does not matter. A file is read again to tell
+  only if its inode, its length or its change time, which no program can set, is
+  another.
 * A module file that appeared where the compiler had looked for one.
 * A variable that `env!` or `option_env!` read. If the unit ran procedural
   macros, the package's own variables count too.
@@ -88,17 +90,18 @@ report it with that folder.
 
 Without a file named by `URUSTC_REUSE_REPORT`, nothing is reported. With one, each
 run that builds a unit appends a JSON object with `crate`, `test`, `action`,
-`linked` and `reason`.
+`linked` and `reason`. Its `microseconds` end when all outputs are in place, those of
+a linker included.
 
 A unit with an error is not kept. A stored file that is missing or damaged is no
 error, the unit is compiled. You can delete `DIR` at any time.
 
 ## Changing the compiler
 
-`DIR/<crate>-<hash>/state-<number>/` holds a record and the files of one result. Two
-results are kept, so that undoing an edit finds the earlier one. Beside them,
-`link-<output>` says what the last link read, and `linked-<output>` is a second name of
-the file that it wrote. The code is in
+`DIR/<crate>-<hash>/state-<number>/` holds a record and the files of one result, and
+in `marks` what the sources' inodes were. Two results are kept, so that undoing an
+edit finds the earlier one. Beside them, `link-<output>` says what the last link took
+and read, and `linked-<output>` is a second name of the file that it wrote. The code is in
 [`crates/driver/src/rust/reuse`](../crates/driver/src/rust/reuse/mod.rs).
 
 * **Inputs.** A compilation reads files and variables only through

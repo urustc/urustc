@@ -324,7 +324,9 @@ fn link_all(
     let linked = types.iter().filter(|&&kind| kind != CrateType::Rlib);
     for &kind in linked.filter(|_| outputs.wants(Emit::Link)) {
         let path = outputs.linked(kind);
-        link(options, (&path, kind), set, outcome, reuse.as_deref_mut())?;
+        if !outcome.linked {
+            link(options, (&path, kind), set, outcome, reuse.as_deref_mut())?;
+        }
         report::artifact(&path, Emit::Link.name());
     }
     Ok(())
@@ -364,9 +366,9 @@ fn link(
             .iter()
             .flat_map(|&i| plan.needed[i].link.libraries.iter().cloned()),
     );
-    let kept: Vec<&str> = (std::iter::once(&outcome.link))
+    let kept: Vec<String> = (std::iter::once(&outcome.link))
         .chain(plan.static_crates.iter().map(|&i| &plan.needed[i].link))
-        .flat_map(|link| link.kept.iter().map(String::as_str))
+        .flat_map(|link| link.kept.iter().cloned())
         .collect();
     let dylib_meta = (kind == CrateType::Dylib)
         .then(|| {
@@ -388,8 +390,17 @@ fn link(
         kept: &kept,
         native: &native,
     };
+    // Whether the crates alone decide what is linked: not what else a folder
+    // has, nor what another shared library holds.
+    let beside = |archive: &PathBuf| {
+        let own = |krate: &libraries::Linked| krate.path.with_extension("rlib") == *archive;
+        archive.starts_with(&set.folder) || plan.needed.iter().any(own)
+    };
+    let settled = kind != CrateType::Dylib
+        && !options.codegen.prefer_dynamic
+        && plan.inputs.iter().all(beside);
     match reuse {
-        Some(reuse) => reuse.link(options, &inputs),
+        Some(reuse) => reuse.link(options, &inputs, settled),
         None => link::run(options, &inputs, false).map(drop),
     }
 }

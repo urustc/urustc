@@ -85,6 +85,23 @@ impl Record {
             .any(|event| matches!(event, Event::Text(_)))
     }
 
+    /// Tells how a unit is linked from all other ways: its command line, its
+    /// contract, and its crates, which are of `builds` now. Nothing for a
+    /// unit without a link.
+    pub fn key(&self, builds: &[Build]) -> Option<u128> {
+        let link = self.link.as_ref()?;
+        let mut w = Writer::default();
+        wide(&mut w, self.compiler);
+        w.str(&self.command);
+        for (used, &build) in self.crates.iter().zip(builds) {
+            path(&mut w, &used.path)?;
+            wide(&mut w, used.identity.interface);
+            wide(&mut w, build);
+        }
+        link.contract.write(&mut w);
+        Some(hash(&[&w.buf]))
+    }
+
     /// The record's bytes, or nothing when a path in it is not Unicode.
     pub fn write(&self) -> Option<Vec<u8>> {
         let mut w = Writer::default();
@@ -211,7 +228,7 @@ pub fn read_wide(r: &mut Reader<'_>) -> WResult<u128> {
     Ok(u128::from(r.u64()?) | u128::from(r.u64()?) << 64)
 }
 
-fn path(w: &mut Writer, path: &Path) -> Option<()> {
+pub fn path(w: &mut Writer, path: &Path) -> Option<()> {
     w.str(path.to_str()?);
     Some(())
 }
@@ -349,6 +366,7 @@ impl Trace {
         let (read, package) = (variables()?, variables()?);
         Ok(Trace {
             files,
+            marks: Vec::new(),
             absent: absent.into_iter().collect(),
             variables: read.into_iter().collect(),
             package: package.into_iter().collect(),
