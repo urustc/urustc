@@ -15,8 +15,8 @@ impl Parser<'_> {
     /// not continue a path (rustc's `is_explicit_dyn_type`:
     /// `dyn::Value` is a path, `dyn Trait` a type).
     fn dyn_2015(&mut self, tok: &Tok) -> PResult<bool> {
-        if !self.cursor.idents_2015()
-            || tok.kind != Some(TokenKind::Ident)
+        if tok.kind != Some(TokenKind::Ident)
+            || tok.kw.is_some()
             || &self.src[tok.span.range()] != "dyn"
         {
             return Ok(false);

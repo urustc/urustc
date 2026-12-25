@@ -509,8 +509,21 @@ impl Session<'_> {
         let text = &mut c.krate.files[file as usize].text;
         text.push('\n');
         text.push_str(&image);
+        let mut own_idx = 0;
         for (span, kind) in kinds {
-            toks.push(classify(text, span, kind));
+            let mut tok = classify(text, span, kind);
+            while own_idx < own.len() && own[own_idx].0 < span.lo {
+                own_idx += 1;
+            }
+            // Tokens created by an older-edition procedural macro (such as
+            // edition 2015 `serde_derive` emitting `macro_rules! try`) keep
+            // their macro crate's keyword rules even in a newer-edition caller.
+            if own.get(own_idx).is_some_and(|&(lo, _)| lo == span.lo)
+                && tok.kw.is_some_and(|kw| !kw.reserved_in(edition))
+            {
+                tok.kw = None;
+            }
+            toks.push(tok);
         }
         let info = &mut state.files[file as usize];
         info.origins.extend_from_slice(&origins);

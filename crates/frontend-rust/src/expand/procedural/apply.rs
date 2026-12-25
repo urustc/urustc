@@ -274,7 +274,7 @@ fn entry_pending(w: &AttrWork) -> Pending {
         node: w.outer,
         pos: InvPos::Items(owner),
         textual: w.textual,
-        text_node: NONE,
+        text_node: w.text_node,
         parent: w.parent,
         depth: w.depth,
         waiter: NONE,

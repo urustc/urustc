@@ -324,6 +324,9 @@ pub(crate) struct AttrWork {
     /// there (a source derive's output slot).
     pub(crate) outer: NodeId,
     pub(crate) textual: u32,
+    /// The attribute macro's placeholder in the textual scope chain, or
+    /// [`NONE`] when it cannot introduce textual macros.
+    pub(crate) text_node: u32,
     /// The context of the syntax holding the entry, and the expansion
     /// depth there.
     pub(crate) parent: u32,
@@ -666,14 +669,32 @@ impl State {
             .is_some_and(|scope| scope.names.iter().any(|n| **n == *name))
     }
 
-    /// A candidate collection found that waits for resolution.
-    pub(crate) fn attribute(&mut self, mut work: AttrWork) {
+    /// A candidate collection found that waits for resolution; returns the
+    /// placeholder textual node pushed for an item attribute macro, or
+    /// [`NONE`].
+    pub(crate) fn attribute(&mut self, mut work: AttrWork) -> u32 {
+        let text_node = if !matches!(work.owner, Owner::Syntax | Owner::Invocation) {
+            self.textual.push(super::TextNode::Inv {
+                parent: work.textual,
+                output: NONE,
+            });
+            let module = work.ctx.module as usize;
+            if self.unexpanded.len() <= module {
+                self.unexpanded.resize(module + 1, 0);
+            }
+            self.unexpanded[module] += 1;
+            self.textual.len() as u32 - 1
+        } else {
+            NONE
+        };
+        work.text_node = text_node;
         work.parent = match self.parent_override {
             NONE => super::cause_context(&self.files, work.ctx.file, work.attr.span.lo),
             parent => parent,
         };
         work.depth = self.depth;
         self.found_attrs.push(work);
+        text_node
     }
 }
 
@@ -851,6 +872,19 @@ impl Session<'_> {
         }
     }
 
+    /// Settles an attribute candidate's textual placeholder as empty when it
+    /// produces no installed expansion.
+    pub(super) fn finish_attr_textual(&mut self, w: &AttrWork) {
+        if w.text_node == NONE {
+            return;
+        }
+        let state = self.state();
+        if let super::TextNode::Inv { output, .. } = &mut state.textual[w.text_node as usize] {
+            *output = w.textual;
+        }
+        state.unexpanded[w.ctx.module as usize] -= 1;
+    }
+
     /// Applies the attribute macro a candidate resolved to.
     pub(super) fn apply_attr(&mut self, w: &AttrWork, mac: u32) -> Result<(), ExpandError> {
         match self.state().declared.get(&mac) {
@@ -873,7 +907,10 @@ impl Session<'_> {
         }
         match self.state().macros[mac as usize].kind {
             MacroKind::Attr(AttrMacro::Test) => {
-                test_contract(w.ctx.file, &w.attr, w.owner).map_err(|error| self.name_error(error))
+                test_contract(w.ctx.file, &w.attr, w.owner)
+                    .map_err(|error| self.name_error(error))?;
+                self.finish_attr_textual(w);
+                Ok(())
             }
             MacroKind::Procedural { krate, entry, .. } => {
                 if w.owner == Owner::Syntax {

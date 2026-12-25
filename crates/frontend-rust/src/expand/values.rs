@@ -1,9 +1,10 @@
 //! The attribute values the crate's meaning needs expanded: the string an
-//! item's `link_name` or `export_name` spells, or the role its `lang` or
+//! item's `link_name`, `export_name` or `link_section` spells, the message
+//! of its `deprecated` or `must_use`, or the role its `lang` or
 //! `rustc_diagnostic_item` names, which may be a macro call or a
 //! substituted fragment.
 //!
-//! Collection lists such a value where it reaches the item. Once the
+//! Collection lists such a value where it reaches its owner. Once the
 //! collection is done its tokens parse as an expression of their own,
 //! which no syntax holds: a macro call waits for its expansion like any
 //! other, and what is left must be a string literal. Every reader of one
@@ -36,6 +37,13 @@ pub(super) struct ValueWork {
     textual: u32,
 }
 
+/// Whether an attribute's value at token nodes `first..after` is no string
+/// literal, which one that expands may still become.
+pub(crate) fn is_open(forest: &Forest, first: u32, after: u32) -> bool {
+    first < after
+        && (after != first + 1 || forest.node(first).kind == NodeKind::Token(TokenKind::Opaque))
+}
+
 /// Whether the attribute name at token node `at`, whose value would be the
 /// token nodes `first..after`, takes a value that expands. A string needs
 /// no work, and any other single written token is refused by the
@@ -51,8 +59,8 @@ pub(super) fn expands_value(forest: &Forest, src: &str, at: u32, first: u32, aft
         return false;
     }
     match &src[forest.node(at).span.range()] {
-        "link_name" | "export_name" | "lang" => {
-            !written || kind == NodeKind::Token(TokenKind::Opaque)
+        "link_name" | "export_name" | "link_section" | "lang" | "deprecated" | "must_use" => {
+            is_open(forest, first, after)
         }
         name => name == DIAGNOSTIC,
     }
@@ -98,8 +106,8 @@ impl State {
     }
 
     /// The string of the attribute value at token nodes `value` of the
-    /// attributes of unit `file`, whose syntax is `ast`: a literal, or
-    /// what it expanded to.
+    /// attributes of unit `file`, whose syntax is `ast`: a literal, a
+    /// captured one, or what it expanded to.
     pub fn attr_string(
         &self,
         ast: &Ast,
@@ -108,10 +116,30 @@ impl State {
         value: (u32, u32),
     ) -> Option<String> {
         let (first, after) = value;
-        crate::lints::attrs::string_value(ast.attr_forest(), src, first, after).or_else(|| {
-            let node = *self.attribute_values.get(&node_key(file, first))?;
-            string(ast, src, node)
+        if first >= after {
+            return None;
+        }
+        let forest = ast.attr_forest();
+        crate::lints::attrs::string_value(forest, src, first, after).or_else(|| {
+            if let Some(&node) = self.attribute_values.get(&node_key(file, first)) {
+                return string(ast, src, node);
+            }
+            let node = forest.node(first);
+            let captured = after == first + 1 && node.kind == NodeKind::Token(TokenKind::Opaque);
+            captured.then(|| self.captured_str(file, src, node))?
         })
+    }
+
+    /// Gives the macro whose deprecation note is value `node` of unit
+    /// `file`, if there is one, its text.
+    fn settle_note(&mut self, file: u32, node: NodeId, note: &str) {
+        let values = &self.attribute_values;
+        let of = |&(_, (unit, first)): &(u32, (u32, u32))| {
+            unit == file && values.get(&node_key(file, first)) == Some(&node)
+        };
+        if let Some(&(mac, _)) = self.late_notes.iter().find(|&late| of(late)) {
+            self.deprecated.insert(mac, Some(note.into()));
+        }
     }
 }
 
@@ -205,7 +233,10 @@ impl Session<'_> {
     /// literal.
     pub(super) fn check_value(&mut self, file: u32, node: NodeId) -> Result<(), ExpandError> {
         let source = &self.c.krate.files[file as usize];
-        if string(&source.ast, &source.text, node).is_some() {
+        if let Some(text) = string(&source.ast, &source.text, node) {
+            if !self.state().late_notes.is_empty() {
+                self.state().settle_note(file, node, &text);
+            }
             return Ok(());
         }
         let lo = source.ast.node(node).span.lo;

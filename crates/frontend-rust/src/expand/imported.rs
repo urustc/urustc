@@ -84,12 +84,19 @@ impl State {
     /// The levels the root attributes of graph crate `krate` start from: a
     /// command line's for its own crate, and for [`None`], the crate being
     /// compiled.
-    pub fn outer_levels(&self, krate: Option<u32>) -> crate::lints::Levels {
+    pub fn outer_levels(&self, k: &Crate, krate: Option<u32>) -> crate::lints::Levels {
+        let edition = match krate {
+            Some(krate) => {
+                let root_file = k.modules[k.root_of_crate(krate) as usize].file;
+                k.edition_of(root_file)
+            }
+            None => self.config.edition,
+        };
         match &self.config.session {
             Some(session) if krate.is_none_or(|krate| krate == session.krate) => {
-                session.lints.base()
+                session.lints.base(edition)
             }
-            _ => crate::lints::Levels::capped(self.config.cap_lints),
+            _ => crate::lints::Levels::capped(self.config.cap_lints, edition),
         }
     }
 
@@ -451,6 +458,10 @@ impl Session<'_> {
         let Some(note) = state.deprecated.get(&mac) else {
             return Ok(());
         };
+        // Only other crates see a note that a macro call gives.
+        if state.late_notes.iter().any(|&(late, _)| late == mac) {
+            return Ok(());
+        }
         let message = crate::sysroot::deprecation::macro_message(note.as_deref());
         let lo = k.files[p.ctx.file as usize].ast.node(p.node).span.lo;
         let site = (p.ctx.file, lo, p.parent);
@@ -560,7 +571,7 @@ impl State {
         (file, lo, context): (u32, u32, u32),
         message: std::borrow::Cow<'static, str>,
     ) -> bool {
-        let levels = self.outer_levels(Some(k.crate_of_file(file)));
+        let levels = self.outer_levels(k, Some(k.crate_of_file(file)));
         match crate::lints::chain_level(k, self, link, lint, levels) {
             Level::Allow => false,
             Level::Expect => {

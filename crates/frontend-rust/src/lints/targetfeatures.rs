@@ -18,6 +18,7 @@ use std::collections::hash_map::Entry;
 
 use super::{LResult, LintError, Linter};
 use crate::attr::AttrInput;
+pub use crate::isa::features::supported_names;
 use crate::isa::features::{self, Stability};
 use crate::names::{DefKind, FxMap, NONE};
 

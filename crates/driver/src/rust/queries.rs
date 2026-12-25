@@ -29,7 +29,8 @@ Options:
         --emit KINDS        link, metadata, dep-info or llvm-ir (LowIR text),
                             each with an optional =PATH
         --print KINDS       cfg, crate-name, file-names, host-tuple,
-                            split-debuginfo, sysroot or target-libdir
+                            split-debuginfo, sysroot, target-features or
+                            target-libdir
     -o FILE, --out-dir DIR  Name the output or its folder
         --extern NAME=PATH  Use a compiled library
     -L [KIND=]PATH          Search a folder for libraries
@@ -80,6 +81,18 @@ pub fn answers(
                 .into_iter()
                 .for_each(&mut line),
             Print::Sysroot => line(&sysroot.path().display().to_string()),
+            Print::TargetFeatures => {
+                line("Features supported by rustc for this target:");
+                let mut features: Vec<&str> =
+                    urc_frontend_rust::lints::targetfeatures::supported_names()
+                        .chain(std::iter::once("crt-static"))
+                        .collect();
+                features.sort_unstable();
+                features.dedup();
+                for name in features {
+                    line(&format!("    {name:<31} - Target feature `{name}`."));
+                }
+            }
             Print::TargetLibdir => line(&sysroot.libraries().display().to_string()),
             Print::CrateName => named.iter().for_each(|(name, _)| line(name)),
             Print::FileNames => (named.iter())

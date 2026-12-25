@@ -2,7 +2,7 @@
 //! unwrapping, child enumeration and attribute queries.
 
 use crate::attr::{self, AttrInput, AttrKind};
-use crate::configuration::{AttrEffect, Config, Configurer, Effect};
+use crate::configuration::{AttrEffect, Captured, Config, Configurer, Effect, captured_str};
 use crate::lexer::{Token, TokenKind};
 use crate::literal::{self, Literal};
 use crate::syntax::config::Configured;
@@ -508,8 +508,14 @@ pub fn listed_words<'s>(ast: &Ast, src: &'s str, attrs: &[AttrEffect], name: &st
     words
 }
 
-/// The first `#[path = "..."]` attribute's string value.
-pub fn path_attr(ast: &Ast, src: &str, attrs: &[AttrEffect]) -> PathAttr {
+/// The first `#[path = "..."]` attribute's string value, which is written
+/// or one of the fragments `captured`.
+pub fn path_attr(
+    ast: &Ast,
+    src: &str,
+    attrs: &[AttrEffect],
+    captured: Option<Captured<'_>>,
+) -> PathAttr {
     let forest = ast.attr_forest();
     for effect in attrs {
         let AttrKind::Normal(item) = effect.attr.kind else {
@@ -527,6 +533,10 @@ pub fn path_attr(ast: &Ast, src: &str, attrs: &[AttrEffect]) -> PathAttr {
         let node = forest.node(first);
         let kind = match node.kind {
             NodeKind::Token(kind @ (TokenKind::Str | TokenKind::RawStr)) => kind,
+            NodeKind::Token(TokenKind::Opaque) if captured.is_some() => {
+                let value = captured.and_then(|captured| captured_str(src, captured, node));
+                return value.map_or(PathAttr::Invalid(effect.attr.span.lo), PathAttr::Value);
+            }
             _ => return PathAttr::Invalid(effect.attr.span.lo),
         };
         let token = Token {

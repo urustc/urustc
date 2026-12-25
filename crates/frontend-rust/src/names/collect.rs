@@ -834,12 +834,8 @@ impl Collector {
                     .map_err(|error| NameError::new(ctx.file, error.offset, error.message))?;
                 let mut first = None;
                 if deprecated
-                    && let Err((offset, message)) = deprecation::validate(
-                        ast,
-                        text,
-                        &attrs,
-                        (state.deprecated_suggestion, state.staged),
-                    )
+                    && let Err((offset, message)) =
+                        deprecation::validate(state, (ast, text), ctx.file, &attrs)
                 {
                     let error = NameError::new(ctx.file, offset, message);
                     first = Some(match message == deprecation::SUGGESTION {
@@ -1084,7 +1080,7 @@ impl Collector {
             state.marked.push((ctx, outer));
         }
         let Some(attr) = demands.macro_attr else {
-            if demands.values && matches!(ast.node(node).kind, Kind::Item(_)) {
+            if demands.values {
                 state
                     .attribute_values(ast, text, ctx, (outer, textual))
                     .map_err(source_error)?;
@@ -1121,15 +1117,19 @@ impl Collector {
             }
         } else {
             let (_, state) = self.state();
-            state.attribute(attrs::AttrWork {
+            let text_node = state.attribute(attrs::AttrWork {
                 ctx,
                 attr,
                 owner,
                 outer,
                 textual,
+                text_node: NONE,
                 parent: NONE,
                 depth: 0,
             });
+            if text_node != NONE {
+                self.textual = text_node;
+            }
             if let Some(item) = item
                 && owner == attrs::Owner::Function
             {

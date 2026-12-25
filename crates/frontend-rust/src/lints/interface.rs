@@ -549,6 +549,12 @@ fn report_missing(linter: &mut Linter<'_>, interface: &Interface) -> LResult<()>
         ) {
             continue;
         }
+        if let Some(&Block::Inherent(owner)) = interface.blocks.get(&def)
+            && owner != NONE
+            && linter.is_doc_hidden(owner)?
+        {
+            continue;
+        }
         let levels = linter.levels(def)?;
         if levels.suppressed(Lint::MissingDocs) {
             continue;

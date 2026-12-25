@@ -30,13 +30,14 @@
 
 use crate::attr::{AttrInput, AttrKind};
 use crate::configuration::AttrEffect;
+use crate::expand::State;
+use crate::expand::values::is_open;
 use crate::lexer::Punct;
-use crate::lints::attrs::string_value;
 use crate::lints::{LResult, Lint, LintError, Linter};
 use crate::names::imports::ImportKind;
 use crate::names::{Crate, DefKind, FxMap, NONE, Ns, Origin};
 use crate::syntax::{Ast, NodeId};
-use crate::tree::{Forest, ident_name};
+use crate::tree::ident_name;
 use crate::types::foreign::UnsafeLint;
 
 /// A note's text when the attribute has none (the reference's).
@@ -49,28 +50,43 @@ pub struct Deprecation {
     pub in_effect: bool,
     /// The attribute's offset in its file.
     pub at: u32,
+    /// The token nodes of a note that is yet to expand
+    /// ([`crate::expand::values`]).
+    pub late: Option<(u32, u32)>,
 }
 
-/// The first `#[deprecated]` among `effects` of `ast`.
-pub fn of_attrs(ast: &Ast, src: &str, effects: &[AttrEffect], staged: bool) -> Option<Deprecation> {
+/// The first `#[deprecated]` among `effects` of unit `file`, whose syntax
+/// and text are `ast` and `src`.
+pub fn of_attrs(
+    state: &State,
+    (ast, src): (&Ast, &str),
+    file: u32,
+    effects: &[AttrEffect],
+) -> Option<Deprecation> {
     let forest = ast.attr_forest();
     effects.iter().find_map(|effect| match effect.attr.kind {
         AttrKind::Normal(item) if item.path.is_word(forest, src, "deprecated") => {
             Some(Deprecation {
                 at: effect.attr.span.lo,
-                ..parse(forest, src, item.input, staged)
+                ..parse(state, (ast, src), file, item.input)
             })
         }
         _ => None,
     })
 }
 
-fn parse(forest: &Forest, src: &str, input: AttrInput, staged: bool) -> Deprecation {
+fn parse(state: &State, (ast, src): (&Ast, &str), file: u32, input: AttrInput) -> Deprecation {
+    let forest = ast.attr_forest();
+    let string = |first, after| state.attr_string(ast, src, file, (first, after));
     let mut note = None;
     let mut since = None;
+    let mut late = None;
     match input {
         AttrInput::Word => {}
-        AttrInput::Value { first, after } => note = string_value(forest, src, first, after),
+        AttrInput::Value { first, after } => {
+            note = string(first, after);
+            late = note.is_none().then_some((first, after));
+        }
         AttrInput::Group(group) => {
             let children = forest.children(group);
             let mut start = children.start;
@@ -78,7 +94,7 @@ fn parse(forest: &Forest, src: &str, input: AttrInput, staged: bool) -> Deprecat
                 let end = forest.find_sibling(start, children.end, Punct::Comma);
                 let key = ident_name(src, forest.node(start)).map(|(name, _)| name);
                 let value = (end > start + 2 && forest.node(start + 1).is_punct(Punct::Eq))
-                    .then(|| string_value(forest, src, start + 2, end))
+                    .then(|| string(start + 2, end))
                     .flatten();
                 match (key, value) {
                     (Some("note"), Some(value)) => note = Some(value),
@@ -91,13 +107,14 @@ fn parse(forest: &Forest, src: &str, input: AttrInput, staged: bool) -> Deprecat
     }
     let in_effect = match since.as_deref() {
         Some("TBD") => false,
-        Some(version) if staged => version_in_effect(version),
+        Some(version) if state.staged => version_in_effect(version),
         _ => true,
     };
     Deprecation {
         note: note.map(String::into_boxed_str),
         in_effect,
         at: 0,
+        late,
     }
 }
 
@@ -118,12 +135,14 @@ pub const SUGGESTION: &str = "deprecation suggestion requires deprecated_suggest
 /// `CURRENT_RUSTC_VERSION` or `TBD`) and a note. The error's offset is
 /// the attribute's, a suggestion's at its name.
 pub fn validate(
-    ast: &Ast,
-    src: &str,
+    state: &State,
+    (ast, src): (&Ast, &str),
+    file: u32,
     effects: &[AttrEffect],
-    (suggestion, staged): (bool, bool),
 ) -> Result<(), (u32, &'static str)> {
     let forest = ast.attr_forest();
+    let string = |first, after| state.attr_string(ast, src, file, (first, after));
+    let (suggestion, staged) = (state.deprecated_suggestion, state.staged);
     let mut seen = false;
     for effect in effects {
         let AttrKind::Normal(item) = effect.attr.kind else {
@@ -144,7 +163,8 @@ pub fn validate(
             AttrInput::Word => continue,
             // `#[deprecated = "note"]`: a string note, no `since`.
             AttrInput::Value { first, after } => {
-                if string_value(forest, src, first, after).is_none() {
+                // Another value is checked once it has expanded.
+                if string(first, after).is_none() && !is_open(forest, first, after) {
                     return Err((at, STRING));
                 }
                 if staged {
@@ -197,7 +217,7 @@ pub fn validate(
                 if after < end {
                     return Err((at, COMMAS));
                 }
-                let Some(text) = string_value(forest, src, value, after) else {
+                let Some(text) = string(value, after) else {
                     return Err((at, STRING));
                 };
                 if slot == 0 {
@@ -365,7 +385,8 @@ pub fn collect(linter: &Linter<'_>, staged: bool) -> LResult<Deprecations> {
         let own_file = if def == k.root_def { 0 } else { d.file };
         let of_file = |file: u32, attrs: &[AttrEffect]| {
             let source = &k.files[file as usize];
-            of_attrs(&source.ast, &source.text, attrs, staged)
+            let state = &linter.expanded.state;
+            of_attrs(state, (&source.ast, &source.text), file, attrs)
                 .map(|deprecation| (deprecation, file))
         };
         let found = of_file(own_file, &own)

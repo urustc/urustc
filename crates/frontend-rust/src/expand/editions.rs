@@ -153,11 +153,21 @@ impl FileInfo {
     /// `tokens`, spelled last.
     pub(super) fn note_made(&mut self, tokens: Vec<(u32, u32)>, edition: Edition) {
         for (lo, hi) in tokens {
-            match self.made.last_mut() {
-                // The space after a token is its own.
-                Some((range, e)) if range.end + 1 == lo && *e == edition => range.end = hi,
-                _ => self.made.push((lo..hi, edition)),
+            self.note_made_range(lo, hi, edition);
+        }
+    }
+
+    /// Notes that the image range `lo..hi`, spelled last, has `edition`.
+    pub(super) fn note_made_range(&mut self, lo: u32, hi: u32, edition: Edition) {
+        if lo >= hi {
+            return;
+        }
+        match self.made.last_mut() {
+            // Merge touching or single-space-separated ranges of the same edition.
+            Some((range, e)) if (lo == range.end || lo == range.end + 1) && *e == edition => {
+                range.end = hi;
             }
+            _ => self.made.push((lo..hi, edition)),
         }
     }
 }

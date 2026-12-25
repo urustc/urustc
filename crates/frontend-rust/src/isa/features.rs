@@ -191,6 +191,14 @@ pub fn index(name: &str) -> Option<usize> {
     X86.iter().position(|&(n, ..)| n == name)
 }
 
+/// The x86 target feature names supported by rustc for `#[target_feature]`
+/// and `cfg(target_feature)` (excluding forbidden features).
+pub fn supported_names() -> impl Iterator<Item = &'static str> {
+    X86.iter()
+        .filter(|&&(_, stability, _)| stability != Stability::Forbidden)
+        .map(|&(name, ..)| name)
+}
+
 /// The stability of the feature at `at`.
 pub fn stability(at: usize) -> Stability {
     X86[at].1
@@ -346,5 +354,19 @@ mod tests {
         assert!(X86.len() <= 128);
         assert_eq!(index(""), None);
         assert_eq!(index("bogus"), None);
+    }
+
+    #[test]
+    fn supported_names_are_unique_and_non_forbidden() {
+        let mut names: Vec<&str> = supported_names()
+            .chain(std::iter::once("crt-static"))
+            .collect();
+        names.sort_unstable();
+        let count = names.len();
+        names.dedup();
+        assert_eq!(names.len(), count);
+        assert_eq!(count, 78);
+        assert!(!names.contains(&"soft-float"));
+        assert!(!names.contains(&"retpoline-external-thunk"));
     }
 }

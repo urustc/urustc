@@ -43,7 +43,7 @@ pub fn allowance(
     };
     let lo = offset((file, root));
     let link = lo.map_or(NONE, |lo| state.link_around(k, file, lo));
-    let levels = state.outer_levels(lo.map(|_| k.crate_of_file(file)));
+    let levels = state.outer_levels(k, lo.map(|_| k.crate_of_file(file)));
     match chain_level(k, state, link, Lint::LongRunningConstEval, levels) {
         Level::Deny | Level::Forbid => return Err(MESSAGE),
         Level::Warn => {

@@ -380,15 +380,26 @@ impl Levels {
         cap: Level::Forbid,
     };
 
-    /// The default levels, all allowed when `silent`
+    /// The default levels for `edition`: before edition 2024,
+    /// `unsafe_op_in_unsafe_fn` is `allow` and `static_mut_refs` is `warn`.
+    pub fn for_edition(edition: crate::edition::Edition) -> Levels {
+        let mut levels = Levels::DEFAULT;
+        if !edition.at_least_2024() {
+            levels.levels[Lint::StaticMutRefs as usize] = Level::Warn;
+            levels.levels[Lint::UnsafeOpInUnsafeFn as usize] = Level::Allow;
+        }
+        levels
+    }
+
+    /// The default levels for `edition`, all allowed when `silent`
     /// (`--cap-lints=allow`).
-    pub fn capped(silent: bool) -> Levels {
+    pub fn capped(silent: bool, edition: crate::edition::Edition) -> Levels {
         Levels {
             cap: match silent {
                 true => Level::Allow,
                 false => Level::Forbid,
             },
-            ..Levels::DEFAULT
+            ..Levels::for_edition(edition)
         }
     }
 
@@ -868,6 +879,21 @@ impl<'a> Linter<'a> {
                 }
                 AttrKind::Normal(_) => self.hides_docs(file, effect),
             }))
+    }
+
+    /// Whether `def` itself carries `#[doc(hidden)]`, a module file's
+    /// inner attributes included.
+    pub fn is_doc_hidden(&self, def: u32) -> LResult<bool> {
+        let (own, inner) = self.item_attr_files(def)?;
+        let file = if def == self.k.root_def {
+            0
+        } else {
+            self.k.defs[def as usize].file
+        };
+        if own.iter().any(|e| self.hides_docs(file, e)) {
+            return Ok(true);
+        }
+        Ok(inner.is_some_and(|(file, attrs)| attrs.iter().any(|e| self.hides_docs(file, e))))
     }
 
     /// Whether attribute `effect` of `file` is a `doc(hidden)`.

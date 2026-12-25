@@ -250,11 +250,11 @@ impl Linter<'_> {
                     };
                     for element in elements(forest, group) {
                         if element.last && is_reason(forest, src, element) {
-                            p.reason = super::attrs::string_value(
-                                forest,
+                            p.reason = self.expanded.state.attr_string(
+                                ast,
                                 src,
-                                element.start + 2,
-                                element.end,
+                                file,
+                                (element.start + 2, element.end),
                             );
                             continue;
                         }

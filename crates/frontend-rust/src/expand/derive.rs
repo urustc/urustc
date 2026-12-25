@@ -137,12 +137,87 @@ impl Derivable {
     }
 }
 
+/// Source text copied from the derived item together with the byte ranges
+/// `(local_lo, local_hi, original_span)` that came directly from the item's
+/// unit, so built-in derive expansions preserve the item's token editions.
+#[derive(Clone, Default)]
+struct Snippet {
+    text: String,
+    spans: Vec<(u32, u32, Span)>,
+}
+
+impl Snippet {
+    fn is_empty(&self) -> bool {
+        self.text.is_empty()
+    }
+
+    fn push_str(&mut self, s: &str) {
+        self.text.push_str(s);
+    }
+
+    fn push_snippet(&mut self, other: &Snippet) {
+        let base = self.text.len() as u32;
+        self.text.push_str(&other.text);
+        self.spans.extend(
+            other
+                .spans
+                .iter()
+                .map(|&(a, b, span)| (base + a, base + b, span)),
+        );
+    }
+}
+
+/// Output buffer for a derived impl, tracking user-copied spans separately
+/// from derive-generated text.
+struct Out {
+    text: String,
+    spans: Vec<(u32, u32, Span)>,
+    foreign_core: Option<u32>,
+}
+
+impl Out {
+    fn new(foreign_core: Option<u32>) -> Out {
+        Out {
+            text: String::new(),
+            spans: Vec::new(),
+            foreign_core,
+        }
+    }
+
+    fn lit(&mut self, s: &str) {
+        match self.foreign_core {
+            Some(c) if s.contains("::core::") => {
+                self.text
+                    .push_str(&s.replace("::core::", &format!("$crate/*@{c}*/::")));
+            }
+            _ => self.text.push_str(s),
+        }
+    }
+
+    fn snippet(&mut self, s: &Snippet) {
+        let base = self.text.len() as u32;
+        self.text.push_str(&s.text);
+        self.spans.extend(
+            s.spans
+                .iter()
+                .map(|&(a, b, span)| (base + a, base + b, span)),
+        );
+    }
+
+    fn finish(self) -> Snippet {
+        Snippet {
+            text: self.text,
+            spans: self.spans,
+        }
+    }
+}
+
 /// A field the derived methods visit.
 struct Field {
     /// Its name as written (empty for a tuple field's).
     name: String,
-    /// Its type's source text.
-    ty: String,
+    /// Its type's source text and original spans.
+    ty: Snippet,
     /// rustc's `is_simple_path`: a one-segment path without arguments.
     simple: Option<String>,
     /// rustc's `maybe_scalar` after `peel_refs` (compared first by `==`).
@@ -164,14 +239,15 @@ struct Case {
 /// The parts of the derived item the impls spell.
 struct Target {
     name: String,
-    /// Each generic parameter: its text without a default, and whether
-    /// it is a type parameter (which gains the trait as a bound).
-    params: Vec<(String, bool)>,
+    /// Each generic parameter: its text without a default, whether it is a
+    /// type parameter (which gains the trait as a bound), and whether it
+    /// already carries explicit bounds.
+    params: Vec<(Snippet, bool, bool)>,
     args: Vec<String>,
-    predicates: String,
+    predicates: Snippet,
     /// Field types that are paths from a type parameter (`T::Item`):
     /// rustc bounds each by the trait too (`find_type_parameters`).
-    projections: Vec<String>,
+    projections: Vec<Snippet>,
     cases: Vec<Case>,
     /// A union: its `Clone` copies it (rustc's `cs_clone_simple`).
     union: bool,
@@ -192,6 +268,10 @@ struct With {
     ord: bool,
     /// The library has the `trivial_clone` trait.
     trivial_clone: bool,
+    /// Edition 2015 reads `dyn ::core::..` as a path.
+    dyn_is_path: bool,
+    /// The graph crate declaring the derive macro when `core` is absent.
+    foreign_core: Option<u32>,
 }
 
 const DISCRS: &str = "let __self_discr = ::core::intrinsics::discriminant_value(self); \
@@ -206,61 +286,78 @@ fn unraw(name: &str) -> &str {
     name.strip_prefix("r#").unwrap_or(name)
 }
 
-impl Target {
-    /// `#[automatically_derived] impl<..> TRAIT for ITEM<..> where ..`,
-    /// with the bounds of [`Target::generics`].
-    fn head(&self, trait_path: &str, bound: &str, konst: bool) -> String {
-        let (generics, predicates) = self.generics(bound, konst);
-        let constness = if konst { "const " } else { "" };
-        format!(
-            "#[automatically_derived] impl{generics} {constness}{trait_path} for {}{predicates}",
-            self.this()
+/// Adds `[const]` to each bound component when `konst` is set.
+fn bound_text(bound: &str, konst: bool) -> std::borrow::Cow<'_, str> {
+    if konst && !bound.is_empty() {
+        std::borrow::Cow::Owned(
+            bound
+                .split(" + ")
+                .map(|b| format!("[const] {b}"))
+                .collect::<Vec<_>>()
+                .join(" + "),
         )
+    } else {
+        std::borrow::Cow::Borrowed(bound)
+    }
+}
+
+impl Target {
+    /// Writes `#[automatically_derived] impl<..> TRAIT for ITEM<..> where ..`
+    /// with the bounds of [`Target::write_params`] and [`Target::write_where`].
+    fn write_head(&self, out: &mut Out, trait_path: &str, bound: &str, konst: bool) {
+        let constness = if konst { "const " } else { "" };
+        out.lit("#[automatically_derived] impl");
+        self.write_params(out, bound, konst);
+        out.lit(&format!(" {constness}{trait_path} for {}", self.this()));
+        self.write_where(out, bound, konst);
     }
 
-    /// An impl's parameters and `where` clause: each type parameter and
-    /// each projection field type bounded by `bound` unless it is empty; a
-    /// `const` impl's bounds are each `[const]` (rustc's
-    /// `trait_bound(path, is_const)`: core's `#[derive_const(PartialEq)]
-    /// struct Reverse<T>`).
-    fn generics(&self, bound: &str, konst: bool) -> (String, String) {
-        let maybe_const: String;
-        let bound = match konst && !bound.is_empty() {
-            true => {
-                maybe_const = bound
-                    .split(" + ")
-                    .map(|b| format!("[const] {b}"))
-                    .collect::<Vec<_>>()
-                    .join(" + ");
-                maybe_const.as_str()
+    /// Writes the impl's `<..>` generic parameters with `bound` on each
+    /// type parameter.
+    fn write_params(&self, out: &mut Out, bound: &str, konst: bool) {
+        if self.params.is_empty() {
+            return;
+        }
+        let bound = bound_text(bound, konst);
+        out.lit("<");
+        for (index, (text, ty, has_bounds)) in self.params.iter().enumerate() {
+            if index > 0 {
+                out.lit(", ");
             }
-            false => bound,
-        };
-        let params: Vec<String> = (self.params.iter())
-            .map(
-                |(text, ty)| match (ty, text.contains(':'), bound.is_empty()) {
-                    (true, true, false) => format!("{text} + {bound}"),
-                    (true, false, false) => format!("{text}: {bound}"),
-                    _ => text.clone(),
-                },
-            )
-            .collect();
-        let generics = match params.is_empty() {
-            true => String::new(),
-            false => format!("<{}>", params.join(", ")),
-        };
-        let mut predicates: Vec<String> = Vec::new();
+            out.snippet(text);
+            if *ty && !bound.is_empty() {
+                out.lit(if *has_bounds { " + " } else { ": " });
+                out.lit(&bound);
+            }
+        }
+        out.lit(">");
+    }
+
+    /// Writes the impl's `where ..` clause: the item's own predicates plus
+    /// each projection field type bounded by `bound`.
+    fn write_where(&self, out: &mut Out, bound: &str, konst: bool) {
+        let bound = bound_text(bound, konst);
+        let has_proj = !bound.is_empty() && !self.projections.is_empty();
+        if self.predicates.is_empty() && !has_proj {
+            return;
+        }
+        out.lit(" where ");
+        let mut first = true;
         if !self.predicates.is_empty() {
-            predicates.push(self.predicates.clone());
+            out.snippet(&self.predicates);
+            first = false;
         }
-        if !bound.is_empty() {
-            predicates.extend(self.projections.iter().map(|ty| format!("{ty}: {bound}")));
+        if has_proj {
+            for ty in &self.projections {
+                if !first {
+                    out.lit(", ");
+                }
+                first = false;
+                out.snippet(ty);
+                out.lit(": ");
+                out.lit(&bound);
+            }
         }
-        let predicates = match predicates.is_empty() {
-            true => String::new(),
-            false => format!(" where {}", predicates.join(", ")),
-        };
-        (generics, predicates)
     }
 
     fn this(&self) -> String {
@@ -273,103 +370,115 @@ impl Target {
     /// Whether `Clone` derived beside `Copy` (`with_copy`) copies the
     /// value. A type parameter's argument may have a `clone` of its own.
     fn clones_by_copy(&self, with_copy: bool) -> bool {
-        self.union || with_copy && !self.params.iter().any(|&(_, ty)| ty)
+        self.union || with_copy && !self.params.iter().any(|&(_, ty, _)| ty)
     }
 
-    /// The impl that marks a type whose `clone` copies it, by which the
-    /// library clones a slice in one copy.
-    fn trivial_clone(&self, konst: bool) -> String {
+    /// Writes the impl that marks a type whose `clone` copies it, by which
+    /// the library clones a slice in one copy.
+    fn write_trivial_clone(&self, out: &mut Out, konst: bool) {
         let marker = "::core::clone::TrivialClone";
         let bound = match self.union {
             true => format!("{} + {marker}", Derivable::Copy.trait_path()),
             false => String::new(),
         };
-        let (generics, predicates) = self.generics(&bound, konst);
         let constness = if konst { "const " } else { "" };
-        format!(
-            "#[automatically_derived] {constness}unsafe impl{generics} {marker} for {}{predicates} {{}} ",
-            self.this()
-        )
+        out.lit(&format!("#[automatically_derived] {constness}unsafe impl"));
+        self.write_params(out, &bound, konst);
+        out.lit(&format!(" {marker} for {}", self.this()));
+        self.write_where(out, &bound, konst);
+        out.lit(" {} ");
     }
 
     /// The impl (or, for `PartialEq` and a `Clone` that copies, the two
     /// impls) of `which`. `Err` is a message for the attribute.
-    fn spell(&self, which: Derivable, konst: bool, with: With) -> Result<String, &'static str> {
+    fn spell(&self, which: Derivable, konst: bool, with: With) -> Result<Snippet, &'static str> {
         let trait_path = which.trait_path();
-        let head = |bound: &str| match self.packed
-            && which.needs_copy_if_packed()
-            && bound == trait_path
-        {
-            true => self.head(
-                trait_path,
-                &format!("{bound} + {}", Derivable::Copy.trait_path()),
-                konst,
-            ),
-            false => self.head(trait_path, bound, konst),
-        };
-        let marker = match which {
-            Derivable::Clone if with.trivial_clone && self.clones_by_copy(with.copy) => {
-                self.trivial_clone(konst)
+        let mut out = Out::new(with.foreign_core);
+        let write_head = |out: &mut Out, bound: &str| {
+            if self.packed && which.needs_copy_if_packed() && bound == trait_path {
+                let bound = format!("{bound} + {}", Derivable::Copy.trait_path());
+                self.write_head(out, trait_path, &bound, konst);
+            } else {
+                self.write_head(out, trait_path, bound, konst);
             }
-            _ => String::new(),
         };
-        let spelled = match which {
-            Derivable::Copy => format!("{} {{}}", head(trait_path)),
+        if which == Derivable::Clone && with.trivial_clone && self.clones_by_copy(with.copy) {
+            self.write_trivial_clone(&mut out, konst);
+        }
+        match which {
+            Derivable::Copy => {
+                write_head(&mut out, trait_path);
+                out.lit(" {}");
+            }
             Derivable::Clone if self.union => {
                 let bound = format!("{} + {trait_path}", Derivable::Copy.trait_path());
-                format!(
-                    "{} {{ #[inline] fn clone(&self) -> {} {{ let _: ::core::clone::AssertParamIsCopy<Self>; *self }} }}",
-                    head(&bound),
+                write_head(&mut out, &bound);
+                out.lit(&format!(
+                    " {{ #[inline] fn clone(&self) -> {} {{ let _: ::core::clone::AssertParamIsCopy<Self>; *self }} }}",
                     self.this()
-                )
+                ));
             }
             // rustc's `cs_clone_simple`: a `Copy` target without type
             // parameters asserts its field types `Clone` and copies.
             Derivable::Clone if self.clones_by_copy(with.copy) => {
-                format!(
-                    "{} {{ #[inline] fn clone(&self) -> {} {{ {}*self }} }}",
-                    head(trait_path),
-                    self.this(),
-                    self.assert_fields_body("::core::clone::AssertParamIsClone")
-                )
+                write_head(&mut out, trait_path);
+                out.lit(&format!(
+                    " {{ #[inline] fn clone(&self) -> {} {{ ",
+                    self.this()
+                ));
+                self.write_assert_fields(&mut out, "::core::clone::AssertParamIsClone");
+                out.lit("*self } }");
             }
             Derivable::Clone => {
                 let arms: Vec<String> = self.cases.iter().map(Case::clone_arm).collect();
                 // (Without variants the value itself has no case; a
                 // reference to it would.)
                 let value = if arms.is_empty() { "*self" } else { "self" };
-                format!(
-                    "{} {{ #[inline] fn clone(&self) -> {} {{ match {value} {{ {} }} }} }}",
-                    head(trait_path),
+                write_head(&mut out, trait_path);
+                out.lit(&format!(
+                    " {{ #[inline] fn clone(&self) -> {} {{ match {value} {{ {} }} }} }}",
                     self.this(),
                     arms.join(" ")
-                )
+                ));
             }
-            Derivable::Debug => format!(
-                "{} {{ #[inline] fn fmt(&self, f: &mut ::core::fmt::Formatter) -> ::core::fmt::Result {{ {} }} }}",
-                head(trait_path),
-                self.debug_body()
-            ),
+            Derivable::Debug => {
+                let mut body = self.debug_body();
+                if with.dyn_is_path {
+                    body = body.replace(DYN_DEBUG, "&dyn (::core::fmt::Debug)");
+                }
+                write_head(&mut out, trait_path);
+                out.lit(&format!(
+                    " {{ #[inline] fn fmt(&self, f: &mut ::core::fmt::Formatter) -> ::core::fmt::Result {{ {body} }} }}"
+                ));
+            }
             Derivable::PartialEq => {
-                let structural =
-                    self.head("::core::marker::StructuralPartialEq", trait_path, false);
-                format!(
-                    "{structural} {{}} {} {{ #[inline] fn eq(&self, other: &Self) -> bool {{ {} }} }}",
-                    head(trait_path),
+                self.write_head(
+                    &mut out,
+                    "::core::marker::StructuralPartialEq",
+                    trait_path,
+                    false,
+                );
+                out.lit(" {} ");
+                write_head(&mut out, trait_path);
+                out.lit(&format!(
+                    " {{ #[inline] fn eq(&self, other: &Self) -> bool {{ {} }} }}",
                     self.eq_body()
-                )
+                ));
             }
-            Derivable::Eq => format!(
-                "{} {{ #[inline] #[doc(hidden)] fn assert_fields_are_eq(&self) {{ {} }} }}",
-                head(trait_path),
-                self.assert_eq_body()
-            ),
-            Derivable::Hash => format!(
-                "{} {{ #[inline] fn hash<{hasher}: ::core::hash::Hasher>(&self, state: &mut {hasher}) {{ {} }} }}",
-                head(trait_path),
-                self.hash_body(),
-                hasher = self.hasher()
-            ),
+            Derivable::Eq => {
+                write_head(&mut out, trait_path);
+                out.lit(" { #[inline] #[doc(hidden)] fn assert_fields_are_eq(&self) { ");
+                self.write_assert_fields(&mut out, "::core::cmp::AssertParamIsEq");
+                out.lit("} }");
+            }
+            Derivable::Hash => {
+                write_head(&mut out, trait_path);
+                out.lit(&format!(
+                    " {{ #[inline] fn hash<{hasher}: ::core::hash::Hasher>(&self, state: &mut {hasher}) {{ {} }} }}",
+                    self.hash_body(),
+                    hasher = self.hasher()
+                ));
+            }
             Derivable::Default => {
                 let has_default = self.cases.iter().any(|case| case.default);
                 let bound = if self.enumeration && has_default {
@@ -377,27 +486,32 @@ impl Target {
                 } else {
                     trait_path
                 };
-                format!(
-                    "{} {{ #[inline] fn default() -> Self {{ {} }} }}",
-                    head(bound),
-                    self.default_body()?
-                )
+                let body = self.default_body()?;
+                write_head(&mut out, bound);
+                out.lit(&format!(
+                    " {{ #[inline] fn default() -> Self {{ {body} }} }}"
+                ));
             }
-            Derivable::PartialOrd => format!(
-                "{} {{ #[inline] fn partial_cmp(&self, other: &Self) -> ::core::option::Option<::core::cmp::Ordering> {{ {} }} }}",
-                head(trait_path),
-                self.ord_body(true, with.ord)
-            ),
-            Derivable::Ord => format!(
-                "{} {{ #[inline] fn cmp(&self, other: &Self) -> ::core::cmp::Ordering {{ {} }} }}",
-                head(trait_path),
-                self.ord_body(false, false)
-            ),
+            Derivable::PartialOrd => {
+                write_head(&mut out, trait_path);
+                out.lit(&format!(
+                    " {{ #[inline] fn partial_cmp(&self, other: &Self) -> ::core::option::Option<::core::cmp::Ordering> {{ {} }} }}",
+                    self.ord_body(true, with.ord)
+                ));
+            }
+            Derivable::Ord => {
+                write_head(&mut out, trait_path);
+                out.lit(&format!(
+                    " {{ #[inline] fn cmp(&self, other: &Self) -> ::core::cmp::Ordering {{ {} }} }}",
+                    self.ord_body(false, false)
+                ));
+            }
             Derivable::ConstParamTy => {
-                format!("{} {{}}", head(&format!("::core::cmp::Eq + {trait_path}")))
+                write_head(&mut out, &format!("::core::cmp::Eq + {trait_path}"));
+                out.lit(" {}");
             }
-        };
-        Ok(marker + &spelled)
+        }
+        Ok(out.finish())
     }
 
     /// The name of `hash`'s own type parameter: one no parameter of the
@@ -497,17 +611,10 @@ impl Target {
         }
     }
 
-    /// rustc's `cs_total_eq_assert`: one `AssertParamIsEq` per field
-    /// type, a simple path type once.
-    fn assert_eq_body(&self) -> String {
-        self.assert_fields_body("::core::cmp::AssertParamIsEq")
-    }
-
     /// One `let _: ASSERT<FieldTy>;` per field type, a simple path type
     /// once (rustc's `assert_ty_bounds` redundancy check).
-    fn assert_fields_body(&self, assert: &str) -> String {
+    fn write_assert_fields(&self, out: &mut Out, assert: &str) {
         let mut seen: Vec<&str> = Vec::new();
-        let mut out = String::new();
         for field in self.cases.iter().flat_map(|case| &case.fields) {
             if let Some(name) = field.simple.as_deref() {
                 if seen.contains(&name) {
@@ -515,9 +622,12 @@ impl Target {
                 }
                 seen.push(name);
             }
-            out.push_str(&format!("let _: {assert}<{}>; ", field.ty));
+            out.lit("let _: ");
+            out.lit(assert);
+            out.lit("<");
+            out.snippet(&field.ty);
+            out.lit(">; ");
         }
-        out
     }
 
     /// rustc's `hash_substructure`.
@@ -592,7 +702,7 @@ impl Target {
             [case] => case.shape == Shape::Unit,
             _ => false,
         };
-        if partial && simple && !trivial && !self.params.iter().any(|&(_, ty)| ty) {
+        if partial && simple && !trivial && !self.params.iter().any(|&(_, ty, _)| ty) {
             return "::core::option::Option::Some(::core::cmp::Ord::cmp(self, other))".to_owned();
         }
         let (call, equal) = match partial {
@@ -847,7 +957,7 @@ pub(super) fn unwrapped(
 fn fields_of(
     cx: &Cx<'_>,
     fields: crate::syntax::ListId,
-    projections: &mut Vec<String>,
+    projections: &mut Vec<Snippet>,
 ) -> Vec<Field> {
     let ast = cx.ast;
     (ast.list(fields).iter())
@@ -871,7 +981,7 @@ fn fields_of(
                 };
                 Some(Field {
                     name: field.name.get().map_or(String::new(), |name| cx.text(name)),
-                    ty: cx.text(ast.node(field.ty).span),
+                    ty: cx.snippet(ast.node(field.ty).span),
                     simple,
                     scalar,
                 })
@@ -901,11 +1011,15 @@ impl Cx<'_> {
         copied(self.src, span)
     }
 
+    fn snippet(&self, span: Span) -> Snippet {
+        copied_snippet(self.src, span)
+    }
+
     /// Pushes each path type under `ty` whose first segment is a type
     /// parameter, other than the parameter itself, once, under the
     /// lifetimes its enclosing binders declare (`x: for<'a> fn(T::S<'a>)`
     /// is bounded `for<'a> T::S<'a>: Clone`).
-    fn projections(&self, ty: NodeId, out: &mut Vec<String>) {
+    fn projections(&self, ty: NodeId, out: &mut Vec<Snippet>) {
         if self.type_params.is_empty() {
             return;
         }
@@ -936,12 +1050,13 @@ impl Cx<'_> {
                     .iter()
                     .any(|p| *p == self.src[ast.node(NodeId::from_index(first)).span.range()])
             {
-                let mut text = self.text(ast.node(node).span);
+                let mut snippet = Snippet::default();
                 if !bound.is_empty() {
-                    text = format!("for<{}> {text}", bound.join(", "));
+                    snippet.push_str(&format!("for<{}> ", bound.join(", ")));
                 }
-                if !out.contains(&text) {
-                    out.push(text);
+                snippet.push_snippet(&self.snippet(ast.node(node).span));
+                if !out.iter().any(|existing| existing.text == snippet.text) {
+                    out.push(snippet);
                 }
             }
             children.clear();
@@ -981,11 +1096,28 @@ fn is_dollar_crate(src: &str, token: &Token) -> bool {
 /// where the original is (`$crate/*LO*/`), which [`Session::append_derived`]
 /// records ([`super::State::dollar_sites`]).
 fn copied(src: &str, span: Span) -> String {
+    copied_snippet(src, span).text
+}
+
+/// [`copied`], keeping the byte ranges of each verbatim source slice so
+/// built-in derives preserve the original token editions of copied types
+/// and bounds.
+fn copied_snippet(src: &str, span: Span) -> Snippet {
     let text = &src[span.range()];
     if !text.contains("$crate") {
-        return text.to_owned();
+        let len = text.len() as u32;
+        let spans = if len > 0 {
+            vec![(0, len, span)]
+        } else {
+            Vec::new()
+        };
+        return Snippet {
+            text: text.to_owned(),
+            spans,
+        };
     }
     let mut out = String::with_capacity(text.len() + 16);
+    let mut spans = Vec::new();
     let mut from = span.lo as usize;
     let mut lexer = Lexer::at(src, from);
     while let Some(Ok(token)) = lexer.next_token() {
@@ -994,13 +1126,35 @@ fn copied(src: &str, span: Span) -> String {
         }
         if is_dollar_crate(src, &token) {
             let hi = token.span.hi as usize + CRATE.len();
+            let lo_in = out.len() as u32;
             out.push_str(&src[from..hi]);
+            if hi > from {
+                spans.push((
+                    lo_in,
+                    out.len() as u32,
+                    Span {
+                        lo: from as u32,
+                        hi: hi as u32,
+                    },
+                ));
+            }
             out.push_str(&format!("/*{}*/", token.span.lo));
             from = hi;
         }
     }
+    let lo_in = out.len() as u32;
     out.push_str(&src[from..span.hi as usize]);
-    out
+    if (span.hi as usize) > from {
+        spans.push((
+            lo_in,
+            out.len() as u32,
+            Span {
+                lo: from as u32,
+                hi: span.hi,
+            },
+        ));
+    }
+    Snippet { text: out, spans }
 }
 
 /// The crate noted after a `$crate`, whose spelling `rest` follows:
@@ -1065,20 +1219,37 @@ fn target(
         };
         let g = *ast.generic(g);
         let name = text(g.name);
-        let bounds = span_of(g.bounds).map(|span| format!(": {}", text(span)));
-        let (spelled, ty) = match (g.kind, g.ty) {
+        let bounds = span_of(g.bounds);
+        let (spelled, ty, has_bounds) = match (g.kind, g.ty) {
             (crate::syntax::GenericKind::Const, Some(ty)) => {
-                (format!("const {name}: {}", text(ast.node(ty).span)), false)
+                let mut s = Snippet::default();
+                s.push_str(&format!("const {name}: "));
+                s.push_snippet(&copied_snippet(src, ast.node(ty).span));
+                (s, false, false)
             }
             (crate::syntax::GenericKind::Type, _) => {
-                (format!("{name}{}", bounds.unwrap_or_default()), true)
+                let mut s = Snippet::default();
+                s.push_str(&name);
+                if let Some(bounds) = bounds {
+                    s.push_str(": ");
+                    s.push_snippet(&copied_snippet(src, bounds));
+                }
+                (s, true, bounds.is_some())
             }
-            _ => (format!("{name}{}", bounds.unwrap_or_default()), false),
+            _ => {
+                let mut s = Snippet::default();
+                s.push_str(&name);
+                if let Some(bounds) = bounds {
+                    s.push_str(": ");
+                    s.push_snippet(&copied_snippet(src, bounds));
+                }
+                (s, false, bounds.is_some())
+            }
         };
         if ty {
             type_params.push(name.clone());
         }
-        params.push((spelled, ty));
+        params.push((spelled, ty, has_bounds));
         // (A constant's name alone would be a type's of that name.)
         args.push(match g.kind {
             crate::syntax::GenericKind::Const => format!("{{{name}}}"),
@@ -1092,7 +1263,8 @@ fn target(
         type_params,
     };
     let mut projections = Vec::new();
-    let predicates = span_of(item.where_clause).map_or(String::new(), text);
+    let predicates =
+        span_of(item.where_clause).map_or_else(Snippet::default, |span| copied_snippet(src, span));
     let unraw_name = unraw(&name).to_owned();
     let cases = match item.kind {
         ItemKind::Struct { shape, fields } => vec![Case {
@@ -1214,17 +1386,31 @@ impl Session<'_> {
         if with != 0 {
             self.state().derived_with.insert(key, with);
         }
+        let dyn_is_path = self.c.krate.edition_of(file) == crate::edition::Edition::E2015;
         let beside = With {
             copy: with & 1 != 0,
             ord: with & 2 != 0,
             trivial_clone: derives.iter().any(|&(d, ..)| d == Derivable::Clone)
                 && self.c.krate.lang_struct("trivial_clone").is_some(),
+            dyn_is_path,
+            foreign_core: None,
         };
-        let mut impls = Vec::with_capacity(derives.len());
-        let dyn_is_path = self.c.krate.edition_of(file) == crate::edition::Edition::E2015;
+        let mut impls: Vec<(Snippet, u32, Span)> = Vec::with_capacity(derives.len());
         for &(d, m, path) in &derives {
-            let mut spelled = target
-                .spell(d, konst, beside)
+            let core = foreign_core(
+                &self.c.krate,
+                self.c.pa8.as_deref().expect("expansion state"),
+                m,
+            );
+            let spelled = target
+                .spell(
+                    d,
+                    konst,
+                    With {
+                        foreign_core: core,
+                        ..beside
+                    },
+                )
                 .map_err(|message| self.name_error(NameError::new(file, path.lo, message)))?;
             // The derive expands where its path is written: the macro that
             // wrote the path is its parent, not the attribute's.
@@ -1233,22 +1419,9 @@ impl Session<'_> {
             let record = &mut self.state().invocations[id as usize];
             record.parent = context;
             record.original = path;
-            // Edition 2015 reads `dyn ::core::..` as a path.
-            if dyn_is_path && d == Derivable::Debug {
-                spelled = spelled.replace(DYN_DEBUG, "&dyn (::core::fmt::Debug)");
-            }
-            // The library a source client names otherwise (`base`) is the
-            // derive macro's crate.
-            if let Some(c) = foreign_core(
-                &self.c.krate,
-                self.c.pa8.as_deref().expect("expansion state"),
-                m,
-            ) {
-                spelled = spelled.replace("::core::", &format!("$crate/*@{c}*/::"));
-            }
             impls.push((spelled, id, path));
         }
-        let copy = self.append_derived(w, item, (&impls, false));
+        let copy = self.append_derived_spelled(w, item, (&impls, false));
         let default = derives.iter().any(|&(d, ..)| d == Derivable::Default);
         self.scope_helpers(w, (&entries, default), copy);
         self.run_procedural_derives(w, derive_id, &entries)?;
@@ -1257,7 +1430,7 @@ impl Session<'_> {
             node: w.outer,
             pos: InvPos::Items(ItemContext::Module),
             textual: w.textual,
-            text_node: NONE,
+            text_node: w.text_node,
             parent: w.parent,
             depth: w.depth,
             waiter: NONE,
@@ -1331,7 +1504,7 @@ impl Session<'_> {
             node: w.outer,
             pos: InvPos::Items(ItemContext::Module),
             textual: w.textual,
-            text_node: NONE,
+            text_node: w.text_node,
             parent: w.parent,
             depth: w.depth,
             waiter: NONE,
@@ -1507,8 +1680,76 @@ impl Session<'_> {
         item: NodeId,
         (impls, keep): (&[(String, u32, Span)], bool),
     ) -> (u32, u32) {
+        let spelled: Vec<(Snippet, u32, Span)> = impls
+            .iter()
+            .map(|&(ref text, id, site)| {
+                (
+                    Snippet {
+                        text: text.clone(),
+                        spans: Vec::new(),
+                    },
+                    id,
+                    site,
+                )
+            })
+            .collect();
+        self.append_derived_spelled(w, item, (&spelled, keep))
+    }
+
+    /// [`Session::append_derived`] over spelled impls that record which
+    /// byte ranges were copied from the item's unit, preserving each copied
+    /// token's edition in [`super::FileInfo::made`].
+    fn append_derived_spelled(
+        &mut self,
+        w: &AttrWork,
+        item: NodeId,
+        (impls, keep): (&[(Snippet, u32, Span)], bool),
+    ) -> (u32, u32) {
         let file = w.ctx.file;
         let (k, state) = self.parts();
+        let unit_edition = k.edition_of(file);
+        let src_len = state.files[file as usize].src_len;
+        let mut made: Vec<(u32, u32, crate::edition::Edition)> = Vec::new();
+        // Precompute copied token editions before appending mutates `text`
+        // (and `origins`), while `text` already contains every `orig_span`.
+        let mut impl_lo = k.files[file as usize].text.len() as u32;
+        for (spelling, _, _) in impls {
+            impl_lo += 1; // '\n'
+            for &(rel_lo, rel_hi, orig_span) in &spelling.spans {
+                let abs_lo = impl_lo + rel_lo;
+                let abs_hi = impl_lo + rel_hi;
+                if orig_span.hi <= src_len {
+                    if unit_edition != crate::edition::Edition::LIBRARY {
+                        made.push((abs_lo, abs_hi, unit_edition));
+                    }
+                    continue;
+                }
+                let text = &k.files[file as usize].text;
+                let mut lexer = Lexer::at(text, orig_span.lo as usize);
+                while let Some(Ok(token)) = lexer.next_token() {
+                    if token.span.lo >= orig_span.hi {
+                        break;
+                    }
+                    if matches!(
+                        token.kind,
+                        TokenKind::Whitespace | TokenKind::LineComment | TokenKind::BlockComment
+                    ) {
+                        continue;
+                    }
+                    let ed = state.edition_at(k, file, token.span.lo);
+                    if ed != crate::edition::Edition::LIBRARY {
+                        let tok_lo = abs_lo + (token.span.lo - orig_span.lo);
+                        let tok_hi = abs_lo + (token.span.hi - orig_span.lo);
+                        made.push((tok_lo, tok_hi, ed));
+                    }
+                }
+            }
+            impl_lo += spelling.text.len() as u32;
+        }
+        let info = &mut state.files[file as usize];
+        for (lo, hi, ed) in made {
+            info.note_made_range(lo, hi, ed);
+        }
         let source = &mut k.files[file as usize];
         let entry = source.ast.node(w.outer).span;
         let item_hi = source.ast.node(item).span.hi.max(entry.hi);
@@ -1526,7 +1767,7 @@ impl Session<'_> {
         for (spelling, id, site) in impls {
             text.push('\n');
             let lo = text.len() as u32;
-            text.push_str(spelling);
+            text.push_str(&spelling.text);
             let hi = text.len() as u32;
             origins.push(OriginRec {
                 lo,

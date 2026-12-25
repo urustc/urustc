@@ -70,6 +70,7 @@ impl Session<'_> {
         let module = self.c.krate.modules[w.ctx.module as usize];
         let entrance = self.entrance();
         if entrance == Entrance::Main || module.scope != w.ctx.scope {
+            self.finish_attr_textual(w);
             return Ok(());
         }
         let file = w.ctx.file;
@@ -82,14 +83,19 @@ impl Session<'_> {
             _ => None,
         };
         let Some(span) = name else {
+            self.finish_attr_textual(w);
             return Ok(());
         };
         let name = source.text[span.range()].to_owned();
         if name == PLACE && module.parent == NONE {
-            self.harness.entry = Some((*w, mac));
+            self.finish_attr_textual(w);
+            let mut entry = *w;
+            entry.text_node = NONE;
+            self.harness.entry = Some((entry, mac));
             return Ok(());
         }
         if entrance != Entrance::Tests {
+            self.finish_attr_textual(w);
             return Ok(());
         }
         let (_, mut path) = self.module_names(w.ctx.module);
@@ -108,7 +114,7 @@ impl Session<'_> {
         let state = self.c.pa8.as_deref().expect("expansion state");
         let source = &k.files[file as usize];
         let (forest, src) = (source.ast.attr_forest(), source.text.as_str());
-        let string = |first, after| crate::lints::attrs::string_value(forest, src, first, after);
+        let string = |first, after| state.attr_string(&source.ast, src, file, (first, after));
         let (mut ignore, mut reason) = (false, None);
         let mut panics = None;
         let attrs = state.effective_attrs(&source.ast, src, file, w.outer);
@@ -212,7 +218,7 @@ impl Session<'_> {
             node: w.outer,
             pos: InvPos::Items(ItemContext::Module),
             textual: w.textual,
-            text_node: NONE,
+            text_node: w.text_node,
             parent: w.parent,
             depth: w.depth,
             waiter: NONE,

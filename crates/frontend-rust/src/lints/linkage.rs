@@ -258,19 +258,20 @@ pub fn used(
 /// Records foreign static `def`'s `#[linkage = "extern_weak"]` (std's
 /// `weak!` and thread-local destructor registration). Other linkages,
 /// and the attribute elsewhere, stay inert.
-pub fn import_linkage(
-    linter: &mut Linter<'_>,
-    def: u32,
-    input: AttrInput,
-    (forest, src): (&Forest, &str),
-) {
+pub fn import_linkage(linter: &mut Linter<'_>, file: u32, def: u32, input: AttrInput, src: &str) {
     let k = linter.k;
     if def == NONE || k.defs[def as usize].kind != DefKind::Static || !k.foreign.contains_key(&def)
     {
         return;
     }
+    let ast = &k.files[file as usize].ast;
     if let AttrInput::Value { first, after } = input
-        && super::attrs::string_value(forest, src, first, after).as_deref() == Some("extern_weak")
+        && linter
+            .expanded
+            .state
+            .attr_string(ast, src, file, (first, after))
+            .as_deref()
+            == Some("extern_weak")
     {
         linter.linkage.weak.insert(def, ());
     }
@@ -563,7 +564,12 @@ pub fn native_libraries(linter: &Linter<'_>) -> LResult<Vec<NativeLibrary>> {
                 let key = crate::tree::ident_name(src, forest.node(start)).map(|(key, _)| key);
                 let value = (end > start + 2
                     && forest.node(start + 1).is_punct(crate::lexer::Punct::Eq))
-                .then(|| super::attrs::string_value(forest, src, start + 2, end))
+                .then(|| {
+                    linter
+                        .expanded
+                        .state
+                        .attr_string(&source.ast, src, file, (start + 2, end))
+                })
                 .flatten();
                 match (key, value) {
                     (Some("name"), Some(value)) => name = Some(value),

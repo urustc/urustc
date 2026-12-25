@@ -195,6 +195,219 @@ fn meta_root(
     }
 }
 
+/// Builds a local [`crate::syntax::Capture`] in `ast` for a `meta` fragment
+/// transcribed from another unit's macro definition so both attribute parsing
+/// (`toks`) and `cfg($m)` evaluation (`input`, `first..end`) stay valid in
+/// this unit.
+fn rebuild_meta_root(
+    ast: &mut crate::syntax::Ast,
+    src: &str,
+    lo: u32,
+    meta_toks: &[(Span, TokenKind)],
+    toks: (u32, u32),
+) -> OpaqueRoot {
+    let slice = &meta_toks[toks.0 as usize..toks.1 as usize];
+    if slice.is_empty() {
+        return OpaqueRoot::Meta {
+            input: 0,
+            first: 0,
+            end: 0,
+            toks,
+        };
+    }
+    let mut builder = crate::tree::TreeBuilder::with_capacity(slice.len() + 2);
+    let end_offset = lo + slice.last().map_or(0, |&(s, _)| s.hi);
+    let open = crate::lexer::Token {
+        span: Span { lo, hi: lo },
+        kind: TokenKind::Punct(crate::lexer::Punct::OpenParen),
+    };
+    let close = crate::lexer::Token {
+        span: Span {
+            lo: end_offset,
+            hi: end_offset,
+        },
+        kind: TokenKind::Punct(crate::lexer::Punct::CloseParen),
+    };
+    let mut ok = builder.push(src, open).is_ok();
+    for &(span, kind) in slice {
+        if !ok {
+            break;
+        }
+        let token = crate::lexer::Token {
+            span: Span {
+                lo: lo + span.lo,
+                hi: lo + span.hi,
+            },
+            kind,
+        };
+        ok = builder.push(src, token).is_ok();
+    }
+    ok = ok && builder.push(src, close).is_ok();
+    let forest = if ok {
+        builder.finish(end_offset).ok()
+    } else {
+        None
+    };
+    let Some(forest) = forest else {
+        return OpaqueRoot::Meta {
+            input: 0,
+            first: 0,
+            end: 0,
+            toks,
+        };
+    };
+    let children = forest.children(0);
+    let id = ast.push_capture(crate::syntax::Capture {
+        span: Span { lo, hi: end_offset },
+        forest,
+    });
+    OpaqueRoot::Meta {
+        input: id.0,
+        first: children.start,
+        end: children.end,
+        toks,
+    }
+}
+
+/// Copies the opaque ref at `span.lo` (and any nested refs inside `span`)
+/// from `src_opaques` to `refs` shifted to image offset `lo`, recording any
+/// cross-unit entries in `cross_metas` for local `Meta` capture fixup.
+fn copy_opaque_token(
+    src_opaques: &[OpaqueRef],
+    span: Span,
+    lo: u32,
+    from_def: bool,
+    refs: &mut Vec<OpaqueRef>,
+    cross_metas: &mut Vec<usize>,
+) {
+    let at = src_opaques.partition_point(|r| r.lo < span.lo);
+    if let Some(found) = src_opaques.get(at).filter(|r| r.lo == span.lo) {
+        let start = refs.len();
+        refs.push(OpaqueRef { lo, ..*found });
+        nested_refs(src_opaques, (span.lo, span.hi), lo, refs);
+        if from_def {
+            cross_metas.extend(start..refs.len());
+        }
+    }
+}
+
+/// Rebuilds local `Meta` captures for any `OpaqueRef` entries copied from
+/// another unit's macro definition.
+fn fixup_cross_metas(
+    source: &mut crate::names::SourceFile,
+    meta_toks: &[(Span, TokenKind)],
+    refs: &mut [OpaqueRef],
+    cross_metas: &[usize],
+) {
+    for &idx in cross_metas {
+        if let OpaqueRoot::Meta { toks, .. } = refs[idx].root {
+            refs[idx].root =
+                rebuild_meta_root(&mut source.ast, &source.text, refs[idx].lo, meta_toks, toks);
+        }
+    }
+}
+
+/// Clears edition-dependent keywords on transcribed tokens whose origin
+/// edition treats them as identifiers.
+fn unreserve_edition_keywords(
+    k: &Crate,
+    state: &State,
+    file: u32,
+    def_file: u32,
+    toks: &mut [Tok],
+    candidates: &[(usize, macros::Origin, u32)],
+) {
+    for &(tok_idx, spelled, orig_lo) in candidates {
+        let unit = match spelled {
+            macros::Origin::Definition => def_file,
+            macros::Origin::Invocation => file,
+        };
+        let edition = state.edition_at(k, unit, orig_lo);
+        if toks[tok_idx].kw.is_some_and(|kw| !kw.reserved_in(edition)) {
+            toks[tok_idx].kw = None;
+        }
+    }
+}
+
+/// Borrows `files[file]` mutably together with `files[def_file].opaques`
+/// when a macro is defined in a different unit.
+fn split_file_opaques(
+    files: &mut [FileInfo],
+    file: u32,
+    def_file: u32,
+) -> (&mut FileInfo, Option<&[OpaqueRef]>) {
+    if def_file == file {
+        (&mut files[file as usize], None)
+    } else if file < def_file {
+        let (a, b) = files.split_at_mut(def_file as usize);
+        (&mut a[file as usize], Some(b[0].opaques.as_slice()))
+    } else {
+        let (a, b) = files.split_at_mut(file as usize);
+        (&mut b[0], Some(a[def_file as usize].opaques.as_slice()))
+    }
+}
+
+/// Appends the spelling, token, opaque reference and origins of one
+/// `Piece::Opaque` capture.
+#[allow(clippy::too_many_arguments)]
+fn emit_opaque_piece(
+    site: MetaSite<'_>,
+    text: &str,
+    file: u32,
+    (id, lo, base): (u32, u32, u32),
+    image: &mut String,
+    toks: &mut Vec<Tok>,
+    refs: &mut Vec<OpaqueRef>,
+    meta_new: &mut Vec<(Span, TokenKind)>,
+    origins: &mut Origins<'_>,
+) -> (u32, macros::Capture) {
+    let macros = &site.engine.macros;
+    let found = macros.captures[id as usize];
+    let (src_lo, src_hi) = match found.spelling {
+        Spelling::Source(a, b) => {
+            image.push_str(&text[a as usize..b as usize]);
+            (a, b)
+        }
+        Spelling::Image(a, b) => {
+            image.push_str(&macros.images[a as usize..b as usize]);
+            (a, b)
+        }
+    };
+    let hi = base + image.len() as u32;
+    image.push(' ');
+    toks.push(Tok {
+        span: Span { lo, hi },
+        kind: Some(TokenKind::Opaque),
+        kw: None,
+    });
+    let opaques = site.opaques;
+    let root = fragment_root(site, &found, meta_new);
+    refs.push(OpaqueRef {
+        lo,
+        fragment: found.frag.grammar().expect("an opaque fragment parses"),
+        root,
+        spelling_lo: found.base,
+        capture: id,
+    });
+    match found.spelling {
+        Spelling::Source(a, b) => {
+            nested_refs(opaques, (a, b), lo, refs);
+            origins.push(OriginRec {
+                lo,
+                hi,
+                file,
+                src_lo,
+                src_hi,
+                context: INHERIT,
+            });
+        }
+        // An image of the capture's tokens: each token's own source, so
+        // spans inside it resolve.
+        Spelling::Image(a, b) => image_origins(&macros.image_spans, (a, b), lo, file, origins),
+    }
+    (hi, found)
+}
+
 /// The documentation comment of `text` with body `body`: its span and its
 /// token.
 fn comment(text: &str, inner: bool, body: Span) -> (Span, TokenKind) {
@@ -268,8 +481,10 @@ impl Session<'_> {
         } else {
             sites.partition_point(|s| s.0 < first_piece)
         };
-        let info = &mut state.files[file as usize];
+        let (info, def_opaques) = split_file_opaques(&mut state.files, file, def_file);
         let opaques = &info.opaques;
+        let mut cross_metas: Vec<usize> = Vec::new();
+        let mut edition_kws: Vec<(usize, macros::Origin, u32)> = Vec::new();
         let origins = &mut Origins {
             records: &mut info.origins,
             join: !state.config.lists_definitions,
@@ -322,14 +537,29 @@ impl Session<'_> {
                         metavars.push(var);
                     }
                     image.push(' ');
-                    toks.push(classify_bytes(slice.as_bytes(), Span { lo, hi }, kind));
+                    let tok = classify_bytes(slice.as_bytes(), Span { lo, hi }, kind);
+                    if tok
+                        .kw
+                        .is_some_and(|kw| !kw.reserved_in(crate::edition::Edition::E2015))
+                    {
+                        edition_kws.push((toks.len(), spelled, span.lo));
+                    }
+                    toks.push(tok);
                     if kind == TokenKind::Opaque {
-                        // A token-tree substitution of an opaque fragment.
-                        let at = opaques.partition_point(|r| r.lo < span.lo);
-                        if let Some(found) = opaques.get(at).filter(|r| r.lo == span.lo) {
-                            refs.push(OpaqueRef { lo, ..*found });
-                            nested_refs(opaques, (span.lo, span.hi), lo, &mut refs);
-                        }
+                        let from_def = spelled == macros::Origin::Definition && def_file != file;
+                        let src_opaques = if from_def {
+                            def_opaques.unwrap_or(opaques.as_slice())
+                        } else {
+                            opaques.as_slice()
+                        };
+                        copy_opaque_token(
+                            src_opaques,
+                            span,
+                            lo,
+                            from_def,
+                            &mut refs,
+                            &mut cross_metas,
+                        );
                     }
                     let mut origin = defined(Span { lo, hi }, span);
                     if spelled == macros::Origin::Invocation {
@@ -339,24 +569,24 @@ impl Session<'_> {
                 }
                 Piece::Opaque(capture) => {
                     let id = expansion.captures.0 + capture;
-                    let found = macros.captures[id as usize];
-                    let (src_lo, src_hi) = match found.spelling {
-                        Spelling::Source(a, b) => {
-                            image.push_str(&text[a as usize..b as usize]);
-                            (a, b)
-                        }
-                        Spelling::Image(a, b) => {
-                            image.push_str(&macros.images[a as usize..b as usize]);
-                            (a, b)
-                        }
+                    let site = MetaSite {
+                        ast: &k.files[file as usize].ast,
+                        node: p.node,
+                        opaques,
+                        engine: &state.engine,
+                        meta_base,
                     };
-                    let hi = base + image.len() as u32;
-                    image.push(' ');
-                    toks.push(Tok {
-                        span: Span { lo, hi },
-                        kind: Some(TokenKind::Opaque),
-                        kw: None,
-                    });
+                    let (hi, found) = emit_opaque_piece(
+                        site,
+                        text,
+                        file,
+                        (id, lo, base),
+                        &mut image,
+                        &mut toks,
+                        &mut refs,
+                        &mut meta_new,
+                        origins,
+                    );
                     let at = first_piece + index as u32;
                     if let Some(var) = MetaVar::next_at(
                         sites,
@@ -370,39 +600,6 @@ impl Session<'_> {
                             recorder.var(Span { lo: a, hi: b }, var.site);
                         }
                         metavars.push(var);
-                    }
-                    let site = MetaSite {
-                        ast: &k.files[file as usize].ast,
-                        node: p.node,
-                        opaques,
-                        engine: &state.engine,
-                        meta_base,
-                    };
-                    let root = fragment_root(site, &found, &mut meta_new);
-                    refs.push(OpaqueRef {
-                        lo,
-                        fragment: found.frag.grammar().expect("an opaque fragment parses"),
-                        root,
-                        spelling_lo: found.base,
-                        capture: id,
-                    });
-                    match found.spelling {
-                        Spelling::Source(a, b) => {
-                            nested_refs(opaques, (a, b), lo, &mut refs);
-                            origins.push(OriginRec {
-                                lo,
-                                hi,
-                                file,
-                                src_lo,
-                                src_hi,
-                                context: INHERIT,
-                            });
-                        }
-                        // An image of the capture's tokens: each token's
-                        // own source, so spans inside it resolve.
-                        Spelling::Image(a, b) => {
-                            image_origins(&macros.image_spans, (a, b), lo, file, origins)
-                        }
                     }
                 }
                 Piece::Crate(span) => {
@@ -458,6 +655,17 @@ impl Session<'_> {
         let text = &mut k.files[file as usize].text;
         text.push('\n');
         text.push_str(&image);
+        if !cross_metas.is_empty() {
+            fixup_cross_metas(
+                &mut k.files[file as usize],
+                &state.engine.macros.meta_toks,
+                &mut refs,
+                &cross_metas,
+            );
+        }
+        if !edition_kws.is_empty() {
+            unreserve_edition_keywords(k, state, file, def_file, &mut toks, &edition_kws);
+        }
         if !recorder.is_empty() {
             let found = forwards(
                 (k, state),

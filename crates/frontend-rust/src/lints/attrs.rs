@@ -504,7 +504,8 @@ fn contracts(
                 let message = match item.input {
                     AttrInput::Word => None,
                     AttrInput::Value { first, after } => {
-                        match string_value(forest, src, first, after) {
+                        let state = &linter.expanded.state;
+                        match state.attr_string(&source.ast, src, file, (first, after)) {
                             Some(message) => Some(message),
                             None => return error(MUST_USE_MESSAGE),
                         }
@@ -650,7 +651,7 @@ fn contracts(
                 linkage::used(linter, (file, at), def, item.input, (forest, src))?;
             }
             (Some("linkage"), None, _) => {
-                linkage::import_linkage(linter, def, item.input, (forest, src))
+                linkage::import_linkage(linter, file, def, item.input, src)
             }
             // The panic handler is exported as the weak language item a
             // source core's extern blocks declare.
@@ -672,7 +673,7 @@ fn contracts(
                     && def != NONE
                     && linter.expanded.state.config.unwind
                     && matches!(item.input, AttrInput::Value { first, after }
-                        if string_value(forest, src, first, after).as_deref()
+                        if linter.expanded.state.attr_string(&source.ast, src, file, (first, after)).as_deref()
                             == Some("eh_personality")) =>
             {
                 linkage::internal_symbol(linter, def)

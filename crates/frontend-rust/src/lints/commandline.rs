@@ -42,13 +42,13 @@ impl Default for CommandLine {
 }
 
 impl CommandLine {
-    /// The levels a crate's root attributes start from. A name this
-    /// compiler has no lint for, a tool's among them, sets nothing, as an
-    /// attribute's does.
-    pub fn base(&self) -> Levels {
+    /// The levels a crate's root attributes start from in `edition`. A name
+    /// this compiler has no lint for, a tool's among them, sets nothing, as
+    /// an attribute's does.
+    pub fn base(&self, edition: crate::edition::Edition) -> Levels {
         let mut levels = Levels {
             cap: self.cap,
-            ..Levels::DEFAULT
+            ..Levels::for_edition(edition)
         };
         levels.levels[Lint::NonCamelCaseTypes as usize] = Level::Warn;
         for (level, forced, name) in &self.specs {
@@ -81,11 +81,13 @@ impl CommandLine {
 impl Linter<'_> {
     /// The levels the root attributes of graph crate `krate` start from.
     pub(super) fn base_levels(&self, krate: u32) -> Levels {
+        let root_file = self.k.modules[self.k.root_of_crate(krate) as usize].file;
+        let edition = self.k.edition_of(root_file);
         match &self.expanded.state.config.session {
-            Some(session) if session.krate == krate => session.lints.base(),
+            Some(session) if session.krate == krate => session.lints.base(edition),
             _ => Levels {
                 cap: self.cap,
-                ..Levels::DEFAULT
+                ..Levels::for_edition(edition)
             },
         }
     }

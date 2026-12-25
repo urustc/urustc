@@ -98,7 +98,7 @@ pub const PRINT: &[(&str, Class)] = &[
     ("supported-crate-types", Unstable),
     ("sysroot", Accepted),
     ("target-cpus", Rejected),
-    ("target-features", Rejected),
+    ("target-features", Accepted),
     ("target-libdir", Accepted),
     ("target-list", Rejected),
     ("target-spec-json", Unstable),

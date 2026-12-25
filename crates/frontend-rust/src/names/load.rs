@@ -673,7 +673,11 @@ impl Loader<'_> {
         {
             return Ok(None);
         }
-        let path_attr = walk::path_attr(ast, &source.text, &attrs);
+        let captured = (self
+            .generated
+            .filter(|&(generated, _)| generated == file_id))
+        .and_then(|(_, ext)| ext.captured);
+        let path_attr = walk::path_attr(ast, &source.text, &attrs, captured);
         let mut no_implicit_prelude =
             walk::has_word_attr(ast, &source.text, &attrs, "no_implicit_prelude");
         let spelling = spelling.to_owned();

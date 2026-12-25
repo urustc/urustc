@@ -104,6 +104,7 @@ pub enum Print {
     HostTuple,
     SplitDebuginfo,
     Sysroot,
+    TargetFeatures,
     TargetLibdir,
 }
 
@@ -116,6 +117,7 @@ impl Print {
             "host-tuple" => Print::HostTuple,
             "split-debuginfo" => Print::SplitDebuginfo,
             "sysroot" => Print::Sysroot,
+            "target-features" => Print::TargetFeatures,
             "target-libdir" => Print::TargetLibdir,
             _ => return None,
         })

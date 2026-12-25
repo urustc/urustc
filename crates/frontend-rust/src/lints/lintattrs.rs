@@ -304,7 +304,7 @@ pub fn forbidden(k: &Crate, state: &crate::expand::State) -> Vec<(u32, LintError
             continue;
         };
         let mut current = match parent {
-            NONE => Levels::DEFAULT,
+            NONE => Levels::for_edition(k.edition_of(link.file)),
             parent => levels[parent as usize],
         };
         let forest = ast.attr_forest();

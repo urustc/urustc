@@ -499,6 +499,9 @@ pub struct State {
     /// Kept attributes whose feature the crate must enable.
     gated: Vec<gates::GatedAttr>,
     attribute_values: FxMap<u64, NodeId>,
+    /// The macros whose deprecation note a macro call gives: each with its
+    /// value's unit and first token node.
+    late_notes: Vec<(u32, (u32, u32))>,
     /// The derive helper attributes in scope, per unit.
     pub(crate) helper_scopes: FxMap<u32, Vec<derive::HelperScope>>,
     /// The names of the loaded procedural derive entries, and the course
@@ -697,7 +700,7 @@ impl State {
         )
         .map_err(|(offset, message)| NameError::new(file, offset, message))?;
         let deprecation =
-            crate::sysroot::deprecation::of_attrs(&source.ast, &source.text, &attrs, self.staged);
+            crate::sysroot::deprecation::of_attrs(self, (&source.ast, &source.text), file, &attrs);
         let allow = allowance(&source.ast, &source.text, &attrs, bound.as_deref());
         let features = library_allowance(&source.ast, &source.text, &attrs);
         let name = k.defs[def as usize].name;
@@ -825,7 +828,12 @@ impl State {
             let at = (file, deprecation.at);
             self.deprecated_attr = Some(self.deprecated_attr.map_or(at, |first| first.min(at)));
             if deprecation.in_effect {
-                self.deprecated.insert(mac, deprecation.note);
+                match deprecation.late {
+                    Some((first, _)) => self.late_notes.push((mac, (file, first))),
+                    None => {
+                        self.deprecated.insert(mac, deprecation.note);
+                    }
+                }
             }
         }
     }
@@ -877,7 +885,7 @@ impl State {
         let allow = allowance(&source.ast, &source.text, &attrs, bound.as_deref());
         let features = library_allowance(&source.ast, &source.text, &attrs);
         let deprecation =
-            crate::sysroot::deprecation::of_attrs(&source.ast, &source.text, &attrs, self.staged);
+            crate::sysroot::deprecation::of_attrs(self, (&source.ast, &source.text), file, &attrs);
         let ast = &source.ast;
         let pa7 = self
             .engine
@@ -1792,6 +1800,7 @@ pub fn expand_crate(
         found_values: Vec::new(),
         gated: Vec::new(),
         attribute_values: FxMap::default(),
+        late_notes: Vec::new(),
         helper_scopes: FxMap::default(),
         derive_entries: Vec::new(),
         course_derived: Vec::new(),
@@ -1937,7 +1946,9 @@ impl Expanded {
             // A `#[cfg($m)]` attribute reads its `meta` fragment where the
             // invocation holds it.
             let metas = info.opaques.iter().filter_map(|r| match r.root {
-                OpaqueRoot::Meta { input, .. } => Some(crate::syntax::CaptureId(input)),
+                OpaqueRoot::Meta {
+                    input, first, end, ..
+                } if first < end => Some(crate::syntax::CaptureId(input)),
                 _ => None,
             });
             file.ast.release_post_expand(keep_macros, metas);
@@ -2326,7 +2337,10 @@ impl Session<'_> {
                 Some(Work::Attr(work)) => {
                     match self.resolve_attr(&work, force)? {
                         Resolved::Undetermined => self.undetermined.push(Work::Attr(work)),
-                        Resolved::Missing => progress = true,
+                        Resolved::Missing => {
+                            self.finish_attr_textual(&work);
+                            progress = true;
+                        }
                         Resolved::Macro(mac) => {
                             progress = true;
                             self.apply_attr(&work, mac)?;

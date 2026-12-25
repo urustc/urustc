@@ -1904,7 +1904,7 @@ impl Ast {
         LitId(self.literals.len() as u32 - 1)
     }
 
-    fn push_capture(&mut self, capture: Capture) -> CaptureId {
+    pub(crate) fn push_capture(&mut self, capture: Capture) -> CaptureId {
         self.captures.push(capture);
         CaptureId(self.captures.len() as u32 - 1)
     }
