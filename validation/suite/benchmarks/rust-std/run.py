@@ -52,6 +52,17 @@ def sources(root):
     return {str(path.relative_to(library)): timing.sha(path) for path in library.rglob('*.rs')}
 
 
+REQUIRED_CRATES = frozenset({'core', 'alloc', 'std', 'test'})
+
+
+def validate_std_crates(done, failed, label):
+    """Requires a clean Cargo build containing all declared standard-library targets (`core`, `alloc`, `std`, `test`)."""
+    built = {key[0] if isinstance(key, tuple) else key for key in done}
+    missing = sorted(REQUIRED_CRATES - built)
+    if failed or missing:
+        raise RuntimeError(f'{label} standard library build incomplete: failed={failed}, missing={missing}')
+
+
 class Library:
     """The builds of the library by both compilers, in a folder of their own."""
 
@@ -92,11 +103,15 @@ class Library:
             workspace=self.client, level='3', check=False, jobs=1, measure=self.measure,
             cargo=[*self.vendored, '-Zbuild-std=std,test', '-Zbuild-std-features=panic-unwind', '--target', TARGET])
         done, failed = costs.build(str(self.rustc), options, folder, environment(self.directory, **self.cargo))
-        if 'std' not in {key[0] for key in done}:
-            raise SystemExit(f'rustc does not build its library: {failed}\n{(folder / "log").read_text()[-3000:]}')
+        try:
+            validate_std_crates(done, failed, 'rustc')
+        except RuntimeError as error:
+            raise SystemExit(f'{error}\n{(folder / "log").read_text()[-3000:]}') from error
         sizes = {path.name.rpartition('-')[0].removeprefix('lib'): code_size(path)
                  for path in (folder / 'target' / TARGET / 'release/deps').glob('*.rlib')}
-        return {key[0]: dict(line, code=sizes[key[0]]) for key, line in done.items() if key[0] in sizes}
+        found = {key[0]: dict(line, code=sizes[key[0]]) for key, line in done.items() if key[0] in sizes}
+        validate_std_crates(found, [], 'rustc-artifacts')
+        return found
 
     def by_urustc(self):
         """What urustc costs on each crate, whose files must become what they were."""
@@ -112,6 +127,7 @@ class Library:
             found[name] = dict(row, code=code_size(self.folder / f'lib{name}.rlib'))
         if self.outputs() != self.expected:
             raise SystemExit('urustc builds two different libraries from the same sources')
+        validate_std_crates(found, [], 'urustc')
         return found
 
     def run(self, label, _phase, block, position):

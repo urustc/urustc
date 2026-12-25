@@ -10,5 +10,6 @@ flate2 = { version = "1", optional = true }
 
 [features]
 compression = ["dep:flate2"]
+borrowed-results = []
 
 [workspace]

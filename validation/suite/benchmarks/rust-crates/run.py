@@ -67,6 +67,8 @@ def errors(log, folder):
 def outputs(target):
     """The digests of what a build made for its user."""
     release = target / 'release'
+    if not release.is_dir():
+        return {}
     return {path.name: timing.sha(path) for path in sorted(release.iterdir()) if path.is_file() and path.suffix != '.d'
             and not path.name.startswith('.')}
 
@@ -92,7 +94,7 @@ class Crate:
                                   measure=self.args.measure, cargo=self.settings.get('cargo_opts', '').split())
 
     def cold(self, label):
-        """Builds everything, and returns the cost of each unit, the failed ones and the elapsed seconds."""
+        """Builds everything, and returns the cost of each unit, failed units, outputs and elapsed seconds."""
         started = time.monotonic()
         folder = self.directory / label
         folder.mkdir()
@@ -101,7 +103,13 @@ class Crate:
         log = (folder / 'log').read_text()
         if self.args.logs:
             (self.args.logs / f'{self.name}-O{self.level}-{label}.log').write_text(log)
-        return dict(done=done, failed=failed, elapsed=elapsed, errors=errors(log, self.source))
+        cargo_failed = [unit for unit in failed if unit[0] == costs.CARGO_FAILURE_NAME]
+        unit_failed = [unit for unit in failed if unit[0] != costs.CARGO_FAILURE_NAME]
+        found_errors = errors(log, self.source)
+        if cargo_failed and not found_errors:
+            found_errors = [f'error: cargo exited {cargo_failed[0][1]}']
+        return dict(done=done, failed=unit_failed, cargo_failed=bool(cargo_failed), elapsed=elapsed,
+                    errors=found_errors, outputs=outputs(folder / 'target'))
 
     def again(self, label, *_):
         """Compiles the crate alone once more."""
@@ -109,7 +117,10 @@ class Crate:
         # Cargo compares dates, and a build may end within the second that it began in.
         date = time.time() + 1
         os.utime(file, (date, date))
-        lines, _ = costs.run_cargo(self.compilers[label], self.options(1), self.directory / label, self.environment)
+        lines, _, returncode = costs.run_cargo(self.compilers[label], self.options(1), self.directory / label,
+                                               self.environment)
+        if returncode:
+            raise RuntimeError(f'{self.name}: {label} cargo exited {returncode} on rebuild')
         lines = [line for line in lines if own(line)]
         if not lines or any(line['status'] for line in lines):
             raise RuntimeError(f'{self.name}: {label} compiled the crate the first time only')
@@ -120,21 +131,39 @@ class Crate:
         builds = {label: self.cold(label) for label in LABELS}
         shared = set(builds['urustc']['done']) & set(builds['rustc']['done'])
         dependencies = [key for key in shared if not builds['rustc']['done'][key]['primary']]
-        # A build script may try a feature and expect the failure, so what fails with both compilers is not a fault.
-        failed = sorted({unit[0] for unit in builds['urustc']['failed']} - {unit[0] for unit in builds['rustc']['failed']})
+        only_urustc = sorted(' '.join(str(p) for p in key[:3]) for key in set(builds['urustc']['done']) - shared)
+        only_rustc = sorted(' '.join(str(p) for p in key[:3]) for key in set(builds['rustc']['done']) - shared)
+        # Match build-script probes by full unit identity (name, version, kind, features, target), never bare name.
+        rustc_probes = set(builds['rustc']['failed'])
+        failed_units = sorted(set(builds['urustc']['failed']) - rustc_probes)
+        failed = [' '.join(str(p) for p in unit[:3]).strip() for unit in failed_units]
+        if builds['urustc']['cargo_failed'] and not failed:
+            failed.append('cargo')
+        rustc_primary = {key[:-1] for key, line in builds['rustc']['done'].items() if own(line)}
+        urustc_primary = {key[:-1] for key, line in builds['urustc']['done'].items() if own(line)}
+        missing_primary = sorted(' '.join(str(p) for p in key[:3]).strip() for key in rustc_primary - urustc_primary)
         row = dict(name=self.name, level=self.level, elapsed={label: builds[label]['elapsed'] for label in LABELS},
-                   dependencies=dict(units=len(dependencies), **{label: {
-                       name: sum(builds[label]['done'][key][name] for key in dependencies)
-                       for name in ('cpu', self.args.measure)} for label in LABELS}))
-        if not any(own(line) for line in builds['rustc']['done'].values()):
+                   dependencies=dict(units=len(dependencies), only_urustc=only_urustc, only_rustc=only_rustc,
+                                     **{label: {
+                                         name: sum(builds[label]['done'][key][name] for key in dependencies)
+                                         for name in ('cpu', self.args.measure)} for label in LABELS}))
+        if builds['rustc']['cargo_failed'] or not rustc_primary:
             raise RuntimeError(f'rustc does not build {self.name}: {builds["rustc"]["errors"]}')
-        if failed or not any(own(line) for line in builds['urustc']['done'].values()):
-            return dict(row, status='failed', failed=failed, errors=builds['urustc']['errors'])
+        if failed or builds['urustc']['cargo_failed'] or missing_primary:
+            errs = list(builds['urustc']['errors'])
+            if missing_primary and not errs:
+                errs.append(f'error: missing primary targets: {", ".join(missing_primary)}')
+            return dict(row, status='failed', failed=failed + missing_primary, errors=errs)
+        expected_outputs = builds['urustc']['outputs']
+        if not expected_outputs:
+            return dict(row, status='failed', failed=[], errors=['error: urustc cold build produced no artifacts'])
         # rustc-perf runs its most expensive crates once, and here they get one run of each compiler.
         orders = ('AB', 'BA') if self.settings.get('runs') == 1 else ('ABBA', 'BAAB')
         rows = timing.observations(self.again, 'rustc', 'urustc', self.args.blocks, orders=orders)
         row['samples'] = [{name: value for name, value in each.items() if name != 'outputs'} for each in rows]
-        if any(each['outputs'] != rows[-1 if each['side'] == rows[-1]['side'] else -2]['outputs']
+        row['runs'] = sum(1 for each in rows if each['label'] == 'urustc')
+        # Compare every candidate rebuild against the independent cold build's non-empty artifact inventory.
+        if any(not each['outputs'] or each['outputs'] != expected_outputs
                for each in rows if each['label'] == 'urustc'):
             return dict(row, status='failed', failed=[], errors=['error: two compilations by urustc differ'])
         for name in {'cpu', 'seconds', self.args.measure}:

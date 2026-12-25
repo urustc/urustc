@@ -7,7 +7,7 @@
 //! Without arguments it prints the names of its benchmarks.
 
 pub mod benchmark;
-mod measure;
+pub mod measure;
 
 /// The contents of a gzip archive, which is part of the program.
 #[cfg(feature = "compression")]

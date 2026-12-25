@@ -62,43 +62,63 @@ def rust_std(measure='instructions'):
                              apart=dict(urustc={'compiler_builtins': dict(cpu=0.4)}, rustc={})))
 
 
-def rust_crates(failed=True, measure='instructions'):
+def rust_crates(failed=True, measure='instructions', failed_names=None, ratio_by_name=None):
     document = self_build()
     for name in ('builds', 'units', 'paired'):
         del document[name]
     document['metadata']['measure'] = measure
-    ok_row = dict(name='syn-2.0.101', level='3', status='ok',
-                  cpu=rust.timing.summarize(rows(10.0, 4.0)),
-                  instructions=rust.timing.summarize(rows(20e9, 8e9)),
-                  memory=dict(urustc=1.5e8, rustc=3e8),
-                  elapsed=dict(urustc=3.0, rustc=7.0),
-                  dependencies=dict(units=4, urustc=dict(cpu=2.0, instructions=4e9),
-                                    rustc=dict(cpu=5.0, instructions=10e9)))
-    crate_rows = [ok_row]
-    if failed:
-        crate_rows.append(dict(name='eza-0.21.2', level='3', status='failed',
-                               errors=['error: trait bound not satisfied (eza/src/main.rs:1:1)'],
-                               elapsed=dict(urustc=1.0, rustc=9.0),
-                               dependencies=dict(units=2, urustc=dict(cpu=1.0, instructions=2e9),
-                                                 rustc=dict(cpu=3.0, instructions=6e9))))
+    manifest = rust.rustc_perf.manifest()
+    document['metadata']['rustc_perf_commit'] = manifest['source']['commit']
+    fail_set = set(failed_names) if failed_names is not None else ({'eza-0.21.2'} if failed else set())
+    ratios = ratio_by_name or {}
+    crate_rows = []
+    for level in ('0', '3'):
+        for name in manifest['crates']:
+            if level == '3' and name in fail_set:
+                crate_rows.append(dict(name=name, level=level, status='failed',
+                                       errors=[f'error: trait bound not satisfied ({name}/src/main.rs:1:1)'],
+                                       elapsed=dict(urustc=1.0, rustc=9.0),
+                                       dependencies=dict(units=2, urustc=dict(cpu=1.0, instructions=2e9),
+                                                         rustc=dict(cpu=3.0, instructions=6e9))))
+            else:
+                cand = 4.0 * ratios.get(name, 1.0) if level == '3' else 5.0 * ratios.get(name, 1.0)
+                crate_rows.append(dict(name=name, level=level, status='ok',
+                                       cpu=rust.timing.summarize(rows(10.0, cand)),
+                                       instructions=rust.timing.summarize(rows(20e9, 8e9)),
+                                       memory=dict(urustc=1.5e8, rustc=3e8),
+                                       elapsed=dict(urustc=3.0, rustc=7.0),
+                                       dependencies=dict(units=4, urustc=dict(cpu=2.0, instructions=4e9),
+                                                         rustc=dict(cpu=5.0, instructions=10e9))))
     out = dict(document, suite='rust-crates', crates=crate_rows)
-    rust.judged(out, crate_rows, {'3': 'compile-O3'}, lambda row: row['cpu']['ratio'])
-    out['failures']['compile-O0'] = 0
-    out['speeds']['compile-O0'] = 2.0
+    rust.judged(out, crate_rows, {'0': 'compile-O0', '3': 'compile-O3'}, lambda row: row['cpu']['ratio'])
     return out
 
 
-def rust_runtime(failed=True):
+def rust_runtime(failed=True, failed_names=None, cpu_by_name=None, verified_by_name=None):
     document = self_build()
     for name in ('builds', 'units', 'paired'):
         del document[name]
-    ok_row = dict(name='parsing', level='3', status='ok', errors=[], mean=0.8,
-                  benchmarks={'json': dict(urustc=dict(cpu=0.008, instructions=16e6),
-                                           rustc=dict(cpu=0.010, instructions=20e6))})
-    program_rows = [ok_row]
-    if failed:
-        program_rows.append(dict(name='svg', level='3', status='failed',
-                                 errors=['error: index implementation is ambiguous']))
+    manifest = rust.rustc_perf.manifest()
+    document['metadata']['rustc_perf_commit'] = manifest['source']['commit']
+    fail_set = set(failed_names) if failed_names is not None else ({'svg'} if failed else set())
+    cpus = cpu_by_name or {}
+    verified_map = verified_by_name or {}
+    program_rows = []
+    for name in manifest['programs']:
+        if name in fail_set:
+            program_rows.append(dict(name=name, level='3', status='failed',
+                                     errors=[f'error: build failed for {name}']))
+        else:
+            is_verified = verified_map.get(name, name != 'css')
+            u_cpu = cpus.get(name, 0.008)
+            checksum = '12345' if is_verified else '-'
+            program_rows.append(dict(
+                name=name, level='3', status='ok', errors=[], mean=u_cpu / 0.010,
+                verified=1 if is_verified else 0, unverified=0 if is_verified else 1,
+                benchmarks={'bench': dict(
+                    urustc=dict(cpu=u_cpu, instructions=16e6, checksum=checksum, verified=is_verified),
+                    rustc=dict(cpu=0.010, instructions=20e6, checksum=checksum, verified=is_verified),
+                    verified=is_verified)}))
     out = dict(document, suite='rust-runtime', programs=program_rows)
     rust.judged(out, program_rows, {'3': 'runtime'}, lambda row: row['mean'])
     return out
@@ -135,9 +155,27 @@ class Reports(TestCase):
         self.assertEqual(same['revision'], 'b' * 40)
         self.assertIn(['Build at `-O3`, CPU s', '5.0', '6.0', '+20.0%'], same['rows'])
         other = rust.changes(now, [self_build(cpu='AMD EPYC 9V74')])
-        self.assertEqual([row[0] for row in other['rows']], [
-            'Compiling at `-O0`', 'Compiling at `-O3`', 'Generated code at `-O3`'])
+        self.assertEqual(other['rows'], [])
+        self.assertEqual(other['incompatible'], 'different processor')
+        diff_measure = rust.changes(now, [dict(old, metadata=dict(old['metadata'], measure='instructions'))])
+        self.assertEqual(diff_measure['rows'], [])
+        self.assertEqual(diff_measure['incompatible'], 'different measurement method')
         self.assertIsNone(rust.changes(now, []))
+
+    def test_changes_compare_shared_workload_intersection_and_report_coverage(self):
+        # When a slow program ('nes') fails in `now`, the surviving programs have identical times (0.0% change),
+        # so the delta MUST be 0.0% rather than a false speedup, and `lost` lists `runtime: nes`.
+        past = rust_runtime(failed=False, cpu_by_name={'nes': 0.020})
+        now = rust_runtime(failed_names={'nes'}, cpu_by_name={'nes': 0.020})
+        found = rust.changes(now, [past])
+        self.assertEqual(found['lost'], ['runtime: nes'])
+        self.assertEqual(found['gained'], [])
+        self.assertIn(['Generated code at `-O3`', '1.250×', '1.250×', '+0.0%'], found['rows'])
+        # Conversely, when a program starts passing, it appears in `gained` without distorting shared speed.
+        recovered = rust.changes(past, [now])
+        self.assertEqual(recovered['gained'], ['runtime: nes'])
+        self.assertEqual(recovered['lost'], [])
+        self.assertIn(['Generated code at `-O3`', '1.250×', '1.250×', '+0.0%'], recovered['rows'])
 
     def test_changes_list_only_notable_counts_of_one_measure(self):
         found = rust.changes(codegen(3e6), [codegen(2e6)])
@@ -159,8 +197,10 @@ class Reports(TestCase):
         runtime_text = rust.markdown(rust_runtime(failed=True))
         self.assertIn('## Programs that fail', runtime_text)
         self.assertIn('* **svg** at `-O3`', runtime_text)
-        self.assertIn('| parsing | 1.25× |', runtime_text)
-        self.assertIn('| parsing: json | 8.00 | 10.00 | 0.80 | 16 | 20 | 0.80 |', runtime_text)
+        self.assertIn('| parsing | 1.25× | 1 | 0 |', runtime_text)
+        self.assertIn('| css | 1.25× | 0 | 1 |', runtime_text)
+        self.assertIn('| parsing: bench | 8.00 | 10.00 | 0.80 | 16 | 20 | 0.80 | verified |', runtime_text)
+        self.assertIn('| css: bench | 8.00 | 10.00 | 0.80 | 16 | 20 | 0.80 | unverified |', runtime_text)
 
         self.assertNotIn('## Crates that fail', rust.markdown(rust_crates(failed=False)))
         self.assertNotIn('## Programs that fail', rust.markdown(rust_runtime(failed=False)))
@@ -210,6 +250,15 @@ class Publication(TestCase):
         del missing['speeds']['compile-O3']
         with self.assertRaises(KeyError):
             self.publish(missing)
+        # Missing or duplicate workload rows must be rejected at publication.
+        short_runtime = rust_runtime(failed=False)
+        short_runtime['programs'] = short_runtime['programs'][:1]
+        with self.assertRaises(ValueError):
+            self.publish(short_runtime)
+        dup_runtime = rust_runtime(failed=False)
+        dup_runtime['programs'].append(dup_runtime['programs'][0])
+        with self.assertRaises(ValueError):
+            self.publish(dup_runtime)
         self.assertEqual(list(self.target.iterdir()), [])
 
     def test_publishes_std_crates_and_runtime_badges_including_failures(self):
@@ -220,6 +269,11 @@ class Publication(TestCase):
         self.publish(rust_crates(failed=True))
         self.assertIn('2.00×', (self.target / 'rust-crates/epyc-compile-O0-rustc.svg').read_text())
         self.assertIn('1 failing', (self.target / 'rust-crates/epyc-compile-O3-rustc.svg').read_text())
+
+        all_failed_runtime = rust_runtime(failed_names=rust.rustc_perf.manifest()['programs'])
+        self.assertEqual(all_failed_runtime['speeds'], {})
+        self.publish(all_failed_runtime)
+        self.assertIn('12 failing', (self.target / 'rust-runtime/epyc-runtime-rustc.svg').read_text())
 
         self.publish(rust_runtime(failed=True))
         self.assertIn('1 failing', (self.target / 'rust-runtime/epyc-runtime-rustc.svg').read_text())
@@ -308,3 +362,123 @@ class Measurements(TestCase):
         runs = [dict(cpu=cpu, output='x') for cpu in (1.0, 2.0, 1.5)]
         self.assertEqual(rust.programs.median(runs, [dict(instructions=7, output='x')]),
                          dict(cpu=1.5, instructions=7, spread=1.0))
+
+    def test_runtime_merge_and_compare_validate_inventory_checksums_and_durations(self):
+        p1 = {'a': [dict(cpu=0.1, checksum='10'), dict(cpu=0.2, checksum='10')]}
+        p2 = {'a': [dict(cpu=0.15, checksum='10'), dict(cpu=0.2, checksum='10')]}
+        merged = rust.runtimes.merge([p1, p2], expected_iterations=2)
+        self.assertTrue(merged['a']['verified'])
+        # Extra benchmark in second process must fail, not disappear silently.
+        p2_extra = dict(p2, extra=[dict(cpu=0.1, checksum='1'), dict(cpu=0.1, checksum='1')])
+        with self.assertRaises(rust.runtimes.Unlike):
+            rust.runtimes.merge([p1, p2_extra], expected_iterations=2)
+        # Missing benchmark in second process must fail cleanly with Unlike (not KeyError).
+        with self.assertRaises(rust.runtimes.Unlike):
+            rust.runtimes.merge([p2_extra, p1], expected_iterations=2)
+        # Wrong sample count (duplicate or missing sample) must fail.
+        with self.assertRaises(rust.runtimes.Unlike):
+            rust.runtimes.merge([p1, p2], expected_iterations=3)
+        # Zero CPU duration must fail cleanly (no ZeroDivisionError).
+        with self.assertRaises(rust.runtimes.Unlike):
+            rust.runtimes.merge([{'a': [dict(cpu=0.0, checksum='10')]}], expected_iterations=1)
+        # Two absent checksums ('-') must be explicitly marked unverified, never verified.
+        dash = {'a': [dict(cpu=0.1, checksum='-')]}
+        both_dash = dict(rustc=rust.runtimes.merge([dash], 1), urustc=rust.runtimes.merge([dash], 1))
+        benchmarks, verified_n, unverified_n = rust.runtimes.compare_found(both_dash)
+        self.assertEqual((verified_n, unverified_n), (0, 1))
+        self.assertFalse(benchmarks['a']['verified'])
+        # Checksum mismatch must fail.
+        mismatch = dict(
+            rustc=rust.runtimes.merge([{'a': [dict(cpu=0.1, checksum='10')]}], 1),
+            urustc=rust.runtimes.merge([{'a': [dict(cpu=0.1, checksum='99')]}], 1),
+        )
+        with self.assertRaises(rust.runtimes.Unlike):
+            rust.runtimes.compare_found(mismatch)
+        # Extra row on urustc side must fail.
+        extra_u = dict(
+            rustc=rust.runtimes.merge([{'a': [dict(cpu=0.1, checksum='10')]}], 1),
+            urustc=rust.runtimes.merge([{'a': [dict(cpu=0.1, checksum='10')], 'b': [dict(cpu=0.1, checksum='10')]}], 1),
+        )
+        with self.assertRaises(rust.runtimes.Unlike):
+            rust.runtimes.compare_found(extra_u)
+
+    def test_cargo_build_catches_failed_build_script_and_strips_ambient_rustflags(self):
+        package = self.folder / 'failing_build_rs'
+        (package / 'src').mkdir(parents=True)
+        (package / 'Cargo.toml').write_text('[package]\nname = "bad"\nversion = "1.0.0"\nedition = "2024"\n[workspace]\n')
+        (package / 'build.rs').write_text('fn main() { std::process::exit(1); }\n')
+        (package / 'src/lib.rs').write_text('pub fn x() -> u32 { 1 }\n')
+        cargo = shutil.which('cargo')
+        rust.subprocess.run([cargo, 'generate-lockfile', '--offline'], cwd=package, check=True, capture_output=True)
+        options = argparse.Namespace(workspace=package, level='0', check=False, cargo=[], jobs=1, measure='cpu',
+                                     top=9, worst=9)
+        with patch.dict(rust.os.environ, {'RUSTFLAGS': '--bogus-ambient-flag'}), contextlib.redirect_stdout(io.StringIO()):
+            done, failed = rust.costs.build('rustc', options, self.folder / 'bad-run')
+        self.assertTrue(any(u[0] == rust.costs.CARGO_FAILURE_NAME for u in failed))
+        self.assertTrue(rust.costs.unfinished(['rustc'], [(done, failed)]))
+        # Ambient RUSTFLAGS must NOT appear in build failure log (build.rs itself compiled and exited 1).
+        self.assertNotIn('--bogus-ambient-flag', (self.folder / 'bad-run/log').read_text())
+
+    def test_std_validation_requires_both_std_and_test(self):
+        rust_std_mod = rust.load('rust_std_runner', 'benchmarks/rust-std/run.py')
+        with self.assertRaises(RuntimeError):
+            rust_std_mod.validate_std_crates({('core', '0', 'rlib', '', 't', 1): {}, ('alloc', '0', 'rlib', '', 't', 1): {},
+                                              ('std', '0', 'rlib', '', 't', 1): {}}, [], 'rustc')
+        rust_std_mod.validate_std_crates({('core', '0', 'rlib', '', 't', 1): {}, ('alloc', '0', 'rlib', '', 't', 1): {},
+                                          ('std', '0', 'rlib', '', 't', 1): {}, ('test', '0', 'rlib', '', 't', 1): {}},
+                                         [], 'rustc')
+
+    def test_crate_runner_validates_cold_vs_single_rebuild_and_full_unit_identity(self):
+        crates_mod = rust.load('rust_crates_runner', 'benchmarks/rust-crates/run.py')
+        src = self.folder / 'crate_src'
+        (src / 'src').mkdir(parents=True)
+        (src / 'src/lib.rs').write_text('pub fn f() {}\n')
+        (src / 'perf-config.json').write_text(json.dumps({'runs': 1}))
+        args = argparse.Namespace(cache=self.folder, cargo=Path('cargo'), jobs=1, blocks=1, measure='cpu', logs=None)
+        # 1) One-run workload: changed artifact between cold and single rebuild must fail!
+        crate = crates_mod.Crate('demo', src, '3', {'urustc': 'u', 'rustc': 'r'}, args, self.folder / 'run1')
+        cold_done = {('demo', '1.0', 'rlib', '', 'host', 1): dict(
+            unit=['demo', '1.0', 'rlib', '', 'host'], cpu=1.0, seconds=1.0, primary=True, memory=100)}
+        crate.cold = lambda label: dict(done=cold_done, failed=[], cargo_failed=False, elapsed=1.0, errors=[],
+                                        outputs={'libdemo.rlib': 'aaa'})
+        crate.again = lambda label, *_: dict(cpu=1.0, seconds=1.0, memory=100,
+                                             outputs={'libdemo.rlib': 'bbb' if label == 'urustc' else 'aaa'})
+        res = crate.measure()
+        self.assertEqual(res['status'], 'failed')
+        self.assertIn('two compilations by urustc differ', res['errors'][0])
+        # 2) Empty cold artifact inventory must fail!
+        crate.cold = lambda label: dict(done=cold_done, failed=[], cargo_failed=False, elapsed=1.0, errors=[], outputs={})
+        res_empty = crate.measure()
+        self.assertEqual(res_empty['status'], 'failed')
+        # 3) Two versions with same crate name: rustc failing v1.0 must NOT excuse urustc failing v2.0!
+        crate.cold = lambda label: dict(
+            done=cold_done,
+            failed=[('dup', '2.0', 'rlib', '', 'host')] if label == 'urustc' else [('dup', '1.0', 'rlib', '', 'host')],
+            cargo_failed=False, elapsed=1.0, errors=['error: v2 failed'] if label == 'urustc' else [],
+            outputs={'libdemo.rlib': 'aaa'},
+        )
+        res_ver = crate.measure()
+        self.assertEqual(res_ver['status'], 'failed')
+        self.assertTrue(any('dup 2.0' in f for f in res_ver['failed']))
+
+    def test_fetch_crates_preserves_immutable_lockfile_on_retry_and_rejects_additions(self):
+        pkg = self.folder / 'immutable_pkg'
+        pkg.mkdir()
+        lock_text = 'version = 3\n[[package]]\nname = "orig"\nversion = "1.0.0"\nsource = "registry+x"\nchecksum = "aa"\n'
+        (pkg / 'Cargo.lock').write_text(lock_text)
+        calls = {'n': 0}
+
+        def fake_run(cmd, cwd, **__):
+            calls['n'] += 1
+            if '--locked' in cmd:
+                return argparse.Namespace(returncode=1, stderr='lockfile needs update')
+            # Simulate Cargo adding an undeclared crate in the disposable copy.
+            (Path(cwd) / 'Cargo.lock').write_text(
+                lock_text + '[[package]]\nname = "rogue"\nversion = "0.1.0"\nsource = "registry+x"\nchecksum = "bb"\n')
+            return argparse.Namespace(returncode=0, stderr='')
+
+        with patch.object(rust.rustc_perf.subprocess, 'run', side_effect=fake_run):
+            with self.assertRaisesRegex(RuntimeError, 'rogue'):
+                rust.rustc_perf.fetch_crates(pkg, self.folder, Path('/usr/bin/cargo'))
+        # Original Cargo.lock in shared cache must remain byte-for-byte untouched!
+        self.assertEqual((pkg / 'Cargo.lock').read_text(), lock_text)

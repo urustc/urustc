@@ -13,6 +13,7 @@ built unchanged, over the `benchlib` of this folder in the place of the original
 import argparse
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -34,6 +35,8 @@ spec.loader.exec_module(crates)
 LABELS = crates.LABELS
 # The most seconds that one process of a program may take, with the preparation of its input.
 TIMEOUT = 900
+# Programs whose upstream benchmark closure returns a non-'static borrowed result (no Any downcasting possible).
+BORROWED_RESULTS = frozenset({'css'})
 
 
 class Unlike(Exception):
@@ -53,15 +56,20 @@ def sources(cache, cargo, names, work):
 
 def build(name, folder, label, level, args, directory):
     """The executable that one compiler makes, what its build cost, and the errors instead."""
-    options = argparse.Namespace(workspace=folder, level=level, check=False, jobs=args.jobs, measure='cpu', cargo=[])
+    cargo_args = ['--features', 'benchlib/borrowed-results'] if name in BORROWED_RESULTS else []
+    options = argparse.Namespace(workspace=folder, level=level, check=False, jobs=args.jobs, measure='cpu', cargo=cargo_args)
     directory.mkdir(parents=True)
-    done, _ = crates.costs.build(args.compilers[label], options, directory, rustc_perf.environment(args.cache, args.cargo))
+    done, failed = crates.costs.build(args.compilers[label], options, directory, rustc_perf.environment(args.cache, args.cargo))
     log = (directory / 'log').read_text()
     if args.logs:
         (args.logs / f'{name}-O{level}-{label}-build.log').write_text(log)
     program, kept = directory / f'target/release/{name}-bench', directory / name
-    if not program.is_file():
-        return None, None, crates.errors(log, folder)
+    cargo_failed = any(unit[0] == crates.costs.CARGO_FAILURE_NAME for unit in failed)
+    if cargo_failed or not program.is_file():
+        errs = crates.errors(log, folder)
+        if not errs:
+            errs = [f'error: {label} build failed for {name}']
+        return None, None, errs
     program.rename(kept)
     shutil.rmtree(directory / 'target')
     return kept, sum(line['cpu'] for line in done.values()), []
@@ -77,25 +85,74 @@ def observe(program, folder, args):
         raise Unlike(f'the program {reason}: {public.first_error(log)}')
     found = {}
     for line in output.read_text().splitlines():
-        benchmark, nanoseconds, instructions, checksum = line.split('\t')
+        parts = line.split('\t')
+        if len(parts) != 4:
+            raise Unlike(f'malformed benchmark output line: {line!r}')
+        benchmark, nanoseconds, instructions, checksum = parts
         found.setdefault(benchmark, []).append(dict(
             cpu=int(nanoseconds) / 1e9, checksum=checksum,
             **({'instructions': int(instructions)} if instructions != '-' else {})))
     return found
 
 
-def merge(processes):
+def merge(processes, expected_iterations=None):
     """The median costs of each benchmark over all iterations of one compiler's processes, and its checksum."""
+    if not processes or not processes[0]:
+        raise Unlike('the program produced no benchmark observations')
+    expected_names = set(processes[0].keys())
+    for index, process in enumerate(processes[1:], start=1):
+        actual_names = set(process.keys())
+        if actual_names != expected_names:
+            missing = sorted(expected_names - actual_names)
+            extra = sorted(actual_names - expected_names)
+            raise Unlike(f'process {index} benchmark set changed: missing={missing}, extra={extra}')
     merged = {}
-    for name in processes[0]:
+    for name in sorted(expected_names):
+        for index, process in enumerate(processes):
+            count = len(process[name])
+            if expected_iterations is not None and count != expected_iterations:
+                raise Unlike(f'{name}: process {index} reported {count} samples, expected {expected_iterations}')
+            if count == 0:
+                raise Unlike(f'{name}: process {index} reported 0 samples')
         rows = [row for process in processes for row in process[name]]
         if len({row['checksum'] for row in rows}) != 1:
             raise Unlike(f'{name}: the result changes from run to run')
         cpu = [row['cpu'] for row in rows]
-        merged[name] = dict(cpu=statistics.median(cpu), spread=(max(cpu) - min(cpu)) / min(cpu), checksum=rows[0]['checksum'])
+        if any(not math.isfinite(value) or value <= 0 for value in cpu):
+            raise Unlike(f'{name}: non-positive or non-finite CPU duration {cpu}')
+        checksum = rows[0]['checksum']
+        merged[name] = dict(cpu=statistics.median(cpu), spread=(max(cpu) - min(cpu)) / min(cpu),
+                            checksum=checksum, verified=(checksum != '-'))
         if all('instructions' in row for row in rows):
-            merged[name]['instructions'] = statistics.median(row['instructions'] for row in rows)
+            instrs = [row['instructions'] for row in rows]
+            if any(not math.isfinite(value) or value <= 0 for value in instrs):
+                raise Unlike(f'{name}: non-positive or non-finite instruction count')
+            merged[name]['instructions'] = statistics.median(instrs)
     return merged
+
+
+def compare_found(found):
+    """Compares benchmark inventories and checksums in both directions between rustc and urustc."""
+    rustc_names, urustc_names = set(found['rustc'].keys()), set(found['urustc'].keys())
+    if not rustc_names or rustc_names != urustc_names:
+        missing = sorted(rustc_names - urustc_names)
+        extra = sorted(urustc_names - rustc_names)
+        raise Unlike(f'benchmark sets differ between compilers: missing={missing}, extra={extra}')
+    benchmarks, verified_count, unverified_count = {}, 0, 0
+    for benchmark in sorted(rustc_names):
+        expected, actual = found['rustc'][benchmark], found['urustc'][benchmark]
+        if actual['checksum'] != expected['checksum']:
+            raise Unlike(f'{benchmark}: the result differs from that of rustc’s program')
+        verified = expected['checksum'] != '-' and actual['checksum'] != '-'
+        if verified:
+            verified_count += 1
+        else:
+            unverified_count += 1
+        benchmarks[benchmark] = {
+            **{label: found[label][benchmark] for label in LABELS},
+            'verified': verified,
+        }
+    return benchmarks, verified_count, unverified_count
 
 
 def measure(name, folder, level, args, directory):
@@ -113,15 +170,13 @@ def measure(name, folder, level, args, directory):
         for turn in range(2 * args.blocks):
             for label in LABELS[::-1 if turn % 2 == 0 else 1]:
                 processes[label].append(observe(programs[label], programs[label].parent, args))
-        found = {label: merge(processes[label]) for label in LABELS}
-        for benchmark, expected in found['rustc'].items():
-            if found['urustc'].get(benchmark, {}).get('checksum') != expected['checksum']:
-                raise Unlike(f'{benchmark}: the result differs from that of rustc’s program')
+        found = {label: merge(processes[label], args.iterations) for label in LABELS}
+        benchmarks, verified_count, unverified_count = compare_found(found)
     except Unlike as difference:
         return dict(row, status='failed', errors=[f'error: {difference}'])
-    benchmarks = {benchmark: {label: found[label][benchmark] for label in LABELS} for benchmark in found['rustc']}
-    print(f'{name} at -O{level}: {time.monotonic() - started:.1f} s of runs', flush=True)
-    return dict(row, status='ok', benchmarks=benchmarks)
+    print(f'{name} at -O{level}: {time.monotonic() - started:.1f} s of runs '
+          f'({verified_count} verified, {unverified_count} unverified)', flush=True)
+    return dict(row, status='ok', benchmarks=benchmarks, verified=verified_count, unverified=unverified_count)
 
 
 def mean(row, cost='cpu'):

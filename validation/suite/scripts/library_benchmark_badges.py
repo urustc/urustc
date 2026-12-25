@@ -7,6 +7,7 @@ from pathlib import Path
 import benchmark_hosts
 import public_benchmarks
 from publish_benchmark_badges import badge_svg
+import rustc_perf
 
 HOSTS = {'epyc': 'EPYC', 'intel': 'Intel', 'github-intel': 'CI Intel'}
 # The suites that compare urustc with rustc: their index titles and the speeds that each has.
@@ -32,9 +33,74 @@ def failing(document, name):
     return document.get('failures', {}).get(name, 0)
 
 
+def _validate_rust_inventory(workload, document):
+    """Validates declared workload inventory and recomputes speeds and failures from rows."""
+    manifest = rustc_perf.manifest()
+    if workload == 'rust-crates':
+        rows = document.get('crates')
+        if not isinstance(rows, list):
+            raise ValueError('rust-crates result missing crates list')
+        declared = list(manifest['crates'])
+        levels = ('0', '3')
+        names = {'0': 'compile-O0', '3': 'compile-O3'}
+        expected_keys = {(name, level) for name in declared for level in levels}
+        ratio = lambda row: row['cpu']['ratio']
+    elif workload == 'rust-runtime':
+        rows = document.get('programs')
+        if not isinstance(rows, list):
+            raise ValueError('rust-runtime result missing programs list')
+        declared = list(manifest['programs'])
+        levels = ('3',)
+        names = {'3': 'runtime'}
+        expected_keys = {(name, '3') for name in declared}
+        ratio = lambda row: public_benchmarks.geomean(
+            [each['urustc']['cpu'] / each['rustc']['cpu'] for each in row['benchmarks'].values()])
+    else:
+        return None
+    seen = [(row.get('name'), row.get('level')) for row in rows]
+    if len(seen) != len(set(seen)):
+        raise ValueError(f'{workload} result contains duplicate workload rows')
+    if set(seen) != expected_keys:
+        missing = sorted(expected_keys - set(seen))
+        extra = sorted(set(seen) - expected_keys)
+        raise ValueError(f'{workload} inventory mismatch: missing={missing[:5]}, extra={extra[:5]}')
+    recomputed_speeds, recomputed_failures = {}, {}
+    for level, speed_name in names.items():
+        level_rows = [row for row in rows if row['level'] == level]
+        bad = sum(row.get('status') != 'ok' for row in level_rows)
+        recomputed_failures[speed_name] = bad
+        ok_rows = [row for row in level_rows if row.get('status') == 'ok']
+        if ok_rows:
+            if workload == 'rust-runtime' and any(not row.get('benchmarks') for row in ok_rows):
+                raise ValueError('rust-runtime ok program missing benchmarks')
+            ratios = [ratio(row) for row in ok_rows]
+            if any(not math.isfinite(r) or r <= 0 for r in ratios):
+                raise ValueError('invalid benchmark ratio in workload row')
+            recomputed_speeds[speed_name] = 1 / public_benchmarks.geomean(ratios)
+    declared_failures = document.get('failures', {})
+    declared_speeds = document.get('speeds', {})
+    for speed_name in names.values():
+        if declared_failures.get(speed_name) != recomputed_failures[speed_name]:
+            raise ValueError(f'{workload} failure count mismatch for {speed_name}')
+        if speed_name in recomputed_speeds:
+            if speed_name not in declared_speeds:
+                raise KeyError(speed_name)
+            val = declared_speeds[speed_name]
+            if not math.isfinite(val) or val <= 0:
+                raise ValueError('invalid benchmark speedup')
+            if not math.isclose(val, recomputed_speeds[speed_name], rel_tol=1e-6, abs_tol=1e-9):
+                raise ValueError(f'{workload} speedup mismatch for {speed_name}')
+        elif speed_name in declared_speeds:
+            raise ValueError(f'{workload} unexpected speedup with zero passing rows for {speed_name}')
+    return {name + '-rustc': value for name, value in recomputed_speeds.items()}
+
+
 def metrics(workload, document):
     """Use the same paired estimates and equal-workload weighting as each report."""
     if workload in RUST:
+        validated = _validate_rust_inventory(workload, document)
+        if validated is not None:
+            return validated
         values = {name + '-rustc': document['speeds'][name] for name in RUST[workload][1]
                   if name in document['speeds'] or not failing(document, name)}
         if any(not math.isfinite(v) or v <= 0 for v in values.values()):

@@ -158,24 +158,44 @@ def crates(document):
 def runtime(document):
     rows = document.get('programs', [])
     counted = all('instructions' in each[label] for row in rows if row['status'] == 'ok'
-                  for each in row['benchmarks'].values() for label in each)
+                  for each in row['benchmarks'].values() for label in ('urustc', 'rustc'))
+    verified_total = sum(
+        1 for row in rows if row['status'] == 'ok'
+        for each in row['benchmarks'].values()
+        if each.get('verified', each.get('rustc', {}).get('checksum', '-') != '-')
+    )
+    unverified_total = sum(
+        1 for row in rows if row['status'] == 'ok'
+        for each in row['benchmarks'].values()
+        if not each.get('verified', each.get('rustc', {}).get('checksum', '-') != '-')
+    )
     lines = [pinned() + 'Both compilers build the runtime benchmarks in Cargo’s release profile with one codegen unit, '
              'over a small driver of this repository. Each process prepares its input and then measures the benchmark '
-             'alone. The processes of the two compilers alternate, and the costs are medians. Results that are text, '
-             'bytes or numbers must be equal. A speed is the geometric mean over the programs, in which each program '
-             'counts once.', '', *failures(rows, 'Programs')]
+             'alone. The processes of the two compilers alternate, and the costs are medians. Owned text, byte and '
+             'numeric results are checksummed safely and must match; opaque or borrowed results are explicitly marked '
+             f'unverified ({verified_total} verified, {unverified_total} unverified). A speed is the geometric mean '
+             'over the programs, in which each program counts once.', '', *failures(rows, 'Programs')]
     for level in dict.fromkeys(row['level'] for row in rows):
         found = [row for row in rows if row['level'] == level and row['status'] == 'ok']
-        titles = ['urustc (CPU ms)', 'rustc (CPU ms)', 'Ratio ↓', *(pair(0, 0, 'instructions', titled=True) if counted else [])]
+        titles = ['urustc (CPU ms)', 'rustc (CPU ms)', 'Ratio ↓',
+                  *(pair(0, 0, 'instructions', titled=True) if counted else []), 'Output check']
         cells = []
         for row in found:
             for name, each in row['benchmarks'].items():
                 both = [each[label] for label in ('urustc', 'rustc')]
                 times = [value['cpu'] * 1e3 for value in both]
+                verified = each.get('verified', each.get('rustc', {}).get('checksum', '-') != '-')
                 cells.append([f'{row["name"]}: {name}', *(f'{time:,.2f}' for time in times), f'{times[0] / times[1]:.2f}',
-                              *(pair(*(value['instructions'] for value in both), 'instructions') if counted else [])])
+                              *(pair(*(value['instructions'] for value in both), 'instructions') if counted else []),
+                              'verified' if verified else 'unverified'])
         lines += [f'## Programs at `-O{level}`', '',
-                  *table(['Program', 'Speed ↑'], [[row['name'], public.speed_text(row['mean'])] for row in found]),
+                  *table(['Program', 'Speed ↑', 'Verified', 'Unverified'], [
+                      [row['name'], public.speed_text(row['mean']),
+                       row.get('verified', sum(1 for e in row['benchmarks'].values()
+                                               if e.get('verified', e.get('rustc', {}).get('checksum', '-') != '-'))),
+                       row.get('unverified', sum(1 for e in row['benchmarks'].values()
+                                                 if not e.get('verified', e.get('rustc', {}).get('checksum', '-') != '-')))]
+                      for row in found]),
                   f'## Benchmarks at `-O{level}`', '', *table(['Benchmark', *titles], cells)]
     return lines
 

@@ -2,7 +2,9 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
+import tempfile
 import tomllib
 
 import public_benchmarks as public
@@ -41,17 +43,25 @@ def locked(folder):
 
 
 def fetch_crates(folder, cache, cargo):
-    """Fetches the crates that the lock file of `folder` names. Cargo verifies the checksum of each.
+    """Fetches the crates that the lock file of `folder` names without mutating the shared source tree.
 
-    Cargo drops from the lock file what the package no longer needs, and may add nothing.
+    Tries `--locked` first. If Cargo needs to prune unused lockfile entries, runs inside a disposable copy and verifies
+    against the immutable original `Cargo.lock` on every attempt so no new package can ever be accepted or cached.
     """
     before = locked(folder)
+    env = environment(cache, cargo)
     for _ in range(RETRIES):
-        run = subprocess.run([cargo, 'fetch', '--target', TARGET], cwd=folder, env=environment(cache, cargo),
+        run = subprocess.run([cargo, 'fetch', '--locked', '--target', TARGET], cwd=folder, env=env,
                              capture_output=True, text=True)
         if not run.returncode:
-            break
-    else:
-        raise RuntimeError(f'{folder.name}: the crates are not available: {run.stderr[-1000:]}')
-    if added := locked(folder) - before:
-        raise RuntimeError(f'{folder.name}: the lock file does not name {sorted(each[:2] for each in added)}')
+            return
+        with tempfile.TemporaryDirectory(prefix='rustc-perf-fetch-') as scratch:
+            copy = Path(scratch) / folder.name
+            shutil.copytree(folder, copy, symlinks=True)
+            run = subprocess.run([cargo, 'fetch', '--target', TARGET], cwd=copy, env=env,
+                                 capture_output=True, text=True)
+            if not run.returncode:
+                if added := locked(copy) - before:
+                    raise RuntimeError(f'{folder.name}: the lock file does not name {sorted(each[:2] for each in added)}')
+                return
+    raise RuntimeError(f'{folder.name}: the crates are not available: {run.stderr[-1000:]}')

@@ -30,6 +30,13 @@ SHORTEST = 0.05
 MEASURES = {'instructions': ('M instr', 1e6), 'cpu': ('CPU s', 1)}
 
 
+# Environment variables allowed from the host when building cleanly (never RUSTFLAGS/CARGO_*/RUSTC*).
+ALLOWED_ENV = ('PATH', 'HOME', 'RUSTUP_HOME', 'TMPDIR', 'LC_ALL', 'LANG', 'TERM', 'USER',
+               'PKG_CONFIG', 'PKG_CONFIG_PATH', 'PKG_CONFIG_LIBDIR', 'CC', 'CXX', 'AR', 'LD',
+               'SSL_CERT_FILE', 'SSL_CERT_DIR')
+CARGO_FAILURE_NAME = '<cargo>'
+
+
 def option(arguments, name):
     """The values of an option written `NAME VALUE` or `NAME=VALUE`."""
     after = [value for flag, value in zip(arguments, arguments[1:]) if flag == name]
@@ -43,7 +50,9 @@ def unit(arguments):
         return None
     kinds = ['test'] if '--test' in arguments else sorted(option(arguments, '--crate-type'))
     features = sorted(value for value in option(arguments, '--cfg') if value.startswith('feature='))
-    return [names[0], os.environ.get('CARGO_PKG_VERSION', ''), '+'.join(kinds), ' '.join(features)]
+    targets = option(arguments, '--target')
+    target = targets[-1] if targets else 'host'
+    return [names[0], os.environ.get('CARGO_PKG_VERSION', ''), '+'.join(kinds), ' '.join(features), target]
 
 
 def observe(command, folder, measure, **options):
@@ -73,38 +82,49 @@ def wrapper(records, command):
 
 
 def run_cargo(compiler, options, folder, extra=()):
-    """Builds the workspace and returns what the wrapper recorded of each compilation, and the build's seconds.
+    """Builds the workspace and returns recorded units, elapsed seconds, and Cargo's exit code.
 
-    What an earlier call left in `folder` is not built again.
+    What an earlier call left in `folder` is not built again. Uses an explicit allowlist environment so ambient
+    RUSTFLAGS, CARGO_*, or RUSTUP_TOOLCHAIN cannot leak into the build.
     """
     records = folder / 'records'
     records.mkdir(parents=True, exist_ok=True)
     (records / 'units').unlink(missing_ok=True)
     profile = {'OPT_LEVEL': options.level, 'DEBUG': '0', 'LTO': 'off', 'CODEGEN_UNITS': '1', 'STRIP': 'none',
                'INCREMENTAL': 'false', 'BUILD_OVERRIDE_OPT_LEVEL': '0'}
-    env = {name: value for name, value in os.environ.items() if not name.startswith(('RUSTC', 'CARGO_'))}
+    env = {name: os.environ[name] for name in ALLOWED_ENV if name in os.environ}
+    if 'CARGO_HOME' in os.environ:
+        env['CARGO_HOME'] = os.environ['CARGO_HOME']
+    env |= dict(extra)
+    # Strip any ambient flag overrides even if passed inadvertently; only explicit profile/wrapper vars apply.
+    for forbidden in ('RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTDOCFLAGS', 'RUSTUP_TOOLCHAIN'):
+        env.pop(forbidden, None)
     env |= {f'CARGO_PROFILE_RELEASE_{name}': value for name, value in profile.items()}
     # LLVM recurses deeply over large functions in one codegen unit.
     env |= {'RUST_MIN_STACK': str(256 << 20), 'RUSTC': compiler, 'RUSTC_WRAPPER': str(Path(__file__).resolve()),
             RECORDS: str(records), MEASURE: options.measure}
-    if 'CARGO_HOME' in os.environ:
-        env['CARGO_HOME'] = os.environ['CARGO_HOME']
     command = ['cargo', 'check' if options.check else 'build', '--release', '--offline', '--locked', '--keep-going',
-               '--target-dir', folder / 'target', *(['--jobs', str(options.jobs)] if options.jobs else []),
+               '--target-dir', str(folder / 'target'), *(['--jobs', str(options.jobs)] if options.jobs else []),
                *options.cargo]
+    (folder / 'effective.json').write_text(json.dumps(dict(command=command, profile=profile, compiler=compiler), indent=1) + '\n')
     started = time.monotonic()
-    run = subprocess.run(command, cwd=options.workspace, env=env | dict(extra), capture_output=True, text=True)
+    run = subprocess.run(command, cwd=options.workspace, env=env, capture_output=True, text=True)
     seconds = time.monotonic() - started
     (folder / 'log').write_text(run.stdout + run.stderr)
     if not (records / 'units').exists():
+        if run.returncode:
+            return [], seconds, run.returncode
         raise SystemExit(f'{compiler} compiled nothing:\n{run.stderr[-3000:]}')
     lines = map(json.loads, (records / 'units').read_text().splitlines())
-    return sorted(lines, key=lambda line: line['unit']), seconds
+    return sorted(lines, key=lambda line: line['unit']), seconds, run.returncode
 
 
 def build(compiler, options, folder, extra=()):
-    """Builds the workspace and returns the cost of each unit that succeeded, and the ones that failed."""
-    lines, seconds = run_cargo(compiler, options, folder, extra)
+    """Builds the workspace and returns the cost of each unit that succeeded, and the ones that failed.
+
+    A non-zero outer Cargo exit (such as a failed build script or Cargo abort) is always recorded in `failed`.
+    """
+    lines, seconds, returncode = run_cargo(compiler, options, folder, extra)
     done, failed, seen = {}, [], collections.Counter()
     for line in lines:
         # A package that both the host and the target need is compiled twice.
@@ -114,6 +134,8 @@ def build(compiler, options, folder, extra=()):
             failed.append(name)
         else:
             done[(*name, seen[name])] = line
+    if returncode:
+        failed.append((CARGO_FAILURE_NAME, str(returncode), 'cargo', '', 'host'))
     print(f'{compiler}: {len(done)} units in {seconds:.1f} s', flush=True)
     return done, failed
 
@@ -144,15 +166,17 @@ def compare(builds, options):
 
 def unfinished(compilers, builds):
     """What each compiler failed to build, and what it missed because of that."""
-    everything = set.union(*(set(done) for done, _ in builds))
-    # A build script may try a feature and expect the failure.
-    probes = set.intersection(*(set(failed) for _, failed in builds))
+    everything = set.union(*(set(done) for done, _ in builds)) if builds else set()
+    # A build script may try a feature and expect the failure; never treat top-level Cargo failures as probes.
+    unit_failed = [{name for name in failed if name[0] != CARGO_FAILURE_NAME} for _, failed in builds]
+    probes = set.intersection(*unit_failed) if unit_failed else set()
     lines = []
     for compiler, (done, failed) in zip(compilers, builds):
         missing = sorted({key[0] for key in everything - set(done)})
-        failed = sorted({name[0] for name in set(failed) - probes})
-        if failed or missing:
-            lines.append(f'{compiler}: failed {failed}, missing {missing}')
+        bad = sorted({name[0] if name[0] != CARGO_FAILURE_NAME else f'cargo(exit={name[1]})'
+                      for name in failed if name not in probes})
+        if bad or missing:
+            lines.append(f'{compiler}: failed {bad}, missing {missing}')
     return lines
 
 

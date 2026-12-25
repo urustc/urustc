@@ -34,6 +34,7 @@ import library_benchmark_badges as badges
 import public_benchmarks as public
 import rust_reports as reports
 from rust_reports import STARTUP
+import rustc_perf
 
 
 def load(name, path):
@@ -162,8 +163,13 @@ def measured(args):
     args.output, args.measure = args.output.resolve(), usual()
     (args.output / 'logs').mkdir(parents=True)
     pinned = Pinned()
+    extra_meta = dict(measure=args.measure, jobs=args.jobs)
+    if hasattr(args, 'blocks'):
+        extra_meta['blocks'] = args.blocks
+    if args.suite in ('rust-crates', 'rust-runtime'):
+        extra_meta['rustc_perf_commit'] = rustc_perf.manifest()['source']['commit']
     document = dict(schema=1, suite=args.suite, status='complete',
-                    metadata=metadata(args.compiler, pinned, measure=args.measure, jobs=args.jobs))
+                    metadata=metadata(args.compiler, pinned, **extra_meta))
     print(f'measuring with {args.measure}', flush=True)
     try:
         with TemporaryDirectory(prefix='work-', dir=args.output) as directory:
@@ -306,27 +312,82 @@ def absolute_costs(document):
     return found
 
 
+def _settings_compatible(before, now):
+    """Whether two runs share processor model, measurement method, job count and pinned manifest."""
+    if before.get('cpu') != now.get('cpu'):
+        return False, 'different processor'
+    if before.get('measure') != now.get('measure'):
+        return False, 'different measurement method'
+    if before.get('jobs') != now.get('jobs'):
+        return False, 'different job count'
+    if before.get('rustc_perf_commit') != now.get('rustc_perf_commit'):
+        return False, 'different rustc-perf commit'
+    return True, None
+
+
+def _workload_ratios(document):
+    """Per-(speed_name, workload_name) cost ratios for suites with per-workload rows."""
+    suite = document.get('suite')
+    if suite == 'rust-crates':
+        by_level = {}
+        for row in document.get('crates', []):
+            key = f'compile-O{row["level"]}'
+            by_level.setdefault(key, {})[row['name']] = row['cpu']['ratio'] if row.get('status') == 'ok' else None
+        return by_level
+    if suite == 'rust-runtime':
+        by_level = {}
+        for row in document.get('programs', []):
+            by_level.setdefault('runtime', {})[row['name']] = (
+                runtimes.mean(row) if row.get('status') == 'ok' and row.get('benchmarks') else None
+            )
+        return by_level
+    return None
+
+
 def changes(document, earlier):
-    """What moved since the last published result, preferably of the same processor."""
+    """What moved since the last published result, comparing speeds only on compatible settings and shared workloads."""
     now = document['metadata']
-    past = next((each for each in earlier if each['metadata']['cpu'] == now['cpu']), earlier[0] if earlier else None)
+    past = next((each for each in earlier if _settings_compatible(each['metadata'], now)[0]), None)
+    if past is None:
+        past = next((each for each in earlier if each['metadata']['cpu'] == now['cpu']), earlier[0] if earlier else None)
     if past is None:
         return None
     before = past['metadata']
-    rows = [[reports.SPEEDS[name], f'{past["speeds"][name]:.3f}×', f'{speed:.3f}×',
-             f'{speed / past["speeds"][name] - 1:+.1%}']
-            for name, speed in document['speeds'].items() if past['speeds'].get(name)]
+    compatible, incompatible_reason = _settings_compatible(before, now)
+    rows, gained, lost = [], [], []
+    now_workloads, old_workloads = _workload_ratios(document), _workload_ratios(past)
+    if now_workloads is not None and old_workloads is not None:
+        for speed_name in sorted(set(now_workloads) | set(old_workloads)):
+            cur, prev = now_workloads.get(speed_name, {}), old_workloads.get(speed_name, {})
+            cur_ok = {k for k, v in cur.items() if v is not None}
+            prev_ok = {k for k, v in prev.items() if v is not None}
+            gained.extend(f'{speed_name}: {name}' for name in sorted(cur_ok - prev_ok))
+            lost.extend(f'{speed_name}: {name}' for name in sorted(prev_ok - cur_ok))
+            shared = sorted(cur_ok & prev_ok)
+            if compatible and shared:
+                old_speed = 1 / public.geomean([prev[name] for name in shared])
+                new_speed = 1 / public.geomean([cur[name] for name in shared])
+                rows.append([reports.SPEEDS[speed_name], f'{old_speed:.3f}×', f'{new_speed:.3f}×',
+                             f'{new_speed / old_speed - 1:+.1%}'])
+    elif compatible:
+        rows = [[reports.SPEEDS[name], f'{past["speeds"][name]:.3f}×', f'{speed:.3f}×',
+                 f'{speed / past["speeds"][name] - 1:+.1%}']
+                for name, speed in document.get('speeds', {}).items() if past.get('speeds', {}).get(name)]
     old, steady = absolute_costs(past), 0
     for name, (value, local, notable) in absolute_costs(document).items():
-        if name not in old or (local and before['cpu'] != now['cpu']) or (
-                not local and before['measure'] != now['measure']):
+        if name not in old or (local and not compatible) or (
+                not local and before.get('measure') != now.get('measure')):
             continue
         change = value / old[name][0] - 1
         if abs(change) >= notable:
             rows.append([name, f'{old[name][0]:,.1f}', f'{value:,.1f}', f'{change:+.1%}'])
         else:
             steady += 1
-    return dict(revision=before['revision'], cpu=before['cpu'], rows=rows, steady=steady)
+    result = dict(revision=before['revision'], cpu=before['cpu'], rows=rows, steady=steady,
+                  gained=gained, lost=lost)
+    if not compatible:
+        result['incompatible'] = incompatible_reason
+    return result
 
 
 def markdown(document):
@@ -342,7 +403,15 @@ def markdown(document):
     if past := document.get('changes'):
         lines += ['## Change since the last published result', '',
                   f'Against `{past["revision"][:9]}` on {past["cpu"]}. Advisory: hosted CPU times vary by several '
-                  'percent between runs.', '', *reports.table(['Figure', 'Then', 'Now', 'Change'], past['rows'])]
+                  'percent between runs.', '']
+        if reason := past.get('incompatible'):
+            lines += [f'Speed deltas omitted ({reason}).', '']
+        if past.get('gained'):
+            lines += [f'Coverage gained: {", ".join(f"`{name}`" for name in past["gained"])}.', '']
+        if past.get('lost'):
+            lines += [f'Coverage lost: {", ".join(f"`{name}`" for name in past["lost"])}.', '']
+        if past['rows']:
+            lines += reports.table(['Figure', 'Then', 'Now', 'Change'], past['rows'])
         if past['steady']:
             lines += [f'{past["steady"]} other figures changed little: counts and sizes by less than {NOTABLE:.0%}, CPU '
                       f'times by less than {NOTABLE_TIME:.0%}.', '']
