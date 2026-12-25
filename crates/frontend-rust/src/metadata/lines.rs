@@ -1,7 +1,6 @@
-//! The lines of a crate's call sites, checks and sited functions
-//! ([`section::LINES`], version 50): a word for each, in the order that their
-//! records are written. A record names its row, so an edit that only moves
-//! lines changes this section alone.
+//! The lines of a crate's sited functions ([`section::LINES`], version 50): a
+//! word for each, in the order that their records are written. A record names
+//! its row, so an edit that only moves lines changes this section alone.
 
 use super::wire::{Malformed, WResult};
 use super::{Artifact, section, word};
@@ -31,7 +30,7 @@ impl Artifact {
         let rows = self.section(section::LINES);
         let line = word(rows, 4 * row as usize).ok_or(Malformed("invalid metadata line"))?;
         if !self.fixed {
-            self.read.row(row, rows.len() / 4);
+            self.read.lines.row(row, rows.len() / 4);
         }
         Ok(line)
     }

@@ -1,11 +1,11 @@
 //! A source core's template closures in a client (metadata version 26).
 //!
-//! A closure type a body template names decodes its closures section
-//! entry once into a closure of the client's tables: its enclosing
+//! A closure type a body template names decodes its record among the
+//! provider's bodies once into a closure of the client's tables: its enclosing
 //! definition, its provider's symbol number ([`ClosureRec::index`]), its
 //! kind, `Copy` flag and shape over its enclosing generics, and its body,
 //! a template of its own the client instantiates as it calls it. An
-//! imported closure has no source: its record names its entry
+//! imported closure has no source: its record names its key
 //! ([`ClosureRec::origin`]), as the client's own metadata then does, and
 //! its captures are only counted (an empty environment takes no
 //! receiver). The client's own closures follow every provider's in
@@ -15,8 +15,10 @@ use super::asyncclosure::Futures;
 use super::closure::{Capture, CaptureMode, ClosureRec};
 use super::generated::Generated;
 use super::imported::{TemplateMap, bad_import};
-use super::ty::{ClosureShape, List, TyKind};
+use super::ty::{ClosureShape, List, TyId, TyKind};
 use super::{Cx, TResult};
+use crate::metadata::bodies::{Body, Key};
+use crate::metadata::closure::ClosureRecord;
 use crate::metadata::wire::Reader;
 use crate::names::NONE;
 
@@ -28,11 +30,11 @@ pub(super) const PROTOCOLS: [&[&str]; 3] = [
     &["coroutine", "coroutine_state"],
 ];
 
-/// A closure whose body template waits: its crate, entry and client
-/// closure, and the template's offset in the entry.
+/// A closure whose body template waits: its crate, record and client
+/// closure, and the template's offset in the record.
 pub(super) struct Pending {
     c: u32,
-    entry: u32,
+    record: Body,
     id: u32,
     at: usize,
 }
@@ -45,62 +47,39 @@ impl ClosureRec {
 }
 
 impl Cx<'_> {
-    /// The client closure of crate `c`'s closure entry `entry`, decoded
+    /// The client closure of crate `c`'s closure `key`, decoded
     /// at its first record; its body template waits in `state`. A
     /// refused entry stops the client (its enclosing template, refused
     /// too, names it alone).
-    pub(super) fn import_closure(&mut self, c: u32, entry: u32) -> TResult<u32> {
-        if let Some(&id) = self.out.decoding.closures.get(&(c, entry)) {
+    pub(super) fn import_closure(&mut self, c: u32, key: Key) -> TResult<u32> {
+        if let Some(&id) = self.out.decoding.closures.get(&(c, key)) {
             return Ok(id);
         }
         let k = self.k;
-        let mut r = k
-            .imported
-            .artifact(c)
-            .closure(entry)
-            .map_err(|_| bad_import())?;
-        if read(&mut r, Reader::u8)? != 1 {
-            crate::diagnostics::give_up(read(&mut r, Reader::str)?);
-        }
-        let (krate, ordinal) = (read(&mut r, Reader::u32)?, read(&mut r, Reader::u32)?);
-        let def = k.imported.def_in(c, krate, ordinal);
-        let index = read(&mut r, Reader::u32)?;
-        let depth = read(&mut r, Reader::u32)?;
-        let kind = read(&mut r, Reader::u8)?;
-        let copy_fields = read(&mut r, Reader::bool)?;
-        let flavor = read(&mut r, Reader::u8)?;
-        let of_fn = flavor & super::generated::FUNCTION_BODY != 0;
-        let inherits = flavor & super::generated::INHERITS != 0;
-        let flavor = flavor & !(super::generated::FUNCTION_BODY | super::generated::INHERITS);
-        let is_async = flavor == super::generated::ASYNC_CLOSURE;
-        let generated = Generated::of_flavor(if is_async { 0 } else { flavor });
-        let generated = generated.ok_or_else(bad_import)?;
-        let yields = read(&mut r, Reader::u32)?;
-        let mut futures = [0; 2];
-        for future in futures.iter_mut().filter(|_| is_async) {
-            *future = read(&mut r, Reader::u32)?;
-        }
-        let captures = r.count(1).map_err(|_| bad_import())?;
-        if kind > 2 {
-            return Err(bad_import());
-        }
-        if let Some(kind) = generated {
+        let record = (k.imported.artifact(c).body(key)).map_err(|_| bad_import())?;
+        let types = &record.types;
+        let rec = match ClosureRecord::read(&record).map_err(|_| bad_import())? {
+            Ok(rec) => rec,
+            Err(missing) => crate::diagnostics::give_up(missing),
+        };
+        let def = k.imported.def_in(c, rec.owner.0, rec.owner.1);
+        if let Some(kind) = rec.generated {
             self.import_protocol(kind)?;
         }
         let id = self.out.closures.recs.len() as u32;
-        self.out.decoding.closures.insert((c, entry), id);
+        self.out.decoding.closures.insert((c, key), id);
         self.out.closures.recs.push(ClosureRec {
             file: NONE,
-            origin: Some((c, entry)),
+            origin: Some((c, key)),
             node: NONE,
             body: NONE,
             def,
             is_move: false,
             is_const: false,
-            captures: (0..captures).map(|_| counted()).collect(),
+            captures: (0..rec.captures).map(|_| counted()).collect(),
             fake_reads: Vec::new(),
-            index,
-            depth,
+            index: rec.index,
+            depth: rec.depth,
             open_result: false,
             stated_result: false,
             inferred_result: false,
@@ -111,66 +90,72 @@ impl Cx<'_> {
             bound_sig: false,
             goal_sig: false,
             bound_use: NONE,
-            of_fn,
-            inherits,
+            of_fn: rec.of_fn,
+            inherits: rec.inherits,
             written: NONE,
         });
         let mut shape = ClosureShape {
             sig: NONE,
             fields: List::EMPTY,
             identity: List::EMPTY,
-            kind,
+            kind: rec.kind,
             ty: NONE,
             call: NONE,
-            copy_fields,
-            generated,
+            copy_fields: rec.copy_fields,
+            generated: rec.generated,
             yields: NONE,
             futures: None,
             maker: NONE,
             witnesses: None,
         };
         self.out.types.closures.push(shape);
-        shape.sig = self.import_type(c, read(&mut r, Reader::u32)?)?;
-        shape.fields = self.import_list(c, &mut r)?;
-        shape.identity = self.import_list(c, &mut r)?;
-        shape.ty = self.import_type(c, read(&mut r, Reader::u32)?)?;
-        shape.call = self.import_type(c, read(&mut r, Reader::u32)?)?;
-        if generated.is_some() {
-            shape.witnesses = Some(self.import_list(c, &mut r)?);
+        shape.sig = self.import_named((c, types), rec.sig)?;
+        shape.fields = self.import_list((c, types), &rec.fields)?;
+        shape.identity = self.import_list((c, types), &rec.identity)?;
+        shape.ty = self.import_named((c, types), rec.ty)?;
+        shape.call = self.import_named((c, types), rec.call)?;
+        if let Some(held) = &rec.witnesses {
+            shape.witnesses = Some(self.import_list((c, types), held)?);
         }
-        if yields != crate::metadata::template::NO_DEF {
-            shape.yields = self.import_type(c, yields)?;
+        if rec.yields != crate::metadata::template::NO_DEF {
+            shape.yields = self.import_named((c, types), rec.yields)?;
         }
-        if is_async {
-            shape.futures = Some(self.import_futures(c, id, futures)?);
+        if let Some(futures) = rec.futures {
+            shape.futures = Some(self.import_futures((c, types), id, futures)?);
         }
         shape.maker = self.out.types.closures[id as usize].maker;
         self.out.types.closures[id as usize] = shape;
-        self.out.decoding.closure_templates.push(Pending {
-            c,
-            entry,
-            id,
-            at: r.pos(),
-        });
+        let at = rec.template;
+        self.out
+            .decoding
+            .closure_templates
+            .push(Pending { c, record, id, at });
         Ok(id)
     }
 
-    /// A counted list of crate `c`'s type records.
-    fn import_list(&mut self, c: u32, r: &mut Reader<'_>) -> TResult<List> {
-        let n = r.count(4).map_err(|_| bad_import())?;
-        let mut items = Vec::with_capacity(n as usize);
-        for _ in 0..n {
-            items.push(self.import_type(c, read(r, Reader::u32)?)?);
-        }
+    /// The type that a record of crate `c` naming `types` names as `at`.
+    fn import_named(&mut self, (c, types): (u32, &[u32]), at: u32) -> TResult<TyId> {
+        self.import_type(c, *types.get(at as usize).ok_or_else(bad_import)?)
+    }
+
+    /// The types that such a record names as `items`.
+    fn import_list(&mut self, named: (u32, &[u32]), items: &[u32]) -> TResult<List> {
+        let items = items.iter().map(|&at| self.import_named(named, at));
+        let items = items.collect::<TResult<Vec<TyId>>>()?;
         Ok(self.out.types.intern_list(&items))
     }
 
-    /// The futures of crate `c`'s async closure `id`, whose types are
-    /// entries `types`.
-    fn import_futures(&mut self, c: u32, id: u32, types: [u32; 2]) -> TResult<Futures> {
+    /// The futures of async closure `id`, whose types its record names as
+    /// `types`.
+    fn import_futures(
+        &mut self,
+        named: (u32, &[u32]),
+        id: u32,
+        types: [u32; 2],
+    ) -> TResult<Futures> {
         let mut made = [NONE; 2];
         for (future, ty) in made.iter_mut().zip(types) {
-            let ty = self.import_type(c, ty)?;
+            let ty = self.import_named(named, ty)?;
             let TyKind::Closure { id: own, .. } = self.out.types.kind(ty) else {
                 return Err(bad_import());
             };
@@ -201,15 +186,13 @@ impl Cx<'_> {
 
     /// Decodes closure `p`'s body template, a template of the closure.
     pub(super) fn import_closure_template(&mut self, p: Pending) -> TResult<()> {
-        let k = self.k;
-        let mut r = k
-            .imported
-            .artifact(p.c)
-            .closure(p.entry)
-            .map_err(|_| bad_import())?;
-        r.advance_to(p.at).map_err(|_| bad_import())?;
+        let mut r = Reader::new(&p.record.bytes, p.at);
         let def = self.out.closures.recs[p.id as usize].def;
-        let mut d = TemplateMap { cx: self, c: p.c };
+        let mut d = TemplateMap {
+            cx: self,
+            c: p.c,
+            names: (&p.record.types, &p.record.files),
+        };
         let mut template =
             crate::metadata::template::read(&mut r, def, &mut d).map_err(|_| bad_import())?;
         template.origin.0 = p.c;
@@ -228,13 +211,6 @@ impl Cx<'_> {
             .map(|a| a.closure_count)
             .sum()
     }
-}
-
-fn read<'a, T>(
-    r: &mut Reader<'a>,
-    f: fn(&mut Reader<'a>) -> crate::metadata::wire::WResult<T>,
-) -> TResult<T> {
-    f(r).map_err(|_| bad_import())
 }
 
 /// A counted capture: an imported closure's environment is its fields.

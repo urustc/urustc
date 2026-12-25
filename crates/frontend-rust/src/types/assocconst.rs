@@ -149,7 +149,7 @@ impl Cx<'_> {
     pub(super) fn const_has_value(&self, def: u32) -> bool {
         // An imported one's by its record (metadata version 24).
         if self.k.imported.contains(def) {
-            return matches!(self.k.imported.decl(def), Some((_, crate::metadata::Decl::Const { value, init, .. })) if value.is_some() || init.is_some());
+            return matches!(self.k.imported.decl(def), Some((_, crate::metadata::Decl::Const { value, init, .. })) if value.is_some() || init);
         }
         let (_, _, item) = self.item_of(def);
         matches!(item.kind, ItemKind::Const { value: Some(_), .. })

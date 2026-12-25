@@ -8,6 +8,7 @@ use crate::bodies;
 use crate::expand::Expanded;
 use crate::lints::Linter;
 use crate::loans;
+use crate::metadata::asked::Asked;
 use crate::names::Crate;
 use crate::ownership;
 use crate::regions::{self, Regions};
@@ -229,7 +230,7 @@ pub(super) fn compile(
         expanded,
         &mut typed,
         built,
-        (entry, &linter.linkage),
+        (entry, &linter.linkage, &linter.roles.bound()),
         request,
         (plan, &mut promoted, retained),
     )?;
@@ -266,11 +267,9 @@ pub(super) fn compile(
         symbols,
         link,
         entries: expanded.state.entries.clone(),
+        asked: Asked::when(request.wants.asked, k, &typed),
         ..Products::default()
     };
-    if request.wants.asked {
-        products.asked = crate::metadata::asked::Asked::of(k, &typed);
-    }
     if !request.wants.program {
         std::mem::forget(typed);
         return Ok(products);

@@ -15,6 +15,7 @@ use crate::metadata::inlining;
 use crate::metadata::link::{Link, NativeLibrary};
 use crate::metadata::macros::DOC_BODY;
 use crate::metadata::profiles::{ROW_ZERO_PROFILE, SourceRole};
+use crate::metadata::reach;
 use crate::monomorphization;
 use crate::names::{FxMap, NONE};
 use crate::regions::facts::Retained;
@@ -88,7 +89,7 @@ pub(super) fn lower_program(
     expanded: &Expanded,
     typed: &mut Typed,
     mut built: bodies::Bodies,
-    (entry, linkage): (Option<lower::Entry>, &Linkage),
+    (entry, linkage, roles): (Option<lower::Entry>, &Linkage, &[u32]),
     request: &Request,
     (plan, promoted, mut retained): (Option<drops::Plan>, &mut FxMap<u64, ()>, Option<Retained>),
 ) -> Compiled<(Program, Option<KeptBodies>, Option<String>)> {
@@ -133,7 +134,20 @@ pub(super) fn lower_program(
         let kind = (inline, request.level > 0);
         unit.provided = lower::provided(k, typed, own, linkage, kind);
         typed.identity_word = crate::metadata::import::identity_word(name, disambiguator);
-        crate::metadata::numbers::settle(k, typed);
+        // An installed library's clients are told of all of it.
+        let reached = (k.hosted && !inline && reach::limits(k)).then(|| {
+            // (Whether it defines those offered is not known yet.)
+            let provided = unit.provided.roots.iter();
+            let templates = reach::Templates {
+                bodies: &built,
+                count: own_bodies,
+                provided: &provided.map(|&def| (def, ())).collect(),
+                hints: &linkage.hints,
+                optimized: request.level > 0,
+            };
+            reach::reached(k, typed, templates, roles.iter().copied())
+        });
+        crate::metadata::numbers::settle(k, typed, reached.as_deref());
     }
     // A source crate's instances are keyed by their erased types: the
     // reference merges `find::<&u32>` across bodies and with a provider

@@ -72,11 +72,11 @@ impl Published {
             (a.module.wrapping_add(1), &a.name).cmp(&(b.module.wrapping_add(1), &b.name))
         });
         let deprecated: Vec<(u32, Option<String>)> = match lowered.deprecations {
-            Some(deprecations) => (self.decls.iter().enumerate())
-                .filter_map(|(o, &def)| {
+            Some(deprecations) => (self.ordinal.published())
+                .filter_map(|(o, def)| {
                     deprecations
                         .in_effect(def)
-                        .map(|note| (o as u32, note.map(str::to_owned)))
+                        .map(|note| (o, note.map(str::to_owned)))
                 })
                 .collect(),
             None => Vec::new(),

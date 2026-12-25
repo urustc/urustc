@@ -91,7 +91,7 @@ pub struct ClosureRec {
     pub file: u32,
     /// Another crate's: that crate and its entry there
     /// ([`super::importclosure`]).
-    pub origin: Option<(u32, u32)>,
+    pub origin: Option<(u32, crate::metadata::bodies::Key)>,
     /// The closure expression.
     pub node: u32,
     /// Its body expression.

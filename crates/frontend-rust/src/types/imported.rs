@@ -118,7 +118,7 @@ pub(crate) struct Decoding {
     lang_demanded: u64,
     /// The decoded template closures by crate and entry, and those whose
     /// body templates wait (version 26, [`super::importclosure`]).
-    pub(super) closures: FxMap<(u32, u32), u32>,
+    pub(super) closures: FxMap<(u32, crate::metadata::bodies::Key), u32>,
     pub(super) closure_templates: Vec<super::importclosure::Pending>,
 }
 
@@ -646,7 +646,7 @@ impl Cx<'_> {
                 }
                 self.out.def_ty[def as usize] = self.import_type(c, ty)?;
                 self.import_item_regions(c, def, regions)?;
-                if value.is_none() && init.is_some() {
+                if value.is_none() && init {
                     self.out.decoding.callees.push(def);
                 }
                 // A trait's constant is declared with its trait, whose
@@ -1603,12 +1603,12 @@ impl Cx<'_> {
             // decoded once.
             TypeRecord::Closure {
                 krate,
-                entry,
+                closure,
                 args,
                 targs,
             } => {
                 let from = self.k.imported.crate_named(c, krate);
-                let id = self.import_closure(from, entry)?;
+                let id = self.import_closure(from, closure)?;
                 let targs = self.import_types(c, &targs)?;
                 let args = self.out.types.intern_list(&args);
                 // An application states its environment, as each other maker
@@ -1706,7 +1706,7 @@ impl Cx<'_> {
                     mutable: false,
                     value: Some(_),
                     ..
-                } | Decl::Static { init: Some(_), .. }
+                } | Decl::Static { init: true, .. }
             ))
         )
     }
@@ -1978,7 +1978,7 @@ impl Cx<'_> {
                 Some((_, crate::metadata::BodyRef::Refused(missing), _)) if named => {
                     crate::diagnostics::give_up(missing);
                 }
-                Some((_, crate::metadata::BodyRef::Template(_), true)) if evaluated => {
+                Some((_, crate::metadata::BodyRef::Template, true)) if evaluated => {
                     self.out.decoding.bodies.push(def);
                 }
                 _ => {}
@@ -2002,12 +2002,12 @@ impl Cx<'_> {
                 c,
                 Decl::Const {
                     value: None,
-                    init: Some(at),
+                    init: true,
                     ..
                 },
             )
-            | (c, Decl::Static { init: Some(at), .. }) => {
-                Some((c, crate::metadata::BodyRef::Template(at), true))
+            | (c, Decl::Static { init: true, .. }) => {
+                Some((c, crate::metadata::BodyRef::Template, true))
             }
             _ => None,
         }
@@ -2051,7 +2051,7 @@ impl Cx<'_> {
                 && !self.out.template_of.contains_key(&def)
                 && matches!(
                     self.body_of_import(def),
-                    Some((_, crate::metadata::BodyRef::Template(_), true))
+                    Some((_, crate::metadata::BodyRef::Template, true))
                 )
             {
                 self.out.decoding.bodies.push(def);
@@ -2065,7 +2065,7 @@ impl Cx<'_> {
         !self.out.template_of.contains_key(&def)
             && matches!(
                 self.body_of_import(def),
-                Some((_, crate::metadata::BodyRef::Template(_), true))
+                Some((_, crate::metadata::BodyRef::Template, true))
             )
     }
 
@@ -2179,13 +2179,18 @@ impl Cx<'_> {
         if self.out.template_of.contains_key(&def) {
             return Ok(true);
         }
-        let Some((c, crate::metadata::BodyRef::Template(at), _)) = self.body_of_import(def) else {
+        let Some((_, crate::metadata::BodyRef::Template, _)) = self.body_of_import(def) else {
             return Ok(false);
         };
+        let (c, ordinal) = self.k.imported.origin(def).ok_or_else(bad_import)?;
         self.declare_import(def)?;
-        let bytes = (self.k.imported.artifact(c).template(at)).map_err(|_| bad_import())?;
-        let mut r = crate::metadata::wire::Reader::new(&bytes, 0);
-        let mut d = TemplateMap { cx: self, c };
+        let body = (self.k.imported.artifact(c).body((ordinal, 0))).map_err(|_| bad_import())?;
+        let mut r = crate::metadata::wire::Reader::new(&body.bytes, body.start);
+        let mut d = TemplateMap {
+            cx: self,
+            c,
+            names: (&body.types, &body.files),
+        };
         let mut template =
             crate::metadata::template::read(&mut r, def, &mut d).map_err(|_| bad_import())?;
         template.origin.0 = c;
@@ -2218,6 +2223,8 @@ impl Decoding {
 pub(super) struct TemplateMap<'c, 'a> {
     pub(super) cx: &'c mut Cx<'a>,
     pub(super) c: u32,
+    /// The types and files that the template names.
+    pub(super) names: (&'c [u32], &'c [u32]),
 }
 
 impl TemplateMap<'_, '_> {
@@ -2240,9 +2247,9 @@ impl TemplateMap<'_, '_> {
 
 impl crate::metadata::template::Decode for TemplateMap<'_, '_> {
     fn ty(&mut self, index: u32) -> crate::metadata::wire::WResult<TyId> {
-        self.cx
-            .import_type(self.c, index)
-            .map_err(|_| crate::metadata::wire::Malformed(BAD_IMPORT))
+        let bad = crate::metadata::wire::Malformed(BAD_IMPORT);
+        let &index = self.names.0.get(index as usize).ok_or(bad)?;
+        self.cx.import_type(self.c, index).map_err(|_| bad)
     }
 
     fn def(&mut self, krate: u32, ordinal: u32) -> crate::metadata::wire::WResult<u32> {
@@ -2271,12 +2278,8 @@ impl crate::metadata::template::Decode for TemplateMap<'_, '_> {
         Ok(adt.first + at)
     }
 
-    fn site_files(&self) -> u32 {
-        self.cx.k.imported.artifact(self.c).site_files().len() as u32
-    }
-
-    fn line(&self, row: u32) -> crate::metadata::wire::WResult<u32> {
-        self.cx.k.imported.artifact(self.c).line(row)
+    fn site_file(&self, file: u32) -> Option<u32> {
+        self.names.1.get(file as usize).copied()
     }
 
     fn text(&mut self, bytes: &[u8]) -> u32 {

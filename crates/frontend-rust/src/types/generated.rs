@@ -84,7 +84,7 @@ pub const INHERITS: u8 = 0x40;
 
 impl Generated {
     /// Its metadata flavour byte, 0 an ordinary closure's
-    /// ([`crate::metadata`]'s closures section).
+    /// ([`crate::metadata::closure`]).
     pub fn flavor(kind: Option<Generated>) -> u8 {
         match kind {
             None => 0,

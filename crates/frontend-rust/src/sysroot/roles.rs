@@ -332,6 +332,16 @@ pub struct Roles {
 }
 
 impl Roles {
+    /// The declarations that are bound to any.
+    pub fn bound(&self) -> Vec<u32> {
+        let diagnostic = self.diagnostic.iter().map(|&(_, def)| def);
+        self.lang
+            .iter()
+            .map(|&(_, def)| def)
+            .chain(diagnostic)
+            .collect()
+    }
+
     /// The declaration bound to language item `name`, if any.
     pub fn lang_item(&self, name: &str) -> Option<u32> {
         self.lang

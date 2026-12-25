@@ -214,27 +214,38 @@ impl Encoder<'_> {
         (self.impl_index).retain(|row| !ordinals.contains(&row[4]));
         (self.member_index).retain(|row| !ordinals.contains(&row[1]));
         self.held.retain(|ordinal| !ordinals.contains(ordinal));
-        let never = self.types.position();
-        self.types.u8(tag::NEVER);
-        let gone = |asked: &u32| match asked & CLOSURE {
-            0 => self.opaque.contains_key(asked),
-            _ => stale.contains(*asked),
-        };
-        for (&(start, len), offset) in self.asked.iter().zip(&mut self.type_offsets) {
-            let asks = &self.asks[start as usize..(start + len) as usize];
-            if asks.iter().any(gone) {
-                *offset = never;
+        let mut nevers = Vec::new();
+        for table in &mut self.types {
+            let never = table.position();
+            table.u8(tag::NEVER);
+            let gone = |asked: &u32| match asked & CLOSURE {
+                0 => self.opaque.contains_key(asked),
+                _ => stale.contains(*asked),
+            };
+            for (&(start, len), offset) in table.asked.iter().zip(&mut table.offsets) {
+                let asks = &self.asks[start as usize..(start + len) as usize];
+                if asks.iter().any(gone) {
+                    *offset = never;
+                }
             }
+            nevers.push(never);
         }
-        let offsets = &self.type_offsets;
-        (self.memo).retain(|_, index| offsets[*index as usize] != never);
-        let closures = &mut self.closures;
-        self.closure_entry.retain(|&id, entry| {
+        let (types, memo) = (&self.types, &mut self.memo);
+        memo.retain(|t| {
+            let (table, index) = t.place();
+            types[table].offsets[index] != nevers[table]
+        });
+        ordinals
+            .iter()
+            .for_each(|&ordinal| self.templates.forget((ordinal, 0)));
+        let mut gone = Vec::new();
+        self.written_closures.retain(|&id, &mut key| {
             let stale = stale.contains(CLOSURE | id);
-            if stale {
-                closures[*entry as usize] = super::closures::refused(super::closures::STALE);
-            }
+            gone.extend(stale.then_some(key));
             !stale
         });
+        gone.sort_unstable();
+        gone.into_iter()
+            .for_each(|key| self.refuse_closure(key, super::closures::STALE));
     }
 }

@@ -799,6 +799,18 @@ impl Crate {
         self.defs[def as usize].flags & DEF_THREAD_LOCAL != 0
     }
 
+    /// Whether imported module `owner` has a private `name`: asked when a use
+    /// of the name has failed ([`crate::metadata::private`]).
+    pub fn keeps_private(&self, owner: u32, ns: Ns, name: NameId) -> bool {
+        use crate::metadata::private::Kind;
+        let kind = match ns {
+            Ns::Type => Kind::Type,
+            Ns::Value => Kind::Value,
+            _ => return false,
+        };
+        self.imported.private(owner, kind, self.name(name))
+    }
+
     /// The definitions outside the imported crates': the crate's own
     /// and the built-in library's, in order. An imported definition has
     /// no source ([`crate::metadata::import::publish`]), so a pass over

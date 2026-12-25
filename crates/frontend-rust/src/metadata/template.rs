@@ -293,8 +293,6 @@ pub trait Encode {
     fn site(&mut self, at: (u32, u32), callee: u32) -> Option<(u32, u32, u32)>;
     /// The location of the check at `at`, whose failure panics there.
     fn check_site(&mut self, at: (u32, u32)) -> Option<(u32, u32, u32)>;
-    /// The first of the rows that `lines` take in the lines section.
-    fn lines(&mut self, lines: &mut dyn Iterator<Item = u32>) -> u32;
     /// The bytes of string literal `lit` of source file `file`, a C
     /// string's with its terminator (version 24).
     fn text(&mut self, literal: (u32, u32)) -> Result<Vec<u8>, Refused>;
@@ -327,10 +325,8 @@ pub trait Decode {
     fn variant(&mut self, krate: u32, ordinal: u32, at: u32) -> WResult<u32>;
     /// The client's const parameter of identity `(krate, ordinal)`.
     fn const_param(&mut self, krate: u32, ordinal: u32) -> WResult<u32>;
-    /// The size of the provider's files section (version 19).
-    fn site_files(&self) -> u32;
-    /// The line in row `row` of the provider's lines section (version 50).
-    fn line(&self, row: u32) -> WResult<u32>;
+    /// The provider's file that the template names as `file`.
+    fn site_file(&self, file: u32) -> Option<u32>;
     /// The client's text value of a template's literal or text pattern
     /// bytes (version 24): an imported body's [`Rvalue::Text`] and
     /// [`Rvalue::TextEq`] name the client's pattern texts.
@@ -605,7 +601,6 @@ pub fn write(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode) -> Result<(),
         w.vu32(v.view);
         write_place(w, e, v.place)?;
     }
-    // Last: a refused template takes no rows.
     write_sites(w, b, e, &mut nodes);
     Ok(())
 }
@@ -662,13 +657,8 @@ fn write_sites(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode, nodes: &mut
     sites.sort_unstable_by_key(|site| site[0]);
     sites.dedup_by_key(|site| site[0]);
     w.vu32(sites.len() as u32);
-    if !sites.is_empty() {
-        w.vu32(e.lines(&mut sites.iter().map(|site| site[2])));
-    }
-    for [node, file, _, column] in sites {
-        w.vu32(node);
-        w.vu32(file);
-        w.vu32(column);
+    for word in sites.into_iter().flatten() {
+        w.vu32(word);
     }
 }
 
@@ -1257,16 +1247,14 @@ pub fn read(r: &mut Reader<'_>, def: u32, d: &mut dyn Decode) -> WResult<Templat
     }
     let n = r.vcount(3)?;
     t.sites.reserve(n as usize);
-    let row = if n == 0 { 0 } else { r.vu32()? };
-    for at in 0..n {
+    for _ in 0..n {
         let site = Site {
             node: r.vu32()?,
-            file: r.vu32()?,
-            line: d.line(row.checked_add(at).ok_or(BAD)?)?,
+            file: d.site_file(r.vu32()?).ok_or(BAD)?,
+            line: r.vu32()?,
             column: r.vu32()?,
         };
-        if site.file >= d.site_files() || t.sites.last().is_some_and(|last| last.node >= site.node)
-        {
+        if t.sites.last().is_some_and(|last| last.node >= site.node) {
             return Err(BAD);
         }
         t.sites.push(site);

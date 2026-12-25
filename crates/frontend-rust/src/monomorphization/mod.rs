@@ -569,6 +569,17 @@ pub enum Share<'a> {
     Library(&'a str, &'a str),
 }
 
+impl Share<'_> {
+    fn of(self, k: &Crate, modes: (bool, bool)) -> Option<Sharing> {
+        let library = match self {
+            Share::No => return None,
+            Share::Program => None,
+            Share::Library(name, disambiguator) => Some((name, disambiguator)),
+        };
+        Some(Sharing::new(k, library, modes))
+    }
+}
+
 /// What the session decides of the instances.
 #[derive(Clone, Copy)]
 pub struct Session<'a> {
@@ -714,14 +725,9 @@ pub fn instantiate(
     }
     let const_args = vec![List::EMPTY; const_inits.len()];
     let bounds = Bounds::of(k, b);
-    let library = match share {
-        Share::Library(name, disambiguator) => Some((name, disambiguator)),
-        _ => None,
-    };
-    let sharing = (!matches!(share, Share::No)).then(|| Sharing::new(k, library, (checks, unwind)));
-    typed.asked.0 = sharing
-        .as_ref()
-        .map_or(Vec::new(), |s| s.sources().to_vec());
+    let sharing = share.of(k, (checks, unwind));
+    let sources = sharing.iter().flat_map(|s| s.sources());
+    typed.asked.0 = sources.copied().collect();
     typed.form_instances(true);
     typed.types.keep_erased();
     let mut walk = Walk {

@@ -1,22 +1,24 @@
 //! What a unit asks by key of the crates it is compiled against.
 //!
-//! Two tables of a library change with bodies that no client sees, or with a
-//! line above a function: the generic instances its object defines
-//! ([`super::instances`]) and the lines of its sites ([`super::lines`]). They
-//! are not part of its interface ([`super::Identity`]). A client looks up a
-//! key in them, so it is current while its keys have the same answers.
+//! Some tables of a library change with a body or with a line above a
+//! function: the bodies that a client may compile ([`super::bodies`]), the
+//! generic instances its object defines ([`super::instances`]) and the lines
+//! of its functions ([`super::lines`]). They are not part of its interface
+//! ([`super::Identity`]). A client looks up a key in them, so it is current
+//! while its keys have the same answers.
 //!
 //! A library lists what its object relies on in a section of its own
 //! ([`section::ASKED`], version 51), no part of its interface either: per
-//! dependency, `KEYS:u32 (KEY:u32*2)*KEYS ROWS:u32 (ROW:u32 LINE:u32)*ROWS`,
-//! the instances it calls and the lines it holds. A link checks them
+//! dependency, `KEYS:u32 (KEY:u32*2)*KEYS ROWS:u32 (ROW:u32 LINE:u32)*ROWS
+//! BODIES:u32 (ORDINAL:u32 PLACE:u32 HASH:u32*2)*BODIES`, the instances it
+//! calls, the lines it holds and the bodies it compiled. A link checks them
 //! ([`Graph::stale`]). The crates of the toolchain do not change under a
 //! build and have empty lists.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::wire::{Malformed, Reader, WResult, Writer};
-use super::{Artifact, Graph, section};
+use super::{Artifact, Graph, bodies, section};
 use crate::names::Crate;
 use crate::types::Typed;
 
@@ -38,32 +40,54 @@ pub struct Asked {
     pub walks: Vec<Walk>,
     /// Per crate, the rows of its lines and what they hold.
     pub lines: Vec<Vec<(u32, u32)>>,
+    /// Per crate, the bodies it decoded and their hashes.
+    pub bodies: Vec<Vec<(bodies::Key, u64)>>,
+}
+
+/// What a crate no longer answers alike.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Change {
+    Instance,
+    /// The line of a function.
+    Line,
+    /// The body of the declaration that has this ordinal.
+    Body(u32),
 }
 
 impl Asked {
+    /// [`Asked::of`], if it is `wanted`.
+    pub fn when(wanted: bool, k: &Crate, typed: &Typed) -> Asked {
+        match wanted {
+            true => Asked::of(k, typed),
+            false => Asked::default(),
+        }
+    }
+
     pub fn of(k: &Crate, typed: &Typed) -> Asked {
         let crates = &k.imported.graph.crates;
         Asked {
             sources: typed.asked.0.clone(),
             walks: typed.asked.1.clone(),
             lines: crates.iter().map(Artifact::asked_lines).collect(),
+            bodies: crates.iter().map(Artifact::asked_bodies).collect(),
         }
     }
 
-    /// Whether crate `c` of the graph answers as it did, now that it is the
-    /// one of `tables`.
-    pub fn holds(&self, c: u32, tables: &Tables) -> bool {
-        let lines = self.lines.get(c as usize).map_or(&[][..], Vec::as_slice);
-        let walked = |walk: &&Walk| (walk.first..=walk.last).contains(&c);
-        lines
-            .iter()
-            .all(|&(row, line)| tables.line(row) == Some(line))
-            && (!self.sources.contains(&c)
-                || self
-                    .walks
-                    .iter()
-                    .filter(walked)
-                    .all(|walk| tables.has_instance(walk.key) == (walk.found && walk.last == c)))
+    /// What crate `c` of the graph, now that it is the one of `tables`, does
+    /// not answer as it did.
+    pub fn changed(&self, c: u32, tables: &Tables) -> Option<Change> {
+        let bodies = self.bodies.get(c as usize).map_or(&[][..], Vec::as_slice);
+        let changed = |&&(key, hash): &&(bodies::Key, u64)| tables.body(key) != Some(hash);
+        if let Some(&(key, _)) = bodies.iter().find(changed) {
+            return Some(Change::Body(key.0));
+        }
+        let mut lines = self.lines.get(c as usize).into_iter().flatten();
+        if lines.any(|&(row, line)| tables.line(row) != Some(line)) {
+            return Some(Change::Line);
+        }
+        let mut walked = (self.walks.iter()).filter(|walk| (walk.first..=walk.last).contains(&c));
+        let changed = |walk: &Walk| tables.has_instance(walk.key) != (walk.found && walk.last == c);
+        (self.sources.contains(&c) && walked.any(changed)).then_some(Change::Instance)
     }
 
     /// The section of a library with `k`'s graph.
@@ -73,7 +97,7 @@ impl Asked {
             found[walk.last as usize].push(walk.key);
         }
         let mut w = Writer::default();
-        for (keys, lines) in found.iter_mut().zip(&self.lines) {
+        for ((keys, lines), bodies) in found.iter_mut().zip(&self.lines).zip(&self.bodies) {
             keys.sort_unstable();
             keys.dedup();
             w.u32(keys.len() as u32);
@@ -86,6 +110,12 @@ impl Asked {
                 w.u32(row);
                 w.u32(line);
             }
+            w.u32(bodies.len() as u32);
+            for &((ordinal, place), hash) in bodies {
+                w.u32(ordinal);
+                w.u32(place);
+                w.u64(hash);
+            }
         }
         w.buf
     }
@@ -95,6 +125,8 @@ impl Asked {
 pub struct Tables {
     pub instances: Vec<u8>,
     pub lines: Vec<u8>,
+    pub bodies: Vec<u8>,
+    pub hashes: Vec<u8>,
 }
 
 impl Tables {
@@ -105,13 +137,24 @@ impl Tables {
     fn line(&self, row: u32) -> Option<u32> {
         super::word(&self.lines, 4 * row as usize)
     }
+
+    fn body(&self, key: bodies::Key) -> Option<u64> {
+        bodies::hash_at(&self.hashes, bodies::row(&self.bodies, key)?.0)
+    }
 }
 
-/// The rows of an artifact's lines that were read, a bit each.
+/// The rows of a table that were read, a bit each.
 #[derive(Default)]
-pub struct Read(std::sync::OnceLock<Box<[AtomicU64]>>);
+pub struct Rows(std::sync::OnceLock<Box<[AtomicU64]>>);
 
-impl Read {
+/// What of an artifact was read by key.
+#[derive(Default)]
+pub struct Read {
+    pub lines: Rows,
+    pub bodies: Rows,
+}
+
+impl Rows {
     pub fn row(&self, row: u32, rows: usize) {
         let words = self.0.get_or_init(|| {
             let empty = (0..rows.div_ceil(64)).map(|_| AtomicU64::new(0));
@@ -143,8 +186,25 @@ impl Artifact {
                 super::word(self.section(section::LINES), 4 * row as usize),
             )
         };
-        let read = self.read.rows().map(line);
+        let read = self.read.lines.rows().map(line);
         read.map(|(row, line)| (row, line.unwrap_or(0))).collect()
+    }
+
+    /// The bodies that were decoded, unless it cannot change.
+    fn asked_bodies(&self) -> Vec<(bodies::Key, u64)> {
+        let mut read = self.read.bodies.rows().peekable();
+        if self.fixed || read.peek().is_none() {
+            return Vec::new();
+        }
+        let hashes = self.hashes().unwrap_or_else(|error| super::refuse(error));
+        let rows = self.section(section::BODIES);
+        let word = |at: usize| super::word(rows, at).unwrap_or(0);
+        let body = |row: u32| {
+            let at = bodies::ROW * row as usize;
+            let hash = bodies::hash_at(&hashes, row).unwrap_or(0);
+            ((word(at), word(at + 4)), hash)
+        };
+        read.map(body).collect()
     }
 
     /// Checks its section against the crates of `graph` it depends on: the
@@ -166,6 +226,19 @@ impl Artifact {
             for _ in 0..r.count(8)? {
                 let (row, line) = (r.u32()?, r.u32()?);
                 same = same && super::word(rows.rest(), 4 * row as usize) == Some(line);
+            }
+            let hashes = match r.count(16)? {
+                0 => None,
+                n => Some((n, dependency.hashes()?)),
+            };
+            if let Some((n, hashes)) = hashes {
+                let rows = dependency.section(section::BODIES);
+                for _ in 0..n {
+                    let (key, hash) = ((r.u32()?, r.u32()?), r.u64()?);
+                    let found =
+                        bodies::row(rows, key).and_then(|row| bodies::hash_at(&hashes, row.0));
+                    same = same && found == Some(hash);
+                }
             }
             changed = changed.or_else(|| (!same).then_some(c));
         }

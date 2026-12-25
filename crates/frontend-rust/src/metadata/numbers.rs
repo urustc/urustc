@@ -6,6 +6,9 @@
 //! they enter type identities ([`crate::types::typeid`]), the keys of shared
 //! instances ([`crate::monomorphization::share`]) and symbols. So none of
 //! these changes with the crates it depends on or with a body's locals.
+//! Those that its clients reach ([`super::reach`]) come first, in definition
+//! order, and are all that it publishes: a new private item moves no number
+//! that a client has seen.
 
 use crate::names::{Crate, DefKind, FxMap, NONE};
 use crate::types::Typed;
@@ -66,11 +69,17 @@ impl Index<&u32> for Ordinals {
     }
 }
 
-/// The declarations of a crate that publishes every definition.
+/// The declarations of a crate that publishes definitions beyond its public
+/// ones.
 #[derive(Default)]
 pub struct Declarations {
-    /// In definition order.
+    /// In definition order, the published ones before the others.
     pub decls: Vec<u32>,
+    /// The number of the published ones.
+    pub published: u32,
+    /// Whether the crate has kept some to itself: those that no client
+    /// reaches.
+    pub limited: bool,
     pub ordinal: Ordinals,
     /// Its variants' value definitions, sorted: each shares its type
     /// definition's declaration (the reference numbers a variant as one
@@ -85,8 +94,9 @@ impl Declarations {
     /// Those of `k`. A providing crate's parameters and locals are none: no
     /// record of its artifact names one (version 40), and they are over half
     /// of a core's definitions. The earlier profiles number every sourced
-    /// definition (`bindings`), as the reference's text does.
-    pub fn new(k: &Crate, bindings: bool) -> Declarations {
+    /// definition (`bindings`), as the reference's text does. The published
+    /// ones are those `reached`, or all.
+    pub fn new(k: &Crate, bindings: bool, reached: Option<&[bool]>) -> Declarations {
         let mut made = Declarations::default();
         for def in k.own_defs() {
             let d = &k.defs[def as usize];
@@ -103,6 +113,16 @@ impl Declarations {
                 }
                 _ => made.decls.push(def),
             }
+        }
+        made.published = made.decls.len() as u32;
+        if let Some(reached) = reached {
+            let known = |def: &u32| reached[*def as usize];
+            let (mut decls, others): (Vec<u32>, Vec<u32>) =
+                made.decls.iter().partition(|d| known(d));
+            made.published = decls.len() as u32;
+            made.limited = true;
+            decls.extend(others);
+            made.decls = decls;
         }
         made.ordinal = Ordinals::new(k, &made.decls);
         for &value in &made.merged {
@@ -130,9 +150,10 @@ pub fn in_symbols<'t>(k: &Crate, typed: &'t Typed) -> Option<&'t Arc<Declaration
 }
 
 /// The declarations by which the clients of `k` know it, if it is a
-/// providing crate, and each closure's place in its function.
-pub fn settle(k: &Crate, typed: &mut Typed) {
-    typed.declarations = Some(Arc::new(Declarations::new(k, false)));
+/// providing crate, and each closure's place in its function. It publishes
+/// those that are `reached`, or all.
+pub fn settle(k: &Crate, typed: &mut Typed, reached: Option<&[bool]>) {
+    typed.declarations = Some(Arc::new(Declarations::new(k, false, reached)));
     let mut places: FxMap<u32, u32> = FxMap::default();
     for id in crate::types::closure::in_source_order(k, typed) {
         let rec = &mut typed.closures.recs[id as usize];

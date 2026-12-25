@@ -107,33 +107,15 @@ impl Head {
     }
 }
 
-/// The closures section (version 26): the provider's closure count, the
-/// entries' count, a zero and their end offsets, then their records
-/// ([`super::Artifact::closure`]).
-pub fn closures(count: u32, entries: &[Vec<u8>]) -> Vec<u8> {
-    let mut w = Writer::default();
-    w.u32(count);
-    w.u32(entries.len() as u32);
-    w.u32(0);
-    let mut end = 0;
-    for entry in entries {
-        end += entry.len() as u32;
-        w.u32(end);
-    }
-    for entry in entries {
-        w.buf.extend_from_slice(entry);
-    }
-    w.buf
-}
-
 /// The packet: the preamble `w`, its build and its interface, the directory,
 /// then the sections in their file order ([`section::physical`]).
 pub fn assemble(mut w: Writer, sections: &[Vec<u8>; section::COUNT]) -> Vec<u8> {
     let stated = section::physical().filter(|s| !section::BY_KEY.contains(s));
     let parts = std::iter::once(&w.buf).chain(stated.map(|s| &sections[s]));
     let interface = hash(&parts.map(Vec::as_slice).collect::<Vec<_>>()).to_le_bytes();
-    let [instances, lines, asked] = section::BY_KEY.map(|s| &*sections[s]);
-    let build = hash(&[&interface, instances, lines, asked]).to_le_bytes();
+    let mut parts = vec![&interface[..]];
+    parts.extend(section::BY_KEY.map(|s| &*sections[s]));
+    let build = hash(&parts).to_le_bytes();
     w.buf.extend_from_slice(&build);
     w.buf.extend_from_slice(&interface);
     let mut at = w.buf.len() + 8 * section::COUNT;
@@ -324,7 +306,7 @@ mod tests {
     use super::super::link::{DepLink, Link};
     use super::super::marks::{Legacy, Places, Stability};
     use super::super::{ABI, Artifact, MAGIC, TARGET, VERSION, macros, section};
-    use super::{Names, Writer, assemble, closures, with_dylib_deps};
+    use super::{Names, Writer, assemble, with_dylib_deps};
     use crate::edition::Edition;
 
     fn minimal_artifact(name: &str, deps: &[(&str, &str, u128)], uses_recorded: bool) -> Vec<u8> {
@@ -336,7 +318,7 @@ mod tests {
         w.str(name);
         w.str("dis");
         w.u8(0);
-        let mut sections: [Vec<u8>; section::COUNT] = Default::default();
+        let mut sections = [const { Vec::new() }; section::COUNT];
         let part = |write: &dyn Fn(&mut Writer)| {
             let mut w = Writer::default();
             write(&mut w);
@@ -363,7 +345,7 @@ mod tests {
         sections[section::PLACES] = part(&|w| Places::default().write(w));
         sections[section::STABILITY] = part(&|w| Stability::write(&[], Default::default(), w));
         sections[section::NAMES] = Names::default().section();
-        sections[section::CLOSURES] = closures(0, &[]);
+        sections[section::CLOSURES] = vec![0; 4];
         sections[section::LINK] = part(&|w| Link::default().write_section(w, uses_recorded));
         sections[section::MACROS] = part(&|w| macros::write(w, Edition::E2024, &[], &[], &[]));
         assemble(w, &sections)
@@ -424,7 +406,7 @@ mod tests {
 
     #[test]
     fn a_file_has_the_hash_of_its_bytes() {
-        let bytes: Vec<u8> = (0..400_000u32).map(|n| (n * 7 >> 3) as u8).collect();
+        let bytes: Vec<u8> = (0..400_000u32).map(|n| ((n * 7) >> 3) as u8).collect();
         let whole = 1 << 17;
         let ends = [
             0,

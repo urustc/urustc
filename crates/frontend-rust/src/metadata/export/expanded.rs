@@ -5,7 +5,7 @@ use super::{Encoder, Refused, Templates, Writer};
 use crate::bodies::IMPORTED_FILE;
 use crate::metadata::inlining::Body;
 use crate::metadata::template::BodyView;
-use crate::names::{FxMap, NONE, node_key};
+use crate::names::{NONE, node_key};
 
 impl Encoder<'_> {
     /// Writes `body` as the template of the function `written` is the body
@@ -56,22 +56,7 @@ impl Encoder<'_> {
         let site = template.sites[at.ok()?];
         let provider = self.k.imported.artifact(template.origin.0);
         let path = provider.site_files().get(site.file as usize)?;
-        let index = Self::site_file(&mut self.site_files, &mut self.site_file_index, path);
-        Some((index, site.line, site.column))
-    }
-
-    /// The number of `path` among the published sites' files.
-    pub(super) fn site_file(
-        files: &mut Vec<String>,
-        numbers: &mut FxMap<String, u32>,
-        path: &str,
-    ) -> u32 {
-        if let Some(&number) = numbers.get(path) {
-            return number;
-        }
-        let number = files.len() as u32;
-        files.push(path.to_owned());
-        numbers.insert(path.to_owned(), number);
-        number
+        let file = self.site_files[self.side()].number(path);
+        Some((file, site.line, site.column))
     }
 }

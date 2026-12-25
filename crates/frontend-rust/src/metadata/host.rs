@@ -60,7 +60,7 @@ pub fn interface(
         write(&mut w);
         w.buf
     };
-    let mut sections: [Vec<u8>; section::COUNT] = Default::default();
+    let mut sections = [const { Vec::new() }; section::COUNT];
     // Counted sections without a record.
     for s in [
         section::DEPS,
@@ -75,7 +75,7 @@ pub fn interface(
     sections[section::PLACES] = part(&|w| Places::default().write(w));
     sections[section::STABILITY] = part(&|w| Stability::write(&[], Default::default(), w));
     sections[section::NAMES] = pack::Names::default().section();
-    sections[section::CLOSURES] = pack::closures(0, &[]);
+    sections[section::CLOSURES] = vec![0; 4];
     sections[section::LINK] = part(&|w| Link::default().write_section(w, false));
     sections[section::MACROS] = part(&|w| macros::write(w, edition, &decls, &bindings, &[]));
     pack::assemble(w, &sections)

@@ -141,6 +141,8 @@ struct Resolver<'k> {
     associated_at: usize,
     /// The text of the first segment of the path being resolved.
     first_text: String,
+    /// The module, namespace and name that the last path missed.
+    missed: Option<(u32, Ns, NameId)>,
     /// Inside a precise capture list (`use<..>`), where a name the type
     /// namespace lacks may be a const parameter.
     capturing: bool,
@@ -186,6 +188,7 @@ fn resolve_bodies_with(k: &mut Crate, pa8: Option<&State>) -> Result<(), NameErr
         needs_cmp: 0,
         associated_at: 0,
         first_text: String::new(),
+        missed: None,
         capturing: false,
         trait_position: false,
     };
@@ -2330,6 +2333,12 @@ impl Resolver<'_> {
             {
                 self.error(ctx, offset, message.to_owned())
             }
+            Failure::Unresolved
+                if let Some((owner, ns, name)) = self.missed
+                    && self.k.keeps_private(owner, ns, name) =>
+            {
+                self.failure(ctx, offset, ns, Failure::Private(ns, name))
+            }
             Failure::Unresolved => self.error(
                 ctx,
                 offset,
@@ -2410,6 +2419,7 @@ impl Resolver<'_> {
         absolute: bool,
         ns: Ns,
     ) -> Result<Target, Failure> {
+        self.missed = None;
         // The first segment's text, in a buffer the paths share.
         let mut first_text = std::mem::take(&mut self.first_text);
         first_text.clear();
@@ -2648,7 +2658,10 @@ impl Resolver<'_> {
                     self.associated_at = i - 1;
                     return Ok(Target::Associated(current.def));
                 }
-                None => return self.missing(plain_first, first),
+                None => {
+                    self.missed = Some((current.def, seg_ns, name));
+                    return self.missing(plain_first, first);
+                }
             }
         }
         Ok(Target::Def(current.def))

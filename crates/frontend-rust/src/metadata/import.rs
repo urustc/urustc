@@ -13,6 +13,7 @@
 //! prelude; a crate the graph only reaches through another provider has
 //! no name in the client.
 
+use super::private::Kind;
 use super::{Artifact, Decl, DeclKind, Entry, Graph, ROOT};
 use crate::names::intern::NameId;
 use crate::names::{Binding, Crate, Def, DefKind, NONE, Ns, Origin, PUBLIC, Scope, ScopeKind};
@@ -545,6 +546,18 @@ impl Imported {
         self.extensions.get(&owner).map_or(&[], Vec::as_slice)
     }
 
+    /// Whether imported module or type `owner` has a private `kind` named
+    /// `name` ([`super::private`]): asked once a use of the name has failed,
+    /// to say why.
+    pub fn private(&self, owner: u32, kind: Kind, name: &str) -> bool {
+        let Some((c, ordinal)) = self.origin(owner) else {
+            return false;
+        };
+        let names = self.artifact(c).private_names();
+        let names = names.unwrap_or_else(|error| super::refuse(error));
+        names.contains(&(ordinal, kind, name))
+    }
+
     pub fn artifact(&self, c: u32) -> &Artifact {
         &self.graph.crates[c as usize]
     }
@@ -1045,7 +1058,7 @@ mod tests {
         w.str(name);
         w.str(disambiguator);
         w.u8(0);
-        let mut sections: [Vec<u8>; section::COUNT] = Default::default();
+        let mut sections = [const { Vec::new() }; section::COUNT];
         let part = |write: &dyn Fn(&mut Writer)| {
             let mut w = Writer::default();
             write(&mut w);
@@ -1072,7 +1085,7 @@ mod tests {
         sections[section::PLACES] = part(&|w| Places::default().write(w));
         sections[section::STABILITY] = part(&|w| Stability::write(&[], Default::default(), w));
         sections[section::NAMES] = pack::Names::default().section();
-        sections[section::CLOSURES] = pack::closures(0, &[]);
+        sections[section::CLOSURES] = vec![0; 4];
         let link = Link {
             uses,
             ..Link::default()

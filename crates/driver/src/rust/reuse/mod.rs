@@ -21,6 +21,7 @@ pub mod store;
 use std::path::Path;
 use std::time::Instant;
 
+use urc_frontend_rust::metadata::asked::Change;
 use urc_frontend_rust::metadata::extent::{Extent, Stat};
 use urc_frontend_rust::metadata::pack::hash;
 use urc_frontend_rust::metadata::{self, Artifact, Graph, section_name};
@@ -213,8 +214,15 @@ impl Reuse {
         }
         if build != used.build {
             let tables = Artifact::tables(path).map_err(|why| changed(&why))?;
-            if !record.asked.holds(at, &tables) {
-                return Err(changed("an instance or a line that this crate uses"));
+            if let Some(change) = record.asked.changed(at, &tables) {
+                return Err(changed(&match change {
+                    Change::Instance => "an instance that this crate uses".into(),
+                    Change::Line => "a line that this crate states".into(),
+                    Change::Body(ordinal) => match Artifact::name_in(path, ordinal) {
+                        Some(name) => format!("the body of {name}"),
+                        None => "a body that this crate compiles".into(),
+                    },
+                }));
             }
         }
         Ok(true)

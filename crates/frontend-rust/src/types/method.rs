@@ -535,7 +535,7 @@ impl Body<'_, '_> {
             break;
         }
         self.refuse_unstable(node, &unready)?;
-        let message = match named {
+        let message = match named || steps.iter().any(|&step| self.keeps_private(step, &name)) {
             true => NO_INHERENT_METHOD,
             false => self.missing_method(&name, &steps),
         };
@@ -3250,6 +3250,9 @@ impl Body<'_, '_> {
     /// an alias's, a projection's) names no constructor
     /// (`inferred-self-paths/inherent-only`). Only this error path scans.
     fn no_member(&mut self, node: NodeId, self_ty: T, name: &str) -> super::TypeError {
+        if self.keeps_private(self_ty, name) {
+            return self.error(node, super::inherent::PRIVATE_METHOD);
+        }
         if self.trait_value_declared(name) {
             return self.error(node, NO_TRAIT_METHOD);
         }
@@ -3279,6 +3282,13 @@ impl Body<'_, '_> {
                 false => MISSING_VALUE,
             },
         )
+    }
+
+    /// Whether `t` is another crate's type with a private inherent member
+    /// `name`: asked when nothing else has the name.
+    fn keeps_private(&mut self, t: T, name: &str) -> bool {
+        let member = crate::metadata::private::Kind::Member;
+        matches!(self.view(t), View::Adt(def, _) if self.cx.k.imported.private(def, member, name))
     }
 
     /// Whether some trait of the crate (or an imported one) declares a

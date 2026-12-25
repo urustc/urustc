@@ -711,6 +711,9 @@ fn attempt(k: &mut Crate, w: &mut Worklist, id: u32) -> Attempt {
             None if container.is_none() => {
                 return Attempt::Failed(headless(k, import, &text, "unresolved import"));
             }
+            None if container.is_some_and(|c| k.keeps_private(c.def, Ns::Type, name)) => {
+                return Attempt::Failed(err("private import or widened visibility"));
+            }
             None => return Attempt::Failed(err("unresolved import")),
         }
     }
@@ -848,6 +851,13 @@ fn import_from(
                     MemberImport::Blocked(scope) => blocked = Some(scope),
                     MemberImport::Missing => {}
                 }
+            }
+            let private = |ns| k.keeps_private(container.def, ns, name);
+            if found.is_empty()
+                && blocked.is_none()
+                && [Ns::Type, Ns::Value].into_iter().any(private)
+            {
+                return Attempt::Failed(err("private import or widened visibility"));
             }
             // Associated items need qualified paths; importing a trait's
             // is unstable in Rust 1.98 (`import_trait_associated_functions`).
@@ -1551,16 +1561,16 @@ fn drain_changes(k: &mut Crate, w: &mut Worklist) -> bool {
 impl Crate {
     /// The bindings of a scope in insertion order.
     pub fn bindings_of(&self, scope: u32) -> Vec<Binding> {
-        let mut out = Vec::new();
-        let mut at = self
-            .scope_bindings
-            .get(scope as usize)
-            .map_or(NONE, |&(first, _)| first);
-        while at != NONE {
-            out.push(self.bindings[at as usize]);
-            at = self.binding_next[at as usize];
-        }
-        out
+        self.each_binding(scope).copied().collect()
+    }
+
+    /// [`Self::bindings_of`], where they are.
+    pub fn each_binding(&self, scope: u32) -> impl Iterator<Item = &Binding> {
+        let some = |at: u32| (at != NONE).then_some(at);
+        let first = self.scope_bindings.get(scope as usize);
+        let first = first.and_then(|&(first, _)| some(first));
+        std::iter::successors(first, move |&at| some(self.binding_next[at as usize]))
+            .map(|at| &self.bindings[at as usize])
     }
 
     /// The module an access restricts to, or the root for public.

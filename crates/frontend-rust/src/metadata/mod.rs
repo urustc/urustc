@@ -221,13 +221,10 @@
 //! ([`ParamRecord::default`]).
 //!
 //! Version 26: a body template's closure type is a record of tag
-//! [`tag::CLOSURE`]: its entry in the closures section, its lifetime
-//! arguments and its type arguments. The section's count is the
-//! provider's closures (a client numbers its own after them); each
-//! entry is a status byte, then (1) the closure's enclosing definition,
-//! symbol number, kind, `Copy` flag and capture count, its signature,
-//! field, identity, type and call records and its body template, or (0)
-//! the capability its body needs that the profile lacks.
+//! [`tag::CLOSURE`]: its key among the bodies, its lifetime arguments and
+//! its type arguments. A closure's body starts with its record
+//! ([`closure::ClosureRecord`]), or says which capability it needs that the
+//! profile lacks.
 //!
 //! Version 27: an associated type declaration ends with its own
 //! lifetime count, nonzero for a generic associated type over lifetimes
@@ -237,7 +234,7 @@
 //! `0:i`). A body template carries its match guards' statements and
 //! binding views ([`template`]).
 //!
-//! Version 35: a closures section entry lists after its `Copy` flag its
+//! Version 35: a closure's record lists after its `Copy` flag its
 //! generated flavour ([`crate::types::generated::Generated::flavor`]) and its
 //! yielded type record ([`template::NO_DEF`] for none), and the template of a
 //! generated body has suspensions ([`template`]). A source core's generated
@@ -245,12 +242,12 @@
 //! artifact has the profile's row version ([`GENERATED_ROW`]) for its version
 //! word.
 //!
-//! Version 36: the entry of a generated body lists, after its call
+//! Version 36: the record of a generated body lists, after its call
 //! signature, the types its suspensions hold ([`crate::types::witness`]).
 //!
 //! Version 43: a constant lists its own lifetimes and outlives predicates
-//! as a function does, a closure's type record names the crate whose
-//! closures section has its entry, and the link contract ends with the
+//! as a function does, a closure's type record names the crate that
+//! has its body, and the link contract ends with the
 //! statics `#[used]` keeps ([`link::Link::kept`]).
 //!
 //! Version 45: the generic instances the library's object defines for its
@@ -283,6 +280,11 @@
 //! it states ([`Identity`]), and a library what else its object relies on
 //! ([`asked`]).
 //!
+//! Version 52: a library publishes the declarations that its clients reach
+//! ([`reach`]), and lists the names of its private ones apart ([`private`]).
+//! Bodies are no part of the interface either ([`bodies`]); the sites in them
+//! state their lines.
+//!
 //! A source core's roles bind its language and diagnostic items to its
 //! own declarations: a role naming another crate's declaration is
 //! refused at admission.
@@ -299,6 +301,8 @@
 //! symbols ([`crate::lower`]).
 
 pub mod asked;
+pub mod bodies;
+pub mod closure;
 mod copied;
 pub mod export;
 pub mod extent;
@@ -315,7 +319,10 @@ pub mod marks;
 pub mod nominal;
 pub mod numbers;
 pub mod pack;
+pub mod private;
 pub mod profiles;
+pub mod reach;
+mod references;
 pub mod results;
 pub mod template;
 mod unnamed;
@@ -344,7 +351,7 @@ pub const TARGET: u32 = 1;
 /// is loaded, before anything links.
 pub const ABI: u8 = 1;
 /// The artifact schema version, at bytes 13..15.
-pub const VERSION: u16 = 51;
+pub const VERSION: u16 = 52;
 pub const GENERATED_ROW: u16 = 16;
 
 /// The version word of an artifact with source descriptor `profile`.
@@ -638,12 +645,12 @@ pub enum TypeRecord {
     /// associated types' and the auto traits' identities, the principal's
     /// lifetime arguments (raw regions) and type argument records (then
     /// each equality's value), and its lifetime bound (a raw region).
-    /// A template's closure (version 26): its crate and entry in that
-    /// one's closures section (version 43), its lifetime arguments (raw
-    /// regions) and its type argument records.
+    /// A template's closure (version 26): its crate, its key among that
+    /// one's bodies, its lifetime arguments (raw regions) and its type
+    /// argument records.
     Closure {
         krate: u32,
-        entry: u32,
+        closure: bodies::Key,
         args: Vec<u32>,
         targs: Vec<u32>,
     },
@@ -681,6 +688,10 @@ pub struct Head {
     /// A variant's enum, else [`ROOT`].
     pub link: u32,
 }
+
+/// The payload of a place whose declaration the crate keeps to itself, among
+/// others that it publishes. Such a hidden head has no name.
+pub const UNPUBLISHED: u32 = u32::MAX;
 
 /// A head record: `KIND:u8 SUB:u8 FLAGS:u8 0:u8 NAME:u32 PARENT:u32
 /// PAYLOAD:u32 LINK:u32`.
@@ -783,17 +794,39 @@ pub mod section {
     pub const DYLIB_DEPS: usize = 24;
     pub const LINES: usize = 25;
     pub const ASKED: usize = 26;
-    pub const COUNT: usize = 27;
+    pub const PRIVATE: usize = 27;
+    pub const BODIES: usize = 28;
+    pub const HASHES: usize = 29;
+    pub const BODY_TYPE_INDEX: usize = 30;
+    pub const BODY_TYPES: usize = 31;
+    pub const BODY_FILES: usize = 32;
+    pub const COUNT: usize = 33;
 
     /// The sections that are no part of the crate's interface: a client
-    /// asks them by key ([`super::asked`]).
-    pub const BY_KEY: [usize; 3] = [INSTANCES, LINES, ASKED];
+    /// asks them by key ([`super::asked`]), or only to explain an error
+    /// ([`super::private`]).
+    pub const BY_KEY: [usize; 10] = [
+        INSTANCES,
+        LINES,
+        ASKED,
+        PRIVATE,
+        BODIES,
+        HASHES,
+        BODY_TYPE_INDEX,
+        BODY_TYPES,
+        BODY_FILES,
+        TEMPLATES,
+    ];
+
+    /// The sections that a client reads apart, if at all: the first is where
+    /// it stops when it opens the file.
+    pub const LATE: [usize; 2] = [HASHES, TEMPLATES];
 
     /// The sections in the order the file holds them: directory order,
     /// but the templates last (version 40), so a client reads what
     /// precedes them and a template when an instance asks for it.
     pub fn physical() -> impl Iterator<Item = usize> {
-        (0..COUNT).filter(|&s| s != TEMPLATES).chain([TEMPLATES])
+        (0..COUNT).filter(|s| !LATE.contains(s)).chain(LATE)
     }
 }
 
@@ -827,6 +860,12 @@ pub fn section_name(s: usize) -> &'static str {
         "dylib_deps",
         "lines",
         "asked",
+        "private",
+        "bodies",
+        "hashes",
+        "body_type_index",
+        "body_types",
+        "body_files",
     ];
     NAMES[s]
 }
@@ -930,8 +969,8 @@ pub type MustUse<'a> = Option<Option<&'a str>>;
 pub enum BodyRef<'a> {
     /// A library function's body is its provider's procedure.
     None,
-    /// A source core's template at this offset of the templates area.
-    Template(u32),
+    /// A source core's template ([`Artifact::body`]).
+    Template,
     /// A source core's body outside the template profile: the missing
     /// capability.
     Refused(&'a str),
@@ -1006,7 +1045,7 @@ pub enum Decl<'a> {
     Const {
         ty: u32,
         value: Option<&'a [u8]>,
-        init: Option<u32>,
+        init: bool,
         params: Vec<ParamRecord>,
         regions: nominal::ItemRegions,
         /// An aggregate constant's value as its packed scalar leaves
@@ -1031,7 +1070,7 @@ pub enum Decl<'a> {
         value: Option<&'a [u8]>,
         /// The template of the initializer of one a client's constants may
         /// read whose value is not packed (version 41).
-        init: Option<u32>,
+        init: bool,
     },
     /// A source core's private definition: its namespace and definition
     /// kind are its head's ([`HIDDEN_KINDS`]).
@@ -1247,7 +1286,8 @@ pub struct Artifact {
     pub macro_bindings: Vec<macros::MacroBinding>,
     /// Each deprecated published declaration's ordinal and note.
     pub deprecated: Vec<(u32, Option<String>)>,
-    /// The requested paths its templates' call sites name (version 19), decoded lazily.
+    /// The requested paths that its sites name (version 19), decoded lazily:
+    /// the declarations' and then the bodies'.
     site_files: OnceLock<Vec<Box<str>>>,
     /// The identities of its dependencies, in artifact order.
     pub dep_ids: Vec<Identity>,
@@ -1316,10 +1356,6 @@ pub struct Probe {
     pub dylib_deps: Option<Vec<(Identity, link::DepLink)>>,
 }
 
-/// How many bytes [`Artifact::template`] reads first: most templates are
-/// shorter.
-const TEMPLATE_READ: u32 = 2048;
-
 /// An artifact's identity, source profile, section directory and the
 /// offset its last section ends at.
 struct Preamble {
@@ -1377,8 +1413,8 @@ impl Artifact {
         // templates start.
         let first = reads.first()?;
         let eager = match Artifact::preamble(&first) {
-            Ok(p) if p.sections[section::TEMPLATES].0 as usize >= first.len() => {
-                u64::from(p.sections[section::TEMPLATES].0).min(reads.len)
+            Ok(p) if p.sections[section::LATE[0]].0 as usize >= first.len() => {
+                u64::from(p.sections[section::LATE[0]].0).min(reads.len)
             }
             _ => reads.len,
         };
@@ -1409,18 +1445,38 @@ impl Artifact {
         Ok((p.identity(), build))
     }
 
-    /// The tables of the artifact at `path` that are asked by key.
-    pub fn tables(path: &Path) -> Result<asked::Tables, String> {
+    /// A reader of the sections of the artifact at `path`.
+    fn sections_of(path: &Path) -> Result<impl Fn(usize) -> Result<Vec<u8>, String>, String> {
         let extent = Extent::open(path)?;
         let p = Artifact::preamble(&extent.first()?).map_err(|Malformed(m)| m.to_owned())?;
-        let read = |s: usize| {
+        Ok(move |s: usize| {
             let (at, len) = p.sections[s];
             let mut bytes = vec![0; len as usize];
             extent.read(&mut bytes, u64::from(at)).map(|()| bytes)
-        };
+        })
+    }
+
+    /// The name of declaration `ordinal` of the artifact at `path`, for a
+    /// report.
+    pub fn name_in(path: &Path, ordinal: u32) -> Option<String> {
+        let read = Artifact::sections_of(path).ok()?;
+        let (heads, names) = (read(section::HEADS).ok()?, read(section::NAMES).ok()?);
+        let head = heads.as_chunks::<HEAD_BYTES>().0.get(ordinal as usize)?;
+        let table = 4 + 4 * word(head, 4)? as usize;
+        let (start, end) = (word(&names, table)?, word(&names, table + 4)?);
+        let text = names.get(8 + 4 * word(&names, 0)? as usize..)?;
+        let name = text.get(start as usize..end as usize)?;
+        Some(String::from_utf8_lossy(name).into_owned())
+    }
+
+    /// The tables of the artifact at `path` that are asked by key.
+    pub fn tables(path: &Path) -> Result<asked::Tables, String> {
+        let read = Artifact::sections_of(path)?;
         Ok(asked::Tables {
             instances: read(section::INSTANCES)?,
             lines: read(section::LINES)?,
+            bodies: read(section::BODIES)?,
+            hashes: read(section::HASHES)?,
         })
     }
 
@@ -1577,7 +1633,7 @@ impl Artifact {
             return Err(Malformed("trailing metadata bytes"));
         }
         let held = match file {
-            Some(_) => u64::from(sections[section::TEMPLATES].0),
+            Some(_) => u64::from(sections[section::LATE[0]].0),
             None => len,
         };
         if bytes.len() as u64 != held {
@@ -1597,11 +1653,11 @@ impl Artifact {
         let whole = |s: usize, width: u32| sections[s].1.is_multiple_of(width);
         let names = part(section::NAMES).u32()?;
         let names_ok = (u64::from(names) + 2) * 4 <= u64::from(sections[section::NAMES].1);
-        let closures = part(section::CLOSURES);
-        let closures_ok = word(closures.rest(), 4)
-            .is_some_and(|n| (u64::from(n) + 3) * 4 <= u64::from(sections[section::CLOSURES].1));
         if !whole(section::HEADS, HEAD_BYTES as u32)
             || !whole(section::TYPE_INDEX, 4)
+            || !whole(section::BODY_TYPE_INDEX, 4)
+            || !whole(section::BODIES, bodies::ROW as u32)
+            || !whole(section::HASHES, 8)
             || !whole(section::NAMESPACE, BINDING_BYTES as u32)
             || !whole(section::TRAIT_MEMBERS, 8)
             || !whole(section::IMPLS_BY_TRAIT, index::IMPL_BYTES as u32)
@@ -1609,7 +1665,6 @@ impl Artifact {
             || !whole(section::MEMBER_OWNERS, index::OWNER_BYTES as u32)
             || !whole(section::HELD_SYMBOLS, 4)
             || !names_ok
-            || !closures_ok
         {
             return Err(Malformed("invalid metadata section"));
         }
@@ -1631,7 +1686,7 @@ impl Artifact {
             sections,
             decls: sections[section::HEADS].1 / HEAD_BYTES as u32,
             names,
-            closure_count: word(closures.rest(), 0).unwrap_or(0),
+            closure_count: word(part(section::CLOSURES).rest(), 0).unwrap_or(0),
             legacy: OnceLock::new(),
             link: link::Link::default(),
             uses_recorded: true,
@@ -1703,7 +1758,8 @@ impl Artifact {
         self.check_tables()?;
         self.check_heads()?;
         self.check_indexes()?;
-        self.check_instances()
+        self.check_instances()?;
+        self.check_bodies()
     }
 
     fn section_reader(&self, s: usize) -> Reader<'_> {
@@ -1738,7 +1794,12 @@ impl Artifact {
     fn decode_site_files(&self) -> WResult<&Vec<Box<str>>> {
         self.decoded(&self.site_files, section::FILES, |r| {
             let n = r.count(4)?;
-            r.list(n, |r| r.str().map(Box::from))
+            let mut files = r.list(n, |r| r.str().map(Box::from))?;
+            let mut r = self.section_reader(section::BODY_FILES);
+            while !r.is_done() {
+                files.push(r.str()?.into());
+            }
+            Ok(files)
         })
     }
 
@@ -1768,6 +1829,11 @@ impl Artifact {
     pub fn stability(&self) -> &marks::Stability {
         self.decode_stability()
             .unwrap_or_else(|error| refuse(error))
+    }
+
+    /// How many of its files are the declarations'.
+    fn declared_files(&self) -> u32 {
+        word(self.section(section::FILES), 0).unwrap_or(0)
     }
 
     pub fn site_files(&self) -> &[Box<str>] {
@@ -1887,6 +1953,12 @@ impl Artifact {
         })
     }
 
+    /// The head of declaration `ordinal`, if that is published.
+    fn published(&self, ordinal: u32) -> Option<Head> {
+        self.head_at(ordinal)
+            .filter(|head| head.payload != UNPUBLISHED)
+    }
+
     /// Declaration `ordinal`'s head; a record naming a declaration the
     /// artifact lacks stops the client.
     pub fn head(&self, ordinal: u32) -> Head {
@@ -1985,6 +2057,7 @@ impl Artifact {
         let ntypes = self.type_count();
         for (ordinal, head) in self.heads().enumerate() {
             let ty_ok = |t: u32| if t < ntypes { Ok(()) } else { Err(BAD_TYPE) };
+            let own = (ordinal as u32, 0);
             match self.decode(&head)? {
                 Decl::Module | Decl::Foreign => {}
                 Decl::Function {
@@ -2011,8 +2084,8 @@ impl Artifact {
                     if !matches!(self.type_record(sig), Ok(TypeRecord::Function { .. })) {
                         return Err(BAD_TYPE);
                     }
-                    if let BodyRef::Template(at) = body
-                        && (self.source.is_none() || self.template(at).is_err())
+                    if let BodyRef::Template = body
+                        && (self.source.is_none() || !self.has_body(own))
                     {
                         return Err(Malformed("invalid metadata body template"));
                     }
@@ -2096,15 +2169,14 @@ impl Artifact {
                     // latter a source core's.
                     // A source core's trait constant may be its declaration
                     // alone.
-                    let template_ok =
-                        init.is_none_or(|at| self.source.is_some() && self.template(at).is_ok());
-                    if value.is_none() && init.is_none() && self.source.is_none() || !template_ok {
+                    let template_ok = !init || self.source.is_some() && self.has_body(own);
+                    if value.is_none() && !init && self.source.is_none() || !template_ok {
                         return Err(Malformed("invalid metadata constant"));
                     }
                 }
                 Decl::Static { ty, init, .. } => {
                     ty_ok(ty)?;
-                    if init.is_some_and(|at| self.source.is_none() || self.template(at).is_err()) {
+                    if init && (self.source.is_none() || !self.has_body(own)) {
                         return Err(Malformed("invalid metadata static"));
                     }
                 }
@@ -2379,7 +2451,7 @@ impl Artifact {
             DeclKind::Const => Decl::Const {
                 ty: r.u32()?,
                 value: if r.bool()? { Some(r.bytes()?) } else { None },
-                init: if r.bool()? { Some(r.u32()?) } else { None },
+                init: r.bool()?,
                 params: read_params(&mut r)?,
                 regions: nominal::read_item_regions(&mut r)?,
                 leaves: if r.bool()? { Some(r.bytes()?) } else { None },
@@ -2404,10 +2476,7 @@ impl Artifact {
                         true => Some(r.bytes()?),
                         false => None,
                     },
-                    init: match flags & 8 != 0 {
-                        true => Some(r.u32()?),
-                        false => None,
-                    },
+                    init: flags & 8 != 0,
                 }
             }
             DeclKind::Opaque => Decl::Opaque { missing: r.str()? },
@@ -2519,55 +2588,6 @@ impl Artifact {
         })
     }
 
-    /// The body template at offset `at` of the templates section: its
-    /// length, then its bytes (version 40). Read from the file by
-    /// position when the artifact holds it ([`Artifact::open`]), most in
-    /// one read.
-    pub fn template(&self, at: u32) -> WResult<Vec<u8>> {
-        const BAD: Malformed = Malformed("invalid metadata body template");
-        let (start, len) = self.sections[section::TEMPLATES];
-        let room = len.checked_sub(at).filter(|&room| room >= 4).ok_or(BAD)?;
-        let Some((file, base)) = &self.file else {
-            let s = &self.section(section::TEMPLATES)[at as usize..];
-            let n = word(s, 0).ok_or(BAD)? as usize;
-            return s.get(4..4 + n).map(<[u8]>::to_vec).ok_or(BAD);
-        };
-        let from = base + u64::from(start) + u64::from(at);
-        let first = room.min(TEMPLATE_READ) as usize;
-        let mut bytes = vec![0; first];
-        extent::read_at(file, &mut bytes, from).map_err(|_| wire::TRUNCATED)?;
-        let n = word(&bytes, 0).ok_or(BAD)?;
-        if n > room - 4 {
-            return Err(BAD);
-        }
-        let all = 4 + n as usize;
-        if all > first {
-            bytes.resize(all, 0);
-            extent::read_at(file, &mut bytes[first..], from + first as u64)
-                .map_err(|_| wire::TRUNCATED)?;
-        }
-        bytes.truncate(all);
-        bytes.drain(..4);
-        Ok(bytes)
-    }
-
-    /// Closure entry `entry` (version 26): the section is the provider's
-    /// closure count, the entries' count and end offsets, then their
-    /// records.
-    pub fn closure(&self, entry: u32) -> WResult<Reader<'_>> {
-        const BAD: Malformed = Malformed("invalid metadata closure");
-        let s = self.section(section::CLOSURES);
-        let n = word(s, 4).ok_or(BAD)?;
-        if entry >= n {
-            return Err(BAD);
-        }
-        let table = 8 + 4 * entry as usize;
-        let records = 12 + 4 * n as usize;
-        let (at, end) = (word(s, table).ok_or(BAD)?, word(s, table + 4).ok_or(BAD)?);
-        let area = s.get(..records + end as usize).ok_or(BAD)?;
-        Ok(Reader::new(area, records + at as usize))
-    }
-
     /// Name `id`: the section is the names' count, their end offsets,
     /// then their bytes.
     fn name_at(&self, id: u32) -> WResult<&str> {
@@ -2621,6 +2641,9 @@ impl Artifact {
 
     /// Type record `index`.
     pub fn type_record(&self, index: u32) -> WResult<TypeRecord> {
+        if index & bodies::OF_BODIES != 0 {
+            return self.body_type_record(index & !bodies::OF_BODIES);
+        }
         let at = word(self.section(section::TYPE_INDEX), 4 * index as usize).ok_or(BAD_TYPE)?;
         read_type(&mut Reader::new(self.section(section::TYPES), at as usize))
     }
@@ -2681,7 +2704,7 @@ fn read_front<'a>(r: &mut Reader<'a>) -> WResult<Front<'a>> {
     let must_use = read_must_use(r)?;
     let body = match r.u8()? {
         0 => BodyRef::None,
-        1 => BodyRef::Template(r.u32()?),
+        1 => BodyRef::Template,
         2 => BodyRef::Refused(r.str()?),
         _ => return Err(Malformed("invalid metadata flag")),
     };
@@ -2867,13 +2890,13 @@ fn read_type(r: &mut Reader<'_>) -> WResult<TypeRecord> {
             ordinal: r.vu32()?,
         },
         tag::CLOSURE => {
-            let (krate, entry) = (r.vu32()?, r.vu32()?);
+            let (krate, closure) = (r.vu32()?, (r.vu32()?, r.vu32()?));
             let args = read_regions(r)?;
             let n = r.vcount(1)?;
             let targs = r.list(n, |r| r.vu32())?;
             TypeRecord::Closure {
                 krate,
-                entry,
+                closure,
                 args,
                 targs,
             }

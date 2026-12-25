@@ -16,19 +16,23 @@
 //!
 //! A source core records its profile and its language and diagnostic
 //! item roles over its published declarations. It publishes every
-//! definition, its private ones as hidden heads, and each module
-//! function's checked body as a template ([`super::template`]) that its
+//! definition that a client can reach ([`super::reach`]), the private ones
+//! among them as hidden heads, and each one's checked body as a template ([`super::template`]) that its
 //! clients instantiate.
 
+mod bodies;
 mod checks;
 mod closures;
 mod discovery;
 mod expanded;
 mod inlineconsts;
 mod macrodecls;
+mod published;
 mod waits;
 
+use self::bodies::TypeRef;
 use self::discovery::{Asked, settle, settle_all};
+use self::published::Published;
 use super::inlining::Expanded;
 use super::nominal;
 use super::numbers::{Declarations, Ordinals};
@@ -200,12 +204,51 @@ pub fn artifact(
 }
 
 /// The artifact of `lowered`'s profile, and whether it states every
-/// published declaration and immutable static's value.
+/// published declaration and immutable static's value. If a record names a
+/// declaration that is not published ([`super::reach`]), it is encoded again
+/// with that and all that clients reach from it.
 fn encoded(
+    k: &Crate,
+    typed: &Typed,
+    identity: (&str, &str),
+    lowered: &Lowered<'_>,
+) -> Result<(Vec<u8>, bool), Refused> {
+    let mut later = Vec::new();
+    loop {
+        let mut missed = Vec::new();
+        let written = attempt(k, typed, identity, lowered, (&later, &mut missed));
+        let Some(templates) = lowered.templates.filter(|_| !missed.is_empty()) else {
+            return written;
+        };
+        let templates = super::reach::Templates {
+            bodies: templates.bodies,
+            count: templates.count,
+            provided: lowered.provided,
+            hints: &lowered.linkage.hints,
+            optimized: !templates.expanded.is_empty(),
+        };
+        let roles = lowered
+            .source
+            .map_or_else(Vec::new, |(_, roles)| roles.bound());
+        later.extend(missed);
+        let roots = roles.into_iter().chain(later.iter().copied());
+        let found = super::reach::reached(k, typed, templates, roots);
+        later = (0..)
+            .zip(found)
+            .filter(|&(_, found)| found)
+            .map(|(def, _)| def)
+            .collect();
+    }
+}
+
+/// [`encoded`], with those `later` published too. Notes which declarations
+/// it `missed`: then the result is void.
+fn attempt(
     k: &Crate,
     typed: &Typed,
     (name, disambiguator): (&str, &str),
     lowered: &Lowered<'_>,
+    (later, missed): (&[u32], &mut Vec<u32>),
 ) -> Result<(Vec<u8>, bool), Refused> {
     // A source core without a graph publishes every definition, and so
     // does a bootstrap-profile library with one (`pass-relay`:
@@ -229,7 +272,7 @@ fn encoded(
     let bindings = !lowered
         .source
         .is_some_and(|(profile, _)| super::is_providing(profile));
-    let mut published = Published::collect(k, typed, (all, bindings), lowered.pointers)?;
+    let mut published = Published::collect(k, typed, (all, bindings), lowered.pointers, later)?;
     published.row_zero = row_zero;
     let prefix = crate::lower::symbol_prefix(name, disambiguator);
     let body_of: FxMap<u32, u32> = match &lowered.templates {
@@ -268,38 +311,7 @@ fn encoded(
     let body_number = (lowered.templates.as_ref())
         .filter(|_| all)
         .map_or_else(Vec::new, Templates::numbers);
-    // A source core's nominal types' inherent member functions and
-    // constants, in definition order (their impls' `Self` is the type itself), and its
-    // traits' objects' (`impl dyn Trait`).
-    let mut members: FxMap<u32, Vec<u32>> = FxMap::default();
-    // Each inherent impl with such a member, and one of its members.
-    let mut inherent: FxMap<u32, u32> = FxMap::default();
-    if all {
-        for (&member, &template) in &typed.inherent_headers {
-            // A primitive's by its owner key (version 16).
-            let owner = match typed.types.kind(template) {
-                TyKind::Adt { def, .. } => def,
-                TyKind::Dynamic { shape, .. } => typed.types.dyn_shape(shape).principal,
-                _ => match crate::types::primitive_owner(&typed.types, template) {
-                    Some(owner) => owner,
-                    None => continue,
-                },
-            };
-            // Its inherent constants too (version 25: `u8::MAX`,
-            // `Duration::ZERO`).
-            if matches!(
-                k.defs[member as usize].kind,
-                DefKind::Function | DefKind::Const
-            ) {
-                members.entry(owner).or_default().push(member);
-                if let Some(&impl_def) = typed.inherent_impls.get(&member) {
-                    let first = inherent.entry(impl_def).or_insert(member);
-                    *first = member.min(*first);
-                }
-            }
-        }
-        members.values_mut().for_each(|list| list.sort_unstable());
-    }
+    let (members, inherent) = inherent_members(k, typed, (&published, all));
     // Each enum variant's declaration (in the type namespace).
     let variant_defs: FxMap<u32, u32> = match all {
         true => (typed.adts.variant_of.iter())
@@ -315,7 +327,7 @@ fn encoded(
     // The opaque declarations: those of untransported kinds, then each
     // whose payload fails, until no payload names a new one.
     let mut opaque: FxMap<u32, Refused> = FxMap::default();
-    for &def in &published.decls {
+    for (_, def) in published.ordinal.published() {
         if published.is_public(def)
             && let Err(missing) = decl_kind(
                 k.defs[def as usize].kind,
@@ -341,9 +353,8 @@ fn encoded(
         typed,
         published: &published,
         opaque,
-        types: Writer::default(),
-        type_count: 0,
-        type_offsets: Vec::new(),
+        types: Default::default(),
+        memo: Default::default(),
         trait_members: Vec::new(),
         impl_index: Vec::new(),
         member_index: Vec::new(),
@@ -356,15 +367,20 @@ fn encoded(
         hints: &lowered.linkage.hints,
         following: Default::default(),
         inline_refused: FxMap::default(),
-        memo: FxMap::default(),
+        inline_entry: FxMap::default(),
+        inlines: Vec::new(),
+        lowered,
         erase: false,
-        templates: Writer::default(),
+        named: None,
+        spare: Vec::new(),
+        templates: Default::default(),
+        scratch: Vec::new(),
         body_of: &body_of,
         closure_body: &closure_body,
         bodies: lowered.templates.as_ref(),
-        closure_entry: FxMap::default(),
+        closure_places: Default::default(),
+        written_closures: FxMap::default(),
         closure_refused: FxMap::default(),
-        closures: Vec::new(),
         instances: lowered.templates.as_ref().map_or(&[][..], |t| t.instances),
         statics: lowered.templates.as_ref().map(|t| t.statics),
         body_number: &body_number,
@@ -377,13 +393,11 @@ fn encoded(
         unvalued: false,
         queried: Default::default(),
         asks: Vec::new(),
-        asked: Vec::new(),
         parts: Vec::new(),
         expansion: lowered.expansion,
         lines: &lines,
         site_lines: Default::default(),
-        site_files: Vec::new(),
-        site_file_index: FxMap::default(),
+        site_files: Default::default(),
     };
     // Every declaration is encoded once: of `core`'s 53,792 a few dozen are
     // refused, and what named one of those alone is encoded again.
@@ -415,38 +429,46 @@ fn encoded(
     };
     let mut e = encoder(std::mem::take(&mut opaque), Pass::Recorded);
     let mut payloads = Writer::default();
-    let mut heads = vec![(DeclKind::Hidden, 0u32); published.decls.len()];
+    let mut heads = vec![(DeclKind::Hidden, 0u32); published.ordinal.count as usize];
     let mut failed = Vec::new();
     let mut asked = Asked::default();
-    let mut inlines = e.inline_constants(&ctx);
+    e.inline_constants();
     // A source core's trait impls wait for what the other declarations'
     // opacity is: a failing one whose `Self` is opaque is dropped, any
     // other's trait is refused.
-    let mut impls: Vec<usize> = Vec::new();
-    for (ordinal, &def) in published.decls.iter().enumerate() {
+    let mut impls: Vec<(usize, u32)> = Vec::new();
+    for (ordinal, def) in published.ordinal.published() {
+        let ordinal = ordinal as usize;
         if all && typed.traits.impl_of.contains_key(&def) && !e.opaque.contains_key(&def) {
-            impls.push(ordinal);
+            impls.push((ordinal, def));
             continue;
         }
         heads[ordinal] = encode(&mut e, &mut payloads, def, &mut failed)?;
         e.note_queries(def, &mut asked);
     }
     e.recording = false;
+    if !published.ordinal.missed.borrow().is_empty() {
+        missed.append(&mut published.ordinal.missed.borrow_mut());
+        return Err("unpublished declarations in crate metadata");
+    }
     if !failed.is_empty() {
         opaque = std::mem::take(&mut e.opaque);
         let stale = settle(&mut opaque, &mut failed, asked, &ctx, &encoder)?;
         e.opaque = std::mem::take(&mut opaque);
         e.forget(&stale);
-        e.renew_inlines(&ctx, &stale, &mut inlines);
+        e.renew_inlines(&stale);
         for ordinal in stale.ordinals(&published) {
             let def = published.decls[ordinal as usize];
             heads[ordinal as usize] = encode(&mut e, &mut payloads, def, &mut failed)?;
         }
     }
-    (e.asks, e.asked) = Default::default();
+    e.asks = Vec::new();
+    e.types
+        .iter_mut()
+        .for_each(|table| table.asked = Vec::new());
     if failed.is_empty() {
-        for ordinal in impls {
-            heads[ordinal] = encode(&mut e, &mut payloads, published.decls[ordinal], &mut failed)?;
+        for (ordinal, def) in impls {
+            heads[ordinal] = encode(&mut e, &mut payloads, def, &mut failed)?;
         }
     }
     // An impl refused its trait, or an encoding again a declaration that
@@ -454,23 +476,65 @@ fn encoded(
     while !failed.is_empty() {
         opaque = std::mem::take(&mut e.opaque);
         opaque.extend(failed.drain(..));
-        settle_all(&mut opaque, &published.decls, &ctx, &encoder)?;
+        let decls: Vec<u32> = published.ordinal.published().map(|(_, def)| def).collect();
+        settle_all(&mut opaque, &decls, &ctx, &encoder)?;
         e = encoder(std::mem::take(&mut opaque), Pass::Final);
         payloads.buf.clear();
-        inlines = e.inline_constants(&ctx);
-        for (head, &def) in heads.iter_mut().zip(&published.decls) {
-            *head = encode(&mut e, &mut payloads, def, &mut failed)?;
+        e.inline_constants();
+        heads.fill((DeclKind::Hidden, 0));
+        for (ordinal, def) in published.ordinal.published() {
+            heads[ordinal as usize] = encode(&mut e, &mut payloads, def, &mut failed)?;
         }
     }
-    for (kind, payload) in inlines {
+    for (kind, payload) in std::mem::take(&mut e.inlines) {
         heads.push((kind, payloads.position()));
         payloads.buf.extend(payload);
     }
     // By trait, each one's in the order it declares them.
     e.trait_members.sort_by_key(|&(own, _)| own);
     let complete = e.opaque.is_empty() && !e.unvalued;
-    let bytes = e.packet((name, disambiguator), lowered, &heads, payloads.buf)?;
-    Ok((bytes, complete))
+    let bytes = e.packet((name, disambiguator), lowered, &heads, payloads.buf);
+    missed.append(&mut published.ordinal.missed.borrow_mut());
+    Ok((bytes?, complete))
+}
+
+/// A source core's nominal types' inherent member functions and constants,
+/// in definition order (their impls' `Self` is the type itself), and its
+/// traits' objects' (`impl dyn Trait`), then each inherent impl with such a
+/// member, and one of its members. Nothing unless it publishes `all`.
+fn inherent_members(
+    k: &Crate,
+    typed: &Typed,
+    (published, all): (&Published, bool),
+) -> (FxMap<u32, Vec<u32>>, FxMap<u32, u32>) {
+    let mut members: FxMap<u32, Vec<u32>> = FxMap::default();
+    let mut inherent: FxMap<u32, u32> = FxMap::default();
+    for (&member, &template) in typed.inherent_headers.iter().filter(|_| all) {
+        // A primitive's by its owner key (version 16).
+        let owner = match typed.types.kind(template) {
+            TyKind::Adt { def, .. } => def,
+            TyKind::Dynamic { shape, .. } => typed.types.dyn_shape(shape).principal,
+            _ => match crate::types::primitive_owner(&typed.types, template) {
+                Some(owner) => owner,
+                None => continue,
+            },
+        };
+        // Its inherent constants too (version 25: `u8::MAX`,
+        // `Duration::ZERO`).
+        let kind = k.defs[member as usize].kind;
+        if !matches!(kind, DefKind::Function | DefKind::Const)
+            || published.ordinal.known(&member).is_none()
+        {
+            continue;
+        }
+        members.entry(owner).or_default().push(member);
+        if let Some(&impl_def) = typed.inherent_impls.get(&member) {
+            let first = inherent.entry(impl_def).or_insert(member);
+            *first = member.min(*first);
+        }
+    }
+    members.values_mut().for_each(|list| list.sort_unstable());
+    (members, inherent)
 }
 
 impl Encoder<'_> {
@@ -528,7 +592,7 @@ impl Encoder<'_> {
             None => w.u8(0),
         }
         let mut names = super::pack::Names::default();
-        let mut sections: [Vec<u8>; section::COUNT] = Default::default();
+        let mut sections = [const { Vec::new() }; section::COUNT];
         let mut part = |s: usize, write: &mut dyn FnMut(&mut Writer) -> Result<(), Refused>| {
             let mut w = Writer::default();
             write(&mut w)?;
@@ -552,7 +616,11 @@ impl Encoder<'_> {
             Ok(())
         })?;
         part(section::TYPE_INDEX, &mut |w| {
-            self.type_offsets.iter().for_each(|&at| w.u32(at));
+            self.types[0].offsets.iter().for_each(|&at| w.u32(at));
+            Ok(())
+        })?;
+        part(section::BODY_TYPE_INDEX, &mut |w| {
+            self.types[1].offsets.iter().for_each(|&at| w.u32(at));
             Ok(())
         })?;
         part(section::NAMESPACE, &mut |w| {
@@ -626,8 +694,12 @@ impl Encoder<'_> {
         })?;
         part(section::MACROS, &mut |w| published.macros(k, lowered, w))?;
         part(section::FILES, &mut |w| {
-            w.u32(self.site_files.len() as u32);
-            self.site_files.iter().for_each(|path| w.str(path));
+            w.u32(self.site_files[0].paths.len() as u32);
+            self.site_files[0].paths.iter().for_each(|path| w.str(path));
+            Ok(())
+        })?;
+        part(section::BODY_FILES, &mut |w| {
+            self.site_files[1].paths.iter().for_each(|path| w.str(path));
             Ok(())
         })?;
         part(section::LEGACY, &mut |w| {
@@ -638,10 +710,15 @@ impl Encoder<'_> {
             published.places(k, self.typed, w);
             Ok(())
         })?;
+        part(section::PRIVATE, &mut |w| {
+            published.private_names(k, self.typed, w);
+            Ok(())
+        })?;
         sections[section::NAMES] = names.section();
-        sections[section::TYPES] = std::mem::take(&mut self.types.buf);
+        sections[section::TYPES] = std::mem::take(&mut self.types[0].buf);
+        sections[section::BODY_TYPES] = std::mem::take(&mut self.types[1].buf);
+        self.templates.sections(&mut sections);
         sections[section::PAYLOADS] = payloads;
-        sections[section::TEMPLATES] = std::mem::take(&mut self.templates.buf);
         sections[section::LINES] = std::mem::take(&mut self.site_lines).section();
         // Its templates' closures (version 26). A client numbers its own
         // after them, but for a providing crate's.
@@ -649,7 +726,7 @@ impl Encoder<'_> {
             true => self.typed.closures.recs.len() as u32,
             false => 0,
         };
-        sections[section::CLOSURES] = super::pack::closures(closures, &self.closures);
+        sections[section::CLOSURES] = closures.to_le_bytes().to_vec();
         sections[section::INSTANCES] = super::instances::table(lowered.shared.to_vec());
         sections[section::ASKED] = super::asked::Asked::of(k, self.typed).section();
         Ok(super::pack::assemble(w, &sections))
@@ -864,7 +941,7 @@ impl Unnumbered {
 /// fn`, whose template its metadata carries (row version zero,
 /// `generic-contracts`: `pub const fn id<T: Copy>(value: T) -> T`).
 fn publishes_templates(k: &Crate, typed: &Typed) -> bool {
-    Published::collect(k, typed, (false, true), &FxMap::default()).is_ok_and(|published| {
+    Published::collect(k, typed, (false, true), &FxMap::default(), &[]).is_ok_and(|published| {
         published.decls.iter().any(|&def| {
             k.defs[def as usize].kind == DefKind::Function
                 && (!typed.params_of(def).is_empty() || is_const_fn(k, def))
@@ -880,345 +957,13 @@ fn listed(kinds: &[DefKind], kind: DefKind) -> u8 {
 
 /// Whether a constant of type `ty` is a scalar whose value image is its
 /// bits: `()`, `bool`, `char`, an integer, `f32` or `f64`.
-fn scalar_const(ty: TyId) -> bool {
+pub(super) fn scalar_const(ty: TyId) -> bool {
     use crate::types::ty;
     ty == ty::UNIT || ty::is_scalar_param(ty) || ty == ty::prim(15) || ty == ty::F64
 }
 
-/// The crate's published declarations and modules.
-struct Published {
-    /// The published local definitions, and each one's ordinal.
-    declarations: Arc<Declarations>,
-    /// The published local modules (module IDs), root first, then in
-    /// ordinal order.
-    modules: Vec<u32>,
-    /// A source core's definitions reachable through public bindings,
-    /// when it publishes every definition.
-    public: Option<FxMap<u32, ()>>,
-    /// The exported `macro_rules!` definitions, by name (version 17).
-    macros: Vec<u32>,
-    /// Each published module's public macro bindings: `(module, name,
-    /// definition)`.
-    macro_bindings: Vec<(u32, crate::names::intern::NameId, u32)>,
-    /// The crate's public unnamed trait re-exports ([`super::unnamed`]).
-    unnamed: Vec<(u32, u32)>,
-    /// Whether only the public bindings are written, as an ordinary
-    /// library's (row version zero, [`crate::metadata::profiles::ROW_ZERO_PROFILE`]).
-    row_zero: bool,
-}
-
-impl std::ops::Deref for Published {
-    type Target = Declarations;
-
-    fn deref(&self) -> &Declarations {
-        &self.declarations
-    }
-}
-
-impl Published {
-    /// Whether `def` is reachable through public bindings.
-    fn is_public(&self, def: u32) -> bool {
-        self.public
-            .as_ref()
-            .is_none_or(|public| public.contains_key(&def))
-    }
-
-    /// Whether an ordinary library's unit defines function `def` under its
-    /// path: a public one of a module without type parameters.
-    fn defines(&self, k: &Crate, typed: &Typed, def: u32) -> bool {
-        self.is_public(def) && typed.params_of(def).is_empty() && crate::lower::module_level(k, def)
-    }
-
-    /// Walks the public bindings from the root through the local public
-    /// modules; with `all`, every sourced definition is published.
-    /// Otherwise the private structs the published ones' fields reach
-    /// travel too, unbound (the reference's closed records: a public
-    /// record's private field of a private record type).
-    fn collect(
-        k: &Crate,
-        typed: &Typed,
-        (all, bindings): (bool, bool),
-        pointers: &FxMap<u32, Vec<(u64, u32, u64)>>,
-    ) -> Result<Published, Refused> {
-        let module_of: FxMap<u32, u32> = (0..k.modules.len() as u32)
-            .map(|m| (k.modules[m as usize].def, m))
-            .collect();
-        let mut seen = vec![false; k.modules.len()];
-        let mut queue = vec![0u32];
-        seen[0] = true;
-        let mut decls = Vec::new();
-        let mut modules = Vec::new();
-        let mut macro_bindings = Vec::new();
-        let unnamed = super::unnamed::public(k);
-        while let Some(module) = queue.pop() {
-            modules.push(module);
-            for b in k.bindings_of(k.modules[module as usize].scope) {
-                if b.access != PUBLIC || b.member || b.ambiguous {
-                    continue;
-                }
-                // An exported `macro_rules!` travels as a macro, not a
-                // declaration (version 17).
-                if b.ns == Ns::Macro {
-                    if k.defs[b.def as usize].kind != DefKind::Macro
-                        || k.imported.contains(b.def) && k.imported.macro_origin(b.def).is_none()
-                    {
-                        return Err("exported builtin macros in crate metadata");
-                    }
-                    macro_bindings.push((module, b.name, b.def));
-                    continue;
-                }
-                if k.imported.contains(b.def) || extern_root(k, b.def).is_some() {
-                    continue;
-                }
-                let d = &k.defs[b.def as usize];
-                // A source core's re-exported primitive type is bound by
-                // its index (version 23).
-                if all && d.kind == DefKind::Primitive {
-                    continue;
-                }
-                if d.file == NONE && b.def != 0 {
-                    return Err("re-exported library items in crate metadata");
-                }
-                if d.kind == DefKind::Module {
-                    let &m = module_of
-                        .get(&b.def)
-                        .ok_or("re-exported library modules in crate metadata")?;
-                    if !std::mem::replace(&mut seen[m as usize], true) {
-                        queue.push(m);
-                    }
-                    if m == 0 {
-                        continue;
-                    }
-                }
-                decls.push(b.def);
-            }
-            let scope = k.modules[module as usize].scope;
-            decls.extend(
-                (super::unnamed::of_scope(&unnamed, scope))
-                    .map(|&(_, def)| def)
-                    .filter(|&def| !k.imported.contains(def)),
-            );
-        }
-        if !all {
-            pointer_statics(k, typed, pointers, &mut decls);
-            field_records(k, typed, &mut decls);
-        }
-        decls.sort_unstable();
-        decls.dedup();
-        let public = all.then(|| decls.iter().map(|&def| (def, ())).collect());
-        let declarations = match all {
-            true => typed.declarations.clone(),
-            false => Some(Arc::new(Declarations {
-                ordinal: Ordinals::new(k, &decls),
-                decls,
-                ..Default::default()
-            })),
-        };
-        let declarations = declarations.unwrap_or_else(|| Arc::new(Declarations::new(k, bindings)));
-        let mut macros: Vec<u32> = (macro_bindings.iter())
-            .map(|&(_, _, def)| def)
-            .filter(|&def| !k.imported.contains(def))
-            .collect();
-        macros.sort_unstable_by(|&a, &b| {
-            k.name(k.defs[a as usize].name)
-                .cmp(k.name(k.defs[b as usize].name))
-                .then(a.cmp(&b))
-        });
-        macros.dedup();
-        let mut published = Published {
-            declarations,
-            modules,
-            public,
-            macros,
-            macro_bindings,
-            unnamed,
-            row_zero: false,
-        };
-        // Root first, then the modules in ordinal order.
-        let order = &published.ordinal;
-        let defs: Vec<u32> = published
-            .modules
-            .iter()
-            .map(|&m| k.modules[m as usize].def)
-            .collect();
-        let mut keyed: Vec<(u32, u32)> = published
-            .modules
-            .iter()
-            .zip(defs)
-            .map(|(&m, def)| (if m == 0 { 0 } else { 1 + order[&def] }, m))
-            .collect();
-        keyed.sort_unstable();
-        published.modules = keyed.into_iter().map(|(_, m)| m).collect();
-        Ok(published)
-    }
-
-    /// The reference's number of a source core's definition `def`: its
-    /// own, less the variant value, macro and `extern crate self`
-    /// definitions before it.
-    fn number(&self, def: u32) -> u32 {
-        def - self.merged.partition_point(|&m| m < def) as u32
-            - self.unnumbered.partition_point(|&m| m < def) as u32
-    }
-
-    /// The ordinal of the nearest published module enclosing `def`, or
-    /// [`ROOT`].
-    fn parent(&self, k: &Crate, def: u32) -> u32 {
-        let mut module = k.scopes[k.defs[def as usize].scope as usize].module;
-        while module != 0 && module != NONE {
-            if let Some(&o) = self.ordinal.get(&k.modules[module as usize].def) {
-                return o;
-            }
-            module = k.modules[module as usize].parent;
-        }
-        ROOT
-    }
-
-    /// The namespace section: each published module's public bindings,
-    /// and a source core's private ones (version 18: a client names them
-    /// as private, as the reference's does), a fixed record each
-    /// ([`super::Binding`]).
-    fn namespace(&self, k: &Crate, names: &mut super::pack::Names, w: &mut Writer) {
-        for &module in &self.modules {
-            let owner = match module {
-                0 => ROOT,
-                m => self.ordinal[&k.modules[m as usize].def],
-            };
-            let named = |def: u32| {
-                k.imported
-                    .origin(extern_root(k, def).unwrap_or(def))
-                    .is_some()
-                    || self.ordinal.contains_key(&def)
-            };
-            let bindings = k
-                .bindings_of(k.modules[module as usize].scope)
-                .into_iter()
-                .filter(|b| !b.member && !b.ambiguous && b.ns != Ns::Macro)
-                .filter(|b| {
-                    b.access == PUBLIC || self.public.is_some() && !self.row_zero && named(b.def)
-                });
-            for b in bindings {
-                let value = match b.ns {
-                    Ns::Value => super::BINDING_VALUE,
-                    _ => 0,
-                };
-                let private = match b.access {
-                    PUBLIC => 0,
-                    _ => super::BINDING_PRIVATE,
-                };
-                let (krate, ordinal) = self.identity(k, b.def);
-                w.u32(owner);
-                w.u32(names.id(b.name, k.name(b.name)) | value | private);
-                w.u32(krate);
-                w.u32(ordinal);
-            }
-            for &(_, def) in
-                super::unnamed::of_scope(&self.unnamed, k.modules[module as usize].scope)
-            {
-                let (krate, ordinal) = self.identity(k, def);
-                w.u32(owner);
-                w.u32(super::BINDING_UNNAMED);
-                w.u32(krate);
-                w.u32(ordinal);
-            }
-        }
-    }
-
-    /// The roles section: a source core's diagnostic items, then its
-    /// language items, each over a published declaration of its own.
-    fn roles(&self, roles: Option<&crate::sysroot::roles::Roles>, w: &mut Writer) {
-        let Some(roles) = roles else {
-            w.u32(0);
-            return;
-        };
-        let diagnostic =
-            (roles.diagnostic.iter()).map(|(name, def)| (DIAGNOSTIC_ROLE, name.as_str(), *def));
-        let lang = (roles.lang.iter()).map(|&(at, def)| {
-            (
-                LANG_ROLE,
-                crate::sysroot::roles::LANG_ITEMS[usize::from(at)].0,
-                def,
-            )
-        });
-        let bound: Vec<_> = diagnostic
-            .chain(lang)
-            .filter_map(|(tag, spelling, def)| Some((tag, spelling, *self.ordinal.get(&def)?)))
-            .collect();
-        w.u32(bound.len() as u32);
-        for (tag, spelling, ordinal) in bound {
-            w.u8(tag);
-            w.str(spelling);
-            w.u32(0);
-            w.u32(ordinal);
-        }
-    }
-
-    /// The legacy const section: each published legacy const function's
-    /// ordinal, in ascending order, and its positions (version 30).
-    fn legacy(&self, legacy: Option<&FxMap<u32, Vec<u32>>>, w: &mut Writer) {
-        let mut records: Vec<(u32, &[u32])> = (legacy.into_iter().flatten())
-            .filter_map(|(def, positions)| Some((*self.ordinal.get(def)?, positions.as_slice())))
-            .collect();
-        records.sort_unstable();
-        super::marks::Legacy::write(&records, w);
-    }
-
-    /// The places section: where the declarations are that no published
-    /// module holds directly.
-    fn places(&self, k: &Crate, typed: &Typed, w: &mut Writer) {
-        let mut places = super::marks::Places::default();
-        let mut paths: FxMap<Place, u32> = FxMap::default();
-        for (ordinal, &def) in self.decls.iter().enumerate() {
-            let place = match typename::place(k, typed, def) {
-                None | Some(Place::Module(0)) => continue,
-                Some(Place::Module(m)) if self.ordinal.contains_key(&k.modules[m as usize].def) => {
-                    continue;
-                }
-                Some(place) => place,
-            };
-            let path = *(paths.entry(place))
-                .or_insert_with(|| places.path(&typename::place_name(k, typed, place)));
-            places.push(ordinal as u32, path);
-        }
-        places.write(w);
-    }
-
-    /// The stability section: the defined library features, then each
-    /// published unstable declaration's policy by ordinal, then each
-    /// const-unstable one's.
-    fn stability(&self, stability: Option<&crate::sysroot::stability::Stability>, w: &mut Writer) {
-        let none = Default::default();
-        let stability = stability.unwrap_or(&none);
-        let policies = [&stability.unstable, &stability.const_unstable].map(|policies| {
-            let mut records: Vec<_> = (policies.iter())
-                .filter_map(|(def, policy)| Some((*self.ordinal.get(def)?, policy)))
-                .collect();
-            records.sort_unstable_by_key(|&(ordinal, _)| ordinal);
-            records.dedup_by_key(|&mut (ordinal, _)| ordinal);
-            records
-        });
-        super::marks::Stability::write(&stability.defined, policies, w);
-    }
-
-    /// The `(crate, ordinal)` identity of a published or imported
-    /// definition.
-    fn identity(&self, k: &Crate, def: u32) -> (u32, u32) {
-        if let Some(index) = k.primitives.iter().position(|&p| p == def) {
-            return (super::PRIMITIVE, index as u32);
-        }
-        let def = extern_root(k, def).unwrap_or(def);
-        if let Some((c, ordinal)) = k.imported.origin(def) {
-            return (c + 1, ordinal);
-        }
-        if let Some(&o) = self.ordinal.get(&def) {
-            return (0, o);
-        }
-        // The crate root itself (`pub use crate as name;`).
-        (0, ROOT)
-    }
-}
-
 /// Whether function `def` is declared `const fn`.
-fn is_const_fn(k: &Crate, def: u32) -> bool {
+pub(super) fn is_const_fn(k: &Crate, def: u32) -> bool {
     let d = &k.defs[def as usize];
     if d.file == NONE {
         return false;
@@ -1271,10 +1016,9 @@ struct Encoder<'a> {
     published: &'a Published,
     /// The published declarations a client cannot reconstruct yet.
     opaque: FxMap<u32, Refused>,
-    types: Writer,
-    type_count: u32,
-    /// Each type record's offset in `types`: the type index section.
-    type_offsets: Vec<u32>,
+    /// The types that declarations name, and those that only bodies do.
+    types: [bodies::TypeTable; 2],
+    memo: bodies::Memo,
     /// Each written trait's member functions, in trait and member order:
     /// the trait's and the member's ordinals.
     trait_members: Vec<(u32, u32)>,
@@ -1294,6 +1038,11 @@ struct Encoder<'a> {
     fn_flags: FxMap<u32, (u8, u8)>,
     /// The inline constants the template profile refuses, and why.
     inline_refused: FxMap<u32, Refused>,
+    /// Each written inline constant's place among them, and their kinds and
+    /// payloads ([`inlineconsts`]).
+    inline_entry: FxMap<u32, u32>,
+    inlines: Vec<(DeclKind, Vec<u8>)>,
+    lowered: &'a Lowered<'a>,
     /// [`Lowered::inheriting`].
     inheriting: Option<&'a FxMap<(u32, u32), ()>>,
     /// [`Lowered::coherence`].
@@ -1303,24 +1052,26 @@ struct Encoder<'a> {
     /// The functions' hints for their generated code.
     hints: &'a FxMap<u32, u8>,
     following: checks::Following,
-    /// The encoded types, by type and whether body regions were erased.
-    memo: FxMap<(TyId, bool), u32>,
     /// Whether a template's types are encoded: its body's own regions
     /// are erased (the provider checked them; lowering ignores them).
     erase: bool,
-    /// The templates area.
-    templates: Writer,
+    /// What the body being written names, and of those before for the next.
+    named: Option<bodies::Named>,
+    spare: Vec<bodies::Named>,
+    /// The bodies, and the buffer of the last one written.
+    templates: bodies::Bodies,
+    scratch: Vec<u8>,
     /// A source core's function bodies by definition.
     body_of: &'a FxMap<u32, u32>,
     /// Its closures' bodies by closure, and the bodies (version 26).
     closure_body: &'a FxMap<u32, u32>,
     bodies: Option<&'a Templates<'a>>,
-    /// Each closure's entry in the closures section, assigned as its type
-    /// is first encoded; the refused closures' capabilities; the
-    /// entries' bytes.
-    closure_entry: FxMap<u32, u32>,
+    /// Each closure's place among its declaration's, from 1.
+    closure_places: std::cell::OnceCell<Vec<u32>>,
+    /// The key of each closure that is written, as its type is first
+    /// encoded, and the refused closures' capabilities.
+    written_closures: FxMap<u32, super::bodies::Key>,
     closure_refused: FxMap<u32, Refused>,
-    closures: Vec<Vec<u8>>,
     /// [`Templates::instances`].
     instances: &'a [(u32, crate::types::ty::List)],
     /// [`Templates::statics`].
@@ -1350,7 +1101,6 @@ struct Encoder<'a> {
     unvalued: bool,
     queried: std::cell::RefCell<Vec<u32>>,
     asks: Vec<u32>,
-    asked: Vec<(u32, u32)>,
     parts: Vec<(u32, Vec<u32>)>,
     /// Caller locations: the expansion state locating template call
     /// sites, the line starts located so far, the lines section and the
@@ -1360,8 +1110,8 @@ struct Encoder<'a> {
     /// every encoding pass.
     lines: &'a std::cell::RefCell<crate::expand::location::Lines>,
     site_lines: super::lines::Rows,
-    site_files: Vec<String>,
-    site_file_index: FxMap<String, u32>,
+    /// The files of declarations and of sites in bodies.
+    site_files: [bodies::Files; 2],
 }
 
 /// What an encoding of the declarations is for.
@@ -1403,7 +1153,16 @@ impl Encoder<'_> {
     ) -> Vec<Head> {
         let (k, published) = (self.k, self.published);
         let mut heads = Vec::with_capacity(records.len());
-        for (&def, &(kind, payload)) in published.decls.iter().zip(records) {
+        let count = published.ordinal.count as usize;
+        let decls = published.decls.iter().zip(&records[..count]);
+        for (place, (&def, &(kind, payload))) in (0..).zip(decls) {
+            if !published.ordinal.has(place) {
+                let nameless = names.id(crate::names::intern::NameId(NONE), "");
+                let mut head = Head::new(kind, nameless, ROOT, super::UNPUBLISHED);
+                head.sub = listed(&HIDDEN_KINDS, DefKind::Label);
+                heads.push(head);
+                continue;
+            }
             let d = &k.defs[def as usize];
             let name = names.of(d, k.name(d.name));
             let mut head = Head::new(kind, name, published.parent(k, def), payload);
@@ -1454,7 +1213,7 @@ impl Encoder<'_> {
             }
             heads.push(head);
         }
-        if let Some(inlines) = records.get(published.decls.len()..)
+        if let Some(inlines) = records.get(count..)
             && !inlines.is_empty()
         {
             let nameless = names.id(crate::names::intern::NameId(NONE), "");
@@ -1462,7 +1221,7 @@ impl Encoder<'_> {
         }
         for &m in self.members.values().flatten() {
             if k.defs[m as usize].access != PUBLIC
-                && let Some(&ordinal) = published.ordinal.get(&m)
+                && let Some(ordinal) = published.ordinal.known(&m)
             {
                 heads[ordinal as usize].flags |= super::HEAD_PRIVATE;
             }
@@ -1700,21 +1459,13 @@ impl Encoder<'_> {
                     .filter(|_| self.whole);
                 match (at, &lowered.templates) {
                     (Some(&at), Some(templates)) => {
-                        let mark = (
-                            self.templates.position(),
-                            self.type_count,
-                            self.types.position(),
-                        );
-                        match self.template(templates, at as usize) {
+                        match self.template(templates, (def, at)) {
                             Ok(()) => {
                                 w.u8(1);
-                                w.u32(mark.0);
                                 marks |= u8::from(copied) * super::HEAD_COPIED;
                             }
                             Err(missing) => {
-                                // A refused template leaves no bytes; its
-                                // types stay (records are shared).
-                                self.templates.buf.truncate(mark.0 as usize);
+                                // (Its types stay: records are shared.)
                                 match provided && !evaluated {
                                     true => w.u8(0),
                                     false => {
@@ -1776,16 +1527,17 @@ impl Encoder<'_> {
                 // client evaluates as its own.
                 let init = match (value, self.body_of.get(&def), &lowered.templates) {
                     (None, Some(&at), Some(templates)) if self.source => {
-                        Some(self.const_template(templates, at)?)
+                        self.template(templates, (def, at))?;
+                        true
                     }
-                    _ => None,
+                    _ => false,
                 };
                 // A trait's constant without a default is its declaration
                 // alone.
                 let declaration = self.source
                     && self.typed.traits.member_of.contains_key(&def)
                     && !self.body_of.contains_key(&def);
-                if value.is_none() && init.is_none() && !declaration {
+                if value.is_none() && !init && !declaration {
                     return Err(match scalar_const(ty) {
                         true => "constants without a scalar value in crate metadata",
                         false => "aggregate constants in crate metadata",
@@ -1800,13 +1552,7 @@ impl Encoder<'_> {
                     }
                     None => w.u8(0),
                 }
-                match init {
-                    Some(at) => {
-                        w.u8(1);
-                        w.u32(at);
-                    }
-                    None => w.u8(0),
-                }
+                w.u8(u8::from(init));
                 let params = match self.source {
                     true => self.type_params(def, lowered)?,
                     false => Vec::new(),
@@ -1816,7 +1562,7 @@ impl Encoder<'_> {
                 nominal::write_item_regions(w, &regions);
                 // A templated aggregate constant's value too (version 31),
                 // for its client's typer.
-                let image = (value.is_none() && init.is_some())
+                let image = (value.is_none() && init)
                     .then(|| lowered.constants.get(&def))
                     .flatten();
                 let none = &mut |_, _| None;
@@ -1877,9 +1623,9 @@ impl Encoder<'_> {
                 let interior = || self.typed.layouts.get(ty).interior_mutable();
                 let init = match (&lowered.templates, self.body_of.get(&def)) {
                     (Some(templates), Some(&at)) if read && self.whole && !interior() => {
-                        self.const_template(templates, at).ok()
+                        self.template(templates, (def, at)).is_ok()
                     }
-                    _ => None,
+                    _ => false,
                 };
                 // Its mutability, whether it is a foreign static (version
                 // 30), whose value no constant reads, and which of the
@@ -1887,47 +1633,21 @@ impl Encoder<'_> {
                 w.u8(u8::from(mutable)
                     | u8::from(k.foreign.contains_key(&def)) << 1
                     | u8::from(value.is_some()) << 2
-                    | u8::from(init.is_some()) << 3);
+                    | u8::from(init) << 3);
                 if let Some(value) = &value {
                     w.bytes(value);
-                }
-                if let Some(at) = init {
-                    w.u32(at);
                 }
             }
         }
         Ok(())
     }
 
-    /// Writes constant initializer body `at` of `t` to the templates
-    /// area (version 24) and returns its offset; a refusal leaves no
-    /// bytes.
-    fn const_template(&mut self, t: &Templates<'_>, at: u32) -> Result<u32, Refused> {
-        let mark = self.templates.position();
-        match self.template(t, at as usize) {
-            Ok(()) => Ok(mark),
-            Err(missing) => {
-                self.templates.buf.truncate(mark as usize);
-                Err(missing)
-            }
-        }
-    }
-
-    /// Writes body `at` of `t` to the templates area: a function's, or
-    /// (version 24) a constant's initializer, whose signature is
+    /// Writes body `at` of `t` as `def`'s: a function's, or (version 24) a
+    /// constant's initializer, whose signature is
     /// [`super::template::NO_DEF`].
-    fn template(&mut self, t: &Templates<'_>, at: usize) -> Result<(), Refused> {
-        let mut w = std::mem::take(&mut self.templates);
-        // Its length first (version 40): a client reads one template.
-        let mark = w.buf.len();
-        w.u32(0);
-        self.erase = true;
-        let written = self.body_template(&mut w, t, at);
-        self.erase = false;
-        let len = (w.buf.len() - mark - 4) as u32;
-        w.buf[mark..mark + 4].copy_from_slice(&len.to_le_bytes());
-        self.templates = w;
-        written
+    fn template(&mut self, t: &Templates<'_>, (def, at): (u32, u32)) -> Result<(), Refused> {
+        let ordinal = *(self.published.ordinal.get(&def)).ok_or("unpublished bodies")?;
+        self.body((ordinal, 0), |e, w| e.body_template(w, t, at as usize))
     }
 
     /// Writes body `at` of `t` as a template to `w`.
@@ -1957,9 +1677,9 @@ impl Encoder<'_> {
             }
         };
         // The number of the body itself counts those that no client sees.
-        let declaration = self.published.ordinal.get(&record.def);
+        let declaration = self.published.ordinal.known(&record.def);
         let view = super::template::BodyView {
-            body: declaration.copied().unwrap_or(super::ROOT),
+            body: declaration.unwrap_or(super::ROOT),
             file,
             origin: &origin,
             numbered: false,
@@ -1980,12 +1700,16 @@ impl Encoder<'_> {
             ended,
         };
         if let Some(body) = t.expanded.get(&(at as u32)) {
+            let named = self.named.as_ref().map(bodies::Named::mark);
             let mark = w.buf.len();
             if self.expanded_template(w, t, &view, body).is_ok() {
                 return Ok(());
             }
             // What it calls is not all published.
             w.buf.truncate(mark);
+            if let (Some(names), Some(mark)) = (&mut self.named, named) {
+                names.back(mark);
+            }
         }
         super::template::write(w, &view, self)
     }
@@ -2870,8 +2594,7 @@ impl Encoder<'_> {
         let mut lines = self.lines.borrow_mut();
         let (path, line, column) =
             (self.expansion).caller_location(k, (file, node), call, &mut lines);
-        let index = Self::site_file(&mut self.site_files, &mut self.site_file_index, path);
-        Some((index, line, column))
+        Some((self.site_files[self.side()].number(path), line, column))
     }
 
     /// The inherent member records of `owner`'s impls (a nominal type's,
@@ -2937,68 +2660,76 @@ impl Encoder<'_> {
         Ok(out)
     }
 
+    fn record_regions(&mut self, regions: &[u32]) {
+        let side = self.side();
+        self.types[side].vu32(regions.len() as u32);
+        regions
+            .iter()
+            .for_each(|&region| self.types[side].vregion(region));
+    }
+
     fn encode_list_short(
         &mut self,
         list: crate::types::ty::List,
-    ) -> Result<crate::short::Short<u32, 8>, Refused> {
+    ) -> Result<crate::short::Short<TypeRef, 8>, Refused> {
         let items = crate::short::Short::<u32, 8>::of(self.typed.types.list(list), 0);
-        let mut out = crate::short::Short::new(0);
+        let mut out = crate::short::Short::new(TypeRef::default());
         for &item in items.iter() {
-            out.push(self.encode(item)?);
+            out.push(self.type_ref(item)?);
         }
         Ok(out)
     }
 
-    /// The record index of type `t`, encoding it and its parts first.
+    /// The record index of type `t` for a declaration, encoding it and its
+    /// parts first.
     fn encode(&mut self, t: TyId) -> Result<u32, Refused> {
+        self.type_ref(t).map(|t| t.0)
+    }
+
+    /// The record of type `t`. A body takes that of a declaration if there is
+    /// one, and a declaration never that of a body.
+    fn type_ref(&mut self, t: TyId) -> Result<TypeRef, Refused> {
         let types = &self.typed.types;
         let erase_key = self.erase && types.has_regions(t);
-        if let Some(&index) = self.memo.get(&(t, erase_key)) {
+        let side = self.side();
+        if let Some(known) = self.memo.get(t, erase_key, side == 1) {
             if self.recording {
-                let (start, len) = self.asked[index as usize];
+                let (table, index) = known.place();
+                let (start, len) = self.types[table].asked[index];
                 let asks = &self.asks[start as usize..(start + len) as usize];
                 self.queried.borrow_mut().extend_from_slice(asks);
             }
-            return Ok(index);
+            return Ok(known);
         }
         let mark = self.queried.borrow().len();
         let kind = types.kind(t);
-        let start;
         match kind {
             TyKind::Never => {
-                start = self.types.position();
-                self.types.u8(tag::NEVER);
+                self.record(tag::NEVER);
             }
             TyKind::Prim(p) => {
-                start = self.types.position();
-                self.types.u8(tag::PRIM);
-                self.types.u8(p);
+                self.record(tag::PRIM);
+                self.types[side].u8(p);
             }
             TyKind::Tuple(items) => {
                 let indices = self.encode_list_short(items)?;
-                start = self.types.position();
-                self.types.u8(tag::TUPLE);
-                self.types.vu32(indices.len() as u32);
-                for &i in indices.iter() {
-                    self.types.vu32(i);
-                }
+                self.record(tag::TUPLE);
+                self.parts(indices.as_slice());
             }
             TyKind::Array {
                 elem,
                 len_lo,
                 len_hi,
             } => {
-                let elem = self.encode(elem)?;
-                start = self.types.position();
-                self.types.u8(tag::ARRAY);
-                self.types.vu32(elem);
-                self.types.vu64(u64::from(len_lo) | u64::from(len_hi) << 32);
+                let elem = self.type_ref(elem)?;
+                self.record(tag::ARRAY);
+                self.part(elem);
+                self.types[side].vu64(u64::from(len_lo) | u64::from(len_hi) << 32);
             }
             TyKind::Slice(elem) => {
-                let elem = self.encode(elem)?;
-                start = self.types.position();
-                self.types.u8(tag::SLICE);
-                self.types.vu32(elem);
+                let elem = self.type_ref(elem)?;
+                self.record(tag::SLICE);
+                self.part(elem);
             }
             // An extern type names its declaration (version 21).
             TyKind::Foreign { def } => {
@@ -3008,29 +2739,26 @@ impl Encoder<'_> {
                 let (krate, ordinal) = self
                     .identity_of(def)
                     .ok_or("unpublished extern types in crate metadata")?;
-                start = self.types.position();
-                self.types.u8(tag::FOREIGN);
-                self.types.vu32(krate);
-                self.types.vu32(ordinal);
+                self.record(tag::FOREIGN);
+                self.types[side].vu32(krate);
+                self.types[side].vu32(ordinal);
             }
             TyKind::Pattern { base, pat } => {
-                let base = self.encode(base)?;
-                start = self.types.position();
+                let base = self.type_ref(base)?;
                 let ranges = self.typed.types.pattern_ranges(pat);
-                self.types.u8(tag::PATTERN);
-                self.types.vu32(base);
-                self.types.vu32(ranges.len() as u32);
+                self.record(tag::PATTERN);
+                self.part(base);
+                self.types[side].vu32(ranges.len() as u32);
                 for &(lo, hi) in ranges {
-                    self.types.vbits(lo);
-                    self.types.vbits(hi);
+                    self.types[side].vbits(lo);
+                    self.types[side].vbits(hi);
                 }
             }
             TyKind::Pointer { mutable, pointee } => {
-                let pointee = self.encode(pointee)?;
-                start = self.types.position();
-                self.types.u8(tag::POINTER);
-                self.types.u8(u8::from(mutable));
-                self.types.vu32(pointee);
+                let pointee = self.type_ref(pointee)?;
+                self.record(tag::POINTER);
+                self.types[side].u8(u8::from(mutable));
+                self.part(pointee);
             }
             TyKind::Reference {
                 mutable,
@@ -3044,12 +2772,11 @@ impl Encoder<'_> {
                     }
                     raw = 0;
                 }
-                let referent = self.encode(referent)?;
-                start = self.types.position();
-                self.types.u8(tag::REFERENCE);
-                self.types.u8(u8::from(mutable));
-                self.types.vregion(raw);
-                self.types.vu32(referent);
+                let referent = self.type_ref(referent)?;
+                self.record(tag::REFERENCE);
+                self.types[side].u8(u8::from(mutable));
+                self.types[side].vregion(raw);
+                self.part(referent);
             }
             TyKind::Function {
                 binders,
@@ -3059,17 +2786,13 @@ impl Encoder<'_> {
                 result,
             } => {
                 let params = self.encode_list_short(params)?;
-                let result = self.encode(result)?;
-                start = self.types.position();
-                self.types.u8(tag::FUNCTION);
-                self.types.vu32(u32::from(binders));
-                self.types.u8(u8::from(is_unsafe));
-                self.types.u8(c_abi as u8);
-                self.types.vu32(params.len() as u32);
-                for &i in params.iter() {
-                    self.types.vu32(i);
-                }
-                self.types.vu32(result);
+                let result = self.type_ref(result)?;
+                self.record(tag::FUNCTION);
+                self.types[side].vu32(u32::from(binders));
+                self.types[side].u8(u8::from(is_unsafe));
+                self.types[side].u8(c_abi as u8);
+                self.parts(params.as_slice());
+                self.part(result);
             }
             // A source core's nominal types may have type arguments.
             TyKind::Adt { def, args, targs } => {
@@ -3086,18 +2809,11 @@ impl Encoder<'_> {
                     .identity_of(def)
                     .ok_or("unexported nominal types in a public metadata contract")?;
                 let targs = self.encode_list_short(targs)?;
-                start = self.types.position();
-                self.types.u8(tag::ADT);
-                self.types.vu32(krate);
-                self.types.vu32(ordinal);
-                self.types.vu32(args.len() as u32);
-                for &a in args.iter() {
-                    self.types.vregion(a);
-                }
-                self.types.vu32(targs.len() as u32);
-                for &i in targs.iter() {
-                    self.types.vu32(i);
-                }
+                self.record(tag::ADT);
+                self.types[side].vu32(krate);
+                self.types[side].vu32(ordinal);
+                self.record_regions(args.as_slice());
+                self.parts(targs.as_slice());
             }
             // A source core's type parameter.
             TyKind::Param { def, index } => {
@@ -3107,11 +2823,10 @@ impl Encoder<'_> {
                     .get(&def)
                     .ok_or("foreign type parameters in crate metadata")?;
                 let sized = !self.typed.types.is_unsized_param(def);
-                start = self.types.position();
-                self.types.u8(tag::PARAM);
-                self.types.vu32(ordinal);
-                self.types.vu32(index);
-                self.types.u8(u8::from(sized));
+                self.record(tag::PARAM);
+                self.types[side].vu32(ordinal);
+                self.types[side].vu32(index);
+                self.types[side].u8(u8::from(sized));
             }
             // Its const parameters, const values and arrays of a const
             // length (version 15).
@@ -3121,12 +2836,11 @@ impl Encoder<'_> {
                     .ordinal
                     .get(&def)
                     .ok_or("foreign type parameters in crate metadata")?;
-                let ty = self.encode(ty)?;
-                start = self.types.position();
-                self.types.u8(tag::CONST_PARAM);
-                self.types.vu32(ordinal);
-                self.types.vu32(index);
-                self.types.vu32(ty);
+                let ty = self.type_ref(ty)?;
+                self.record(tag::CONST_PARAM);
+                self.types[side].vu32(ordinal);
+                self.types[side].vu32(index);
+                self.part(ty);
             }
             // An aggregate's value is its interned index: a fieldless one
             // travels as its variant's position (version 28: core's `{
@@ -3149,26 +2863,23 @@ impl Encoder<'_> {
                     NONE => NONE,
                     v => v - adts.adts[adts.variants[v as usize].adt as usize].first,
                 };
-                let ty = self.encode(ty)?;
-                start = self.types.position();
-                self.types.u8(tag::CONST_AGGREGATE);
-                self.types.vu32(ty);
-                self.types.vu32_opt(position);
+                let ty = self.type_ref(ty)?;
+                self.record(tag::CONST_AGGREGATE);
+                self.part(ty);
+                self.types[side].vu32_opt(position);
             }
             TyKind::ConstValue { ty, value } => {
                 let bits = self.typed.types.value(value);
-                let ty = self.encode(ty)?;
-                start = self.types.position();
-                self.types.u8(tag::CONST_VALUE);
-                self.types.vu32(ty);
-                self.types.vbits(bits);
+                let ty = self.type_ref(ty)?;
+                self.record(tag::CONST_VALUE);
+                self.part(ty);
+                self.types[side].vbits(bits);
             }
             TyKind::ArrayN { elem, len } => {
-                let (elem, len) = (self.encode(elem)?, self.encode(len)?);
-                start = self.types.position();
-                self.types.u8(tag::ARRAY_N);
-                self.types.vu32(elem);
-                self.types.vu32(len);
+                let (elem, len) = (self.type_ref(elem)?, self.type_ref(len)?);
+                self.record(tag::ARRAY_N);
+                self.part(elem);
+                self.part(len);
             }
             // A function item names its declaration (templates and hidden
             // result types).
@@ -3190,26 +2901,19 @@ impl Encoder<'_> {
                 ) {
                     return Err("callable values in body templates");
                 }
-                let sig = self.encode(sig)?;
+                let sig = self.type_ref(sig)?;
                 let args = if args == self.typed.types.item_marker {
                     self.region_words_short(crate::types::ty::List::EMPTY)?
                 } else {
                     self.region_words_short(args)?
                 };
                 let targs = self.encode_list_short(targs)?;
-                start = self.types.position();
-                self.types.u8(tag::FN_ITEM);
-                self.types.vu32(krate);
-                self.types.vu32(ordinal);
-                self.types.vu32(sig);
-                self.types.vu32(args.len() as u32);
-                for &a in args.iter() {
-                    self.types.vregion(a);
-                }
-                self.types.vu32(targs.len() as u32);
-                for &i in targs.iter() {
-                    self.types.vu32(i);
-                }
+                self.record(tag::FN_ITEM);
+                self.types[side].vu32(krate);
+                self.types[side].vu32(ordinal);
+                self.part(sig);
+                self.record_regions(args.as_slice());
+                self.parts(targs.as_slice());
             }
             // A source core's trait object (version 11).
             TyKind::Dynamic {
@@ -3218,7 +2922,7 @@ impl Encoder<'_> {
                 targs,
                 region,
             } => {
-                start = self.dyn_record(shape, (args, targs), region)?;
+                self.dyn_record(shape, (args, targs), region)?;
             }
             // An associated type projection (version 12).
             TyKind::Projection {
@@ -3237,43 +2941,30 @@ impl Encoder<'_> {
                 let (assoc, trait_id) = (ident(self, def)?, ident(self, owner)?);
                 let args = self.region_words_short(args)?;
                 let targs = self.encode_list_short(targs)?;
-                start = self.types.position();
-                self.types.u8(tag::PROJECTION);
+                self.record(tag::PROJECTION);
                 for (krate, ordinal) in [assoc, trait_id] {
-                    self.types.vu32(krate);
-                    self.types.vu32(ordinal);
+                    self.types[side].vu32(krate);
+                    self.types[side].vu32(ordinal);
                 }
-                self.types.vu32(args.len() as u32);
-                for &a in args.iter() {
-                    self.types.vregion(a);
-                }
-                self.types.vu32(targs.len() as u32);
-                for &i in targs.iter() {
-                    self.types.vu32(i);
-                }
+                self.record_regions(args.as_slice());
+                self.parts(targs.as_slice());
             }
             // A template's closure (version 26).
             TyKind::Closure { id, args, targs } => {
-                // Another crate's keeps the entry it has there: the type
+                // Another crate's keeps the key it has there: the type
                 // is one whichever crate names it.
-                let (krate, entry) = match self.typed.closures.recs[id as usize].origin {
-                    Some((c, entry)) => (c + 1, entry),
-                    None => (0, self.closure_entry(id)?),
+                let (krate, (ordinal, place)) = match self.typed.closures.recs[id as usize].origin {
+                    Some((c, key)) => (c + 1, key),
+                    None => (0, self.closure(id)?),
                 };
                 let args = self.region_words_short(args)?;
                 let targs = self.encode_list_short(targs)?;
-                start = self.types.position();
-                self.types.u8(tag::CLOSURE);
-                self.types.vu32(krate);
-                self.types.vu32(entry);
-                self.types.vu32(args.len() as u32);
-                for &a in args.iter() {
-                    self.types.vregion(a);
-                }
-                self.types.vu32(targs.len() as u32);
-                for &i in targs.iter() {
-                    self.types.vu32(i);
-                }
+                self.record(tag::CLOSURE);
+                self.types[side].vu32(krate);
+                self.types[side].vu32(ordinal);
+                self.types[side].vu32(place);
+                self.record_regions(args.as_slice());
+                self.parts(targs.as_slice());
             }
             // A function's opaque result, by its place among the function's
             // (a trait method's since version 41, any since 46).
@@ -3289,23 +2980,19 @@ impl Encoder<'_> {
                 let index = owned.iter().position(|&o| o == id).unwrap_or_default();
                 let args = self.region_words_short(args)?;
                 let targs = self.encode_list_short(targs)?;
-                start = self.types.position();
-                self.types.u8(tag::OPAQUE);
+                self.record(tag::OPAQUE);
                 for word in [krate, ordinal, index as u32, args.len() as u32] {
-                    self.types.vu32(word);
+                    self.types[side].vu32(word);
                 }
                 for &a in args.iter() {
-                    self.types.vregion(a);
+                    self.types[side].vregion(a);
                 }
-                self.types.vu32(targs.len() as u32);
-                for &i in targs.iter() {
-                    self.types.vu32(i);
-                }
+                self.parts(targs.as_slice());
             }
         }
-        let index = self.type_count;
-        self.type_count += 1;
-        self.type_offsets.push(start);
+        let record = TypeRef(self.types[side].end() | (side as u32) << 31);
+        let count = self.typed.types.len();
+        self.memo.set(t, erase_key, record, count);
         if self.recording {
             // What it asked, each definition once.
             let qstart = self.asks.len();
@@ -3319,23 +3006,24 @@ impl Encoder<'_> {
                 }
             }
             self.asks.truncate(kept);
-            self.asked.push((qstart as u32, (kept - qstart) as u32));
+            self.types[side]
+                .asked
+                .push((qstart as u32, (kept - qstart) as u32));
         }
-        self.memo.insert((t, erase_key), index);
-        Ok(index)
+        Ok(record)
     }
 }
 
 impl Encoder<'_> {
     /// Writes trait object `dyn Principal<args, targs, Assoc = value> +
-    /// autos + 'region` of `shape` directly to `self.types`, returning its
-    /// start offset.
+    /// autos + 'region` of `shape`.
     fn dyn_record(
         &mut self,
         shape: crate::types::ty::List,
         (args, targs): (crate::types::ty::List, crate::types::ty::List),
         region: crate::types::ty::Region,
-    ) -> Result<u32, Refused> {
+    ) -> Result<(), Refused> {
+        let side = self.side();
         let types = &self.typed.types;
         let s = types.dyn_shape(shape);
         let (principal, binders) = (s.principal, s.binders);
@@ -3374,40 +3062,33 @@ impl Encoder<'_> {
         }
         let region = word(region.raw())?;
         let targs = self.encode_list_short(targs)?;
-        let start = self.types.position();
-        self.types.u8(tag::DYN);
+        self.record(tag::DYN);
         match principal {
             Some((krate, ordinal)) => {
-                self.types.u8(1);
-                self.types.vu32(krate);
-                self.types.vu32(ordinal);
+                self.types[side].u8(1);
+                self.types[side].vu32(krate);
+                self.types[side].vu32(ordinal);
             }
-            None => self.types.u8(0),
+            None => self.types[side].u8(0),
         }
-        self.types.vu32(binders);
+        self.types[side].vu32(binders);
         for list in [assoc.as_slice(), autos.as_slice()] {
-            self.types.vu32(list.len() as u32);
+            self.types[side].vu32(list.len() as u32);
             for &(krate, ordinal) in list {
-                self.types.vu32(krate);
-                self.types.vu32(ordinal);
+                self.types[side].vu32(krate);
+                self.types[side].vu32(ordinal);
             }
         }
-        self.types.vu32(args_out.len() as u32);
-        for &w in args_out.iter() {
-            self.types.vregion(w);
-        }
-        self.types.vu32(targs.len() as u32);
-        for &w in targs.iter() {
-            self.types.vu32(w);
-        }
-        self.types.vregion(region);
-        Ok(start)
+        self.record_regions(args_out.as_slice());
+        self.parts(targs.as_slice());
+        self.types[side].vregion(region);
+        Ok(())
     }
 }
 
 impl super::template::Encode for Encoder<'_> {
     fn ty(&mut self, t: TyId) -> Result<u32, Refused> {
-        self.encode(t)
+        self.name_type(t)
     }
 
     fn asm(&self, record: u32) -> Option<&crate::types::asm::AsmRecord> {
@@ -3449,18 +3130,16 @@ impl super::template::Encode for Encoder<'_> {
         {
             return None;
         }
-        self.located(at, true)
+        let site = self.located(at, true);
+        self.name_file(site)
     }
 
     fn check_site(&mut self, at: (u32, u32)) -> Option<(u32, u32, u32)> {
-        match self.whole {
-            true => self.located(at, false),
-            false => None,
+        if !self.whole {
+            return None;
         }
-    }
-
-    fn lines(&mut self, lines: &mut dyn Iterator<Item = u32>) -> u32 {
-        self.site_lines.add(lines)
+        let site = self.located(at, false);
+        self.name_file(site)
     }
 
     fn text(&mut self, (file, lit): (u32, u32)) -> Result<Vec<u8>, Refused> {
@@ -3499,7 +3178,7 @@ impl super::template::Encode for Encoder<'_> {
     fn constant(&mut self, def: u32) -> Result<(u32, u32), Refused> {
         const CONSTANTS: Refused = "constants in body templates";
         if let Some(inline) = (def as usize).checked_sub(self.k.defs.len()) {
-            return self.inline_const(inline);
+            return self.inline_const(inline as u32);
         }
         if self.k.defs[def as usize].kind != DefKind::Const {
             return Err(CONSTANTS);
@@ -3526,7 +3205,7 @@ impl super::template::Encode for Encoder<'_> {
 
     fn list(&mut self, args: crate::types::ty::List) -> Result<Vec<u32>, Refused> {
         let items: Vec<TyId> = self.typed.types.list(args).to_vec();
-        items.into_iter().map(|t| self.encode(t)).collect()
+        items.into_iter().map(|t| self.name_type(t)).collect()
     }
 
     fn const_param(&mut self, def: u32) -> Result<(u32, u32), Refused> {

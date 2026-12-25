@@ -256,6 +256,15 @@ fn write_asked(w: &mut Writer, asked: &Asked) {
             w.u32(line);
         }
     }
+    w.u32(asked.bodies.len() as u32);
+    for bodies in &asked.bodies {
+        w.u32(bodies.len() as u32);
+        for &((ordinal, place), hash) in bodies {
+            w.u32(ordinal);
+            w.u32(place);
+            w.u64(hash);
+        }
+    }
 }
 
 fn read_asked(r: &mut Reader<'_>) -> WResult<Asked> {
@@ -276,10 +285,16 @@ fn read_asked(r: &mut Reader<'_>) -> WResult<Asked> {
         let n = r.count(8)?;
         r.list(n, |r| Ok((r.u32()?, r.u32()?)))
     })?;
+    let n = r.count(4)?;
+    let bodies = r.list(n, |r| {
+        let n = r.count(16)?;
+        r.list(n, |r| Ok(((r.u32()?, r.u32()?), r.u64()?)))
+    })?;
     Ok(Asked {
         sources,
         walks,
         lines,
+        bodies,
     })
 }
 
@@ -391,6 +406,7 @@ pub mod tests {
                     found: true,
                 }],
                 lines: vec![vec![], vec![(4, 100)]],
+                bodies: vec![vec![((7, 0), 1 << 40), ((7, 2), 3)], vec![]],
             },
             events,
             warnings: 1,
