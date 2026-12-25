@@ -94,7 +94,8 @@ def rust_crates(failed=True, measure='instructions', failed_names=None, ratio_by
     return out
 
 
-def rust_runtime(failed=True, failed_names=None, cpu_by_name=None, verified_by_name=None):
+def rust_runtime(failed=True, failed_names=None, cpu_by_name=None, verified_by_name=None, compiles=True):
+    """A result, without what compiling costs as v0.16.2 published it if `compiles` is false."""
     document = self_build()
     for name in ('builds', 'units', 'paired'):
         del document[name]
@@ -104,23 +105,31 @@ def rust_runtime(failed=True, failed_names=None, cpu_by_name=None, verified_by_n
     cpus = cpu_by_name or {}
     verified_map = verified_by_name or {}
     program_rows = []
+    built = dict(units=7, elapsed=dict(urustc=1.0, rustc=9.0), compile=dict(urustc=2.0, rustc=8.0))
+    if compiles:
+        program_rows += [dict(built, name=name, level='0', status='ok', errors=[]) for name in manifest['programs']]
+    else:
+        built = dict(compile=dict(urustc=2.0, rustc=8.0))
     for name in manifest['programs']:
         if name in fail_set:
-            program_rows.append(dict(name=name, level='3', status='failed',
+            program_rows.append(dict(name=name, level='3', status='failed', elapsed=built.get('elapsed'),
                                      errors=[f'error: build failed for {name}']))
         else:
             is_verified = verified_map.get(name, name != 'css')
             u_cpu = cpus.get(name, 0.008)
             checksum = '12345' if is_verified else '-'
             program_rows.append(dict(
-                name=name, level='3', status='ok', errors=[], mean=u_cpu / 0.010,
+                built, name=name, level='3', status='ok', errors=[], mean=u_cpu / 0.010,
                 verified=1 if is_verified else 0, unverified=0 if is_verified else 1,
                 benchmarks={'bench': dict(
                     urustc=dict(cpu=u_cpu, instructions=16e6, checksum=checksum, verified=is_verified),
                     rustc=dict(cpu=0.010, instructions=20e6, checksum=checksum, verified=is_verified),
                     verified=is_verified)}))
     out = dict(document, suite='rust-runtime', programs=program_rows)
-    rust.judged(out, program_rows, {'3': 'runtime'}, lambda row: row['mean'])
+    if compiles:
+        rust.judge_programs(out)
+    else:
+        rust.judged(out, program_rows, {'3': 'runtime'}, lambda row: row['mean'])
     return out
 
 
@@ -164,16 +173,16 @@ class Reports(TestCase):
 
     def test_changes_compare_shared_workload_intersection_and_report_coverage(self):
         # When a slow program ('nes') fails in `now`, the surviving programs have identical times (0.0% change),
-        # so the delta MUST be 0.0% rather than a false speedup, and `lost` lists `runtime: nes`.
+        # so the delta MUST be 0.0% rather than a false speedup, and `lost` lists `nes`.
         past = rust_runtime(failed=False, cpu_by_name={'nes': 0.020})
         now = rust_runtime(failed_names={'nes'}, cpu_by_name={'nes': 0.020})
         found = rust.changes(now, [past])
-        self.assertEqual(found['lost'], ['runtime: nes'])
+        self.assertEqual(found['lost'], ['compile-O3: nes', 'runtime: nes'])
         self.assertEqual(found['gained'], [])
         self.assertIn(['Generated code at `-O3`', '1.250×', '1.250×', '+0.0%'], found['rows'])
         # Conversely, when a program starts passing, it appears in `gained` without distorting shared speed.
         recovered = rust.changes(past, [now])
-        self.assertEqual(recovered['gained'], ['runtime: nes'])
+        self.assertEqual(recovered['gained'], ['compile-O3: nes', 'runtime: nes'])
         self.assertEqual(recovered['lost'], [])
         self.assertIn(['Generated code at `-O3`', '1.250×', '1.250×', '+0.0%'], recovered['rows'])
 
@@ -201,6 +210,12 @@ class Reports(TestCase):
         self.assertIn('| css | 1.25× | 0 | 1 |', runtime_text)
         self.assertIn('| parsing: bench | 8.00 | 10.00 | 0.80 | 16 | 20 | 0.80 | verified |', runtime_text)
         self.assertIn('| css: bench | 8.00 | 10.00 | 0.80 | 16 | 20 | 0.80 | unverified |', runtime_text)
+
+        self.assertIn('## Compiling at `-O0`', runtime_text)
+        self.assertIn('| svg | 7 | 2.00 | 8.00 | 0.25 | 1.0 | 9.0 |', runtime_text)
+        self.assertIn('| svg | fails | - | - | - | - | - |', runtime_text)
+        self.assertNotIn('## Programs at `-O0`', runtime_text)
+        self.assertNotIn('## Compiling', rust.markdown(rust_runtime(compiles=False)))
 
         self.assertNotIn('## Crates that fail', rust.markdown(rust_crates(failed=False)))
         self.assertNotIn('## Programs that fail', rust.markdown(rust_runtime(failed=False)))
@@ -271,7 +286,7 @@ class Publication(TestCase):
         self.assertIn('1 failing', (self.target / 'rust-crates/epyc-compile-O3-rustc.svg').read_text())
 
         all_failed_runtime = rust_runtime(failed_names=rust.rustc_perf.manifest()['programs'])
-        self.assertEqual(all_failed_runtime['speeds'], {})
+        self.assertEqual(all_failed_runtime['speeds'], {'compile-O0': 4.0})
         self.publish(all_failed_runtime)
         self.assertIn('12 failing', (self.target / 'rust-runtime/epyc-runtime-rustc.svg').read_text())
 
@@ -280,6 +295,37 @@ class Publication(TestCase):
 
         self.publish(rust_runtime(failed=False))
         self.assertIn('1.25×', (self.target / 'rust-runtime/epyc-runtime-rustc.svg').read_text())
+        self.assertIn('4.00×', (self.target / 'rust-runtime/epyc-compile-O0-rustc.svg').read_text())
+        self.assertIn('4.00×', (self.target / 'rust-runtime/epyc-compile-O3-rustc.svg').read_text())
+
+    def test_a_program_that_compiles_and_then_fails_counts_as_compiled(self):
+        document = rust_runtime(failed=False)
+        svg = next(row for row in document['programs'] if row['name'] == 'svg' and row['level'] == '3')
+        del svg['benchmarks'], svg['mean']
+        svg |= dict(status='failed', errors=['error: the program exited 1'])
+        rust.judge_programs(document)
+        self.assertEqual(document['failures'], {'runtime': 1, 'compile-O0': 0, 'compile-O3': 0})
+        self.publish(document)
+        self.assertIn('1 failing', (self.target / 'rust-runtime/epyc-runtime-rustc.svg').read_text())
+        self.assertIn('4.00×', (self.target / 'rust-runtime/epyc-compile-O3-rustc.svg').read_text())
+
+    def test_results_without_compile_speeds_stay_but_are_not_published_again(self):
+        old = rust_runtime(failed=False, compiles=False)
+        with self.assertRaises(ValueError):
+            self.publish(old)
+        host = self.target / 'rust-runtime/github-intel'
+        host.mkdir(parents=True)
+        (host / 'results.json').write_text(json.dumps(old))
+        (host / 'metadata.json').write_text(json.dumps(old['metadata']))
+        self.publish(rust_runtime(failed=False))
+        directory = self.target / 'rust-runtime'
+        self.assertIn('1.25×', (directory / 'github-intel-runtime-rustc.svg').read_text())
+        self.assertIn('n/m', (directory / 'github-intel-compile-O3-rustc.svg').read_text())
+        self.assertIn('4.00×', (directory / 'epyc-compile-O3-rustc.svg').read_text())
+        past = rust.changes(rust_runtime(failed=False), [old])
+        self.assertIn('compile-O0: svg', past['gained'])
+        self.assertEqual({row[0] for row in past['rows'] if ' at ' in row[0]},
+                         {'Compiling at `-O3`', 'Generated code at `-O3`'})
 
 
 class Measurements(TestCase):

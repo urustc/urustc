@@ -389,7 +389,7 @@
     },
     {
       "id": "rust-runtime",
-      "name": "Run programs of well-known Rust crates",
+      "name": "Compile and run programs of well-known Rust crates",
       "kind": "benchmark",
       "documentation": "benchmarks/rust-runtime/README.md",
       "configurations": [
@@ -397,6 +397,7 @@
           "id": "default",
           "name": "12 rustc-perf runtime programs against rustc 1.98.0",
           "optimizations": [
+            "O0",
             "O3"
           ],
           "parameters": {

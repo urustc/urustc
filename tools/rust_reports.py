@@ -155,17 +155,43 @@ def crates(document):
     return lines[:2] + failures(rows, 'Crates') + lines[2:]
 
 
+def compilation(rows):
+    """What compiling each program costs, for the levels where that was measured."""
+    lines = []
+    for level in dict.fromkeys(row['level'] for row in rows):
+        cells, apart = [], []
+        for row in rows:
+            if row['level'] != level:
+                continue
+            if 'units' not in row:
+                cells.append([row['name'], 'fails', *['-'] * 5])
+                continue
+            costs = [row['compile'][label] for label in ('urustc', 'rustc')]
+            cells.append([row['name'], row['units'], *pair(*costs, 'cpu'),
+                          *(f'{row["elapsed"][label]:.1f}' for label in ('urustc', 'rustc'))])
+            apart += [f'`{unit}` of {row["name"]}' for unit in row.get('apart', [])]
+        lines += [f'## Compiling at `-O{level}`', '',
+                  'One parallel build of each program by each compiler, with all its dependencies and the linker. The CPU '
+                  'time is that of the units that both compiled, the elapsed time that of the whole build.', '',
+                  *table(['Program', 'Units', *pair(0, 0, 'cpu', titled=True), 'urustc (elapsed s)',
+                          'rustc (elapsed s)'], cells)]
+        if apart:
+            lines += [f'Compiled by one of them only: {", ".join(apart)}.', '']
+    return lines
+
+
 def runtime(document):
     rows = document.get('programs', [])
-    counted = all('instructions' in each[label] for row in rows if row['status'] == 'ok'
+    ran = [row for row in rows if row.get('benchmarks')]
+    counted = all('instructions' in each[label] for row in ran
                   for each in row['benchmarks'].values() for label in ('urustc', 'rustc'))
     verified_total = sum(
-        1 for row in rows if row['status'] == 'ok'
+        1 for row in ran
         for each in row['benchmarks'].values()
         if each.get('verified', each.get('rustc', {}).get('checksum', '-') != '-')
     )
     unverified_total = sum(
-        1 for row in rows if row['status'] == 'ok'
+        1 for row in ran
         for each in row['benchmarks'].values()
         if not each.get('verified', each.get('rustc', {}).get('checksum', '-') != '-')
     )
@@ -175,8 +201,13 @@ def runtime(document):
              'numeric results are checksummed safely and must match; opaque or borrowed results are explicitly marked '
              f'unverified ({verified_total} verified, {unverified_total} unverified). A speed is the geometric mean '
              'over the programs, in which each program counts once.', '', *failures(rows, 'Programs')]
+    # Results up to v0.16.2 do not say how many units a build has.
+    if any('units' in row for row in rows):
+        lines += compilation(rows)
     for level in dict.fromkeys(row['level'] for row in rows):
-        found = [row for row in rows if row['level'] == level and row['status'] == 'ok']
+        found = [row for row in rows if row['level'] == level and row.get('benchmarks')]
+        if not found:
+            continue
         titles = ['urustc (CPU ms)', 'rustc (CPU ms)', 'Ratio ↓',
                   *(pair(0, 0, 'instructions', titled=True) if counted else []), 'Output check']
         cells = []

@@ -4,7 +4,7 @@ self-build  Build this workspace with rustc and with urustc, then with the two c
 codegen     Compile and run the programs of benchmarks/rust-codegen.
 std         Build the standard library with rustc and with urustc.
 crates      Compile the well-known crates of rustc-perf.
-runtime     Run the runtime benchmarks of rustc-perf.
+runtime     Compile and run the runtime benchmarks of rustc-perf.
 report      Write a result's report, with the change since the last published result.
 publish     Put a result on the badge branch.
 """
@@ -266,11 +266,23 @@ def crates(args, document, directory, pinned):
 def runtime(args, document, directory, pinned):
     driver, document['sysroot'] = installed(args, directory)
     document['programs'] = script(args, directory, 'rust-runtime', driver, pinned, '--cache', args.cache, '--logs',
-                                  args.output / 'logs', '--jobs', str(args.jobs), '--blocks', str(args.blocks))['rows']
-    for row in document['programs']:
-        if row['status'] == 'ok':
+                                  args.output / 'logs', '--jobs', str(args.jobs), '--blocks', str(args.blocks),
+                                  '--build-level', '0')['rows']
+    judge_programs(document)
+
+
+def judge_programs(document):
+    """The speeds of compiling the programs and of what they do. One that is compiled may still fail when it runs."""
+    rows = document['programs']
+    for row in rows:
+        if row.get('benchmarks'):
             row['mean'] = runtimes.mean(row)
-    judged(document, document['programs'], {'3': 'runtime'}, lambda row: row['mean'])
+    judged(document, [row for row in rows if row['level'] == '3'], {'3': 'runtime'}, lambda row: row['mean'])
+    speeds, failures = document['speeds'], document['failures']
+    judged(document, [dict(row, status='ok' if row.get('compile') else 'failed') for row in rows],
+           {level: f'compile-O{level}' for level in LEVELS}, badges.compile_ratio)
+    document['speeds'] |= speeds
+    document['failures'] |= failures
 
 
 def cpu_ratios(rows, kind):
@@ -285,7 +297,7 @@ SUITES = {
     'rust-codegen': (codegen, 'Rust code generation against rustc', programs.usual_method, reports.codegen),
     'rust-std': (standard_library, 'Building Rust’s standard library', unit_measure, reports.standard_library),
     'rust-crates': (crates, 'Compiling well-known crates', unit_measure, reports.crates),
-    'rust-runtime': (runtime, 'Running programs of well-known crates', unit_measure, reports.runtime)}
+    'rust-runtime': (runtime, 'Compiling and running programs of well-known crates', unit_measure, reports.runtime)}
 
 
 def absolute_costs(document):
@@ -307,6 +319,9 @@ def absolute_costs(document):
         if row['status'] == 'ok':
             found[f'`-O{row["level"]}` {row["name"]}, CPU s'] = row['cpu']['candidate_cpu'], True, NOTABLE_TIME
     for row in document.get('programs', []):
+        # A failed build of an earlier result has no cost.
+        if (cost := (row.get('compile') or {}).get('urustc')) is not None:
+            found[f'`-O{row["level"]}` compile {row["name"]}, CPU s'] = cost, True, NOTABLE_TIME
         for name, each in row.get('benchmarks', {}).items():
             found[f'{row["name"]} {name}, CPU ms'] = each['urustc']['cpu'] * 1e3, True, NOTABLE_TIME
     return found
@@ -337,9 +352,14 @@ def _workload_ratios(document):
     if suite == 'rust-runtime':
         by_level = {}
         for row in document.get('programs', []):
-            by_level.setdefault('runtime', {})[row['name']] = (
-                runtimes.mean(row) if row.get('status') == 'ok' and row.get('benchmarks') else None
+            costs = row.get('compile') or {}
+            by_level.setdefault(f'compile-O{row["level"]}', {})[row['name']] = (
+                badges.compile_ratio(row) if costs.get('urustc') and costs.get('rustc') else None
             )
+            if row['level'] == '3':
+                by_level.setdefault('runtime', {})[row['name']] = (
+                    runtimes.mean(row) if row.get('status') == 'ok' and row.get('benchmarks') else None
+                )
         return by_level
     return None
 
@@ -442,6 +462,9 @@ def publish(args):
         raise ValueError('publication requires a complete result of the suite')
     if not re.fullmatch('[0-9a-f]{40}', args.revision) or data['revision'] != args.revision or data['dirty']:
         raise ValueError('results do not describe the clean measured revision')
+    speeds = badges.RUST[args.suite][1]
+    if missing := set(speeds) - document.get('failures', dict.fromkeys(speeds)).keys():
+        raise ValueError(f'the result does not say what fails for {", ".join(sorted(missing))}')
     badges.metrics(args.suite, document)
     text = markdown(document) + f'\n[CI run and complete artifacts]({args.run_url}) · [Results](results.json)\n'
     platform, directory = hosts.hosted_platform(data['cpu']), args.target / args.suite

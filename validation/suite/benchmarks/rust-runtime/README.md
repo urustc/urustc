@@ -1,7 +1,7 @@
-# Running programs of well-known crates
+# Compiling and running programs of well-known crates
 
-[run.py](run.py) builds 12 programs with urustc and with rustc 1.98.0 and compares the
-speed of the generated code. They are the runtime benchmarks of
+[run.py](run.py) builds 12 programs with urustc and with rustc 1.98.0 and compares what
+compiling them costs and the speed of the generated code. They are the runtime benchmarks of
 [rustc-perf](https://github.com/rust-lang/rustc-perf). The
 [benchmark queue](../../../../.github/workflows/benchmark-queue.yml) runs it as the suite
 `rust-runtime`.
@@ -65,9 +65,21 @@ A program that urustc does not build, that fails or that returns something else 
 the suite. The report lists it with the reason, the speed leaves it out, and the badge
 shows the number of such programs in place of the speed.
 
-`-O0` is not part of the hosted suite: compression alone would take more time than all
-programs do at `-O3`. The suite [rust-codegen](../rust-codegen/README.md) measures small
-programs at that level.
+The programs do not run at `-O0` in the hosted suite: compression alone would take more
+time than all programs do at `-O3`. The suite [rust-codegen](../rust-codegen/README.md)
+measures small programs at that level.
+
+## The cost of compiling
+
+Each compiler builds each program once at `-O0` and once at `-O3`, with all its
+dependencies in parallel. The cost is the CPU time of the compiler and of the linker that
+it starts, over the units that both compiled. The report names a unit that only one of
+them compiled. Cargo, the running build scripts and the standard library do not count.
+The speed is again the geometric mean over the programs.
+
+One build is one sample. The suite [rust-crates](../rust-crates/README.md) repeats the
+compilation of single crates and is the better judge of small changes. A program that
+compiles and then fails counts here, and as a failure at run time only.
 
 ## Sources and licenses
 

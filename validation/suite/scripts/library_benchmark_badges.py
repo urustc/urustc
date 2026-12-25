@@ -16,7 +16,7 @@ RUST = {'rust-self-build': ('Building urustc with rustc and with urustc', RUST_S
         'rust-codegen': ('Rust code generation', RUST_SPEEDS),
         'rust-std': ('Building Rust’s standard library', ('compile-O3',)),
         'rust-crates': ('Compiling well-known crates', ('compile-O0', 'compile-O3')),
-        'rust-runtime': ('Running programs of well-known crates', ('runtime',))}
+        'rust-runtime': ('Compiling and running programs of well-known crates', RUST_SPEEDS)}
 MOVED_MARK = '†'
 NEUTRAL = '475569'
 
@@ -33,6 +33,16 @@ def failing(document, name):
     return document.get('failures', {}).get(name, 0)
 
 
+def compile_ratio(row):
+    """What urustc needs to compile a program, against rustc."""
+    return row['compile']['urustc'] / row['compile']['rustc']
+
+
+def _run_ratio(row):
+    return public_benchmarks.geomean(
+        [each['urustc']['cpu'] / each['rustc']['cpu'] for each in row['benchmarks'].values()])
+
+
 def _validate_rust_inventory(workload, document):
     """Validates declared workload inventory and recomputes speeds and failures from rows."""
     manifest = rustc_perf.manifest()
@@ -42,21 +52,24 @@ def _validate_rust_inventory(workload, document):
             raise ValueError('rust-crates result missing crates list')
         declared = list(manifest['crates'])
         levels = ('0', '3')
-        names = {'0': 'compile-O0', '3': 'compile-O3'}
-        expected_keys = {(name, level) for name in declared for level in levels}
-        ratio = lambda row: row['cpu']['ratio']
+        passed, ratio = (lambda row: row.get('status') == 'ok'), (lambda row: row['cpu']['ratio'])
+        speeds = {f'compile-O{level}': (level, passed, ratio) for level in levels}
     elif workload == 'rust-runtime':
         rows = document.get('programs')
         if not isinstance(rows, list):
             raise ValueError('rust-runtime result missing programs list')
         declared = list(manifest['programs'])
-        levels = ('3',)
-        names = {'3': 'runtime'}
-        expected_keys = {(name, '3') for name in declared}
-        ratio = lambda row: public_benchmarks.geomean(
-            [each['urustc']['cpu'] / each['rustc']['cpu'] for each in row['benchmarks'].values()])
+        if any(row.get('status') == 'ok' and row.get('level') == '3' and not row.get('benchmarks') for row in rows):
+            raise ValueError('rust-runtime ok program missing benchmarks')
+        speeds = {'runtime': ('3', lambda row: row.get('status') == 'ok', _run_ratio)}
+        # Results up to v0.16.2 have no speeds of compiling, and a host may keep one for long.
+        if document.get('failures', {}).keys() != {'runtime'}:
+            speeds |= {f'compile-O{level}': (level, lambda row: bool(row.get('compile')), compile_ratio)
+                       for level in ('0', '3')}
+        levels = sorted({level for level, _, _ in speeds.values()})
     else:
         return None
+    expected_keys = {(name, level) for name in declared for level in levels}
     seen = [(row.get('name'), row.get('level')) for row in rows]
     if len(seen) != len(set(seen)):
         raise ValueError(f'{workload} result contains duplicate workload rows')
@@ -65,21 +78,18 @@ def _validate_rust_inventory(workload, document):
         extra = sorted(set(seen) - expected_keys)
         raise ValueError(f'{workload} inventory mismatch: missing={missing[:5]}, extra={extra[:5]}')
     recomputed_speeds, recomputed_failures = {}, {}
-    for level, speed_name in names.items():
+    for speed_name, (level, passed, ratio) in speeds.items():
         level_rows = [row for row in rows if row['level'] == level]
-        bad = sum(row.get('status') != 'ok' for row in level_rows)
-        recomputed_failures[speed_name] = bad
-        ok_rows = [row for row in level_rows if row.get('status') == 'ok']
+        ok_rows = [row for row in level_rows if passed(row)]
+        recomputed_failures[speed_name] = len(level_rows) - len(ok_rows)
         if ok_rows:
-            if workload == 'rust-runtime' and any(not row.get('benchmarks') for row in ok_rows):
-                raise ValueError('rust-runtime ok program missing benchmarks')
             ratios = [ratio(row) for row in ok_rows]
             if any(not math.isfinite(r) or r <= 0 for r in ratios):
                 raise ValueError('invalid benchmark ratio in workload row')
             recomputed_speeds[speed_name] = 1 / public_benchmarks.geomean(ratios)
     declared_failures = document.get('failures', {})
     declared_speeds = document.get('speeds', {})
-    for speed_name in names.values():
+    for speed_name in speeds:
         if declared_failures.get(speed_name) != recomputed_failures[speed_name]:
             raise ValueError(f'{workload} failure count mismatch for {speed_name}')
         if speed_name in recomputed_speeds:

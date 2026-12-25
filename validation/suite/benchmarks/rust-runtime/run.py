@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Compare the speed of the code that urustc and rustc generate on the runtime benchmarks of rustc-perf.
 
-Both compilers build each program with its dependencies in the same release profile. Then the two executables take
+Both compilers build each program with its dependencies in the same release profile, and the CPU time of the units that
+both compile is the cost of compiling it. `--build-level` names levels that are only compiled. Then the two executables take
 turns, one process at a time. Each process prepares its input and measures only the benchmarks: their CPU time, and the
 user-mode instructions where the system gives a counter. The table shows medians. A ratio above 1 means that urustc's
 program costs more. A program that urustc cannot build, or that ends or answers differently, is listed with the reason,
@@ -55,11 +56,13 @@ def sources(cache, cargo, names, work):
 
 
 def build(name, folder, label, level, args, directory):
-    """The executable that one compiler makes, what its build cost, and the errors instead."""
+    """The executable that one compiler makes, the CPU time of each unit and that of the clock, and the errors instead."""
     cargo_args = ['--features', 'benchlib/borrowed-results'] if name in BORROWED_RESULTS else []
     options = argparse.Namespace(workspace=folder, level=level, check=False, jobs=args.jobs, measure='cpu', cargo=cargo_args)
     directory.mkdir(parents=True)
+    started = time.monotonic()
     done, failed = crates.costs.build(args.compilers[label], options, directory, rustc_perf.environment(args.cache, args.cargo))
+    elapsed = time.monotonic() - started
     log = (directory / 'log').read_text()
     if args.logs:
         args.logs.mkdir(parents=True, exist_ok=True)
@@ -70,10 +73,10 @@ def build(name, folder, label, level, args, directory):
         errs = crates.errors(log, folder)
         if not errs:
             errs = [f'error: {label} build failed for {name}']
-        return None, None, errs
+        return None, {}, elapsed, errs
     program.rename(kept)
     shutil.rmtree(directory / 'target')
-    return kept, sum(line['cpu'] for line in done.values()), []
+    return kept, {unit: line['cpu'] for unit, line in done.items()}, elapsed, []
 
 
 def observe(program, folder, args):
@@ -156,16 +159,28 @@ def compare_found(found):
     return benchmarks, verified_count, unverified_count
 
 
-def measure(name, folder, level, args, directory):
-    """The row of a program at one level."""
-    row, programs = dict(name=name, level=level, compile={}), {}
+def compiled(units):
+    """What compiling the units that both compilers built cost each, and the units that only one of them built."""
+    shared = units['urustc'].keys() & units['rustc'].keys()
+    alone = sorted(f'{unit[0]} {unit[1]} ({label})' for label in LABELS for unit in units[label].keys() - shared)
+    return dict(compile={label: sum(units[label][unit] for unit in shared) for label in LABELS},
+                units=len(shared), **({'apart': alone} if alone else {}))
+
+
+def measure(name, folder, level, args, directory, runs=True):
+    """The row of a program at one level, where it is only compiled without `runs`."""
+    row, programs, units = dict(name=name, level=level, elapsed={}, errors=[]), {}, {}
     for label in LABELS:
-        programs[label], row['compile'][label], errors = build(name, folder, label, level, args, directory / label)
+        programs[label], units[label], row['elapsed'][label], errors = build(name, folder, label, level, args,
+                                                                             directory / label)
         if programs[label] is None and label == 'rustc':
             raise RuntimeError(f'rustc does not build {name}: {errors}')
-        row['errors'] = row.get('errors', []) + errors
+        row['errors'] += errors
     if programs['urustc'] is None:
         return dict(row, status='failed')
+    row |= compiled(units)
+    if not runs:
+        return dict(row, status='ok')
     started, processes = time.monotonic(), {label: [] for label in LABELS}
     try:
         for turn in range(2 * args.blocks):
@@ -186,7 +201,12 @@ def mean(row, cost='cpu'):
 
 
 def table(rows):
-    print(f'{"benchmark":36}{"CPU ms u":>11}{"CPU ms r":>11}{"/":>8}{"M instr u":>12}{"M instr r":>12}{"/":>8}')
+    print(f'{"program":36}{"units":>7}{"compile s u":>13}{"compile s r":>13}{"/":>8}')
+    for row in rows:
+        if costs := row.get('compile'):
+            print(f'{row["name"] + " -O" + row["level"]:36}{row["units"]:7}{costs["urustc"]:13.2f}{costs["rustc"]:13.2f}'
+                  f'{costs["urustc"] / costs["rustc"]:8.3f}')
+    print(f'\n{"benchmark":36}{"CPU ms u":>11}{"CPU ms r":>11}{"/":>8}{"M instr u":>12}{"M instr r":>12}{"/":>8}')
     for row in rows:
         for error in row['errors']:
             print(f'{row["name"]} -O{row["level"]} failed: {error}')
@@ -207,6 +227,7 @@ def main():
     parser.add_argument('--cache', type=Path, required=True, help='a folder for the sources, which a later run uses again')
     parser.add_argument('--program', action='append', choices=known, help='default: every program')
     parser.add_argument('--level', action='append', help='an optimization level; default: 3')
+    parser.add_argument('--build-level', action='append', default=[], help='a level at which the programs are compiled only')
     parser.add_argument('--blocks', type=int, default=1, help='blocks of four processes, two for each compiler')
     parser.add_argument('--iterations', type=int, default=5, help='measured runs of each benchmark in a process')
     parser.add_argument('--jobs', type=int, default=os.cpu_count(), help='compilations at once; programs run alone')
@@ -220,11 +241,12 @@ def main():
     with tempfile.TemporaryDirectory(prefix='rust-runtime-') as scratch:
         work = Path(scratch).resolve()
         found = sources(args.cache, args.cargo, args.program or known, work)
-        for level in args.level or ('3',):
+        measured = args.level or ['3']
+        for level in [*(each for each in args.build_level if each not in measured), *measured]:
             for name, folder in found.items():
                 print(f'{name} at -O{level}', flush=True)
                 directory = work / f'{name}-O{level}'
-                rows.append(measure(name, folder, level, args, directory))
+                rows.append(measure(name, folder, level, args, directory, level in measured))
                 shutil.rmtree(directory)
                 if args.json:
                     args.json.write_text(json.dumps(dict(rows=rows), indent=1) + '\n')
