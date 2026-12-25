@@ -202,12 +202,12 @@ impl Record {
     }
 }
 
-fn wide(w: &mut Writer, value: u128) {
+pub fn wide(w: &mut Writer, value: u128) {
     w.u64(value as u64);
     w.u64((value >> 64) as u64);
 }
 
-fn read_wide(r: &mut Reader<'_>) -> WResult<u128> {
+pub fn read_wide(r: &mut Reader<'_>) -> WResult<u128> {
     Ok(u128::from(r.u64()?) | u128::from(r.u64()?) << 64)
 }
 

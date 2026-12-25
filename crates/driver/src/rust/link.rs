@@ -29,8 +29,13 @@ pub struct Inputs<'i> {
 }
 
 /// Links `inputs` as `options` say. `Err` explains a failure, with what
-/// the linker wrote.
-pub fn run(options: &Options, inputs: &Inputs<'_>) -> Result<(), String> {
+/// the linker wrote. If it is `traced` and the linker can tell, gives the
+/// files that it read, but for the unit's own.
+pub fn run(
+    options: &Options,
+    inputs: &Inputs<'_>,
+    traced: bool,
+) -> Result<Option<Vec<PathBuf>>, String> {
     // The linker reads the object, and what a shared object shows, from
     // files in a folder beside the output. GNU ld writes the names of objects
     // to its output, so they are the same at every link.
@@ -56,11 +61,57 @@ pub fn run(options: &Options, inputs: &Inputs<'_>) -> Result<(), String> {
             write(&script, version_script(&exports).as_bytes())?;
             push_linker_pair(&mut args, "--version-script", script.as_os_str());
         }
-        spawn(options, args)
+        if traced {
+            let list = folder.join("inputs.d");
+            let mut asked = args.clone();
+            push_linker_pair(&mut asked, "--dependency-file", list.as_os_str());
+            match spawn(options, asked) {
+                // An older linker does not have the option.
+                Err(said) if said.contains("dependency-file") => {}
+                done => {
+                    let text = done.map(|()| std::fs::read_to_string(&list).ok())?;
+                    return Ok(text.and_then(|text| listed(&text, &folder)));
+                }
+            }
+        }
+        spawn(options, args).map(|()| None)
     });
     // What stays of it does no harm.
     let _ = std::fs::remove_dir_all(&folder);
     linked
+}
+
+/// The files of a linker's dependency file outside of `own`: one on each line
+/// that starts with a space. LLVM's linker escapes names as make reads them,
+/// GNU ld does not. A name that is no file makes the whole list useless.
+fn listed(text: &str, own: &Path) -> Option<Vec<PathBuf>> {
+    let names = text.lines().filter_map(|line| line.strip_prefix(' '));
+    let names = names.map(|name| name.trim_start().trim_end_matches(" \\"));
+    let mut files = Vec::new();
+    for name in names.filter(|name| !name.is_empty()) {
+        let plain = (name.replace("\\ ", " ").replace("\\#", "#")).replace("$$", "$");
+        let found = [name, &plain].into_iter().map(PathBuf::from);
+        let path = found.into_iter().find(|path| path.is_file())?;
+        if !path.starts_with(own) && !files.contains(&path) {
+            files.push(path);
+        }
+    }
+    Some(files)
+}
+
+/// The programs that a link starts, as far as they are known: `cc` or
+/// `-C linker`'s, and the linkers that it finds.
+pub fn programs(options: &Options) -> Vec<PathBuf> {
+    const LINKERS: [&str; 6] = ["ld", "ld.bfd", "ld.gold", "ld.lld", "ld.mold", "mold"];
+    let own = (options.codegen.linker.as_deref()).unwrap_or(Path::new("cc"));
+    let folders = std::env::var_os("PATH").unwrap_or_default();
+    let find = |name: &Path| {
+        // A name with a folder is not searched for.
+        let mut found = std::env::split_paths(&folders).map(|folder| folder.join(name));
+        found.find(|path| path.is_file())
+    };
+    let names = LINKERS.iter().map(Path::new);
+    std::iter::once(own).chain(names).filter_map(find).collect()
 }
 
 /// The symbol list a shared object's version script exports, or `None` for
@@ -136,7 +187,7 @@ fn spawn(options: &Options, args: Vec<OsString>) -> Result<(), String> {
     ))
 }
 
-fn arguments(options: &Options, inputs: &Inputs<'_>, object: &Path) -> Vec<OsString> {
+pub fn arguments(options: &Options, inputs: &Inputs<'_>, object: &Path) -> Vec<OsString> {
     let codegen = &options.codegen;
     let mut args: Vec<OsString> = Vec::new();
     if inputs.shared {

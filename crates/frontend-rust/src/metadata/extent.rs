@@ -64,6 +64,8 @@ pub struct Extent {
     pub stat: Stat,
     pub base: u64,
     pub len: u64,
+    /// Where an archive's next member starts.
+    pub member_end: Option<u64>,
     pub container: Container,
 }
 
@@ -78,6 +80,7 @@ impl Extent {
             stat,
             base: 0,
             len,
+            member_end: None,
             container: Container::Metadata,
         };
         let mut magic = [0; ARCHIVE.len()];
@@ -87,6 +90,7 @@ impl Extent {
         if &magic == ARCHIVE {
             extent.container = Container::Archive;
             (extent.base, extent.len) = extent.member()?;
+            extent.member_end = Some(extent.base + extent.len + extent.len % 2);
             extent.read(&mut magic, 0)?;
         } else if magic.starts_with(OBJECT) {
             extent.container = Container::Object;

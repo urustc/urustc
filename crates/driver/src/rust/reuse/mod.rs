@@ -10,10 +10,11 @@
 //! body that no other crate sees compiles its own crate alone. A macro crate
 //! that it ran counts by its file.
 //!
-//! A program, a shared library and a macro crate are linked each time, from
-//! the stored object. A unit with an error leaves no state, and one that
+//! A program, a shared library and a macro crate are linked from the stored
+//! object, unless their file is what a link would write ([`linked`]). A unit with an error leaves no state, and one that
 //! cannot be used is no error: the unit is compiled.
 
+mod linked;
 pub mod record;
 mod report;
 pub mod store;
@@ -23,14 +24,16 @@ use std::time::Instant;
 
 use urc_frontend_rust::metadata::asked::Change;
 use urc_frontend_rust::metadata::extent::{Extent, Stat};
-use urc_frontend_rust::metadata::pack::hash;
+use urc_frontend_rust::metadata::pack::{hash, hash_file};
 use urc_frontend_rust::metadata::{self, Artifact, Graph, section_name};
 
 use super::files::{Trace, Value};
 use super::libraries::{self, Set};
+use super::link;
 use super::options::{CrateType, Emit, Options};
 use super::outputs::Outputs;
 use super::unit::{Outcome, Unit};
+use linked::Note;
 use record::{Event, Linkable, Record, Used};
 use report::{Action, Report};
 use store::{Content, State, Store};
@@ -53,7 +56,7 @@ pub struct Reuse {
     compiler: u128,
     command: String,
     links: bool,
-    report: Report,
+    pub report: Report,
     /// `URUSTC_REUSE_CHECK`: compile what would be reused, and compare.
     checks: bool,
 }
@@ -102,7 +105,7 @@ impl Reuse {
             compiler,
             command,
             links,
-            report: Report::new(&unit.name, types, (options.test, links)),
+            report: Report::new(&unit.name, types, options.test),
             checks: std::env::var("URUSTC_REUSE_CHECK").as_deref() == Ok("1"),
         })
     }
@@ -126,7 +129,7 @@ impl Reuse {
                     Ok(outcome) => {
                         self.store.renew(&state);
                         self.report
-                            .write(Action::Reused, &changed, started.elapsed());
+                            .done(Action::Reused, &changed, started.elapsed());
                         return Found::Reused(outcome);
                     }
                     Err(reason) => drop(why.get_or_insert(reason)),
@@ -279,24 +282,24 @@ impl Reuse {
     /// Keeps what the unit gave, or compares it with the state that would
     /// have been used. Gives whether they agree.
     pub fn keep(
-        &self,
+        &mut self,
         outcome: &Outcome,
         used: Option<(State, Record)>,
         started: Instant,
     ) -> Result<(), String> {
         let Some(record) = self.record(outcome) else {
             self.report
-                .write(Action::Compiled, "it cannot be recorded", started.elapsed());
+                .done(Action::Compiled, "it cannot be recorded", started.elapsed());
             return Ok(());
         };
         let files = self.files(&record, outcome);
         if let Some((state, stored)) = used {
             let Some(what) = difference(&state, &stored, &record, outcome) else {
                 self.store.renew(&state);
-                self.report.write(Action::Checked, "", started.elapsed());
+                self.report.done(Action::Checked, "", started.elapsed());
                 return Ok(());
             };
-            self.report.write(Action::Differs, &what, started.elapsed());
+            self.report.done(Action::Differs, &what, started.elapsed());
             let kept = self.store.quarantine(&state, &files);
             let kept = kept.map_or_else(|error| error.to_string(), |at| at.display().to_string());
             let name = &self.report.name;
@@ -310,7 +313,47 @@ impl Reuse {
             reason.push_str(&format!("; it cannot be kept: {error}"));
         }
         self.report
-            .write(Action::Compiled, &reason, started.elapsed());
+            .done(Action::Compiled, &reason, started.elapsed());
+        Ok(())
+    }
+
+    /// Links `inputs`, unless the output has what a link would write.
+    pub fn link(&mut self, options: &Options, inputs: &link::Inputs<'_>) -> Result<(), String> {
+        let output = inputs.output;
+        let parts = linked::parts(&self.store, options, inputs);
+        let note = self.store.link(output);
+        let holds = match (&parts, &note) {
+            (None, _) => Err("its link cannot be recorded".into()),
+            (_, None) => Err("it was not linked before".into()),
+            (Some(parts), Some(note)) => note.holds(&self.store, parts, &self.store.linked(output)),
+        };
+        let mut before = None;
+        match (holds, note) {
+            (Ok(()), Some(mut note)) => {
+                if self.checks {
+                    before = content(&self.store.linked(output));
+                } else if self.store.put_link(output, &mut note).is_ok() {
+                    return Ok(());
+                }
+                self.report.links("its link is done again".into());
+            }
+            (holds, _) => self.report.links(holds.err().unwrap_or_default()),
+        }
+        // A linker that is stopped leaves a part of a file.
+        self.store.forget_link(output);
+        let files = link::run(options, inputs, parts.is_some())?;
+        if before.is_some() && before != content(output) {
+            let (name, path) = (&self.report.name, output.display());
+            return Err(format!(
+                "leaving out the link of the crate `{name}` would give another file {path}"
+            ));
+        }
+        let note = files.zip(parts);
+        let note = note.and_then(|(files, parts)| Note::new(&self.store, inputs, parts, &files));
+        // Without a note the next link is done.
+        if note.is_none_or(|note| self.store.keep_link(output, &note).is_err()) {
+            self.store.forget_link(output);
+        }
         Ok(())
     }
 
@@ -358,6 +401,11 @@ impl Reuse {
         }
         files
     }
+}
+
+/// The hash of the file at `path`.
+fn content(path: &Path) -> Option<u128> {
+    Some(hash_file(std::fs::File::open(path).ok()?).ok()?.1)
 }
 
 /// The outputs of `record` and the names of their files in a state.

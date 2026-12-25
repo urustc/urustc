@@ -253,7 +253,9 @@ fn build(
     if let Some(reuse) = &mut reuse {
         match reuse.find((options, types), &set) {
             Found::Reused(outcome) => {
-                return match link_all(options, outputs, (types, &set), &outcome) {
+                let linked = link_all(options, outputs, (types, &set), &outcome, Some(reuse));
+                reuse.report.write();
+                return match linked {
                     Ok(()) => Ok(true),
                     Err(message) => fail(message),
                 };
@@ -265,16 +267,19 @@ fn build(
     }
     let outcome = unit::compile(&unit, &set);
     let mut written = write(outputs, types, &outcome);
-    if let Some(reuse) = &reuse
+    if let Some(reuse) = &mut reuse
         && outcome.checked
         && written.is_ok()
     {
         written = reuse.keep(&outcome, stored, started);
     }
     let done = written.and_then(|()| match outcome.checked {
-        true => link_all(options, outputs, (types, &set), &outcome),
+        true => link_all(options, outputs, (types, &set), &outcome, reuse.as_mut()),
         false => Ok(()),
     });
+    if let Some(reuse) = &reuse {
+        reuse.report.write();
+    }
     match done {
         Ok(()) => Ok(outcome.checked),
         Err(message) => fail(message),
@@ -314,11 +319,12 @@ fn link_all(
     outputs: &Outputs<'_>,
     (types, set): (&[CrateType], &Set),
     outcome: &Outcome,
+    mut reuse: Option<&mut Reuse>,
 ) -> Result<(), String> {
     let linked = types.iter().filter(|&&kind| kind != CrateType::Rlib);
     for &kind in linked.filter(|_| outputs.wants(Emit::Link)) {
         let path = outputs.linked(kind);
-        link(options, (&path, kind), set, outcome)?;
+        link(options, (&path, kind), set, outcome, reuse.as_deref_mut())?;
         report::artifact(&path, Emit::Link.name());
     }
     Ok(())
@@ -330,6 +336,7 @@ fn link(
     (path, kind): (&Path, CrateType),
     set: &Set,
     outcome: &Outcome,
+    reuse: Option<&mut Reuse>,
 ) -> Result<(), String> {
     let mut plan = libraries::plan(
         set,
@@ -381,7 +388,10 @@ fn link(
         kept: &kept,
         native: &native,
     };
-    link::run(options, &inputs)
+    match reuse {
+        Some(reuse) => reuse.link(options, &inputs),
+        None => link::run(options, &inputs, false).map(drop),
+    }
 }
 
 /// The whole configuration a crate of `types` is compiled under.

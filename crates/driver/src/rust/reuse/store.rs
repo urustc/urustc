@@ -3,15 +3,17 @@
 //! folder and renames it, so a reader sees a state or none. A file that is
 //! missing or has other bytes makes a state useless, never an error.
 
+use std::ffi::OsString;
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use urc_frontend_rust::metadata::extent::Stat;
+use urc_frontend_rust::metadata::extent::{Extent, Stat};
 use urc_frontend_rust::metadata::pack::{hash, hash_file};
 use urc_frontend_rust::metadata::wire::Writer;
 
+use super::linked::Note;
 use super::record::{self, Record};
 
 /// How many states of a unit are kept: the current one and the one before,
@@ -20,8 +22,18 @@ const KEPT: usize = 2;
 
 const RECORD: &str = "record";
 
-/// Begins the names of the files that keep hashes.
+/// Ends the name of what a stored file was when it had its hash.
+const SEEN: &str = "seen";
+
+/// Begins the names of the files that keep hashes, of files and of what a
+/// linker takes from them.
 const HASH: &str = "file-";
+const CODE: &str = "code-";
+
+/// Begins the names of a unit's notes about its links, and the second names
+/// of the files that they are about.
+const LINK: &str = "link-";
+const LINKED: &str = "linked-";
 
 /// How old a folder that a compiler has not finished is when that compiler is
 /// taken for dead.
@@ -90,7 +102,10 @@ impl Store {
         let written = (files.iter())
             .try_for_each(|(name, content)| match content {
                 Content::Bytes(bytes) => fs::write(new.join(name), bytes),
-                Content::File(path) => share(path, &new.join(name)),
+                Content::File(path) => {
+                    share(path, &new.join(name))?;
+                    see(&new, name, &File::open(new.join(name))?)
+                }
             })
             .and_then(|()| fs::write(new.join(RECORD), &bytes))
             .and_then(|()| self.publish(&new));
@@ -166,23 +181,99 @@ impl Store {
     /// The hash of a large file that seldom changes, the compiler's or a
     /// macro crate's, kept for as long as the file is the same.
     pub fn hash_of(&self, path: &Path) -> io::Result<u128> {
+        self.known(HASH, path, |file| Ok(hash_file(file)?.1))
+    }
+
+    /// The hash of what a linker takes from the library at `path`: all but an
+    /// archive's metadata, and its index, which follows from the rest.
+    pub fn code_of(&self, path: &Path) -> io::Result<u128> {
+        self.known(CODE, path, |mut file| {
+            if let Ok(extent) = Extent::open(path)
+                && let Some(end) = extent.member_end
+            {
+                file.seek(SeekFrom::Start(end))?;
+            }
+            Ok(hash_file(file)?.1)
+        })
+    }
+
+    /// What `find` gives for the file at `path`, which is asked once for as
+    /// long as the file is the same.
+    fn known(
+        &self,
+        kind: &str,
+        path: &Path,
+        find: impl Fn(File) -> io::Result<u128>,
+    ) -> io::Result<u128> {
         let stat = Stat::of(&fs::metadata(path)?);
         let known = hash(&[path.as_os_str().as_encoded_bytes()]);
-        let known = self.root.join(format!("{HASH}{known:032x}"));
-        let mut w = Writer::default();
-        record::stat(&mut w, &stat);
+        let known = self.root.join(format!("{kind}{known:032x}"));
+        let mut seen = stat_bytes(&stat);
         if let Ok(bytes) = fs::read(&known)
-            && let Some(found) = bytes.strip_prefix(w.buf.as_slice())
+            && let Some(found) = bytes.strip_prefix(seen.as_slice())
             && let Ok(&found) = found.try_into()
         {
             return Ok(u128::from_le_bytes(found));
         }
-        let (_, found) = hash_file(File::open(path)?)?;
-        w.buf.extend_from_slice(&found.to_le_bytes());
+        let found = find(File::open(path)?)?;
+        seen.extend_from_slice(&found.to_le_bytes());
         // Without it the file is read again.
         let _ = fs::create_dir_all(&self.root);
-        let _ = replace(&known, |new| fs::write(new, &w.buf));
+        let _ = replace(&known, |new| fs::write(new, &seen));
         Ok(found)
+    }
+
+    /// The note about the link of `output`.
+    pub fn link(&self, output: &Path) -> Option<Note> {
+        Note::read(&fs::read(self.beside_states(LINK, output)).ok()?).ok()
+    }
+
+    /// The file that the note is about.
+    pub fn linked(&self, output: &Path) -> PathBuf {
+        self.beside_states(LINKED, output)
+    }
+
+    /// Gives `output` its second name.
+    pub fn second_name(&self, output: &Path) -> Option<PathBuf> {
+        let _ = fs::create_dir_all(&self.folder);
+        let name = self.linked(output);
+        fs::hard_link(output, &name).ok()?;
+        Some(name)
+    }
+
+    /// Puts the file back at `output` with the current time, which `note`
+    /// then has too.
+    pub fn put_link(&self, output: &Path, note: &mut Note) -> io::Result<()> {
+        // Dropped, it removes the name that is left if the output is this
+        // file already.
+        let staged = Staged {
+            from: beside(output),
+            to: output.to_owned(),
+        };
+        fs::hard_link(self.linked(output), &staged.from)?;
+        let file = File::open(&staged.from)?;
+        file.set_modified(SystemTime::now())?;
+        note.output = Stat::of(&file.metadata()?);
+        self.keep_link(output, note)?;
+        staged.place()
+    }
+
+    pub fn keep_link(&self, output: &Path, note: &Note) -> io::Result<()> {
+        let bytes = (note.write()).ok_or_else(|| io::Error::other("a path is not Unicode"))?;
+        let path = self.beside_states(LINK, output);
+        replace(&path, |new| fs::write(new, &bytes))
+    }
+
+    pub fn forget_link(&self, output: &Path) {
+        for kind in [LINK, LINKED] {
+            let _ = fs::remove_file(self.beside_states(kind, output));
+        }
+    }
+
+    fn beside_states(&self, kind: &str, output: &Path) -> PathBuf {
+        let mut name = OsString::from(kind);
+        name.push(output.file_name().unwrap_or_default());
+        self.folder.join(name)
     }
 }
 
@@ -201,7 +292,10 @@ pub fn prune(root: &Path, time: Duration) {
         names.peek().is_some()
             && names.all(|name| {
                 let name = name.to_string_lossy();
-                name.starts_with("state-") || name.ends_with(".new") || name == "differs"
+                let own = ["state-", LINK, LINKED]
+                    .iter()
+                    .any(|own| name.starts_with(own));
+                own || name.ends_with(".new") || name == "differs"
             })
     };
     for entry in fs::read_dir(root).into_iter().flatten().flatten() {
@@ -211,7 +305,11 @@ pub fn prune(root: &Path, time: Duration) {
         }
         if path.is_dir() && ours(&path) {
             let _ = fs::remove_dir_all(&path);
-        } else if path.is_file() && entry.file_name().to_string_lossy().starts_with(HASH) {
+            continue;
+        }
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if path.is_file() && [HASH, CODE].iter().any(|own| name.starts_with(own)) {
             let _ = fs::remove_file(&path);
         }
     }
@@ -233,17 +331,32 @@ impl State {
         (bytes.len() as u64 == length && hash(&[&bytes]) == expected).then_some(bytes)
     }
 
+    /// Whether file `name` is as it was. A file that nothing wrote to since
+    /// is not read again.
+    fn is_whole(&self, name: &str, extent: (u64, u128)) -> io::Result<bool> {
+        let file = File::open(self.path(name))?;
+        let now = Stat::of(&file.metadata()?);
+        let seen = fs::read(self.path(&format!("{name}.{SEEN}")));
+        if seen.is_ok_and(|seen| seen == stat_bytes(&now)) {
+            return Ok(now.length == extent.0);
+        }
+        Ok(hash_file(file)? == extent)
+    }
+
     /// Puts file `name`, if it is as it was, beside `to` and gives it the
     /// current time.
     pub fn stage(&self, name: &str, extent: (u64, u128), to: &Path) -> Option<Staged> {
-        let stored = File::open(self.path(name)).and_then(hash_file);
-        if stored.ok()? != extent {
+        if !self.is_whole(name, extent).ok()? {
             return None;
         }
         let from = beside(to);
         let staged = share(&self.path(name), &from)
             .and_then(|()| File::open(&from))
-            .and_then(|file| file.set_modified(SystemTime::now()));
+            .and_then(|file| {
+                file.set_modified(SystemTime::now())?;
+                // A copy leaves the stored file as it was.
+                see(&self.folder, name, &File::open(self.path(name))?)
+            });
         let staged = staged.is_ok().then(|| Staged {
             from: from.clone(),
             to: to.to_owned(),
@@ -267,6 +380,18 @@ impl Drop for Staged {
         // It is gone once it is placed.
         let _ = fs::remove_file(&self.from);
     }
+}
+
+fn stat_bytes(stat: &Stat) -> Vec<u8> {
+    let mut w = Writer::default();
+    record::stat(&mut w, stat);
+    w.buf
+}
+
+/// Notes what `file`, which is `name` in `folder` and has its hash, is now.
+fn see(folder: &Path, name: &str, file: &File) -> io::Result<()> {
+    let seen = stat_bytes(&Stat::of(&file.metadata()?));
+    fs::write(folder.join(format!("{name}.{SEEN}")), seen)
 }
 
 /// Gives the file at `from` a second name, or copies it where a file system

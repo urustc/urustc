@@ -25,14 +25,15 @@ pub struct Report {
     types: String,
     /// Whether `--test` is given.
     test: bool,
-    /// Whether it is linked, which is done each time.
-    links: bool,
+    /// Whether a linker ran for it.
+    linked: bool,
     /// Why the newest state does not fit.
     pub reason: String,
+    done: Option<(Action, String, Duration)>,
 }
 
 impl Report {
-    pub fn new(name: &str, types: &[CrateType], (test, links): (bool, bool)) -> Report {
+    pub fn new(name: &str, types: &[CrateType], test: bool) -> Report {
         let types: Vec<&str> = types.iter().map(|kind| kind.name()).collect();
         Report {
             path: std::env::var_os("URUSTC_REUSE_REPORT").map(PathBuf::from),
@@ -40,13 +41,28 @@ impl Report {
             package: std::env::var("CARGO_PKG_NAME").unwrap_or_default(),
             types: types.join(","),
             test,
-            links,
+            linked: false,
             reason: String::new(),
+            done: None,
         }
     }
 
-    pub fn write(&self, action: Action, reason: &str, took: Duration) {
-        let Some(path) = &self.path else {
+    /// What was done with the unit, before it is linked.
+    pub fn done(&mut self, action: Action, reason: &str, took: Duration) {
+        self.done = Some((action, reason.to_owned(), took));
+    }
+
+    /// A linker runs, and `why`. A unit that is compiled has a reason already.
+    pub fn links(&mut self, why: String) {
+        self.linked = true;
+        if let Some((Action::Reused, reason, _)) = &mut self.done {
+            *reason = why;
+        }
+    }
+
+    /// Writes the unit's line, unless it has an error.
+    pub fn write(&self) {
+        let (Some(path), Some((action, reason, took))) = (&self.path, &self.done) else {
             return;
         };
         let action = match action {
@@ -61,14 +77,14 @@ impl Report {
             ("package", self.package.as_str()),
             ("types", self.types.as_str()),
             ("action", action),
-            ("reason", reason),
+            ("reason", reason.as_str()),
         ] {
             quote(&mut line, name);
             line.push(':');
             quote(&mut line, value);
             line.push(',');
         }
-        let (test, links, took) = (self.test, self.links, took.as_micros());
+        let (test, links, took) = (self.test, self.linked, took.as_micros());
         line.push_str(&format!(
             "\"test\":{test},\"linked\":{links},\"microseconds\":{took}}}\n"
         ));
