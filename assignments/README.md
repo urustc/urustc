@@ -4,7 +4,7 @@ A student should be able to start with a compiling scaffold, implement one part 
 
 The [UTF-8 decoder](utf8-decode/) and [Rust lexer](rust-tokens/) have standalone exports. The [AArch64 backend](aarch64.md) is the first larger design.
 
-The [feature map](feature-map.md) connects the active test groups to their course material. The [Rust course](rustgm.md) contains 46 handouts with named test groups and an ordered export. The [integration notes](../doc/rust-integration.md) cover the v1opus compiler, benchmarks and self-hosting.
+The [feature map](feature-map.md) connects the active test groups to their course material. The [Rust course](rustgm.md) contains 47 handouts with named test groups and an ordered export. The [integration notes](../doc/rust-integration.md) cover the v1opus compiler, benchmarks and self-hosting.
 
 ## Export one lesson
 

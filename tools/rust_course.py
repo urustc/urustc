@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import shutil
 
-from features import BASELINE, ROOT, RUST_FEATURES, rust_handout
+from features import BASELINE, ROOT, RUST_FEATURES, RUSTGM, rust_handout
 
 SUITE = ROOT / 'validation/suite'
 COURSE = SUITE / 'rust-course'
@@ -108,8 +108,9 @@ def audit():
     if catalog['revision'] != BASELINE['rustgm']['revision']:
         raise ValueError('Wrong RustGM revision')
     rows = catalog['lessons']
-    expected = sorted(RUST_FEATURES.items(), key=lambda t: t[1])
-    if [(r['feature'], r['origin']) for r in rows] != [(k, f'pa{n}') for k, n in expected]:
+    # A lesson of our own has no number, and its descriptor names its feature.
+    expected = [(name, f'pa{RUSTGM[name]}' if name in RUSTGM else name) for name in RUST_FEATURES]
+    if [(r['feature'], r['origin']) for r in rows] != expected:
         raise ValueError('Course and Rust feature order disagree')
     check_units(catalog, RUST_FEATURES)
     origins = {r['origin']: r['feature'] for r in rows}

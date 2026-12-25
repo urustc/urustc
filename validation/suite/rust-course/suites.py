@@ -13,6 +13,7 @@ from installed import (Failure, clean_environment, compile_program, execute, hos
                        installed_files, pinned_rustc, run_program, rust_library, shown,
                        work_folder)
 from native import expect, link, run
+from reuse_suite import incremental
 
 # The compiler, the urustc stage tools or None, the lesson's folder, a scratch folder, and how
 # many checks run at once.
@@ -399,6 +400,7 @@ CHECKS = {
     'consumers': consumers,
     'host-tools': host_tools,
     'cargo': cargo,
+    'incremental': incremental,
     'regressions': regressions,
     'crate build driver': crate_driver,
     'native unwind': unwinding,

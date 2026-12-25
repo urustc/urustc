@@ -17,12 +17,12 @@ import json
 import re
 import sys
 
-from features import ROOT, RUST_FEATURES
+from features import ROOT, RUST_FEATURES, RUSTGM
 from quality import parse
 
 SUITE = ROOT / 'validation/suite'
 REVIEWS = SUITE / 'rust-course/maintainer/placement.json'
-NAMED = {f'pa{number}': name for name, number in RUST_FEATURES.items()}
+NAMED = {f'pa{number}': name for name, number in RUSTGM.items()}
 LOWIR = frozenset({'--emit-lowir'})
 EXPANDED = frozenset({'--emit-expanded', '--emit-expanded-crate'})
 UNTYPED = frozenset({'--emit-tokens', '--emit-literals', '--emit-token-trees', '--emit-ast', '--emit-crate-ast',

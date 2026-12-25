@@ -1,0 +1,237 @@
+{
+  "schema": 1,
+  "stage": "rust-incremental-builds",
+  "workspace": "workspaces/chain",
+  "crates": ["words", "leaf", "mid", "side", "app"],
+  "edits": {
+    "comment": {
+      "leaf/src/lib.rs": [
+        ["    n * 2\n", "    n * 2 // twice\n"]
+      ]
+    },
+    "private-body": {
+      "leaf/src/lib.rs": [
+        ["    n * 2\n", "    n * 3\n"]
+      ]
+    },
+    "public-body": {
+      "leaf/src/lib.rs": [
+        ["    weigh(n) + 1\n", "    weigh(n) + 2\n"]
+      ]
+    },
+    "private-item": {
+      "leaf/src/lib.rs": [
+        ["witness::compiled!();\n\n", "witness::compiled!();\n#[allow(dead_code)] struct Spare(u8); #[allow(dead_code)] fn spare(n: u8) -> Spare { Spare(n) }\n"]
+      ]
+    },
+    "moved-lines": {
+      "leaf/src/lib.rs": [
+        ["#[inline(never)]\npub fn check(", "\n\n\n#[inline(never)]\npub fn check("]
+      ]
+    },
+    "moved-generic": {
+      "leaf/src/lib.rs": [
+        ["#[inline(never)]\npub fn check_all<", "\n\n\n#[inline(never)]\npub fn check_all<"]
+      ]
+    },
+    "generic-body": {
+      "leaf/src/lib.rs": [
+        ["if each > found", "if each < found"]
+      ]
+    },
+    "inline-body": {
+      "leaf/src/lib.rs": [
+        ["n * 10", "n * 11"]
+      ]
+    },
+    "constant": {
+      "leaf/src/lib.rs": [
+        ["LIMIT: usize = 4", "LIMIT: usize = 5"]
+      ]
+    },
+    "const-fn": {
+      "leaf/src/lib.rs": [
+        ["    3\n", "    7\n"]
+      ]
+    },
+    "private-field": {
+      "leaf/src/lib.rs": [
+        ["    needle: Needle,\n", "    needle: Needle,\n    _spare: [u32; 3],\n"],
+        ["Meter { needle: Needle(at) }", "Meter { needle: Needle(at), _spare: [0; 3] }"]
+      ]
+    },
+    "drop": {
+      "leaf/src/lib.rs": [
+        ["struct Needle(u32);\n", "struct Needle(u32);\n\nimpl Drop for Needle {\n    fn drop(&mut self) {\n        println!(\"let go at {}\", self.0);\n    }\n}\n"]
+      ]
+    },
+    "impl": {
+      "leaf/src/lib.rs": [
+        ["    pub fn at(&self)", "    pub fn read(&self) -> &'static str {\n        \"read by leaf\"\n    }\n\n    pub fn at(&self)"]
+      ]
+    },
+    "macro": {
+      "leaf/src/lib.rs": [
+        ["\"first\"", "\"second\""]
+      ]
+    },
+    "signature": {
+      "leaf/src/lib.rs": [
+        ["pub fn total(n: u32) -> u32 {\n    weigh(n)", "pub fn total(n: u64) -> u32 {\n    weigh(n as u32)"]
+      ]
+    },
+    "type-error": {
+      "leaf/src/lib.rs": [
+        ["    n * 2\n", "    (n * 2).min(true)\n"]
+      ]
+    },
+    "repair": {
+      "leaf/src/lib.rs": [
+        ["    (n * 2).min(true)\n", "    n * 4\n"]
+      ]
+    },
+    "data-file": {
+      "mid/src/note.txt": [
+        ["a note", "another note"]
+      ]
+    },
+    "generated-same": {
+      "side/table.txt": [
+        ["# Numbers to add up.", "# The numbers."]
+      ]
+    },
+    "generated-new": {
+      "side/table.txt": [
+        ["22", "23"]
+      ]
+    },
+    "macro-body": {
+      "words/src/lib.rs": [
+        ["\"slow\"", "\"fast\""]
+      ]
+    }
+  },
+  "cases": [
+    {"name": "nothing", "steps": [
+      {}
+    ]},
+    {"name": "touched", "steps": [
+      {"touch": ["leaf/src/lib.rs"], "open_links": ["app"]}
+    ]},
+    {"name": "comment", "steps": [
+      {"edit": "comment", "open": ["leaf"], "open_links": ["app"]}
+    ]},
+    {"name": "private-body", "steps": [
+      {"edit": "private-body", "compiled": ["leaf"], "linked": ["app"]},
+      {"undo": "private-body", "open_links": ["app"]}
+    ]},
+    {"name": "public-body", "steps": [
+      {"edit": "public-body", "compiled": ["leaf"], "linked": ["app"]}
+    ]},
+    {"name": "private-item", "steps": [
+      {"edit": "private-item", "compiled": ["leaf"], "open_links": ["app"]}
+    ]},
+    {"name": "moved-lines", "steps": [
+      {"edit": "moved-lines", "compiled": ["leaf"], "linked": ["app"]}
+    ]},
+    {"name": "moved-generic", "steps": [
+      {"edit": "moved-generic", "compiled": ["leaf"], "open": ["mid", "app"], "linked": ["app"]}
+    ]},
+    {"name": "generic-body", "steps": [
+      {"edit": "generic-body", "compiled": ["leaf"], "open": ["mid", "app"], "linked": ["app"]}
+    ]},
+    {"name": "inline-body", "steps": [
+      {"edit": "inline-body", "compiled": ["leaf"], "open": ["mid", "app"], "linked": ["app"]}
+    ]},
+    {"name": "constant-through", "steps": [
+      {"edit": "constant", "compiled": ["leaf", "app"], "open": ["mid"], "linked": ["app"]}
+    ]},
+    {"name": "const-fn", "steps": [
+      {"edit": "const-fn", "compiled": ["leaf", "app"], "open": ["mid"], "linked": ["app"]}
+    ]},
+    {"name": "private-field", "steps": [
+      {"edit": "private-field", "compiled": ["leaf", "app"], "open": ["mid"], "linked": ["app"]}
+    ]},
+    {"name": "drop-added", "steps": [
+      {"edit": "drop", "compiled": ["leaf"], "open": ["mid", "app"], "linked": ["app"]}
+    ]},
+    {"name": "impl-added", "steps": [
+      {"edit": "impl", "compiled": ["leaf", "app"], "open": ["mid"], "linked": ["app"]}
+    ]},
+    {"name": "exported-macro", "steps": [
+      {"edit": "macro", "compiled": ["leaf", "app"], "open": ["mid"], "linked": ["app"]}
+    ]},
+    {"name": "signature", "steps": [
+      {"edit": "signature", "status": 101, "compiled": ["leaf"], "open": ["mid"]},
+      {"undo": "signature", "open_links": ["app"]}
+    ]},
+    {"name": "error-stays", "steps": [
+      {"edit": "type-error", "status": 101, "open": ["leaf"]},
+      {"status": 101, "open": ["leaf"]},
+      {"edit": "repair", "compiled": ["leaf"], "linked": ["app"]}
+    ]},
+    {"name": "warnings", "warns": "mid", "steps": [
+      {"edit": "private-body", "compiled": ["leaf"], "linked": ["app"]}
+    ]},
+    {"name": "data-file", "steps": [
+      {"edit": "data-file", "compiled": ["mid"], "open": ["app"], "linked": ["app"]}
+    ]},
+    {"name": "variable", "steps": [
+      {"environment": {"FLAVOR": "sweet"}, "compiled": ["mid"], "open": ["app"], "linked": ["app"]},
+      {"environment": {"FLAVOR": "sour"}, "compiled": ["mid"], "open": ["app"], "linked": ["app"]},
+      {"environment": {"FLAVOR": null}, "open": ["mid", "app"], "linked": ["app"]}
+    ]},
+    {"name": "module-moved", "steps": [
+      {"rename": {"mid/src/part.rs": "mid/src/part/mod.rs"}, "compiled": ["mid"], "open": ["app"], "linked": ["app"]}
+    ]},
+    {"name": "generated-same", "steps": [
+      {"edit": "generated-same", "open": ["app"], "open_links": ["app"]}
+    ]},
+    {"name": "generated-new", "steps": [
+      {"edit": "generated-new", "compiled": ["side"], "open": ["app"], "linked": ["app"]}
+    ]},
+    {"name": "macro-body", "steps": [
+      {"edit": "macro-body", "compiled": ["words", "mid"], "open": ["app"], "linked": ["words", "app"]}
+    ]},
+    {"name": "profiles", "environment": {"CARGO_INCREMENTAL": "1"}, "steps": [
+      {"command": ["build", "--release"], "compiled": ["words", "leaf", "mid", "side", "app"], "linked": ["witness", "words", "build_script_build", "app"]},
+      {"edit": "private-body", "compiled": ["leaf"], "linked": ["app"]},
+      {"command": ["build", "--release"], "compiled": ["leaf"], "linked": ["app"]},
+      {"undo": "private-body", "open_links": ["app"]},
+      {"command": ["build", "--release"], "open_links": ["app"]}
+    ]},
+    {"name": "tests", "command": ["test", "--lib", "--bins"], "steps": [
+      {"edit": "private-body", "compiled": ["leaf"], "linked": ["leaf", "mid", "app"]}
+    ]},
+    {"name": "check", "command": ["check"], "steps": [
+      {"edit": "private-body", "compiled": ["leaf"]}
+    ]},
+    {"name": "switched-off", "environment": {"CARGO_INCREMENTAL": "0"}, "steps": [
+      {"edit": "private-body", "compiled": ["leaf", "mid", "app"], "linked": ["app"]}
+    ]},
+    {"name": "damaged", "steps": [
+      {"damage": "changed", "edit": "private-body", "compiled": ["leaf"], "open": ["mid", "app"], "linked": ["app"]}
+    ]},
+    {"name": "cut-short", "steps": [
+      {"damage": "cut", "edit": "private-body", "compiled": ["leaf"], "open": ["mid", "app"], "linked": ["app"]}
+    ]},
+    {"name": "report", "report": true, "steps": [
+      {"edit": "private-body", "compiled": ["leaf"], "linked": ["app"]},
+      {"undo": "private-body", "open_links": ["app"]}
+    ]},
+    {"name": "series", "steps": [
+      {"edit": "private-body", "compiled": ["leaf"], "linked": ["app"]},
+      {"edit": "constant", "compiled": ["leaf", "app"], "open": ["mid"], "linked": ["app"]},
+      {"undo": "private-body", "compiled": ["leaf"], "linked": ["app"]},
+      {"edit": "generic-body", "compiled": ["leaf"], "open": ["mid", "app"], "linked": ["app"]},
+      {"edit": "private-field", "compiled": ["leaf", "app"], "open": ["mid"], "linked": ["app"]},
+      {"undo": "generic-body", "compiled": ["leaf"], "open": ["mid", "app"], "linked": ["app"]},
+      {"edit": "data-file", "compiled": ["mid"], "open": ["app"], "linked": ["app"]},
+      {"edit": "moved-generic", "compiled": ["leaf"], "open": ["mid", "app"], "linked": ["app"]},
+      {"edit": "macro-body", "compiled": ["words", "mid"], "open": ["app"], "linked": ["words", "app"]},
+      {"undo": "constant", "compiled": ["leaf", "app"], "open": ["mid"], "linked": ["app"]},
+      {"edit": "drop", "compiled": ["leaf"], "open": ["mid", "app"], "linked": ["app"]},
+      {"undo": "data-file", "compiled": ["mid"], "open": ["app"], "linked": ["app"]}
+    ]}
+  ]
+}

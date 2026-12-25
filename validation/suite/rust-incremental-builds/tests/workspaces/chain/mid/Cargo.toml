@@ -1,0 +1,12 @@
+[package]
+name = "mid"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+leaf = { path = "../leaf" }
+witness = { path = "../witness" }
+words = { path = "../words" }

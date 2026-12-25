@@ -1131,6 +1131,27 @@
       "handout": "README.md"
     },
     {
+      "feature": "rust-incremental-builds",
+      "origin": "rust-incremental-builds",
+      "title": "Incremental builds",
+      "test_files": 20,
+      "cases": 0,
+      "suite": "incremental",
+      "inputs": {
+        "tests": null
+      },
+      "mode": "--emit-lowir",
+      "scope": "-C incremental under Cargo: what a compiled unit depends on, the interface that a crate shows its dependents, keeping and restoring outputs and messages, and linking from a kept object",
+      "test_families": [
+        "edits that reach no dependent",
+        "edits that reach a dependent through another crate",
+        "inputs, variables, build scripts and macros",
+        "damaged files, profiles, tests and checks",
+        "a series of edits against a build in a new folder"
+      ],
+      "handout": "README.md"
+    },
+    {
       "feature": "rust-frontend-acceptance",
       "origin": "pa46",
       "title": "Frontend acceptance and self-hosting",
@@ -1818,6 +1839,18 @@
       "scope": "rustgm as a replacement for rustc, called directly by Cargo, build scripts and people: rustc command lines and queries, a RustGM sysroot, scoped extern lists and crate keys, dep-info, stable channel, library recipes, macro hosts and linked programs over the hosted std graph.",
       "requirements": [],
       "exit": "Offline workspaces, including a vendored crates.io graph, build under Cargo with outputs identical to the pinned toolchain's build. Rebuilds and dependency failures behave as with rustc.",
+      "manifest": "tests/suite.json"
+    },
+    {
+      "id": "incremental-builds",
+      "owner": "rust-incremental-builds",
+      "title": "Incremental builds",
+      "depends_on": [
+        "cargo-builds"
+      ],
+      "scope": "Units that Cargo runs again and whose result cannot have changed: records of what a unit read, steady interfaces, and outputs put back.",
+      "requirements": [],
+      "exit": "After any series of edits every library and program is the one a build in a new folder makes, and a private change compiles its own crate alone.",
       "manifest": "tests/suite.json"
     },
     {

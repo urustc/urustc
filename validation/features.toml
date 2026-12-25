@@ -100,4 +100,5 @@ rust-target-features = { rustgm = 42, coverage = "Target-specific closure" }
 rust-async-lowering = { rustgm = 43, coverage = "Async lowering" }
 rust-async-ownership = { rustgm = 44, coverage = "Async ownership" }
 rust-cargo-builds = { rustgm = 45, coverage = "Cargo builds" }
+rust-incremental-builds = { after = "rust-cargo-builds", coverage = "Incremental builds" }
 rust-frontend-acceptance = { rustgm = 46, coverage = "Frontend acceptance and self-hosting" }

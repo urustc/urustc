@@ -29,6 +29,8 @@ def names(groups):
                 raise ValueError(f'Invalid or duplicate feature {name}')
             if 'cppgm' in info and 'rustgm' in info:
                 raise ValueError(f'Ambiguous runner for {name}')
+            if 'after' in info and ('cppgm' in info or 'rustgm' in info):
+                raise ValueError(f'{name} has a course number and needs no place')
             for course in ('cppgm', 'rustgm'):
                 if course in info:
                     number = info[course]
@@ -43,9 +45,23 @@ def names(groups):
     return result
 
 
+def rust_order(groups):
+    """The Rust lessons as they are taught: RustGM's by number, and each of ours after the one it names."""
+    infos = {name: info for group in groups.values() for name, info in group.items()}
+    order = sorted((name for name in infos if 'rustgm' in infos[name]), key=lambda name: infos[name]['rustgm'])
+    for name, info in infos.items():
+        if 'after' in info:
+            if info['after'] not in order:
+                raise ValueError(f"{name} follows the unknown lesson {info['after']}")
+            order.insert(order.index(info['after']) + 1, name)
+    return order
+
+
 STAGED = names(GROUPS)
-RUST_FEATURES = {name: info['rustgm'] for group in GROUPS.values()
-                 for name, info in group.items() if 'rustgm' in info}
+RUSTGM = {name: info['rustgm'] for group in GROUPS.values()
+          for name, info in group.items() if 'rustgm' in info}
+# The place of each lesson in the course.
+RUST_FEATURES = {name: place for place, name in enumerate(rust_order(GROUPS), 1)}
 HISTORICAL = {alias: name for name, alias in STAGED.items() if name != alias}
 
 
@@ -116,7 +132,8 @@ def index_text():
         for name, info in items.items():
             origin = f'[PA{info["cppgm"]}]({handout(STAGED[name])})' if 'cppgm' in info else 'urustc'
             if name in RUST_FEATURES:
-                origin = f'[RustGM PA{RUST_FEATURES[name]}]({rust_handout(name)})'
+                label = f'RustGM PA{RUSTGM[name]}' if name in RUSTGM else 'urustc'
+                origin = f'[{label}]({rust_handout(name)})'
             lines.append(f'| [{name}](../validation/suite/{name}/) | {origin} | {info["coverage"]} |')
     return '\n'.join([*lines, '', END])
 
@@ -137,8 +154,9 @@ def main():
     if args.write_index:
         update_index()
     elif args.course == 'rustgm':
-        for name, number in sorted(RUST_FEATURES.items(), key=lambda item: item[1]):
-            print(f'* [RustGM PA{number} · {name}](assignments/{rust_handout(name)})')
+        for name in RUST_FEATURES:
+            label = f'RustGM PA{RUSTGM[name]}' if name in RUSTGM else 'urustc'
+            print(f'* [{label} · {name}](assignments/{rust_handout(name)})')
     elif args.course:
         for alias in sorted(HISTORICAL, key=lambda key: int(key[2:])):
             print(f'* [{alias.upper()} · {HISTORICAL[alias]}]({handout(alias)})')
