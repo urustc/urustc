@@ -500,6 +500,38 @@ impl Body<'_, '_> {
                     self.probe_unstable(node, (slice, borrow), &mut unready);
                 }
             }
+            // After the final dereference, a `*mut T` raw pointer converts
+            // by value to `*const T` (rustc's `MutPtr` -> `ConstPtr`
+            // receiver adjustment; inherent `*const` methods do not apply).
+            if let View::Pointer(true, pointee) = self.view(last) {
+                let const_ptr = match pointee.as_canon() {
+                    Some(p) => T::canon(self.cx.out.types.intern(TyKind::Pointer {
+                        mutable: false,
+                        pointee: p,
+                    })),
+                    None => self.inf.shape(Shape::Pointer(false, pointee)),
+                };
+                let ptr_cands = Named {
+                    inherent: Vec::new(),
+                    objects: Vec::new(),
+                    bounds: Vec::new(),
+                    lexical: std::mem::take(&mut cands.lexical),
+                };
+                if let Some(c) = self.probe_adjusted(node, const_ptr, 0, &ptr_cands)? {
+                    self.deprecated_method(node, c.method)?;
+                    return self.apply_method(
+                        node,
+                        c,
+                        const_ptr,
+                        (derefs, 0),
+                        None,
+                        (turbofish, expect),
+                        args,
+                    );
+                }
+                self.probe_unstable(node, (const_ptr, 0), &mut unready);
+                cands.lexical = ptr_cands.lexical;
+            }
             break;
         }
         self.refuse_unstable(node, &unready)?;
@@ -881,7 +913,9 @@ impl Body<'_, '_> {
             // inherent candidate too (rustc E0034: `impl dyn A { fn f }`
             // beside `A::f`).
             1 if !objects.is_empty()
-                && self.probe_trait_methods(node, objects, local)?.is_some() =>
+                && self
+                    .probe_trait_methods(node, objects, local, true)?
+                    .is_some() =>
             {
                 return Err(self.error(node, AMBIGUOUS_METHOD));
             }
@@ -891,7 +925,7 @@ impl Body<'_, '_> {
         // An object step's own traits' methods, at inherent priority
         // (rustc's object candidates).
         if !objects.is_empty()
-            && let Some(c) = self.probe_trait_methods(node, objects, local)?
+            && let Some(c) = self.probe_trait_methods(node, objects, local, true)?
         {
             return Ok(Some(c));
         }
@@ -960,7 +994,7 @@ impl Body<'_, '_> {
                     && self.cx.has_receiver(method)
             })
             .collect();
-        self.probe_trait_methods(node, &lexical, adjusted)
+        self.probe_trait_methods(node, &lexical, adjusted, false)
     }
 
     /// The `#[rustc_skip_during_method_dispatch]` flag a by-value probe
@@ -1007,18 +1041,23 @@ impl Body<'_, '_> {
     }
 
     /// The one trait method among `(trait, method)` candidates whose
-    /// receiver fits `adjusted` and whose trait may hold for it.
+    /// receiver fits `adjusted` and whose trait may hold for it. When
+    /// `object_only`, only candidates whose unified `Self` is a `dyn`
+    /// object covering `trait_def` apply (rustc's object candidates).
     fn probe_trait_methods(
         &mut self,
         node: NodeId,
         cands: &[(u32, u32)],
         adjusted: T,
+        object_only: bool,
     ) -> TResult<Option<Cand>> {
         let mut hits: Vec<Cand> = Vec::new();
         for &(trait_def, method) in cands {
             self.inf.probe();
             let mut ok = false;
-            if let Some(vars) = self.receiver_vars(method, adjusted, None) {
+            if let Some(vars) = self.receiver_vars(method, adjusted, None)
+                && (!object_only || self.is_object_for(vars[0], trait_def))
+            {
                 let n = self.cx.trait_param_count(method);
                 // The selection interns its goal's `Self` (an uninterned
                 // autoref step of a by-value receiver, a lazy local's type).
@@ -1052,6 +1091,35 @@ impl Body<'_, '_> {
             1 => Ok(Some(hits[0])),
             _ => Err(self.error(node, AMBIGUOUS_METHOD)),
         }
+    }
+
+    /// Whether `ty` is a `dyn` trait object whose trait closure includes
+    /// `trait_def`: an object candidate matches only its object `Self`,
+    /// never a wrapper such as `Box<dyn Error>` whose own trait impls
+    /// belong to lexical lookup.
+    fn is_object_for(&mut self, ty: T, trait_def: u32) -> bool {
+        if let Some(s) = self.known_object(ty) {
+            return self
+                .cx
+                .out
+                .object_refs(s)
+                .iter()
+                .any(|r| r.def == trait_def);
+        }
+        let t = self.inf.shallow(ty);
+        if t.as_canon().is_some() {
+            return false;
+        }
+        let types = &self.cx.out.types;
+        let Some((shape, _)) = self.inf.object_targs(t, types) else {
+            return false;
+        };
+        let principal = types.dyn_shape(shape).principal;
+        self.cx
+            .out
+            .object_closures
+            .get(&principal)
+            .is_some_and(|closure| closure.apps.iter().any(|r| r.def == trait_def))
     }
 
     /// The methods named `name` of the traits object steps among
