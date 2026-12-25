@@ -8,12 +8,14 @@
 //! Diagnostics go through [`report`] in rustc's forms.
 
 mod archive;
+pub mod cargo;
 mod census;
 mod emit;
 mod files;
 mod hosted;
 mod inspect;
 mod install;
+mod json;
 mod libraries;
 mod link;
 #[cfg(unix)]

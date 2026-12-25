@@ -64,6 +64,11 @@ path = "bin/urustc.rs"
 required-features = ["rust"]
 
 [[bin]]
+name = "cargo-urc"
+path = "bin/cargo-urc.rs"
+required-features = ["rust"]
+
+[[bin]]
 name = "cppgm"
 path = "bin/cppgm.rs"
 
