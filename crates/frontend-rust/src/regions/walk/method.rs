@@ -135,10 +135,14 @@ impl Walk<'_, '_> {
             None => {
                 let def = self.direct_binding(pat);
                 let ty = def.and_then(|def| self.locals.get(&def).copied());
-                defs.extend(def.zip(ty).map(|(def, ty)| (def, pat.index(), ty, false)));
+                let is_mut = self.mutable_binding(pat);
+                defs.extend(
+                    def.zip(ty)
+                        .map(|(def, ty)| (def, pat.index(), ty, false, is_mut)),
+                );
             }
         }
-        for (def, node, ty, by_ref) in defs {
+        for (def, node, ty, by_ref, is_mut) in defs {
             if by_ref {
                 continue;
             }
@@ -154,6 +158,11 @@ impl Walk<'_, '_> {
                 });
                 self.rx.relate(ty, local, super::Variance::Co, node);
                 self.locals.insert(def, local);
+            } else if is_mut {
+                let local = self.fresh_binding(ty, node);
+                if local != ty {
+                    self.locals.insert(def, local);
+                }
             }
         }
     }

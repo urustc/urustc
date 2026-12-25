@@ -28,49 +28,80 @@ use crate::types::ty::TyKind;
 pub(super) struct Alternatives {
     /// The or-patterns around the pattern being bound.
     pub(super) depth: u32,
-    /// Each binding's type, its first alternative's node, and whether the
-    /// type is a copy every alternative's value outlives.
-    types: FxMap<u32, (RTy, u32, bool)>,
+    /// Each binding's type, its first alternative's node, whether the
+    /// type is a copy every alternative's value outlives, and whether it
+    /// captures by value.
+    types: FxMap<u32, (RTy, u32, bool, bool)>,
 }
 
 impl Walk<'_, '_> {
     /// Binds or-pattern alternatives `alts`.
-    pub(super) fn bind_alternatives(&mut self, alts: Range<u32>, ty: RTy, own: RTy, place: Place) {
+    pub(super) fn bind_alternatives(
+        &mut self,
+        alts: Range<u32>,
+        ty: RTy,
+        own: RTy,
+        place: Place,
+        fresh: bool,
+    ) {
         let typed: &crate::types::Typed = self.rx.typed;
         self.alternatives.depth += 1;
         for at in alts {
-            self.bind_pat(typed.patterns.alts[at as usize], ty, own, place);
+            self.bind_pat(typed.patterns.alts[at as usize], ty, own, place, fresh);
         }
         self.alternatives.depth -= 1;
         if self.alternatives.depth == 0 {
-            self.alternatives.types.clear();
+            let mut entries: Vec<(u32, RTy, u32, bool, bool)> = self
+                .alternatives
+                .types
+                .drain()
+                .map(|(def, (ty, node, copied, by_val))| (def, ty, node, copied, by_val))
+                .collect();
+            if fresh {
+                entries.sort_unstable_by_key(|&(def, ..)| def);
+                for (def, ty, node, copied, by_val) in entries {
+                    if by_val && !copied && !self.is_reference(ty) {
+                        let local = self.fresh_binding(ty, node);
+                        if local != ty {
+                            self.locals.insert(def, local);
+                        }
+                    }
+                }
+            }
         }
     }
 
     /// The local of by-value binding `def`, whose value in this
-    /// alternative has type `ty`; `node` is the binding.
-    pub(super) fn shared_value(&mut self, def: u32, ty: RTy, node: u32) -> RTy {
+    /// alternative has type `ty`; `node` is the binding and `is_mut`
+    /// whether it is declared `mut`.
+    pub(super) fn shared_value(&mut self, def: u32, ty: RTy, node: u32, is_mut: bool) -> RTy {
         if !self.is_reference(ty) {
-            return self.shared_local(def, ty, node);
+            return self.shared_local_kind(def, ty, node, is_mut);
         }
         let first = self.alternatives.types.get(&def).copied();
-        if let Some((first, _, copied)) = first
+        if let Some((first, _, copied, _)) = first
             && (copied || !self.same_referent(first, ty))
         {
-            return self.shared_local(def, ty, node);
+            return self.shared_local_kind(def, ty, node, is_mut);
         }
         let own = self.fresh_reference(ty);
         self.rx.relate(ty, own, Variance::Co, node);
-        self.shared_local(def, own, node)
+        self.shared_local_kind(def, own, node, is_mut)
     }
 
     /// The local of binding `def`, given a value of type `ty`: the first
     /// alternative's type, equal to `ty` where a copied reference's own
     /// region may differ from its, or the copy of it both outlive.
     pub(super) fn shared_local(&mut self, def: u32, ty: RTy, node: u32) -> RTy {
+        self.shared_local_kind(def, ty, node, false)
+    }
+
+    fn shared_local_kind(&mut self, def: u32, ty: RTy, node: u32, mut_val: bool) -> RTy {
         let source = self.root.index();
-        let Some(&(first, at, copied)) = self.alternatives.types.get(&def) else {
-            self.alternatives.types.insert(def, (ty, node, false));
+        let Some(&(first, at, copied, _)) = self.alternatives.types.get(&def) else {
+            self.alternatives
+                .types
+                .insert(def, (ty, node, false, mut_val));
             return ty;
         };
         if !copied && (self.same_regions(first, ty) || self.same_referent(first, ty)) {
@@ -83,7 +114,9 @@ impl Walk<'_, '_> {
                 let g = &mut self.rx.g;
                 let shared = self.rx.rt.freshen(first, &mut || g.var());
                 self.rx.relate(first, shared, Variance::Co, source);
-                self.alternatives.types.insert(def, (shared, at, true));
+                self.alternatives
+                    .types
+                    .insert(def, (shared, at, true, mut_val));
                 shared
             }
         };
@@ -100,7 +133,7 @@ impl Walk<'_, '_> {
         mutable: bool,
         (ty, own): (RTy, RTy),
     ) -> Option<(RTy, u32)> {
-        let &(first, at, copied) = self.alternatives.types.get(&def)?;
+        let &(first, at, copied, _) = self.alternatives.types.get(&def)?;
         let TyKind::Reference {
             mutable: m,
             referent,

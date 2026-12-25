@@ -345,7 +345,7 @@ impl Walk<'_, '_> {
                 continue;
             };
             if let Some(&ty) = inputs.get(at) {
-                self.bind(pat, ty, Place::Local);
+                self.bind_param(pat, ty);
             }
         }
         let saved_ret = self.ret.replace(result);

@@ -571,7 +571,7 @@ impl Walk<'_, '_> {
             }
             if seen.insert(ty, ()).is_none() {
                 match last == Some(at) {
-                    true => self.rx.relate(ty, joined, Variance::Co, node.index()),
+                    true => self.rx.relate_value_coerced(ty, joined, node.index()),
                     false => self.relate_joined(node, ty, joined, coerces && !arms),
                 }
             }
@@ -652,7 +652,7 @@ impl Walk<'_, '_> {
                 continue;
             };
             self.reachable = reach;
-            self.bind(pat, s.ty, s.place);
+            self.bind_fresh(pat, s.ty, s.place);
             if let Some(guard) = guard {
                 self.expr(guard, None);
             }

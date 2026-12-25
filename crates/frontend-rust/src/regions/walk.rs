@@ -1200,29 +1200,6 @@ impl<'r, 'a> Walk<'r, 'a> {
         }
     }
 
-    /// Binds a syntax pattern's bindings to the parts of `ty`, a value at
-    /// `place`, through pattern checking's selected pattern.
-    pub fn bind(&mut self, pat: NodeId, ty: RTy, place: Place) {
-        self.bind_own(pat, ty, ty, place);
-    }
-
-    /// [`Walk::bind`] where the matched value's own type `own` is not
-    /// `ty`: a `let` binds its initializer's fresh type, but a pattern
-    /// matching a place initializer dereferences the place itself
-    /// (rustc's MIR matches a place without copying it), so a reference
-    /// the pattern dereferences gives its own region to the borrows of
-    /// the bindings beneath it, and a `ref mut` binding's referent is the
-    /// place's own type (`y = &mut place`: `let ref mut y = *z` with `z:
-    /// &mut &'static u8` cannot return `&mut &'a u8`, as rustc rejects).
-    fn bind_own(&mut self, pat: NodeId, ty: RTy, own: RTy, place: Place) {
-        if let Some(root) = self.rx.typed.patterns.root(self.file, pat.index()) {
-            return self.bind_pat(root, ty, own, place);
-        }
-        if let Some(def) = self.direct_binding(pat) {
-            self.locals.insert(def, ty);
-        }
-    }
-
     /// The leaf of an annotated `let`'s place initializer that its pattern
     /// matches in place, or [`NONE`]: a pattern other than a by-value
     /// binding or a wildcard (`ref y`, `y @ _`, `&_`) matches the place
@@ -1250,7 +1227,7 @@ impl<'r, 'a> Walk<'r, 'a> {
 
     /// Whether `pat` binds or discards its value whole: a by-value binding
     /// or a wildcard.
-    fn takes_whole(&self, pat: NodeId) -> bool {
+    pub(super) fn takes_whole(&self, pat: NodeId) -> bool {
         let patterns = &self.rx.typed.patterns;
         match patterns.root(self.file, pat.index()) {
             Some(root) => matches!(
@@ -1306,7 +1283,7 @@ impl<'r, 'a> Walk<'r, 'a> {
 
     /// The binding a direct binding pattern (one without a selected
     /// pattern) declares.
-    fn direct_binding(&self, pat: NodeId) -> Option<u32> {
+    pub(super) fn direct_binding(&self, pat: NodeId) -> Option<u32> {
         if self
             .rx
             .typed
@@ -1372,19 +1349,24 @@ impl<'r, 'a> Walk<'r, 'a> {
 
     /// Binds selected pattern `pat` to the parts of `ty` (the bindings'
     /// types) whose matched value has type `own` ([`Walk::bind_own`]).
-    fn bind_pat(&mut self, pat: u32, ty: RTy, own: RTy, place: Place) {
+    pub(super) fn bind_pat(&mut self, pat: u32, ty: RTy, own: RTy, place: Place, fresh: bool) {
         let typed: &'a crate::types::Typed = self.rx.typed;
         let p = typed.patterns.pats[pat as usize];
         self.pattern_const(p.node);
         match p.kind {
             PatKind::Wildcard | PatKind::Range(_) | PatKind::Text(_) => {}
             PatKind::Bind {
-                def, capture, sub, ..
+                def,
+                mutable: is_mut,
+                capture,
+                sub,
+                ..
             } => {
                 let mutable = capture == Capture::RefMut;
                 let shared = self.alternatives.depth > 0;
                 let local = match capture {
-                    Capture::Value if shared => self.shared_value(def, ty, p.node),
+                    Capture::Value if shared => self.shared_value(def, ty, p.node, is_mut),
+                    Capture::Value if fresh && is_mut => self.fresh_binding(ty, p.node),
                     Capture::Value => ty,
                     Capture::Ref | Capture::RefMut
                         if shared
@@ -1425,7 +1407,7 @@ impl<'r, 'a> Walk<'r, 'a> {
                 };
                 self.locals.insert(def, local);
                 if sub != NONE {
-                    self.bind_pat(sub, ty, own, place);
+                    self.bind_pat(sub, ty, own, place, fresh);
                 }
             }
             PatKind::Deref { pat: inner, .. } => {
@@ -1440,7 +1422,7 @@ impl<'r, 'a> Walk<'r, 'a> {
                         _ => referent,
                     };
                     let place = self.deref_place(place, region, mutable);
-                    self.bind_pat(inner, referent, own, place);
+                    self.bind_pat(inner, referent, own, place, fresh);
                 }
             }
             PatKind::Product { first, end, .. } | PatKind::Slice { first, end, .. } => {
@@ -1464,41 +1446,10 @@ impl<'r, 'a> Walk<'r, 'a> {
                         _ => None,
                     };
                     let place = self.field_place(place, ty, index);
-                    self.bind_pat(f.pat, part, own_part, place);
+                    self.bind_pat(f.pat, part, own_part, place, fresh);
                 }
             }
-            PatKind::Or { first, end } => self.bind_alternatives(first..end, ty, own, place),
-        }
-    }
-
-    /// The bindings of selected pattern `pat` (an or-pattern's through its
-    /// first alternative's): each definition, binding node, bound type
-    /// and whether it captures by reference.
-    fn pattern_defs(&self, pat: u32, out: &mut Vec<(u32, u32, RTy, bool)>) {
-        let patterns = &self.rx.typed.patterns;
-        let mut stack = vec![pat];
-        while let Some(pat) = stack.pop() {
-            let p = patterns.pats[pat as usize];
-            match p.kind {
-                PatKind::Bind {
-                    def, sub, capture, ..
-                } => {
-                    if let Some(&ty) = self.locals.get(&def) {
-                        out.push((def, p.node, ty, capture != Capture::Value));
-                    }
-                    if sub != NONE {
-                        stack.push(sub);
-                    }
-                }
-                PatKind::Deref { pat, .. } => stack.push(pat),
-                PatKind::Product { first, end, .. } | PatKind::Slice { first, end, .. } => {
-                    stack.extend((first..end).map(|at| patterns.fields[at as usize].pat))
-                }
-                PatKind::Or { first, end } if first < end => {
-                    stack.push(patterns.alts[first as usize])
-                }
-                _ => {}
-            }
+            PatKind::Or { first, end } => self.bind_alternatives(first..end, ty, own, place, fresh),
         }
     }
 
@@ -2145,7 +2096,7 @@ impl<'r, 'a> Walk<'r, 'a> {
             // borrowed capture has a pattern-borrow region).
             Kind::LetCondition { pat, value } => {
                 let v = self.eval(value, None);
-                self.bind(pat, v.ty, v.place);
+                self.bind_fresh(pat, v.ty, v.place);
                 local(self.node_type(node))
             }
             Kind::Closure { .. } => self.closure_value(node),

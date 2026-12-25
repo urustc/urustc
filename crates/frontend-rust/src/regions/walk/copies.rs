@@ -324,7 +324,7 @@ impl Walk<'_, '_> {
     }
 
     /// Whether `pat` (groups peeled) is a `mut` binding.
-    fn mutable_binding(&self, pat: NodeId) -> bool {
+    pub(super) fn mutable_binding(&self, pat: NodeId) -> bool {
         let kind = self.ast.node(self.peeled(pat)).kind;
         matches!(kind, Kind::Binding { mutable: true, .. })
     }
@@ -536,7 +536,7 @@ impl Walk<'_, '_> {
             self.rx.relate(a, b, Variance::Inv, node.index());
             return;
         }
-        self.rx.relate(ty, joined, Variance::Co, at.index());
+        self.rx.relate_value_coerced(ty, joined, at.index());
     }
 
     /// `site` for the values of join `node`: type checking coerces an only
@@ -747,5 +747,113 @@ impl Walk<'_, '_> {
             node = inner;
         }
         node
+    }
+
+    /// Binds a syntax pattern's bindings to the parts of `ty`, a value at
+    /// `place`, through pattern checking's selected pattern.
+    pub fn bind(&mut self, pat: NodeId, ty: RTy, place: Place) {
+        self.bind_mode(pat, ty, ty, place, false);
+    }
+
+    /// Binds a function or closure parameter pattern `pat` of type `ty`:
+    /// a direct binding keeps the signature's regions (rustc reuses the
+    /// argument local), whereas a destructuring pattern moves each
+    /// mutable by-value binding into a fresh local whose regions the
+    /// matched value outlives.
+    pub fn bind_param(&mut self, pat: NodeId, ty: RTy) {
+        self.bind_mode(pat, ty, ty, Place::Local, !self.takes_whole(pat));
+    }
+
+    /// Binds a pattern match without a user type annotation (`match` arm,
+    /// `if let`, `while let`): each mutable by-value binding receives
+    /// fresh regions the matched value outlives.
+    pub fn bind_fresh(&mut self, pat: NodeId, ty: RTy, place: Place) {
+        self.bind_mode(pat, ty, ty, place, true);
+    }
+
+    /// [`Walk::bind`] where the matched value's own type `own` is not
+    /// `ty`: a `let` binds its initializer's fresh type, but a pattern
+    /// matching a place initializer dereferences the place itself
+    /// (rustc's MIR matches a place without copying it), so a reference
+    /// the pattern dereferences gives its own region to the borrows of
+    /// the bindings beneath it, and a `ref mut` binding's referent is the
+    /// place's own type (`y = &mut place`: `let ref mut y = *z` with `z:
+    /// &mut &'static u8` cannot return `&mut &'a u8`, as rustc rejects).
+    pub(super) fn bind_own(&mut self, pat: NodeId, ty: RTy, own: RTy, place: Place) {
+        self.bind_mode(pat, ty, own, place, false);
+    }
+
+    fn bind_mode(&mut self, pat: NodeId, ty: RTy, own: RTy, place: Place, fresh: bool) {
+        if let Some(root) = self.rx.typed.patterns.root(self.file, pat.index()) {
+            return self.bind_pat(root, ty, own, place, fresh);
+        }
+        if let Some(def) = self.direct_binding(pat) {
+            let local = if fresh && self.mutable_binding(pat) {
+                self.fresh_binding(ty, pat.index())
+            } else {
+                ty
+            };
+            self.locals.insert(def, local);
+        }
+    }
+
+    /// Fresh region copy for a mutable by-value pattern binding moved out
+    /// of a matched value (destructured parameter, `match`, `if let`,
+    /// `for`), related covariantly from `ty` at `node`. Uses shared
+    /// variables so `--emit-regions` listings stay unchanged while keeping
+    /// the region and loan checks exact.
+    pub(super) fn fresh_binding(&mut self, ty: RTy, node: u32) -> RTy {
+        if !self.rx.rt.t.has_regions(ty) {
+            return ty;
+        }
+        let fresh = self.copied_part(ty);
+        if fresh == ty {
+            return ty;
+        }
+        self.relate_binding(ty, fresh, NodeId::from_index(node));
+        if let TyKind::Closure { id, args, .. } = self.rx.rt.kind(fresh)
+            && !self.rx.typed.types.closures[id as usize].is_call_future()
+        {
+            self.rx.rt.closure_args.insert(id, args);
+        }
+        if !self.is_reference(fresh) {
+            self.rx.require_known_wf(fresh, node);
+        }
+        fresh
+    }
+
+    /// The bindings of selected pattern `pat` (an or-pattern's through its
+    /// first alternative's): each definition, binding node, bound type,
+    /// whether it captures by reference and whether it is `mut`.
+    pub(super) fn pattern_defs(&self, pat: u32, out: &mut Vec<(u32, u32, RTy, bool, bool)>) {
+        let patterns = &self.rx.typed.patterns;
+        let mut stack = vec![pat];
+        while let Some(pat) = stack.pop() {
+            let p = patterns.pats[pat as usize];
+            match p.kind {
+                PatKind::Bind {
+                    def,
+                    mutable,
+                    sub,
+                    capture,
+                    ..
+                } => {
+                    if let Some(&ty) = self.locals.get(&def) {
+                        out.push((def, p.node, ty, capture != Capture::Value, mutable));
+                    }
+                    if sub != NONE {
+                        stack.push(sub);
+                    }
+                }
+                PatKind::Deref { pat, .. } => stack.push(pat),
+                PatKind::Product { first, end, .. } | PatKind::Slice { first, end, .. } => {
+                    stack.extend((first..end).map(|at| patterns.fields[at as usize].pat))
+                }
+                PatKind::Or { first, end } if first < end => {
+                    stack.push(patterns.alts[first as usize])
+                }
+                _ => {}
+            }
+        }
     }
 }

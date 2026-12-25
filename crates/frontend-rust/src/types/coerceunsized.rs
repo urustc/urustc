@@ -27,7 +27,7 @@ use super::body::{Body, Expect};
 use super::infer::{T, VarKind, View};
 use super::solve::Outcome;
 use super::traits::Lang;
-use super::ty::TyKind;
+use super::ty::{TyId, TyKind};
 use super::{AdjustKind, INCOMPATIBLE, TResult};
 use crate::syntax::NodeId;
 
@@ -45,7 +45,11 @@ impl Body<'_, '_> {
         let (View::Adt(a, _), View::Adt(b, _)) = (source, target) else {
             return Ok(false);
         };
-        if a != b || self.referents_unify(from, to) {
+        if a != b {
+            return Ok(false);
+        }
+        if self.referents_unify(from, to) {
+            self.demand_same_shape_coerce_unsized(from, to);
             return Ok(false);
         }
         let Some(trait_def) = self
@@ -92,12 +96,17 @@ impl Body<'_, '_> {
         let (View::Adt(a, _), View::Adt(b, _)) = (self.view(from), self.view(to)) else {
             return Ok(false);
         };
-        if a != b
-            || self.referents_unify(from, to)
-            || self
-                .cx
-                .demand_lang_trait(Lang::CoerceUnsized, "coerce_unsized")
-                .is_none()
+        if a != b {
+            return Ok(false);
+        }
+        if self.referents_unify(from, to) {
+            self.demand_same_shape_coerce_unsized(from, to);
+            return Ok(false);
+        }
+        if self
+            .cx
+            .demand_lang_trait(Lang::CoerceUnsized, "coerce_unsized")
+            .is_none()
         {
             return Ok(false);
         }
@@ -272,10 +281,12 @@ impl Body<'_, '_> {
             return Some(Outcome::Ambiguous);
         }
         if let (Some(x), Some(y)) = (self.resolve(a), self.resolve(b)) {
-            return Some(match self.unsizes(T::canon(x), T::canon(y)) {
-                true => Outcome::Proved,
-                false => Outcome::Failed,
-            });
+            return Some(
+                match self.unsizes(T::canon(x), T::canon(y)) || self.same_shape_dyn_unsize(x, y) {
+                    true => Outcome::Proved,
+                    false => Outcome::Failed,
+                },
+            );
         }
         // An object takes any source but a general variable (rustc's
         // `assemble_candidates_for_unsizing`), its traits the coercion's
@@ -311,5 +322,129 @@ impl Body<'_, '_> {
             }
             None => Outcome::Ambiguous,
         })
+    }
+
+    /// Loads `coerce_unsized` and `unsize` when a same-shape ADT coercion
+    /// holds a trait object (e.g. `Pin<&'b mut (dyn Future + 'a)>` to
+    /// `Pin<&'b mut (dyn Future + 'b)>`), so region checking can consult
+    /// the struct's `CoerceUnsized` impls without emitting a runtime
+    /// `CastKind::Unsize`.
+    fn demand_same_shape_coerce_unsized(&mut self, from: T, to: T) {
+        if self.cx.out.traits.lang_trait(Lang::CoerceUnsized).is_some()
+            && self.cx.out.traits.lang_trait(Lang::Unsize).is_some()
+        {
+            return;
+        }
+        if self.holds_dynamic(from) || self.holds_dynamic(to) {
+            let _ = self
+                .cx
+                .demand_lang_trait(Lang::CoerceUnsized, "coerce_unsized");
+            let _ = self.cx.demand_lang_trait(Lang::Unsize, "unsize");
+        }
+    }
+
+    /// Whether `root` reaches a trait object through ADT, pointer,
+    /// reference or pattern-type wrappers (the constructors `CoerceUnsized`
+    /// and `Unsize` traverse). Visits each unique term at most once.
+    fn holds_dynamic(&mut self, root: T) -> bool {
+        let mut stack = vec![root];
+        let mut seen = crate::names::FxSet::default();
+        while let Some(t) = stack.pop() {
+            let t = self.inf.shallow(t);
+            if !seen.insert(t.0) {
+                continue;
+            }
+            if t.as_canon()
+                .is_some_and(|c| matches!(self.cx.out.types.kind(c), TyKind::Dynamic { .. }))
+                || self.inf.object_targs(t, &self.cx.out.types).is_some()
+            {
+                return true;
+            }
+            match self.view(t) {
+                View::Reference(_, _, inner)
+                | View::Pointer(_, inner)
+                | View::Pattern(inner, _) => stack.push(inner),
+                View::Adt(_, children) => {
+                    let types = &self.cx.out.types;
+                    let n = self.inf.child_count(children, types);
+                    for at in 0..n {
+                        stack.push(self.inf.child(children, types, at));
+                    }
+                }
+                _ => {}
+            }
+        }
+        false
+    }
+
+    /// Whether `a` unsizes to `b` with the same erased trait-object shape
+    /// (object lifetime shortening, directly or through struct tails):
+    /// `dyn Tr + 'a: Unsize<dyn Tr + 'b>` and `Tail<dyn Tr + 'a>:
+    /// Unsize<Tail<dyn Tr + 'b>>`.
+    fn same_shape_dyn_unsize(&mut self, mut a: TyId, mut b: TyId) -> bool {
+        for _ in 0..64 {
+            let types = &self.cx.out.types;
+            match (types.kind(a), types.kind(b)) {
+                (
+                    TyKind::Dynamic {
+                        shape: s1,
+                        targs: t1,
+                        ..
+                    },
+                    TyKind::Dynamic {
+                        shape: s2,
+                        targs: t2,
+                        ..
+                    },
+                ) => {
+                    if s1 != s2 {
+                        return false;
+                    }
+                    let (t1, t2) = (types.list(t1).to_vec(), types.list(t2).to_vec());
+                    return t1.len() == t2.len()
+                        && t1
+                            .into_iter()
+                            .zip(t2)
+                            .all(|(p, q)| self.same_shape(T::canon(p), T::canon(q)));
+                }
+                (
+                    TyKind::Adt {
+                        def,
+                        args: ra,
+                        targs: x,
+                    },
+                    TyKind::Adt {
+                        def: d,
+                        args: rb,
+                        targs: y,
+                    },
+                ) if def == d => {
+                    let Some(at) = self.cx.out.records.tail_param(types, def) else {
+                        match self.struct_tails(def, (ra, x), (rb, y)) {
+                            Some((p, q)) => (a, b) = (p, q),
+                            None => return false,
+                        }
+                        continue;
+                    };
+                    let (x, y) = (types.list(x).to_vec(), types.list(y).to_vec());
+                    let at = at as usize;
+                    if x.len() != y.len() || at >= x.len() {
+                        return false;
+                    }
+                    let others_match = x
+                        .iter()
+                        .zip(&y)
+                        .enumerate()
+                        .filter(|&(i, _)| i != at)
+                        .all(|(_, (&p, &q))| self.same_shape(T::canon(p), T::canon(q)));
+                    if !others_match {
+                        return false;
+                    }
+                    (a, b) = (x[at], y[at]);
+                }
+                _ => return false,
+            }
+        }
+        false
     }
 }

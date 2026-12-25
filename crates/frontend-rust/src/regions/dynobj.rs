@@ -14,7 +14,18 @@ use super::relate::Variance;
 use super::rty::{self, RTy, Src};
 use super::{Rg, Rx};
 use crate::types::callobj::callable_object;
-use crate::types::ty::{Region, Subst, TyKind};
+use crate::types::traits::{Lang, adt_head, head_key};
+use crate::types::ty::{Region, Subst, TyId, TyKind};
+
+/// How one ADT layer of a same-shape `CoerceUnsized` chain advances its
+/// changing type parameter.
+#[derive(Clone, Copy)]
+enum CoerceStep {
+    /// `Param(p): Unsize<Param(q)>` at type argument slot `at`.
+    Unsize(usize),
+    /// `Param(p): CoerceUnsized<Param(q)>` at type argument slot `at`.
+    Coerce(usize),
+}
 
 /// Where the parts of an unsizing to an object are reported.
 #[derive(Clone, Copy)]
@@ -447,22 +458,459 @@ impl Rx<'_> {
     /// Relates a coercion's source value `a` to its target `b` as
     /// [`Rx::relate_coerced`] does, except that a struct value unsizing
     /// to another application of the struct (core's `CoerceUnsized`
-    /// coercion, `AdjustKind::Unsize`) relates as the selected impl's
-    /// arguments ([`Rx::relate_struct_coerced`]), not by the struct's
-    /// variances (an invariant `T` of `Iv<&'static u8>` as `Iv<&'a dyn
-    /// A>` needs only `'static: 'a`, rustc's `&'b T: CoerceUnsized<&'a
-    /// U>` with `'b: 'a`).
+    /// coercion, `AdjustKind::Unsize`, or same-shape trait-object lifetime
+    /// shortening such as `Pin<&'b mut (dyn Future + 'a)>` to
+    /// `Pin<&'b mut (dyn Future + 'b)>`) relates through its
+    /// `CoerceUnsized` impl rather than plain invariance on `&mut`.
     pub(super) fn relate_value_coerced(&mut self, a: RTy, b: RTy, source: u32) {
-        let unsizing = self
-            .typed
-            .traits
-            .lang_trait(crate::types::traits::Lang::CoerceUnsized)
-            .is_some()
-            && matches!((self.rt.kind(a), self.rt.kind(b)), (TyKind::Adt { def, .. }, TyKind::Adt { def: d, .. }) if def == d)
-            && self.differs_beyond_regions(a, b);
-        match unsizing {
-            true => self.relate_struct_coerced(a, b, source),
-            false => self.relate_coerced(a, b, source, Unsized::at(source)),
+        if let (Some(cu), TyKind::Adt { def, .. }, TyKind::Adt { def: d, .. }) = (
+            self.typed.traits.lang_trait(Lang::CoerceUnsized),
+            self.rt.kind(a),
+            self.rt.kind(b),
+        ) && def == d
+        {
+            if self.differs_beyond_regions(a, b) {
+                self.relate_struct_coerced(a, b, source);
+                return;
+            }
+            if self.same_shape_coercible(cu, a, b, 0) {
+                self.relate_same_shape_coerced(cu, a, b, source, 0);
+                return;
+            }
+        }
+        self.relate_coerced(a, b, source, Unsized::at(source));
+    }
+
+    /// Whether same-erased-shape types `a` and `b` are related by
+    /// `a: CoerceUnsized<b>` (for example `Pin<&'b mut (dyn Tr + 'a)>` to
+    /// `Pin<&'b mut (dyn Tr + 'b)>` or `Cell<Box<dyn Tr + 'a>>` to
+    /// `Cell<Box<dyn Tr + 'b>>`).
+    fn same_shape_coercible(&self, cu: u32, a: RTy, b: RTy, depth: u8) -> bool {
+        if depth >= 16 {
+            return false;
+        }
+        match (self.rt.kind(a), self.rt.kind(b)) {
+            (
+                TyKind::Reference {
+                    mutable: m1,
+                    referent: x,
+                    ..
+                },
+                TyKind::Reference {
+                    mutable: m2,
+                    referent: y,
+                    ..
+                },
+            )
+            | (
+                TyKind::Pointer {
+                    mutable: m1,
+                    pointee: x,
+                },
+                TyKind::Pointer {
+                    mutable: m2,
+                    pointee: y,
+                },
+            )
+            | (
+                TyKind::Reference {
+                    mutable: m1,
+                    referent: x,
+                    ..
+                },
+                TyKind::Pointer {
+                    mutable: m2,
+                    pointee: y,
+                },
+            ) if m1 || !m2 => self.unsizes_to_object_same_shape(x, y),
+            (TyKind::Pattern { base: x, pat: p1 }, TyKind::Pattern { base: y, pat: p2 })
+                if p1 == p2 =>
+            {
+                self.same_shape_coercible(cu, x, y, depth + 1)
+            }
+            (TyKind::Adt { .. }, TyKind::Adt { .. }) => {
+                self.same_shape_coerce_step(cu, a, b, depth).is_some()
+            }
+            _ => false,
+        }
+    }
+
+    /// The `CoerceUnsized` impl step connecting same-erased-shape ADT
+    /// applications `a` and `b`, verifying its `Unsize`/`CoerceUnsized`
+    /// and auxiliary bounds (such as `PinCoerceUnsized`).
+    fn same_shape_coerce_step(&self, cu: u32, a: RTy, b: RTy, depth: u8) -> Option<CoerceStep> {
+        let (
+            TyKind::Adt { def, targs: x, .. },
+            TyKind::Adt {
+                def: d, targs: y, ..
+            },
+        ) = (self.rt.kind(a), self.rt.kind(b))
+        else {
+            return None;
+        };
+        if def != d {
+            return None;
+        }
+        let traits = &self.typed.traits;
+        let types = &self.typed.types;
+        let unsize_trait = traits.lang_trait(Lang::Unsize);
+        let (ax, ay) = (self.rt.list(x), self.rt.list(y));
+        'impls: for i in traits.candidates_by(cu, adt_head(def), None) {
+            let imp = &traits.impls[i as usize];
+            let &[self_ty, target_ty] = types.list(imp.tref.targs) else {
+                continue;
+            };
+            let (
+                TyKind::Adt {
+                    def: d1, targs: sx, ..
+                },
+                TyKind::Adt {
+                    def: d2, targs: sy, ..
+                },
+            ) = (types.kind(self_ty), types.kind(target_ty))
+            else {
+                continue;
+            };
+            if d1 != def || d2 != def {
+                continue;
+            }
+            let (sx, sy) = (types.list(sx), types.list(sy));
+            if sx.len() != sy.len() || sx.len() != ax.len() || sy.len() != ay.len() {
+                continue;
+            }
+            let mut changed = None;
+            let mut bindings: Vec<(u32, RTy)> = Vec::new();
+            for k in 0..sx.len() {
+                if sx[k] != sy[k] {
+                    if changed.is_some() {
+                        continue 'impls;
+                    }
+                    let (TyKind::Param { index: p, .. }, TyKind::Param { index: q, .. }) =
+                        (types.kind(sx[k]), types.kind(sy[k]))
+                    else {
+                        continue 'impls;
+                    };
+                    if p == q {
+                        continue 'impls;
+                    }
+                    changed = Some((k, p, q));
+                } else if !self.match_impl_pattern(sx[k], ax[k], &mut bindings) {
+                    continue 'impls;
+                }
+            }
+            let Some((at, p, q)) = changed else {
+                continue;
+            };
+            if bindings.iter().any(|&(idx, _)| idx == p || idx == q) {
+                continue;
+            }
+            let mut step = None;
+            for pred in traits.preds_of(imp.self_def) {
+                let p_targs = types.list(pred.tref.targs);
+                if pred.tref.def == cu {
+                    let &[lhs, rhs] = p_targs else {
+                        continue 'impls;
+                    };
+                    if matches!(
+                        (types.kind(lhs), types.kind(rhs)),
+                        (TyKind::Param { index: a, .. }, TyKind::Param { index: b, .. })
+                            if a == p && b == q
+                    ) {
+                        step = Some(CoerceStep::Coerce(at));
+                        continue;
+                    }
+                    continue 'impls;
+                }
+                if Some(pred.tref.def) == unsize_trait {
+                    let &[lhs, rhs] = p_targs else {
+                        continue 'impls;
+                    };
+                    if matches!(
+                        (types.kind(lhs), types.kind(rhs)),
+                        (TyKind::Param { index: a, .. }, TyKind::Param { index: b, .. })
+                            if a == p && b == q
+                    ) {
+                        step = Some(CoerceStep::Unsize(at));
+                        continue;
+                    }
+                    continue 'impls;
+                }
+                if traits.lang_of(pred.tref.def) == Some(Lang::Unsized) {
+                    continue;
+                }
+                let Some(&subj) = p_targs.first() else {
+                    continue 'impls;
+                };
+                let (actual, changing) = match types.kind(subj) {
+                    TyKind::Param { index, .. } if index == p => (ax[at], true),
+                    TyKind::Param { index, .. } if index == q => (ay[at], true),
+                    TyKind::Param { index, .. } => {
+                        let Some(&(_, ty)) = bindings.iter().find(|&&(k, _)| k == index) else {
+                            continue 'impls;
+                        };
+                        (ty, false)
+                    }
+                    _ => continue 'impls,
+                };
+                if traits.lang_of(pred.tref.def) == Some(Lang::Sized) {
+                    if !self.rt.t.is_sized(actual) {
+                        continue 'impls;
+                    }
+                    continue;
+                }
+                if !changing
+                    && matches!(
+                        self.rt.kind(actual),
+                        TyKind::Param { .. } | TyKind::Projection { .. } | TyKind::Opaque { .. }
+                    )
+                {
+                    continue;
+                }
+                if !self.satisfies_unary_trait(pred.tref.def, actual, depth + 1) {
+                    continue 'impls;
+                }
+            }
+            let ok = match step {
+                Some(CoerceStep::Unsize(at)) => self.unsizes_to_object_same_shape(ax[at], ay[at]),
+                Some(CoerceStep::Coerce(at)) => {
+                    self.same_shape_coercible(cu, ax[at], ay[at], depth + 1)
+                }
+                None => false,
+            };
+            if ok {
+                return step;
+            }
+        }
+        None
+    }
+
+    /// Whether `ty` satisfies unary marker/pointer trait `trait_def` (such
+    /// as `PinCoerceUnsized` or `Deref`) via an impl in `self.typed.traits`.
+    fn satisfies_unary_trait(&self, trait_def: u32, ty: RTy, depth: u8) -> bool {
+        if depth >= 16 {
+            return false;
+        }
+        let traits = &self.typed.traits;
+        if traits.lang_of(trait_def) == Some(Lang::Unsized) {
+            return true;
+        }
+        if traits.lang_of(trait_def) == Some(Lang::Sized) {
+            return self.rt.t.is_sized(ty);
+        }
+        let Some(key) = head_key(&self.rt.t, ty) else {
+            return false;
+        };
+        let types = &self.typed.types;
+        'impls: for i in traits.candidates_by(trait_def, key, None) {
+            let imp = &traits.impls[i as usize];
+            let Some(&self_pat) = types.list(imp.tref.targs).first() else {
+                continue;
+            };
+            let mut bindings = Vec::new();
+            if !self.match_impl_pattern(self_pat, ty, &mut bindings) {
+                continue;
+            }
+            for pred in traits.preds_of(imp.self_def) {
+                if traits.lang_of(pred.tref.def) == Some(Lang::Unsized) {
+                    continue;
+                }
+                let Some(&subj) = types.list(pred.tref.targs).first() else {
+                    continue 'impls;
+                };
+                let TyKind::Param { index, .. } = types.kind(subj) else {
+                    continue 'impls;
+                };
+                let Some(&(_, bound)) = bindings.iter().find(|&&(k, _)| k == index) else {
+                    continue 'impls;
+                };
+                if matches!(
+                    self.rt.kind(bound),
+                    TyKind::Param { .. } | TyKind::Projection { .. } | TyKind::Opaque { .. }
+                ) {
+                    continue;
+                }
+                if !self.satisfies_unary_trait(pred.tref.def, bound, depth + 1) {
+                    continue 'impls;
+                }
+            }
+            return true;
+        }
+        false
+    }
+
+    /// Matches an impl header type pattern `pat` (in `self.typed.types`)
+    /// against region type `ty` (in `self.rt.t`), recording parameter
+    /// bindings.
+    fn match_impl_pattern(&self, pat: TyId, ty: RTy, bindings: &mut Vec<(u32, RTy)>) -> bool {
+        let types = &self.typed.types;
+        match (types.kind(pat), self.rt.kind(ty)) {
+            (TyKind::Param { index, .. }, _) => {
+                if let Some(&(_, prev)) = bindings.iter().find(|&&(k, _)| k == index) {
+                    !self.differs_beyond_regions(prev, ty)
+                } else {
+                    bindings.push((index, ty));
+                    true
+                }
+            }
+            (
+                TyKind::Reference {
+                    mutable: m1,
+                    referent: r1,
+                    ..
+                },
+                TyKind::Reference {
+                    mutable: m2,
+                    referent: r2,
+                    ..
+                },
+            )
+            | (
+                TyKind::Pointer {
+                    mutable: m1,
+                    pointee: r1,
+                },
+                TyKind::Pointer {
+                    mutable: m2,
+                    pointee: r2,
+                },
+            ) => m1 == m2 && self.match_impl_pattern(r1, r2, bindings),
+            (
+                TyKind::Adt {
+                    def: d1, targs: t1, ..
+                },
+                TyKind::Adt {
+                    def: d2, targs: t2, ..
+                },
+            ) => {
+                if d1 != d2 {
+                    return false;
+                }
+                let (t1, t2) = (types.list(t1), self.rt.list(t2));
+                t1.len() == t2.len()
+                    && t1
+                        .iter()
+                        .zip(t2)
+                        .all(|(&p, &q)| self.match_impl_pattern(p, q, bindings))
+            }
+            (TyKind::Pattern { base: b1, pat: p1 }, TyKind::Pattern { base: b2, pat: p2 }) => {
+                p1 == p2 && self.match_impl_pattern(b1, b2, bindings)
+            }
+            (TyKind::Slice(e1), TyKind::Slice(e2)) => self.match_impl_pattern(e1, e2, bindings),
+            (TyKind::Tuple(l1), TyKind::Tuple(l2)) => {
+                let (l1, l2) = (types.list(l1), self.rt.list(l2));
+                l1.len() == l2.len()
+                    && l1
+                        .iter()
+                        .zip(l2)
+                        .all(|(&p, &q)| self.match_impl_pattern(p, q, bindings))
+            }
+            (TyKind::Prim(a), TyKind::Prim(b)) => a == b,
+            (TyKind::Never, TyKind::Never) => true,
+            _ => false,
+        }
+    }
+
+    /// Whether same-erased-shape pointees `x` and `y` unsize as trait
+    /// objects (directly or through struct tails), including when `x == y`
+    /// (`dyn Tr + 'c: Unsize<dyn Tr + 'c>` under `Cell<&'a (dyn Tr + 'c)>`
+    /// to `Cell<&'b (dyn Tr + 'c)>`).
+    fn unsizes_to_object_same_shape(&self, mut x: RTy, mut y: RTy) -> bool {
+        let typed = self.typed;
+        for _ in 0..64 {
+            match (self.rt.kind(x), self.rt.kind(y)) {
+                (TyKind::Dynamic { .. }, TyKind::Dynamic { .. }) => return true,
+                (
+                    TyKind::Adt { def, targs: a, .. },
+                    TyKind::Adt {
+                        def: d, targs: b, ..
+                    },
+                ) if def == d => {
+                    let Some(at) = typed.adts.tail_param(&typed.types, def) else {
+                        return false;
+                    };
+                    match (
+                        self.rt.list(a).get(at as usize),
+                        self.rt.list(b).get(at as usize),
+                    ) {
+                        (Some(&p), Some(&q)) => (x, y) = (p, q),
+                        _ => return false,
+                    }
+                }
+                _ => return false,
+            }
+        }
+        false
+    }
+
+    /// Relates same-erased-shape types `a` and `b` through their proved
+    /// `CoerceUnsized` chain: unchanged region and type arguments by the
+    /// ADT's declared variances, the coerced slot by its `Unsize` or
+    /// recursive `CoerceUnsized` step.
+    fn relate_same_shape_coerced(&mut self, cu: u32, a: RTy, b: RTy, source: u32, depth: u8) {
+        if a == b || depth >= 16 {
+            return;
+        }
+        if let (TyKind::Pattern { base: x, .. }, TyKind::Pattern { base: y, .. }) =
+            (self.rt.kind(a), self.rt.kind(b))
+        {
+            return self.relate_same_shape_coerced(cu, x, y, source, depth + 1);
+        }
+        let (
+            TyKind::Adt {
+                def,
+                args: ra,
+                targs: x,
+            },
+            TyKind::Adt {
+                def: d,
+                args: rb,
+                targs: y,
+            },
+        ) = (self.rt.kind(a), self.rt.kind(b))
+        else {
+            return self.relate_coerced(a, b, source, Unsized::at(source));
+        };
+        if def != d {
+            return self.relate_coerced(a, b, source, Unsized::at(source));
+        }
+        let Some(step) = self.same_shape_coerce_step(cu, a, b, depth) else {
+            return self.relate(a, b, Variance::Co, source);
+        };
+        let rpairs: Vec<(u32, u32)> = self
+            .rt
+            .list(ra)
+            .iter()
+            .copied()
+            .zip(self.rt.list(rb).iter().copied())
+            .collect();
+        for (at, (p, q)) in rpairs.into_iter().enumerate() {
+            let v = self.decls.variance(self.typed, def, at);
+            if v != Variance::Bi {
+                self.regions(Region::from_raw(p), Region::from_raw(q), v, source);
+            }
+        }
+        let tpairs: Vec<(RTy, RTy)> = self
+            .rt
+            .list(x)
+            .iter()
+            .copied()
+            .zip(self.rt.list(y).iter().copied())
+            .collect();
+        let params = self.typed.type_variances_of(def);
+        for (k, (p, q)) in tpairs.into_iter().enumerate() {
+            match step {
+                CoerceStep::Unsize(at) if k == at => {
+                    let v = params.get(k).copied().unwrap_or(Variance::Inv);
+                    self.relate_unsized(p, q, v, Unsized::at(source));
+                }
+                CoerceStep::Coerce(at) if k == at => {
+                    self.relate_same_shape_coerced(cu, p, q, source, depth + 1);
+                }
+                _ => {
+                    let v = params.get(k).copied().unwrap_or(Variance::Co);
+                    self.relate(p, q, v, source);
+                }
+            }
         }
     }
 
