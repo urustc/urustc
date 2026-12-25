@@ -482,3 +482,40 @@ class Measurements(TestCase):
                 rust.rustc_perf.fetch_crates(pkg, self.folder, Path('/usr/bin/cargo'))
         # Original Cargo.lock in shared cache must remain byte-for-byte untouched!
         self.assertEqual((pkg / 'Cargo.lock').read_text(), lock_text)
+
+    def test_fetch_crates_preserves_benchlib_symlink_and_updates_private_lockfile(self):
+        # Layout mirrors runtime-benchmarks: root/benchlib alongside root/programs/demo.
+        benchlib = self.folder / 'benchlib'
+        benchlib.mkdir()
+        (benchlib / 'marker.txt').write_text('ok')
+        pkg = self.folder / 'programs/demo'
+        pkg.mkdir(parents=True)
+        before_lock = (
+            'version = 3\n'
+            '[[package]]\nname = "kept"\nversion = "1.0.0"\nsource = "registry+x"\nchecksum = "aa"\n'
+            '[[package]]\nname = "pruned"\nversion = "0.2.0"\nsource = "registry+x"\nchecksum = "bb"\n'
+        )
+        pruned_lock = (
+            'version = 3\n'
+            '[[package]]\nname = "kept"\nversion = "1.0.0"\nsource = "registry+x"\nchecksum = "aa"\n'
+        )
+        (pkg / 'Cargo.lock').write_text(before_lock)
+        seen_benchlib = []
+
+        def fake_run(cmd, cwd, **__):
+            if '--locked' in cmd:
+                return argparse.Namespace(returncode=1, stderr='lockfile needs update')
+            rel_benchlib = Path(cwd).parent.parent / 'benchlib'
+            seen_benchlib.append((rel_benchlib.is_symlink(), (rel_benchlib / 'marker.txt').read_text()))
+            (Path(cwd) / 'Cargo.lock').write_text(pruned_lock)
+            return argparse.Namespace(returncode=0, stderr='')
+
+        with patch.object(rust.rustc_perf.subprocess, 'run', side_effect=fake_run):
+            rust.rustc_perf.fetch_crates(pkg, self.folder, Path('/usr/bin/cargo'), update_lock=False)
+        self.assertEqual(seen_benchlib, [(True, 'ok')])
+        self.assertEqual((pkg / 'Cargo.lock').read_text(), before_lock)
+
+        with patch.object(rust.rustc_perf.subprocess, 'run', side_effect=fake_run):
+            rust.rustc_perf.fetch_crates(pkg, self.folder, Path('/usr/bin/cargo'), update_lock=True)
+        self.assertEqual(seen_benchlib, [(True, 'ok'), (True, 'ok')])
+        self.assertEqual((pkg / 'Cargo.lock').read_text(), pruned_lock)

@@ -13,122 +13,31 @@
   <a href="https://github.com/urustc/urustc/blob/benchmark-badges/internal-tests/report.md"><img width="100" height="20" alt="Strict compiler tests" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/internal-tests/tests.svg"></a>
 </p>
 
-This workspace builds a C, C++ and Rust compiler in Rust. C and C++ programs run on native x86-64, AArch64 and WebAssembly. Rust 1.98.0 programs run on Linux x86-64, with the original standard library. urustc maintains its own [compliance tests and benchmarks](validation/) and uses cppgm v0.13.11 for historical comparisons.
+urustc is a fast C, C++ and Rust compiler written in Rust.
+
+- **Rust 1.98.0.** Compiles Rust programs on Linux x86-64 with the original standard library and serves Cargo as a drop-in compiler.
+- **C and C++.** Compiles C and C++ programs for x86-64, AArch64 and WebAssembly (WASI).
+- **Course and suite.** Includes the [component lessons](assignments/), [Rust course](assignments/rustgm.md) and [compliance and benchmark suite](validation/).
 
 [Feature map](assignments/feature-map.md) · [Component lessons](assignments/) · [Arm backend design](assignments/aarch64.md) · [Tests and benchmarks](doc/validation.md)
 
-## Downloads
+## Performance
 
-[Download v0.16.1](https://github.com/urustc/urustc/releases/tag/v0.16.1) for Linux x86-64 or AArch64, Intel or Apple Silicon Macs, or WASI. Choose the source archive for an offline build or source-with-tests for the compliance suite, benchmarks and lesson exports. See the [release guide](doc/releases.md) for package contents and checksum verification.
+Higher is faster. Each cell stacks GitHub-hosted AMD EPYC and Intel measurements; `n/m` means unmeasured. Click any badge for the full report, host details and measured revision.
 
-## Build and run
+### Rust (vs rustc 1.98.0)
 
-Use Rust 1.98.0 with rustfmt and Clippy. The [toolchain file](rust-toolchain.toml) selects them through rustup. The build probes a host C++ compiler for the system headers and linker configuration. Release builds use `g++` on Linux and `clang++` on macOS. Set `CPPGM_BUILD_HOST_CXX` to select the host compiler and `CPPGM_STDLIB_FLAGS` for its standard library options.
+| Rust workload | Compile&nbsp;at&nbsp;O0 | Compile&nbsp;at&nbsp;O3 | Runtime&nbsp;at&nbsp;O3 |
+| --- | :---: | :---: | :---: |
+| Build urustc | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-self-build/report.md"><img width="120" height="24" alt="Build urustc compile at O0 vs rustc on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-self-build/epyc-compile-O0-rustc.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-self-build/report.md"><img width="120" height="24" alt="Build urustc compile at O0 vs rustc on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-self-build/github-intel-compile-O0-rustc.svg"></a> | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-self-build/report.md"><img width="120" height="24" alt="Build urustc compile at O3 vs rustc on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-self-build/epyc-compile-O3-rustc.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-self-build/report.md"><img width="120" height="24" alt="Build urustc compile at O3 vs rustc on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-self-build/github-intel-compile-O3-rustc.svg"></a> | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-self-build/report.md"><img width="120" height="24" alt="Build urustc runtime vs rustc on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-self-build/epyc-runtime-rustc.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-self-build/report.md"><img width="120" height="24" alt="Build urustc runtime vs rustc on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-self-build/github-intel-runtime-rustc.svg"></a> |
+| 21 small cases | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-codegen/report.md"><img width="120" height="24" alt="21 small cases compile at O0 vs rustc on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-codegen/epyc-compile-O0-rustc.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-codegen/report.md"><img width="120" height="24" alt="21 small cases compile at O0 vs rustc on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-codegen/github-intel-compile-O0-rustc.svg"></a> | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-codegen/report.md"><img width="120" height="24" alt="21 small cases compile at O3 vs rustc on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-codegen/epyc-compile-O3-rustc.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-codegen/report.md"><img width="120" height="24" alt="21 small cases compile at O3 vs rustc on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-codegen/github-intel-compile-O3-rustc.svg"></a> | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-codegen/report.md"><img width="120" height="24" alt="21 small cases runtime vs rustc on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-codegen/epyc-runtime-rustc.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-codegen/report.md"><img width="120" height="24" alt="21 small cases runtime vs rustc on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-codegen/github-intel-runtime-rustc.svg"></a> |
+| Build the standard library | — | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-std/report.md"><img width="120" height="24" alt="Build the standard library compile at O3 vs rustc on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-std/epyc-compile-O3-rustc.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-std/report.md"><img width="120" height="24" alt="Build the standard library compile at O3 vs rustc on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-std/github-intel-compile-O3-rustc.svg"></a> | — |
+| 20 well-known crates | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-crates/report.md"><img width="120" height="24" alt="20 well-known crates compile at O0 vs rustc on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-crates/epyc-compile-O0-rustc.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-crates/report.md"><img width="120" height="24" alt="20 well-known crates compile at O0 vs rustc on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-crates/github-intel-compile-O0-rustc.svg"></a> | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-crates/report.md"><img width="120" height="24" alt="20 well-known crates compile at O3 vs rustc on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-crates/epyc-compile-O3-rustc.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-crates/report.md"><img width="120" height="24" alt="20 well-known crates compile at O3 vs rustc on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-crates/github-intel-compile-O3-rustc.svg"></a> | — |
+| 12 programs of well-known crates | — | — | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-runtime/report.md"><img width="120" height="24" alt="12 programs of well-known crates runtime vs rustc on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-runtime/epyc-runtime-rustc.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-runtime/report.md"><img width="120" height="24" alt="12 programs of well-known crates runtime vs rustc on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-runtime/github-intel-runtime-rustc.svg"></a> |
 
-```sh
-cargo build --locked --workspace --release
-printf 'int twice(int i) { return i + i; }\n' > /tmp/twice.cpp
-target/release/urc --emit-lowir -O0 /tmp/twice.cpp -o /tmp/twice.lowir
-target/release/urc -c /tmp/twice.cpp -o /tmp/twice.o
-```
+[Self-build](validation/suite/benchmarks/rust-cargo/README.md) · [21 small cases](validation/suite/benchmarks/rust-codegen/README.md) · [Standard library](validation/suite/benchmarks/rust-std/README.md) · [20 well-known crates](validation/suite/benchmarks/rust-crates/README.md) · [12 runtime programs](validation/suite/benchmarks/rust-runtime/README.md)
 
-`target/release/urustc` takes the options of rustc. It first builds the standard library from its sources. See [compile Rust](doc/releases.md#compile-rust-on-x86-64-linux) for that step and for use with Cargo.
-
-**v0.16.1** compiles a large Rust crate on up to eight threads when the build has processors to spare. The object is the same for any number of threads. Rust thread-local statics use the platform's thread-local storage, and the WASI package contains `urustc`. At `-O3`, small records passed in one integer are read field by field, and loops keep short arrays in registers. Rust byte swaps are a single instruction. The LowIR library retains ABI 7.
-
-**v0.16.0** compiles Rust. On Linux x86-64, `urustc` takes the options of rustc 1.98.0, builds the original standard library from its sources and serves Cargo as its compiler. The optimizer answers longer chains of tests with one switch, unrolls loops with a known number of rounds and builds more results in place. The LowIR library reports [ABI 7](doc/releases.md#lowir-library-and-linker-garbage-collection), which adds fused multiply-add for x86-64.
-
-**v0.15.9** fixes two optimizer bugs. At `-O1` and above, copying a record preserves the full byte even when another path reads it as an `i1` flag. At `-O3`, merging field tests now preserves values needed after the branch. The LowIR library retains ABI 6.
-
-**v0.15.8** fixes a miscompilation at `-O1` and above. When several calls share a cleanup handler, the handler now sees the value stored before the call that unwound. The optimizer also reduces copying and keeps more loop totals in registers. On Linux x86-64, small functions that move pairs of values can avoid stack traffic even at `-O0`. The LowIR library retains ABI 6.
-
-**v0.15.7** fixes an x86 crash when optimized code calls an optional weak function through a pointer stored in an internal global. Ordinary calls and tail jumps now use the resolved address directly. Calls through typed pointer cells still load the stored pointer. The LowIR library retains ABI 6.
-
-**v0.15.6** fixes a crash in code generated at `-O2` and `-O3` when a shared address moved past a use in the printed LowIR. Pass verification now preserves its diagnostic and exit status. The optimizer also removes redundant bounds checks, rejoins fields of the same integer and uses the host library for eligible stack copies. The LowIR library retains ABI 6.
-
-**v0.15.5** fixes qualified template defaults, lazy instantiation of static constants, pointer-to-member template arguments and implicit equality in class templates. C++23 lambdas can omit empty parentheses before a trailing return type. On Linux, `-ffunction-sections` lets the linker discard unused exception tables. The optimizer can hoist loads across a cleanup in a read-only loop and reuse unrelated stack space across an empty pointer barrier. The LowIR library retains ABI 6.
-
-**v0.15.4** reduces copying at `-O3`. The optimizer keeps large objects intact when only a few fields change and can build a returned object directly in the caller’s storage. It also removes redundant moves across exception handlers while preserving the values cleanup code needs. The LowIR library retains ABI 6.
-
-**v0.15.3** adds x86-64 assembly support for EVEX `vpdpbusd`, immediate `vpermilps` and `vpermilpd`, and the packed conversions `vcvtdq2ps` and `vcvtph2ps`. At `-O3`, the optimizer can eliminate a redundant byte comparison when every incoming path supplies a constant tag. The LowIR library retains ABI 6.
-
-**v0.15.2** adds x86-64 EVEX encodings for mask comparisons, word broadcasts from general registers, packed half-precision arithmetic and 256-bit extraction. The optimizer removes redundant copies between stack slots. Hosted x86-64 builds can use `memcpy` for fixed copies of 512 to 3,071 bytes. The LowIR library retains ABI 6.
-
-**v0.15.1** fixes incorrect subtraction results in optimized Boost and LLVM builds and a crash when recursive inlining introduced exception handlers. The optimizer also folds more identical functions and shares stack space across copies. It turns counted loops that write a repeated byte into a single fill. It skips repeated attempts to inline oversized helpers called with different strings. The LowIR library retains ABI 6.
-
-**v0.15.0** adds [LowIR ABI 6](doc/releases.md#lowir-library-and-linker-garbage-collection). Library clients targeting Linux x86-64 or AArch64 can emit separate function and data sections so the linker can discard unused code and globals. This release also combines adjacent stores, improves optimization of indexed local arrays and fixes an x86-64 bug that could return a stale value after a write through a pointer.
-
-**v0.14.9** fixes an x86-64 register allocation crash in functions with many live values. It also improves scalar table lookup loops and reduces repeated optimizer work on large functions at `-O3`.
-
-**v0.14.8** brings RustGM’s LowIR optimizations and native code generation to urc. It shares stack slots with disjoint lifetimes, merges common paths and improves x86-64 loop layout and register use. The [bootstrap checks](doc/validation.md#historical-comparisons) verify the generated compiler against cppgm v0.13.11. The C ABI stays at level 5.
-
-**v0.14.7** reduces work during overload resolution and function declaration in C++ modes before C++23.
-
-**v0.14.6** fixes C++20 initialization, template deduction, constrained special members and constant evaluation. Try the [partial C++23 profile](doc/cpp23.md) with `-std=c++23`.
-
-**v0.14.5** [folds identical functions](doc/function-merging.md) at `-O2` and above. Use `-fno-merge-functions` to keep separate definitions.
-
-**v0.14.4** fixed an x86-64 miscompilation that could skip a loop’s exit check when a counter in RBP reached zero.
-
-**v0.14.3** added native Linux AArch64 and macOS builds. The active suite uses [175 clean-room replacements](validation/README.md#clean-room-tests). Historical tests and bootstrap checks now use cppgm v0.13.11.
-
-**v0.14.2** separates shared machine analysis from native code generation. The C++ frontend and Wasm backend now build without the native generator. The LowIR C ABI stays at level 5. The [change review](doc/change-review.md) explains which implementations are shared and where the ownership rules differ.
-
-**v0.14.1** handles long runs of consecutive labels in generated code, including LLVM's WebAssembly instruction encoder. The [regression test](validation/suite/constant-evaluation/tests/controls/100-constexpr-consecutive-labels.t) exercises 8,192 cases during template instantiation and constant evaluation.
-
-urustc releases follow their own schedule, starting at v0.14.0 after cppgm v0.13.10. Existing build scripts can keep invoking `cppgm`. Running `--version` with `urc`, `urustc` or `cppgm` prints `urc` followed by the [workspace version](Cargo.toml).
-
-The course tools are `pptoken`, `posttoken`, `ppexpr`, `preproc`, `abimangle`, `lowir`, `lowiropt` and `lowir2native`. Cargo writes these binaries under `$CARGO_TARGET_DIR/release` when that variable is set.
-
-The [Broadwell experiments](doc/build-options.md) use ThinLTO and CPU-specific settings. They produce non-PIE executables for compatible x86-64 Linux hosts. The ordered benchmark build met the performance budget.
-
-On Linux and macOS, build the static and shared LowIR libraries with `make library`. The resulting `liburc_c_api.a` and `liburc_c_api.so` (on macOS, `liburc_c_api.dylib`) expose the [LowIR C interface](crates/c-api/include/lowir_interface.h). `cppgm_lowir_version()` reports the compiler version. `cppgm_lowir_abi_version()` reports the separate ABI level, currently 6.
-
-To run the compiler itself in a browser or Wasmtime, see [Build the WASI command](doc/wasm.md).
-
-## Find an implementation
-
-| Packages under [crates](crates/) | Responsibility |
-| --- | --- |
-| [memory](crates/memory/) and [host](crates/host/) | Independent libraries for allocation, ownership and lifetime primitives, and for operating system and host ABI calls |
-| [common](crates/common/) and [runtime](crates/runtime/) | Shared compiler primitives, target definitions and runtime headers |
-| [asm](crates/asm/), [lowir](crates/lowir/) and [lowir-opt](crates/lowir-opt/) | Assembly, the intermediate representation, its readers, builders, verifier and optimization passes |
-| [frontend-cpp](crates/frontend-cpp/) and [frontend-rust](crates/frontend-rust/) | Lexing, parsing, semantic analysis and lowering, with preprocessing for C and C++ and macro expansion, borrow checking and crate metadata for Rust |
-| [machine](crates/machine/) | Machine representation, target options, register pressure, frame lifetimes, block layout and exception analysis shared across targets |
-| [codegen-native](crates/codegen-native/), [codegen-wasm](crates/codegen-wasm/) and [backend](crates/backend/) | Machine code generation, object writing and target selection |
-| [driver](crates/driver/) and [c-api](crates/c-api/) | Command-line tools, test runner, student scaffolds and compiler orchestration in the driver, with process entry and the LowIR C interface in the C API crate |
-
-Every package uses the `urc-` prefix. For example, `cargo test -p urc-memory` runs the memory tests. The [source index](notes/source-paths.tsv) maps a file in the original translation to its starting point here. Related operations often live in adjacent submodules. Some private module identifiers retain their earlier names to keep symbol order comparable.
-
-Safe packages inherit `unsafe_code = "forbid"` from the workspace. Only `urc-memory`, `urc-host` and `urc-c-api` can contain unsafe code. The first two are leaves. The C entry points sit above the driver. [Boundary checks](tools/boundaries.py) verify dependencies and lint inheritance. The [safety audit](tools/safety.py) checks each unsafe construct against [its recorded review](notes/unsafe.json).
-
-## Check changes
-
-Use Python 3.12 or later for the audit tools. Run the commands from the workspace root.
-
-```sh
-python3 -m venv /tmp/urc-audit
-. /tmp/urc-audit/bin/activate
-python -m pip install -r tools/requirements.txt
-make quality PYTHON=python
-python -m unittest discover -s tools
-cargo test --workspace --locked
-cargo test --workspace --locked --release
-```
-
-`make fmt` formats the Rust sources. `make review FILES="crates/lowir/src/lowir_model.rs"` checks formatting and size on a selection. `make duplicates` reports possible shared implementations. See [change review](doc/change-review.md) for the size limits, consolidation decisions and validation sequence.
-
-## Rebuild a component
-
-The [lesson guide](assignments/) describes how to implement one compiler component from a contract and compliance tests. Try the [UTF-8 decoder](assignments/utf8-decode/) or [Rust lexer](assignments/rust-tokens/), or [export an ordered track](assignments/README.md#export-a-track). The [Rust course](assignments/rustgm.md) includes all 46 handouts and their tests. The [integration notes](doc/rust-integration.md) describe how the Rust frontend was brought in and how it is checked.
-
-The [feature map](assignments/feature-map.md) links to the original handouts in [cppgm-assignments](https://github.com/vishvananda/cppgm-assignments/tree/a897a8c3a7d34b006b2f93066173e4d03b663820). Run [student compatibility checks](doc/validation.md#original-student-assignments) on demand with `make course-test`. This is the only assignment command that downloads the C++ student project.
-
-## Compliance and benchmarks
-
-A regular clone includes the full suite. Browse the [feature map](assignments/feature-map.md) and add regressions in [validation/suite](validation/suite/). Run a subset with `make validation FEATURES="preprocessing-tokens lowir"`. See [validation](doc/validation.md) for the Wasm prerequisites, `make validation`, specialist suites and the benchmark queue.
-
-The table shows O3 speedups against GCC and Clang. Higher is faster. Each cell separates GitHub-hosted AMD EPYC and Intel measurements. `n/m` means no measurement for that host. Follow a badge for the measured revision and report.
+### C and C++ (vs GCC and Clang at O3)
 
 | Workload | Compile&nbsp;vs&nbsp;GCC | Compile&nbsp;vs&nbsp;Clang | Runtime&nbsp;vs&nbsp;GCC | Runtime&nbsp;vs&nbsp;Clang |
 | --- | :---: | :---: | :---: | :---: |
@@ -144,15 +53,33 @@ The table shows O3 speedups against GCC and Clang. Higher is faster. Each cell s
 | Wasm SIMD128 | — | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/wasm/report.md"><img width="120" height="24" alt="Wasm SIMD128 compile vs clang on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/wasm/epyc-simd128-compile-clang.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/wasm/report.md"><img width="120" height="24" alt="Wasm SIMD128 compile vs clang on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/wasm/github-intel-simd128-compile-clang.svg"></a> | — | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/wasm/report.md"><img width="120" height="24" alt="Wasm SIMD128 runtime vs clang on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/wasm/epyc-simd128-runtime-clang.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/wasm/report.md"><img width="120" height="24" alt="Wasm SIMD128 runtime vs clang on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/wasm/github-intel-simd128-runtime-clang.svg"></a> |
 | Build WASI cppgm | — | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/wasm-selfbuild/report.md"><img width="120" height="24" alt="Build WASI cppgm compile vs clang on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/wasm-selfbuild/epyc-compile-clang.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/wasm-selfbuild/report.md"><img width="120" height="24" alt="Build WASI cppgm compile vs clang on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/wasm-selfbuild/github-intel-compile-clang.svg"></a> | — | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/wasm-selfbuild/report.md"><img width="120" height="24" alt="Build WASI cppgm runtime vs clang on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/wasm-selfbuild/epyc-runtime-clang.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/wasm-selfbuild/report.md"><img width="120" height="24" alt="Build WASI cppgm runtime vs clang on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/wasm-selfbuild/github-intel-runtime-clang.svg"></a> |
 
+In compiler build rows, runtime measures the generated compiler rebuilding itself. LLVM, PA36 and Arm kernel reports are in the [workflow artifacts](https://github.com/urustc/urustc/actions/workflows/benchmark-queue.yml).
 
-In the compiler build rows, urustc compiles the C++ sources. Runtime measures the generated compiler rebuilding cppgm. LLVM checks, PA36 and native Arm timings are available in the [workflow artifacts](https://github.com/urustc/urustc/actions/workflows/benchmark-queue.yml).
+## Caveats
 
-Rust results compare urustc with rustc 1.98.0. The first row is the clean release build of this workspace. Its runtime compares urustc built by rustc with urustc built by itself, which both rebuild the workspace. The second row is the geometric mean over the [code generation cases](validation/suite/benchmarks/rust-codegen/README.md). The third row builds the [standard library](validation/suite/benchmarks/rust-std/README.md) from `rust-src`.
+- Rust compilation targets Linux x86-64 and requires the pinned Rust 1.98.0 `rust-src` component to build its standard library.
+- C and C++ support covers a documented profile (with partial C++20, [C++23](doc/cpp23.md) and C17 support) and uses the host's C++ standard library.
+- The compiler can contain bugs, and generated code can be slow for program shapes outside the benchmark suites.
 
-| Rust workload | Compile&nbsp;at&nbsp;O0 | Compile&nbsp;at&nbsp;O3 | Runtime&nbsp;at&nbsp;O3 |
-| --- | :---: | :---: | :---: |
-| Build urustc | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-self-build/report.md"><img width="120" height="24" alt="Build urustc compile at O0 vs rustc on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-self-build/epyc-compile-O0-rustc.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-self-build/report.md"><img width="120" height="24" alt="Build urustc compile at O0 vs rustc on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-self-build/github-intel-compile-O0-rustc.svg"></a> | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-self-build/report.md"><img width="120" height="24" alt="Build urustc compile at O3 vs rustc on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-self-build/epyc-compile-O3-rustc.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-self-build/report.md"><img width="120" height="24" alt="Build urustc compile at O3 vs rustc on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-self-build/github-intel-compile-O3-rustc.svg"></a> | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-self-build/report.md"><img width="120" height="24" alt="Build urustc runtime vs rustc on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-self-build/epyc-runtime-rustc.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-self-build/report.md"><img width="120" height="24" alt="Build urustc runtime vs rustc on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-self-build/github-intel-runtime-rustc.svg"></a> |
-| 21 small cases | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-codegen/report.md"><img width="120" height="24" alt="21 small cases compile at O0 vs rustc on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-codegen/epyc-compile-O0-rustc.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-codegen/report.md"><img width="120" height="24" alt="21 small cases compile at O0 vs rustc on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-codegen/github-intel-compile-O0-rustc.svg"></a> | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-codegen/report.md"><img width="120" height="24" alt="21 small cases compile at O3 vs rustc on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-codegen/epyc-compile-O3-rustc.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-codegen/report.md"><img width="120" height="24" alt="21 small cases compile at O3 vs rustc on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-codegen/github-intel-compile-O3-rustc.svg"></a> | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-codegen/report.md"><img width="120" height="24" alt="21 small cases runtime vs rustc on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-codegen/epyc-runtime-rustc.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-codegen/report.md"><img width="120" height="24" alt="21 small cases runtime vs rustc on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-codegen/github-intel-runtime-rustc.svg"></a> |
-| Build the standard library | — | <a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-std/report.md"><img width="120" height="24" alt="Build the standard library compile at O3 vs rustc on epyc" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-std/epyc-compile-O3-rustc.svg"></a><br><a href="https://github.com/urustc/urustc/blob/benchmark-badges/rust-std/report.md"><img width="120" height="24" alt="Build the standard library compile at O3 vs rustc on github-intel" src="https://raw.githubusercontent.com/urustc/urustc/benchmark-badges/rust-std/github-intel-compile-O3-rustc.svg"></a> | — |
+## Build and run
+
+Use Rust 1.98.0 (selected by [rust-toolchain.toml](rust-toolchain.toml)) and a host C++ compiler (`g++` on Linux, `clang++` on macOS).
+
+```sh
+cargo build --locked --workspace --release
+printf 'int twice(int i) { return i + i; }\n' > /tmp/twice.cpp
+target/release/urc -c /tmp/twice.cpp -o /tmp/twice.o
+```
+
+`target/release/urustc` accepts rustc options and builds the standard library from `rust-src`; see [compile Rust](doc/releases.md#compile-rust-on-x86-64-linux). Prebuilt binaries and source archives are published on the [v0.16.1 release](https://github.com/urustc/urustc/releases/tag/v0.16.1) (see the [release guide](doc/releases.md)). Build the static and shared [LowIR C library](crates/c-api/include/lowir_interface.h) (ABI 7) with `make library`, or run the compiler in Wasmtime/browsers via the [WASI guide](doc/wasm.md).
+
+More documents:
+
+- [doc/validation.md](doc/validation.md): running the compliance suite, historical checks and benchmarks.
+- [doc/change-review.md](doc/change-review.md): crate architecture, quality audits and contributor checks.
+- [doc/rust-integration.md](doc/rust-integration.md): Rust frontend integration, LowIR round-trip and course checks.
+- [assignments/](assignments/): standalone component lessons and the 46-lesson [Rust course](assignments/rustgm.md).
+
+## License
 
 See [LICENSE](LICENSE) and [NOTICE](NOTICE) for licensing and attribution.
