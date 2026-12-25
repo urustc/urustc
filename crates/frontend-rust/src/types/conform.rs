@@ -20,7 +20,7 @@ use super::declregions::{RNode, chained, existential};
 use super::elab::{Lower, Mode};
 use super::generics::{ParamDecl, SIZED_BOUND};
 use super::infer::T;
-use super::traits::{MethodContract, TraitRef};
+use super::traits::{ContractRegionMap, MethodContract, TraitRef};
 use super::ty::{List, Region, Subst, TyId, TyKind};
 use super::{Cx, Predicate, Subject, TResult};
 use crate::names::NONE;
@@ -385,7 +385,7 @@ impl Cx<'_> {
                     (declared, own),
                     tref,
                     impl_preds.as_deref().unwrap_or(&[]),
-                );
+                )?;
                 // The reference's types view lists none of the
                 // contract's own types, but where something else
                 // interns them.
@@ -452,9 +452,65 @@ impl Cx<'_> {
                 let preds = impl_preds
                     .get_or_insert_with(|| self.owner_outlives(self_def))
                     .clone();
-                self.record_contract(self_def, (declared, own), tref, &preds);
+                let _ = self.record_contract(self_def, (declared, own), tref, &preds);
             }
         }
+    }
+
+    /// Builds trait method `declared`'s region mapping into impl method
+    /// `own`'s contract universals in linear time using a reverse index over
+    /// `declared`'s early lifetime parameters, diagnosing any missing
+    /// correspondence at construction.
+    pub(super) fn build_contract_map(
+        &self,
+        declared: u32,
+        own: u32,
+        tref: TraitRef,
+    ) -> TResult<ContractRegionMap> {
+        let trait_lifetimes = self
+            .out
+            .traits
+            .member_of
+            .get(&declared)
+            .map_or(0, |&t| self.out.traits.decls[t as usize].lifetimes as usize);
+        let count = self.out.generics_of(declared).0.len();
+        let own_count = self.out.generics_of(own).0.len() as u32;
+        let their_early = self.out.own_early(declared);
+        let my_early = self.out.own_early(own);
+        let impl_args = self.out.types.list(tref.args);
+        if impl_args.len() < trait_lifetimes || their_early.len() != my_early.len() {
+            let (file, node, _) = self.item_of(own);
+            return Err(self.error(file, node, EARLY));
+        }
+        let mut early_to_own = vec![NONE; count];
+        for (k, &at) in their_early.iter().enumerate() {
+            let idx = at as usize;
+            if idx < trait_lifetimes || idx >= count || early_to_own[idx] != NONE {
+                let (file, node, _) = self.item_of(own);
+                return Err(self.error(file, node, EARLY));
+            }
+            early_to_own[idx] = my_early[k];
+        }
+        let mut late = 0u32;
+        let mut regions = Vec::with_capacity(count);
+        for (i, &mapped_early) in early_to_own.iter().enumerate() {
+            if i < trait_lifetimes {
+                regions.push(Region::from_raw(impl_args[i]));
+            } else if mapped_early != NONE {
+                regions.push(Region::bound(0, mapped_early));
+            } else {
+                regions.push(Region::bound(0, own_count + late));
+                late += 1;
+            }
+        }
+        Ok(ContractRegionMap {
+            declared,
+            own,
+            trait_lifetimes: trait_lifetimes as u32,
+            own_lifetimes: own_count,
+            late_range: (own_count, own_count + late),
+            regions,
+        })
     }
 
     /// Trait method `declared`'s regions in impl method `own`'s contract
@@ -468,37 +524,10 @@ impl Cx<'_> {
         own: u32,
         tref: TraitRef,
     ) -> (Vec<Region>, u32) {
-        let trait_lifetimes = self
-            .out
-            .traits
-            .member_of
-            .get(&declared)
-            .map_or(0, |&t| self.out.traits.decls[t as usize].lifetimes as usize);
-        let count = self.out.generics_of(declared).0.len();
-        let own_count = self.out.generics_of(own).0.len() as u32;
-        let their_early = self.out.own_early(declared);
-        let my_early = self.out.own_early(own);
-        let impl_args = self.out.types.list(tref.args);
-        let mut late = 0;
-        let map = (0..count)
-            .map(|i| {
-                if i < trait_lifetimes {
-                    return impl_args
-                        .get(i)
-                        .map_or(Region::STATIC, |&raw| Region::from_raw(raw));
-                }
-                match their_early.iter().position(|&at| at as usize == i) {
-                    Some(k) => my_early
-                        .get(k)
-                        .map_or(Region::STATIC, |&to| Region::bound(0, to)),
-                    None => {
-                        late += 1;
-                        Region::bound(0, own_count + late - 1)
-                    }
-                }
-            })
-            .collect();
-        (map, own_count + late)
+        match self.build_contract_map(declared, own, tref) {
+            Ok(map) => (map.regions, map.late_range.1),
+            Err(_) => (Vec::new(), self.out.generics_of(own).0.len() as u32),
+        }
     }
 
     /// Records impl method `own`'s lifetime contract against trait method
@@ -510,24 +539,34 @@ impl Cx<'_> {
         (declared, own): (u32, u32),
         tref: TraitRef,
         impl_preds: &[Predicate],
-    ) {
+    ) -> TResult<()> {
         let (Some((theirs, their_result, _)), Some((mine, my_result, _))) =
             (self.signature_parts(declared), self.signature_parts(own))
         else {
-            return;
+            return Ok(());
         };
-        let (map, mut universals) = self.contract_map(declared, own, tref);
+        let region_map = self.build_contract_map(declared, own, tref)?;
+        let mut universals = region_map.late_range.1;
         let args = self.trait_to_impl(own, tref);
         let region = |r: Region| match r.as_bound() {
-            Some((0, i)) => map.get(i as usize).copied().unwrap_or(r),
+            Some((0, i)) => region_map.regions.get(i as usize).copied().unwrap_or(r),
             _ => r,
         };
         let s = Subst {
-            regions: Some(&map),
+            regions: Some(&region_map.regions),
             types: &args,
         };
         let params: Vec<TyId> = theirs.iter().map(|&t| self.out.types.subst(t, s)).collect();
         let result = self.out.types.subst(their_result, s);
+        let trait_implied: Vec<TyId> = theirs
+            .iter()
+            .copied()
+            .chain([their_result])
+            .zip(params.iter().copied().chain([result]))
+            .filter_map(|(decl_ty, subst_ty)| {
+                self.out.types.has_projections(decl_ty).then_some(subst_ty)
+            })
+            .collect();
         // The trait's family applications under the impl's application are
         // the impl's definitions (`method-swapped-lifetimes`: `for<'a, 'b>
         // fn(&'a u8, &'b u8) -> Self::Out<'a, 'b>`), and so are its other
@@ -622,7 +661,7 @@ impl Cx<'_> {
             && callables.is_empty()
             && implementations.is_empty()
         {
-            return;
+            return Ok(());
         }
         let mut assumptions = impl_preds.to_vec();
         for p in self.out.generics_of(declared).1.to_vec() {
@@ -640,8 +679,10 @@ impl Cx<'_> {
             own,
             source: (file, node.index()),
             universals,
+            region_map,
             params,
             result,
+            trait_implied,
             assumptions,
             requirements,
             applications,
@@ -650,6 +691,7 @@ impl Cx<'_> {
             normal,
             own_normal,
         });
+        Ok(())
     }
 
     /// Trait application `mine`, a predicate of impl method `own`'s, and

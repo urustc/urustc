@@ -87,16 +87,21 @@ impl Walk<'_, '_> {
         if !matches!(typed.types.kind(of), TyKind::Projection { .. }) {
             return None;
         }
-        // Keep the body's universal lifetimes and `'static` from the bound
-        // that resolved `T::Out`, but freshen inference regions (e.g. from a
-        // higher-ranked bound `K: for<'b> ZeroMapKV<'b>` in `K::Container::f`).
-        let universals = self.rx.g.universals;
+        // Keep universal lifetimes that belong to this body's originating
+        // numbering owner (`self.owner`) and `'static`, while freshening
+        // regions from foreign numbering units, higher-ranked binders
+        // (`K: for<'b> ZeroMapKV<'b>` in `K::Container::f`), or inference.
+        let owner_universals = self.projected_self_universals(of);
         let g = &mut self.rx.g;
         let user = self
             .rx
             .rt
             .import(&typed.types, of, &mut |r, depth| match r.as_bound() {
-                Some((d, index)) if d == depth && index < universals => {
+                Some((d, index))
+                    if d == depth
+                        && d < crate::types::quantified::QDEPTH
+                        && index < owner_universals =>
+                {
                     rty::region(graph::universal(index))
                 }
                 Some((d, _)) if d >= depth => rty::region(g.var()),
@@ -108,6 +113,29 @@ impl Walk<'_, '_> {
             DefKind::Const => user,
             _ => self.alias_universals(user),
         })
+    }
+
+    /// The universal lifetime count owned by `self.owner`'s numbering unit
+    /// when projection `of` belongs to that unit, or `0` if this body has no
+    /// generic owner or `of`'s subject parameter belongs to another item.
+    fn projected_self_universals(&self, of: ty::TyId) -> u32 {
+        let Some(owner) = self.owner else {
+            return 0;
+        };
+        let typed = self.rx.typed;
+        if let TyKind::Projection { targs, .. } = typed.types.kind(of)
+            && let Some(&subject) = typed.types.list(targs).first()
+            && let TyKind::Param { def: param_def, .. } = typed.types.kind(subject)
+            && !typed.params_of(owner).iter().any(|p| p.def == param_def)
+        {
+            return 0;
+        }
+        match self.rx.k.defs[owner as usize].kind {
+            DefKind::Function => {
+                (typed.generics_of(owner).0.len() as u32).min(self.rx.g.universals)
+            }
+            _ => self.rx.g.universals,
+        }
     }
 
     /// Relates the user `Self` type `user` of a use of constant

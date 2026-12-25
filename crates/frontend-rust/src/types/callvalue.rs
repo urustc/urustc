@@ -103,10 +103,10 @@ impl Body<'_, '_> {
             if let Some(sig) = self.object_binder_sig(node, subject, kind as u8, (args, result))? {
                 return Ok(Some((T::canon(sig), (kind as u8, derefs, subject))));
             }
-            let sig = match self.quantified_sig(&inputs, result) {
-                Some(sig) => sig,
-                None => self.outer_sig(&inputs, result),
-            };
+            let sig = self
+                .quantified_sig(&inputs, result)
+                .or_else(|| self.quantified_open_sig(&inputs, result))
+                .unwrap_or_else(|| self.outer_sig(&inputs, result));
             return Ok(Some((sig, (kind as u8, derefs, subject))));
         }
         Ok(None)

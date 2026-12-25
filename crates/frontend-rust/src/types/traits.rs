@@ -301,6 +301,26 @@ pub struct ImplDecl {
     pub lifetimes: u32,
 }
 
+/// Trait-to-impl lifetime map for a [`MethodContract`], built once during
+/// conformance with a linear reverse index over the trait method's early
+/// parameters.
+#[derive(Clone, Debug)]
+pub struct ContractRegionMap {
+    /// The trait method whose lifetime indices are mapped.
+    pub declared: u32,
+    /// The impl method whose contract universal numbering is the target.
+    pub own: u32,
+    /// Number of trait-level lifetimes at the start of `declared`.
+    pub trait_lifetimes: u32,
+    /// Number of impl-method lifetimes (`0..own_lifetimes`).
+    pub own_lifetimes: u32,
+    /// Exclusive range `(own_lifetimes, own_lifetimes + late)` of liberated
+    /// late-bound trait lifetimes in the contract's universals.
+    pub late_range: (u32, u32),
+    /// Region in `own`'s contract frame for each lifetime index of `declared`.
+    pub regions: Vec<Region>,
+}
+
 /// A trait impl method's lifetime contract (rustc's region part of
 /// `compare_method_predicate_entailment`), over universals `bound(0, i)`:
 /// the impl method's lifetime parameters in index order, then the trait
@@ -315,10 +335,17 @@ pub struct MethodContract {
     /// The impl method's item, where a failure is reported.
     pub source: (u32, u32),
     pub universals: u32,
+    /// Trait-to-impl lifetime correspondence, range and owner built once
+    /// during conformance.
+    pub region_map: ContractRegionMap,
     /// The trait method's parameter and result types under the impl's
     /// application.
     pub params: Vec<TyId>,
     pub result: TyId,
+    /// Projection-bearing types of the trait method's signature under the
+    /// impl's application before associated type normalization, whose
+    /// well-formedness the signature implies (`NonNull<Self::Target>`).
+    pub trait_implied: Vec<TyId>,
     /// The impl's outlives predicates and the trait method's.
     pub assumptions: Vec<crate::types::Predicate>,
     /// The impl method's own outlives predicates.
@@ -2571,14 +2598,19 @@ impl Cx<'_> {
                 })
                 .collect()
         });
-        let targs = self.type_args_with(
+        let saved_regions = lower.path_regions.replace(regions);
+        lower.path_lifetimes = Some((path, trait_def));
+        let targs_res = self.type_args_with(
             lower,
             path,
             &written,
             trait_def,
             Omitted::Default,
             &[subject],
-        )?;
+        );
+        let regions = lower.path_regions.take().unwrap_or_default();
+        lower.path_regions = saved_regions;
+        let targs = targs_res?;
         let raws: Vec<u32> = regions.iter().map(|r| r.raw()).collect();
         Ok((self.out.types.intern_list(&raws), targs))
     }

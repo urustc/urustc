@@ -15,6 +15,9 @@ use super::{Place, ProjKind, Projection, Rvalue, Stmt, StmtKind};
 use crate::names::{DefKind, NONE};
 use crate::regions::facts::operand_node;
 use crate::syntax::{Kind, NodeId, UnOp};
+use crate::types::capture::{
+    RawReborrow, cast_raw_reborrow, cast_raw_reborrow_fact, raw_reborrow_at,
+};
 use crate::types::closure::Step;
 use crate::types::ty::{TyId, TyKind};
 use crate::types::{AdjustKind, Fact};
@@ -63,44 +66,35 @@ impl Builder<'_> {
         self.direct_place(node).is_some()
     }
 
-    /// The raw pointer target of a mutable reference `node` that type
-    /// checking coerced to one: reborrowed first, as at a reference
-    /// coercion site (`pointer-coercions/reborrow`: `let p: *mut u8 = r`
-    /// leaves `r` usable).
-    pub fn raw_reborrow(&self, node: NodeId) -> Option<TyId> {
-        if !matches!(
-            self.typed.types.kind(self.ty(node)),
-            TyKind::Reference { mutable: true, .. }
-        ) {
-            return None;
-        }
-        self.facts(node).iter().find_map(|&(_, fact)| match fact {
-            Fact::Adjust {
-                kind: AdjustKind::RawPointer,
-                target,
-            } => Some(target),
-            _ => None,
-        })
+    /// The raw-pointer coercion reborrow of a mutable reference `node`,
+    /// shared with [`crate::types::capture`]: reborrowed first, as at a
+    /// reference coercion site (`pointer-coercions/reborrow`: `let p:
+    /// *mut u8 = r` leaves `r` usable).
+    pub fn raw_reborrow(&self, node: NodeId) -> Option<RawReborrow> {
+        raw_reborrow_at(&self.typed.types, |n| self.ty(n), |n| self.facts(n), node)
     }
 
-    /// The operand of cast `node` when it is a mutable reference place
-    /// cast to a raw pointer: reborrowed in place rather than read, so
+    /// The raw-pointer cast reborrow of `node` when its operand is a mutable
+    /// reference place expression cast to `*const T` or `*mut T`, shared with
+    /// [`crate::types::capture`]: reborrowed in place rather than read, so
     /// `r as *mut u8` leaves `r` usable (`pointer-coercions`).
-    pub fn cast_reborrows_place(&self, node: NodeId) -> Option<NodeId> {
-        let Kind::Cast { value, .. } = self.ast.node(node).kind else {
-            return None;
-        };
-        let raw = self.facts(node).iter().any(|&(_, fact)| match fact {
-            Fact::Cast { kind, source, .. } => {
-                kind == crate::types::CastKind::PointerToPointer
-                    && matches!(
-                        self.typed.types.kind(source),
-                        TyKind::Reference { mutable: true, .. }
-                    )
-            }
-            _ => false,
-        });
-        (raw && !self.adjusted(value) && self.direct_place(value).is_some()).then_some(value)
+    pub fn cast_reborrows_place(&self, node: NodeId) -> Option<RawReborrow> {
+        let reborrow = cast_raw_reborrow(
+            self.ast,
+            &self.typed.types,
+            |n| self.facts(n),
+            |n| self.adjusted(n),
+            node,
+        )?;
+        self.direct_place(reborrow.operand)
+            .is_some()
+            .then_some(reborrow)
+    }
+
+    /// The raw-pointer cast reborrow fact on `node` even when its `&mut T`
+    /// operand is a temporary or adjusted expression.
+    pub fn cast_raw_reborrow_fact(&self, node: NodeId) -> Option<RawReborrow> {
+        cast_raw_reborrow_fact(self.ast, &self.typed.types, |n| self.facts(n), node)
     }
 
     /// The operand under the groups of reference cast `node` (operand
@@ -618,7 +612,7 @@ impl Builder<'_> {
     pub fn reborrow_end(&mut self, node: NodeId) {
         let base = self.pop_place();
         let v = match self.raw_reborrow(node) {
-            Some(target) => self.raw_borrow(node, base, target),
+            Some(reborrow) => self.raw_borrow(reborrow, base),
             None => self.reborrow(node, base),
         };
         self.push_result(v);
@@ -627,34 +621,39 @@ impl Builder<'_> {
     /// The mutable reference place that raw pointer cast `node` reborrows
     /// (as at a coercion: [`Builder::raw_borrow`] for a `*const`).
     pub fn cast_reborrow_end(&mut self, node: NodeId) {
-        let Kind::Cast { value, .. } = self.ast.node(node).kind else {
-            unreachable!("a cast reborrow is a cast's");
-        };
+        let reborrow = self
+            .cast_reborrows_place(node)
+            .expect("a cast reborrow is a cast's");
         let base = self.pop_place();
-        let v = match self.typed.types.kind(self.ty(node)) {
-            TyKind::Pointer { mutable: false, .. } => self.raw_borrow(value, base, self.ty(node)),
-            _ => self.reborrow(value, base),
+        let v = if !reborrow.is_mutable() {
+            self.raw_borrow(reborrow, base)
+        } else {
+            self.reborrow(reborrow.operand, base)
         };
         self.push_result(v);
     }
 
-    /// The mutable reference held in `base`, the value of `node`, as raw
-    /// pointer `target`: its referent borrowed again, mutably for a `*mut`
-    /// and shared for a `*const` (rustc's `&raw mut *r` writes, `&raw
-    /// const *r` reads: `let s = &*r; let p: *const u8 = r;` keeps `s`).
-    /// The region check gives the borrow a fresh region the pointer does
-    /// not keep.
-    pub fn raw_borrow(&mut self, node: NodeId, base: Place, target: TyId) -> u32 {
-        if matches!(
-            self.typed.types.kind(target),
-            TyKind::Pointer { mutable: false, .. }
-        ) {
-            let p = self.project(self.ty(node), base, node);
-            return self.value(target, Rvalue::Borrow(Place::Projection(p)), node);
+    /// The mutable reference held in `base`, described by `reborrow`: its
+    /// referent borrowed again, mutably for a `*mut` and shared for a `*const`
+    /// (rustc's `&raw mut *r` writes, `&raw const *r` reads: `let s = &*r;
+    /// let p: *const u8 = r;` keeps `s`). The region check gives the borrow a
+    /// fresh region the pointer does not keep.
+    pub fn raw_borrow(&mut self, reborrow: RawReborrow, base: Place) -> u32 {
+        if !reborrow.is_mutable() {
+            let p = self.project(self.ty(reborrow.operand), base, reborrow.operand);
+            return self.value(
+                reborrow.target,
+                Rvalue::Borrow(Place::Projection(p)),
+                reborrow.operand,
+            );
         }
-        let v = self.reborrow(node, base);
+        let v = self.reborrow(reborrow.operand, base);
         let kind = crate::types::CastKind::PointerToPointer;
-        self.value(target, Rvalue::Cast { kind, value: v }, node)
+        self.value(
+            reborrow.target,
+            Rvalue::Cast { kind, value: v },
+            reborrow.operand,
+        )
     }
 
     /// Reborrows the reference held in `base`, the value of `node`, to

@@ -230,6 +230,9 @@ impl Walk<'_, '_> {
         let item = self.generated_values(id, calls);
         self.record_sig_regions(id, &[calls, item.unwrap_or(ty::UNIT)]);
         self.pending_closure_bounds(id, calls);
+        if rec.goal_sig && rec.expected != crate::names::NONE {
+            self.check_goal_expected(node, rec.expected, calls);
+        }
         // The signature's own binder opens; a function pointer input
         // keeps its own (`generic-receivers/nested-callable`). An
         // annotated closure's expectation's binder opens as rustc's
@@ -843,6 +846,56 @@ impl Walk<'_, '_> {
             }
             _ => self.fresh_type(pa9),
         }
+    }
+
+    /// Checks that an annotated closure's own signature `calls` satisfies
+    /// the higher-ranked binder positions of its selected callable goal
+    /// expectation `expected` (e.g. `|_b| -> <Y as Yokeable<'x>>::Output`
+    /// against `for<'de> FnOnce(&'de T) -> <Y as Yokeable<'de>>::Output`).
+    /// Non-bound regions of `expected` stay fresh so inferred type parameters
+    /// never inject spurious `'static` constraints.
+    fn check_goal_expected(&mut self, node: NodeId, expected: ty::TyId, calls: RTy) {
+        let typed = self.rx.typed;
+        let TyKind::Function { binders, .. } = typed.types.kind(expected) else {
+            return;
+        };
+        let binders = u32::from(binders);
+        let mut count = binders;
+        let g = &mut self.rx.g;
+        let rt = &mut self.rx.rt;
+        let filled = std::mem::replace(&mut rt.fill_adts, true);
+        rt.keep_unbound = true;
+        let ty = rt.import(&typed.types, expected, &mut |r, depth| match r.as_bound() {
+            Some((d, index)) if d >= QDEPTH => {
+                count = count.max(binders + index + 1);
+                Region::bound(depth - 1, binders + index)
+            }
+            Some((d, index)) if d + 1 == depth && index < binders => r,
+            Some((d, _)) if d < depth.saturating_sub(1) => r,
+            _ => rty::region(g.var()),
+        });
+        (self.rx.rt.fill_adts, self.rx.rt.keep_unbound) = (filled, false);
+        if count == 0 {
+            return;
+        }
+        let expected_rt = match self.rx.rt.kind(ty) {
+            TyKind::Function {
+                is_unsafe,
+                c_abi,
+                params,
+                result,
+                ..
+            } if count > binders => {
+                let params = self.rx.rt.list(params).to_vec();
+                self.rx
+                    .rt
+                    .t
+                    .function_abi(count, &params, result, is_unsafe, c_abi)
+            }
+            _ => ty,
+        };
+        let aliased = self.alias_universals(calls);
+        self.rx.callable_eq(aliased, expected_rt, node.index());
     }
 
     /// The signature of annotated closure `id` whose other positions a

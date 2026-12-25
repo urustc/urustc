@@ -18,10 +18,14 @@
 //! after capture analysis.
 
 use super::body::{Body, Expect};
-use super::infer::{CLOSURE, T, VarKind, View};
+use super::infer::{CLOSURE, Shape, T, VarKind, View};
+use super::quantified::{
+    MODE_ALLOW_PENDING, finalize_qdepth, map_region_list_cow, record_slot, rewrite_slot_ty,
+};
+pub use super::quantified::{SlotArena, SlotNode, SlotPolicy};
 use super::solve::Outcome;
-use super::traits::TraitRef;
-use super::ty::{ClosureShape, List, Region, TyId, TyKind};
+use super::traits::{Lang, TraitRef};
+use super::ty::{ClosureShape, List, Region, TyId, TyKind, Types};
 use super::{TResult, UNSUPPORTED};
 use crate::names::{FxMap, NONE, node_key};
 use crate::syntax::{Kind, NodeId};
@@ -199,6 +203,29 @@ pub struct Closures {
     /// The parts of a closure's inputs that its expectation left unknown,
     /// for its body to fix: each the child positions from the inputs on.
     pub open_inputs: FxMap<u32, Vec<Vec<u32>>>,
+    /// Retained quantified callable expectations selected at
+    /// [`Body::closure_expectation`] for closures whose deduced signature
+    /// still held `QDEPTH` slots across inference; finalized once at
+    /// [`Body::finish_closures`].
+    pub expectations: FxMap<u32, SelectedCallable>,
+}
+
+/// Exact callable expectation provenance retained when
+/// [`Body::closure_expectation`] selects a quantified callable bound whose
+/// signature stays open across inference.
+#[derive(Clone, Debug)]
+pub struct SelectedCallable {
+    /// Call/use node that supplied the selected callable goal (`NONE` if
+    /// none).
+    pub bound_use: u32,
+    /// Selected callable trait (or supertrait-bearing trait) definition.
+    pub predicate: u32,
+    /// Quantified binder count on the selected goal (0 if unquantified or
+    /// non-semantic).
+    pub binder: u32,
+    /// Structural bound-slot map for `(params, result)` distinguishing
+    /// quantified slots of this bound from inferred placeholders.
+    pub slots: SlotPolicy,
 }
 
 /// A closure of the body being typed.
@@ -281,7 +308,7 @@ impl Body<'_, '_> {
             .iter()
             .map(|&raw| NodeId::from_index(raw))
             .collect();
-        let (expected, expected_kind, bound_use) =
+        let (expected, expected_kind, bound_use, selected_expectation) =
             self.closure_expectation(expect, nodes.len(), is_async);
         let from_goal = bound_use != NONE;
         let own = ret.is_some()
@@ -393,7 +420,8 @@ impl Body<'_, '_> {
             None => exp_result.unwrap_or_else(|| self.inf.new_var(VarKind::General)),
         };
         let id = self.cx.closure_id(self.file, node, body, self.def, is_move);
-        let open_result = matches!(self.view(result), View::Var(_));
+        let open_result = matches!(self.view(result), View::Var(_))
+            && !(from_goal && self.pending_projection_for(result).is_some());
         self.cx.out.closures.recs[id as usize].open_result = open_result;
         // A bound's result keeps the variable of the use a decided one is.
         let inferred_result =
@@ -411,6 +439,9 @@ impl Body<'_, '_> {
         self.cx.out.closures.recs[id as usize].goal_sig = goal_sig;
         if bound_sig || goal_sig {
             self.cx.out.closures.recs[id as usize].bound_use = bound_use;
+        }
+        if let Some(selected) = selected_expectation {
+            self.cx.out.closures.expectations.insert(id, selected);
         }
         if exp_sig.is_some() {
             let open = self.open_parts(&inputs);
@@ -660,15 +691,16 @@ impl Body<'_, '_> {
         expect: Expect,
         arity: usize,
         is_async: bool,
-    ) -> (Option<T>, Option<u8>, u32) {
+    ) -> (Option<T>, Option<u8>, u32, Option<SelectedCallable>) {
         let (Expect::Has(e) | Expect::Cast(e)) = expect else {
-            return (None, None, NONE);
+            return (None, None, NONE, None);
         };
         match self.view(e) {
             View::Function { params, .. } => (
                 (self.inf.child_count(params, &self.cx.out.types) == arity).then_some(e),
                 None,
                 NONE,
+                None,
             ),
             View::Var(_) => {
                 let e = self.inf.shallow(e);
@@ -692,22 +724,27 @@ impl Body<'_, '_> {
                 }
                 others.retain(|&(_, def)| self.cx.callable_super_kind(def, is_async).is_some());
                 // A source callable bound's signature: its inputs' tuple,
-                // then the `Output` its equality projects, under the
-                // bound's binder.
+                // then the exact `FnOnce::Output` (or `AsyncFnOnce::Output`)
+                // its equality projects, under the bound's binder.
                 let found = match found {
-                    Some((def, args, at, binder)) if self.cx.k.callable_kind(def).is_none() => self
-                        .source_callable_sig((e, def), args, binder, is_async)
-                        .map(|sig| (sig, at)),
-                    other => other.map(|(_, sig, at, _)| (sig, at)),
+                    Some((def, args, at, binder)) if self.cx.k.callable_kind(def).is_none() => {
+                        let goal_node = self.goals[at].node;
+                        self.source_callable_sig((e, def), args, binder, is_async, goal_node)
+                            .map(|(sig, selected)| (sig, at, selected))
+                    }
+                    other => other.map(|(_, sig, at, _)| (sig, at, None)),
                 };
                 let found = found.or_else(|| {
                     let mut supers = others.iter().map(|&(at, _)| at);
-                    supers.find_map(|at| Some((self.supertrait_goal_sig(at, is_async)?, at)))
+                    supers.find_map(|at| {
+                        let (sig, selected) = self.supertrait_goal_sig(at, is_async)?;
+                        Some((sig, at, selected))
+                    })
                 });
-                let Some((sig, at)) = found else {
+                let Some((sig, at, selected)) = found else {
                     return match self.defining_callable_sig(e).filter(|_| !is_async) {
-                        Some((sig, kind)) => (Some(sig), Some(kind), NONE),
-                        None => (None, None, NONE),
+                        Some((sig, kind)) => (Some(sig), Some(kind), NONE, None),
+                        None => (None, None, NONE, None),
                     };
                 };
                 // The use's other callable bounds on the closure: its
@@ -731,7 +768,7 @@ impl Body<'_, '_> {
                         kind = super::callable::least(kind, given);
                     }
                 }
-                (Some(sig), kind, node.index())
+                (Some(sig), kind, node.index(), selected)
             }
             // An object expectation (rustc's `deduce_closure_signature`
             // of `ty::Dynamic`, through `&`'s unsized hint): its callable
@@ -742,13 +779,13 @@ impl Body<'_, '_> {
                     return match self.local_object_sig(e) {
                         Some((kind, sig, n)) => {
                             let sig = (n == arity).then(|| self.expected_body(sig, is_async));
-                            (sig, Some(kind), NONE)
+                            (sig, Some(kind), NONE, None)
                         }
-                        None => (None, None, NONE),
+                        None => (None, None, NONE, None),
                     };
                 };
                 if !matches!(self.cx.out.types.kind(ty), TyKind::Dynamic { .. }) {
-                    return (None, None, NONE);
+                    return (None, None, NONE, None);
                 }
                 let Some((kind, sig)) = self
                     .cx
@@ -757,14 +794,14 @@ impl Body<'_, '_> {
                 else {
                     let sig = self.supertrait_object_sig(ty).filter(|s| s.1 == arity);
                     let sig = sig.map(|(sig, _)| self.expected_body(sig, is_async));
-                    return (sig, None, NONE);
+                    return (sig, None, NONE, None);
                 };
                 let TyKind::Function { params, .. } = self.cx.out.types.kind(sig) else {
-                    return (None, None, NONE);
+                    return (None, None, NONE, None);
                 };
                 let fits = self.cx.out.types.list(params).len() == arity;
                 let sig = fits.then(|| self.expected_body(T::canon(sig), is_async));
-                (sig, Some(kind), NONE)
+                (sig, Some(kind), NONE, None)
             }
         }
     }
@@ -800,12 +837,17 @@ impl Body<'_, '_> {
     }
 
     /// The signature that goal `at`'s trait expects of a closure by its
-    /// callable supertrait.
-    fn supertrait_goal_sig(&mut self, at: usize, is_async: bool) -> Option<T> {
+    /// callable supertrait, together with its retained slot expectation when
+    /// `QDEPTH` slots remain open.
+    fn supertrait_goal_sig(
+        &mut self,
+        at: usize,
+        is_async: bool,
+    ) -> Option<(T, Option<SelectedCallable>)> {
         let goal = self.goals[at].clone();
         let args = (goal.regions).or_else(|| self.quantified_args.get(&goal.serial).copied());
         let bound = (goal.def, args.unwrap_or(List::EMPTY));
-        self.supertrait_sig(bound, &goal.targs, is_async)
+        self.supertrait_sig_selected(bound, &goal.targs, is_async, (goal.node, goal.binder))
     }
 
     /// The signature that a bound by trait `def` at lifetime arguments
@@ -815,10 +857,21 @@ impl Body<'_, '_> {
     /// elaborated bounds).
     pub(super) fn supertrait_sig(
         &mut self,
-        (def, args): (u32, List),
+        bound: (u32, List),
         targs: &[T],
         is_async: bool,
     ) -> Option<T> {
+        self.supertrait_sig_selected(bound, targs, is_async, (NodeId::from_index(NONE), 0))
+            .map(|(sig, _)| sig)
+    }
+
+    fn supertrait_sig_selected(
+        &mut self,
+        (def, args): (u32, List),
+        targs: &[T],
+        is_async: bool,
+        (goal_node, binder): (NodeId, u32),
+    ) -> Option<(T, Option<SelectedCallable>)> {
         let args = self.cx.out.types.list(args);
         let regions: Vec<Region> = args.iter().map(|&raw| Region::from_raw(raw)).collect();
         // The bound's own lifetimes precede the supertrait's.
@@ -837,19 +890,22 @@ impl Body<'_, '_> {
             let apps = (self.cx.out).closure_apps_of(&closure, &regions, &identity, own);
             let app = apps.iter().find(|a| library(a))?;
             let &sig = self.cx.out.types.list(app.targs).get(1)?;
-            return Some(self.inf.instantiate(&mut self.cx.out.types, sig, targs));
+            return Some((
+                self.inf.instantiate(&mut self.cx.out.types, sig, targs),
+                None,
+            ));
         }
         let form = (own, is_async);
         let given = (self.cx.out).callable_super(&closure, &regions, &identity, form);
         // An ordinary callable's output is an async closure's future.
         let future = is_async && given.is_none();
-        let (inputs, output) = given.or_else(|| {
+        let (inputs_tmpl, output_tmpl) = given.or_else(|| {
             let form = (own, false);
             is_async.then(|| (self.cx.out).callable_super(&closure, &regions, &identity, form))?
         })?;
         let types = &mut self.cx.out.types;
-        let inputs = self.inf.instantiate(types, inputs, targs);
-        let output = self.inf.instantiate(types, output, targs);
+        let inputs = self.inf.instantiate(types, inputs_tmpl, targs);
+        let output = self.inf.instantiate(types, output_tmpl, targs);
         let View::Tuple(inputs) = self.view(inputs) else {
             return None;
         };
@@ -857,14 +913,25 @@ impl Body<'_, '_> {
         let params: Vec<T> = (0..self.inf.child_count(inputs, types))
             .map(|at| self.inf.child(inputs, types, at))
             .collect();
-        let sig = match self.quantified_sig(&params, output) {
-            Some(sig) => sig,
-            None => self.outer_sig(&params, output),
+        let (sig, selected) = match self.quantified_sig(&params, output) {
+            Some(sig) => (sig, None),
+            None => {
+                let sig = self.outer_sig(&params, output);
+                let selected = self.selected_from_open(
+                    (goal_node.index(), def, binder),
+                    &params,
+                    (!future).then_some(output),
+                    inputs_tmpl,
+                    (!future).then_some(output_tmpl),
+                );
+                (sig, selected)
+            }
         };
-        Some(match future {
+        let sig = match future {
             true => self.expected_body(sig, true),
             false => sig,
-        })
+        };
+        Some((sig, selected))
     }
 
     /// The callable kind, signature and arity of a source core's callable
@@ -909,15 +976,18 @@ impl Body<'_, '_> {
 
     /// The signature a goal of source callable trait `def` on closure
     /// variable `e` with inputs' tuple `args` expects (rustc's
-    /// `deduce_sig_from_projection`): `fn(args..) -> O` for the pending
-    /// `Output` projection of `e`, a fresh result without one.
+    /// `deduce_sig_from_projection`): `fn(args..) -> O` for the exact
+    /// pending `FnOnce::Output` (or `AsyncFnOnce::Output`) projection of `e`
+    /// at `goal_node`, a fresh result without one. Retains the selected
+    /// quantified slot provenance whenever `QDEPTH` slots remain open.
     fn source_callable_sig(
         &mut self,
         (e, def): (T, u32),
         args: T,
         binder: u32,
         is_async: bool,
-    ) -> Option<T> {
+        goal_node: NodeId,
+    ) -> Option<(T, Option<SelectedCallable>)> {
         let View::Tuple(children) = self.view(args) else {
             return None;
         };
@@ -926,36 +996,491 @@ impl Body<'_, '_> {
             .map(|at| self.inf.child(children, types, at))
             .collect();
         let traits = &self.cx.out.traits;
-        let futures = |def: u32| {
-            (traits.lang_of(def)).is_some_and(|lang| lang.async_callable_kind().is_some())
+        let futures = |d: u32| {
+            traits
+                .lang_of(d)
+                .is_some_and(|l| l.async_callable_kind().is_some())
         };
         // An ordinary bound's output is the async closure's future.
         let future = is_async && !futures(def);
-        let pending: Vec<(T, T)> = (self.inf.projections.iter().rev())
-            .filter(|p| match is_async && !future {
-                true => futures(p.owner),
-                false => traits
-                    .lang_of(p.owner)
-                    .and_then(super::traits::Lang::callable_kind)
-                    .is_some(),
-            })
-            .filter_map(|p| Some((*p.targs.first()?, p.var)))
-            .collect();
-        let output = pending
-            .into_iter()
-            .find(|&(subject, _)| self.inf.shallow(subject) == e)
-            .map(|(_, var)| var);
-        let result = match output {
-            Some(output) if future => self.expected_value(output),
-            Some(output) => output,
+        let output_proj = self.find_callable_output(e, args, goal_node, is_async && !future);
+        let result = match output_proj {
+            Some((output, _, _)) if future => self.expected_value(output),
+            Some((output, _, _)) => output,
             None => self.inf.new_var(VarKind::General),
         };
         // A quantified bound's own regions (its environment form, e.g.
         // `Fn(&L) -> &L`'s elided input) bind the signature itself.
         if let Some(sig) = self.quantified_sig(&params, result) {
-            return Some(sig);
+            return Some((sig, None));
         }
-        Some(self.inf.function(binder, &params, result, false))
+        let sig = self.inf.function(binder, &params, result, false);
+        let selected = self.build_source_selected(
+            (goal_node.index(), def, binder),
+            &params,
+            result,
+            output_proj,
+            future,
+        );
+        Some((sig, selected))
+    }
+
+    /// Finds the exact pending `FnOnce::Output` (or `AsyncFnOnce::Output`
+    /// when `async_output`) projection for closure subject `e` and input
+    /// tuple `args` at `goal_node`, returning `(var, quantified, template)`.
+    fn find_callable_output(
+        &mut self,
+        e: T,
+        args: T,
+        goal_node: NodeId,
+        async_output: bool,
+    ) -> Option<(T, bool, TyId)> {
+        let target_node = goal_node.index();
+        let args_shallow = self.inf.shallow(args);
+        let mut best: Option<(u8, usize)> = None;
+        for at in (0..self.inf.projections.len()).rev() {
+            let p = &self.inf.projections[at];
+            let owner_ok = match self.cx.out.traits.lang_of(p.owner) {
+                Some(Lang::AsyncFnOnce) if async_output => true,
+                Some(Lang::FnOnce) if !async_output => true,
+                Some(lang) if async_output => lang.async_callable_kind().is_some(),
+                Some(lang) => lang.callable_kind().is_some(),
+                None => false,
+            };
+            if !owner_ok || self.cx.k.name(self.cx.k.defs[p.def as usize].name) != "Output" {
+                continue;
+            }
+            let Some(&subj) = p.targs.first() else {
+                continue;
+            };
+            let arg_t = p.targs.get(1).copied();
+            let bound = p.bound;
+            if self.inf.shallow(subj) != e {
+                continue;
+            }
+            let same_args = arg_t.is_some_and(|a| self.inf.shallow(a) == args_shallow);
+            let same_node = bound == target_node;
+            let rank = match (same_node, same_args) {
+                (true, true) => 3,
+                (true, false) => 2,
+                (false, true) => 1,
+                (false, false) => 0,
+            };
+            if best.is_none_or(|(b, _)| rank > b) {
+                best = Some((rank, at));
+                if rank == 3 {
+                    break;
+                }
+            }
+        }
+        best.map(|(_, at)| {
+            let p = &self.inf.projections[at];
+            (p.var, p.quantified, p.value)
+        })
+    }
+
+    /// Retains the exact bound-slot map for an open source callable goal
+    /// whenever the selected predicate actually carries quantified slots.
+    fn build_source_selected(
+        &mut self,
+        (bound_use, predicate, binder): (u32, u32, u32),
+        params: &[T],
+        result: T,
+        output_proj: Option<(T, bool, TyId)>,
+        future: bool,
+    ) -> Option<SelectedCallable> {
+        let quantified = match output_proj {
+            Some((_, q, _)) => q || binder > 0,
+            None => {
+                binder > 0
+                    || params.iter().any(|&p| self.own_lifetimes(p) > 0)
+                    || self.own_lifetimes(result) > 0
+            }
+        };
+        if !quantified {
+            return None;
+        }
+        let mut arena = SlotArena::default();
+        let mut memo = FxMap::default();
+        let param_slots: Vec<u32> = params
+            .iter()
+            .map(|&p| self.slot_from_t(&mut arena, p, 0, &mut memo))
+            .collect();
+        let result_slot = if future {
+            let future_val = output_proj.and_then(|(out, _, _)| self.find_future_output_tmpl(out));
+            match future_val {
+                Some(tmpl) => arena.intern_ty(&self.cx.out.types, tmpl, 0, &mut memo),
+                None => 0,
+            }
+        } else {
+            let from_t = self.slot_from_t(&mut arena, result, 0, &mut memo);
+            if from_t != 0 {
+                from_t
+            } else if let Some((_, _, tmpl)) = output_proj
+                && tmpl != NONE
+            {
+                arena.intern_ty(&self.cx.out.types, tmpl, 0, &mut memo)
+            } else {
+                0
+            }
+        };
+        if param_slots.iter().all(|&s| s == 0) && result_slot == 0 {
+            return None;
+        }
+        Some(SelectedCallable {
+            bound_use,
+            predicate,
+            binder,
+            slots: SlotPolicy::Template {
+                arena,
+                params: param_slots,
+                result: result_slot,
+            },
+        })
+    }
+
+    /// The declared `Future::Output` template for pending future variable
+    /// `future`, when quantified.
+    fn find_future_output_tmpl(&mut self, future: T) -> Option<TyId> {
+        let future = self.inf.shallow(future);
+        let future_def = self.cx.suspension().future?.future_def;
+        for at in (0..self.inf.projections.len()).rev() {
+            let p = &self.inf.projections[at];
+            if p.owner != future_def || !p.quantified || p.value == NONE {
+                continue;
+            }
+            let Some(&subj) = p.targs.first() else {
+                continue;
+            };
+            let value = p.value;
+            if self.inf.shallow(subj) == future {
+                return Some(value);
+            }
+        }
+        None
+    }
+
+    /// Builds a [`SelectedCallable`] from open instantiated supertrait
+    /// `(params, output)` (preserving pending projections), falling back to
+    /// unsubstituted templates where needed.
+    fn selected_from_open(
+        &mut self,
+        (bound_use, predicate, binder): (u32, u32, u32),
+        params: &[T],
+        output: Option<T>,
+        inputs_tmpl: TyId,
+        output_tmpl: Option<TyId>,
+    ) -> Option<SelectedCallable> {
+        let types = &self.cx.out.types;
+        let has_any = super::quantified::has_local(types, inputs_tmpl)
+            || output_tmpl.is_some_and(|o| super::quantified::has_local(types, o));
+        if !has_any {
+            return None;
+        }
+        let TyKind::Tuple(items) = types.kind(inputs_tmpl) else {
+            return None;
+        };
+        let tmpl_params: Vec<TyId> = types.list(items).to_vec();
+        let mut arena = SlotArena::default();
+        let mut memo = FxMap::default();
+        let param_slots: Vec<u32> = params
+            .iter()
+            .enumerate()
+            .map(|(i, &p)| {
+                let s = self.slot_from_t(&mut arena, p, 0, &mut memo);
+                if s != 0 {
+                    s
+                } else {
+                    tmpl_params
+                        .get(i)
+                        .map_or(0, |&t| arena.intern_ty(&self.cx.out.types, t, 0, &mut memo))
+                }
+            })
+            .collect();
+        let result_slot = match output {
+            Some(out) => {
+                let s = self.slot_from_t(&mut arena, out, 0, &mut memo);
+                if s != 0 {
+                    s
+                } else {
+                    output_tmpl.map_or(0, |o| arena.intern_ty(&self.cx.out.types, o, 0, &mut memo))
+                }
+            }
+            None => 0,
+        };
+        if param_slots.iter().all(|&s| s == 0) && result_slot == 0 {
+            return None;
+        }
+        Some(SelectedCallable {
+            bound_use,
+            predicate,
+            binder,
+            slots: SlotPolicy::Template {
+                arena,
+                params: param_slots,
+                result: result_slot,
+            },
+        })
+    }
+
+    /// `for<..> fn(params..) -> result` for an open higher-ranked call whose
+    /// `params` or `result` still contain inference variables (so
+    /// [`Self::quantified_sig`] could not resolve them), rebinding `QDEPTH`
+    /// regions into the signature's own binder so calling it opens them
+    /// instead of leaking `QDEPTH` into the body.
+    pub(super) fn quantified_open_sig(&mut self, params: &[T], result: T) -> Option<T> {
+        let mut count = self.own_lifetimes(result);
+        for &p in params {
+            count = count.max(self.own_lifetimes(p));
+        }
+        if count == 0 {
+            return None;
+        }
+        let mut bound_count = 0u32;
+        let mut canon_memo = FxMap::default();
+        let mapped_params: Vec<T> = params
+            .iter()
+            .map(|&p| self.canonical_open_t(p, 0, &mut bound_count, &mut canon_memo))
+            .collect();
+        let mapped_result = self.canonical_open_t(result, 0, &mut bound_count, &mut canon_memo);
+        (bound_count > 0).then(|| {
+            self.inf
+                .function(bound_count, &mapped_params, mapped_result, false)
+        })
+    }
+
+    /// Rebinds `QDEPTH` regions of open inference type `t` at binder depth
+    /// `depth` into canonical `bound(depth, slot)` form (copy-on-write).
+    fn canonical_open_t(
+        &mut self,
+        t: T,
+        depth: u32,
+        count: &mut u32,
+        canon_memo: &mut FxMap<(TyId, u32), TyId>,
+    ) -> T {
+        use super::quantified::{canonical_region, local_slot};
+        let t = self.inf.shallow(t);
+        if let Some(ty) = t.as_canon() {
+            if !self.cx.out.types.has_regions(ty) {
+                return t;
+            }
+            let cell = std::cell::Cell::new(*count);
+            let canonical = |r: Region, d: u32| {
+                if let Some(i) = local_slot(r, d) {
+                    cell.set(cell.get().max(i + 1));
+                }
+                canonical_region(r, d)
+            };
+            let mapped = super::declproof::map_outer::<true, true>(
+                &mut self.cx.out.types,
+                ty,
+                depth,
+                &canonical,
+                canon_memo,
+            );
+            *count = cell.get();
+            return T::canon(mapped);
+        }
+        if self.inf.is_var(t) {
+            return t;
+        }
+        let Some(shape) = self.inf.local_shape(t) else {
+            return t;
+        };
+        let map_reg = |r: Region, d: u32, count: &mut u32| {
+            if let Some(i) = local_slot(r, d) {
+                *count = (*count).max(i + 1);
+            }
+            canonical_region(r, d)
+        };
+        match shape {
+            Shape::Reference(mutable, region, referent) => {
+                let r2 = map_reg(region, depth, count);
+                let ref2 = self.canonical_open_t(referent, depth, count, canon_memo);
+                if r2 == region && ref2 == referent {
+                    t
+                } else {
+                    self.inf.shape(Shape::Reference(mutable, r2, ref2))
+                }
+            }
+            Shape::Tuple(start, end) => {
+                let items = self.inf.local_children((start, end));
+                let mut changed = false;
+                let mapped: Vec<T> = items
+                    .into_iter()
+                    .map(|c| {
+                        let m = self.canonical_open_t(c, depth, count, canon_memo);
+                        changed |= m != c;
+                        m
+                    })
+                    .collect();
+                if changed { self.inf.tuple(&mapped) } else { t }
+            }
+            Shape::Array(elem, len) => {
+                let e2 = self.canonical_open_t(elem, depth, count, canon_memo);
+                if e2 == elem {
+                    t
+                } else {
+                    self.inf.shape(Shape::Array(e2, len))
+                }
+            }
+            Shape::ArrayN(elem, len) => {
+                let e2 = self.canonical_open_t(elem, depth, count, canon_memo);
+                if e2 == elem {
+                    t
+                } else {
+                    self.inf.shape(Shape::ArrayN(e2, len))
+                }
+            }
+            Shape::Slice(elem) => {
+                let e2 = self.canonical_open_t(elem, depth, count, canon_memo);
+                if e2 == elem {
+                    t
+                } else {
+                    self.inf.shape(Shape::Slice(e2))
+                }
+            }
+            Shape::Pattern(base, pat) => {
+                let b2 = self.canonical_open_t(base, depth, count, canon_memo);
+                if b2 == base {
+                    t
+                } else {
+                    self.inf.shape(Shape::Pattern(b2, pat))
+                }
+            }
+            Shape::Pointer(mutable, pointee) => {
+                let p2 = self.canonical_open_t(pointee, depth, count, canon_memo);
+                if p2 == pointee {
+                    t
+                } else {
+                    self.inf.shape(Shape::Pointer(mutable, p2))
+                }
+            }
+            Shape::Adt { def, args, targs } => {
+                let args2 =
+                    map_region_list_cow(&mut self.cx.out.types, args, |r| map_reg(r, depth, count));
+                let items = self.inf.local_children(targs);
+                let mut changed = args2 != args;
+                let mapped: Vec<T> = items
+                    .into_iter()
+                    .map(|c| {
+                        let m = self.canonical_open_t(c, depth, count, canon_memo);
+                        changed |= m != c;
+                        m
+                    })
+                    .collect();
+                if changed {
+                    self.inf.adt(def, args2, &mapped)
+                } else {
+                    t
+                }
+            }
+            Shape::Opaque { id, args, targs } => {
+                let args2 =
+                    map_region_list_cow(&mut self.cx.out.types, args, |r| map_reg(r, depth, count));
+                let items = self.inf.local_children(targs);
+                let mut changed = args2 != args;
+                let mapped: Vec<T> = items
+                    .into_iter()
+                    .map(|c| {
+                        let m = self.canonical_open_t(c, depth, count, canon_memo);
+                        changed |= m != c;
+                        m
+                    })
+                    .collect();
+                if changed {
+                    self.inf.opaque(id, args2, &mapped)
+                } else {
+                    t
+                }
+            }
+            Shape::Dynamic {
+                shape,
+                args,
+                targs,
+                region,
+            } => {
+                let r2 = map_reg(region, depth, count);
+                let inner = depth
+                    + self
+                        .cx
+                        .out
+                        .types
+                        .object_level(self.cx.out.types.list(shape));
+                let args2 =
+                    map_region_list_cow(&mut self.cx.out.types, args, |r| map_reg(r, inner, count));
+                let items = self.inf.local_children(targs);
+                let mut changed = r2 != region || args2 != args;
+                let mapped: Vec<T> = items
+                    .into_iter()
+                    .map(|c| {
+                        let m = self.canonical_open_t(c, inner, count, canon_memo);
+                        changed |= m != c;
+                        m
+                    })
+                    .collect();
+                if changed {
+                    self.inf.dynamic((shape, args2, r2), &mapped)
+                } else {
+                    t
+                }
+            }
+            Shape::Function {
+                binders,
+                is_unsafe,
+                c_abi,
+                params,
+                result,
+            } => {
+                let items = self.inf.local_children(params);
+                let mut changed = false;
+                let mapped: Vec<T> = items
+                    .into_iter()
+                    .map(|c| {
+                        let m = self.canonical_open_t(c, depth + 1, count, canon_memo);
+                        changed |= m != c;
+                        m
+                    })
+                    .collect();
+                let res2 = self.canonical_open_t(result, depth + 1, count, canon_memo);
+                changed |= res2 != result;
+                if changed {
+                    self.inf
+                        .function_abi(binders, &mapped, res2, is_unsafe, c_abi)
+                } else {
+                    t
+                }
+            }
+            Shape::FnItem {
+                def,
+                sig,
+                args,
+                targs,
+            } => {
+                let args2 = if args != List::EMPTY && args != self.cx.out.types.item_marker {
+                    map_region_list_cow(&mut self.cx.out.types, args, |r| map_reg(r, depth, count))
+                } else {
+                    args
+                };
+                let sig2 = self.canonical_open_t(sig, depth, count, canon_memo);
+                let items = self.inf.local_children(targs);
+                let mut changed = args2 != args || sig2 != sig;
+                let mapped: Vec<T> = items
+                    .into_iter()
+                    .map(|c| {
+                        let m = self.canonical_open_t(c, depth, count, canon_memo);
+                        changed |= m != c;
+                        m
+                    })
+                    .collect();
+                if changed {
+                    self.inf.fn_item(def, sig2, args2, &mapped)
+                } else {
+                    t
+                }
+            }
+            Shape::Var(_) | Shape::Len(_) | Shape::Closure { .. } => t,
+        }
     }
 
     /// `fn(params..) -> result` of types whose lifetimes lie outside the
@@ -1277,12 +1802,33 @@ impl Body<'_, '_> {
         Outcome::Proved
     }
 
-    /// States the body's closures' signatures as its typing completes.
+    /// States the body's closures' signatures as its typing completes,
+    /// finalizing any retained quantified-slot expectations once across
+    /// both regular and semantic views.
     pub(super) fn finish_closures(&mut self) -> TResult<()> {
         self.closure_at.clear();
         for p in std::mem::take(&mut self.closures) {
+            let mut selected = if self.cx.out.closures.expectations.is_empty() {
+                None
+            } else {
+                self.cx.out.closures.expectations.remove(&p.id)
+            };
+            if let Some(sel) = selected.as_mut()
+                && sel.slots.has_pending()
+            {
+                self.resolve_pending_slots(sel);
+            }
+            let policy = selected.as_ref().map_or(&SlotPolicy::None, |s| &s.slots);
+            let (param_annot, ret_annot) = self.closure_annotations(p.id, p.deduced);
             let mark = self.cx.out.types.len() as TyId;
-            let sig = self.resolved_closure_sig(&p)?;
+            let raw_sig = self.resolved_closure_sig(&p)?;
+            let sig = finalize_qdepth(
+                &mut self.cx.out.types,
+                raw_sig,
+                policy,
+                p.written.is_some(),
+                (param_annot, ret_annot),
+            );
             self.cx.out.types.closures[p.id as usize].sig = sig;
             // The plain types view lists an `async fn`'s own signature,
             // not its body's.
@@ -1293,6 +1839,13 @@ impl Body<'_, '_> {
             self.finish_generated(&p)?;
             let written = (p.written).and_then(|w| self.resolved_signature(w, p.deduced));
             if let Some(written) = written {
+                let written = finalize_qdepth(
+                    &mut self.cx.out.types,
+                    written,
+                    policy,
+                    false,
+                    (param_annot, ret_annot),
+                );
                 self.cx.out.closures.recs[p.id as usize].written = written;
             }
             // The body's lifetimes in it are not its binder's
@@ -1300,6 +1853,8 @@ impl Body<'_, '_> {
             // -> O` is `Input<'a>`).
             let expected = (p.expected).and_then(|e| self.resolved_signature(e, true));
             if let Some(expected) = expected {
+                let expected =
+                    finalize_qdepth(&mut self.cx.out.types, expected, policy, false, (0, false));
                 self.cx.out.closures.recs[p.id as usize].expected = expected;
             }
         }
@@ -1463,5 +2018,420 @@ impl super::Cx<'_> {
             witnesses: None,
         });
         id
+    }
+}
+
+impl Body<'_, '_> {
+    /// Returns the non-equality pending projection index attached to open
+    /// inference variable `t` (handling both single-projection and
+    /// `MANY_PROJECTIONS` roots where e.g. `FnOnce::Output` unified directly
+    /// with `Yokeable::Output`).
+    fn pending_projection_for(&mut self, t: T) -> Option<usize> {
+        let t = self.inf.shallow(t);
+        let View::Var(var) = self.view(t) else {
+            return None;
+        };
+        if let Some(at) = self.inf.pending_projection_of(var) {
+            return (!self.inf.projections[at].equality).then_some(at);
+        }
+        if self.inf.projection_state(t).is_some() {
+            return None;
+        }
+        for at in (0..self.inf.projections.len()).rev() {
+            let p = &self.inf.projections[at];
+            if p.done || p.equality {
+                continue;
+            }
+            let pvar = p.var;
+            if self.inf.shallow(pvar) == t {
+                return Some(at);
+            }
+        }
+        None
+    }
+
+    /// Which positions of closure `id`'s own signature are user-annotated
+    /// (never overwritten by restored `PendingProj` slots).
+    fn closure_annotations(&self, id: u32, deduced: bool) -> (u32, bool) {
+        if deduced {
+            return (0, false);
+        }
+        let rec = &self.cx.out.closures.recs[id as usize];
+        let ret_annot = matches!(
+            self.ast.node(NodeId::from_index(rec.node)).kind,
+            Kind::Closure { ret: Some(_), .. }
+        );
+        (rec.annotated, ret_annot)
+    }
+
+    /// Resolves any [`SlotNode::PendingProj`] entries in `selected` now that
+    /// inference has completed, normalizing each projection under `mark`/`rollback`
+    /// so no temporary types leak into any view.
+    fn resolve_pending_slots(&mut self, selected: &mut SelectedCallable) {
+        let SlotPolicy::Template { arena, .. } = &mut selected.slots else {
+            return;
+        };
+        let env = self.env();
+        let mut rewrite_memo = FxMap::default();
+        let initial_len = arena.nodes.len();
+        for idx in 0..initial_len {
+            let (def, owner, args, targs, depth) = match &arena.nodes[idx] {
+                SlotNode::PendingProj {
+                    def,
+                    owner,
+                    args,
+                    targs,
+                    depth,
+                    ..
+                } => (*def, *owner, *args, targs.clone(), *depth),
+                _ => continue,
+            };
+            let mut resolved_targs = Vec::with_capacity(targs.len());
+            let mut complete = true;
+            for &(t, child_slot) in &targs {
+                let Some(mut ty) = self.resolve(t) else {
+                    complete = false;
+                    break;
+                };
+                if child_slot != 0 {
+                    ty = rewrite_slot_ty(
+                        &mut self.cx.out.types,
+                        ty,
+                        child_slot,
+                        depth,
+                        MODE_ALLOW_PENDING,
+                        arena,
+                        &mut rewrite_memo,
+                    );
+                }
+                resolved_targs.push(ty);
+            }
+            if !complete {
+                continue;
+            }
+            let mark = self.cx.out.types.mark();
+            let list = self.cx.out.types.intern_list(&resolved_targs);
+            let raw_proj = self.cx.out.types.intern(TyKind::Projection {
+                def,
+                owner,
+                args,
+                targs: list,
+            });
+            let norm = self.cx.normalize_keeping(raw_proj, &env);
+            let mut from_memo = FxMap::default();
+            let resolved_node = arena.intern_ty(&self.cx.out.types, norm, depth, &mut from_memo);
+            self.cx.out.types.rollback(mark);
+            if let SlotNode::PendingProj { resolved, .. } = &mut arena.nodes[idx] {
+                *resolved = Some(resolved_node);
+            }
+        }
+    }
+
+    /// Collects all `QDEPTH` bound slots reachable inside inference type `t`
+    /// (including pending projections) into `(mask, extra)`.
+    fn collect_t_slots(&mut self, t: T, depth: u32, mask: &mut u64, extra: &mut Vec<u32>) {
+        use super::quantified::{local_slot, visit_regions};
+        let t = self.inf.shallow(t);
+        if let Some(ty) = t.as_canon() {
+            visit_regions(
+                &self.cx.out.types,
+                &[(ty, depth)],
+                true,
+                false,
+                &mut |r, d| {
+                    if let Some(slot) = local_slot(r, d) {
+                        record_slot(slot, mask, extra);
+                    }
+                    false
+                },
+            );
+            return;
+        }
+        if let View::Var(_) = self.view(t) {
+            if let Some(at) = self.pending_projection_for(t) {
+                let args = self.inf.projections[at].args;
+                let targs = self.inf.projections[at].targs.clone();
+                for &raw in self.cx.out.types.list(args) {
+                    if let Some(slot) = local_slot(Region::from_raw(raw), depth) {
+                        record_slot(slot, mask, extra);
+                    }
+                }
+                for child in targs {
+                    self.collect_t_slots(child, depth, mask, extra);
+                }
+            }
+            return;
+        }
+        let Some(shape) = self.inf.local_shape(t) else {
+            return;
+        };
+        let note_list =
+            |types: &Types, list: List, d: u32, mask: &mut u64, extra: &mut Vec<u32>| {
+                for &raw in types.list(list) {
+                    if let Some(slot) = local_slot(Region::from_raw(raw), d) {
+                        record_slot(slot, mask, extra);
+                    }
+                }
+            };
+        match shape {
+            Shape::Reference(_, r, inner) => {
+                if let Some(slot) = local_slot(r, depth) {
+                    record_slot(slot, mask, extra);
+                }
+                self.collect_t_slots(inner, depth, mask, extra);
+            }
+            Shape::Tuple(s, e) => {
+                for c in self.inf.local_children((s, e)) {
+                    self.collect_t_slots(c, depth, mask, extra);
+                }
+            }
+            Shape::Array(e, _)
+            | Shape::ArrayN(e, _)
+            | Shape::Slice(e)
+            | Shape::Pattern(e, _)
+            | Shape::Pointer(_, e) => self.collect_t_slots(e, depth, mask, extra),
+            Shape::Adt { args, targs, .. }
+            | Shape::Opaque { args, targs, .. }
+            | Shape::Closure { args, targs, .. } => {
+                note_list(&self.cx.out.types, args, depth, mask, extra);
+                for c in self.inf.local_children(targs) {
+                    self.collect_t_slots(c, depth, mask, extra);
+                }
+            }
+            Shape::FnItem {
+                sig, args, targs, ..
+            } => {
+                if args != List::EMPTY && args != self.cx.out.types.item_marker {
+                    note_list(&self.cx.out.types, args, depth, mask, extra);
+                }
+                self.collect_t_slots(sig, depth, mask, extra);
+                for c in self.inf.local_children(targs) {
+                    self.collect_t_slots(c, depth, mask, extra);
+                }
+            }
+            Shape::Dynamic {
+                shape,
+                args,
+                targs,
+                region,
+            } => {
+                if let Some(slot) = local_slot(region, depth) {
+                    record_slot(slot, mask, extra);
+                }
+                let inner = depth
+                    + self
+                        .cx
+                        .out
+                        .types
+                        .object_level(self.cx.out.types.list(shape));
+                note_list(&self.cx.out.types, args, inner, mask, extra);
+                for c in self.inf.local_children(targs) {
+                    self.collect_t_slots(c, inner, mask, extra);
+                }
+            }
+            Shape::Function { params, result, .. } => {
+                for c in self.inf.local_children(params) {
+                    self.collect_t_slots(c, depth + 1, mask, extra);
+                }
+                self.collect_t_slots(result, depth + 1, mask, extra);
+            }
+            Shape::Var(_) | Shape::Len(_) => {}
+        }
+    }
+
+    /// Builds a [`SlotNode`] subtree from open inference type `t` at selection
+    /// time: pending projections record their own bound slots, while ordinary
+    /// inference variables become [`SlotNode::None`].
+    fn slot_from_t(
+        &mut self,
+        arena: &mut SlotArena,
+        t: T,
+        depth: u32,
+        memo: &mut FxMap<(TyId, u32), u32>,
+    ) -> u32 {
+        use super::quantified::local_slot;
+        let t = self.inf.shallow(t);
+        if let Some(ty) = t.as_canon() {
+            return arena.intern_ty(&self.cx.out.types, ty, depth, memo);
+        }
+        if let View::Var(_) = self.view(t) {
+            let Some(at) = self.pending_projection_for(t) else {
+                return 0;
+            };
+            let (mut mask, mut extra) = (0u64, Vec::new());
+            let (def, owner, args) = (
+                self.inf.projections[at].def,
+                self.inf.projections[at].owner,
+                self.inf.projections[at].args,
+            );
+            let targs = self.inf.projections[at].targs.clone();
+            for &raw in self.cx.out.types.list(args) {
+                if let Some(slot) = local_slot(Region::from_raw(raw), depth) {
+                    record_slot(slot, &mut mask, &mut extra);
+                }
+            }
+            let mut targ_slots = Vec::with_capacity(targs.len());
+            for child in targs {
+                self.collect_t_slots(child, depth, &mut mask, &mut extra);
+                let child_slot = self.slot_from_t(arena, child, depth, memo);
+                targ_slots.push((child, child_slot));
+            }
+            return if mask == 0 && extra.is_empty() {
+                0
+            } else {
+                arena.push(SlotNode::PendingProj {
+                    def,
+                    owner,
+                    args,
+                    targs: targ_slots.into_boxed_slice(),
+                    depth,
+                    mask,
+                    extra: extra.into_boxed_slice(),
+                    resolved: None,
+                })
+            };
+        }
+        let Some(shape) = self.inf.local_shape(t) else {
+            return 0;
+        };
+        let region_slots = |types: &Types, list: List, d: u32| -> Box<[Option<u32>]> {
+            types
+                .list(list)
+                .iter()
+                .map(|&raw| local_slot(Region::from_raw(raw), d))
+                .collect()
+        };
+        match shape {
+            Shape::Reference(_, region, referent) => {
+                let slot = local_slot(region, depth);
+                let ref_id = self.slot_from_t(arena, referent, depth, memo);
+                if slot.is_none() && ref_id == 0 {
+                    0
+                } else {
+                    arena.push(SlotNode::Reference {
+                        slot,
+                        referent: ref_id,
+                    })
+                }
+            }
+            Shape::Tuple(start, end) => {
+                let kids: Box<[u32]> = self
+                    .inf
+                    .local_children((start, end))
+                    .into_iter()
+                    .map(|c| self.slot_from_t(arena, c, depth, memo))
+                    .collect();
+                if kids.iter().all(|&s| s == 0) {
+                    0
+                } else {
+                    arena.push(SlotNode::Tuple(kids))
+                }
+            }
+            Shape::Array(e, _)
+            | Shape::ArrayN(e, _)
+            | Shape::Slice(e)
+            | Shape::Pattern(e, _)
+            | Shape::Pointer(_, e) => {
+                let inner = self.slot_from_t(arena, e, depth, memo);
+                if inner == 0 {
+                    0
+                } else {
+                    arena.push(SlotNode::Elem(inner))
+                }
+            }
+            Shape::Adt { args, targs, .. }
+            | Shape::Opaque { args, targs, .. }
+            | Shape::Closure { args, targs, .. } => {
+                let args = region_slots(&self.cx.out.types, args, depth);
+                let targs: Box<[u32]> = self
+                    .inf
+                    .local_children(targs)
+                    .into_iter()
+                    .map(|c| self.slot_from_t(arena, c, depth, memo))
+                    .collect();
+                if args.iter().all(Option::is_none) && targs.iter().all(|&s| s == 0) {
+                    0
+                } else {
+                    arena.push(SlotNode::Applied { args, targs })
+                }
+            }
+            Shape::FnItem {
+                sig, args, targs, ..
+            } => {
+                let args = if args != List::EMPTY && args != self.cx.out.types.item_marker {
+                    region_slots(&self.cx.out.types, args, depth)
+                } else {
+                    Box::new([])
+                };
+                let sig_id = self.slot_from_t(arena, sig, depth, memo);
+                let targs: Box<[u32]> = self
+                    .inf
+                    .local_children(targs)
+                    .into_iter()
+                    .map(|c| self.slot_from_t(arena, c, depth, memo))
+                    .collect();
+                if sig_id == 0 && args.iter().all(Option::is_none) && targs.iter().all(|&s| s == 0)
+                {
+                    0
+                } else {
+                    arena.push(SlotNode::FnItem {
+                        sig: sig_id,
+                        args,
+                        targs,
+                    })
+                }
+            }
+            Shape::Dynamic {
+                shape,
+                args,
+                targs,
+                region,
+            } => {
+                let reg_slot = local_slot(region, depth);
+                let inner = depth
+                    + self
+                        .cx
+                        .out
+                        .types
+                        .object_level(self.cx.out.types.list(shape));
+                let args = region_slots(&self.cx.out.types, args, inner);
+                let targs: Box<[u32]> = self
+                    .inf
+                    .local_children(targs)
+                    .into_iter()
+                    .map(|c| self.slot_from_t(arena, c, inner, memo))
+                    .collect();
+                if reg_slot.is_none()
+                    && args.iter().all(Option::is_none)
+                    && targs.iter().all(|&s| s == 0)
+                {
+                    0
+                } else {
+                    arena.push(SlotNode::Dynamic {
+                        region: reg_slot,
+                        args,
+                        targs,
+                    })
+                }
+            }
+            Shape::Function { params, result, .. } => {
+                let ps: Box<[u32]> = self
+                    .inf
+                    .local_children(params)
+                    .into_iter()
+                    .map(|c| self.slot_from_t(arena, c, depth + 1, memo))
+                    .collect();
+                let res = self.slot_from_t(arena, result, depth + 1, memo);
+                if ps.iter().all(|&s| s == 0) && res == 0 {
+                    0
+                } else {
+                    arena.push(SlotNode::Function {
+                        params: ps,
+                        result: res,
+                    })
+                }
+            }
+            Shape::Var(_) | Shape::Len(_) => 0,
+        }
     }
 }

@@ -1238,7 +1238,12 @@ impl Cx<'_> {
                         })
                         .collect()
                 });
-                let targs = self.type_args(lower, node, &written, def, Omitted::Default)?;
+                let saved_regions = lower.path_regions.replace(args);
+                lower.path_lifetimes = Some((node, def));
+                let targs_res = self.type_args(lower, node, &written, def, Omitted::Default);
+                let args = lower.path_regions.take().unwrap_or_default();
+                lower.path_regions = saved_regions;
+                let targs = targs_res?;
                 let mark = lower
                     .infer
                     .as_ref()
@@ -1383,16 +1388,19 @@ impl Cx<'_> {
                 // signature binder's indices before the path's own
                 // (`W<'a, &'b u8>` numbers `'b` first:
                 // `declaration-nominal-conditional-lifetime`).
-                let mut targs = match self.params_of(def).is_empty() {
-                    true => Vec::new(),
+                let saved_regions = lower.path_regions.take();
+                let targs_res = match self.params_of(def).is_empty() {
+                    true => Ok(Vec::new()),
                     false => {
                         lower.containers = self.container_defaults(def);
                         lower.path_lifetimes = Some((node, def));
-                        lower.path_regions = None;
-                        self.type_args(lower, node, &written, def, Omitted::Default)?
+                        self.type_args(lower, node, &written, def, Omitted::Default)
                     }
                 };
-                let args = match lower.path_regions.take() {
+                let own_regions = lower.path_regions.take();
+                lower.path_regions = saved_regions;
+                let mut targs = targs_res?;
+                let args = match own_regions {
                     Some(args) => args,
                     None => self.lifetime_args(lower, node, def)?,
                 };

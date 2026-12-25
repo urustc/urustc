@@ -22,8 +22,141 @@
 //! order and, within a root, their places' order.
 
 use super::closure::{Capture, CaptureMode, Step};
-use super::ty::{List, Region, TyId, TyKind};
-use super::{Cx, Fact, TResult, TypeError};
+use super::ty::{List, Region, TyId, TyKind, Types};
+use super::{AdjustKind, CastKind, Cx, Fact, TResult, TypeError};
+
+/// Shared typed description of a `&mut T` raw-pointer reborrow — either a
+/// coercion ([`AdjustKind::RawPointer`]) or a direct cast
+/// ([`CastKind::PointerToPointer`]) — exposing the reborrowed operand node,
+/// raw pointer target type, and access mode (`Shared` for `*const T`,
+/// `Mutable` for `*mut T`). Consumed by both capture analysis and body
+/// construction so both phases classify reborrows identically.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct RawReborrow {
+    pub operand: NodeId,
+    pub target: TyId,
+    pub mode: CaptureMode,
+}
+
+impl RawReborrow {
+    pub(crate) fn is_mutable(self) -> bool {
+        self.mode == CaptureMode::Mutable
+    }
+}
+
+fn raw_pointer_mode(types: &Types, target: TyId) -> Option<CaptureMode> {
+    match types.kind(target) {
+        TyKind::Pointer { mutable, .. } => Some(if mutable {
+            CaptureMode::Mutable
+        } else {
+            CaptureMode::Shared
+        }),
+        _ => None,
+    }
+}
+
+/// The raw-pointer coercion reborrow at `node` itself when `node` has type
+/// `&mut T` and an [`AdjustKind::RawPointer`] adjustment.
+pub(crate) fn raw_reborrow_at<'a>(
+    types: &Types,
+    ty: impl Fn(NodeId) -> TyId,
+    facts: impl Fn(NodeId) -> &'a [(u64, Fact)],
+    node: NodeId,
+) -> Option<RawReborrow> {
+    let node_ty = ty(node);
+    if node_ty == NONE || !matches!(types.kind(node_ty), TyKind::Reference { mutable: true, .. }) {
+        return None;
+    }
+    facts(node).iter().find_map(|&(_, f)| match f {
+        Fact::Adjust {
+            kind: AdjustKind::RawPointer,
+            target,
+        } => Some(RawReborrow {
+            operand: node,
+            target,
+            mode: raw_pointer_mode(types, target)?,
+        }),
+        _ => None,
+    })
+}
+
+/// The raw-pointer coercion reborrow at `node` or through unadjusted
+/// `Kind::Group` wrappers.
+pub(crate) fn raw_reborrow_under_groups<'a>(
+    ast: &Ast,
+    types: &Types,
+    ty: impl Fn(NodeId) -> TyId,
+    facts: impl Fn(NodeId) -> &'a [(u64, Fact)],
+    mut node: NodeId,
+) -> Option<RawReborrow> {
+    loop {
+        if let Some(found) = raw_reborrow_at(types, &ty, &facts, node) {
+            return Some(found);
+        }
+        if facts(node)
+            .iter()
+            .any(|&(_, f)| matches!(f, Fact::Adjust { .. }))
+        {
+            return None;
+        }
+        match ast.node(node).kind {
+            Kind::Group(inner) => node = inner,
+            _ => return None,
+        }
+    }
+}
+
+/// The raw-pointer cast reborrow fact on `Kind::Cast` node `node` when it
+/// casts `&mut T` to `*const T` or `*mut T`, regardless of whether the
+/// operand is a place expression or already adjusted.
+pub(crate) fn cast_raw_reborrow_fact<'a>(
+    ast: &Ast,
+    types: &Types,
+    facts: impl Fn(NodeId) -> &'a [(u64, Fact)],
+    node: NodeId,
+) -> Option<RawReborrow> {
+    let Kind::Cast { value, .. } = ast.node(node).kind else {
+        return None;
+    };
+    facts(node).iter().find_map(|&(_, f)| match f {
+        Fact::Cast {
+            kind: CastKind::PointerToPointer,
+            source,
+            target,
+        } if matches!(types.kind(source), TyKind::Reference { mutable: true, .. }) => {
+            Some(RawReborrow {
+                operand: value,
+                target,
+                mode: raw_pointer_mode(types, target)?,
+            })
+        }
+        _ => None,
+    })
+}
+
+/// The raw-pointer cast reborrow on `Kind::Cast` node `node` when its `&mut T`
+/// operand (through any `Kind::Group` wrappers) carries no adjustments of its
+/// own, so a place operand is reborrowed in place rather than moved.
+pub(crate) fn cast_raw_reborrow<'a>(
+    ast: &Ast,
+    types: &Types,
+    facts: impl Fn(NodeId) -> &'a [(u64, Fact)],
+    adjusted: impl Fn(NodeId) -> bool,
+    node: NodeId,
+) -> Option<RawReborrow> {
+    let reborrow = cast_raw_reborrow_fact(ast, types, &facts, node)?;
+    let mut inner = reborrow.operand;
+    loop {
+        if adjusted(inner) {
+            return None;
+        }
+        match ast.node(inner).kind {
+            Kind::Group(child) => inner = child,
+            _ => break,
+        }
+    }
+    Some(reborrow)
+}
 
 /// Trait obligations on closure types met before capture analysis stated
 /// their environments (rustc's are ambiguous until upvar inference and
@@ -1240,10 +1373,10 @@ impl Walk<'_, '_> {
                     return;
                 }
             }
-            if let Some(mode) = self.raw_reborrow_mode(node) {
+            if let Some(reborrow) = self.raw_reborrow(node) {
                 self.deref(&mut p);
-                self.index_operands(node);
-                self.record(p, mode, node);
+                self.index_operands(reborrow.operand);
+                self.record(p, reborrow.mode, reborrow.operand);
                 return;
             }
             if self.reborrowed_argument(node, p.ty) {
@@ -1303,81 +1436,35 @@ impl Walk<'_, '_> {
         inner && !types.binds_within(target, 1) && types.unshift(target, 1) == ty
     }
 
-    /// The capture mode when `node` (under any groups) is a `&mut T` place
-    /// coerced to a raw pointer (`Fact::Adjust { kind: RawPointer, target }`),
-    /// matching [`crate::bodies`]'s raw-pointer reborrow: `*const T` reborrows
-    /// shared (`Fn`), `*mut T` reborrows mutably (`FnMut`).
-    fn raw_reborrow_mode(&self, mut node: NodeId) -> Option<CaptureMode> {
-        loop {
-            let ty = self.ty(node);
-            if ty != NONE
-                && matches!(
-                    self.cx.out.types.kind(ty),
-                    TyKind::Reference { mutable: true, .. }
-                )
-                && let Some(mode) = self.facts(node).iter().find_map(|&(_, f)| match f {
-                    Fact::Adjust {
-                        kind: super::AdjustKind::RawPointer,
-                        target,
-                    } => match self.cx.out.types.kind(target) {
-                        TyKind::Pointer { mutable, .. } => Some(if mutable {
-                            CaptureMode::Mutable
-                        } else {
-                            CaptureMode::Shared
-                        }),
-                        _ => None,
-                    },
-                    _ => None,
-                })
-            {
-                return Some(mode);
-            }
-            match self.ast.node(node).kind {
-                Kind::Group(inner) => node = inner,
-                _ => return None,
-            }
-        }
+    /// Whether `node` carries any adjustment fact.
+    fn has_adjust(&self, node: NodeId) -> bool {
+        self.facts(node)
+            .iter()
+            .any(|&(_, f)| matches!(f, Fact::Adjust { .. }))
     }
 
-    /// The capture mode when cast `node` casts a `&mut T` place operand
-    /// `value` (without its own adjustment) directly to `*const T` or
-    /// `*mut T`, matching `bodies::place::Builder::cast_reborrows_place`.
-    fn cast_reborrow_mode(&self, node: NodeId, value: NodeId) -> Option<CaptureMode> {
-        let mut inner = value;
-        loop {
-            if self
-                .facts(inner)
-                .iter()
-                .any(|&(_, f)| matches!(f, Fact::Adjust { .. }))
-            {
-                return None;
-            }
-            match self.ast.node(inner).kind {
-                Kind::Group(child) => inner = child,
-                _ => break,
-            }
-        }
-        self.facts(node).iter().find_map(|&(_, f)| match f {
-            Fact::Cast {
-                kind: super::CastKind::PointerToPointer,
-                source,
-                target,
-            } if matches!(
-                self.cx.out.types.kind(source),
-                TyKind::Reference { mutable: true, .. }
-            ) =>
-            {
-                match self.cx.out.types.kind(target) {
-                    TyKind::Pointer { mutable, .. } => Some(if mutable {
-                        CaptureMode::Mutable
-                    } else {
-                        CaptureMode::Shared
-                    }),
-                    _ => None,
-                }
-            }
-            _ => None,
-        })
+    /// Typed raw-pointer coercion reborrow at `node` (under any unadjusted
+    /// groups), shared with [`crate::bodies::place`].
+    fn raw_reborrow(&self, node: NodeId) -> Option<RawReborrow> {
+        raw_reborrow_under_groups(
+            self.ast,
+            &self.cx.out.types,
+            |n| self.ty(n),
+            |n| self.facts(n),
+            node,
+        )
+    }
+
+    /// Typed raw-pointer cast reborrow at `node`, shared with
+    /// [`crate::bodies::place`].
+    fn cast_reborrow(&self, node: NodeId) -> Option<RawReborrow> {
+        cast_raw_reborrow(
+            self.ast,
+            &self.cx.out.types,
+            |n| self.facts(n),
+            |n| self.has_adjust(n),
+            node,
+        )
     }
 
     /// The index operands inside a place expression.
@@ -1574,12 +1661,12 @@ impl Walk<'_, '_> {
                 }
             }
             Kind::Cast { value, .. } => {
-                if let Some(mode) = self.cast_reborrow_mode(node, value)
-                    && let Some(mut p) = self.place(value)
+                if let Some(reborrow) = self.cast_reborrow(node)
+                    && let Some(mut p) = self.place(reborrow.operand)
                 {
                     self.deref(&mut p);
-                    self.index_operands(value);
-                    self.record(p, mode, value);
+                    self.index_operands(reborrow.operand);
+                    self.record(p, reborrow.mode, reborrow.operand);
                 } else {
                     self.consume(value);
                 }
@@ -1909,7 +1996,7 @@ impl Walk<'_, '_> {
     /// Whether a coercion reborrows `value`.
     fn is_reborrowed(&self, value: NodeId) -> bool {
         let reborrow = |&(_, fact): &(u64, Fact)| matches!(fact, Fact::Reborrow { .. });
-        self.facts(value).iter().any(reborrow) || self.raw_reborrow_mode(value).is_some()
+        self.facts(value).iter().any(reborrow) || self.raw_reborrow(value).is_some()
     }
 
     fn binding_ty(&self, pat: NodeId) -> TyId {

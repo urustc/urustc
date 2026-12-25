@@ -1971,9 +1971,9 @@ impl<'a> Builder<'a> {
             Kind::Binary { op, left, right } => self.binary_start(node, op, left, right),
             Kind::Cast { value, .. } => {
                 self.push(Task::Cast(node));
-                if self.cast_reborrows_place(node).is_some() {
+                if let Some(reborrow) = self.cast_reborrows_place(node) {
                     self.push(Task::CastReborrow(node));
-                    self.place(value);
+                    self.place(reborrow.operand);
                 } else {
                     if let Some(operand) = self.direct_cast_operand(node, value) {
                         self.direct_casts.push(operand.index());
@@ -2386,7 +2386,7 @@ impl<'a> Builder<'a> {
                     // A raw pointer holds no loan: its conversion is a cast,
                     // not a retained constraint.
                     AdjustKind::RawPointer => match self.raw_reborrow(node) {
-                        Some(_) => self.raw_borrow(node, Place::Temporary(v), target),
+                        Some(reborrow) => self.raw_borrow(reborrow, Place::Temporary(v)),
                         None => self.value(
                             target,
                             Rvalue::Cast {
@@ -2641,19 +2641,13 @@ impl<'a> Builder<'a> {
         // A mutable reference cast to a raw pointer is reborrowed first,
         // as at a coercion site (`pointer-join`: `&mut a as *mut u8`
         // through a temporary).
-        if kind == CastKind::PointerToPointer
-            && matches!(
-                self.typed.types.kind(source),
-                TyKind::Reference { mutable: true, .. }
-            )
+        if let Some(reborrow) = self.cast_raw_reborrow_fact(node)
             && self.cast_reborrows_place(node).is_none()
-            && let Kind::Cast { value: operand, .. } = self.ast.node(node).kind
         {
-            value = match self.typed.types.kind(self.ty(node)) {
-                TyKind::Pointer { mutable: false, .. } => {
-                    self.raw_borrow(operand, Place::Temporary(value), self.ty(node))
-                }
-                _ => self.reborrow(operand, Place::Temporary(value)),
+            value = if !reborrow.is_mutable() {
+                self.raw_borrow(reborrow, Place::Temporary(value))
+            } else {
+                self.reborrow(reborrow.operand, Place::Temporary(value))
             };
         }
         let v = self.value(self.ty(node), Rvalue::Cast { kind, value }, node);
