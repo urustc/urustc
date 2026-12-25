@@ -42,11 +42,13 @@ def locked(folder):
     return {(each['name'], each['version'], each['source'], each.get('checksum')) for each in packages if 'source' in each}
 
 
-def fetch_crates(folder, cache, cargo):
+def fetch_crates(folder, cache, cargo, update_lock=False):
     """Fetches the crates that the lock file of `folder` names without mutating the shared source tree.
 
     Tries `--locked` first. If Cargo needs to prune unused lockfile entries, runs inside a disposable copy and verifies
     against the immutable original `Cargo.lock` on every attempt so no new package can ever be accepted or cached.
+    When `update_lock` is true (for a caller-owned private working copy whose local path dependency changed), copies
+    the verified pruned `Cargo.lock` back so subsequent `--locked` builds succeed.
     """
     before = locked(folder)
     env = environment(cache, cargo)
@@ -56,12 +58,21 @@ def fetch_crates(folder, cache, cargo):
         if not run.returncode:
             return
         with tempfile.TemporaryDirectory(prefix='rustc-perf-fetch-') as scratch:
-            copy = Path(scratch) / folder.name
+            root = Path(scratch)
+            # Preserve relative path-dependencies such as `../../benchlib` in runtime benchmarks.
+            if (folder.parent.parent / 'benchlib').is_dir():
+                (root / 'benchlib').symlink_to(folder.parent.parent / 'benchlib', target_is_directory=True)
+                copy = root / 'programs' / folder.name
+                copy.parent.mkdir(parents=True, exist_ok=True)
+            else:
+                copy = root / folder.name
             shutil.copytree(folder, copy, symlinks=True)
             run = subprocess.run([cargo, 'fetch', '--target', TARGET], cwd=copy, env=env,
                                  capture_output=True, text=True)
             if not run.returncode:
                 if added := locked(copy) - before:
                     raise RuntimeError(f'{folder.name}: the lock file does not name {sorted(each[:2] for each in added)}')
+                if update_lock:
+                    shutil.copyfile(copy / 'Cargo.lock', folder / 'Cargo.lock')
                 return
     raise RuntimeError(f'{folder.name}: the crates are not available: {run.stderr[-1000:]}')

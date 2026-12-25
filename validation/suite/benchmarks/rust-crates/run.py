@@ -102,6 +102,7 @@ class Crate:
         elapsed = time.monotonic() - started
         log = (folder / 'log').read_text()
         if self.args.logs:
+            self.args.logs.mkdir(parents=True, exist_ok=True)
             (self.args.logs / f'{self.name}-O{self.level}-{label}.log').write_text(log)
         cargo_failed = [unit for unit in failed if unit[0] == costs.CARGO_FAILURE_NAME]
         unit_failed = [unit for unit in failed if unit[0] != costs.CARGO_FAILURE_NAME]

@@ -50,7 +50,7 @@ def sources(cache, cargo, names, work):
     shutil.copytree(Path(__file__).resolve().parent / 'benchlib', work / 'benchlib')
     folders = {name: work / 'programs' / name for name in names}
     for folder in folders.values():
-        rustc_perf.fetch_crates(folder, cache, cargo)
+        rustc_perf.fetch_crates(folder, cache, cargo, update_lock=True)
     return folders
 
 
@@ -62,6 +62,7 @@ def build(name, folder, label, level, args, directory):
     done, failed = crates.costs.build(args.compilers[label], options, directory, rustc_perf.environment(args.cache, args.cargo))
     log = (directory / 'log').read_text()
     if args.logs:
+        args.logs.mkdir(parents=True, exist_ok=True)
         (args.logs / f'{name}-O{level}-{label}-build.log').write_text(log)
     program, kept = directory / f'target/release/{name}-bench', directory / name
     cargo_failed = any(unit[0] == crates.costs.CARGO_FAILURE_NAME for unit in failed)
