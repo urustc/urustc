@@ -373,6 +373,7 @@ def publish(args):
         raise ValueError('publication requires a complete result of the suite')
     if not re.fullmatch('[0-9a-f]{40}', args.revision) or data['revision'] != args.revision or data['dirty']:
         raise ValueError('results do not describe the clean measured revision')
+    badges.metrics(args.suite, document)
     text = markdown(document) + f'\n[CI run and complete artifacts]({args.run_url}) · [Results](results.json)\n'
     platform, directory = hosts.hosted_platform(data['cpu']), args.target / args.suite
     for folder in (directory / platform, directory / 'history' / args.revision / platform):

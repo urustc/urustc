@@ -50,6 +50,60 @@ def codegen(instructions, measure='cachegrind'):
         dict(kind='text', name='bench', values=[dict(bytes=300, spread=0), dict(bytes=200, spread=0)])]})
 
 
+def rust_std(measure='instructions'):
+    document = self_build()
+    for name in ('builds', 'units', 'paired'):
+        del document[name]
+    document['metadata']['measure'] = measure
+    core = dict(urustc=dict(cpu=4.0, seconds=2.0, instructions=8e9, memory=2e8, code=6e5),
+                rustc=dict(cpu=10.0, seconds=8.0, instructions=20e9, memory=4e8, code=3e5))
+    return dict(document, suite='rust-std', speeds={'compile-O3': 2.5},
+                library=dict(crates={'core': core}, total=core,
+                             apart=dict(urustc={'compiler_builtins': dict(cpu=0.4)}, rustc={})))
+
+
+def rust_crates(failed=True, measure='instructions'):
+    document = self_build()
+    for name in ('builds', 'units', 'paired'):
+        del document[name]
+    document['metadata']['measure'] = measure
+    ok_row = dict(name='syn-2.0.101', level='3', status='ok',
+                  cpu=rust.timing.summarize(rows(10.0, 4.0)),
+                  instructions=rust.timing.summarize(rows(20e9, 8e9)),
+                  memory=dict(urustc=1.5e8, rustc=3e8),
+                  elapsed=dict(urustc=3.0, rustc=7.0),
+                  dependencies=dict(units=4, urustc=dict(cpu=2.0, instructions=4e9),
+                                    rustc=dict(cpu=5.0, instructions=10e9)))
+    crate_rows = [ok_row]
+    if failed:
+        crate_rows.append(dict(name='eza-0.21.2', level='3', status='failed',
+                               errors=['error: trait bound not satisfied (eza/src/main.rs:1:1)'],
+                               elapsed=dict(urustc=1.0, rustc=9.0),
+                               dependencies=dict(units=2, urustc=dict(cpu=1.0, instructions=2e9),
+                                                 rustc=dict(cpu=3.0, instructions=6e9))))
+    out = dict(document, suite='rust-crates', crates=crate_rows)
+    rust.judged(out, crate_rows, {'3': 'compile-O3'}, lambda row: row['cpu']['ratio'])
+    out['failures']['compile-O0'] = 0
+    out['speeds']['compile-O0'] = 2.0
+    return out
+
+
+def rust_runtime(failed=True):
+    document = self_build()
+    for name in ('builds', 'units', 'paired'):
+        del document[name]
+    ok_row = dict(name='parsing', level='3', status='ok', errors=[], mean=0.8,
+                  benchmarks={'json': dict(urustc=dict(cpu=0.008, instructions=16e6),
+                                           rustc=dict(cpu=0.010, instructions=20e6))})
+    program_rows = [ok_row]
+    if failed:
+        program_rows.append(dict(name='svg', level='3', status='failed',
+                                 errors=['error: index implementation is ambiguous']))
+    out = dict(document, suite='rust-runtime', programs=program_rows)
+    rust.judged(out, program_rows, {'3': 'runtime'}, lambda row: row['mean'])
+    return out
+
+
 class Reports(TestCase):
     def test_self_build_report_has_builds_units_and_generated_code(self):
         text = rust.markdown(self_build())
@@ -91,6 +145,26 @@ class Reports(TestCase):
         self.assertEqual(found['steady'], 1)
         self.assertEqual(rust.changes(codegen(3e6, 'perf'), [codegen(2e6)])['steady'], 0)
 
+    def test_std_crates_and_runtime_reports_cover_tables_and_failures(self):
+        std_text = rust.markdown(rust_std())
+        self.assertIn('| core | 4.00 | 10.00 | 0.40 | 2.00 | 8.00 | 0.25 | 8,000 | 20,000 | 0.40 | 200 | 400 | 0.50 | 600 | 300 | 2.00 |', std_text)
+        self.assertIn('`compiler_builtins` (urustc, 0.40 CPU s)', std_text)
+
+        crates_text = rust.markdown(rust_crates(failed=True))
+        self.assertIn('## Crates that fail', crates_text)
+        self.assertIn('* **eza-0.21.2** at `-O3`', crates_text)
+        self.assertIn('| syn-2.0.101 | 4.00 | 10.00 | 0.40 | 8,000 | 20,000 | 0.40 | 150 | 300 |', crates_text)
+        self.assertIn('| eza-0.21.2 | fails | - | - | - | - | - | - | - |', crates_text)
+
+        runtime_text = rust.markdown(rust_runtime(failed=True))
+        self.assertIn('## Programs that fail', runtime_text)
+        self.assertIn('* **svg** at `-O3`', runtime_text)
+        self.assertIn('| parsing | 1.25× |', runtime_text)
+        self.assertIn('| parsing: json | 8.00 | 10.00 | 0.80 | 16 | 20 | 0.80 |', runtime_text)
+
+        self.assertNotIn('## Crates that fail', rust.markdown(rust_crates(failed=False)))
+        self.assertNotIn('## Programs that fail', rust.markdown(rust_runtime(failed=False)))
+
 
 class Publication(TestCase):
     def setUp(self):
@@ -128,7 +202,30 @@ class Publication(TestCase):
         for changed in (dict(revision='b' * 40), dict(suite='rust-codegen')):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
                 self.publish(document, **changed)
+        invalid = rust_std()
+        invalid['speeds']['compile-O3'] = 0.0
+        with self.assertRaises(ValueError):
+            self.publish(invalid)
+        missing = rust_crates(failed=False)
+        del missing['speeds']['compile-O3']
+        with self.assertRaises(KeyError):
+            self.publish(missing)
         self.assertEqual(list(self.target.iterdir()), [])
+
+    def test_publishes_std_crates_and_runtime_badges_including_failures(self):
+        self.publish(rust_std())
+        self.assertIn('2.50×', (self.target / 'rust-std/epyc-compile-O3-rustc.svg').read_text())
+        self.assertFalse((self.target / 'rust-std/epyc-compile-O0-rustc.svg').exists())
+
+        self.publish(rust_crates(failed=True))
+        self.assertIn('2.00×', (self.target / 'rust-crates/epyc-compile-O0-rustc.svg').read_text())
+        self.assertIn('1 failing', (self.target / 'rust-crates/epyc-compile-O3-rustc.svg').read_text())
+
+        self.publish(rust_runtime(failed=True))
+        self.assertIn('1 failing', (self.target / 'rust-runtime/epyc-runtime-rustc.svg').read_text())
+
+        self.publish(rust_runtime(failed=False))
+        self.assertIn('1.25×', (self.target / 'rust-runtime/epyc-runtime-rustc.svg').read_text())
 
 
 class Measurements(TestCase):

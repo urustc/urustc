@@ -345,6 +345,67 @@
           }
         }
       ]
+    },
+    {
+      "id": "rust-std",
+      "name": "Build Rust's standard library",
+      "kind": "build",
+      "documentation": "benchmarks/rust-std/README.md",
+      "configurations": [
+        {
+          "id": "default",
+          "name": "Standard library crates from rust-src against rustc 1.98.0",
+          "optimizations": [
+            "O3"
+          ],
+          "parameters": {
+            "target": "x86_64-unknown-linux-gnu",
+            "panic": "unwind",
+            "codegen_units": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "rust-crates",
+      "name": "Compile well-known Rust crates",
+      "kind": "benchmark",
+      "documentation": "benchmarks/rust-crates/README.md",
+      "configurations": [
+        {
+          "id": "default",
+          "name": "20 rustc-perf crates against rustc 1.98.0",
+          "optimizations": [
+            "O0",
+            "O3"
+          ],
+          "parameters": {
+            "target": "x86_64-unknown-linux-gnu",
+            "codegen_units": 1,
+            "crates": 20
+          }
+        }
+      ]
+    },
+    {
+      "id": "rust-runtime",
+      "name": "Run programs of well-known Rust crates",
+      "kind": "benchmark",
+      "documentation": "benchmarks/rust-runtime/README.md",
+      "configurations": [
+        {
+          "id": "default",
+          "name": "12 rustc-perf runtime programs against rustc 1.98.0",
+          "optimizations": [
+            "O3"
+          ],
+          "parameters": {
+            "target": "x86_64-unknown-linux-gnu",
+            "codegen_units": 1,
+            "programs": 12
+          }
+        }
+      ]
     }
   ]
 }
