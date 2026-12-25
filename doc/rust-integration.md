@@ -20,7 +20,7 @@ Two input digests in the RustGM generic-bounds manifest were stale before the im
 | Lexer, literals, token trees, attributes, parser, macro expansion and names | `crates/frontend-rust/src/{lexer,literal,tree,attr,syntax,macros,expand,names}` |
 | Types, traits, bodies, constants, ownership, regions, loans, drops and lints | `types`, `bodies`, `constants`, `ownership`, `regions`, `loans`, `drops` and `lints` in the same crate |
 | Generic instances and crate metadata | `monomorphization` and `metadata` |
-| Lowering | `lower` builds the frontend's own records. `lowered/convert` states them in the shared model of `crates/lowir`. |
+| Lowering | `lower` finishes procedures in `lowered/convert` using the shared body vectors of `crates/lowir`. `lowered/text` writes explicit listings. |
 | Knowledge of the original library sources, such as language items and intrinsics | `sysroot` |
 | Command line, files, linking, sysroot installation and the macro host | `crates/driver/src/rust` |
 | Allocator of the compiler thread, stack and other host services | `crates/host` |
@@ -48,20 +48,30 @@ Large workspaces found faults that the course had not. Each fix has a reduced pr
 
 Every optimization of a Rust program must be reproducible from its public LowIR. Writing and reading the text may take longer. It must not cost an optimization or need private state of the frontend.
 
-The [maintainer check](../validation/suite/rust-course/maintainer/round_trip.py) takes every program that the course accepts and compares three objects at each level from `-O0` to `-O3`:
+For a native object, Rust lowering builds the shared LowIR instruction and operand vectors as each procedure finishes. It reuses the private block, call and instruction buffers for the next procedure. Once the unit knows which definitions survived and what names and signatures they have, it binds outstanding references in first-use order and moves the vectors into the shared program. An explicit listing keeps the private records until the text is written. A request for both products uses the same body writer.
 
-1. the object that the compiler writes directly,
-2. the object of the text that `--emit-lowir --object-view` prints,
-3. the object of the program that `URUSTC_LOWIR_PROGRAM=PATH` writes during `--emit-object`, which is what the backend received.
+The [maintainer check](../validation/suite/rust-course/maintainer/round_trip.py) compares five objects for each accepted LowIR case at every level from `-O0` to `-O3`.
 
-All bytes must agree, with relocations, bindings and unwind tables. A fresh process with an empty folder reads the text. As a negative control the check changes a constant and expects another object. State `--object-opt-level` for both forms of the text, because from `-O1` a unit repeats small bodies of the crates it calls.
+1. Compile directly with observation disabled.
+2. Compile again with `URUSTC_LOWIR_PROGRAM=PATH` to save the program passed to the backend.
+3. Compile that saved program with `urc -c`.
+4. Compile the public `--emit-lowir --object-view` listing with `urc -c`.
+5. Rewrite the public listing with `lowiropt -O0` and compile the result with `urc -c`.
+
+Every byte must agree, including relocations, bindings and unwind tables. Each replay runs in a separate process. Pass the same level to both Rust invocations and to the native backend because from `-O1` a unit repeats small bodies of the crates it calls. The check also compares the default level with `-O0`, changes a live return value at each level and checks that malformed LowIR produces no object.
 
 ~~~sh
-python3 validation/suite/rust-course/maintainer/round_trip.py target/release --jobs 40
+cargo build --release --locked -p urc-c-api --bin urustc --bin urc --bin lowiropt
+python3 validation/suite/rust-course/maintainer/round_trip.py target/release --jobs 8
 python3 validation/suite/rust-course/maintainer/round_trip.py target/release --feature rust-drop --level 3
 ~~~
 
-A run takes about a minute on 40 cores. Any fact that the backend uses must be expressible in the language-neutral format or derived from it in the same way. A new optimization that reads anything else fails here.
+Add `--against PATH_TO_PREVIOUS_URUSTC` to compare objects and public listings with a saved compiler. With `--sysroot`, the check also builds Rust archives, a position-independent `cdylib` and an executable. It uses `URUSTC_LOWIR_OBJECT` to capture the object before personality binding, then replays LowIR with the same loading and section settings using the [standalone reader](../crates/driver/examples/rust_lowir_replay.rs). It compares the final files with observation disabled and enabled and when requesting both link and listing outputs. It checks separate sections, verifies the personality binding of the archive member and runs the executable. Use a matching installed sysroot.
+
+~~~sh
+cargo build --release --locked -p urc-driver --example rust_lowir_replay
+python3 validation/suite/rust-course/maintainer/round_trip.py target/release --sysroot "$SYSROOT" --jobs 8
+~~~
 
 ## What a change must pass
 

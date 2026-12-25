@@ -1,11 +1,10 @@
 //! The lowered program: the owned, typed LowIR that lowering builds.
 //! [`convert`] states it in the shared LowIR model and [`text`] writes it.
 //!
-//! A [`Program`] keeps every function's records in flat arenas: blocks,
-//! instructions, call sites, call arguments, wide literals and the types of
-//! parameters, slots and indirect call signatures. Each function names its
-//! ranges, so per-function IDs (`%pN`, `$sN`, `^bN`, `%tN`) restart at zero
-//! without per-function allocation. Functions are stored in print order.
+//! A listing keeps each function's ranges in flat arenas. Native lowering
+//! reuses these arenas as scratch after each procedure, retaining shared
+//! bodies and just the names and signatures that need the complete unit.
+//! In both cases the headers remain in print order.
 
 pub mod convert;
 pub mod refs;
@@ -1014,7 +1013,7 @@ pub struct Global {
 /// global (`ptr addr @rg.data.N [+ ADDEND]`) or a procedure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DataItem {
-    Scalar { ty: Ty, value: Operand },
+    Scalar { ty: Ty, bits: Bits },
     Zero(u64),
     Addr { global: u32, addend: u64 },
     Function(Sym),
@@ -1065,6 +1064,7 @@ pub struct Symbols {
 /// A whole LowIR program.
 #[derive(Default)]
 pub struct Program {
+    pub(crate) native: Option<Box<convert::Bodies>>,
     pub symbols: Symbols,
     /// What the attributes of the unit's functions ask of the backend,
     /// by definition ([`crate::lints::linkage::HINT_INLINE`] and the

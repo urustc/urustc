@@ -1095,8 +1095,8 @@ impl Lower<'_> {
                     next += 1;
                 }
                 self.zero(items, unit - at);
-                let value = self.p.int(u128::from(bits));
-                self.p.data.push(DataItem::Scalar { ty: Ty::I64, value });
+                let bits = Bits::new(u128::from(bits));
+                self.p.data.push(DataItem::Scalar { ty: Ty::I64, bits });
                 at = unit + 8;
                 continue;
             }
@@ -1121,8 +1121,8 @@ impl Lower<'_> {
                     if bits == 0 {
                         self.zero(items, 1);
                     } else {
-                        let value = self.p.int(bits);
-                        self.p.data.push(DataItem::Scalar { ty: Ty::U8, value });
+                        let bits = Bits::new(bits);
+                        self.p.data.push(DataItem::Scalar { ty: Ty::U8, bits });
                     }
                 }
             } else {
@@ -1133,8 +1133,8 @@ impl Lower<'_> {
                     8 => Ty::I64,
                     _ => Ty::I128,
                 };
-                let value = self.p.int(w.bits);
-                self.p.data.push(DataItem::Scalar { ty, value });
+                let bits = Bits::new(w.bits);
+                self.p.data.push(DataItem::Scalar { ty, bits });
             }
             at = w.offset + u64::from(w.bytes);
         }

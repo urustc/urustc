@@ -10,10 +10,12 @@
 
 mod asm;
 mod body;
+mod pending;
+pub(crate) use pending::Bodies;
 mod values;
 
 use crate::lowered::text::{self, Names};
-use crate::lowered::{DataItem, Function, Global, ObjAbi, Operand, ParamFact, Program, Sym, Ty};
+use crate::lowered::{DataItem, Function, Global, ObjAbi, ParamFact, Program, Sym, Ty};
 use crate::names::FxMap;
 use urc_lowir::ir_symbol_model_h as ir;
 use urc_lowir::lowir_instruction_h::{Constant, Literal, Parameter, Signature, kNoId as NO_ID};
@@ -39,10 +41,11 @@ const NOTHING: values::Encoded = (ValueKind::None, TypeKind::Void, Literal { low
 
 /// States `program` in the shared LowIR records, which the driver hands to
 /// a code generator or to the public writer.
-pub fn state(program: &Program) -> Result<shared::Program, String> {
-    text::with_names(program, |names| {
+pub fn state(mut program: Program) -> Result<shared::Program, String> {
+    let bodies = Bodies::take(&mut program);
+    text::with_names(&program, |names| {
         let empty = shared::Program::new().map_err(memory)?;
-        Encoder::new(program, names, empty).program()
+        Encoder::new(&program, names, empty).program(bodies)
     })
 }
 
@@ -60,9 +63,6 @@ struct Encoder<'e, 'p, 'o> {
     /// The headers by spelled name, made when a callee has no header
     /// under its own symbol.
     spelled: Option<FxMap<Box<[u8]>, u32>>,
-    /// Each assembly template's argument contexts.
-    templates: Vec<Box<[Ctx]>>,
-    body: body::Scratch,
 }
 
 impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
@@ -82,15 +82,13 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
             data: FxMap::with_capacity_and_hasher(live_globals, Default::default()),
             headers,
             spelled: None,
-            templates: Vec::new(),
-            body: body::Scratch::default(),
         }
     }
 
     /// States the program in its text's order: the live globals, the
     /// assembly templates, the live functions (a naked one's body after
     /// its declaration), the module assembly.
-    fn program(mut self) -> Result<shared::Program, String> {
+    fn program(mut self, bodies: Bodies) -> Result<shared::Program, String> {
         let p = self.p;
         for (id, global) in p.globals.iter().enumerate() {
             if !p.dead_globals.contains_key(&(id as u32)) {
@@ -98,19 +96,7 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
             }
         }
         self.assemblies()?;
-        for (at, function) in p.functions.iter().enumerate() {
-            if p.dead_functions.contains_key(&(at as u32)) {
-                continue;
-            }
-            self.function(function)?;
-            if let Some(&u) = p.assembly_functions.get(&(at as u32)) {
-                let symbol = self.symbol(function.sym)?;
-                self.naked(symbol, function, u)?;
-            }
-        }
-        for &u in &p.assembly_globals {
-            self.module_assembly(u)?;
-        }
+        self.definitions(bodies)?;
         Ok(self.program)
     }
 
@@ -216,22 +202,13 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
             amount: addend as i64,
         };
         Ok(match item {
-            DataItem::Scalar { ty, value } => {
-                let ctx = Ctx::of(ty);
-                let value = match value {
-                    Operand::Int(value) => values::integer(u128::from(value), ctx),
-                    Operand::Lit(at) => values::literal(self.p.lits[at as usize], ctx),
-                    Operand::Null => values::integer(0, ctx),
-                    _ => return Err(String::from("a global's scalar is no literal")),
-                };
-                shared::DataItem {
-                    kind: DataItemKind::Scalar,
-                    r#type: values::scalar(ty),
-                    constant: constant(value),
-                    address: NO_ID,
-                    amount: 0,
-                }
-            }
+            DataItem::Scalar { ty, bits } => shared::DataItem {
+                kind: DataItemKind::Scalar,
+                r#type: values::scalar(ty),
+                constant: constant(values::integer(bits.get(), Ctx::of(ty))),
+                address: NO_ID,
+                amount: 0,
+            },
             DataItem::Zero(bytes) => shared::DataItem {
                 kind: DataItemKind::Zero,
                 r#type: values::scalar(Ty::Void),
@@ -311,7 +288,7 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
         self.program.add_signature(&signature).map_err(memory)
     }
 
-    fn function(&mut self, f: &Function) -> Result<(), String> {
+    fn function(&mut self, f: &Function) -> Result<u32, String> {
         let p = self.p;
         let symbol = self.symbol(f.sym)?;
         let params = &p.types[f.params as usize..(f.params + f.param_count) as usize];
@@ -372,10 +349,7 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
             let name = self.program.intern_name(name.as_bytes()).map_err(memory)?;
             self.metadata(symbol).object = name;
         }
-        if f.declare {
-            return Ok(());
-        }
-        self.body(symbol, f, ret.map(|_| result))
+        Ok(symbol)
     }
 
     /// Declares or defines function `symbol`. A definition may follow its

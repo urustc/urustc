@@ -595,6 +595,7 @@ pub fn lower_crate(
         }
     }
     lower.p.object_view = unit.object_view;
+    lower.p.native = unit.native.then(Box::default);
     lower.check_exported_c(&unit.linkage.exported)?;
     lower.link_exports(&unit.linkage.exported, |def| {
         unit.linkage.symbol(k, def).to_owned()
@@ -697,6 +698,7 @@ pub fn lower_crate(
     for def in module_asms {
         lower.global_asm(def)?;
     }
+    lower.p.finish_bodies();
     lower.drain(mono)?;
     lower.provide(unit, mono)?;
     lower.renumber();
@@ -717,6 +719,7 @@ pub fn lower_crate(
         None if lower.has_runtime_relocs() => return Err(LowerError::new(0, 0, UNSUPPORTED)),
         None => {}
     }
+    lower.p.finish_bodies();
     Ok(lower.p)
 }
 
@@ -741,6 +744,9 @@ impl Lower<'_> {
                     }
                     Err(error) => return Err(error),
                 }
+                // A procedure may have added helper declarations and set
+                // the ABI of its last definition after its final block.
+                self.p.finish_bodies();
             }
             // Tables are built once the procedures drain; their callables
             // are lowered after them.

@@ -520,10 +520,10 @@ impl<W: Write> Writer<'_, '_, W> {
         for item in &self.p.data[g.items as usize..g.items_end as usize] {
             self.push("  ");
             match *item {
-                DataItem::Scalar { ty, value } => {
+                DataItem::Scalar { ty, bits } => {
                     self.push(ty.name());
                     self.push(" ");
-                    self.operand(value);
+                    self.num(bits.get());
                 }
                 DataItem::Zero(bytes) => {
                     self.push("zero ");

@@ -106,6 +106,7 @@ pub(super) fn lower_program(
         unwind: expanded.state.config.unwind,
         overflow_checks: !request.wrapping,
         object_view: request.wants.program || request.wants.object_view,
+        native: request.wants.program && !request.wants.text,
     };
     let mut plan = plan.unwrap_or_default();
     // The templates typing decoded for its constant evaluator; the

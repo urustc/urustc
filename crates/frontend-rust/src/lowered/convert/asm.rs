@@ -163,26 +163,35 @@ fn offered(regs: AsmRegs) -> Result<Vec<(RegisterBank, u8)>, String> {
     })
 }
 
-/// A source assembly block's tables, header and argument contexts.
-fn inline(asm: &InlineAsm) -> Result<(Tables, Template, Box<[Ctx]>), String> {
-    let mut tables = Tables::default();
+/// Inputs are read against the operand type unless they are addresses.
+/// Outputs always name storage.
+pub(super) fn contexts(asm: &InlineAsm) -> Vec<Ctx> {
     let mut contexts = vec![Ctx::Wide; asm.args as usize];
     for o in &asm.operands {
-        let (ty, read) = match (o.ty, o.bytes) {
-            (Some(ty), _) => (values::scalar(ty), Ctx::of(ty)),
-            (None, 32) => (values::object((32, 32)), Ctx::Word),
-            (None, 64) => (values::object((64, 64)), Ctx::Word),
-            (None, _) => (values::scalar(Ty::V128), Ctx::Word),
-        };
-        // An argument is read as the operand that takes it: an input
-        // against the operand's type (its address when it stays in
-        // storage), an output as an address.
         if let Some(context) = contexts.get_mut(o.input as usize) {
-            *context = if o.storage { Ctx::Word } else { read };
+            *context = if o.storage {
+                Ctx::Word
+            } else {
+                o.ty.map_or(Ctx::Word, Ctx::of)
+            };
         }
         if let Some(context) = contexts.get_mut(o.output as usize) {
             *context = Ctx::Word;
         }
+    }
+    contexts
+}
+
+/// A source assembly block's tables and header.
+fn inline(asm: &InlineAsm) -> Result<(Tables, Template), String> {
+    let mut tables = Tables::default();
+    for o in &asm.operands {
+        let ty = match (o.ty, o.bytes) {
+            (Some(ty), _) => values::scalar(ty),
+            (None, 32) => values::object((32, 32)),
+            (None, 64) => values::object((64, 64)),
+            (None, _) => values::scalar(Ty::V128),
+        };
         let index = |at: u32| if at == crate::names::NONE { NO_ID } else { at };
         let operand = Operand {
             input: index(o.input),
@@ -250,7 +259,7 @@ fn inline(asm: &InlineAsm) -> Result<(Tables, Template, Box<[Ctx]>), String> {
         argument_count: asm.args,
         ..Template::default()
     };
-    Ok((tables, header, contexts.into()))
+    Ok((tables, header))
 }
 
 impl Encoder<'_, '_, '_> {
@@ -260,11 +269,11 @@ impl Encoder<'_, '_, '_> {
         let p = self.p;
         for (at, &asm) in p.assemblies.iter().enumerate() {
             let mut tables = Tables::default();
-            let (header, contexts): (_, Box<[Ctx]>) = match asm {
+            let header = match asm {
                 Assembly::Inline(inline_at) => {
-                    let (made, header, contexts) = inline(&p.inline_asms[inline_at as usize])?;
+                    let (made, header) = inline(&p.inline_asms[inline_at as usize])?;
                     tables = made;
-                    (header, contexts)
+                    header
                 }
                 // One pointer read in any general register.
                 Assembly::BlackBox => {
@@ -279,17 +288,17 @@ impl Encoder<'_, '_, '_> {
                         (AL_REGISTER, false),
                         &offered(AsmRegs::General)?,
                     );
-                    (own(1), Box::new([Ctx::of(Ty::Ptr)]))
+                    own(1)
                 }
                 Assembly::Fence => {
                     tables.text("mfence");
-                    (own(0), Box::new([]))
+                    own(0)
                 }
                 Assembly::Pause => {
                     tables.text("pause");
-                    (own(0), Box::new([]))
+                    own(0)
                 }
-                Assembly::Barrier => (own(0), Box::new([])),
+                Assembly::Barrier => own(0),
             };
             let nowhere = DebugLocation {
                 file: 0,
@@ -303,7 +312,6 @@ impl Encoder<'_, '_, '_> {
             if id as usize != at {
                 return Err(String::from("an assembly template is out of order"));
             }
-            self.templates.push(contexts);
         }
         Ok(())
     }

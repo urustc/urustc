@@ -46,6 +46,8 @@ pub struct Unit<'a> {
     /// Whether the unit states its object's bindings
     /// ([`crate::lowered::Program::object_view`]).
     pub object_view: bool,
+    /// Only a listing needs to retain the course's per-function records.
+    pub native: bool,
     /// Whether integer arithmetic checks for overflow, as it does unless
     /// the command says `--overflow-checks=no` ([`super::arith`]).
     pub overflow_checks: bool,

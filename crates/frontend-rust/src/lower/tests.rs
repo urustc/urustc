@@ -12,6 +12,17 @@ fn lower(source: &str) -> Result<String, String> {
 
 /// [`lower`] as a program, or as the library `(name, disambiguator)`.
 fn lower_unit(source: &str, library: Option<(&str, &str)>) -> Result<String, String> {
+    let program = lowered(source, library, false)?;
+    let mut out = Vec::new();
+    crate::lowered::text::write_program(&program, &mut out).expect("in-memory output");
+    Ok(String::from_utf8(out).expect("LowIR is UTF-8"))
+}
+
+fn lowered(
+    source: &str,
+    library: Option<(&str, &str)>,
+    native: bool,
+) -> Result<crate::lowered::Program, String> {
     let root = RootSource {
         text: source.into(),
         path: "<stdin>".into(),
@@ -82,6 +93,7 @@ fn lower_unit(source: &str, library: Option<(&str, &str)>) -> Result<String, Str
         unwind: false,
         overflow_checks: true,
         object_view: false,
+        native,
     };
     let promoted = crate::names::FxMap::default();
     // The CLI's instance selection and drop plans.
@@ -110,11 +122,51 @@ fn lower_unit(source: &str, library: Option<(&str, &str)>) -> Result<String, Str
     crate::drops::plan_bodies(k, &typed, &bodies, &mut plan, None).map_err(located)?;
     let frames = crate::frames::build(k, &mut typed, &bodies, &mut plan, &mut mono);
     let instances = (&mono, &frames.map_err(located)?);
-    let program = super::lower_crate(k, &typed, &bodies, &unit, &promoted, &plan, instances)
-        .map_err(located)?;
-    let mut out = Vec::new();
-    crate::lowered::text::write_program(&program, &mut out).expect("in-memory output");
-    Ok(String::from_utf8(out).expect("LowIR is UTF-8"))
+    super::lower_crate(k, &typed, &bodies, &unit, &promoted, &plan, instances).map_err(located)
+}
+
+#[test]
+fn native_body_storage_is_reused_before_binding() {
+    use std::fmt::Write;
+    let mut source = String::from("fn main(){ f0(); }");
+    for i in 0..128 {
+        writeln!(source, "fn f{i}(){{ f{}(); }}", i + 1).unwrap();
+    }
+    source.push_str("fn f128(){}");
+    let mut p = lowered(&source, None, true).unwrap();
+    assert!(p.functions.len() >= 129);
+    assert!(p.insts.is_empty() && p.blocks.is_empty() && p.calls.is_empty());
+    assert!(p.insts.capacity() < p.functions.len());
+    assert!(p.blocks.capacity() < p.functions.len());
+    assert!(p.calls.capacity() < p.functions.len());
+
+    // A missing definition still removes its transitive callers after
+    // the last procedure reused the call sites and instructions.
+    let mut listing = lowered(&source, None, false).unwrap();
+    let last = listing
+        .functions
+        .iter()
+        .rev()
+        .find(|f| !f.entry && !f.declare)
+        .unwrap();
+    let missing = [last.sym];
+    assert!(listing.remove_users(&missing, &[]));
+    assert!(listing.dead_functions.len() >= 129);
+    assert!(p.remove_users(&missing, &[]));
+    assert_eq!(p.dead_functions, listing.dead_functions);
+    crate::lowered::convert::state(p).unwrap();
+}
+
+#[test]
+fn a_native_body_cannot_jump_to_an_unplaced_block() {
+    let mut p = lowered("fn main() {}", None, false).unwrap();
+    p.blocks[0].term = crate::lowered::Term::Jump(17);
+    p.native = Some(Box::default());
+    p.finish_bodies();
+    assert_eq!(
+        crate::lowered::convert::state(p).err().as_deref(),
+        Some("a block of the body has no place")
+    );
 }
 
 #[test]

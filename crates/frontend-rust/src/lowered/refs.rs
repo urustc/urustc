@@ -113,10 +113,9 @@ impl Program {
     pub fn global_refs(&self, global: &Global, out: &mut impl FnMut(Ref)) {
         for &item in &self.data[global.items as usize..global.items_end as usize] {
             match item {
-                DataItem::Scalar { value, .. } => Self::operand_ref(value, out),
                 DataItem::Addr { global, .. } => out(Ref::Data(global)),
                 DataItem::Function(sym) => out(Ref::Sym(sym)),
-                DataItem::Zero(_) => {}
+                DataItem::Scalar { .. } | DataItem::Zero(_) => {}
             }
         }
     }
@@ -130,10 +129,14 @@ impl Program {
         // its index above the functions'.
         let functions = self.functions.len() as u32;
         let mut uses: Vec<(Ref, u32)> = Vec::new();
-        for (at, f) in self.functions.iter().enumerate() {
-            self.function_refs(f, &mut |r| uses.push((r, at as u32)));
-            if let Some(&u) = self.assembly_functions.get(&(at as u32)) {
-                self.args_refs(u.args, u.count, &mut |r| uses.push((r, at as u32)));
+        if let Some(native) = &self.native {
+            native.references(&mut uses);
+        } else {
+            for (at, f) in self.functions.iter().enumerate() {
+                self.function_refs(f, &mut |r| uses.push((r, at as u32)));
+                if let Some(&u) = self.assembly_functions.get(&(at as u32)) {
+                    self.args_refs(u.args, u.count, &mut |r| uses.push((r, at as u32)));
+                }
             }
         }
         for (at, g) in self.globals.iter().enumerate() {

@@ -49,6 +49,7 @@ use crate::lowered::{
 };
 use crate::monomorphization::ObjectUse;
 use crate::names::{FxMap, NONE};
+use crate::types::Bits;
 use crate::types::ty::{TyId, TyKind};
 
 /// The vtable entries before the method slots: destructor, size, align.
@@ -792,8 +793,8 @@ impl Lower<'_> {
             }
             let layout = self.typed.layouts.get(t.concrete);
             for v in [layout.size, u64::from(layout.align)] {
-                let value = self.p.int(u128::from(v));
-                self.p.data.push(DataItem::Scalar { ty: Ty::I64, value });
+                let bits = Bits::new(u128::from(v));
+                self.p.data.push(DataItem::Scalar { ty: Ty::I64, bits });
             }
             for (at, (method, sym)) in callables.into_iter().enumerate() {
                 if sym == NONE {

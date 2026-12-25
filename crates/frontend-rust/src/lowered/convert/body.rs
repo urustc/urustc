@@ -4,14 +4,13 @@
 //! temporaries where instructions define them), then written into buffers
 //! of about its size, which the shared program takes over.
 
+use super::pending::{BodyWriter, Patch};
 use super::values::{self, Ctx, Encoded};
 use super::{Encoder, memory};
+use crate::lowered::refs::Ref;
 use crate::lowered::{
     AsmUse, Assembly, AtomicKind, AtomicOp, Block, Function, Inst, Operand, Term, Ty,
 };
-use urc_lowir::lowir_assembly_builder_h::asm_model_h::FunctionUnwind;
-use urc_lowir::lowir_assembly_functions_cpp::retain_assembly_function;
-use urc_lowir::lowir_assembly_h::AssemblyGlobal;
 use urc_lowir::lowir_builder_h::{BodyParts, OwnedBodyBuilder};
 use urc_lowir::lowir_instruction_h::{Instruction, Literal, Slot, Value, kNoId as NO_ID};
 use urc_lowir::lowir_local_kinds_h::SlotKind;
@@ -247,14 +246,38 @@ impl Scratch {
 }
 
 impl Encoder<'_, '_, '_> {
-    /// States the body of function `symbol`, whose C-ABI object result, if
-    /// any, is a `result`.
-    pub(super) fn body(
+    /// Gives function `symbol` its body.
+    pub(super) fn commit(
         &mut self,
         symbol: u32,
-        f: &Function,
-        result: Option<Type>,
+        blocks: u32,
+        owned: BodyParts,
     ) -> Result<(), String> {
+        // A body's blocks are taken from their places: one the body only
+        // jumps to has none.
+        if owned.layout.len() as u32 != blocks || owned.layout.contains(&NO_ID) {
+            return Err(String::from("a block of the body has no place"));
+        }
+        let program = &mut self.program;
+        let mut builder = OwnedBodyBuilder::open(program, symbol).map_err(memory)?;
+        let done = builder.with_program_builder(program, |body| match body.commit_owned(owned) {
+            Ok(true) => Ok(()),
+            Ok(false) => Err(body.construction_error().to_string_lossy().into_owned()),
+            Err(error) => Err(memory(error)),
+        });
+        builder.into_attached(program);
+        done
+    }
+}
+
+impl BodyWriter<'_> {
+    pub(super) fn body(&mut self, f: &Function) -> (u32, BodyParts) {
+        let result = self
+            .p
+            .fn_abis
+            .get(f.abi as usize)
+            .and_then(|a| a.ret)
+            .map(|obj| Encoder::result(f.ret, Some(obj)));
         let p = self.p;
         let blocks = &p.blocks[f.blocks as usize..f.blocks_end as usize];
         let temps = self.body.number(p, blocks, f.param_count);
@@ -263,9 +286,9 @@ impl Encoder<'_, '_, '_> {
         for block in blocks {
             self.body.block = held(&self.body.labels, epoch, block.label);
             for inst in &p.insts[block.first as usize..block.end as usize] {
-                self.inst(inst)?;
+                self.inst(inst);
             }
-            self.term(block.term)?;
+            self.term(block.term);
         }
         let slots = &p.types[f.slots as usize..(f.slots + f.slot_count) as usize];
         let mut obj = f.objs as usize;
@@ -286,95 +309,59 @@ impl Encoder<'_, '_, '_> {
             });
         }
         let blocks = self.body.blocks;
-        let owned = self.body.take_owned(temps);
-        self.commit(symbol, blocks, owned)
+        (blocks, self.body.take_owned(temps))
     }
 
-    /// Gives function `symbol` its body.
-    fn commit(&mut self, symbol: u32, blocks: u32, owned: BodyParts) -> Result<(), String> {
-        // A body's blocks are taken from their places: one the body only
-        // jumps to has none.
-        if owned.layout.len() as u32 != blocks || owned.layout.contains(&NO_ID) {
-            return Err(String::from("a block of the body has no place"));
-        }
-        let program = &mut self.program;
-        let mut builder = OwnedBodyBuilder::open(program, symbol).map_err(memory)?;
-        let done = builder.with_program_builder(program, |body| match body.commit_owned(owned) {
-            Ok(true) => Ok(()),
-            Ok(false) => Err(body.construction_error().to_string_lossy().into_owned()),
-            Err(error) => Err(memory(error)),
-        });
-        builder.into_attached(program);
-        done
-    }
-
-    /// States the body of naked function `symbol`: its assembly's one
-    /// invocation in one block, which nothing follows.
-    pub(super) fn naked(&mut self, symbol: u32, f: &Function, u: AsmUse) -> Result<(), String> {
+    /// A module invocation has no block. A naked function ends its
+    /// one block with an unreachable terminator.
+    pub(super) fn assembly(&mut self, u: AsmUse, params: Option<u32>) -> BodyParts {
         let p = self.p;
-        self.body.number(p, &[], f.param_count);
-        self.body.slots.clear();
-        self.body.blocks = 1;
-        self.body.layout.push(0);
+        self.body.number(p, &[], params.unwrap_or(0));
         self.body.block = 0;
-        self.invoke(u.asm, &p.args[u.args as usize..(u.args + u.count) as usize])?;
-        let end = self.body.plain(Opcode::Unreachable, VOID);
-        self.body.insts.push(end);
-        let blocks = self.body.blocks;
-        let owned = self.body.take_owned(f.param_count);
-        self.commit(symbol, blocks, owned)?;
-        retain_assembly_function(&mut self.program, symbol, FunctionUnwind::None).map_err(memory)
+        self.invoke(u.asm, &p.args[u.args as usize..(u.args + u.count) as usize]);
+        if params.is_some() {
+            self.body.layout.push(0);
+            let end = self.body.plain(Opcode::Unreachable, VOID);
+            self.body.insts.push(end);
+        } else {
+            self.body.insts.clear();
+        }
+        self.body.take_owned(params.unwrap_or(0))
     }
 
-    /// States a module assembly block's invocation: its arguments name
-    /// the invocation's own literals.
-    pub(super) fn module_assembly(&mut self, u: AsmUse) -> Result<(), String> {
-        let p = self.p;
-        self.body.number(p, &[], 0);
-        self.invoke(u.asm, &p.args[u.args as usize..(u.args + u.count) as usize])?;
-        self.body.insts.clear();
-        let Some(assembly) = self.program.assembly.get_mut() else {
-            return Err(String::from("module assembly names no template"));
-        };
-        assembly.globals.push(AssemblyGlobal {
-            definition: u.asm,
-            arguments: std::mem::take(&mut self.body.pool),
-            literals: std::mem::take(&mut self.body.lits),
+    fn symbol(&mut self, name: Ref, field: Option<usize>) -> Value {
+        self.patches.push(match field {
+            Some(field) => Patch::Field(self.body.insts.len() as u32, field as u8, name),
+            None => Patch::Pool(self.body.pool.len() as u32, name),
         });
-        Ok(())
+        Value::symbol(NO_ID)
     }
 
     /// `operand` read against `ctx`.
-    fn value(&mut self, operand: Operand, ctx: Ctx) -> Result<Value, String> {
-        Ok(match operand {
+    fn value(&mut self, operand: Operand, ctx: Ctx, field: Option<usize>) -> Value {
+        match operand {
             Operand::Temp(id) => Value::temp(held(&self.body.temps, self.body.epoch, id)),
             Operand::Param(id) => Value::temp(id),
             Operand::Obj(id) => Value::temp(held(&self.body.objs, self.body.epoch, id)),
             Operand::Slot(id) => Value::slot(id),
-            Operand::Sym(sym) => Value::symbol(self.symbol(sym)?),
-            Operand::Data(id) => Value::symbol(self.datum(id)?),
+            Operand::Sym(sym) => self.symbol(Ref::Sym(sym), field),
+            Operand::Data(id) => self.symbol(Ref::Data(id), field),
             // `nullptr` is an integer wherever it stands.
             Operand::Null => self.body.literal(values::integer(0, Ctx::Word)),
             Operand::Int(value) => (self.body).literal(values::integer(u128::from(value), ctx)),
             Operand::Lit(at) => (self.body).literal(values::literal(self.p.lits[at as usize], ctx)),
-        })
+        }
     }
 
     /// `%t<dst> = OP ty a[, b]`, both operands of the instruction's type.
-    fn typed(
-        &mut self,
-        mut record: Instruction,
-        ty: Ty,
-        operands: &[Operand],
-    ) -> Result<(), String> {
+    fn typed(&mut self, mut record: Instruction, ty: Ty, operands: &[Operand]) {
         for (at, &operand) in operands.iter().enumerate() {
-            record.ops[at] = self.value(operand, Ctx::of(ty))?;
+            record.ops[at] = self.value(operand, Ctx::of(ty), Some(at));
         }
         self.body.insts.push(record);
-        Ok(())
     }
 
-    fn inst(&mut self, inst: &Inst) -> Result<(), String> {
+    fn inst(&mut self, inst: &Inst) {
         let p = self.p;
         let pointer = Ctx::of(Ty::Ptr);
         let record = match *inst {
@@ -449,18 +436,18 @@ impl Encoder<'_, '_, '_> {
             }
             Inst::Store { ty, value, slot } => {
                 let mut record = self.body.plain(Opcode::Store, values::scalar(ty));
-                record.ops[0] = self.value(value, Ctx::of(ty))?;
+                record.ops[0] = self.value(value, Ctx::of(ty), Some(0));
                 record.ops[1] = Value::slot(slot);
                 record
             }
             Inst::Addr { dst, sym } => {
                 let mut record = self.body.defining(Opcode::Addr, Ty::Ptr, dst);
-                record.ops[0] = Value::symbol(self.symbol(sym)?);
+                record.ops[0] = self.symbol(Ref::Sym(sym), Some(0));
                 record
             }
             Inst::DataAddr { dst, data } => {
                 let mut record = self.body.defining(Opcode::Addr, Ty::Ptr, dst);
-                record.ops[0] = Value::symbol(self.datum(data)?);
+                record.ops[0] = self.symbol(Ref::Data(data), Some(0));
                 record
             }
             Inst::SlotAddr { dst, slot } => {
@@ -482,26 +469,26 @@ impl Encoder<'_, '_, '_> {
             } => return self.index(dst, ty, base, offset, IndexBounds::None),
             Inst::LoadPtr { dst, ty, ptr } => {
                 let mut record = self.body.defining(Opcode::Load, ty, dst);
-                record.ops[0] = self.value(ptr, pointer)?;
+                record.ops[0] = self.value(ptr, pointer, Some(0));
                 record
             }
             Inst::LoadVolatile { dst, ty, ptr } => {
                 let mut record = self.body.defining(Opcode::Load, ty, dst);
                 record.flags = IF_VOLATILE.0;
-                record.ops[0] = self.value(ptr, pointer)?;
+                record.ops[0] = self.value(ptr, pointer, Some(0));
                 record
             }
             Inst::StorePtr { ty, value, ptr } => {
                 let mut record = self.body.plain(Opcode::Store, values::scalar(ty));
-                record.ops[0] = self.value(value, Ctx::of(ty))?;
-                record.ops[1] = self.value(ptr, pointer)?;
+                record.ops[0] = self.value(value, Ctx::of(ty), Some(0));
+                record.ops[1] = self.value(ptr, pointer, Some(1));
                 record
             }
             Inst::StoreVolatile { ty, value, ptr } => {
                 let mut record = self.body.plain(Opcode::Store, values::scalar(ty));
                 record.flags = IF_VOLATILE.0;
-                record.ops[0] = self.value(value, Ctx::of(ty))?;
-                record.ops[1] = self.value(ptr, pointer)?;
+                record.ops[0] = self.value(value, Ctx::of(ty), Some(0));
+                record.ops[1] = self.value(ptr, pointer, Some(1));
                 record
             }
             Inst::CopyObj { obj, src, dst } => {
@@ -511,18 +498,18 @@ impl Encoder<'_, '_, '_> {
                 let mut record = self.body.plain(Opcode::CopyObject, VOID);
                 record.sub = align.trailing_zeros() as u8;
                 record.immediate = size as i64;
-                record.ops[0] = self.value(src, pointer)?;
-                record.ops[1] = self.value(dst, pointer)?;
+                record.ops[0] = self.value(src, pointer, Some(0));
+                record.ops[1] = self.value(dst, pointer, Some(1));
                 record
             }
             Inst::VaStart { list } => {
                 let mut record = self.body.plain(Opcode::VaStart, VOID);
-                record.ops[0] = self.value(list, pointer)?;
+                record.ops[0] = self.value(list, pointer, Some(0));
                 record
             }
             Inst::VaArg { dst, ty, list } => {
                 let mut record = self.body.defining(Opcode::VaArg, ty, dst);
-                record.ops[0] = self.value(list, pointer)?;
+                record.ops[0] = self.value(list, pointer, Some(0));
                 record
             }
             Inst::Atomic { dst, at } => return self.atomic(dst, p.atomics[at as usize]),
@@ -557,31 +544,22 @@ impl Encoder<'_, '_, '_> {
             Inst::Exception { dst, ty } => self.body.defining(Opcode::Exception, ty, dst),
         };
         self.body.insts.push(record);
-        Ok(())
     }
 
     /// `%t<dst> = index ty base, offset`: the element type beside a
     /// pointer base and an offset read against no type.
-    fn index(
-        &mut self,
-        dst: u32,
-        ty: Ty,
-        base: Operand,
-        offset: Operand,
-        bounds: IndexBounds,
-    ) -> Result<(), String> {
+    fn index(&mut self, dst: u32, ty: Ty, base: Operand, offset: Operand, bounds: IndexBounds) {
         let mut record = self.body.defining(Opcode::Index, ty, dst);
         record.set_index_bounds(bounds);
-        record.ops[0] = self.value(base, Ctx::of(Ty::Ptr))?;
-        record.ops[1] = self.value(offset, Ctx::Wide)?;
+        record.ops[0] = self.value(base, Ctx::of(Ty::Ptr), Some(0));
+        record.ops[1] = self.value(offset, Ctx::Wide, Some(1));
         self.body.insts.push(record);
-        Ok(())
     }
 
     /// An atomic operation: the address a pointer, the operands of the
     /// operation's type, the expected value of a compare-exchange an
     /// address; the failure order in the instruction's sub-operation.
-    fn atomic(&mut self, dst: u32, atomic: AtomicOp) -> Result<(), String> {
+    fn atomic(&mut self, dst: u32, atomic: AtomicOp) {
         let (pointer, typed) = (Ctx::of(Ty::Ptr), Ctx::of(atomic.ty));
         let (code, operands): (Opcode, &[(Operand, Ctx)]) = match atomic.kind {
             AtomicKind::Load => (Opcode::AtomicLoad, &[(atomic.ptr, pointer)]),
@@ -615,36 +593,35 @@ impl Encoder<'_, '_, '_> {
             record.sub = atomic.failure;
         }
         for (at, &(operand, ctx)) in operands.iter().enumerate() {
-            record.ops[at] = self.value(operand, ctx)?;
+            record.ops[at] = self.value(operand, ctx, Some(at));
         }
         self.body.insts.push(record);
-        Ok(())
     }
 
     /// `asm @asm<asm>(args)`: each argument read as the template's
     /// operand takes it, the values in the body's operand pool.
-    fn invoke(&mut self, asm: u32, args: &[Operand]) -> Result<(), String> {
+    fn invoke(&mut self, asm: u32, args: &[Operand]) {
         let mut record = self.body.plain(Opcode::Asm, VOID);
         record.immediate = i64::from(asm);
         let first = self.body.pool.len();
+        let contexts = match self.p.assemblies[asm as usize] {
+            Assembly::Inline(id) => super::asm::contexts(&self.p.inline_asms[id as usize]),
+            _ => Vec::new(),
+        };
         for (at, &arg) in args.iter().enumerate() {
-            let ctx = (self.templates.get(asm as usize))
-                .and_then(|contexts| contexts.get(at))
-                .copied()
-                .unwrap_or(Ctx::Wide);
-            let value = self.value(arg, ctx)?;
+            let ctx = contexts.get(at).copied().unwrap_or(Ctx::Word);
+            let value = self.value(arg, ctx, None);
             self.body.pool.push(value);
         }
         record.extra_first = first as u32;
         record.extra_count = args.len() as u32;
         self.body.insts.push(record);
-        Ok(())
     }
 
     /// A call: its callee, then its arguments in the operand pool, each
     /// read against no type and then as a float parameter takes it; an
     /// indirect call states its own signature.
-    fn call(&mut self, dst: u32, ret: Ty, call: u32) -> Result<(), String> {
+    fn call(&mut self, dst: u32, ret: Ty, call: u32) {
         let p = self.p;
         let site = p.calls[call as usize];
         let abi = match p.call_abis.binary_search_by_key(&call, |&(c, _)| c) {
@@ -652,39 +629,30 @@ impl Encoder<'_, '_, '_> {
             Err(_) => None,
         };
         let ret_obj = abi.and_then(|a| a.ret);
-        let result = Self::result(ret, ret_obj);
+        let result = Encoder::result(ret, ret_obj);
         let mut record = self.body.plain(Opcode::Call, result);
         record.result = match ret {
             Ty::Void => NO_ID,
             Ty::Obj => held(&self.body.objs, self.body.epoch, dst),
             _ => held(&self.body.temps, self.body.epoch, dst),
         };
-        record.ops[0] = self.value(site.callee, Ctx::Wide)?;
+        let at = self.body.insts.len() as u32;
         let args = &p.args[site.args as usize..(site.args + site.count) as usize];
-        let literal = |arg: &Operand| matches!(arg, Operand::Int(_) | Operand::Lit(_));
-        let params: &[Ty] = if site.sig != u32::MAX {
-            let fixed = abi.map_or(site.count, |a| a.fixed);
-            &p.types[site.sig as usize..(site.sig + fixed) as usize]
-        } else if let Operand::Sym(callee) = site.callee
-            && args.iter().any(literal)
+        record.ops[0] = if site.sig == u32::MAX
+            && let Operand::Sym(callee) = site.callee
+            && args
+                .iter()
+                .any(|arg| matches!(arg, Operand::Int(_) | Operand::Lit(_)))
         {
-            self.callee_params(callee)?
+            // Bind the callee and adjust literal arguments together.
+            self.patches.push(Patch::Call(at, callee));
+            Value::symbol(NO_ID)
         } else {
-            &[]
+            self.value(site.callee, Ctx::Wide, Some(0))
         };
         let first = self.body.pool.len();
-        for (at, &arg) in args.iter().enumerate() {
-            let value = match (arg, params.get(at)) {
-                (Operand::Int(value), Some(&param)) => {
-                    let read = values::integer(u128::from(value), Ctx::Wide);
-                    (self.body).literal(values::float_argument(read, Ctx::of(param)))
-                }
-                (Operand::Lit(at), Some(&param)) => {
-                    let read = values::literal(p.lits[at as usize], Ctx::Wide);
-                    (self.body).literal(values::float_argument(read, Ctx::of(param)))
-                }
-                _ => self.value(arg, Ctx::Wide)?,
-            };
+        for &arg in args {
+            let value = self.value(arg, Ctx::Wide, None);
             self.body.pool.push(value);
         }
         record.extra_first = first as u32;
@@ -692,14 +660,13 @@ impl Encoder<'_, '_, '_> {
         // The classes of objects past a variadic call's fixed parameters.
         if let Some(abi) = abi {
             let (first, end) = abi.tails;
-            let instruction = self.body.insts.len() as u32;
             for &(argument, classes) in p
                 .tail_classes
                 .get(first as usize..end as usize)
                 .unwrap_or(&[])
             {
                 self.body.facts.push(ArgumentFacts::new(
-                    instruction,
+                    at,
                     argument,
                     values::tail_classes(classes),
                     TypeKind::Void,
@@ -707,17 +674,13 @@ impl Encoder<'_, '_, '_> {
             }
         }
         if site.sig != u32::MAX {
-            let facts = (abi.is_some_and(|a| a.variadic), site.noreturn, ret_obj);
-            let first = self.parameters(params, abi.map_or(0, |a| a.objs))?;
-            let signature = self.signature(first, result, facts, (false, false))?;
+            self.indirect(at, site, abi);
             record.flags = IF_SIGNATURE.0;
-            record.immediate = i64::from(signature);
         }
         self.body.insts.push(record);
-        Ok(())
     }
 
-    fn term(&mut self, term: Term) -> Result<(), String> {
+    fn term(&mut self, term: Term) {
         let record = match term {
             Term::Jump(target) => {
                 let mut record = self.body.plain(Opcode::Jump, VOID);
@@ -726,7 +689,7 @@ impl Encoder<'_, '_, '_> {
             }
             Term::Branch { cond, then, els } => {
                 let mut record = self.body.plain(Opcode::Branch, VOID);
-                record.ops[0] = self.value(cond, Ctx::of(Ty::I64))?;
+                record.ops[0] = self.value(cond, Ctx::of(Ty::I64), Some(0));
                 record.ops[1] = self.body.block_value(then);
                 record.ops[2] = self.body.block_value(els);
                 record
@@ -738,13 +701,12 @@ impl Encoder<'_, '_, '_> {
                     _ => values::scalar(ty),
                 };
                 let mut record = self.body.plain(Opcode::Return, result);
-                record.ops[0] = self.value(value, Ctx::of(ty))?;
+                record.ops[0] = self.value(value, Ctx::of(ty), Some(0));
                 record
             }
             Term::ReturnVoid => self.body.plain(Opcode::Return, VOID),
             Term::Unreachable => self.body.plain(Opcode::Unreachable, VOID),
         };
         self.body.insts.push(record);
-        Ok(())
     }
 }
