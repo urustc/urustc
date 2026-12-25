@@ -74,7 +74,7 @@ pub enum Emit {
 }
 
 impl Emit {
-    fn parse(name: &str) -> Option<Emit> {
+    pub fn parse(name: &str) -> Option<Emit> {
         Some(match name {
             "dep-info" => Emit::DepInfo,
             "link" => Emit::Link,
@@ -158,6 +158,8 @@ pub struct Codegen {
     pub link_args: Vec<String>,
     /// `-C prefer-dynamic`.
     pub prefer_dynamic: bool,
+    /// `-C incremental`: where units are kept to be used again.
+    pub incremental: Option<PathBuf>,
 }
 
 impl Codegen {
@@ -630,7 +632,7 @@ impl Parser {
                 let units = string()?.parse::<u32>().ok().filter(|&units| units > 0);
                 units.ok_or_else(|| wrong("a number"))?;
             }
-            "incremental" => drop(string()?),
+            "incremental" => codegen.incremental = Some(PathBuf::from(string()?)),
             "prefer-dynamic" => codegen.prefer_dynamic = boolean()?,
             "rpath" | "embed-bitcode" => drop(boolean()?),
             "debuginfo" => one_of(

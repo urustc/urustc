@@ -116,6 +116,8 @@ pub struct Wants {
     pub census: bool,
     /// Which source function each symbol of the program is.
     pub symbols: bool,
+    /// What the crate asked by key of those it uses.
+    pub asked: bool,
 }
 
 /// What a compiled crate left beside its text.
@@ -127,6 +129,7 @@ pub struct Products {
     pub symbols: Option<String>,
     /// What a link with its object needs.
     pub link: Link,
+    pub asked: crate::metadata::asked::Asked,
     /// A macro crate's entries.
     pub entries: Vec<procedural::interface::Entry>,
 }

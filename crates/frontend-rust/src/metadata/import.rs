@@ -1056,8 +1056,8 @@ mod tests {
             for dep in deps {
                 w.str(&dep.name);
                 w.str(&dep.disambiguator);
-                w.u64(dep.build as u64);
-                w.u64((dep.build >> 64) as u64);
+                w.u64(dep.interface as u64);
+                w.u64((dep.interface >> 64) as u64);
             }
         });
         for s in [

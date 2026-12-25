@@ -9,7 +9,7 @@ use super::options::Extern;
 use urc_frontend_rust::expand::procedural::root::SERVER;
 use urc_frontend_rust::metadata::extent::Container;
 use urc_frontend_rust::metadata::link::DepLink;
-use urc_frontend_rust::metadata::{self, Artifact, Entry, Graph, Identity};
+use urc_frontend_rust::metadata::{self, Artifact, Build, Entry, Graph, Identity};
 use urc_frontend_rust::names::{FxMap, FxSet};
 
 /// The disambiguator of the sysroot's crates but `core`.
@@ -255,6 +255,7 @@ pub fn graph(
     .map_err(|why| explain(&named, why))?;
     let mut graph = graph;
     graph.unusable.extend(missing);
+    graph.fix(|krate| krate.disambiguator == HOSTED || krate.disambiguator == CORE);
     Ok(ResolvedGraph { graph, explicit })
 }
 
@@ -297,6 +298,7 @@ fn explain(named: &[metadata::Extern], why: String) -> String {
 #[derive(Clone, Debug)]
 pub struct Linked {
     id: Identity,
+    build: Build,
     /// The file its metadata was read from.
     pub path: PathBuf,
     pub link: metadata::link::Link,
@@ -333,6 +335,7 @@ pub fn linked(resolved: &ResolvedGraph) -> Vec<Linked> {
         };
         Linked {
             id,
+            build: krate.build,
             path: krate.path.clone(),
             link: krate.link.clone(),
             at: at as u32,
@@ -387,10 +390,11 @@ struct Candidates {
     dylib: Option<DylibCandidate>,
 }
 
-/// Lazily populated directory index keyed by exact crate [`Identity`].
+/// Lazily populated directory index keyed by exact crate [`Identity`] and
+/// build.
 struct IdentityIndex {
     scanned: FxSet<PathBuf>,
-    by_id: FxMap<Identity, Candidates>,
+    by_id: FxMap<(Identity, Build), Candidates>,
 }
 
 impl IdentityIndex {
@@ -430,7 +434,7 @@ impl IdentityIndex {
             if probe.hosts_macros {
                 continue;
             }
-            let entry = self.by_id.entry(probe.identity).or_default();
+            let entry = self.by_id.entry((probe.identity, probe.build)).or_default();
             match probe.container {
                 Container::Archive => {
                     entry.rlib.get_or_insert(path);
@@ -495,7 +499,7 @@ fn resolve_candidates(
                     krate.id.name
                 )
             })?;
-            if probe.identity != krate.id {
+            if (&probe.identity, probe.build) != (&krate.id, krate.build) {
                 return Err(format!(
                     "explicit artifact `{}` for crate `{}` no longer matches compiled metadata",
                     path.display(),
@@ -522,7 +526,7 @@ fn resolve_candidates(
         let probe_match = |path: &Path| {
             Artifact::probe(path)
                 .ok()
-                .filter(|p| !p.hosts_macros && p.identity == krate.id)
+                .filter(|p| !p.hosts_macros && p.identity == krate.id && p.build == krate.build)
         };
         if let Some(p) = probe_match(&krate.path) {
             match p.container {
@@ -578,7 +582,7 @@ fn resolve_candidates(
             if krate.explicit.is_some() {
                 continue;
             }
-            if let Some(found) = index.by_id.get(&krate.id) {
+            if let Some(found) = index.by_id.get(&(krate.id.clone(), krate.build)) {
                 if cand.rlib.is_none() {
                     cand.rlib = found.rlib.clone();
                 }
@@ -827,8 +831,9 @@ mod tests {
             id: Identity {
                 name: name.to_owned(),
                 disambiguator: String::new(),
-                build: u128::from(at + 1),
+                interface: u128::from(at + 1),
             },
+            build: 0,
             path: Default::default(),
             link: Default::default(),
             at,

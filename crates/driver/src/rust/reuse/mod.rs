@@ -1,0 +1,452 @@
+//! Units that are not compiled again. With `-C incremental=DIR` a unit
+//! leaves a state in `DIR`: a [`record`] of what it read and its outputs. If
+//! every line of the record still holds, the next compilation would give the
+//! same bytes, so its files are put back and its messages written again.
+//!
+//! Whatever a compilation reads passes through [`super::files`] and the
+//! metadata reader, which note it. A unit counts a crate it uses by its
+//! interface ([`urc_frontend_rust::metadata::Identity`]) and by the answers
+//! to what it asked by key ([`urc_frontend_rust::metadata::asked`]), so a
+//! body that no other crate sees compiles its own crate alone. A macro crate
+//! that it ran counts by its file.
+//!
+//! A program, a shared library and a macro crate are linked each time, from
+//! the stored object. A unit with an error leaves no state, and one that
+//! cannot be used is no error: the unit is compiled.
+
+pub mod record;
+mod report;
+pub mod store;
+
+use std::path::Path;
+use std::time::Instant;
+
+use urc_frontend_rust::metadata::extent::{Extent, Stat};
+use urc_frontend_rust::metadata::pack::hash;
+use urc_frontend_rust::metadata::{self, Artifact, Graph, section_name};
+
+use super::files::{Trace, Value};
+use super::libraries::{self, Set};
+use super::options::{CrateType, Emit, Options};
+use super::outputs::Outputs;
+use super::unit::{Outcome, Unit};
+use record::{Event, Linkable, Record, Used};
+use report::{Action, Report};
+use store::{Content, State, Store};
+
+/// The object and the interface of a unit that is linked.
+const OBJECT: &str = "object";
+const INTERFACE: &str = "interface";
+
+/// Variables that ask a compilation for more than its outputs.
+const INSPECTED: [&str; 4] = [
+    "URUSTC_VERIFY_METADATA",
+    "URUSTC_SYMBOL_MAP",
+    "URUSTC_LOWIR_OBJECT",
+    "URUSTC_LOWIR_PROGRAM",
+];
+
+/// How a unit is reused.
+pub struct Reuse {
+    store: Store,
+    compiler: u128,
+    command: String,
+    links: bool,
+    report: Report,
+    /// `URUSTC_REUSE_CHECK`: compile what would be reused, and compare.
+    checks: bool,
+}
+
+/// What the store has for the unit.
+pub enum Found {
+    /// The unit is done.
+    Reused(Outcome),
+    /// It is to be compiled, and compared with the state if there is one.
+    Compile(Option<(State, Record)>),
+}
+
+impl Reuse {
+    /// How `unit` is reused, if `options` ask for it and all that decides its
+    /// result can be recorded.
+    pub fn open(
+        options: &Options,
+        (unit, types): (&Unit, &[CrateType]),
+        outputs: &Outputs<'_>,
+        set: &Set,
+    ) -> Option<Reuse> {
+        let folder = options.codegen.incremental.as_deref()?;
+        if std::env::var("URUSTC_REUSE").as_deref() != Ok("1") {
+            return None;
+        }
+        // A crate without a path is searched for among all that is there.
+        let found = |used: &super::options::Extern| {
+            used.path.is_some() || set.metadata(&used.name).is_file()
+        };
+        if unit.root.text.is_some()
+            || unit.names_only
+            || outputs.wants(Emit::Ir)
+            || INSPECTED
+                .iter()
+                .any(|name| std::env::var_os(name).is_some())
+            || !options.externs.iter().all(found)
+        {
+            return None;
+        }
+        let command = command(options, set)?;
+        let store = Store::new(folder, &folder_name(options, unit, types));
+        let links = unit.wants.links;
+        let compiler = store.hash_of(&std::env::current_exe().ok()?).ok()?;
+        Some(Reuse {
+            store,
+            compiler,
+            command,
+            links,
+            report: Report::new(&unit.name, types, (options.test, links)),
+            checks: std::env::var("URUSTC_REUSE_CHECK").as_deref() == Ok("1"),
+        })
+    }
+
+    /// Uses the newest state that fits: puts its files in place and writes
+    /// its messages again.
+    pub fn find(&mut self, unit: (&Options, &[CrateType]), set: &Set) -> Found {
+        let started = Instant::now();
+        let mut why = None;
+        for state in self.store.states() {
+            let fits = state.record().and_then(|record| {
+                let changed = self.holds(&record)?;
+                Ok((record, changed))
+            });
+            match fits {
+                Err(reason) => drop(why.get_or_insert(reason)),
+                Ok((record, _)) if self.checks => {
+                    return Found::Compile(Some((state, record)));
+                }
+                Ok((record, changed)) => match self.put_back(&state, &record, (unit, set)) {
+                    Ok(outcome) => {
+                        self.store.renew(&state);
+                        self.report
+                            .write(Action::Reused, &changed, started.elapsed());
+                        return Found::Reused(outcome);
+                    }
+                    Err(reason) => drop(why.get_or_insert(reason)),
+                },
+            }
+        }
+        self.report.reason = why.unwrap_or_else(|| "it was not compiled before".into());
+        Found::Compile(None)
+    }
+
+    /// Why `record` does not say what a compilation would give now, or which
+    /// crates are new without a difference to the unit.
+    fn holds(&self, record: &Record) -> Result<String, String> {
+        if record.compiler != self.compiler {
+            return Err("another compiler".into());
+        }
+        if record.command != self.command {
+            return Err("another command line".into());
+        }
+        if record.has_messages() && record.rendering != super::report::drawing() {
+            return Err("its messages are asked for in another form".into());
+        }
+        if record.link.is_some() != self.links {
+            return Err("other outputs".into());
+        }
+        let trace = &record.trace;
+        for (name, value) in &trace.variables {
+            if Value::now(name) != *value {
+                return Err(format!("the variable {name}"));
+            }
+        }
+        if !trace.hosts.is_empty() {
+            let now = Trace::package();
+            let known = trace.package.iter();
+            let changed = known.chain(&now).find(|(name, _)| {
+                let name = name.as_str();
+                trace.package.get(name) != now.get(name)
+            });
+            if let Some((name, _)) = changed {
+                return Err(format!("the variable {name}"));
+            }
+        }
+        for (path, expected) in &trace.files {
+            let bytes = std::fs::read(path);
+            if !bytes.is_ok_and(|bytes| hash(&[&bytes]) == *expected) {
+                return Err(format!("the file {}", path.display()));
+            }
+        }
+        if let Some(path) = trace.absent.iter().find(|path| path.is_file()) {
+            return Err(format!("the new file {}", path.display()));
+        }
+        let mut again = Vec::new();
+        for (at, used) in (0..).zip(&record.crates) {
+            if self.answers(record, at, used)? {
+                again.push(used.identity.name.as_str());
+            }
+        }
+        let same = "written again, with the same interface";
+        Ok(match again.as_slice() {
+            [] => "no crate it uses was written again".into(),
+            [one] => format!("{one} was {same}"),
+            [one, two] => format!("{one} and {two} were {same}"),
+            [one, two, more @ ..] => format!("{one}, {two} and {} more were {same}", more.len()),
+        })
+    }
+
+    /// Why crate `at` of `record`'s graph is not the one it was compiled
+    /// against, as far as the unit can tell. Gives whether its file is new.
+    fn answers(&self, record: &Record, at: u32, used: &Used) -> Result<bool, String> {
+        let path = &used.path;
+        let about = std::fs::metadata(path);
+        if about.is_ok_and(|about| Stat::of(&about) == used.stat) {
+            return Ok(false);
+        }
+        let changed = |what: &str| format!("the crate {}: {what}", used.identity.name);
+        let (identity, build) = Artifact::stamp(path).map_err(|why| changed(&why))?;
+        if identity != used.identity {
+            return Err(changed("its interface"));
+        }
+        if let Some(program) = used.program {
+            return match self.store.hash_of(path) {
+                Ok(found) if found == program => Ok(true),
+                _ => Err(changed("its macros")),
+            };
+        }
+        if build != used.build {
+            let tables = Artifact::tables(path).map_err(|why| changed(&why))?;
+            if !record.asked.holds(at, &tables) {
+                return Err(changed("an instance or a line that this crate uses"));
+            }
+        }
+        Ok(true)
+    }
+
+    /// Puts the files of `state` in place, and gives what a link needs. It
+    /// writes nothing before it has everything.
+    fn put_back(
+        &self,
+        state: &State,
+        record: &Record,
+        ((options, types), set): ((&Options, &[CrateType]), &Set),
+    ) -> Result<Outcome, String> {
+        let damaged = |name: &str| format!("the stored file {name} is damaged");
+        let mut outcome = Outcome {
+            checked: true,
+            ..Outcome::default()
+        };
+        if let Some(link) = &record.link {
+            let read = |name: &str, extent| state.read(name, extent).ok_or_else(|| damaged(name));
+            outcome.code = read(OBJECT, link.object)?;
+            outcome.metadata = read(INTERFACE, link.interface)?;
+            outcome.link = link.contract.clone();
+            let hosts = types.contains(&CrateType::ProcMacro);
+            let resolved = libraries::graph(set, &options.externs, &options.crate_search, hosts)?;
+            if resolved.graph.crates.len() != record.crates.len() {
+                return Err("other crates".into());
+            }
+            resolved.graph.stale()?;
+            outcome.graph_len = resolved.graph.crates.len();
+            outcome.crates = libraries::linked(&resolved);
+        }
+        let mut staged = Vec::new();
+        for (name, output) in names(record) {
+            let file = state.stage(&name, (output.length, output.hash), &output.path);
+            staged.push(file.ok_or_else(|| damaged(&name))?);
+        }
+        for (file, output) in staged.iter().zip(record.outputs()) {
+            let place = |error| format!("{} cannot be written: {error}", output.path.display());
+            file.place().map_err(place)?;
+        }
+        for event in &record.events {
+            match event {
+                Event::Text(text) => super::report::again(text),
+                Event::Output(output) => {
+                    super::report::artifact(&output.path, output.emit.name());
+                }
+            }
+        }
+        super::report::count(record.warnings);
+        Ok(outcome)
+    }
+
+    /// Keeps what the unit gave, or compares it with the state that would
+    /// have been used. Gives whether they agree.
+    pub fn keep(
+        &self,
+        outcome: &Outcome,
+        used: Option<(State, Record)>,
+        started: Instant,
+    ) -> Result<(), String> {
+        let Some(record) = self.record(outcome) else {
+            self.report
+                .write(Action::Compiled, "it cannot be recorded", started.elapsed());
+            return Ok(());
+        };
+        let files = self.files(&record, outcome);
+        if let Some((state, stored)) = used {
+            let Some(what) = difference(&state, &stored, &record, outcome) else {
+                self.store.renew(&state);
+                self.report.write(Action::Checked, "", started.elapsed());
+                return Ok(());
+            };
+            self.report.write(Action::Differs, &what, started.elapsed());
+            let kept = self.store.quarantine(&state, &files);
+            let kept = kept.map_or_else(|error| error.to_string(), |at| at.display().to_string());
+            let name = &self.report.name;
+            return Err(format!(
+                "reusing the crate `{name}` would give another result: {what} (see {kept})"
+            ));
+        }
+        let kept = self.store.keep(&record, &files);
+        let mut reason = self.report.reason.clone();
+        if let Err(error) = kept {
+            reason.push_str(&format!("; it cannot be kept: {error}"));
+        }
+        self.report
+            .write(Action::Compiled, &reason, started.elapsed());
+        Ok(())
+    }
+
+    fn record(&self, outcome: &Outcome) -> Option<Record> {
+        let (events, warnings) = super::report::kept()?;
+        let trace = outcome.trace.clone()?;
+        let crates = outcome.used.iter().map(|used| {
+            let mut used = used.clone();
+            if trace.hosts.contains(&used.path) {
+                // The file must be the one that ran.
+                let about = std::fs::metadata(&used.path).ok()?;
+                if Stat::of(&about) != used.stat {
+                    return None;
+                }
+                used.program = Some(self.store.hash_of(&used.path).ok()?);
+            }
+            Some(used)
+        });
+        let extent = |bytes: &[u8]| (bytes.len() as u64, hash(&[bytes]));
+        let crates = crates.collect::<Option<_>>()?;
+        Some(Record {
+            compiler: self.compiler,
+            command: self.command.clone(),
+            trace,
+            crates,
+            asked: outcome.asked.clone(),
+            events,
+            warnings,
+            rendering: super::report::drawing(),
+            link: self.links.then(|| Linkable {
+                contract: outcome.link.clone(),
+                object: extent(&outcome.code),
+                interface: extent(&outcome.metadata),
+            }),
+        })
+    }
+
+    /// The files of a state of `record`, by name.
+    fn files<'f>(&self, record: &'f Record, outcome: &'f Outcome) -> Vec<(String, Content<'f>)> {
+        let outputs = names(record).map(|(name, output)| (name, Content::File(&output.path)));
+        let mut files: Vec<_> = outputs.collect();
+        if self.links {
+            files.push((OBJECT.to_owned(), Content::Bytes(&outcome.code)));
+            files.push((INTERFACE.to_owned(), Content::Bytes(&outcome.metadata)));
+        }
+        files
+    }
+}
+
+/// The outputs of `record` and the names of their files in a state.
+fn names(record: &Record) -> impl Iterator<Item = (String, &record::Output)> {
+    let outputs = record.outputs().enumerate();
+    outputs.map(|(at, output)| (format!("{at}.{}", output.emit.name()), output))
+}
+
+/// What `stored` says that the compilation of `now` does not.
+fn difference(state: &State, stored: &Record, now: &Record, outcome: &Outcome) -> Option<String> {
+    let texts = |record: &Record| -> Vec<String> {
+        let texts = record.events.iter().filter_map(|event| match event {
+            Event::Text(text) => Some(text.clone()),
+            Event::Output(_) => None,
+        });
+        texts.collect()
+    };
+    if texts(stored) != texts(now) || stored.warnings != now.warnings {
+        return Some("its messages".into());
+    }
+    if stored.outputs().count() != now.outputs().count() {
+        return Some("its outputs".into());
+    }
+    for ((name, old), new) in names(stored).zip(now.outputs()) {
+        if old == new {
+            continue;
+        }
+        let path = new.path.display();
+        let sections = (new.emit != Emit::DepInfo).then(|| {
+            let artifact = |path: &Path| Extent::open(path).ok()?.whole().ok();
+            sections(&artifact(&state.path(&name))?, &artifact(&new.path)?)
+        });
+        return Some(match sections.flatten() {
+            Some(sections) if !sections.is_empty() => format!("{path}: {sections}"),
+            _ => path.to_string(),
+        });
+    }
+    let (old, new) = (stored.link.as_ref()?, now.link.as_ref()?);
+    if old.object != new.object {
+        return Some("its object".into());
+    }
+    if old.interface != new.interface {
+        let old = state.read(INTERFACE, old.interface);
+        let sections = old.and_then(|old| sections(&old, &outcome.metadata));
+        return Some(format!("its interface: {}", sections.unwrap_or_default()));
+    }
+    (old.contract != new.contract).then(|| "what its link needs".into())
+}
+
+/// The metadata sections in which files `old` and `new` differ, and `code`
+/// for an archive's object.
+fn sections(old: &[u8], new: &[u8]) -> Option<String> {
+    let changed = metadata::changed_sections(old, new)?;
+    let names: Vec<&str> = changed.iter().map(|&s| section_name(s)).collect();
+    Some(match names.is_empty() {
+        true => "code".to_owned(),
+        false => names.join(" "),
+    })
+}
+
+/// The name of the unit's folder: what tells it from the other units of a
+/// build.
+fn folder_name(options: &Options, unit: &Unit, types: &[CrateType]) -> String {
+    let codegen = &options.codegen;
+    let mut kinds: Vec<&str> = types.iter().map(|kind| kind.name()).collect();
+    kinds.extend(options.emit.iter().map(|(emit, _)| emit.name()));
+    let named = format!(
+        "{} {kinds:?} {} {:?} {:?} {:?} {:?}",
+        unit.name,
+        options.test,
+        codegen.metadata,
+        codegen.extra_filename,
+        options.output,
+        options.out_dir
+    );
+    format!("{}-{:016x}", unit.name, hash(&[named.as_bytes()]) as u64)
+}
+
+/// The command line as far as it decides the unit's result: not where its
+/// states are, nor how its messages are drawn.
+fn command(options: &Options, set: &Set) -> Option<String> {
+    let mut options = options.clone();
+    options.codegen.incremental = None;
+    options.rendering = Default::default();
+    let folder = std::env::current_dir().ok()?;
+    let (set, unwind) = (&set.folder, set.unwind);
+    Some(format!("{options:?} {folder:?} {set:?} {unwind}"))
+}
+
+/// The crates of `graph` as a record lists them.
+pub fn used(graph: &Graph) -> Vec<Used> {
+    let used = graph.crates.iter().map(|krate| Used {
+        path: krate.path.clone(),
+        stat: krate.stat,
+        identity: krate.identity(),
+        build: krate.build,
+        program: None,
+    });
+    used.collect()
+}

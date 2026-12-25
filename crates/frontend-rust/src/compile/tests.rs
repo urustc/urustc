@@ -136,6 +136,22 @@ fn hosted(rest: &str, level: u32) -> Vec<u8> {
     .0
 }
 
+/// The metadata of library `top` of source `text`, a client of the core of
+/// metadata `core`, and its program's text.
+fn client(text: &str, core: &[u8], level: u32) -> (Vec<u8>, String) {
+    let role = SourceRole::Client {
+        name: "core".into(),
+        disambiguator: "1".into(),
+        library: true,
+    };
+    library(
+        ("top", text.into()),
+        role,
+        Graph::of(&[("core", core)]),
+        level,
+    )
+}
+
 /// The metadata of a library that has functions with the bodies `private`,
 /// which no client sees, and `published`, which each may expand.
 fn metadata(private: &str, published: &str, level: u32) -> Vec<u8> {
@@ -174,13 +190,13 @@ fn metadata_does_not_change_with_a_body_that_no_client_sees() {
 /// changes the table of lines alone.
 #[test]
 fn moved_lines_change_the_lines_section_alone() {
-    use crate::metadata::{lines, section};
+    use crate::metadata::{changed_sections, section};
     for level in [0, 3] {
         let before = metadata("n", "\nw.number()", level);
         for (private, published) in [("n\n\n", "\nw.number()"), ("n", "\n\n\nw.number()")] {
             let after = metadata(private, published, level);
-            let changed = lines::changed(&before, &after);
-            assert_eq!(changed, [section::LINES], "-O{level}");
+            let changed = changed_sections(&before, &after);
+            assert_eq!(changed, Some(vec![section::LINES]), "-O{level}");
         }
     }
 }
@@ -196,13 +212,7 @@ fn symbols_do_not_change_with_a_new_item_in_a_dependency() {
     let bottom = "#[inline(never)] pub fn run<F: FnOnce(u32) -> u32>(f: F) -> u32 { f(1) }\n\
          #[inline(never)] pub fn opaque(n: u32) -> u32 { n }\n";
     let defined = |bottom: &str, level: u32| {
-        let graph = Graph::of(&hosted(bottom, level), "core");
-        let role = SourceRole::Client {
-            name: "core".into(),
-            disambiguator: "1".into(),
-            library: true,
-        };
-        let (_, text) = library(("top", top.into()), role, graph, level);
+        let (_, text) = client(top, &hosted(bottom, level), level);
         let named = |line: &str| {
             let words = line.split([' ', '(']);
             let symbol = words
@@ -218,4 +228,44 @@ fn symbols_do_not_change_with_a_new_item_in_a_dependency() {
         let new = format!("fn hidden() -> u32 {{ run(|m| m) }}\nstruct Hidden(u32);\n{bottom}");
         assert_eq!(before, defined(&new, level), "-O{level}");
     }
+}
+
+/// A client of a library is current while what it asked by key has the same
+/// answers: an instance it calls, and the lines of a function that it
+/// compiled.
+#[test]
+fn a_client_is_stale_when_what_it_asked_has_changed() {
+    let bottom = |before: &str, uses: &str| {
+        format!(
+            "pub trait Named: Copy {{ fn number(&self) -> u32; }}\n\
+             impl Named for u32 {{ fn number(&self) -> u32 {{ *self }} }}\n{before}\
+             pub fn pick<T: Copy>(a: T, _: T) -> T {{ a }}\n\
+             pub fn next<T: Named>(a: T) -> T {{\na.number(); a }}\n\
+             #[inline(never)] pub fn uses(n: u32) -> u32 {{ {uses} }}\n\
+             pub fn last<T: Named>(a: T) -> T {{\na.number(); a }}\n"
+        )
+    };
+    let top = "#![feature(no_core)]\n#![no_core]\nuse core::Sized;\n\
+         pub fn top(n: u32) -> u32 { core::pick(core::next(n), n) }\n";
+    let first = hosted(&bottom("", "pick(n, n)"), 0);
+    let (metadata, _) = client(top, &first, 0);
+    let interface = |core: &[u8]| Graph::of(&[("core", core)]).crates[0].interface;
+    let stale = |core: &[u8]| Graph::of(&[("core", core), ("top", &metadata)]).stale();
+    assert_eq!(stale(&first), Ok(()));
+    let cases = [
+        // What it calls and holds is where it was.
+        ("", "pick(n, n);\npick(n, n)", true),
+        // The instance is no longer there.
+        ("", "n", false),
+        // The function has moved.
+        ("\n", "pick(n, n)", false),
+    ];
+    for (before, uses, current) in cases {
+        let now = hosted(&bottom(before, uses), 0);
+        assert!(now != first, "{before:?} {uses:?}");
+        assert_eq!(interface(&now), interface(&first), "{before:?} {uses:?}");
+        assert_eq!(stale(&now).is_ok(), current, "{before:?} {uses:?}");
+    }
+    let published = bottom("", "pick(n, n)").replace("{ *self }", "{ 3 }");
+    assert!(interface(&hosted(&published, 0)) != interface(&first));
 }

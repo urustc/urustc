@@ -73,7 +73,7 @@ fn key_at(table: &[u8], at: usize) -> Option<u64> {
 }
 
 /// Whether `table` has `key`; [`None`] for one that is empty or damaged.
-fn holds(table: &[u8], key: u64) -> Option<bool> {
+pub(super) fn holds(table: &[u8], key: u64) -> Option<bool> {
     let (bits, keys) = layout(table)?;
     let bucket = HEADER + 4 * (key >> (u64::BITS - bits)) as usize;
     let mut range = word(table, bucket)? as usize..word(table, bucket + 4)? as usize;

@@ -13,8 +13,11 @@ use std::rc::Rc;
 
 use super::files::{ANONYMOUS, Sources};
 use super::hosted;
+use super::options::Emit;
 use super::render::{self, Diagnostic, Level, Span};
+use super::reuse::record::{Event, Output};
 use urc_frontend_rust::diagnostics::{self, EXIT_ERROR, Place, Sink};
+use urc_frontend_rust::metadata::pack::hash;
 use urc_frontend_rust::names::FxMap;
 
 /// `--error-format`.
@@ -70,6 +73,11 @@ struct Report {
     warnings: u32,
     /// The error codes reported, once each.
     codes: Vec<&'static str>,
+    /// What was written and which outputs, kept for a unit that may be used
+    /// again ([`super::reuse`]).
+    kept: Option<Vec<Event>>,
+    /// How many warnings came before those.
+    earlier: u32,
 }
 
 thread_local! {
@@ -189,6 +197,63 @@ pub fn artifact(path: &Path, emit: &str) {
     });
 }
 
+/// Starts to keep what is written, for the unit that is compiled next.
+pub fn keep() {
+    with(|report| {
+        report.flush();
+        report.kept = Some(Vec::new());
+        report.earlier = report.warnings;
+    });
+}
+
+/// Keeps output `path` of bytes `bytes`, in order with the messages.
+pub fn output(path: &Path, emit: Emit, bytes: &[u8]) {
+    with(|report| {
+        if report.kept.is_some() {
+            report.flush();
+        }
+        if let Some(kept) = &mut report.kept {
+            kept.push(Event::Output(Output {
+                path: path.to_owned(),
+                emit,
+                length: bytes.len() as u64,
+                hash: hash(&[bytes]),
+            }));
+        }
+    });
+}
+
+/// Ends [`keep`]: what was written, and how many warnings that is.
+pub fn kept() -> Option<(Vec<Event>, u32)> {
+    with(|report| {
+        report.flush();
+        Some((report.kept.take()?, report.warnings - report.earlier))
+    })?
+}
+
+/// Writes messages that an earlier compilation of the unit wrote.
+pub fn again(text: &str) {
+    with(|report| {
+        report.flush();
+        write(text);
+    });
+}
+
+/// Counts the warnings among messages written [`again`].
+pub fn count(warnings: u32) {
+    with(|report| report.warnings += warnings);
+}
+
+/// The options that decide how messages are drawn.
+pub fn drawing() -> String {
+    with(|report| {
+        let rendering = &report.rendering;
+        let color = (rendering.color).unwrap_or_else(|| std::io::stderr().is_terminal());
+        format!("{rendering:?} {color}")
+    })
+    .unwrap_or_default()
+}
+
 /// Writes what is pending and the summary of a compile's errors and
 /// warnings.
 pub fn finish() {
@@ -259,7 +324,7 @@ impl Report {
         }
     }
 
-    fn write(&self, diagnostic: &Diagnostic) {
+    fn write(&mut self, diagnostic: &Diagnostic) {
         let rendering = &self.rendering;
         let text = match rendering.format {
             Format::Json => {
@@ -276,6 +341,12 @@ impl Report {
             }
         };
         write(&text);
+        if let Some(kept) = &mut self.kept {
+            match kept.last_mut() {
+                Some(Event::Text(before)) => before.push_str(&text),
+                _ => kept.push(Event::Text(text)),
+            }
+        }
     }
 
     fn finish(&mut self) {

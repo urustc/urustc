@@ -987,6 +987,9 @@ pub struct Typed {
     pub identity_word: u32,
     /// The declarations that a providing crate's clients know it by.
     pub declarations: Option<std::sync::Arc<crate::metadata::numbers::Declarations>>,
+    /// The libraries that shared instances were looked up in, and the lookups
+    /// ([`crate::metadata::asked`]).
+    pub asked: (Vec<u32>, Vec<crate::metadata::asked::Walk>),
     /// The `?` protocol of a crate whose bodies use the operator
     /// ([`tryop`]).
     pub try_protocol: Option<tryop::TryProtocol>,
@@ -2095,6 +2098,7 @@ impl Typed {
             runtime_panics: Vec::new(),
             identity_word: 0,
             declarations: None,
+            asked: Default::default(),
             const_uses: FxMap::default(),
             const_regions: FxMap::default(),
             lifetime_anons: 0,

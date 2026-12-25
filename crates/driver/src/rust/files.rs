@@ -3,6 +3,7 @@
 
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
@@ -11,6 +12,7 @@ use urc_frontend_rust::compile;
 use urc_frontend_rust::expand::ExpandProvider;
 use urc_frontend_rust::expand::procedural::host::{Failure, MacroHost};
 use urc_frontend_rust::expand::reads::Reads;
+use urc_frontend_rust::metadata::pack::hash;
 use urc_frontend_rust::names::{Provided, SourceProvider};
 
 use super::hosted::{self, Library};
@@ -36,6 +38,58 @@ impl Root {
     }
 }
 
+/// A variable of the environment as the unit saw it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Value {
+    Absent,
+    NotUnicode,
+    Text(String),
+}
+
+impl Value {
+    pub fn now(name: &str) -> Value {
+        match std::env::var(name) {
+            Ok(value) => Value::Text(value),
+            Err(std::env::VarError::NotPresent) => Value::Absent,
+            Err(std::env::VarError::NotUnicode(_)) => Value::NotUnicode,
+        }
+    }
+}
+
+/// What decides the unit's result beside its command line and its crates.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Trace {
+    /// The files read and the hashes of the bytes that were used.
+    pub files: Vec<(PathBuf, u128)>,
+    /// The files looked for that were not there.
+    pub absent: BTreeSet<PathBuf>,
+    /// The variables that `env!` and `option_env!` read.
+    pub variables: BTreeMap<String, Value>,
+    /// The files of the macro crates that ran, and the variables that Cargo
+    /// sets for a package, which a macro reads without telling anyone.
+    pub hosts: BTreeSet<PathBuf>,
+    pub package: BTreeMap<String, Value>,
+}
+
+impl Trace {
+    /// The variables that Cargo sets for the package now.
+    pub fn package() -> BTreeMap<String, Value> {
+        let cargo = |name: &str| {
+            let named = ["CARGO_PKG_", "CARGO_MANIFEST_"];
+            named.iter().any(|start| name.starts_with(start))
+                || matches!(
+                    name,
+                    "CARGO_CRATE_NAME" | "CARGO_BIN_NAME" | "CARGO_PRIMARY_PACKAGE" | "OUT_DIR"
+                )
+        };
+        let names = std::env::vars_os().filter_map(|(name, _)| name.into_string().ok());
+        let names = names.filter(|name| cargo(name));
+        names
+            .map(|name| (name.clone(), Value::now(&name)))
+            .collect()
+    }
+}
+
 /// The sources of the unit a command line compiles: its root, and what it
 /// read of the others so far.
 #[derive(Debug, Default)]
@@ -47,6 +101,8 @@ pub struct Sources {
     /// Whether reads are the unit's: its root is loaded.
     reading: Cell<bool>,
     reads: RefCell<Reads>,
+    /// Kept for a unit that may be used again.
+    trace: Option<RefCell<Trace>>,
 }
 
 impl Sources {
@@ -55,6 +111,40 @@ impl Sources {
             root,
             ..Sources::default()
         })
+    }
+
+    /// Those of a unit that may be used again, whose reads are traced.
+    pub fn traced(root: Root) -> Rc<Sources> {
+        Rc::new(Sources {
+            root,
+            trace: Some(RefCell::default()),
+            ..Sources::default()
+        })
+    }
+
+    /// What was traced.
+    pub fn trace(&self) -> Option<Trace> {
+        let mut trace = self.trace.as_ref()?.borrow().clone();
+        if !trace.hosts.is_empty() {
+            trace.package = Trace::package();
+        }
+        Some(trace)
+    }
+
+    fn traces(&self, on: impl FnOnce(&mut Trace)) {
+        if let Some(trace) = &self.trace {
+            on(&mut trace.borrow_mut());
+        }
+    }
+
+    /// Notes what was read at `path`, or that nothing could be.
+    fn found(&self, path: &Path, bytes: Option<&[u8]>) {
+        self.traces(|trace| match bytes {
+            Some(bytes) => trace.files.push((path.to_owned(), hash(&[bytes]))),
+            None => {
+                trace.absent.insert(path.to_owned());
+            }
+        });
     }
 
     /// The sources of an installed `library`, from the Rust sources in
@@ -71,7 +161,9 @@ impl Sources {
     pub fn read_root(&self) -> std::io::Result<Vec<u8>> {
         self.reading.set(true);
         self.note(&self.root.path);
-        self.root.read()
+        let bytes = self.root.read();
+        self.found(&self.root.path, bytes.as_deref().ok());
+        bytes
     }
 
     pub fn reads(&self) -> Reads {
@@ -133,6 +225,12 @@ impl<'a> Files<'a> {
         }
     }
 
+    fn found(&self, path: &Path, bytes: Option<&[u8]>) {
+        if let Some(sources) = &self.sources {
+            sources.found(path, bytes);
+        }
+    }
+
     /// Where the file at `path` is.
     fn locate<'p>(&self, path: &'p Path) -> Cow<'p, Path> {
         let library = self.sources.as_ref().and_then(|s| s.library.as_ref());
@@ -143,7 +241,11 @@ impl<'a> Files<'a> {
 
 impl SourceProvider for Files<'_> {
     fn exists(&mut self, requested: &Path) -> bool {
-        self.locate(requested).is_file()
+        let exists = self.locate(requested).is_file();
+        if !exists {
+            self.found(requested, None);
+        }
+        exists
     }
 
     fn load(&mut self, requested: &Path) -> Result<Provided, String> {
@@ -158,7 +260,9 @@ impl SourceProvider for Files<'_> {
             });
         }
         let path = self.locate(requested);
-        let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
+        let bytes = std::fs::read(&path);
+        self.found(requested, bytes.as_deref().ok());
+        let bytes = bytes.map_err(|error| error.to_string())?;
         let identity = std::fs::canonicalize(&path).map_err(|error| error.to_string())?;
         Ok(Provided { identity, bytes })
     }
@@ -169,11 +273,19 @@ impl ExpandProvider for Files<'_> {
         let library = self.sources.as_ref().and_then(|s| s.library.as_ref());
         let value = match library.and_then(|(library, _)| library.variable(name)) {
             Some(value) => Some(Ok(value.to_owned())),
-            None => match std::env::var(name) {
-                Ok(value) => Some(Ok(value)),
-                Err(std::env::VarError::NotPresent) => None,
-                Err(std::env::VarError::NotUnicode(_)) => Some(Err(())),
-            },
+            None => {
+                let value = Value::now(name);
+                if let Some(sources) = &self.sources {
+                    sources.traces(|trace| {
+                        trace.variables.insert(name.to_owned(), value.clone());
+                    });
+                }
+                match value {
+                    Value::Text(value) => Some(Ok(value)),
+                    Value::Absent => None,
+                    Value::NotUnicode => Some(Err(())),
+                }
+            }
         };
         if let Some(sources) = &self.sources
             && sources.reading.get()
@@ -185,7 +297,9 @@ impl ExpandProvider for Files<'_> {
     }
 
     fn read_raw(&mut self, path: &Path) -> Result<Vec<u8>, String> {
-        let bytes = std::fs::read(self.locate(path)).map_err(|error| error.to_string())?;
+        let bytes = std::fs::read(self.locate(path));
+        self.found(path, bytes.as_deref().ok());
+        let bytes = bytes.map_err(|error| error.to_string())?;
         self.note(path);
         Ok(bytes)
     }
@@ -207,6 +321,11 @@ impl ExpandProvider for Files<'_> {
         identity: &str,
         timeout: Duration,
     ) -> Result<Box<dyn MacroHost>, Failure> {
+        if let Some(sources) = &self.sources {
+            sources.traces(|trace| {
+                trace.hosts.insert(host.to_owned());
+            });
+        }
         platform::start_macro_host(host, identity, timeout)
     }
 }

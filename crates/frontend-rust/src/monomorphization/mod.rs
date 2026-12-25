@@ -719,6 +719,9 @@ pub fn instantiate(
         _ => None,
     };
     let sharing = (!matches!(share, Share::No)).then(|| Sharing::new(k, library, (checks, unwind)));
+    typed.asked.0 = sharing
+        .as_ref()
+        .map_or(Vec::new(), |s| s.sources().to_vec());
     typed.form_instances(true);
     typed.types.keep_erased();
     let mut walk = Walk {

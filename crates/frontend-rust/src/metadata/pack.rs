@@ -126,12 +126,16 @@ pub fn closures(count: u32, entries: &[Vec<u8>]) -> Vec<u8> {
     w.buf
 }
 
-/// The packet: the preamble `w`, its build, the directory, then the
-/// sections in their file order ([`section::physical`]).
+/// The packet: the preamble `w`, its build and its interface, the directory,
+/// then the sections in their file order ([`section::physical`]).
 pub fn assemble(mut w: Writer, sections: &[Vec<u8>; section::COUNT]) -> Vec<u8> {
-    let build = w.buf.len();
-    w.u64(0);
-    w.u64(0);
+    let stated = section::physical().filter(|s| !section::BY_KEY.contains(s));
+    let parts = std::iter::once(&w.buf).chain(stated.map(|s| &sections[s]));
+    let interface = hash(&parts.map(Vec::as_slice).collect::<Vec<_>>()).to_le_bytes();
+    let [instances, lines, asked] = section::BY_KEY.map(|s| &*sections[s]);
+    let build = hash(&[&interface, instances, lines, asked]).to_le_bytes();
+    w.buf.extend_from_slice(&build);
+    w.buf.extend_from_slice(&interface);
     let mut at = w.buf.len() + 8 * section::COUNT;
     let mut offsets = [0u32; section::COUNT];
     for s in section::physical() {
@@ -146,15 +150,12 @@ pub fn assemble(mut w: Writer, sections: &[Vec<u8>; section::COUNT]) -> Vec<u8> 
     for s in section::physical() {
         w.buf.extend_from_slice(&sections[s]);
     }
-    let (named, stated) = w.buf.split_at(build + 16);
-    let hash = hash(&[&named[..build], stated]);
-    w.buf[build..build + 16].copy_from_slice(&hash.to_le_bytes());
     w.buf
 }
 
 /// Rewrites `section::DYLIB_DEPS` of an already-assembled metadata packet to
 /// record how a linked dylib resolved each dependency, preserving the crate's
-/// original `Build` hash so `.rmeta`, `.rlib` and `.so` share one `Identity`.
+/// original hashes so `.rmeta`, `.rlib` and `.so` share one `Identity`.
 pub fn with_dylib_deps(
     metadata: &[u8],
     formats: &[super::link::DepLink],
@@ -175,7 +176,7 @@ pub fn with_dylib_deps(
         _ => return Err("invalid metadata source descriptor".into()),
     }
     let preamble_end = r.pos();
-    let build_bytes = r.take(16).map_err(err)?;
+    let hashes = r.take(32).map_err(err)?;
     let mut old_sections = [(0u32, 0u32); section::COUNT];
     for slot in &mut old_sections {
         *slot = (r.u32().map_err(err)?, r.u32().map_err(err)?);
@@ -184,7 +185,7 @@ pub fn with_dylib_deps(
     super::link::write_dylib_deps(&mut dylib_section, Some(formats));
     let mut out = Writer::default();
     out.buf.extend_from_slice(&metadata[..preamble_end]);
-    out.buf.extend_from_slice(build_bytes);
+    out.buf.extend_from_slice(hashes);
     let mut at = out.buf.len() + 8 * section::COUNT;
     let mut new_sections = [(0u32, 0u32); section::COUNT];
     for s in section::physical() {
@@ -242,20 +243,80 @@ impl Lanes {
     }
 }
 
-/// The hash of `parts`, eight bytes a word.
-pub fn hash(parts: &[&[u8]]) -> super::Build {
-    let mut lanes = Lanes::NEW;
-    for part in parts {
-        let (chunks, rem) = part.as_chunks::<8>();
-        for &chunk in chunks {
-            lanes.add(u64::from_le_bytes(chunk));
+/// The bytes that the four [`Lanes`] of a hash take at a time.
+const BLOCK: usize = 32;
+
+/// Lanes that each take every fourth word, so that the processor works on
+/// all of them at once.
+struct Blocks([Lanes; 4]);
+
+impl Blocks {
+    const NEW: Blocks = Blocks([Lanes(K0, K1), Lanes(K1, K0), Lanes(!K0, K1), Lanes(K0, !K1)]);
+
+    /// Takes `bytes`: whole blocks, or the last of a part.
+    fn add(&mut self, bytes: &[u8]) {
+        let (blocks, rest) = bytes.as_chunks::<BLOCK>();
+        for block in blocks {
+            for (lanes, &bytes) in self.0.iter_mut().zip(block.as_chunks::<8>().0) {
+                lanes.add(u64::from_le_bytes(bytes));
+            }
         }
-        let mut last = [0u8; 8];
-        last[..rem.len()].copy_from_slice(rem);
-        lanes.add(u64::from_le_bytes(last));
-        lanes.add(part.len() as u64);
+        for (lanes, bytes) in self.0.iter_mut().zip(rest.chunks(8)) {
+            let mut word = [0; 8];
+            word[..bytes.len()].copy_from_slice(bytes);
+            lanes.add(u64::from_le_bytes(word));
+        }
     }
-    lanes.finish()
+
+    /// Ends a part of `length` bytes.
+    fn end(&mut self, length: u64) {
+        self.0[0].add(length);
+    }
+
+    fn finish(self) -> u128 {
+        let [mut all, others @ ..] = self.0;
+        for Lanes(a, b) in others {
+            all.add(a);
+            all.add(b);
+        }
+        all.finish()
+    }
+}
+
+/// The hash of `parts`.
+pub fn hash(parts: &[&[u8]]) -> super::Build {
+    let mut blocks = Blocks::NEW;
+    for part in parts {
+        blocks.add(part);
+        blocks.end(part.len() as u64);
+    }
+    blocks.finish()
+}
+
+/// The length of what `file` has left, and its [`hash`]. A large file goes
+/// through a buffer that stays in the processor's cache.
+pub fn hash_file(mut file: impl std::io::Read) -> std::io::Result<(u64, super::Build)> {
+    let mut blocks = Blocks::NEW;
+    let (mut buffer, mut length, mut held) = (vec![0u8; BLOCK << 12], 0, 0);
+    loop {
+        match file.read(&mut buffer[held..]) {
+            Ok(0) => {
+                blocks.add(&buffer[..held]);
+                blocks.end(length);
+                return Ok((length, blocks.finish()));
+            }
+            Ok(read) => {
+                held += read;
+                length += read as u64;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(error) => return Err(error),
+        }
+        if held == buffer.len() {
+            blocks.add(&buffer);
+            held = 0;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -331,5 +392,61 @@ mod tests {
         // Header: MAGIC(8) + TARGET(4) + ABI(1) + VERSION(2) at bytes 13..15.
         bytes[13..15].copy_from_slice(&48u16.to_le_bytes());
         assert!(Artifact::admit_from(bytes.clone(), None, bytes.len() as u64).is_err());
+    }
+
+    #[test]
+    fn a_hash_tells_every_bit_and_every_part() {
+        let bytes = [0u8; 100];
+        let mut seen = std::collections::HashSet::from([super::hash(&[&bytes])]);
+        for bit in 0..800 {
+            let mut other = bytes;
+            other[bit / 8] ^= 1 << (bit % 8);
+            assert!(seen.insert(super::hash(&[&other])), "bit {bit}");
+        }
+        for at in 0..=100 {
+            let parts: [&[u8]; 2] = [&bytes[..at], &bytes[at..]];
+            assert!(seen.insert(super::hash(&parts)), "a part of {at} bytes");
+            assert!(at == 100 || seen.insert(super::hash(&[&bytes[..at]])));
+        }
+    }
+
+    /// Gives at most `1` bytes a read, as a file may.
+    struct Slow<'b>(&'b [u8], usize);
+
+    impl std::io::Read for Slow<'_> {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            let (now, later) = self.0.split_at(self.0.len().min(self.1).min(buffer.len()));
+            buffer[..now.len()].copy_from_slice(now);
+            self.0 = later;
+            Ok(now.len())
+        }
+    }
+
+    #[test]
+    fn a_file_has_the_hash_of_its_bytes() {
+        let bytes: Vec<u8> = (0..400_000u32).map(|n| (n * 7 >> 3) as u8).collect();
+        let whole = 1 << 17;
+        let ends = [
+            0,
+            1,
+            7,
+            8,
+            9,
+            31,
+            32,
+            33,
+            whole - 1,
+            whole,
+            whole + 1,
+            2 * whole,
+        ];
+        for length in ends.into_iter().chain([bytes.len()]) {
+            let bytes = &bytes[..length];
+            let expected = (length as u64, super::hash(&[bytes]));
+            for most in [usize::MAX, 4099] {
+                let found = super::hash_file(Slow(bytes, most)).expect("no error");
+                assert_eq!(found, expected, "{length} bytes, {most} a read");
+            }
+        }
     }
 }

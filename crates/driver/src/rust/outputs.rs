@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use super::options::{CrateType, Emit, Options};
 use super::report;
+use super::reuse::store::replace;
 use urc_frontend_rust::expand::reads::Reads;
 
 /// One concrete output file a unit's command line asks for.
@@ -193,8 +194,9 @@ impl<'o> Outputs<'o> {
 
 /// Writes one output and its artifact message.
 pub fn write(path: &Path, bytes: &[u8], emit: Emit) -> Result<(), String> {
-    std::fs::write(path, bytes)
+    replace(path, |new| std::fs::write(new, bytes))
         .map_err(|error| format!("error writing {}: {error}", path.display()))?;
+    report::output(path, emit, bytes);
     report::artifact(path, emit.name());
     Ok(())
 }

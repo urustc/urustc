@@ -18,6 +18,7 @@ use urc_frontend_rust::edition::Edition;
 use urc_frontend_rust::expand::procedural::interface::library_identity;
 use urc_frontend_rust::expand::reads::Reads;
 use urc_frontend_rust::lints::commandline::CommandLine;
+use urc_frontend_rust::metadata::asked::Asked;
 use urc_frontend_rust::metadata::link::Link;
 use urc_frontend_rust::metadata::profiles::SourceRole;
 use urc_frontend_rust::metadata::{Graph, host};
@@ -25,10 +26,11 @@ use urc_frontend_rust::names::RootSource;
 use urc_frontend_rust::session::{Entrance, Session};
 use urc_frontend_rust::source::{self, Input};
 
-use super::files::{Files, Root, Sources};
+use super::files::{Files, Root, Sources, Trace};
 use super::libraries::{self, Linked, Set};
 use super::object::{self, Code};
 use super::options::{Emit, Extern, NativeLibrary};
+use super::reuse::record::Used;
 use super::{inspect, outputs, report};
 
 /// What a unit's outputs need.
@@ -42,6 +44,10 @@ pub struct Wants {
     pub text: bool,
     /// Its checked metadata: it is a library.
     pub library: bool,
+    /// Whether its object is linked, not only kept in an archive.
+    pub links: bool,
+    /// What it reads and asks, to use it again.
+    pub trace: bool,
 }
 
 /// One crate to compile, its command line already read.
@@ -89,6 +95,11 @@ pub struct Outcome {
     pub link: Link,
     /// The crates it was compiled against, dependents first.
     pub crates: Vec<Linked>,
+    /// What it read, the crates of its graph and what it asked of them, when
+    /// they are traced.
+    pub trace: Option<Trace>,
+    pub used: Vec<Used>,
+    pub asked: Asked,
     /// Total number of crates in the admitted metadata graph (matches `section::DEPS`).
     pub graph_len: usize,
 }
@@ -123,7 +134,17 @@ pub fn compile(unit: &Unit, set: &Set) -> Outcome {
         diagnostics::error(message);
         return Outcome::default();
     }
+    if unit.wants.links
+        && let Err(message) = resolved.graph.stale()
+    {
+        diagnostics::error(message);
+        return Outcome::default();
+    }
     let crates = libraries::linked(&resolved);
+    let used = match unit.wants.trace {
+        true => super::reuse::used(&resolved.graph),
+        false => Vec::new(),
+    };
     let graph = resolved.graph;
     let graph_len = graph.crates.len();
     let core = graph.crates.iter().find(|krate| krate.name == "core");
@@ -158,7 +179,12 @@ pub fn compile(unit: &Unit, set: &Set) -> Outcome {
         level: unit.opt_level,
         until: match unit.wants {
             _ if unit.names_only => Until::Names,
-            wants if wants == Wants::default() => Until::Checked,
+            Wants {
+                object: false,
+                text: false,
+                library: false,
+                ..
+            } => Until::Checked,
             _ => Until::Lowered,
         },
         wants: compile::Wants {
@@ -166,11 +192,15 @@ pub fn compile(unit: &Unit, set: &Set) -> Outcome {
             program: unit.wants.object,
             metadata: library,
             symbols: inspect::symbol_map().is_some(),
+            asked: unit.wants.trace,
             ..compile::Wants::default()
         },
         session: Some(Rc::new(session)),
     };
-    let sources = Sources::new(unit.root.clone());
+    let sources = match unit.wants.trace {
+        true => Sources::traced(unit.root.clone()),
+        false => Sources::new(unit.root.clone()),
+    };
     report::compile(&sources);
     let publish = |metadata: &[u8]| match &unit.metadata {
         Some(path) => outputs::write(path, metadata, Emit::Metadata),
@@ -189,6 +219,8 @@ pub fn compile(unit: &Unit, set: &Set) -> Outcome {
         checked: compiled.is_some(),
         resolved: files.resolved,
         reads: sources.reads(),
+        trace: sources.trace(),
+        used,
         text,
         metadata: files.metadata.unwrap_or_default(),
         crates,
@@ -205,6 +237,7 @@ pub fn compile(unit: &Unit, set: &Set) -> Outcome {
             let _ = std::fs::write(path, symbols);
         }
         outcome.link = products.link;
+        outcome.asked = products.asked;
         outcome.code = code;
     }
     outcome

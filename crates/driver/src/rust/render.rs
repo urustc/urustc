@@ -296,7 +296,7 @@ pub fn artifact(path: &str, emit: &str) -> String {
 }
 
 /// Appends `text` as a JSON string.
-fn quote(out: &mut String, text: &str) {
+pub fn quote(out: &mut String, text: &str) {
     out.push('"');
     for c in text.chars() {
         match c {

@@ -39,6 +39,13 @@ pub struct Extern {
     pub prelude: Entry,
 }
 
+/// The refusal of a crate that is not the one its dependent was compiled
+/// against.
+pub(super) fn newer(name: &str, dependent: &str, path: &Path) -> String {
+    let path = path.display();
+    format!("found possibly newer version of crate `{name}` which `{dependent}` depends on: {path}")
+}
+
 impl Graph {
     /// Reads, admits and links the artifacts of `externs` and `deps`,
     /// which name the whole graph.
@@ -90,12 +97,8 @@ impl Graph {
                     None => graph.admit(&locate(id, &name)?)? as usize,
                 };
                 let found = &graph.crates[known];
-                if !found.is(id) || found.build != id.build {
-                    return Err(format!(
-                        "found possibly newer version of crate `{}` which `{name}` depends on: {}",
-                        id.name,
-                        found.path.display()
-                    ));
+                if !found.is(id) || found.interface != id.interface {
+                    return Err(newer(&id.name, &name, &found.path));
                 }
             }
             at += 1;
@@ -104,17 +107,18 @@ impl Graph {
         Ok(graph)
     }
 
-    /// The graph of the crate of `metadata` alone, which `alias` names.
+    /// The graph of `crates`, each metadata named by its alias, dependencies
+    /// first.
     #[cfg(test)]
-    pub fn of(metadata: &[u8], alias: &str) -> Graph {
-        let admitted = Artifact::admit_from(metadata.to_vec(), None, metadata.len() as u64);
-        let artifact = admitted.unwrap_or_else(|Malformed(message)| panic!("{message}"));
-        let mut graph = Graph {
-            crates: vec![artifact],
-            externs: vec![(alias.to_owned(), 0, Entry::Always)],
-            ..Graph::default()
-        };
-        graph.link().expect("a crate without dependencies");
+    pub fn of(crates: &[(&str, &[u8])]) -> Graph {
+        let mut graph = Graph::default();
+        for (at, &(alias, metadata)) in (0..).zip(crates) {
+            let admitted = Artifact::admit_from(metadata.to_vec(), None, metadata.len() as u64);
+            let artifact = admitted.unwrap_or_else(|Malformed(message)| panic!("{message}"));
+            graph.crates.push(artifact);
+            graph.externs.push((alias.to_owned(), at, Entry::Always));
+        }
+        graph.link().expect("each crate after its dependencies");
         graph
     }
 

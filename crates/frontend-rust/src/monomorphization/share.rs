@@ -22,6 +22,7 @@
 use super::{Instance, Walk};
 use crate::lower::LResult;
 use crate::lowered::is_closure;
+use crate::metadata::asked::Walk as Asked;
 use crate::metadata::pack::{Lanes, hash};
 use crate::metadata::{DeclKind, ROOT};
 use crate::names::{Crate, DefKind, FxMap, NONE};
@@ -57,6 +58,8 @@ pub(super) struct Sharing {
     own: Option<u64>,
     /// The libraries whose instances the unit calls, dependencies first.
     sources: Vec<u32>,
+    /// The first of them that may change under a build.
+    open: u32,
     /// The key of each type met, or none.
     types: FxMap<TyId, Option<Key>>,
 }
@@ -90,14 +93,21 @@ impl Sharing {
             let agrees = link.checks == checks && link.unwind == unwind;
             imported.is_linked(c) && agrees && crates[c as usize].shares_instances()
         };
+        let sources: Vec<u32> = (0..crates.len() as u32).filter(serves).collect();
+        let open = (sources.iter()).find(|&&c| !crates[c as usize].fixed);
         Sharing {
+            open: open.map_or(NONE, |&c| c),
             crates: (crates.iter())
                 .map(|c| identity(&c.name, &c.disambiguator))
                 .collect(),
             own: library.map(|(name, disambiguator)| identity(name, disambiguator)),
-            sources: (0..crates.len() as u32).filter(serves).collect(),
+            sources,
             types: FxMap::default(),
         }
+    }
+
+    pub fn sources(&self) -> &[u32] {
+        &self.sources
     }
 
     /// Whether the unit lists its instances for its clients.
@@ -282,11 +292,23 @@ impl Sharing {
         })
     }
 
-    /// The library that has compiled the instance of key `key`.
-    fn find(&self, k: &Crate, key: Key) -> Option<u32> {
+    /// The library that has compiled the instance of key `key`. A lookup in
+    /// one that may change is listed in `asked`.
+    fn find(&self, k: &Crate, asked: &mut Vec<Asked>, key: Key) -> Option<u32> {
         let first = self.sources.partition_point(|&c| c < key.last);
-        let mut sources = self.sources[first..].iter().copied();
-        sources.find(|&c| k.imported.artifact(c).has_instance(key.hash))
+        let sources = &self.sources[first..];
+        let found =
+            (sources.iter().copied()).find(|&c| k.imported.artifact(c).has_instance(key.hash));
+        let last = found.or(sources.last().copied())?;
+        if last >= self.open {
+            asked.push(Asked {
+                key: key.hash,
+                first: sources[0],
+                last,
+                found: found.is_some(),
+            });
+        }
+        found
     }
 }
 
@@ -301,7 +323,7 @@ impl Walk<'_> {
         let Some(key) = sharing.instance(self.k, self.typed, def, targs) else {
             return false;
         };
-        let Some(krate) = sharing.find(self.k, key) else {
+        let Some(krate) = sharing.find(self.k, &mut self.typed.asked.1, key) else {
             if sharing.lists() {
                 self.out.keys.push((key.hash, i));
             }

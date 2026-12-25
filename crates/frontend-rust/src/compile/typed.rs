@@ -268,6 +268,9 @@ pub(super) fn compile(
         entries: expanded.state.entries.clone(),
         ..Products::default()
     };
+    if request.wants.asked {
+        products.asked = crate::metadata::asked::Asked::of(k, &typed);
+    }
     if !request.wants.program {
         std::mem::forget(typed);
         return Ok(products);

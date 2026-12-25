@@ -28,20 +28,11 @@ impl Rows {
 impl Artifact {
     /// The line in row `row`.
     pub fn line(&self, row: u32) -> WResult<u32> {
-        word(self.section(section::LINES), 4 * row as usize)
-            .ok_or(Malformed("invalid metadata line"))
+        let rows = self.section(section::LINES);
+        let line = word(rows, 4 * row as usize).ok_or(Malformed("invalid metadata line"))?;
+        if !self.fixed {
+            self.read.row(row, rows.len() / 4);
+        }
+        Ok(line)
     }
-}
-
-/// The sections in which artifacts `a` and `b` differ.
-#[cfg(test)]
-pub fn changed(a: &[u8], b: &[u8]) -> Vec<usize> {
-    let read = |bytes: &[u8]| {
-        let admitted = Artifact::admit_from(bytes.to_vec(), None, bytes.len() as u64);
-        admitted.unwrap_or_else(|Malformed(message)| panic!("{message}"))
-    };
-    let (a, b) = (read(a), read(b));
-    (0..section::COUNT)
-        .filter(|&s| a.section(s) != b.section(s))
-        .collect()
 }

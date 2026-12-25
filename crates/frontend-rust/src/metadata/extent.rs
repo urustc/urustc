@@ -32,9 +32,36 @@ pub enum Container {
     Object,
 }
 
+/// What tells a file from the one that was there before.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Stat {
+    pub length: u64,
+    /// When it was written, in nanoseconds.
+    pub modified: u128,
+    /// Zero where the host does not say.
+    pub inode: u64,
+}
+
+impl Stat {
+    pub fn of(about: &std::fs::Metadata) -> Stat {
+        #[cfg(unix)]
+        let inode = std::os::unix::fs::MetadataExt::ino(about);
+        #[cfg(not(unix))]
+        let inode = 0;
+        let modified = about.modified().ok();
+        let modified = modified.and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok());
+        Stat {
+            length: about.len(),
+            modified: modified.map_or(0, |since| since.as_nanos()),
+            inode,
+        }
+    }
+}
+
 /// An artifact's bytes in its file.
 pub struct Extent {
     pub file: File,
+    pub stat: Stat,
     pub base: u64,
     pub len: u64,
     pub container: Container,
@@ -44,9 +71,11 @@ impl Extent {
     pub fn open(path: &Path) -> Result<Extent, String> {
         let describe = |error: io::Error| error.to_string();
         let file = File::open(path).map_err(describe)?;
-        let len = file.metadata().map_err(describe)?.len();
+        let stat = Stat::of(&file.metadata().map_err(describe)?);
+        let len = stat.length;
         let mut extent = Extent {
             file,
+            stat,
             base: 0,
             len,
             container: Container::Metadata,
@@ -111,6 +140,13 @@ impl Extent {
     /// The artifact's first bytes, which hold its preamble.
     pub fn first(&self) -> Result<Vec<u8>, String> {
         let mut bytes = vec![0; self.len.min(PREAMBLE_READ) as usize];
+        self.read(&mut bytes, 0)?;
+        Ok(bytes)
+    }
+
+    /// The artifact's bytes.
+    pub fn whole(&self) -> Result<Vec<u8>, String> {
+        let mut bytes = vec![0; self.len as usize];
         self.read(&mut bytes, 0)?;
         Ok(bytes)
     }

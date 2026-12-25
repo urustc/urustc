@@ -25,6 +25,7 @@ mod platform;
 mod queries;
 mod render;
 mod report;
+mod reuse;
 mod root;
 mod sysroot;
 mod unit;
@@ -47,6 +48,7 @@ use files::Root;
 use libraries::Set;
 use options::{CrateType, Emit, Options};
 use outputs::Outputs;
+use reuse::{Found, Reuse};
 use sysroot::Sysroot;
 use unit::{Outcome, Unit, Wants};
 
@@ -203,7 +205,7 @@ fn build(
         .iter()
         .any(|kind| matches!(kind, CrateType::Rlib | CrateType::Dylib));
     let hosts = types.contains(&CrateType::ProcMacro);
-    let unit = Unit {
+    let mut unit = Unit {
         root,
         name: name.to_owned(),
         edition: options.edition,
@@ -237,25 +239,49 @@ fn build(
             },
             text: outputs.wants(Emit::Ir),
             library,
+            links: outputs.wants(Emit::Link) && linked.is_some(),
+            trace: false,
         },
         metadata: (library && outputs.wants(Emit::Metadata)).then(|| outputs.metadata()),
     };
     let set = sysroot.set(unit.unwind);
+    let mut reuse = Reuse::open(options, (&unit, types), outputs, &set);
+    let started = std::time::Instant::now();
+    let mut stored = None;
+    if let Some(reuse) = &mut reuse {
+        match reuse.find((options, types), &set) {
+            Found::Reused(outcome) => {
+                return match link_all(options, outputs, (types, &set), &outcome) {
+                    Ok(()) => Ok(true),
+                    Err(message) => fail(message),
+                };
+            }
+            Found::Compile(state) => stored = state,
+        }
+        unit.wants.trace = true;
+        report::keep();
+    }
     let outcome = unit::compile(&unit, &set);
-    match write(options, outputs, (types, &set), &outcome) {
+    let mut written = write(outputs, types, &outcome);
+    if let Some(reuse) = &reuse
+        && outcome.checked
+        && written.is_ok()
+    {
+        written = reuse.keep(&outcome, stored, started);
+    }
+    let done = written.and_then(|()| match outcome.checked {
+        true => link_all(options, outputs, (types, &set), &outcome),
+        false => Ok(()),
+    });
+    match done {
         Ok(()) => Ok(outcome.checked),
         Err(message) => fail(message),
     }
 }
 
-/// Writes the outputs `outcome` has: dep-info once names resolved, the
-/// others when the crate has no error.
-fn write(
-    options: &Options,
-    outputs: &Outputs<'_>,
-    (types, set): (&[CrateType], &Set),
-    outcome: &Outcome,
-) -> Result<(), String> {
+/// Writes the outputs `outcome` has but for those that are linked: dep-info
+/// once names resolved, the others when the crate has no error.
+fn write(outputs: &Outputs<'_>, types: &[CrateType], outcome: &Outcome) -> Result<(), String> {
     if outcome.resolved && outputs.wants(Emit::DepInfo) {
         let text = outputs.dependencies(&outcome.reads);
         outputs::write(&outputs.dep_info(), text.as_bytes(), Emit::DepInfo)?;
@@ -273,16 +299,23 @@ fn write(
     if outputs.wants(Emit::Metadata) && !library {
         outputs::write(&outputs.metadata(), &outcome.metadata, Emit::Metadata)?;
     }
-    if !outputs.wants(Emit::Link) {
-        return Ok(());
+    if outputs.wants(Emit::Link) && types.contains(&CrateType::Rlib) {
+        let archive = archive::library(&outcome.metadata, &outcome.code);
+        outputs::write(&outputs.linked(CrateType::Rlib), &archive, Emit::Link)?;
     }
-    for &kind in types {
+    Ok(())
+}
+
+/// Links the outputs that are not an archive of the object alone.
+fn link_all(
+    options: &Options,
+    outputs: &Outputs<'_>,
+    (types, set): (&[CrateType], &Set),
+    outcome: &Outcome,
+) -> Result<(), String> {
+    let linked = types.iter().filter(|&&kind| kind != CrateType::Rlib);
+    for &kind in linked.filter(|_| outputs.wants(Emit::Link)) {
         let path = outputs.linked(kind);
-        if kind == CrateType::Rlib {
-            let archive = archive::library(&outcome.metadata, &outcome.code);
-            outputs::write(&path, &archive, Emit::Link)?;
-            continue;
-        }
         link(options, (&path, kind), set, outcome)?;
         report::artifact(&path, Emit::Link.name());
     }

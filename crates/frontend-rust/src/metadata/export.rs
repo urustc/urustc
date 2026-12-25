@@ -541,8 +541,8 @@ impl Encoder<'_> {
             for c in &graph.crates {
                 w.str(&c.name);
                 w.str(&c.disambiguator);
-                w.u64(c.build as u64);
-                w.u64((c.build >> 64) as u64);
+                w.u64(c.interface as u64);
+                w.u64((c.interface >> 64) as u64);
             }
             Ok(())
         })?;
@@ -651,6 +651,7 @@ impl Encoder<'_> {
         };
         sections[section::CLOSURES] = super::pack::closures(closures, &self.closures);
         sections[section::INSTANCES] = super::instances::table(lowered.shared.to_vec());
+        sections[section::ASKED] = super::asked::Asked::of(k, self.typed).section();
         Ok(super::pack::assemble(w, &sections))
     }
 }

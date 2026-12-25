@@ -279,6 +279,10 @@
 //! its place in its function ([`numbers`]): in type identities, in symbols
 //! and in the keys of shared instances, which end their symbols.
 //!
+//! Version 51: dependents record a hash of a crate's interface, not of all
+//! it states ([`Identity`]), and a library what else its object relies on
+//! ([`asked`]).
+//!
 //! A source core's roles bind its language and diagnostic items to its
 //! own declarations: a role naming another crate's declaration is
 //! refused at admission.
@@ -294,6 +298,7 @@
 //! declarations ([`crate::types::imported`]); lowering names their
 //! symbols ([`crate::lower`]).
 
+pub mod asked;
 mod copied;
 pub mod export;
 pub mod extent;
@@ -339,7 +344,7 @@ pub const TARGET: u32 = 1;
 /// is loaded, before anything links.
 pub const ABI: u8 = 1;
 /// The artifact schema version, at bytes 13..15.
-pub const VERSION: u16 = 50;
+pub const VERSION: u16 = 51;
 pub const GENERATED_ROW: u16 = 16;
 
 /// The version word of an artifact with source descriptor `profile`.
@@ -777,7 +782,12 @@ pub mod section {
     pub const INSTANCES: usize = 23;
     pub const DYLIB_DEPS: usize = 24;
     pub const LINES: usize = 25;
-    pub const COUNT: usize = 26;
+    pub const ASKED: usize = 26;
+    pub const COUNT: usize = 27;
+
+    /// The sections that are no part of the crate's interface: a client
+    /// asks them by key ([`super::asked`]).
+    pub const BY_KEY: [usize; 3] = [INSTANCES, LINES, ASKED];
 
     /// The sections in the order the file holds them: directory order,
     /// but the templates last (version 40), so a client reads what
@@ -785,6 +795,51 @@ pub mod section {
     pub fn physical() -> impl Iterator<Item = usize> {
         (0..COUNT).filter(|&s| s != TEMPLATES).chain([TEMPLATES])
     }
+}
+
+/// The name of section `s` in a report.
+pub fn section_name(s: usize) -> &'static str {
+    const NAMES: [&str; section::COUNT] = [
+        "deps",
+        "names",
+        "heads",
+        "type_index",
+        "types",
+        "payloads",
+        "namespace",
+        "trait_members",
+        "roles",
+        "stability",
+        "primitives",
+        "macros",
+        "files",
+        "templates",
+        "closures",
+        "legacy",
+        "impls_by_trait",
+        "impls_by_head",
+        "member_owners",
+        "held_symbols",
+        "extensions",
+        "link",
+        "places",
+        "instances",
+        "dylib_deps",
+        "lines",
+        "asked",
+    ];
+    NAMES[s]
+}
+
+/// The sections in which the artifacts `a` and `b` differ, if both are some.
+pub fn changed_sections(a: &[u8], b: &[u8]) -> Option<Vec<usize>> {
+    let (of_a, of_b) = (Artifact::preamble(a).ok()?, Artifact::preamble(b).ok()?);
+    let part = |bytes, (at, len): (u32, u32)| -> Option<&[u8]> {
+        <[u8]>::get(bytes, at as usize..at as usize + len as usize)
+    };
+    let sections =
+        (0..section::COUNT).filter(|&s| part(a, of_a.sections[s]) != part(b, of_b.sections[s]));
+    Some(sections.collect())
 }
 
 /// The little-endian word at `at` of `bytes`.
@@ -1216,10 +1271,17 @@ pub struct Artifact {
     /// For a linked dylib (`.so`), how each dependency in `dep_ids` was linked
     /// (version 49); `None` for `.rmeta`, `.rlib`, or proc-macro hosts.
     pub dylib_deps: Option<Vec<link::DepLink>>,
-    /// The file it was read from.
+    /// The file it was read from, and what that was.
     pub path: PathBuf,
-    /// Which build of the crate it is (version 41).
+    pub stat: extent::Stat,
+    /// Which build of the crate it is (version 41), and which interface it
+    /// has (version 51).
     pub build: Build,
+    pub interface: Build,
+    /// Whether it cannot change under a build: a crate of the toolchain.
+    pub fixed: bool,
+    /// The rows of its lines that were read.
+    read: asked::Read,
     /// The file's bytes: all of them, or those before the templates
     /// when `file` holds the rest.
     bytes: Box<[u8]>,
@@ -1229,22 +1291,25 @@ pub struct Artifact {
 }
 
 /// Which build of a crate an artifact is: a hash of all it states after
-/// itself (version 41). A client records the builds it was compiled
-/// against, so one compiled again since is not taken for the same.
+/// itself (version 41). A library's archive has that of its metadata.
 pub type Build = u128;
 
-/// A crate's identity and build.
+/// A crate's identity and interface, a hash like [`Build`] of what a client
+/// reads of it (version 51): all but the tables it asks by key ([`asked`]). A
+/// client records the interfaces it was compiled against, so a crate that has
+/// another since is not taken for the same.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Identity {
     pub name: String,
     pub disambiguator: String,
-    pub build: Build,
+    pub interface: Build,
 }
 
 /// Lightweight metadata probe of an artifact file on disk.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Probe {
     pub identity: Identity,
+    pub build: Build,
     pub container: extent::Container,
     pub hosts_macros: bool,
     /// For a linked dylib, each dependency's identity and recorded link format.
@@ -1262,8 +1327,19 @@ struct Preamble {
     disambiguator: String,
     source: Option<String>,
     build: Build,
+    interface: Build,
     sections: [(u32, u32); section::COUNT],
     end: u64,
+}
+
+impl Preamble {
+    fn identity(self) -> Identity {
+        Identity {
+            name: self.name,
+            disambiguator: self.disambiguator,
+            interface: self.interface,
+        }
+    }
 }
 
 impl Artifact {
@@ -1311,22 +1387,40 @@ impl Artifact {
         let (start, rest) = bytes.split_at_mut(first.len());
         start.copy_from_slice(&first);
         reads.read(rest, first.len() as u64)?;
+        let stat = reads.stat;
         let file = (eager < reads.len).then_some((reads.file, reads.base));
         let admitted = Artifact::admit_from(bytes, file, reads.len);
         let mut artifact = admitted.map_err(|Malformed(m)| m.to_owned())?;
         artifact.path = path.to_owned();
+        artifact.stat = stat;
         Ok(artifact)
     }
 
-    /// The identity and build of the artifact at `path`, without
-    /// admitting it.
+    /// The identity of the artifact at `path`, without admitting it.
     pub fn identify(path: &Path) -> Result<Identity, String> {
+        Ok(Artifact::stamp(path)?.0)
+    }
+
+    /// Its identity and build.
+    pub fn stamp(path: &Path) -> Result<(Identity, Build), String> {
         let bytes = Extent::open(path)?.first()?;
         let p = Artifact::preamble(&bytes).map_err(|Malformed(m)| m.to_owned())?;
-        Ok(Identity {
-            name: p.name,
-            disambiguator: p.disambiguator,
-            build: p.build,
+        let build = p.build;
+        Ok((p.identity(), build))
+    }
+
+    /// The tables of the artifact at `path` that are asked by key.
+    pub fn tables(path: &Path) -> Result<asked::Tables, String> {
+        let extent = Extent::open(path)?;
+        let p = Artifact::preamble(&extent.first()?).map_err(|Malformed(m)| m.to_owned())?;
+        let read = |s: usize| {
+            let (at, len) = p.sections[s];
+            let mut bytes = vec![0; len as usize];
+            extent.read(&mut bytes, u64::from(at)).map(|()| bytes)
+        };
+        Ok(asked::Tables {
+            instances: read(section::INSTANCES)?,
+            lines: read(section::LINES)?,
         })
     }
 
@@ -1355,11 +1449,8 @@ impl Artifact {
             None
         };
         Ok(Probe {
-            identity: Identity {
-                name: p.name,
-                disambiguator: p.disambiguator,
-                build: p.build,
-            },
+            build: p.build,
+            identity: p.identity(),
             container: extent.container,
             hosts_macros,
             dylib_deps,
@@ -1392,11 +1483,11 @@ impl Artifact {
         Identity {
             name: self.name.clone(),
             disambiguator: self.disambiguator.clone(),
-            build: self.build,
+            interface: self.interface,
         }
     }
 
-    /// Whether the artifact is the crate `id` names, whichever its build.
+    /// Whether the artifact is the crate `id` names, whichever its interface.
     pub fn is(&self, id: &Identity) -> bool {
         self.name == id.name && self.disambiguator == id.disambiguator
     }
@@ -1435,6 +1526,7 @@ impl Artifact {
             return Err(Malformed(UNSUPPORTED_ROW));
         }
         let build = read_build(&mut r)?;
+        let interface = read_build(&mut r)?;
         // The directory: the sections follow it, contiguous and in
         // their file order ([`section::physical`]), to the artifact's
         // end.
@@ -1455,6 +1547,7 @@ impl Artifact {
             disambiguator,
             source,
             build,
+            interface,
             sections,
             end: at,
         })
@@ -1473,6 +1566,7 @@ impl Artifact {
             disambiguator,
             source,
             build,
+            interface,
             sections,
             end,
         } = Artifact::preamble(&bytes)?;
@@ -1543,7 +1637,11 @@ impl Artifact {
             uses_recorded: true,
             dylib_deps: None,
             path: PathBuf::new(),
+            stat: Default::default(),
             build,
+            interface,
+            fixed: false,
+            read: asked::Read::default(),
             bytes: Box::default(),
             file,
         };
@@ -2748,7 +2846,7 @@ fn read_dep_ids(r: &mut Reader<'_>, name: &str, disambiguator: &str) -> WResult<
         dep_ids.push(Identity {
             name: dep,
             disambiguator: of,
-            build: read_build(r)?,
+            interface: read_build(r)?,
         });
     }
     Ok(dep_ids)
