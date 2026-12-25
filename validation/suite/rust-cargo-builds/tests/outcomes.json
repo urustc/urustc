@@ -1352,11 +1352,20 @@
       ],
       "steps": [
         {
-          "args": ["--crate-type=lib", "--edition=2021", "greet.rs"],
+          "args": [
+            "--crate-type=lib",
+            "--edition=2021",
+            "greet.rs"
+          ],
           "status": 0
         },
         {
-          "args": ["--crate-type=lib", "--crate-name=other", "--edition=2021", "greet.rs"],
+          "args": [
+            "--crate-type=lib",
+            "--crate-name=other",
+            "--edition=2021",
+            "greet.rs"
+          ],
           "status": 0
         },
         {
@@ -1379,7 +1388,11 @@
       ],
       "steps": [
         {
-          "args": ["--edition=2024", "--crate-type=proc-macro", "macro_items.rs"],
+          "args": [
+            "--edition=2024",
+            "--crate-type=proc-macro",
+            "macro_items.rs"
+          ],
           "status": 0
         },
         {
@@ -2983,6 +2996,340 @@
           "status": 0
         }
       ]
+    },
+    {
+      "name": "compiled-edition2015-test",
+      "files": [
+        "compiled/edition2015_test.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2015",
+            "--test",
+            "compiled/edition2015_test.rs",
+            "-o",
+            "runner"
+          ],
+          "status": 0
+        }
+      ],
+      "installed_only": true,
+      "runs": [
+        {
+          "program": "runner",
+          "args": [
+            "--test-threads=1"
+          ],
+          "status": 0,
+          "stdout": "running 1 test\ntest tests::sums ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n"
+        }
+      ]
+    },
+    {
+      "name": "compiled-cross-crate-const-cell",
+      "files": [
+        "compiled/const_cell_dep.rs",
+        "compiled/const_cell_pos.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/const_cell_dep.rs",
+            "--crate-type=lib",
+            "-Cpanic=abort"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/const_cell_pos.rs",
+            "--extern",
+            "const_cell_dep=libconst_cell_dep.rlib",
+            "-Cpanic=abort"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/const_cell_dep.rs"
+          ]
+        }
+      ],
+      "installed_only": true,
+      "runs": [
+        {
+          "program": "const_cell_pos",
+          "status": 0
+        }
+      ]
+    },
+    {
+      "name": "compiled-cross-crate-const-cell-reject",
+      "files": [
+        "compiled/const_cell_dep.rs",
+        "compiled/const_cell_neg.rs",
+        "compiled/const_cell_neg_chain.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/const_cell_dep.rs",
+            "--crate-type=lib",
+            "-Cpanic=abort"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/const_cell_neg.rs",
+            "--extern",
+            "const_cell_dep=libconst_cell_dep.rlib",
+            "-Cpanic=abort"
+          ],
+          "status": 1,
+          "remove": [
+            "compiled/const_cell_dep.rs"
+          ]
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/const_cell_neg_chain.rs",
+            "--extern",
+            "const_cell_dep=libconst_cell_dep.rlib",
+            "-Cpanic=abort"
+          ],
+          "status": 1
+        }
+      ],
+      "installed_only": true
+    },
+    {
+      "name": "compiled-extern-format-check",
+      "files": [
+        "compiled/extern_dep.rs",
+        "compiled/extern_use.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/extern_dep.rs",
+            "--crate-type=lib",
+            "-Cpanic=abort"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/extern_use.rs",
+            "--extern",
+            "extern_dep=libextern_dep.rlib",
+            "-Cpanic=abort"
+          ],
+          "status": 0
+        }
+      ],
+      "installed_only": true,
+      "runs": [
+        {
+          "program": "extern_use",
+          "status": 0
+        }
+      ]
+    },
+    {
+      "name": "compiled-extern-format-reject",
+      "files": [
+        "compiled/extern_dep.rs",
+        "compiled/extern_use.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/extern_dep.rs",
+            "--crate-type=lib",
+            "-Cpanic=abort"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/extern_use.rs",
+            "--extern",
+            "=libextern_dep.rlib",
+            "-Cpanic=abort"
+          ],
+          "status": 1
+        }
+      ],
+      "installed_only": true
+    },
+    {
+      "name": "compiled-macro-crate-and-unused-extern",
+      "files": [
+        "compiled/mac_leaf.rs",
+        "compiled/mac_provider.rs",
+        "compiled/mac_unused_conflict.rs",
+        "compiled/mac_app.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/mac_leaf.rs",
+            "--crate-type=lib",
+            "-Cpanic=abort"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/mac_provider.rs",
+            "--crate-type=lib",
+            "--extern",
+            "mac_leaf=libmac_leaf.rlib",
+            "-L",
+            "dependency=.",
+            "-Cpanic=abort"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/mac_unused_conflict.rs",
+            "--crate-type=lib",
+            "-Cpanic=abort"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/mac_app.rs",
+            "--extern",
+            "mac_provider=libmac_provider.rlib",
+            "--extern",
+            "mac_unused_conflict=libmac_unused_conflict.rlib",
+            "-L",
+            "dependency=.",
+            "-Cpanic=abort"
+          ],
+          "status": 0
+        }
+      ],
+      "installed_only": true,
+      "runs": [
+        {
+          "program": "mac_app",
+          "status": 0
+        }
+      ]
+    },
+    {
+      "name": "compiled-dylib-duplicate-std-reject",
+      "files": [
+        "compiled/dylib_common.rs",
+        "compiled/dylib_dep.rs",
+        "compiled/dylib_app.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/dylib_common.rs",
+            "--crate-type=dylib",
+            "-Cpanic=abort"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/dylib_dep.rs",
+            "--crate-type=dylib",
+            "--extern",
+            "dylib_common=libdylib_common.so",
+            "-L",
+            "dependency=.",
+            "-Cpanic=abort"
+          ],
+          "status": 1
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/dylib_app.rs",
+            "--extern",
+            "dylib_common=libdylib_common.so",
+            "-L",
+            "dependency=.",
+            "-Cpanic=abort"
+          ],
+          "status": 1
+        }
+      ],
+      "installed_only": true
+    },
+    {
+      "name": "compiled-cdylib-shared-static",
+      "files": [
+        "compiled/cdylib_common.rs",
+        "compiled/cdylib_dep.rs",
+        "compiled/cdylib_app.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/cdylib_common.rs",
+            "--crate-type=cdylib",
+            "-Cpanic=abort"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/cdylib_dep.rs",
+            "--crate-type=rlib",
+            "-Cpanic=abort"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/cdylib_app.rs",
+            "--extern",
+            "cdylib_dep=libcdylib_dep.rlib",
+            "-L",
+            "native=.",
+            "-l",
+            "dylib=cdylib_common",
+            "-Cpanic=abort"
+          ],
+          "status": 0
+        }
+      ],
+      "installed_only": true,
+      "runs": [
+        {
+          "program": "cdylib_app",
+          "status": 0,
+          "environment": {
+            "LD_LIBRARY_PATH": "."
+          }
+        }
+      ]
     }
   ],
   "diagnostics": [
@@ -3318,7 +3665,11 @@
       "position": "macro_items_user.rs:19:9",
       "steps": [
         {
-          "args": ["--edition=2024", "--crate-type=proc-macro", "macro_items.rs"],
+          "args": [
+            "--edition=2024",
+            "--crate-type=proc-macro",
+            "macro_items.rs"
+          ],
           "status": 0
         },
         {

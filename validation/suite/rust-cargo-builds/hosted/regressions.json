@@ -1136,6 +1136,20 @@
     "pa42/tests/hosted-wide-register-blocks.json",
     "pa43/tests/hosted-shared-future-frames.json",
     "pa43/tests/hosted-thread-local-across-await.json",
-    "pa45/tests/hosted-library-inline-functions.json"
+    "pa45/tests/hosted-library-inline-functions.json",
+    "pa27/tests/hosted-shifted-subslice.json",
+    "pa41/tests/hosted-drop-and-derive-lints.json",
+    "pa20/tests/hosted-quantified-assoc-lifetimes.json",
+    "pa20/tests/hosted-composite-copy-fields.json",
+    "pa20/tests/hosted-const-supertrait-outlives.json",
+    "pa20/tests/hosted-supertrait-gat-and-coherence.json",
+    "pa24/tests/hosted-dyn-callable-coercion.json",
+    "pa24/tests/hosted-hrtb-closure-lifetimes.json",
+    "pa24/tests/hosted-closure-projected-send.json",
+    "pa24/tests/hosted-closure-raw-reborrows.json",
+    "pa25/tests/hosted-const-slice-pointer-eval.json",
+    "pa26/tests/hosted-downstream-index-impl.json",
+    "pa41/tests/hosted-private-bounds-and-doc-hidden.json",
+    "pa42/tests/hosted-vector-mask-asm.json"
   ]
 }

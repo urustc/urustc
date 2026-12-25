@@ -176,7 +176,7 @@
       "title": "Expansion and hygiene",
       "handout_blob": "3ae2fddab0c7c37bc2e4899a5d6f39ba616f09c6",
       "test_files": 801,
-      "cases": 191,
+      "cases": 192,
       "suite": null,
       "inputs": {
         "tests": "db11902236aed1bb002a2e77ca5ba7be8e104781"
@@ -532,7 +532,7 @@
       "title": "Trait objects",
       "handout_blob": "ba54b48c68e041904293969be6a0d86794af3645",
       "test_files": 2330,
-      "cases": 581,
+      "cases": 584,
       "suite": null,
       "inputs": {
         "tests": "086e8871d1deb9d547751b42af27549cd83c9eb9"
@@ -998,7 +998,7 @@
       "title": "Edition and attribute closure",
       "handout_blob": "0e140dcb1d6bec9186445f0bd20765ad5d9d6a2a",
       "test_files": 1908,
-      "cases": 454,
+      "cases": 458,
       "suite": null,
       "inputs": {
         "tests": "8578a3a035d3221857283260d16ebd9d73e4c705"
@@ -1938,10 +1938,10 @@
     "28.5": "CTFE byte transport and symbolic fragments",
     "28.6": "Actual source transmute/layout/needs_drop and related calls",
     "29.1": "Crate identity/dependency aliases/reservation/symbols",
-    "29.2": "Closed interface/value/namespace codecs0–8",
+    "29.2": "Closed interface/value/namespace codecs0\u20138",
     "29.3": "Ordinary generic executable body/const transport9",
     "29.4": "Source Functions/attributes/namespace profiles10",
-    "29.5": "Provided source artifact→fresh named body/instance/native consumer11v1",
+    "29.5": "Provided source artifact\u2192fresh named body/instance/native consumer11v1",
     "29.6": "Full generic/source metadata closure and allocation/proof replay",
     "30.1": "Fixed C callable ABI/safety/coercion and scalar import/export",
     "30.2": "Exact linkage and foreign/global storage",
