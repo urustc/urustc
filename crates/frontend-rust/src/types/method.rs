@@ -3242,10 +3242,18 @@ impl Body<'_, '_> {
         )
     }
 
-    /// Whether some trait of the crate declares a value member `name`
-    /// (the names collected once: an inherent constant path asks per use).
+    /// Whether some trait of the crate (or an imported one) declares a
+    /// value member `name` (the local names collected once: an inherent
+    /// constant path asks per use).
     pub(super) fn trait_value_declared(&mut self, name: &str) -> bool {
         let k = self.cx.k;
+        let Some(id) = k.names.find(name) else {
+            return false;
+        };
+        let traits = &self.cx.out.traits;
+        if traits.members_by_name.contains_key(&id.0) || traits.consts_by_name.contains_key(&id.0) {
+            return true;
+        }
         let names = self.cx.trait_value_names.get_or_insert_with(|| {
             let scopes: crate::names::FxMap<u32, ()> = k
                 .defs
@@ -3259,9 +3267,7 @@ impl Body<'_, '_> {
                 .map(|d| (d.name.0, ()))
                 .collect()
         });
-        k.names
-            .find(name)
-            .is_some_and(|id| names.contains_key(&id.0))
+        names.contains_key(&id.0)
     }
 
     /// The arguments written on the member segment of value path `node`

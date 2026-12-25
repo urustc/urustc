@@ -3,7 +3,7 @@
 //! checks (moved from `body.rs`).
 
 use super::body::{Body, Expect, PFact};
-use super::infer::{T, VarKind};
+use super::infer::{T, VarKind, View};
 use super::ty::{self, TyId, TyKind};
 use super::{Bits, INCOMPATIBLE, Scalar, TResult, UNSUPPORTED};
 use crate::literal::IntTy;
@@ -20,12 +20,15 @@ impl Body<'_, '_> {
             Expect::Has(t) | Expect::Cast(t) => self.inf.shallow(t).as_canon(),
             Expect::None => None,
         };
+        let ptr_cast =
+            matches!(expect, Expect::Cast(t) if matches!(self.view(t), View::Pointer(..)));
         let t = match *self.ast.literal(lit) {
             LitValue::Int(int) => match int.ty {
                 Some(int) => T::canon(ty::int_ty(int)),
                 None => match hint {
                     Some(h) if ty::as_int(h).is_some() => T::canon(h),
                     Some(ty::CHAR) => T::canon(ty::U8),
+                    _ if ptr_cast => T::canon(ty::USIZE),
                     _ => self.inf.new_var(VarKind::Int),
                 },
             },

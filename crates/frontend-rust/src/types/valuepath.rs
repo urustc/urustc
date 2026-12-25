@@ -1092,7 +1092,8 @@ impl<'c, 'a> Body<'c, 'a> {
             let mark = self.inf.projections.len();
             let v = self.inf.instantiate(&mut self.cx.out.types, term, vars);
             self.normalize_in_probe(mark);
-            if self.definitely_lacks(v, flag) {
+            let unsized_ = flag & super::generics::SIZED_BOUND != 0 && self.definitely_unsized(v);
+            if unsized_ || self.definitely_lacks(v, flag) {
                 return Ok(Failure::AtUse);
             }
         }

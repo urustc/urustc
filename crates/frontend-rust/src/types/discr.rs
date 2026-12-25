@@ -187,6 +187,18 @@ pub struct Arena {
     /// Each referent reinterpreted between `str` and `[u8]`, by its slot:
     /// the other view's referent, built once (`Eval::pointer_transmute`).
     pub reinterpreted: FxMap<u32, u32>,
+    /// Thin element pointers into immutable slices, arrays or referents,
+    /// created by casting `&[T]` / `&[T; N]` / `&str` to an element pointer
+    /// or offsetting a shared pointer (`Eval::ptr_offset`).
+    pub(super) slice_ptrs: FxMap<u32, SlicePtr>,
+}
+
+/// A thin pointer into an immutable arena array, repeat or single cell.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct SlicePtr {
+    pub origin: u32,
+    pub offset: u64,
+    pub len: u64,
 }
 
 /// The storage a borrowed place selects from: a static's, or the
@@ -1797,6 +1809,19 @@ impl Eval<'_, '_> {
                         match (from, to) {
                             (Some(from), Some(to)) => Ok(Value::Mut(self.retarget(p, from, to))),
                             _ => Err(self.error(file, node, NOT_CONSTANT)),
+                        }
+                    }
+                    Some(Fact::Cast {
+                        kind: CastKind::PointerToPointer | CastKind::PointerToThin,
+                        target,
+                        ..
+                    }) if let Value::Ref(at) = v => {
+                        let from = self.here(self.node_ty(file, value));
+                        let to = self.here(target);
+                        if let Some(kept) = self.cast_ref_ptr(from, to, at) {
+                            Ok(kept)
+                        } else {
+                            self.cast(file, node, CastKind::PointerToThin, v, target)
                         }
                     }
                     Some(Fact::Cast { kind, target, .. }) => self.cast(file, node, kind, v, target),

@@ -229,10 +229,20 @@ impl Eval<'_, '_> {
             .map(|&ty| MTy { ty, env })
             .collect();
         let (imp, binds) = self.select_impl(owner, &goal)?;
-        let &(_, definition) = cx.out.traits.impls[imp as usize]
+        let entry = &cx.out.traits.impls[imp as usize];
+        let definition = entry
             .assoc
             .iter()
-            .find(|&&(d, _)| d == def)?;
+            .find(|&&(d, _)| d == def)
+            .map(|&(_, d)| d)
+            .or_else(|| {
+                let name = cx.k.defs[def as usize].name;
+                entry
+                    .assoc_defined
+                    .iter()
+                    .copied()
+                    .find(|&d| cx.k.defs[d as usize].name == name)
+            })?;
         let ty = cx.out.def_ty[definition as usize];
         if ty == NONE {
             return None;
@@ -253,8 +263,18 @@ impl Eval<'_, '_> {
         let traits = &cx.out.traits;
         let subject = self.resolve(*goal.first()?)?;
         let head = super::traits::head_key(types, subject.ty)?;
+        let candidates: Vec<u32> = if cx.ready.indexed {
+            traits
+                .candidates_by(trait_def, head, None)
+                .into_iter()
+                .collect()
+        } else {
+            (0..traits.impls.len() as u32)
+                .filter(|&imp| traits.impls[imp as usize].tref.def == trait_def)
+                .collect()
+        };
         let mut found = None;
-        for imp in traits.candidates_by(trait_def, head, None) {
+        for imp in candidates {
             let pattern = types.list(traits.impls[imp as usize].tref.targs);
             if pattern.len() != goal.len() {
                 continue;
@@ -335,15 +355,26 @@ impl Eval<'_, '_> {
         let selected = match cx.out.traits.member_of.get(&def) {
             Some(&t) => self
                 .select_impl(cx.out.traits.decls[t as usize].def, &goal)
-                .and_then(|(imp, binds)| {
-                    let &(_, constant) = cx.out.traits.impls[imp as usize]
+                .map(|(imp, binds)| {
+                    let entry = &cx.out.traits.impls[imp as usize];
+                    let constant = entry
                         .consts
                         .iter()
-                        .find(|&&(d, _)| d == def)?;
-                    Some(match constant {
+                        .find(|&&(d, _)| d == def)
+                        .map(|&(_, c)| c)
+                        .unwrap_or_else(|| {
+                            let name = cx.k.defs[def as usize].name;
+                            entry
+                                .consts_defined
+                                .iter()
+                                .copied()
+                                .find(|&d| cx.k.defs[d as usize].name == name)
+                                .unwrap_or(NONE)
+                        });
+                    match constant {
                         NONE => (def, goal),
                         constant => (constant, binds),
-                    })
+                    }
                 }),
             None => Some((def, goal)),
         };

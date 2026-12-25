@@ -77,6 +77,8 @@ pub(super) const EXACT: &str = "`exact_div` requires a zero remainder";
 pub(super) const ASSUME: &str = "`assume` was executed with a false condition";
 /// `assert_inhabited` of an uninhabited type.
 pub(super) const UNINHABITED: &str = "attempted to instantiate an uninhabited type";
+/// `disjoint_bitor` whose operands share a set bit.
+pub(super) const DISJOINT_BITOR: &str = "constant disjoint bitor operands overlap";
 /// A field ordinal past its variant's (`offset_of::<T>(variant, field)`).
 pub(super) const FIELD_BOUNDS: &str = "source offset_of field ordinal is out of bounds";
 const TRANSMUTE_SIZES: &str = "source transmute requires equal source and destination sizes";
@@ -96,6 +98,7 @@ pub(super) fn is_fault(message: &str) -> bool {
             | EXACT
             | ASSUME
             | UNINHABITED
+            | DISJOINT_BITOR
             | FIELD_BOUNDS
             | REINTERPRET
             | UNINIT
@@ -239,6 +242,25 @@ impl Eval<'_, '_> {
                 };
                 Ok(Value::Int(out >> shift, int))
             }
+            ("rotate_left" | "rotate_right", &[Value::Int(bits, int), Value::Int(shift, by)]) => {
+                Ok(Value::Int(
+                    bit_rotate(name == "rotate_left", bits, shift & mask(by), int),
+                    int,
+                ))
+            }
+            (
+                "unchecked_funnel_shl" | "unchecked_funnel_shr",
+                &[Value::Int(a, int), Value::Int(b, _), Value::Int(shift, by)],
+            ) => funnel_shift(name == "unchecked_funnel_shl", (a, b), (shift, by), int)
+                .map(|bits| Value::Int(bits, int))
+                .or_else(fault),
+            ("disjoint_bitor", &[Value::Int(a, int), Value::Int(b, _)]) => {
+                let m = mask(int);
+                if a & b & m != 0 {
+                    return fault(DISJOINT_BITOR);
+                }
+                Ok(Value::Int((a | b) & m, int))
+            }
             (
                 "add_with_overflow" | "sub_with_overflow" | "mul_with_overflow",
                 &[Value::Int(a, int), Value::Int(b, _)],
@@ -339,8 +361,12 @@ impl Eval<'_, '_> {
             ("ptr_metadata", &[v]) if targs.len() == 2 => self
                 .ptr_metadata(targs[0], v)
                 .map_or_else(|| fault(NOT_CONSTANT), Ok),
-            ("aggregate_raw_ptr", &[data, _]) if targs.len() == 3 => self
+            ("aggregate_raw_ptr", &[data, meta]) if targs.len() == 3 => self
                 .aggregate_thin((targs[1], targs[0]), data)
+                .or_else(|| self.aggregate_slice(targs[0], data, meta))
+                .map_or_else(|| fault(NOT_IMPLEMENTED), Ok),
+            ("offset" | "arith_offset", &[ptr, count]) if (1..=2).contains(&targs.len()) => self
+                .ptr_offset(ptr, count)
                 .map_or_else(|| fault(NOT_IMPLEMENTED), Ok),
             ("assert_inhabited", []) if targs.len() == 1 => match self.inhabited(targs[0], 0) {
                 Ok(true) => Ok(Value::Unit),
@@ -373,7 +399,10 @@ impl Eval<'_, '_> {
                 Value::Mut(p) => self
                     .load(file, node, p, targs[0])
                     .and_then(|v| self.owned(file, node, v)),
-                Value::Ref(at) => Ok(self.get(at)),
+                Value::Ref(at) => match self.slice_ptr_cell(at) {
+                    Some(cell) => Ok(self.get(cell)),
+                    None => fault(super::constval::OUT_OF_BOUNDS),
+                },
                 _ => fault(NOT_IMPLEMENTED),
             },
             ("write_via_move", &[Value::Mut(p), v]) if targs.len() == 1 => {
@@ -519,6 +548,213 @@ impl Eval<'_, '_> {
             Value::Ptr | Value::Address(_) => Some(data),
             _ => self.pointer_transmute((src, dst), data),
         }
+    }
+
+    /// Preserves a `Value::Ref` pointer across a cast from `from` to `to`:
+    /// same pointee keeps `at` (and any `SlicePtr` metadata), while casting
+    /// a slice, array or `str` pointer to its element pointer produces a
+    /// `SlicePtr` at offset 0.
+    pub(super) fn cast_ref_ptr(&self, from: MTy, to: MTy, at: u32) -> Option<Value> {
+        let from_p = self.resolve(self.pointee_ty(from)?)?;
+        let to_p = self.resolve(self.pointee_ty(to)?)?;
+        if self.same_ty(from_p, to_p, 0) {
+            return Some(Value::Ref(at));
+        }
+        let types = &self.cx.out.types;
+        let elem = match types.kind(from_p.ty) {
+            super::ty::TyKind::Slice(e)
+            | super::ty::TyKind::Array { elem: e, .. }
+            | super::ty::TyKind::ArrayN { elem: e, .. } => Some(MTy {
+                ty: e,
+                env: from_p.env,
+            }),
+            _ if from_p.ty == super::ty::STR => Some(MTy::closed(super::ty::U8)),
+            _ => None,
+        }?;
+        if !self.same_ty(elem, to_p, 0) {
+            return None;
+        }
+        self.slice_elem_ptr(at)
+    }
+
+    /// Creates a thin element pointer at offset 0 into immutable array,
+    /// repeat or `str` referent `at`.
+    fn slice_elem_ptr(&self, at: u32) -> Option<Value> {
+        let (origin, len) = match self.get(at) {
+            Value::Array(_, len) => (at, u64::from(len)),
+            Value::Repeat(_, count) => (at, count),
+            Value::Str(start, len) => {
+                let existing = self.arena.borrow().reinterpreted.get(&at).copied();
+                let arr_slot = match existing {
+                    Some(other) => other,
+                    None => {
+                        let data: Vec<Value> = {
+                            let arena = self.arena.borrow();
+                            arena.bytes[start as usize..(start + len) as usize]
+                                .iter()
+                                .map(|&b| Value::Int(u128::from(b), IntTy::U8))
+                                .collect()
+                        };
+                        let first = self.push_all(&data);
+                        let other = self.push(Value::Array(first, len));
+                        self.arena.borrow_mut().reinterpreted.insert(at, other);
+                        other
+                    }
+                };
+                (arr_slot, u64::from(len))
+            }
+            _ => return None,
+        };
+        let slot = self.push(Value::Ptr);
+        self.arena.borrow_mut().slice_ptrs.insert(
+            slot,
+            super::discr::SlicePtr {
+                origin,
+                offset: 0,
+                len,
+            },
+        );
+        Some(Value::Ref(slot))
+    }
+
+    /// Resolves `at` for dereferencing a `Value::Ref(at)`: returns `at`
+    /// itself for ordinary references, or the element's arena slot for a
+    /// `SlicePtr` when in bounds.
+    pub(super) fn slice_ptr_cell(&self, at: u32) -> Option<u32> {
+        let Some(sp) = self.arena.borrow().slice_ptrs.get(&at).copied() else {
+            return Some(at);
+        };
+        if sp.offset >= sp.len {
+            return None;
+        }
+        match self.get(sp.origin) {
+            Value::Array(first, len) if sp.offset < u64::from(len) => {
+                Some(first + sp.offset as u32)
+            }
+            Value::Repeat(elem, count) if sp.offset < count => Some(elem),
+            _ if sp.len == 1 && sp.offset == 0 => Some(sp.origin),
+            _ => None,
+        }
+    }
+
+    fn slice_ptr_of(&self, value: Value) -> Option<super::discr::SlicePtr> {
+        let Value::Ref(at) = value else {
+            return None;
+        };
+        if let Some(&sp) = self.arena.borrow().slice_ptrs.get(&at) {
+            return Some(sp);
+        }
+        Some(super::discr::SlicePtr {
+            origin: at,
+            offset: 0,
+            len: 1,
+        })
+    }
+
+    /// `intrinsics::offset` / `arith_offset` on an immutable element pointer.
+    fn ptr_offset(&self, ptr: Value, count: Value) -> Option<Value> {
+        let Value::Int(bits, by) = count else {
+            return None;
+        };
+        let step = if by.is_signed() {
+            signed(bits, by)
+        } else {
+            (bits & mask(by)) as i128
+        };
+        if step == 0 {
+            return Some(ptr);
+        }
+        let sp = self.slice_ptr_of(ptr)?;
+        let next = i128::from(sp.offset).checked_add(step)?;
+        if next < 0 || next > i128::from(sp.len) {
+            return None;
+        }
+        let slot = self.push(Value::Ptr);
+        self.arena.borrow_mut().slice_ptrs.insert(
+            slot,
+            super::discr::SlicePtr {
+                origin: sp.origin,
+                offset: next as u64,
+                len: sp.len,
+            },
+        );
+        Some(Value::Ref(slot))
+    }
+
+    /// `aggregate_raw_ptr::<*const [T] | *const str, *const T, usize>(data, meta)`.
+    fn aggregate_slice(&self, dst: MTy, data: Value, meta: Value) -> Option<Value> {
+        let m = self.resolve(dst)?;
+        let super::ty::TyKind::Pointer { pointee, .. } = self.cx.out.types.kind(m.ty) else {
+            return None;
+        };
+        let pointee = self.resolve(MTy {
+            ty: pointee,
+            env: m.env,
+        })?;
+        let is_str = pointee.ty == super::ty::STR;
+        let is_slice = matches!(
+            self.cx.out.types.kind(pointee.ty),
+            super::ty::TyKind::Slice(_)
+        );
+        if !is_slice && !is_str {
+            return None;
+        }
+        let Value::Int(count, _) = meta else {
+            return None;
+        };
+        let count = u64::try_from(count).ok()?;
+        let referent = if count == 0 {
+            match data {
+                Value::Address(0) => return None,
+                Value::Ref(_) | Value::Ptr | Value::Mut(_) | Value::Address(_) => {
+                    if is_str {
+                        Value::Str(0, 0)
+                    } else {
+                        Value::Array(0, 0)
+                    }
+                }
+                _ => return None,
+            }
+        } else {
+            let sp = self.slice_ptr_of(data)?;
+            if sp.offset.checked_add(count).is_none_or(|end| end > sp.len) {
+                return None;
+            }
+            let arr = match self.get(sp.origin) {
+                Value::Array(first, _) => {
+                    let len = u32::try_from(count).ok()?;
+                    Value::Array(first + sp.offset as u32, len)
+                }
+                Value::Repeat(elem, _) => Value::Repeat(elem, count),
+                _ if sp.len == 1 && sp.offset == 0 && count == 1 => Value::Array(sp.origin, 1),
+                _ => return None,
+            };
+            if !is_str {
+                arr
+            } else {
+                let bytes: Vec<u8> = match arr {
+                    Value::Array(first, len) => (first..first + len)
+                        .map(|i| match self.get(i) {
+                            Value::Int(b, _) => Some(b as u8),
+                            _ => None,
+                        })
+                        .collect::<Option<_>>()?,
+                    Value::Repeat(elem, len) => {
+                        let Value::Int(b, _) = self.get(elem) else {
+                            return None;
+                        };
+                        vec![b as u8; usize::try_from(len).ok()?]
+                    }
+                    _ => return None,
+                };
+                let mut arena = self.arena.borrow_mut();
+                let start = arena.bytes.len() as u32;
+                let len = u32::try_from(bytes.len()).ok()?;
+                arena.bytes.extend_from_slice(&bytes);
+                Value::Str(start, len)
+            }
+        };
+        Some(Value::Ref(self.push(referent)))
     }
 
     /// A reference or raw pointer reinterpreted as another to a referent
@@ -722,6 +958,52 @@ pub(crate) fn float_kernel(name: &str, wide: bool, args: &[u128]) -> Option<u128
             r.to_bits()
         }))
     }
+}
+
+/// Bit rotation (`rotate_left` when `left`, else `rotate_right`) of `bits`
+/// by `shift` modulo `int`'s width.
+fn bit_rotate(left: bool, bits: u128, shift: u128, int: IntTy) -> u128 {
+    let width = u128::from(int.bits());
+    let s = if left {
+        shift % width
+    } else {
+        (width - shift % width) % width
+    };
+    let x = bits & mask(int);
+    if s == 0 {
+        x
+    } else {
+        ((x << s) | (x >> (width - s))) & mask(int)
+    }
+}
+
+/// Funnel shift (`unchecked_funnel_shl` when `left`, else `shr`).
+fn funnel_shift(
+    left: bool,
+    (a, b): (u128, u128),
+    (shift, by): (u128, IntTy),
+    int: IntTy,
+) -> Result<u128, &'static str> {
+    let amount = if by.is_signed() {
+        signed(shift, by)
+    } else {
+        (shift & mask(by)) as i128
+    };
+    let width = u128::from(int.bits());
+    if amount < 0 || amount >= width as i128 {
+        return Err(SHIFT);
+    }
+    let s = amount as u128;
+    let m = mask(int);
+    let (a, b) = (a & m, b & m);
+    let out = if s == 0 {
+        if left { a } else { b }
+    } else if left {
+        (a << s) | (b >> (width - s))
+    } else {
+        (a << (width - s)) | (b >> s)
+    };
+    Ok(out & m)
 }
 
 fn op_of(name: &str) -> BinOp {

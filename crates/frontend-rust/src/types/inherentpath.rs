@@ -377,7 +377,7 @@ impl Body<'_, '_> {
             .cloned()
             .unwrap_or_default();
         for (term, flag) in needs {
-            let traits = flag & super::adt::IMPL_BUILTINS;
+            let traits = flag & (super::adt::IMPL_BUILTINS | super::generics::SIZED_BOUND);
             if traits != 0 {
                 let v = self.inf.instantiate(&mut self.cx.out.types, term, &vars);
                 self.member_needs.push((node, v, traits));

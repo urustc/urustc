@@ -244,6 +244,13 @@ pub struct Layouts {
     /// Whether instances of generic aggregates may need drop, while
     /// [`extend`] runs.
     may_drop: MayDrop,
+    /// `UnsafeCell`'s definition id (or [`NONE`]), for value-based interior
+    /// mutability checks.
+    pub(super) unsafe_cell: u32,
+    /// Value-based interior-mutability verdicts for imported non-trait
+    /// constants, populated once by [`super::Cx::check_constant_drops`] so
+    /// both constant checking and region promotion share them.
+    pub(super) imported_interior: std::sync::OnceLock<FxMap<u32, bool>>,
 }
 
 impl Layouts {
@@ -260,6 +267,8 @@ impl Layouts {
             recorded: 0,
             holders: FxMap::default(),
             may_drop: MayDrop::default(),
+            unsafe_cell: NONE,
+            imported_interior: std::sync::OnceLock::new(),
         }
     }
 
@@ -275,9 +284,15 @@ impl Layouts {
 
     /// No layouts, under the same model.
     pub fn renewed(&self) -> Layouts {
+        let imported_interior = std::sync::OnceLock::new();
+        if let Some(map) = self.imported_interior.get() {
+            let _ = imported_interior.set(map.clone());
+        }
         Layouts {
             source: self.source,
             compact: self.compact,
+            unsafe_cell: self.unsafe_cell,
+            imported_interior,
             ..Layouts::new()
         }
     }
@@ -361,6 +376,7 @@ pub fn compute(types: &Types, adts: &Adts, k: &crate::names::Crate) -> TResult<L
     let mut out = Layouts::new();
     out.source = k.source_layout;
     out.compact = compactlayout::applies(k);
+    out.unsafe_cell = adts.unsafe_cell;
     extend(types, adts, k, &mut out)?;
     // Generic definitions are laid out per instance; their transparency
     // is checked once over the field templates.
@@ -1722,16 +1738,34 @@ pub fn value_interior(
             ) || k.library_new(d)
         })
     };
-    // A free constant's initializer.
+    // A free or inherent-impl constant's initializer.
+    let self_name = k.names.find("Self");
     let initializer = |def: u32| {
         let d = k.defs[def as usize];
-        if d.kind != DefKind::Const
-            || d.file == NONE
-            || !matches!(
-                k.scopes[d.scope as usize].kind,
-                ScopeKind::Module | ScopeKind::Block
-            )
-        {
+        if d.kind != DefKind::Const || d.file == NONE {
+            return None;
+        }
+        let kind = k.scopes[d.scope as usize].kind;
+        let allowed = matches!(kind, ScopeKind::Module | ScopeKind::Block)
+            || kind == ScopeKind::Impl
+                && self_name
+                    .and_then(|name| k.binding(d.scope, crate::names::Ns::Type, name))
+                    .is_some_and(|b| {
+                        let owner = k.defs[b.def as usize];
+                        owner.file != NONE
+                            && matches!(
+                                k.files[owner.file as usize]
+                                    .ast
+                                    .node(NodeId::from_index(owner.node))
+                                    .kind,
+                                Kind::Item(id)
+                                    if matches!(
+                                        k.files[owner.file as usize].ast.item(id).kind,
+                                        ItemKind::Impl { trait_path: None, .. }
+                                    )
+                            )
+                    });
+        if !allowed {
             return None;
         }
         let ast = &k.files[d.file as usize].ast;
@@ -1775,7 +1809,12 @@ pub fn value_interior(
                 len_hi: 0,
                 ..
             } => continue,
-            TyKind::Adt { def, .. } if def == k.library.atomic_u32 => return found(&stack, memo),
+            TyKind::Adt { def, .. }
+                if def == k.library.atomic_u32
+                    || (layouts.unsafe_cell != NONE && def == layouts.unsafe_cell) =>
+            {
+                return found(&stack, memo);
+            }
             _ => {}
         }
         let ast = &k.files[file as usize].ast;
@@ -1798,22 +1837,31 @@ pub fn value_interior(
             Kind::Block {
                 tail: Some(tail), ..
             } if plain_bindings(ast, node, &ctor, (file, &mut bound)) => stack.push((file, tail)),
-            Kind::Name | Kind::Path { .. } => {
-                match def_of(file, node).and_then(|d| Some((d, initializer(d)?))) {
-                    // A constant being checked (a cycle, rustc E0391) adds
-                    // nothing.
-                    Some((def, value)) => match memo.get(&def) {
-                        Some(true) => return found(&stack, memo),
-                        Some(false) => {}
-                        None => {
-                            memo.insert(def, false);
-                            stack.push((NONE, NodeId::from_index(def)));
-                            stack.push(value);
-                        }
-                    },
-                    None => return found(&stack, memo),
+            Kind::Name | Kind::Path { .. } => match def_of(file, node) {
+                Some(def) if let Some(value) = initializer(def) => match memo.get(&def) {
+                    Some(true) => return found(&stack, memo),
+                    Some(false) => {}
+                    None => {
+                        memo.insert(def, false);
+                        stack.push((NONE, NodeId::from_index(def)));
+                        stack.push(value);
+                    }
+                },
+                Some(def)
+                    if k.defs[def as usize].kind == DefKind::Const
+                        && k.defs[def as usize].file == NONE =>
+                {
+                    let has_interior = layouts
+                        .imported_interior
+                        .get()
+                        .and_then(|m| m.get(&def).copied())
+                        .unwrap_or(true);
+                    if has_interior {
+                        return found(&stack, memo);
+                    }
                 }
-            }
+                _ => return found(&stack, memo),
+            },
             Kind::Call { callee, args } if ctor(file, callee) => stack.extend(list(args)),
             Kind::Tuple(items) | Kind::Array(items) => stack.extend(list(items)),
             Kind::Repeat { value, .. } => stack.push((file, value)),

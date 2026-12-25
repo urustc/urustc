@@ -668,7 +668,10 @@ impl Eval<'_, '_> {
     /// `*value` of a reference.
     pub fn deref(&self, file: u32, node: NodeId, operand: NodeId, depth: u32) -> EResult<Value> {
         match self.expr(file, operand, depth)? {
-            Value::Ref(at) => Ok(self.get(at)),
+            Value::Ref(at) => match self.slice_ptr_cell(at) {
+                Some(cell) => Ok(self.get(cell)),
+                None => Err(self.error(file, node, OUT_OF_BOUNDS)),
+            },
             Value::Mut(p) => self.load(file, node, p, self.here(self.node_ty(file, node))),
             _ => Err(self.error(file, node, NOT_CONSTANT)),
         }

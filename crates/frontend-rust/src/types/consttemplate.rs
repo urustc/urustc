@@ -378,11 +378,19 @@ impl Eval<'_, '_> {
                 }
             }
             // A reference's raw pointer to the type it refers to is its
-            // referent's (`ptr::metadata(self)` of a slice).
-            (CastKind::PointerToPointer, Value::Ref(_))
-                if self.same_pointee(a, a.t.values[o as usize].ty, ty) =>
-            {
-                Ok(value)
+            // referent's (`ptr::metadata(self)` of a slice), and casting a
+            // slice, array or `str` pointer to its element pointer yields a
+            // `SlicePtr` (`slice::as_ptr`, `slice::split_at`).
+            (CastKind::PointerToPointer | CastKind::PointerToThin, Value::Ref(at)) => {
+                let from = self.under(a, a.t.values[o as usize].ty);
+                let to = self.under(a, ty);
+                if let Some(kept) = self.cast_ref_ptr(from, to, at) {
+                    Ok(kept)
+                } else {
+                    let target = self.resolve(to);
+                    let target = target.ok_or_else(|| self.unsupported(a))?.ty;
+                    self.cast(file, node, kind, value, target)
+                }
             }
             // An array's reference is its slice's, a function item its
             // pointer.
@@ -398,16 +406,6 @@ impl Eval<'_, '_> {
                 self.cast(file, node, kind, value, target)
             }
         }
-    }
-
-    /// Whether pointer types `from` and `to` of activation `a` have one
-    /// pointee.
-    fn same_pointee(&self, a: &Activation, from: TyId, to: TyId) -> bool {
-        let pointee = |ty: TyId| {
-            let pointee = self.pointee_ty(self.under(a, ty))?;
-            self.resolve(pointee).map(|m| m.ty)
-        };
-        pointee(from).is_some_and(|from| pointee(to) == Some(from))
     }
 
     /// The values of argument list `args`.
@@ -495,7 +493,10 @@ impl Eval<'_, '_> {
         if let ProjKind::Deref { .. } = proj.kind {
             let base = self.template_place(a, proj.base, false)?;
             return match self.load_at(a, base, base_ty)? {
-                Value::Ref(at) => Ok(At::Cell(at)),
+                Value::Ref(at) => match self.slice_ptr_cell(at) {
+                    Some(cell) => Ok(At::Cell(cell)),
+                    None => Err(self.error(file, node, super::constval::OUT_OF_BOUNDS)),
+                },
                 Value::Mut(p) => Ok(At::Storage(self.pointee(file, node, p)?)),
                 _ => Err(self.unsupported(a)),
             };

@@ -774,7 +774,9 @@ impl Body<'_, '_> {
             return self.meet_pointer(node, [(a, ta), (b, tb)], target);
         }
         match (self.view(ta), self.view(tb)) {
-            (View::FnItem(d1, s1, _), View::FnItem(d2, s2, _)) if d1 != d2 => {
+            (View::FnItem(d1, s1, _), View::FnItem(d2, s2, _))
+                if d1 != d2 || !self.referents_unify(ta, tb) =>
+            {
                 self.unify(node, s1, s2)?;
                 let sig = s1;
                 self.adjust(a, AdjustKind::FunctionPointer, sig);
@@ -2432,7 +2434,16 @@ impl Body<'_, '_> {
                 self.pointer_borrow(tv);
             }
             if self.has_vars(y) {
+                if self.has_vars(x)
+                    && (m1 || !m2)
+                    && !matches!(self.view(y), View::Var(_))
+                    && self.pending_tail(x, y).is_none()
+                {
+                    self.constrain_ptr_source(value, reference, x, y);
+                }
                 self.coercion_casts.push((value, x, y));
+            } else if self.has_vars(x) && (m1 || !m2) {
+                self.constrain_ptr_source(value, reference, x, y);
             }
             let unsize = self.unsizes(x, y) || self.tail_unsizing(x, y).is_some();
             self.pointer_coercion(
@@ -2484,6 +2495,53 @@ impl Body<'_, '_> {
             self.object_cast(value, tv, target)?;
         }
         Ok(())
+    }
+
+    /// Constrains open general type variables in source pointee `x` from a
+    /// concrete raw-pointer cast target pointee `y` (`&[] as *const [u8]`,
+    /// `&[] as *const u8`, `&None as *const Option<u8>`), leaving numeric
+    /// variables for fallback (`&[1] as *const [u8]` still defaults to `i32`).
+    fn constrain_ptr_source(&mut self, value: NodeId, reference: bool, x: T, y: T) {
+        let general_only = |this: &mut Self, t: T| -> bool {
+            let mut vars = Vec::new();
+            this.unbound_vars(t, &mut vars);
+            !vars.is_empty()
+                && vars
+                    .iter()
+                    .all(|&v| this.inf.var_kind(v) == VarKind::General)
+        };
+        if let Some((pairs, e, f)) = self.tail_unsizing(x, y) {
+            let all_general = pairs
+                .iter()
+                .all(|&(a, _)| general_only(self, a) || !self.has_vars(a))
+                && (general_only(self, e) || !self.has_vars(e));
+            if all_general
+                && pairs.iter().all(|&(a, b)| self.referents_unify(a, b))
+                && self.referents_unify(e, f)
+            {
+                for (a, b) in pairs {
+                    let _ = self.unify(value, a, b);
+                }
+                let _ = self.unify(value, e, f);
+            }
+            return;
+        }
+        if reference
+            && (!matches!(self.view(x), View::Var(_)) || !self.unsized_tail(y))
+            && general_only(self, x)
+            && self.referents_unify(x, y)
+        {
+            let _ = self.unify(value, x, y);
+            return;
+        }
+        if reference
+            && let View::Array(e, _) | View::ArrayN(e, _) = self.view(x)
+            && !self.unsized_tail(y)
+            && general_only(self, e)
+            && self.referents_unify(e, y)
+        {
+            let _ = self.unify(value, e, y);
+        }
     }
 
     /// Notes argument type `value` of a call of a `generic` item: in a
