@@ -420,7 +420,9 @@ impl Lower<'_> {
         if let Some((name, disambiguator)) = unit.library {
             let id = symbol_prefix(name, disambiguator);
             let provided = unit.provided.roots.iter().chain(&unit.provided.offered);
-            named.extend(provided.map(|&def| (def, format!("{id}p${def}"))));
+            let declarations = crate::metadata::numbers::in_symbols(self.k, self.typed);
+            let number = |def: u32| declarations.map_or(def, |all| all.number(def));
+            named.extend(provided.map(|&def| (def, format!("{id}p${}", number(def)))));
         }
         let mut spellings: Vec<(&str, u32)> = named.iter().map(|(d, s)| (s.as_str(), *d)).collect();
         spellings.sort_unstable();
@@ -487,8 +489,14 @@ impl Lower<'_> {
         let own = unit.library.map(|(name, d)| symbol_prefix(name, d));
         let symbols = &mut self.p.symbols;
         symbols.sharers.push(own.unwrap_or_default());
-        for &(_, i) in &self.mono.keys {
-            symbols.shared.insert(crate::lowered::SYM_INST + i, (0, i));
+        // The first instance of a key has its symbol.
+        let mut keys: crate::names::FxSet<u64> = Default::default();
+        for &(key, i) in &self.mono.keys {
+            if keys.insert(key) {
+                symbols
+                    .shared
+                    .insert(crate::lowered::SYM_INST + i, (0, key));
+            }
         }
         let mut sharers: crate::names::FxMap<u32, u32> = Default::default();
         for (&i, external) in &self.mono.external {
@@ -498,7 +506,7 @@ impl Lower<'_> {
                 symbols.sharers.push(prefix);
                 symbols.sharers.len() as u32 - 1
             });
-            let named = (sharer, external.number);
+            let named = (sharer, external.key);
             symbols.shared.insert(crate::lowered::SYM_INST + i, named);
         }
     }

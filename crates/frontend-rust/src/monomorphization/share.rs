@@ -9,8 +9,8 @@
 //! ([`crate::metadata::instances`]), each under its key, a hash of its
 //! function and type arguments that every crate computes alike: a
 //! definition enters it as its crate's identity and its number in that
-//! crate's compilation, as in a shared type identity
-//! ([`crate::types::typeid`]). What the compiling crate numbers itself has
+//! crate, as in a shared type identity ([`crate::types::typeid`]). The key
+//! ends the instance's symbol too. What the compiling crate numbers itself has
 //! no key: a closure, an opaque type, and so an instance that one of them
 //! is an argument of. An instance that returns a future is each unit's own,
 //! whose walk plans the future's frame.
@@ -31,9 +31,9 @@ use crate::types::ty::{List, Region, TyId, TyKind};
 /// An instance that a library of the graph has compiled.
 #[derive(Clone, Copy, Debug)]
 pub struct External {
-    /// The library, and the instance's number there.
+    /// The library, and the instance's key.
     pub krate: u32,
-    pub number: u32,
+    pub key: u64,
     /// Its type arguments and the signature its procedure takes.
     pub targs: List,
     pub sig: TyId,
@@ -106,19 +106,23 @@ impl Sharing {
     }
 
     /// Adds definition `def` to `key`; whether it has an identity.
-    fn def(&self, k: &Crate, key: &mut Lanes, last: &mut u32, def: u32) -> bool {
+    fn def(&self, k: &Crate, typed: &Typed, (key, last): (&mut Lanes, &mut u32), def: u32) -> bool {
         let (krate, number, c) = match k.imported.origin(def) {
             Some((_, ROOT)) => return false,
             Some((c, ordinal)) => match k.imported.artifact(c).head_at(ordinal) {
                 // (A variant's link is its enum's.)
                 Some(head) if head.kind != DeclKind::Variant => {
-                    (self.crates[c as usize], head.link, c)
+                    (self.crates[c as usize], ordinal, c)
                 }
                 _ => return false,
             },
             None => match k.defs.get(def as usize) {
                 Some(d) if d.kind != DefKind::Variant => match self.own {
-                    Some(own) => (own, def, OWN),
+                    Some(own) => {
+                        let declarations = typed.declarations.as_ref();
+                        let number = declarations.map_or(def, |all| all.number(def));
+                        (own, number, OWN)
+                    }
                     None => return false,
                 },
                 _ => return false,
@@ -221,7 +225,7 @@ impl Sharing {
             }
             TyKind::FnItem { def, targs, .. } => {
                 tag(8, 0);
-                return self.def(k, key, last, def)
+                return self.def(k, typed, (key, last), def)
                     && self.list(k, typed, (key, last), types.list(targs));
             }
             TyKind::Adt { def, args, targs } => {
@@ -229,12 +233,12 @@ impl Sharing {
                 for &r in types.list(args) {
                     region(key, Region::from_raw(r));
                 }
-                return self.def(k, key, last, def)
+                return self.def(k, typed, (key, last), def)
                     && self.list(k, typed, (key, last), types.list(targs));
             }
             TyKind::Foreign { def } => {
                 tag(10, 0);
-                return self.def(k, key, last, def);
+                return self.def(k, typed, (key, last), def);
             }
             TyKind::Dynamic {
                 shape, args, targs, ..
@@ -249,7 +253,7 @@ impl Sharing {
                 return (principal.iter())
                     .chain(shape.assoc)
                     .chain(shape.autos)
-                    .all(|&def| self.def(k, key, last, def))
+                    .all(|&def| self.def(k, typed, (key, last), def))
                     && self.list(k, typed, (key, last), types.list(targs));
             }
             TyKind::ConstValue { ty, value } if crate::types::ty::is_scalar_param(ty) => {
@@ -270,7 +274,7 @@ impl Sharing {
             return None;
         }
         let (mut key, mut last) = (Lanes::NEW, 0);
-        let whole = self.def(k, &mut key, &mut last, def)
+        let whole = self.def(k, typed, (&mut key, &mut last), def)
             && self.list(k, typed, (&mut key, &mut last), typed.types.list(targs));
         whole.then(|| Key {
             hash: key.finish() as u64,
@@ -278,14 +282,11 @@ impl Sharing {
         })
     }
 
-    /// The library that has compiled the instance of key `key`, and the
-    /// instance's number there.
-    fn find(&self, k: &Crate, key: Key) -> Option<(u32, u32)> {
+    /// The library that has compiled the instance of key `key`.
+    fn find(&self, k: &Crate, key: Key) -> Option<u32> {
         let first = self.sources.partition_point(|&c| c < key.last);
-        self.sources[first..].iter().find_map(|&c| {
-            let number = k.imported.artifact(c).instance(key.hash)?;
-            Some((c, number))
-        })
+        let mut sources = self.sources[first..].iter().copied();
+        sources.find(|&c| k.imported.artifact(c).has_instance(key.hash))
     }
 }
 
@@ -300,7 +301,7 @@ impl Walk<'_> {
         let Some(key) = sharing.instance(self.k, self.typed, def, targs) else {
             return false;
         };
-        let Some((krate, number)) = sharing.find(self.k, key) else {
+        let Some(krate) = sharing.find(self.k, key) else {
             if sharing.lists() {
                 self.out.keys.push((key.hash, i));
             }
@@ -314,7 +315,7 @@ impl Walk<'_> {
         }
         let external = External {
             krate,
-            number,
+            key: key.hash,
             targs,
             sig,
         };

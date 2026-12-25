@@ -41,9 +41,9 @@ pub fn render(k: &Crate, typed: &Typed, mono: &Mono, program: &Program) -> Strin
         .zip(&program.symbols.instances)
         .enumerate()
     {
-        let _ = match program.symbols.shared.contains_key(&(SYM_INST + i as u32)) {
-            true => write!(out, "g${i}\t"),
-            false => write!(out, "i{}\t", symbol.1),
+        let _ = match program.symbols.shared.get(&(SYM_INST + i as u32)) {
+            Some((_, key)) => write!(out, "g${key}\t"),
+            None => write!(out, "i{}\t", symbol.1),
         };
         let _ = match instance.item {
             // A destructor's instance is its aggregate's, whose type it

@@ -31,6 +31,7 @@ mod waits;
 use self::discovery::{Asked, settle, settle_all};
 use super::inlining::Expanded;
 use super::nominal;
+use super::numbers::{Declarations, Ordinals};
 use super::results::ResultRecord;
 use super::wire::Writer;
 use super::{
@@ -42,6 +43,7 @@ use crate::names::{Crate, DefKind, FxMap, NONE, Ns, PUBLIC};
 use crate::types::Typed;
 use crate::types::adt::{CLONE, COPY, FREE_ARGS};
 use crate::types::ty::{TyId, TyKind};
+use std::sync::Arc;
 
 /// A declaration outside the exported profile, named for the
 /// unimplemented-feature report.
@@ -93,7 +95,7 @@ pub struct Lowered<'a> {
     pub named: &'a FxMap<u32, String>,
     /// The keys and numbers of the generic instances the unit defines for
     /// its clients ([`super::instances`], version 45).
-    pub shared: &'a [(u64, u32)],
+    pub shared: &'a [u64],
 }
 
 /// A source core's checked bodies.
@@ -641,9 +643,9 @@ impl Encoder<'_> {
         sections[section::PAYLOADS] = payloads;
         sections[section::TEMPLATES] = std::mem::take(&mut self.templates.buf);
         sections[section::LINES] = std::mem::take(&mut self.site_lines).section();
-        // Its templates' closures (version 26), numbered after the
-        // provider's.
-        let closures = match self.source {
+        // Its templates' closures (version 26). A client numbers its own
+        // after them, but for a providing crate's.
+        let closures = match self.source && self.typed.declarations.is_none() {
             true => self.typed.closures.recs.len() as u32,
             false => 0,
         };
@@ -805,7 +807,7 @@ fn decl_kind(kind: DefKind, assoc: Assoc, source: bool) -> Result<DeclKind, Refu
 
 /// Whether `def` is a tuple or unit variant's value definition, which
 /// follows its type definition.
-fn is_variant_value(k: &Crate, def: u32) -> bool {
+pub(super) fn is_variant_value(k: &Crate, def: u32) -> bool {
     let d = &k.defs[def as usize];
     let twin = |t: &crate::names::Def| {
         t.kind == DefKind::Variant && t.ns == Ns::Type && (t.file, t.node) == (d.file, d.node)
@@ -815,18 +817,30 @@ fn is_variant_value(k: &Crate, def: u32) -> bool {
 
 /// The definitions that have no number of their own, up to the last one a
 /// number was asked of: each number needs those before it, so they are
-/// listed once for a unit and its metadata.
+/// listed once for a unit and its metadata. A hosted library's are its
+/// declarations' instead ([`super::numbers`]).
 #[derive(Default)]
 pub struct Unnumbered {
+    declarations: Option<Arc<Declarations>>,
     listed: std::cell::RefCell<Vec<u32>>,
     end: std::cell::Cell<u32>,
 }
 
 impl Unnumbered {
+    pub fn of(k: &Crate, typed: &Typed) -> Unnumbered {
+        Unnumbered {
+            declarations: super::numbers::in_symbols(k, typed).cloned(),
+            ..Default::default()
+        }
+    }
+
     /// The reference's number of a source core's definition `def`
     /// ([`Published::number`]), computed alone: its own, less the variant
     /// value, macro and `extern crate self` definitions before it.
     pub fn number(&self, k: &Crate, def: u32) -> u32 {
+        if let Some(declarations) = &self.declarations {
+            return declarations.number(def);
+        }
         let mut listed = self.listed.borrow_mut();
         for d in self.end.get()..def {
             let x = &k.defs[d as usize];
@@ -872,23 +886,14 @@ fn scalar_const(ty: TyId) -> bool {
 
 /// The crate's published declarations and modules.
 struct Published {
-    /// The published local definitions, in definition order.
-    decls: Vec<u32>,
-    /// Each published definition's ordinal.
-    ordinal: FxMap<u32, u32>,
+    /// The published local definitions, and each one's ordinal.
+    declarations: Arc<Declarations>,
     /// The published local modules (module IDs), root first, then in
     /// ordinal order.
     modules: Vec<u32>,
     /// A source core's definitions reachable through public bindings,
     /// when it publishes every definition.
     public: Option<FxMap<u32, ()>>,
-    /// A source core's variant value definitions, sorted: each shares its
-    /// type definition's declaration (the reference numbers a variant as
-    /// one definition, version 11).
-    merged: Vec<u32>,
-    /// A source core's `macro_rules!` definitions, which the reference
-    /// does not number either (version 17).
-    unnumbered: Vec<u32>,
     /// The exported `macro_rules!` definitions, by name (version 17).
     macros: Vec<u32>,
     /// Each published module's public macro bindings: `(module, name,
@@ -899,6 +904,14 @@ struct Published {
     /// Whether only the public bindings are written, as an ordinary
     /// library's (row version zero, [`crate::metadata::profiles::ROW_ZERO_PROFILE`]).
     row_zero: bool,
+}
+
+impl std::ops::Deref for Published {
+    type Target = Declarations;
+
+    fn deref(&self) -> &Declarations {
+        &self.declarations
+    }
 }
 
 impl Published {
@@ -991,44 +1004,16 @@ impl Published {
         }
         decls.sort_unstable();
         decls.dedup();
-        let mut public = None;
-        let mut merged = Vec::new();
-        let mut unnumbered = Vec::new();
-        if all {
-            public = Some(decls.iter().map(|&def| (def, ())).collect());
-            // A macro definition (`macro_rules!` or `macro`) and `extern
-            // crate self as NAME` are no declarations of the reference's
-            // numbering (`derived-sizing`).
-            let unnumbered_def = |def: u32| {
-                let d = &k.defs[def as usize];
-                d.file != NONE
-                    && (d.kind == DefKind::Macro
-                        || (d.kind == DefKind::ExternCrate && d.members == 0))
-            };
-            let binding = |def: u32| {
-                matches!(
-                    k.defs[def as usize].kind,
-                    DefKind::Parameter | DefKind::Local
-                )
-            };
-            let sourced = k.own_defs().filter(|&def| {
-                def != k.root_def
-                    && k.defs[def as usize].file != NONE
-                    && !unnumbered_def(def)
-                    && (bindings || !binding(def))
-            });
-            (merged, decls) = sourced.partition(|&def| is_variant_value(k, def));
-            unnumbered = k.own_defs().filter(|&def| unnumbered_def(def)).collect();
-        }
-        let mut ordinal: FxMap<u32, u32> = decls
-            .iter()
-            .enumerate()
-            .map(|(o, &def)| (def, o as u32))
-            .collect();
-        for &value in &merged {
-            let o = ordinal[&(value - 1)];
-            ordinal.insert(value, o);
-        }
+        let public = all.then(|| decls.iter().map(|&def| (def, ())).collect());
+        let declarations = match all {
+            true => typed.declarations.clone(),
+            false => Some(Arc::new(Declarations {
+                ordinal: Ordinals::new(k, &decls),
+                decls,
+                ..Default::default()
+            })),
+        };
+        let declarations = declarations.unwrap_or_else(|| Arc::new(Declarations::new(k, bindings)));
         let mut macros: Vec<u32> = (macro_bindings.iter())
             .map(|&(_, _, def)| def)
             .filter(|&def| !k.imported.contains(def))
@@ -1040,12 +1025,9 @@ impl Published {
         });
         macros.dedup();
         let mut published = Published {
-            decls,
-            ordinal,
+            declarations,
             modules,
             public,
-            merged,
-            unnumbered,
             macros,
             macro_bindings,
             unnamed,
@@ -1424,10 +1406,6 @@ impl Encoder<'_> {
             let d = &k.defs[def as usize];
             let name = names.of(d, k.name(d.name));
             let mut head = Head::new(kind, name, published.parent(k, def), payload);
-            // Its number in this compilation: its identity in the
-            // unit's and its clients' type identities (version 38); a
-            // variant's link is its enum.
-            head.link = def;
             let value = match kind {
                 DeclKind::Opaque => {
                     head.sub = listed(&OPAQUE_KINDS, d.kind);
@@ -1608,11 +1586,16 @@ impl Encoder<'_> {
                 {
                     format!("{prefix}f${path}")
                 } else if let Some(&at) = self.body_of.get(&def) {
-                    format!(
-                        "{prefix}b${}$d${}",
-                        self.body_number[at as usize],
-                        self.published.number(def)
-                    )
+                    // The reference spells a body's number too, which every
+                    // body before it changes.
+                    match super::numbers::in_symbols(k, self.typed) {
+                        Some(declarations) => format!("{prefix}d${}", declarations.number(def)),
+                        None => format!(
+                            "{prefix}b${}$d${}",
+                            self.body_number[at as usize],
+                            self.published.number(def)
+                        ),
+                    }
                 } else if self.typed.traits.member_of.contains_key(&def) {
                     // A required trait method has no procedure.
                     String::new()

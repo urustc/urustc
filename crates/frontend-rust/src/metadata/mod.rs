@@ -28,7 +28,7 @@
 //! legacy      N (ORDINAL:u32 END:u32)*N M POSITION:u32*M    legacy const functions' positions (version 30, [`marks`])
 //! extensions  N (CRATE:u32 ORDINAL:u32 MEMBERS)*N           a library's inherent members of a dependency's types (version 41)
 //! places      N P (ORDINAL:u32 PATH:u32)*N END:u32*P TEXT   declarations their head's module does not hold directly (version 41, [`marks`])
-//! instances   N BITS (FIRST:u32)*(2^BITS + 1) (KEY:u32*2 NUMBER:u32)*N   the generic instances its object defines (version 45, [`instances`])
+//! instances   N BITS (FIRST:u32)*(2^BITS + 1) (KEY:u32*2)*N   the generic instances its object defines (version 45, [`instances`])
 //! lines       LINE:u32*N                                    where its sites are (version 50, [`lines`])
 //! ```
 //!
@@ -40,10 +40,7 @@
 //! binding's name word holds its namespace and privacy, or that it binds no
 //! name ([`Binding`]).
 //!
-//! A head's link (version 38) is the declaration's number in its
-//! provider's compilation, its identity in type identities shared across
-//! units ([`crate::types::typeid`]); a variant's stays its enum's
-//! ordinal. A providing core ([`PROVIDING_PROFILE`]) compiles each
+//! A head's link is a variant's enum. A providing core ([`PROVIDING_PROFILE`]) compiles each
 //! concrete function in its own unit: the function's head says so
 //! ([`HEAD_PROVIDED`]), its payload's symbol is the unit's definition and
 //! its template travels only when the constant evaluator may run it
@@ -277,7 +274,10 @@
 //! Version 50: what a record states does not change with an edit before it.
 //! A template numbers its own nodes ([`template`]) and names its
 //! declaration, and an `impl Trait` parameter is named by its position. The
-//! lines of its sites are in a section of their own ([`lines`]).
+//! lines of its sites are in a section of their own ([`lines`]). Outside
+//! its crate a declaration is known by its ordinal alone, and a closure by
+//! its place in its function ([`numbers`]): in type identities, in symbols
+//! and in the keys of shared instances, which end their symbols.
 //!
 //! A source core's roles bind its language and diagnostic items to its
 //! own declarations: a role naming another crate's declaration is
@@ -308,6 +308,7 @@ pub mod link;
 pub mod macros;
 pub mod marks;
 pub mod nominal;
+pub mod numbers;
 pub mod pack;
 pub mod profiles;
 pub mod results;

@@ -1033,8 +1033,8 @@ pub struct Symbols {
     pub instances: Vec<(u32, u32)>,
     /// The instances shared between crates
     /// ([`crate::monomorphization::share`]): the crate that defines each,
-    /// a place in `sharers`, and its number there.
-    pub shared: crate::names::FxMap<Sym, (u32, u32)>,
+    /// a place in `sharers`, and its key.
+    pub shared: crate::names::FxMap<Sym, (u32, u64)>,
     /// The symbol prefixes of the crates that share instances with the
     /// unit, its own first.
     pub sharers: Vec<String>,
@@ -1043,8 +1043,12 @@ pub struct Symbols {
     pub imported: crate::names::FxMap<u32, String>,
     /// Per virtual call shim, its object shape and slot.
     pub virtuals: Vec<(u32, u32)>,
-    /// Per closure, its source position number.
+    /// Per closure, its number: its source position, or with a providing
+    /// crate its place among the unit's closures.
     pub closures: Vec<u32>,
+    /// The numbers of a hosted library's own functions; those of others are
+    /// their definitions.
+    pub declarations: Option<std::sync::Arc<crate::metadata::numbers::Declarations>>,
     /// Per intrinsic helper procedure, its name and its number `N` in
     /// `rg.intrinsic.NAME.tN`: the order of its first demand (the naming
     /// rule), not of its making (a constant's helper is made while it is

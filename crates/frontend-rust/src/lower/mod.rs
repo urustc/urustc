@@ -332,7 +332,7 @@ pub(crate) struct Lower<'a> {
     tolerant: bool,
     /// The instances of other crates declared so far, by the names of
     /// [`crate::lowered::Symbols::shared`].
-    external: FxMap<(u32, u32), ()>,
+    external: FxMap<(u32, u64), ()>,
     failed: Vec<Sym>,
     broken: Vec<u32>,
 }
@@ -577,7 +577,14 @@ pub fn lower_crate(
             lower.p.symbols.imported.insert(i.def, symbol.to_owned());
         }
     }
-    lower.p.symbols.closures = typed.closures.recs.iter().map(|r| r.index).collect();
+    lower.p.unnumbered = crate::metadata::export::Unnumbered::of(k, typed);
+    lower.p.symbols.declarations = crate::metadata::numbers::in_symbols(k, typed).cloned();
+    // A providing crate numbers the closures of each function.
+    let shared = typed.declarations.is_some() || k.imported.shares_identities();
+    lower.p.symbols.closures = match shared {
+        true => (0..typed.closures.recs.len() as u32).collect(),
+        false => typed.closures.recs.iter().map(|r| r.index).collect(),
+    };
     lower.name_shared(unit);
     let roots = lower.unit_roots(unit)?;
     lower.reserve_exact_names(unit);

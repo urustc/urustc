@@ -71,6 +71,15 @@ pub fn identity_word(name: &str, disambiguator: &str) -> u32 {
     hash.max(1)
 }
 
+/// The crate word in type identities of the closure at place `at` of its
+/// function, whose own is `krate`.
+pub fn closure_word(krate: u32, at: u32) -> u32 {
+    let hash = [u32::MAX, at].into_iter().fold(krate, |hash, word| {
+        (hash ^ word).wrapping_mul(0x0100_0193).rotate_left(15)
+    });
+    hash.max(1)
+}
+
 /// A variant's crate word in type identities: its crate's, with its name.
 pub fn variant_word(krate: u32, name: &str) -> u32 {
     let hash = name.bytes().fold(krate, |hash, b| {
@@ -161,9 +170,8 @@ impl Imported {
     }
 
     /// A providing core's definition `def`'s identity across units
-    /// ([`crate::types::typeid`]): its number in its provider's
-    /// compilation (its head's link) and its crate's identity word; a
-    /// variant is its enum's, its name folded into the word.
+    /// ([`crate::types::typeid`]): its ordinal and its crate's identity word;
+    /// a variant is its enum's, its name folded into the word.
     pub fn identity(&self, def: u32) -> Option<[u32; 2]> {
         let (c, ordinal) = self.origin(def)?;
         let artifact = self.artifact(c);
@@ -173,10 +181,10 @@ impl Imported {
         let head = artifact.head_at(ordinal)?;
         let word = self.word_of(c);
         if head.kind == DeclKind::Variant {
-            let owner = artifact.head_at(head.link)?;
-            return Some([owner.link, variant_word(word, artifact.name(head.name))]);
+            let word = variant_word(word, artifact.name(head.name));
+            return Some([head.link, word]);
         }
-        Some([head.link, word])
+        Some([ordinal, word])
     }
 
     /// Imported declaration `def`'s kind, read from its head: what a

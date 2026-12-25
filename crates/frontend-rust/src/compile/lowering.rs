@@ -32,9 +32,9 @@ pub(super) struct KeptBodies {
     bodies: bodies::Bodies,
     own: usize,
     constants: Vec<(u32, crate::types::ty::List)>,
-    /// The keys and numbers of the instances its object defines for its
-    /// clients ([`monomorphization::share`]).
-    shared: Vec<(u64, u32)>,
+    /// The keys of the instances its object defines for its clients
+    /// ([`monomorphization::share`]).
+    shared: Vec<u64>,
     /// Those of the crate's own whose small calls are expanded.
     expanded: inlining::Expanded,
 }
@@ -133,6 +133,7 @@ pub(super) fn lower_program(
         let kind = (inline, request.level > 0);
         unit.provided = lower::provided(k, typed, own, linkage, kind);
         typed.identity_word = crate::metadata::import::identity_word(name, disambiguator);
+        crate::metadata::numbers::settle(k, typed);
     }
     // A source crate's instances are keyed by their erased types: the
     // reference merges `find::<&u32>` across bodies and with a provider
@@ -230,8 +231,10 @@ pub(super) fn lower_program(
     }
     typed.imported_templates = templates;
     let defined = lowered.defined();
-    let shared = (mono.keys.iter().copied())
-        .filter(|&(_, i)| defined.contains_key(&(crate::lowered::SYM_INST + i)))
+    let shared = (mono.keys.iter())
+        .map(|&(key, i)| (key, crate::lowered::SYM_INST + i))
+        .filter(|(_, sym)| lowered.symbols.shared.contains_key(sym) && defined.contains_key(sym))
+        .map(|(key, _)| key)
         .collect();
     let kept = KeptBodies {
         bodies: built,
@@ -335,6 +338,7 @@ pub(super) fn link_contract(
     expanded: &Expanded,
     linter: &Linter<'_>,
     request: &Request,
+    unnumbered: &export::Unnumbered,
 ) -> LResult<Link> {
     let session = request.session.as_deref();
     let k = &expanded.krate;
@@ -354,7 +358,6 @@ pub(super) fn link_contract(
     let kept = linkage.used.iter().filter(own);
     let object = request.object.as_ref();
     let identity = (request.library()).or(object.map(|(name, d)| (name.as_str(), d.as_str())));
-    let unnumbered = crate::metadata::export::Unnumbered::default();
     Ok(Link {
         unwind: expanded.state.config.unwind,
         checks: !request.wrapping,
@@ -364,7 +367,7 @@ pub(super) fn link_contract(
             .collect(),
         uses: k.imported.named(),
         kept: kept
-            .map(|&def| lower::kept_symbol(k, identity, linkage, &unnumbered, def))
+            .map(|&def| lower::kept_symbol(k, identity, linkage, unnumbered, def))
             .collect(),
     })
 }

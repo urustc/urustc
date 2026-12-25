@@ -14,8 +14,9 @@
 //! ([`crate::metadata::PROVIDING_PROFILE`]) shares identities with them
 //! ([`Scope`]): there a nominal type, function item, extern type and
 //! object trait is its defining crate's identity word and its number in
-//! that crate, a closure its crate's word and its number among that crate's
-//! closures, and a const value its bits. An object's equalities and auto
+//! that crate ([`crate::metadata::numbers`]), a closure its function's number
+//! and that word with its place among the function's closures folded in, and a
+//! const value its bits. An object's equalities and auto
 //! traits, which the compiling crate lists by its own numbers, are taken in
 //! the order of those words.
 
@@ -65,24 +66,31 @@ impl<'a> Scope<'a> {
                 self.typed.types.kind(adts.adts[adt as usize].ty)
         {
             let name = self.k.name(d.name);
-            return [owner, crate::metadata::import::variant_word(own, name)];
+            let word = crate::metadata::import::variant_word(own, name);
+            return [self.number(owner), word];
         }
-        [def, own]
+        [self.number(def), own]
+    }
+
+    /// The number of the providing crate's own definition `def`.
+    fn number(&self, def: u32) -> u32 {
+        let declarations = self.typed.declarations.as_ref();
+        declarations.map_or(def, |declarations| declarations.number(def))
     }
 
     /// Closure `id`'s words: its number in the compiling crate, or shared,
-    /// its number in the crate that declares it and that crate's identity
-    /// word.
+    /// its function's, the crate word with the closure's place in the
+    /// function folded in.
     fn closure(&self, id: u32) -> [u32; 2] {
         if !self.shared {
             return [id, 0];
         }
         let rec = &self.typed.closures.recs[id as usize];
-        let krate = match rec.origin {
-            Some((c, _)) => self.k.imported.word_of(c),
-            None => self.typed.identity_word,
-        };
-        [rec.index, krate]
+        let [number, krate] = self.def(rec.def);
+        [
+            number,
+            crate::metadata::import::closure_word(krate, rec.index),
+        ]
     }
 }
 

@@ -6,7 +6,8 @@ use std::time::Duration;
 use super::{Host, Request, Source, Until, View, Wants, compile};
 use crate::expand::ExpandProvider;
 use crate::expand::procedural::host::{Failure, MacroHost};
-use crate::metadata::profiles::{PROVIDING_PROFILE, SourceRole};
+use crate::metadata::Graph;
+use crate::metadata::profiles::{HOSTED_CORE_PROFILE, SourceRole};
 use crate::names::{Provided, RootSource, SourceProvider};
 
 /// A library of one file, and its metadata.
@@ -48,41 +49,58 @@ impl Host for Library {
     }
 }
 
-/// The metadata of a library that has functions with the bodies `private`,
-/// which no client sees, and `published`, which each may expand.
-fn metadata(private: &str, published: &str, level: u32) -> Vec<u8> {
-    let text = format!(
-        "#![feature(no_core, lang_items)]\n#![no_core]\n\
-         #[lang = \"pointee_sized\"] pub trait PointeeSized {{}}\n\
-         #[lang = \"meta_sized\"] pub trait MetaSized: PointeeSized {{}}\n\
-         #[lang = \"sized\"] pub trait Sized: MetaSized {{}}\n\
-         #[lang = \"copy\"] pub trait Copy {{}}\n\
-         impl Copy for u32 {{}}\n\
-         pub trait Named {{ fn number(&self) -> u32; }}\n\
-         #[inline(never)] pub fn opaque(n: u32) -> u32 {{ {private} }}\n\
-         #[inline] pub fn of(a: impl Named, b: impl Named) -> u32 {{ a.number(); b.number() }}\n\
-         #[inline] pub fn generic<T: Copy + Named>(v: T, n: u32) -> u32 {{ let w = v; {published} }}\n"
-    );
+/// The start of a core.
+const CORE: &str = r#"#![feature(no_core, lang_items, auto_traits, unboxed_closures)]
+#![no_core]
+#[lang = "pointee_sized"] pub trait PointeeSized {}
+#[lang = "meta_sized"] pub trait MetaSized: PointeeSized {}
+#[lang = "sized"] pub trait Sized: MetaSized {}
+#[lang = "legacy_receiver"] pub trait LegacyReceiver: PointeeSized {}
+impl<T: PointeeSized> LegacyReceiver for &T {}
+impl<T: PointeeSized> LegacyReceiver for &mut T {}
+#[lang = "sync"] pub unsafe auto trait Sync {}
+#[lang = "clone"] pub trait Clone: Sized { #[lang = "clone_fn"] fn clone(&self) -> Self; }
+#[lang = "copy"] pub trait Copy: Clone {}
+impl Clone for u32 { fn clone(&self) -> u32 { *self } }
+impl Copy for u32 {}
+#[lang = "tuple_trait"] pub trait Tuple {}
+#[lang = "fn_once"] pub trait FnOnce<A: Tuple> {
+    #[lang = "fn_once_output"] type Output;
+    extern "rust-call" fn call_once(self, args: A) -> Self::Output;
+}
+#[lang = "fn_mut"] pub trait FnMut<A: Tuple>: FnOnce<A> {
+    extern "rust-call" fn call_mut(&mut self, args: A) -> Self::Output;
+}
+#[lang = "fn"] pub trait Fn<A: Tuple>: FnMut<A> {
+    extern "rust-call" fn call(&self, args: A) -> Self::Output;
+}
+"#;
+
+/// The metadata of library `name` of source `text`, and its program's text.
+fn library(
+    (name, text): (&str, String),
+    source: SourceRole,
+    graph: Graph,
+    level: u32,
+) -> (Vec<u8>, String) {
     let path = PathBuf::from("lib.rs");
-    let source = Source {
+    let root = Source {
         root: RootSource {
             text,
             identity: Some(path.clone()),
             path,
         },
         file_name: "lib.rs".into(),
-        graph: Default::default(),
+        graph,
     };
     let request = Request {
         view: View::LowIr,
         cfg: Vec::new(),
         edition: crate::edition::Edition::E2024,
-        crate_name: Some("steady".into()),
+        crate_name: Some(name.into()),
         library: Some("1".into()),
         object: None,
-        source: SourceRole::Core {
-            profile: Some(PROVIDING_PROFILE.into()),
-        },
+        source,
         guests: Vec::new(),
         procedural: Default::default(),
         cap_lints: true,
@@ -92,26 +110,59 @@ fn metadata(private: &str, published: &str, level: u32) -> Vec<u8> {
         until: Until::Lowered,
         wants: Wants {
             metadata: true,
+            text: true,
             ..Wants::default()
         },
         session: None,
     };
-    let mut library = Library::default();
-    let compiled = compile(source, &request, &mut library, &mut Vec::new());
+    let (mut library, mut text) = (Library::default(), Vec::new());
+    let compiled = compile(root, &request, &mut library, &mut text);
     assert!(compiled.is_ok(), "{:?}", compiled.err());
     assert!(!library.0.is_empty());
-    library.0
+    (library.0, String::from_utf8(text).expect("text"))
+}
+
+/// The metadata of the toolchain's core whose source goes on as `rest`.
+fn hosted(rest: &str, level: u32) -> Vec<u8> {
+    let role = SourceRole::Core {
+        profile: Some(HOSTED_CORE_PROFILE.into()),
+    };
+    library(
+        ("core", format!("{CORE}{rest}")),
+        role,
+        Graph::default(),
+        level,
+    )
+    .0
+}
+
+/// The metadata of a library that has functions with the bodies `private`,
+/// which no client sees, and `published`, which each may expand.
+fn metadata(private: &str, published: &str, level: u32) -> Vec<u8> {
+    let rest = format!(
+        "pub trait Named {{ fn number(&self) -> u32; }}\n\
+         #[inline(never)] pub fn run<F: FnOnce(u32) -> u32>(f: F) -> u32 {{ f(1) }}\n\
+         #[inline(never)] pub fn opaque(n: u32) -> u32 {{ {private} }}\n\
+         #[inline] pub fn of(a: impl Named, b: impl Named) -> u32 {{ a.number(); b.number() }}\n\
+         #[inline] pub fn held(n: u32) -> u32 {{ run(|m| {{ opaque(m); n }}) }}\n\
+         #[inline] pub fn generic<T: Copy + Named>(v: T, n: u32) -> u32 {{ let w = v; {published} }}\n"
+    );
+    hosted(&rest, level)
 }
 
 /// An edit of a body that is not published leaves the metadata alone,
-/// although it renumbers every syntax node and local after it.
+/// although it renumbers every syntax node, local and closure after it.
 #[test]
 fn metadata_does_not_change_with_a_body_that_no_client_sees() {
     let long = "let mut a = n; ".to_owned() + &"a = opaque(a); ".repeat(40);
     for level in [0, 3] {
         let before = metadata(&format!("{long} a"), "n", level);
-        let edited = format!("let c = opaque(n); let d = opaque(c); {long} opaque(d)");
-        assert!(before == metadata(&edited, "n", level), "-O{level}");
+        for edited in [
+            format!("let c = opaque(n); let d = opaque(c); {long} opaque(d)"),
+            format!("let c = run(|m| opaque(m)); {long} run(|m| {{ opaque(c); m }})"),
+        ] {
+            assert!(before == metadata(&edited, "n", level), "-O{level}");
+        }
         assert!(
             before != metadata(&format!("{long} a"), "7", level),
             "-O{level}"
@@ -131,5 +182,40 @@ fn moved_lines_change_the_lines_section_alone() {
             let changed = lines::changed(&before, &after);
             assert_eq!(changed, [section::LINES], "-O{level}");
         }
+    }
+}
+
+/// A crate's names do not count what is in the crates it depends on.
+#[test]
+fn symbols_do_not_change_with_a_new_item_in_a_dependency() {
+    let top = "#![feature(no_core)]\n#![no_core]\nuse core::{Copy, FnOnce, Sized, Sync};\n\
+         static HIDDEN: u32 = 1;\n\
+         #[inline] pub fn read() -> u32 { HIDDEN }\n\
+         pub fn pick<T: Copy>(a: T, _: T) -> T { a }\n\
+         pub fn ordinary(n: u32) -> u32 { pick(n, core::run(|m| { core::opaque(m); n })) }\n";
+    let bottom = "#[inline(never)] pub fn run<F: FnOnce(u32) -> u32>(f: F) -> u32 { f(1) }\n\
+         #[inline(never)] pub fn opaque(n: u32) -> u32 { n }\n";
+    let defined = |bottom: &str, level: u32| {
+        let graph = Graph::of(&hosted(bottom, level), "core");
+        let role = SourceRole::Client {
+            name: "core".into(),
+            disambiguator: "1".into(),
+            library: true,
+        };
+        let (_, text) = library(("top", top.into()), role, graph, level);
+        let named = |line: &str| {
+            let words = line.split([' ', '(']);
+            let symbol = words
+                .map(str::to_owned)
+                .find(|word| word.starts_with("@rgc$3_746f70"));
+            symbol.filter(|_| !line.starts_with(' '))
+        };
+        text.lines().filter_map(named).collect::<Vec<_>>()
+    };
+    for level in [0, 3] {
+        let before = defined(bottom, level);
+        assert!(before.len() > 3, "{before:?}");
+        let new = format!("fn hidden() -> u32 {{ run(|m| m) }}\nstruct Hidden(u32);\n{bottom}");
+        assert_eq!(before, defined(&new, level), "-O{level}");
     }
 }

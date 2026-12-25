@@ -107,7 +107,9 @@ pub struct ClosureRec {
     /// Places the closure only inspects (a wildcard's): checked
     /// initialized where the closure is made (rustc's fake reads).
     pub fake_reads: Vec<Capture>,
-    /// Its symbol number: the closure's position in source order.
+    /// Its symbol number: the closure's position in source order. One of a
+    /// providing crate has its position in its function
+    /// ([`crate::metadata::numbers`]).
     pub index: u32,
     /// How many closures of its body hold it, an imported closure's
     /// ([`nesting`] states an own one's).
@@ -1932,22 +1934,10 @@ impl Body<'_, '_> {
 pub fn nesting(k: &crate::names::Crate, typed: &super::Typed) -> Vec<u32> {
     let recs = &typed.closures.recs;
     let maker = |id: u32| typed.types.closures[id as usize].maker;
-    let span = |id: u32| {
-        let rec = &recs[id as usize];
-        let ast = &k.files[rec.file as usize].ast;
-        ast.node(NodeId::from_index(rec.node)).span
-    };
+    let span = |id: u32| span_of(k, &recs[id as usize]);
     let mut depths: Vec<u32> = recs.iter().map(|rec| rec.depth).collect();
-    let mut order: Vec<u32> = (0..recs.len() as u32)
-        .filter(|&id| !recs[id as usize].is_imported())
-        .collect();
-    // A holder before what it holds.
-    order.sort_by_key(|&id| {
-        let (rec, span) = (&recs[id as usize], span(id));
-        (rec.def, rec.file, span.lo, std::cmp::Reverse(span.hi), id)
-    });
     let mut holders: Vec<u32> = Vec::new();
-    for id in order {
+    for id in in_source_order(k, typed) {
         let (rec, own) = (&recs[id as usize], span(id));
         while let Some(&last) = holders.last() {
             let held = &recs[last as usize];
@@ -1962,6 +1952,27 @@ pub fn nesting(k: &crate::names::Crate, typed: &super::Typed) -> Vec<u32> {
         holders.push(id);
     }
     depths
+}
+
+/// The source of own closure `rec`.
+fn span_of(k: &crate::names::Crate, rec: &ClosureRec) -> crate::lexer::Span {
+    let ast = &k.files[rec.file as usize].ast;
+    ast.node(NodeId::from_index(rec.node)).span
+}
+
+/// The crate's own closures by function, each function's in source order: a
+/// closure before those it holds.
+pub fn in_source_order(k: &crate::names::Crate, typed: &super::Typed) -> Vec<u32> {
+    let recs = &typed.closures.recs;
+    let mut order: Vec<u32> = (0..recs.len() as u32)
+        .filter(|&id| !recs[id as usize].is_imported())
+        .collect();
+    order.sort_by_key(|&id| {
+        let rec = &recs[id as usize];
+        let span = span_of(k, rec);
+        (rec.def, rec.file, span.lo, std::cmp::Reverse(span.hi), id)
+    });
+    order
 }
 
 impl super::Cx<'_> {

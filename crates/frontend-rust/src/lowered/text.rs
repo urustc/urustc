@@ -266,11 +266,11 @@ impl<W: Write> Writer<'_, '_, W> {
             SYM_ABORT => self.push("@abort"),
             crate::lowered::SYM_UNWIND_RESUME => self.push("@_Unwind_Resume"),
             SYM_MAIN => self.push("@main"),
-            shared if let Some(&(sharer, number)) = symbols.shared.get(&shared) => {
+            shared if let Some(&(sharer, key)) = symbols.shared.get(&shared) => {
                 self.push("@");
                 self.push(&symbols.sharers[sharer as usize]);
                 self.push("g$");
-                self.num(u128::from(number));
+                self.num(u128::from(key));
             }
             inst if crate::lowered::is_instance(inst) => {
                 let (def, index) = symbols.instances[(inst - crate::lowered::SYM_INST) as usize];
@@ -292,7 +292,7 @@ impl<W: Write> Writer<'_, '_, W> {
                     let n = symbols.closures[(def - crate::lowered::SYM_CLOSURE) as usize];
                     self.num(u128::from(n));
                 } else {
-                    self.num(u128::from(def));
+                    self.item(def);
                 }
                 self.push(".i");
                 self.num(u128::from(index));
@@ -386,9 +386,15 @@ impl<W: Write> Writer<'_, '_, W> {
             }
             def => {
                 self.internal();
-                self.num(u128::from(def));
+                self.item(def);
             }
         }
+    }
+
+    /// The number of function `def` in its symbol.
+    fn item(&mut self, def: u32) {
+        let declarations = self.p.symbols.declarations.as_ref();
+        self.num(u128::from(declarations.map_or(def, |all| all.number(def))));
     }
 
     /// `@` and the internal prefix of `rg.` symbols.

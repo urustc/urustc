@@ -144,7 +144,7 @@ pub(super) fn compile(
         }
     };
     if view == View::Types {
-        lowering::link_contract(expanded, linter, request)
+        lowering::link_contract(expanded, linter, request, &Default::default())
             .map_err(|error| report::lint(expanded, error))?;
         write_unbuilt(view, k, &typed, None, out)?;
         return kept(expanded, typed);
@@ -212,7 +212,7 @@ pub(super) fn compile(
             }
             _ => None,
         };
-        lowering::link_contract(expanded, linter, request)
+        lowering::link_contract(expanded, linter, request, &Default::default())
             .map_err(|error| report::lint(expanded, error))?;
         match (constants, checked_loans, &inspection) {
             (Some(text), ..) => out.write_all(&text)?,
@@ -233,7 +233,7 @@ pub(super) fn compile(
         request,
         (plan, &mut promoted, retained),
     )?;
-    let link = lowering::link_contract(expanded, linter, request)
+    let link = lowering::link_contract(expanded, linter, request, &program.unnumbered)
         .map_err(|error| report::lint(expanded, error))?;
     // A library's metadata follows its checked, lowered program.
     if request.wants.metadata

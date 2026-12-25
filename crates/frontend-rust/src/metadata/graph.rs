@@ -104,6 +104,20 @@ impl Graph {
         Ok(graph)
     }
 
+    /// The graph of the crate of `metadata` alone, which `alias` names.
+    #[cfg(test)]
+    pub fn of(metadata: &[u8], alias: &str) -> Graph {
+        let admitted = Artifact::admit_from(metadata.to_vec(), None, metadata.len() as u64);
+        let artifact = admitted.unwrap_or_else(|Malformed(message)| panic!("{message}"));
+        let mut graph = Graph {
+            crates: vec![artifact],
+            externs: vec![(alias.to_owned(), 0, Entry::Always)],
+            ..Graph::default()
+        };
+        graph.link().expect("a crate without dependencies");
+        graph
+    }
+
     /// Settles the library aliases a root may decline by what it says.
     pub fn decline(&mut self, no_std: bool, no_core: bool) {
         for (alias, _, entry) in &mut self.externs {
