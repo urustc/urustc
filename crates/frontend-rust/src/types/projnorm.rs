@@ -1434,6 +1434,13 @@ impl Body<'_, '_> {
                         .iter()
                         .zip(trait_targs)
                         .all(|(&a, &b)| self.inf.shallow(a) == self.inf.shallow(b))
+            }) || self.pinned.iter().any(|(_, targs, assume)| {
+                env[*assume as usize].def == p.owner
+                    && targs.len() == trait_targs.len()
+                    && targs
+                        .iter()
+                        .zip(trait_targs)
+                        .all(|(&a, &b)| self.inf.shallow(a) == self.inf.shallow(b))
             });
             if owns_goal {
                 return Some(None);

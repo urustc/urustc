@@ -410,7 +410,10 @@ impl<'src> Lexer<'src> {
     /// The next non-trivia token (skipping whitespace, ordinary `//` line
     /// comments, and ordinary `/* ... */` block comments directly inside the
     /// lexer loop without round-tripping trivia tokens to the parser cursor).
-    #[inline]
+    ///
+    /// It is part of the cursor's own loop, which every token passes; a
+    /// second, rare caller would make it a call there.
+    #[inline(always)]
     pub fn next_significant_token(&mut self) -> Option<Result<Token, LexError>> {
         if self.done {
             return None;

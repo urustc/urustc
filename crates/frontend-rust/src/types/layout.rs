@@ -241,6 +241,8 @@ pub struct Layouts {
     /// type's layout, with the types laid out from it: they follow when
     /// the record changes it ([`relayout_recorded`]).
     holders: FxMap<TyId, Vec<TyId>>,
+    /// Bitset mirror of [`Self::holders`] keys for O(1) non-member rejection.
+    holders_bits: Vec<u64>,
     /// Whether instances of generic aggregates may need drop, while
     /// [`extend`] runs.
     may_drop: MayDrop,
@@ -266,6 +268,7 @@ impl Layouts {
             frame_offsets: FxMap::default(),
             recorded: 0,
             holders: FxMap::default(),
+            holders_bits: Vec::new(),
             may_drop: MayDrop::default(),
             unsafe_cell: NONE,
             imported_interior: None,
@@ -298,19 +301,55 @@ impl Layouts {
         self.units.get(&ty).copied()
     }
 
+    #[inline]
+    fn has_holder(&self, ty: TyId) -> bool {
+        let word = (ty as usize) >> 6;
+        self.holders_bits
+            .get(word)
+            .is_some_and(|w| w & (1u64 << (ty & 63)) != 0)
+    }
+
+    fn mark_holder(&mut self, ty: TyId) {
+        let word = (ty as usize) >> 6;
+        if self.holders_bits.len() <= word {
+            self.holders_bits.resize(word + 1, 0);
+        }
+        self.holders_bits[word] |= 1u64 << (ty & 63);
+        self.holders.entry(ty).or_default();
+    }
+
+    fn unmark_holder(&mut self, ty: TyId) {
+        let word = (ty as usize) >> 6;
+        if let Some(w) = self.holders_bits.get_mut(word) {
+            *w &= !(1u64 << (ty & 63));
+        }
+        self.holders.remove(&ty);
+    }
+
     /// Records that `ty` was laid out from `children`'s layouts, where one
     /// may change ([`Layouts::holders`]).
+    #[inline]
     fn held_by(&mut self, types: &Types, adts: &Adts, ty: TyId, children: &[TyId]) {
-        if adts.awaits_record(types, ty) {
-            self.holders.entry(ty).or_default();
+        if matches!(types.kind(ty), TyKind::Adt { .. }) && adts.awaits_record(types, ty) {
+            self.mark_holder(ty);
         }
-        for child in children {
-            if let Some(holders) = self.holders.get_mut(child) {
-                if !holders.contains(&ty) {
-                    holders.push(ty);
-                }
-                self.holders.entry(ty).or_default();
+        if self.holders.is_empty() {
+            return;
+        }
+        let mut linked = false;
+        for &child in children {
+            if !self.has_holder(child) {
+                continue;
             }
+            if let Some(holders) = self.holders.get_mut(&child)
+                && !holders.contains(&ty)
+            {
+                holders.push(ty);
+            }
+            linked = true;
+        }
+        if linked {
+            self.mark_holder(ty);
         }
     }
 
@@ -448,7 +487,9 @@ pub fn extend(
                 out.niches.insert(ty, niche);
             }
             state[ty as usize - from] = State::Done;
-            out.held_by(types, adts, ty, &children[start..]);
+            if !out.holders.is_empty() || matches!(types.kind(ty), TyKind::Adt { .. }) {
+                out.held_by(types, adts, ty, &children[start..]);
+            }
             children.truncate(start);
             starts.pop();
             stack.pop();
@@ -475,6 +516,9 @@ fn relayout_recorded(
 ) -> TResult<()> {
     let seen = std::mem::replace(&mut out.recorded, adts.recorded.len());
     let new = &adts.recorded[seen.min(adts.recorded.len())..];
+    if new.is_empty() {
+        return Ok(());
+    }
     // `records_for` appends a parent before its by-value children, so
     // popping `work` from the end updates children before parents. Any
     // remaining ordering (or a child whose own record arrives in a later
@@ -519,13 +563,13 @@ fn relayout_recorded(
     // Only drop a recorded type from `holders` once none of its storage
     // children still await a record (children first, reverse of `new`).
     for &ty in new.iter().rev() {
-        if !out.holders.contains_key(&ty) || adts.awaits_record(types, ty) {
+        if !out.has_holder(ty) || adts.awaits_record(types, ty) {
             continue;
         }
         children.clear();
         storage_children(types, adts, out, ty, &mut children);
-        if !children.iter().any(|c| out.holders.contains_key(c)) {
-            out.holders.remove(&ty);
+        if !children.iter().any(|&c| out.has_holder(c)) {
+            out.unmark_holder(ty);
         }
     }
     Ok(())

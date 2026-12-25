@@ -10,8 +10,7 @@ use super::overlap::{HeaderMatch, impl_binds, may_match_impl, names_unbound};
 use super::settled::Lifetimes;
 use super::traits::{Lang, TraitRef, match_concrete, match_deferring};
 use super::ty::{List, TyId, TyKind, Types};
-use crate::names::{Crate, FxHasher, FxMap, NONE};
-use std::hash::{BuildHasher, BuildHasherDefault};
+use crate::names::{Crate, FxMap, NONE};
 
 /// Maximum nesting depth of [`Typed::candidate_may_hold`] (deep enough for
 /// long iterator adapter chains such as `Map<Map<...<vec::IntoIter<T>>>>`
@@ -65,34 +64,27 @@ impl MayVerdict {
     }
 }
 
-/// Interned goal key including the relevant environment hash, trait def,
-/// and interned argument list.
-type MayGoalKey = (u64, u32, List);
+/// Interned goal key within one fixed-environment [`MayHold`] walk.
+type MayGoalKey = (u32, List);
 
 /// Bounded state shared across one `may_hold` walk: optional assumptions,
-/// hashed environment key, work counter, active membership set + reusable
-/// stack, and per-goal memoization for diamond predicates.
+/// work counter, active recursion stack, and per-goal memoization for
+/// diamond predicates.
 struct MayHold<'a> {
     env: Option<&'a [TraitRef]>,
-    env_key: u64,
     work: u32,
+    multi: bool,
     active_stack: Vec<MayGoalKey>,
-    active_pos: FxMap<MayGoalKey, usize>,
     memo: FxMap<MayGoalKey, bool>,
 }
 
 impl<'a> MayHold<'a> {
     fn new(env: Option<&'a [TraitRef]>) -> Self {
-        let env_key = match env {
-            None => 0,
-            Some(slice) => BuildHasherDefault::<FxHasher>::default().hash_one((1u8, slice)),
-        };
         Self {
             env,
-            env_key,
             work: 0,
+            multi: false,
             active_stack: Vec::new(),
-            active_pos: FxMap::default(),
             memo: FxMap::default(),
         }
     }
@@ -378,6 +370,9 @@ impl super::Typed {
         let Some(&(start, end)) = self.traits.pred_range.get(&self_def) else {
             return MayVerdict::Possible;
         };
+        if end.saturating_sub(start) > 1 {
+            cx.multi = true;
+        }
         let mut acc = MayVerdict::Possible;
         for at in start..end {
             let clause = self.traits.preds[at as usize].tref;
@@ -659,21 +654,47 @@ impl super::Typed {
         if let Some(verdict) = self.builtin_clone_may_hold(def, first, depth, cx) {
             return verdict;
         }
+        // Each level of `Chain<Chain<Chain<A, B>, C>, D>: Iterator` asks
+        // about those below it, and each step of its normal form again.
+        // (Without assumptions, an auto trait's condition may wait for a
+        // structure that is not stated yet; closed assumptions are excluded.)
+        let judging = self.equality_probe;
+        let levels = MAY_HOLD_DEPTH.saturating_sub(depth);
+        let kept = env.is_some()
+            && !env.is_some_and(|e| e.iter().any(|a| self.types.is_closed_assumption(a)))
+            && self.keeps_answers()
+            && (goal.iter()).all(|&t| t != NONE && self.types.is_steady(t));
+        if kept && let Some(raw) = self.types.known_may_raw(def, goal, levels, judging) {
+            return if raw < 0 {
+                MayVerdict::Impossible
+            } else if raw > MAY_HOLD_DEPTH as i8 + 1 {
+                MayVerdict::Possible
+            } else {
+                MayVerdict::Incomplete
+            };
+        }
+        let candidates = self.traits.candidates(&self.types, def, first);
+        if candidates.is_empty() {
+            if kept {
+                self.types.set_may(def, goal, 0, judging, false);
+            }
+            return MayVerdict::Impossible;
+        }
         let goal_list = self.types.intern_list(goal);
-        let key: MayGoalKey = (cx.env_key, def, goal_list);
-        if let Some(&cached) = cx.memo.get(&key) {
+        let key: MayGoalKey = (def, goal_list);
+        if !cx.memo.is_empty()
+            && let Some(&cached) = cx.memo.get(&key)
+        {
             return match cached {
                 true => MayVerdict::Possible,
                 false => MayVerdict::Impossible,
             };
         }
-        if let Some(&pos) = cx.active_pos.get(&key) {
+        if let Some(pos) = cx.active_stack.iter().position(|&k| k == key) {
             return MayVerdict::Cycle(pos);
         }
         let own_pos = cx.active_stack.len();
         cx.active_stack.push(key);
-        cx.active_pos.insert(key, own_pos);
-        let candidates = self.traits.candidates(&self.types, def, first);
         let mut verdict = MayVerdict::Impossible;
         for &c in candidates.iter() {
             let v = self.candidate_may_hold(c, goal, depth, cx);
@@ -683,23 +704,41 @@ impl super::Typed {
             }
         }
         cx.active_stack.pop();
-        cx.active_pos.remove(&key);
         match verdict {
             MayVerdict::Possible => {
-                cx.memo.insert(key, true);
+                if own_pos > 0 || cx.multi {
+                    cx.memo.insert(key, true);
+                }
+                if kept {
+                    self.types
+                        .set_may(def, goal, MAY_HOLD_DEPTH + 1, judging, true);
+                }
                 MayVerdict::Possible
             }
             MayVerdict::Impossible => {
-                cx.memo.insert(key, false);
+                if own_pos > 0 || cx.multi {
+                    cx.memo.insert(key, false);
+                }
+                if kept {
+                    self.types.set_may(def, goal, 0, judging, false);
+                }
                 MayVerdict::Impossible
             }
-            MayVerdict::Incomplete => MayVerdict::Incomplete,
+            MayVerdict::Incomplete => {
+                if kept && cx.work < MAY_HOLD_WORK {
+                    self.types.set_may(def, goal, levels, judging, true);
+                }
+                MayVerdict::Incomplete
+            }
             MayVerdict::Cycle(min_pos) => {
                 // If every cycle reached leaned only on this goal itself
                 // (not an enclosing ancestor), this inductive goal has no
                 // non-cyclic proof; otherwise propagate the ancestor cycle
                 // without poisoning memoization.
                 if min_pos >= own_pos {
+                    if kept {
+                        self.types.set_may(def, goal, 0, judging, false);
+                    }
                     MayVerdict::Impossible
                 } else {
                     MayVerdict::Cycle(min_pos)
@@ -776,6 +815,9 @@ impl super::Typed {
             }
             _ => return None,
         };
+        if items.len() > 1 {
+            cx.multi = true;
+        }
         let mut acc = MayVerdict::Possible;
         for t in items {
             if let Some(v) = self.builtin_clone_may_hold(def, t, depth, cx) {
@@ -1025,8 +1067,17 @@ impl super::Typed {
     /// Some implementation applies at each instance. It is the one whose
     /// header matches the types as they are, if no other known one may
     /// match them. One that another crate adds would overlap with it, which
-    /// only a specialization of a `default` member may.
-    pub fn settled_member(&mut self, k: &Crate, item: TyId) -> Option<TyId> {
+    /// only a specialization of a `default` member may — unless the impl is
+    /// conditional, a downstream crate can legally add a disjoint impl for
+    /// some instantiation of `goal` under the orphan rule, and `caller` does
+    /// not already assume the impl's where-clauses.
+    pub fn settled_member(
+        &mut self,
+        k: &Crate,
+        caller: u32,
+        item: TyId,
+        is_fundamental: &dyn Fn(u32) -> bool,
+    ) -> Option<TyId> {
         let TyKind::FnItem { def, targs, .. } = self.types.kind(item) else {
             return None;
         };
@@ -1074,11 +1125,15 @@ impl super::Typed {
         let (found, mut out) =
             (self.matching_impls(trait_def, goal).into_iter()).find(|&(found, _)| found == imp)?;
         // A conditional impl (for example `core`'s `impl<T, I:
-        // SliceIndex<[T]>> Index<I> for [T]`) does not preclude a
-        // downstream crate from supplying a disjoint impl for a type that
-        // fails its bounds (`impl<T> Index<Table> for [T]`), so do not
-        // pre-resolve it before monomorphization.
-        if self.impl_is_conditional(found) {
+        // SliceIndex<[T]>> Index<I> for [T]`) can be bypassed by a
+        // downstream disjoint impl (`impl<T> Index<Table> for [T]`) only
+        // when the orphan rule allows a downstream crate to implement
+        // `trait_def` for some instantiation of `goal` and `caller` does
+        // not itself assume `found`'s where-clauses.
+        if self.impl_is_conditional(found)
+            && self.downstream_impl_possible(trait_def, goal, is_fundamental)
+            && !self.caller_assumes_impl(caller, found, &out)
+        {
             return None;
         }
         let members = &self.traits.impls[found as usize].members;
@@ -1103,6 +1158,127 @@ impl super::Typed {
         Some(self.types.erase_regions(resolved))
     }
 
+    /// Whether a downstream crate could legally define an impl of
+    /// `trait_def` for some instantiation of `goal` under Rust's orphan
+    /// rule (RFC 2451): true only if `trait_def` is fundamental or some
+    /// input of `goal` has an uncovered parameter/projection/opaque behind
+    /// zero or more fundamental constructors (`&`, `&mut`, `#[fundamental]`
+    /// ADTs such as `Box`/`Pin`).
+    fn downstream_impl_possible(
+        &self,
+        trait_def: u32,
+        goal: &[TyId],
+        is_fundamental: &dyn Fn(u32) -> bool,
+    ) -> bool {
+        if is_fundamental(trait_def) {
+            return true;
+        }
+        goal.iter().any(|&t| {
+            let mut cur = t;
+            loop {
+                match self.types.kind(cur) {
+                    TyKind::Reference { referent, .. } => cur = referent,
+                    TyKind::Adt { def, targs, .. } if is_fundamental(def) => {
+                        match self.types.list(targs).first() {
+                            Some(&inner) => cur = inner,
+                            None => return false,
+                        }
+                    }
+                    TyKind::Param { .. } | TyKind::Projection { .. } | TyKind::Opaque { .. } => {
+                        return true;
+                    }
+                    _ => return false,
+                }
+            }
+        })
+    }
+
+    /// Whether every non-trivial where-clause of conditional impl `found`
+    /// under arguments `out` is directly assumed by `caller` (or its
+    /// enclosing impl), guaranteeing `found` applies at every valid
+    /// monomorphization of `caller`.
+    fn caller_assumes_impl(&mut self, caller: u32, found: u32, out: &[TyId]) -> bool {
+        if caller == NONE {
+            return false;
+        }
+        let self_def = self.traits.impls[found as usize].self_def;
+        if self.impl_callables.contains_key(&self_def)
+            || self
+                .adts
+                .fn_bounds
+                .get(&self_def)
+                .is_some_and(|b| !b.is_empty())
+            || self
+                .adts
+                .quantified_bounds
+                .get(&self_def)
+                .is_some_and(|b| !b.is_empty())
+            || self
+                .params_of(self_def)
+                .iter()
+                .any(|p| self.adts.param_bounds.get(&p.def).is_some_and(|&b| b != 0))
+        {
+            return false;
+        }
+        let owner_impl = self
+            .traits
+            .impl_member
+            .get(&caller)
+            .map(|&imp| self.traits.impls[imp as usize].self_def)
+            .or_else(|| self.inherent_impls.get(&caller).copied());
+        let Some(&(start, end)) = self.traits.pred_range.get(&self_def) else {
+            return true;
+        };
+        let under = super::ty::Subst {
+            regions: None,
+            types: out,
+        };
+        for at in start..end {
+            let tref = self.traits.preds[at as usize].tref;
+            if self.traits.is_equality(tref.def) {
+                return false;
+            }
+            if matches!(
+                self.traits.lang_of(tref.def),
+                Some(Lang::Unsized | Lang::Destruct | Lang::Pointee | Lang::DiscriminantKind)
+            ) {
+                continue;
+            }
+            if self.traits.lang_of(tref.def) == Some(Lang::Sized)
+                && self
+                    .types
+                    .list(tref.targs)
+                    .first()
+                    .is_some_and(|&s| matches!(self.types.kind(s), TyKind::Param { .. }))
+            {
+                continue;
+            }
+            let raw: Vec<TyId> = self.types.list(tref.targs).to_vec();
+            let need: Vec<TyId> = raw
+                .into_iter()
+                .map(|t| self.types.subst(t, under))
+                .collect();
+            let assumed_in = |owner: u32, types: &Types, traits: &super::traits::Traits| {
+                traits.preds_of(owner).iter().any(|p| {
+                    p.tref.def == tref.def && {
+                        let got = types.list(p.tref.targs);
+                        got.len() == need.len()
+                            && got
+                                .iter()
+                                .zip(&need)
+                                .all(|(&a, &b)| super::assoc::same_erased(types, a, b))
+                    }
+                })
+            };
+            let ok = assumed_in(caller, &self.types, &self.traits)
+                || owner_impl.is_some_and(|imp_def| assumed_in(imp_def, &self.types, &self.traits));
+            if !ok {
+                return false;
+            }
+        }
+        true
+    }
+
     /// Whether impl `imp` carries non-trivial where-clauses or bounds that
     /// could leave it disjoint from a downstream impl; cached once trait
     /// impls are sealed (`self.traits.all_indexed`).
@@ -1117,6 +1293,11 @@ impl super::Typed {
             || self
                 .adts
                 .fn_bounds
+                .get(&self_def)
+                .is_some_and(|b| !b.is_empty())
+            || self
+                .adts
+                .quantified_bounds
                 .get(&self_def)
                 .is_some_and(|b| !b.is_empty())
             || self

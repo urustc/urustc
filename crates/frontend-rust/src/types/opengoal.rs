@@ -544,14 +544,14 @@ impl Body<'_, '_> {
     /// `NonNull::from(&inner)` for `NonNull<ArcInner<[u8]>>`, or
     /// `tokio-util`'s `Pin::from(boxed)` for `Pin<Box<dyn Future>>`).
     pub(super) fn open_unsizing_source(&mut self, from: T, to: T) -> bool {
-        if self.has_vars(to) {
+        if self.has_vars(to) || !self.has_vars(from) {
             return false;
         }
         self.open_unsizing_at(from, to, 0)
     }
 
     fn open_unsizing_at(&mut self, from: T, to: T, depth: u8) -> bool {
-        if depth >= 16 {
+        if depth >= 16 || !self.has_vars(from) {
             return false;
         }
         if let (View::Reference(_, _, x), View::Reference(..)) = (self.view(from), self.view(to)) {
@@ -562,17 +562,88 @@ impl Body<'_, '_> {
         };
         let types = &self.cx.out.types;
         let n = self.inf.child_count(fa, types);
-        if a != b || n != self.inf.child_count(ta, types) {
+        if a != b || n == 0 || n != self.inf.child_count(ta, types) {
             return false;
         }
-        let coercible = self.adt_coerces_unsized(to);
+        // Check direct unsized tails and whether any argument can possibly
+        // require `CoerceUnsized` before demanding `CoerceUnsized` metadata.
+        let mut needs_coercible = false;
+        for at in 0..n {
+            let types = &self.cx.out.types;
+            let (x, y) = (self.inf.child(fa, types, at), self.inf.child(ta, types, at));
+            if matches!(self.view(x), View::Var(_)) {
+                if self.unsized_tail(y) {
+                    return true;
+                }
+                if !needs_coercible && self.has_unsized_target(y, depth + 1) {
+                    needs_coercible = true;
+                }
+            } else if !needs_coercible && self.could_open_unsize(x, y, depth + 1) {
+                needs_coercible = true;
+            }
+        }
+        if !needs_coercible || !self.adt_coerces_unsized(to) {
+            return false;
+        }
         (0..n).any(|at| {
             let types = &self.cx.out.types;
             let (x, y) = (self.inf.child(fa, types, at), self.inf.child(ta, types, at));
             if matches!(self.view(x), View::Var(_)) {
-                self.unsized_tail(y) || (coercible && self.coercible_unsized_target(y, depth + 1))
+                self.coercible_unsized_target(y, depth + 1)
             } else {
-                coercible && self.open_unsizing_at(x, y, depth + 1)
+                self.open_unsizing_at(x, y, depth + 1)
+            }
+        })
+    }
+
+    /// Pure structural check (no trait demand) for whether `y` can reach an
+    /// unsized tail through reference, pointer or ADT wrappers.
+    fn has_unsized_target(&mut self, y: T, depth: u8) -> bool {
+        if depth >= 16 {
+            return false;
+        }
+        if self.unsized_tail(y) {
+            return true;
+        }
+        match self.view(y) {
+            View::Reference(_, _, inner) | View::Pointer(_, inner) => {
+                self.has_unsized_target(inner, depth + 1)
+            }
+            View::Adt(_, children) => {
+                let n = self.inf.child_count(children, &self.cx.out.types);
+                (0..n).any(|at| {
+                    let child = self.inf.child(children, &self.cx.out.types, at);
+                    self.has_unsized_target(child, depth + 1)
+                })
+            }
+            _ => false,
+        }
+    }
+
+    /// Pure structural check (no trait demand) for whether recursive
+    /// [`Self::open_unsizing_at`] could succeed on `(from, to)`.
+    fn could_open_unsize(&mut self, from: T, to: T, depth: u8) -> bool {
+        if depth >= 16 || !self.has_vars(from) {
+            return false;
+        }
+        if let (View::Reference(_, _, x), View::Reference(..)) = (self.view(from), self.view(to)) {
+            return matches!(self.view(x), View::Var(var) if self.inf.var_kind(var) == super::infer::VarKind::General);
+        }
+        let (View::Adt(a, fa), View::Adt(b, ta)) = (self.view(from), self.view(to)) else {
+            return false;
+        };
+        let types = &self.cx.out.types;
+        let n = self.inf.child_count(fa, types);
+        if a != b || n == 0 || n != self.inf.child_count(ta, types) {
+            return false;
+        }
+        (0..n).any(|at| {
+            let types = &self.cx.out.types;
+            let (x, y) = (self.inf.child(fa, types, at), self.inf.child(ta, types, at));
+            if matches!(self.view(x), View::Var(_)) {
+                self.has_unsized_target(y, depth + 1)
+            } else {
+                self.could_open_unsize(x, y, depth + 1)
             }
         })
     }

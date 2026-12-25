@@ -104,18 +104,24 @@ impl Draft {
     /// Takes out what has no effect.
     pub fn simplify(&mut self, typed: &mut Typed) {
         self.pass_on(typed);
+        let mut order = Vec::new();
+        let mut order_valid = false;
         for _ in 0..ROUNDS {
-            self.straighten(typed);
-            let changed = self.settle_drops(typed)
-                | self.forward()
-                | self.forward_within(typed)
-                | self.thread(typed);
+            order = self.straighten(typed);
+            let changed = self.settle_drops(typed, &order)
+                | self.forward(&order)
+                | self.forward_within(typed, &order)
+                | self.thread(typed, &order);
             if !changed {
+                order_valid = true;
                 break;
             }
         }
         self.pass_on(typed);
-        self.sweep(typed);
+        if !order_valid {
+            order = self.reached(true);
+        }
+        self.sweep(typed, &order);
     }
 
     /// Makes a value that is another one again, of the same type, that one,
@@ -162,8 +168,9 @@ impl Draft {
         }
     }
 
-    /// Joins the blocks that execution passes one after the other.
-    fn straighten(&mut self, typed: &Typed) {
+    /// Joins the blocks that execution passes one after the other, returning
+    /// the reachable block order after straightening.
+    fn straighten(&mut self, typed: &Typed) -> Vec<u32> {
         for at in 0..self.blocks.len() {
             let part = &self.blocks[at];
             let destroys = |s: &Stmt| matches!(s.kind, StmtKind::Drop { .. });
@@ -179,6 +186,13 @@ impl Draft {
                 term => term,
             };
             self.blocks[at].term = term;
+        }
+        if self.blocks.len() <= 1 {
+            return if self.blocks.is_empty() {
+                Vec::new()
+            } else {
+                vec![0]
+            };
         }
         // An empty block is where it goes, and one that execution does not
         // reach is no way to go.
@@ -211,6 +225,7 @@ impl Draft {
                 ways[*to as usize] += 1;
             }
         }
+        let mut merged = false;
         for &at in &order {
             while let Term::Jump(to) = self.blocks[at as usize].term
                 && to != at
@@ -224,8 +239,10 @@ impl Draft {
                 let part = &mut self.blocks[at as usize];
                 part.stmts.extend(stmts);
                 part.term = term;
+                merged = true;
             }
         }
+        if merged { self.reached(true) } else { order }
     }
 
     /// The truth of condition `v`, where the body says it: after a block, for
@@ -317,6 +334,9 @@ impl Draft {
         let mut private: Vec<bool> = (self.locals.iter())
             .map(|l| !matches!(l.role, Role::Parameter(_)))
             .collect();
+        if !private.iter().any(|&p| p) {
+            return private;
+        }
         let mut shared = |root: Option<Root>| {
             if let Some(local) = root.and_then(|l| private.get_mut(l as usize)) {
                 *local = false;
@@ -352,11 +372,10 @@ impl Draft {
 
     /// Makes what a block reads of a local that it stored before, or of an
     /// aggregate, the value that is there. Whether there was any.
-    fn forward_within(&mut self, typed: &mut Typed) -> bool {
-        let order = self.reached(true);
-        let private = self.private(&order);
+    fn forward_within(&mut self, typed: &mut Typed, order: &[u32]) -> bool {
+        let private = self.private(order);
         let mut destroyed = vec![false; self.values.len()];
-        for &at in &order {
+        for &at in order {
             for s in &self.blocks[at as usize].stmts {
                 if let StmtKind::Drop {
                     place: Place::Temporary(v),
@@ -370,7 +389,7 @@ impl Draft {
         let mut changed = false;
         // What each local holds, by the last block that stored it.
         let mut held = vec![(NONE, NONE); self.locals.len()];
-        for &at in &order {
+        for &at in order {
             let mut stmts = std::mem::take(&mut self.blocks[at as usize].stmts);
             stmts.retain(|s| {
                 match s.kind {
@@ -412,7 +431,7 @@ impl Draft {
             });
             self.blocks[at as usize].stmts = stmts;
         }
-        self.unread(&order, &private) | changed
+        self.unread(order, &private) | changed
     }
 
     /// The operand that field `kind` of aggregate `v` was made of.
@@ -483,8 +502,10 @@ impl Draft {
 
     /// Sends a block that stores what the next one tests on to where that
     /// goes. Whether there was any.
-    fn thread(&mut self, typed: &Typed) -> bool {
-        let order = self.reached(true);
+    fn thread(&mut self, typed: &Typed, order: &[u32]) -> bool {
+        if order.len() <= 1 {
+            return false;
+        }
         let tests = |d: &Draft, at: u32| {
             let part = &d.blocks[at as usize];
             matches!(part.term, Term::Branch { .. }) && part.stmts.len() <= TEST
@@ -492,10 +513,10 @@ impl Draft {
         if !order.iter().any(|&at| tests(self, at)) {
             return false;
         }
-        let mut changed = self.keep_tested(&order);
-        let uses = self.uses(&order);
-        let mut ways = self.ways(&order);
-        for &at in &order {
+        let mut changed = self.keep_tested(order);
+        let uses = self.uses(order);
+        let mut ways = self.ways(order);
+        for &at in order {
             let Term::Jump(to) = self.blocks[at as usize].term else {
                 continue;
             };
@@ -782,13 +803,12 @@ impl Draft {
     /// of what was moved out of, whole or by all its fields, or is a variant
     /// that holds nothing. Whether there were any. A value that is read
     /// either moves or is of a type that nothing destroys.
-    fn settle_drops(&mut self, typed: &Typed) -> bool {
-        let order = self.reached(true);
+    fn settle_drops(&mut self, typed: &Typed, order: &[u32]) -> bool {
         let mut destroyed = Destroyed {
             roots: FxMap::default(),
         };
         let stmts = |d: &Draft, at: u32| 0..d.blocks[at as usize].stmts.len();
-        for &at in &order {
+        for &at in order {
             for n in stmts(self, at) {
                 if let StmtKind::Drop { place, .. } = self.blocks[at as usize].stmts[n].kind
                     && let Some(root) = self.whole_root(place)
@@ -800,7 +820,7 @@ impl Draft {
         if destroyed.roots.is_empty() {
             return false;
         }
-        for &at in &order {
+        for &at in order {
             for n in stmts(self, at) {
                 if let StmtKind::Value(v) = self.blocks[at as usize].stmts[n].kind
                     && let Rvalue::Borrow(place) = self.values[v as usize].rvalue
@@ -829,7 +849,7 @@ impl Draft {
             }
         }
         let mut changed = false;
-        for &at in &order {
+        for &at in order {
             let mut facts = known[at as usize].take().unwrap_or_default();
             let mut stmts = std::mem::take(&mut self.blocks[at as usize].stmts);
             stmts.retain(|s| {
@@ -1006,8 +1026,13 @@ impl Draft {
     /// Makes a local that is stored once, by the block that makes the
     /// value, and never borrowed or destroyed, that value. Whether there
     /// was any.
-    fn forward(&mut self) -> bool {
-        if !self.view_binds.is_empty() {
+    fn forward(&mut self, order: &[u32]) -> bool {
+        if !self.view_binds.is_empty()
+            || !self
+                .locals
+                .iter()
+                .any(|l| !matches!(l.role, Role::Parameter(_)))
+        {
             return false;
         }
         /// What a local is: not stored yet, one value or storage.
@@ -1029,8 +1054,7 @@ impl Draft {
                 locals[l as usize] = Holds::Storage;
             }
         };
-        let order = self.reached(true);
-        for &at in &order {
+        for &at in order {
             for s in &self.blocks[at as usize].stmts {
                 match s.kind {
                     StmtKind::Value(v) => {
@@ -1107,14 +1131,14 @@ impl Draft {
 
     /// Takes out the values and projections that nothing uses and that do
     /// nothing else.
-    fn sweep(&mut self, typed: &Typed) {
+    fn sweep(&mut self, typed: &Typed, order: &[u32]) {
         let mut used = Used {
             draft: self,
             values: vec![false; self.values.len()],
             projections: vec![false; self.projections.len()],
             work: Vec::new(),
         };
-        for at in self.reached(true) {
+        for &at in order {
             let part = &self.blocks[at as usize];
             for s in &part.stmts {
                 match s.kind {

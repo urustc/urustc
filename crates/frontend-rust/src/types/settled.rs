@@ -5,6 +5,11 @@
 //! normal forms of associated types. `typenum`'s integers ask for each
 //! hundreds of times.
 //!
+//! A body names types that are as good as settled to it: the lifetimes they
+//! have decide no selection of its, and an opaque type is the bounds it
+//! declares ([`Types::is_steady`]). What it finds for those is kept as well,
+//! apart from what an instance finds.
+//!
 //! The answers name interned types and lists, so they are part of the type
 //! table: a rollback forgets those that name something it forgets.
 
@@ -33,7 +38,27 @@ enum Answer {
     Holds(Lifetimes),
     /// The normal form of an associated type.
     Is(TyId),
+    /// Whether the goal may hold ([`Typed::goal_may_hold`]), asked anywhere
+    /// and asked while an equality is judged: 0 if it was not asked, `n + 1`
+    /// if it may as far as a search of `n` more levels sees, and `-n - 1` if
+    /// such a search refutes it.
+    May([i8; 2]),
 }
+
+/// Whose question an answer is to, beside its trait or associated type and
+/// its types.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Asked {
+    /// Anyone's: the types are settled.
+    Settled,
+    /// A body's, about types that are steady to it.
+    Body,
+    /// The search of candidates that may apply: a body's, an instance's.
+    May,
+    InstanceMay,
+}
+
+type Key = (u32, List, Asked);
 
 #[derive(Default)]
 pub struct Settled {
@@ -44,13 +69,13 @@ pub struct Settled {
     pub(super) instances: bool,
     /// By a trait and its goal's types, or an associated type and its trait
     /// application's.
-    known: FxMap<(u32, List), Answer>,
+    known: FxMap<Key, Answer>,
     /// The keys, in the order they were added.
-    order: Vec<(u32, List)>,
+    order: Vec<Key>,
 }
 
 impl Settled {
-    fn add(&mut self, key: (u32, List), answer: Answer) {
+    fn add(&mut self, key: Key, answer: Answer) {
         if self.known.insert(key, answer).is_none() {
             self.order.push(key);
         }
@@ -67,7 +92,7 @@ impl Settled {
         for at in mark..self.order.len() {
             let key = self.order[at];
             let stays = match self.known[&key] {
-                Answer::Holds(_) => true,
+                Answer::Holds(_) | Answer::May(_) => true,
                 Answer::Is(value) => (value as usize) < kinds,
             };
             if stays && (key.1.0 as usize) < lists {
@@ -97,28 +122,51 @@ impl Types {
         items.iter().all(|&t| self.is_settled(t))
     }
 
-    /// Whether the goal that trait `def` applies to `items` is settled and
-    /// known to hold, by a proof that looked at lifetimes as far as `far`.
+    /// Whether the goal that trait `def` applies to `items` is known to hold,
+    /// by a proof that looked at lifetimes as far as `far`: a settled one, or
+    /// a steady one if nothing asks for its lifetimes.
     pub fn is_known(&self, def: u32, items: &[TyId], far: Lifetimes) -> bool {
-        let answer = match self.are_settled(items) {
-            true => (self.find_list(items)).and_then(|l| self.settled.known.get(&(def, l))),
-            false => None,
+        let asked = match self.are_settled(items) {
+            true => Asked::Settled,
+            false if far == Lifetimes::Ignored && self.are_steady(items) => Asked::Body,
+            false => return false,
         };
+        let answer = (self.find_list(items)).and_then(|l| self.settled.known.get(&(def, l, asked)));
         matches!(answer, Some(&Answer::Holds(known)) if known >= far)
     }
 
-    /// Records that a goal of settled types holds.
+    /// Records that a goal of settled types holds, or one of steady types by
+    /// a proof that ignored their lifetimes.
     pub fn set_known(&mut self, def: u32, items: &[TyId], far: Lifetimes) {
         if self.settled.kept && !self.is_known(def, items, far) {
             let list = self.intern_list(items);
-            self.settled.add((def, list), Answer::Holds(far));
+            let key = (def, list, self.asked(list));
+            self.settled.add(key, Answer::Holds(far));
         }
     }
 
-    /// The normal form found for associated type `def` of the settled
+    /// Whether every type of `items` is steady ([`Types::is_steady`]).
+    pub fn are_steady(&self, items: &[TyId]) -> bool {
+        items.iter().all(|&t| self.is_steady(t))
+    }
+
+    /// Whether what a body finds for the type is kept, if not what anyone
+    /// does ([`Types::is_settled`]).
+    pub fn is_steady(&self, ty: TyId) -> bool {
+        !self.settled.instances && !self.is_open(ty) || self.is_settled(ty)
+    }
+
+    fn asked(&self, targs: List) -> Asked {
+        match self.are_settled(self.list(targs)) {
+            true => Asked::Settled,
+            false => Asked::Body,
+        }
+    }
+
+    /// The normal form found for associated type `def` of the steady
     /// application `targs`.
     pub fn known_value(&self, def: u32, targs: List) -> Option<TyId> {
-        match self.settled.known.get(&(def, targs)) {
+        match self.settled.known.get(&(def, targs, self.asked(targs))) {
             Some(&Answer::Is(value)) => Some(value),
             _ => None,
         }
@@ -126,7 +174,61 @@ impl Types {
 
     /// Records the normal form of [`Types::known_value`].
     pub fn set_known_value(&mut self, def: u32, targs: List, value: TyId) {
-        self.settled.add((def, targs), Answer::Is(value));
+        let key = (def, targs, self.asked(targs));
+        self.settled.add(key, Answer::Is(value));
+    }
+
+    fn may_key(&self, def: u32, items: List) -> Key {
+        match self.settled.instances {
+            true => (def, items, Asked::InstanceMay),
+            false => (def, items, Asked::May),
+        }
+    }
+
+    /// Whether the goal that trait `def` applies to the steady `items` may
+    /// hold, if a search says so that went `levels` deep or whose answer is
+    /// that one's: a deeper search only refutes more. `judging` is whether an
+    /// equality is judged.
+    pub fn known_may(&self, def: u32, items: &[TyId], levels: u32, judging: bool) -> Option<bool> {
+        self.known_may_raw(def, items, levels, judging)
+            .map(|a| a > 0)
+    }
+
+    /// Raw signed level recorded for [`Types::known_may`], when applicable at
+    /// `levels` (`> 0` holds/incomplete up to `answer - 1`, `< 0` refuted at
+    /// `-answer - 1` or more).
+    pub(super) fn known_may_raw(
+        &self,
+        def: u32,
+        items: &[TyId],
+        levels: u32,
+        judging: bool,
+    ) -> Option<i8> {
+        let items = self.find_list(items)?;
+        match self.settled.known.get(&self.may_key(def, items)) {
+            Some(&Answer::May(answers)) => {
+                let (answer, levels) = (answers[usize::from(judging)], levels as i8);
+                match answer {
+                    1.. if levels < answer => Some(answer),
+                    ..=-1 if levels >= -answer - 1 => Some(answer),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// Records the answer of [`Types::known_may`].
+    pub fn set_may(&mut self, def: u32, items: &[TyId], levels: u32, judging: bool, may: bool) {
+        let items = self.intern_list(items);
+        let key = self.may_key(def, items);
+        let mut answers = match self.settled.known.get(&key) {
+            Some(&Answer::May(answers)) => answers,
+            _ => [0; 2],
+        };
+        let far = levels as i8 + 1;
+        answers[usize::from(judging)] = if may { far } else { -far };
+        self.settled.add(key, Answer::May(answers));
     }
 
     /// Whether assumption `a` could decide a goal of settled types: it names
@@ -167,6 +269,23 @@ mod tests {
         assert_eq!(types.known_value(9, old), Some(U32));
         assert!(types.is_known(7, &[U8], ignored) && types.is_known(8, &[U8], ignored));
         assert!(!types.is_known(9, &[U8], ignored));
+    }
+
+    #[test]
+    fn a_search_answers_what_it_went_deep_enough_for() {
+        let mut types = Types::new();
+        let ask = |types: &Types, levels, judging| types.known_may(7, &[U8], levels, judging);
+        types.set_may(7, &[U8], 3, false, true);
+        assert_eq!(ask(&types, 3, false), Some(true));
+        assert_eq!(ask(&types, 0, false), Some(true));
+        assert_eq!(ask(&types, 4, false), None);
+        assert_eq!(ask(&types, 3, true), None);
+        types.set_may(7, &[U8], 4, false, false);
+        assert_eq!(ask(&types, 4, false), Some(false));
+        assert_eq!(ask(&types, 8, false), Some(false));
+        assert_eq!(ask(&types, 3, false), None);
+        types.settled.instances = true;
+        assert_eq!(ask(&types, 4, false), None);
     }
 
     #[test]

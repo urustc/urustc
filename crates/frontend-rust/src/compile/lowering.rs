@@ -72,6 +72,7 @@ impl KeptBodies {
         let request = inlining::Request {
             count: self.own,
             linkage: &linter.linkage,
+            coherence: &linter.coherence,
             inherits: &inherits,
             checks: !request.wrapping,
         };

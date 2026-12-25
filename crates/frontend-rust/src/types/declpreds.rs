@@ -405,14 +405,7 @@ impl Cx<'_> {
         let mut unnormalized = self.unnormalized_assumptions(prover);
         // A trait's clauses assume its `Self` implements it.
         if let Some(&t) = self.out.traits.of_def.get(&scope) {
-            let lifetimes = self.out.traits.decls[t as usize].lifetimes;
-            let regions: Vec<u32> = (0..lifetimes).map(|i| Region::bound(0, i).raw()).collect();
-            let terms: Vec<TyId> = self.params_of(scope).iter().map(|p| p.term).collect();
-            let own = TraitRef {
-                def: scope,
-                args: self.out.types.intern_list(&regions),
-                targs: self.out.types.intern_list(&terms),
-            };
+            let own = self.trait_of_self(t);
             env.push(own);
             unnormalized.iter_mut().for_each(|env| env.push(own));
         }
@@ -1016,14 +1009,7 @@ impl Cx<'_> {
             return self.assumptions(owner);
         };
         let member = std::mem::replace(&mut owner, traits.decls[t as usize].def);
-        let lifetimes = self.out.traits.decls[t as usize].lifetimes;
-        let terms: Vec<u32> = self.params_of(owner).iter().map(|p| p.term).collect();
-        let regions: Vec<u32> = (0..lifetimes).map(|i| Region::bound(0, i).raw()).collect();
-        let own = TraitRef {
-            def: owner,
-            args: self.out.types.intern_list(&regions),
-            targs: self.out.types.intern_list(&terms),
-        };
+        let own = self.trait_of_self(t);
         let mut out = self.direct_assumptions(owner);
         if member != owner {
             for clause in self.direct_assumptions(member) {

@@ -2258,9 +2258,8 @@ impl super::Typed {
                 targs,
             } => {
                 let targs = self.normalize_list(targs, nx, w, depth);
-                let settled =
-                    args == List::EMPTY && self.is_settled_projection((def, owner), targs, nx);
-                if settled && let Some(value) = self.types.known_value(def, targs) {
+                let kept = args == List::EMPTY && self.keeps_value((def, owner), targs, nx);
+                if kept && let Some(value) = self.types.known_value(def, targs) {
                     return value;
                 }
                 if depth >= PROJECTION_DEPTH {
@@ -2275,7 +2274,7 @@ impl super::Typed {
                 return match self.select_projection(def, owner, (args, targs), nx, (w, depth)) {
                     Some(t) => {
                         let value = self.normalize_at(t, nx, w, depth + 1);
-                        if settled && !self.normalize_overflow && self.types.is_settled(value) {
+                        if kept && !self.normalize_overflow && self.types.is_steady(value) {
                             self.types.set_known_value(def, targs, value);
                         }
                         value
@@ -2392,18 +2391,28 @@ impl super::Typed {
     }
 
     /// Whether associated type `def` of trait `owner` over `targs` has one
-    /// value in the crate ([`super::settled`]): its application is settled,
-    /// no assumption could decide it and nothing records the selection.
-    fn is_settled_projection(&self, (def, owner): (u32, u32), targs: List, nx: Norm<'_>) -> bool {
+    /// value in the crate or in its bodies ([`super::settled`]): its
+    /// application is settled, or steady where regions are erased, and no
+    /// assumption could decide it.
+    fn keeps_value(&self, (def, owner): (u32, u32), targs: List, nx: Norm<'_>) -> bool {
         let assumed =
             |a: &TraitRef| (a.def == def || a.def == owner) && self.types.is_closed_assumption(a);
-        self.types.settled.kept
-            && self.types.are_settled(self.types.list(targs))
+        self.keeps_answers()
+            && (self.types.list(targs).iter())
+                .all(|&t| self.types.is_settled(t) || !nx.regions && self.types.is_steady(t))
             && !(nx.regions && self.types.settled.instances)
             && nx.imp.is_none()
             && !nx.env.is_some_and(|env| env.iter().any(assumed))
+    }
+
+    /// Whether selection's answers are kept: the crate's impls and predicates
+    /// are indexed, nothing is recording selections or wanted traits, and no
+    /// unassumed probe is active.
+    pub(super) fn keeps_answers(&self) -> bool {
+        self.types.settled.kept
             && self.selections.is_none()
             && self.wanted.is_none()
+            && self.wanted_traits.is_none()
             && !self.unassumed
     }
 

@@ -1713,7 +1713,7 @@ impl Body<'_, '_> {
                 impls.retain(|&imp| self.cx.impl_crate(imp) <= krate);
             }
         }
-        if k.imported.is_empty() {
+        if k.imported.is_empty() || k.imported.all_linked() {
             return;
         }
         impls.retain(|&imp| {

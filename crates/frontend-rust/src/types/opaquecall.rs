@@ -425,14 +425,17 @@ impl Body<'_, '_> {
                 _ => None,
             }
         });
-        let types = &mut self.cx.out.types;
-        let params: Vec<T> = (params.into_iter())
-            .map(|t| T::canon(types.shift(t, 1)))
-            .collect();
-        let result = match output {
-            Some(value) => T::canon(types.shift(value, 1)),
+        let raw_params: Vec<T> = params.into_iter().map(T::canon).collect();
+        let raw_result = match output {
+            Some(value) => T::canon(value),
             None => self.inf.new_var(super::infer::VarKind::General),
         };
-        Some((self.inf.function(0, &params, result, false), kind))
+        if let Some(sig) = self
+            .quantified_sig(&raw_params, raw_result)
+            .or_else(|| self.quantified_open_sig(&raw_params, raw_result))
+        {
+            return Some((sig, kind));
+        }
+        Some((self.outer_sig(&raw_params, raw_result), kind))
     }
 }

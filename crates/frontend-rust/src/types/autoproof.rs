@@ -329,7 +329,11 @@ impl Body<'_, '_> {
             && !(goal.is_some() || search.mixed || search.crossed)
             && (self.cx.leaks.found.len(), self.cx.closure_owed.waits) == entered.waits
             && !key.is_empty()
-            && self.cx.out.types.are_settled(&key)
+            && match self.cx.leaks.found.is_empty() {
+                // (A hidden type that is waited for already is not counted.)
+                true => self.cx.out.types.are_steady(&key),
+                false => self.cx.out.types.are_settled(&key),
+            }
             && !self.assumes_closed()
         {
             (self.cx.out.types).set_known(trait_def, &key, Lifetimes::Ignored);
@@ -337,7 +341,7 @@ impl Body<'_, '_> {
     }
 
     /// Whether goal `trait_def` over `targs` is known to hold in the whole
-    /// crate ([`super::settled`]).
+    /// crate or in its bodies ([`super::settled`]).
     pub(super) fn is_known_goal(&mut self, trait_def: u32, targs: &[T]) -> bool {
         if !self.cx.out.types.settled.kept {
             return false;
@@ -345,7 +349,7 @@ impl Body<'_, '_> {
         let mut items = crate::short::Short::<TyId, 4>::new(NONE);
         for &t in targs {
             match self.complete(t) {
-                Some(t) if self.cx.out.types.is_settled(t) => items.push(t),
+                Some(t) if self.cx.out.types.is_steady(t) => items.push(t),
                 _ => return false,
             }
         }

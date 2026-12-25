@@ -639,7 +639,7 @@ pub struct Types {
     /// parameter environment implies only where something else names it.
     pub(super) quiet: bool,
     hidden: FxMap<TyId, ()>,
-    /// The erased types instantiation keeps ([`Types::keep_erased`]).
+    /// The erased types found so far ([`Types::erase_regions`]).
     erased: erase::Erased,
     /// The answers about settled applications.
     pub(super) settled: super::settled::Settled,
@@ -940,8 +940,8 @@ impl Types {
             && self.reveals.len() == mark.reveals
             && self.earlier.len() == mark.earlier
             && self.closure_envs.len() == mark.envs
-            && self.erased.mark() == mark.erased
         {
+            // (The erased types found since are types from before the mark.)
             return;
         }
         let len = self.kinds.len();
@@ -1410,6 +1410,12 @@ impl Types {
             true => self.flags[ty as usize] & OPEN == 0,
             false => self.is_plain(ty),
         }
+    }
+
+    /// Whether the type holds a parameter, a projection, a closure or a
+    /// trait method result's opaque application.
+    pub(super) fn is_open(&self, ty: TyId) -> bool {
+        self.flags[ty as usize] & (PARAMS | PROJECTIONS | TRAIT_RESULTS | CLOSURES) != 0
     }
 
     /// Whether the type holds an opaque type.

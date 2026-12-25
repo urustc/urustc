@@ -2142,7 +2142,7 @@ impl Cx<'_> {
             self.register_source_drops_of(role.unwrap_or(NONE), from_impls);
         }
         if copied {
-            self.source_copy_impls();
+            self.source_copy_impls_from(from_impls);
         }
         if self.out.records.fields.len() > from_fields {
             self.settle_tails();
@@ -2168,7 +2168,7 @@ impl Cx<'_> {
             self.index_library_impl(at as u32);
         }
         if copied {
-            self.source_copy_impls();
+            self.source_copy_impls_from(from);
         }
         Ok(())
     }

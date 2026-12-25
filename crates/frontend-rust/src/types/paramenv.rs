@@ -302,7 +302,7 @@ impl Cx<'_> {
             return None;
         }
         let out = self.close_supers(out);
-        let normal = self.normal_assumptions(out.clone(), 0);
+        let normal = self.normal_assumptions(def, out.clone(), 0);
         (normal != out).then(|| self.close_results(out))
     }
 
@@ -311,7 +311,7 @@ impl Cx<'_> {
         if out.is_empty() {
             return out;
         }
-        let out = self.normal_assumptions(out, 0);
+        let out = self.normal_assumptions(def, out, 0);
         // `T: A<Out = u32>` with `trait A: B<<Self as A>::Out>` assumes
         // `T: B<u32>`; the semantic view prints the written form.
         let equalities = self.decided(&out);
@@ -325,7 +325,7 @@ impl Cx<'_> {
         // `<K as Own>::In = u32`; the semantic view prints the written form.
         match self.semantics || out.len() == written {
             true => out,
-            false => self.normal_assumptions(out, written),
+            false => self.normal_assumptions(def, out, written),
         }
     }
 
@@ -377,16 +377,17 @@ impl Cx<'_> {
         if self.names_decided(sig, env) {
             return true;
         }
-        !self.semantics && self.names_selected(sig, env)
+        !self.semantics && self.names_selected(sig, env, None)
     }
 
     /// Whether `ty` names a projection that an impl decides under `env`'s
     /// written assumptions: one on a type that is neither a parameter nor
     /// itself an alias (`<Borrow<&'v mut T> as Raw>::Elem`), whatever else
     /// either names, or one on those (`<T as Wrap>::Full`) whose trait has
-    /// a blanket impl and no assumption about the type. An assumption that
-    /// only a supertrait gives is met when the type is normalized.
-    fn names_selected(&self, ty: TyId, env: &[TraitRef]) -> bool {
+    /// a blanket impl and no assumption about the type, `own` among them. An
+    /// assumption that only a supertrait gives is met when the type is
+    /// normalized.
+    fn names_selected(&self, ty: TyId, env: &[TraitRef], own: Option<TraitRef>) -> bool {
         let (types, traits) = (&self.out.types, &self.out.traits);
         let mut stack = vec![ty];
         while let Some(t) = stack.pop() {
@@ -401,7 +402,7 @@ impl Cx<'_> {
                     TyKind::Param { .. } | TyKind::Projection { .. } | TyKind::Opaque { .. }
                 );
                 let of = |r: &TraitRef| r.def == owner && types.list(r.targs).first() == Some(&on);
-                if !alias || traits.has_blanket(owner) && !env.iter().any(of) {
+                if !alias || traits.has_blanket(owner) && !env.iter().chain(&own).any(of) {
                     return true;
                 }
             }
@@ -425,29 +426,42 @@ impl Cx<'_> {
     /// member's `F: FnMut(B, Self::Item) -> R` assumes `F: FnMut<(B,
     /// usize)>` with `Output = R` for `Self::Item = usize` (core's
     /// `IndexRange::try_rfold`; [`Cx::names_selected`]).
-    fn normal_assumptions(&mut self, out: Vec<TraitRef>, first: usize) -> Vec<TraitRef> {
+    ///
+    /// `def` is whose they are. Those of a trait and of its associated types
+    /// are normalized under `Self: Trait` too, which no clause there states:
+    /// else a blanket impl would decide `<Self as Trait>::Error` of `type
+    /// Error: Debug`, one through `Deref` again and again.
+    fn normal_assumptions(&mut self, def: u32, out: Vec<TraitRef>, first: usize) -> Vec<TraitRef> {
         // An equality's value keeps its written form.
         let inputs = |types: &Types, traits: &super::traits::Traits, r: &TraitRef| {
             let n = types.list(r.targs).len();
             n - usize::from(traits.is_equality(r.def) && n > 0)
         };
+        let types = &self.out.types;
+        if !out[first..].iter().any(|r| {
+            (types.list(r.targs)[..inputs(types, &self.out.traits, r)].iter())
+                .any(|&t| types.has_projections(t))
+        }) {
+            return out;
+        }
+        let own = self.assumed_trait(def);
         // Those of supertraits are decided ([`Cx::decide_results`]).
         let equalities = match first {
             0 => self.decided(&out),
             _ => Vec::new(),
         };
-        let closed = |cx: &Self, t: TyId, env: &[TraitRef]| {
+        let closed = |cx: &Self, t: TyId, env: &[TraitRef], own: Option<TraitRef>| {
             let types = &cx.out.types;
             types.has_projections(t)
                 && (!types.has_params(t)
-                    || cx.names_selected(t, env)
+                    || cx.names_selected(t, env, own)
                     || !equalities.is_empty() && cx.names_decided(t, &equalities))
         };
         let types = &self.out.types;
         if !out[first..].iter().any(|r| {
             types.list(r.targs)[..inputs(types, &self.out.traits, r)]
                 .iter()
-                .any(|&t| closed(self, t, &out))
+                .any(|&t| closed(self, t, &out, own))
         }) {
             return out;
         }
@@ -460,10 +474,12 @@ impl Cx<'_> {
         // `Self: DoubleEndedIterator`), and under what associated types
         // declare: with `B: Node` and `trait Node { type Up: Base; }`, no
         // blanket impl decides `<B::Up as Base>::Family`.
-        let env = match first {
+        let mut env = match first {
             0 => self.close_supers(out.clone()),
             _ => out.clone(),
         };
+        let own = self.close_supers(Vec::from_iter(own));
+        env.extend(own.into_iter().filter(|r| !out.contains(r)));
         let env = self.close_results(env);
         for (at, mut r) in out.into_iter().enumerate() {
             let n = match at < first {
@@ -473,7 +489,7 @@ impl Cx<'_> {
             let mut items: Vec<TyId> = self.out.types.list(r.targs).to_vec();
             let mut changed = false;
             for t in &mut items[..n] {
-                if closed(self, *t, &env) {
+                if closed(self, *t, &env, None) {
                     let env = if self.out.types.has_params(*t) {
                         &env[..]
                     } else {
@@ -494,6 +510,30 @@ impl Cx<'_> {
         normal
     }
 
+    /// `Self: A<'a, ..>` for trait `t` of [`super::traits::Traits::decls`],
+    /// with the trait's own parameters and its lifetimes, which are the
+    /// first of its members' binders.
+    pub(super) fn trait_of_self(&mut self, t: u32) -> TraitRef {
+        let decl = &self.out.traits.decls[t as usize];
+        let (def, count) = (decl.def, decl.lifetimes);
+        let regions: Vec<u32> = (0..count).map(|i| Region::bound(0, i).raw()).collect();
+        let terms: Vec<TyId> = self.params_of(def).iter().map(|p| p.term).collect();
+        let targs = self.out.types.intern_list(&terms);
+        let args = self.out.types.intern_list(&regions);
+        TraitRef { def, args, targs }
+    }
+
+    /// What holds in trait `def`, or where associated type `def` of a trait
+    /// is declared, though no clause there states it.
+    fn assumed_trait(&mut self, def: u32) -> Option<TraitRef> {
+        let traits = &self.out.traits;
+        let t = traits
+            .of_def
+            .get(&def)
+            .or_else(|| traits.assoc_of.get(&def));
+        t.copied().map(|t| self.trait_of_self(t))
+    }
+
     /// [`Cx::direct_assumptions`] before their supertraits: the trait
     /// applications `def` and its owners write (a trait member's `Self:
     /// Trait` first), nothing interned for them.
@@ -503,25 +543,9 @@ impl Cx<'_> {
         let mut n_owners = 1usize;
         owners[0] = def;
         if let Some(&t) = self.out.traits.member_of.get(&def) {
-            let trait_def = self.out.traits.decls[t as usize].def;
-            owners[n_owners] = trait_def;
+            owners[n_owners] = self.out.traits.decls[t as usize].def;
             n_owners += 1;
-            let terms: Vec<u32> = self.params_of(trait_def).iter().map(|p| p.term).collect();
-            let targs = self.out.types.intern_list(&terms);
-            // `Self: A<'a, ..>` names the trait's lifetimes, the first
-            // of the member's binder.
-            let count = self.out.traits.decls[t as usize].lifetimes;
-            let args = if count == 0 {
-                List::EMPTY
-            } else {
-                let regions: Vec<u32> = (0..count).map(|i| Region::bound(0, i).raw()).collect();
-                self.out.types.intern_list(&regions)
-            };
-            out.push(TraitRef {
-                def: trait_def,
-                args,
-                targs,
-            });
+            out.push(self.trait_of_self(t));
         }
         if let Some(&i) = self.out.traits.impl_member.get(&def) {
             owners[n_owners] = self.out.traits.impls[i as usize].self_def;

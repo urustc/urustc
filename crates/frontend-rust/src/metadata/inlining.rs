@@ -115,6 +115,8 @@ pub struct Request<'a> {
     /// The number of the crate's own bodies, before its instances.
     pub count: usize,
     pub linkage: &'a Linkage,
+    /// Coherence head flags of local items (`HEAD_FUNDAMENTAL`).
+    pub coherence: &'a FxMap<u32, u8>,
     /// By own body, whether its arithmetic checks overflow as its client's.
     pub inherits: &'a [bool],
     /// Whether the crate checks overflow.
@@ -124,6 +126,7 @@ pub struct Request<'a> {
 /// The body that calls are expanded in.
 #[derive(Clone, Copy)]
 struct Caller {
+    owner: u32,
     overflow: Overflow,
     /// Whether it tracks its caller.
     tracks: bool,
@@ -153,7 +156,7 @@ struct Pass<'a> {
     imported_program: FxMap<u32, Rc<Body>>,
     /// How many of those it is within.
     depth: u32,
-    members: FxMap<TyId, Option<TyId>>,
+    members: FxMap<(u32, TyId), Option<TyId>>,
 }
 
 /// The bodies of `b` with their small calls expanded, by body.
@@ -233,9 +236,10 @@ impl Pass<'_> {
 
     /// The crate's own functions that body `at` names.
     fn calls(&mut self, at: usize) -> Vec<usize> {
+        let owner = self.b.bodies[at].def;
         let values = &self.b.values[self.b.values_of(at)];
         let own = |value: &Value| {
-            let item = self.item(value)?;
+            let item = self.item(owner, value)?;
             let TyKind::FnItem { def, .. } = self.typed.types.kind(item) else {
                 return None;
             };
@@ -246,18 +250,28 @@ impl Pass<'_> {
 
     /// The function item that function value `value` is at every instance:
     /// for a trait's member, that of the implementation it selects.
-    fn item(&mut self, value: &Value) -> Option<TyId> {
+    fn item(&mut self, caller: u32, value: &Value) -> Option<TyId> {
         let Rvalue::Function(def) = value.rvalue else {
             return None;
         };
         if !self.typed.traits.member_of.contains_key(&def) {
             return Some(value.ty);
         }
-        if let Some(&known) = self.members.get(&value.ty) {
+        if let Some(&known) = self.members.get(&(caller, value.ty)) {
             return known;
         }
-        let member = self.typed.settled_member(self.k, value.ty);
-        self.members.insert(value.ty, member);
+        let k = self.k;
+        let coherence = self.request.coherence;
+        let is_fundamental = |d: u32| {
+            k.imported.fundamental(d)
+                || coherence
+                    .get(&d)
+                    .is_some_and(|&f| f & super::HEAD_FUNDAMENTAL != 0)
+        };
+        let member = self
+            .typed
+            .settled_member(k, caller, value.ty, &is_fundamental);
+        self.members.insert((caller, value.ty), member);
         member
     }
 
@@ -269,6 +283,7 @@ impl Pass<'_> {
         let own = &self.b.bodies[at];
         let constant = types::is_const_fn(self.k, self.typed, own.def);
         let mut caller = Caller {
+            owner: own.def,
             overflow: self.overflow(self.request.inherits[at], self.request.checks),
             tracks: own.closure == NONE && self.tracks(own.def),
             time: if constant { Time::Any } else { Time::Program },
@@ -399,7 +414,7 @@ impl Pass<'_> {
         let Rvalue::Call { callee, args, .. } = draft.values[v as usize].rvalue else {
             return None;
         };
-        let item = self.item(&draft.values[draft.is(callee) as usize])?;
+        let item = self.item(caller.owner, &draft.values[draft.is(callee) as usize])?;
         let TyKind::FnItem {
             def, sig, targs, ..
         } = self.typed.types.kind(item)
@@ -501,6 +516,7 @@ impl Pass<'_> {
         // (Within itself, it is as its provider expanded it.)
         self.imported_program.insert(def, body);
         let caller = Caller {
+            owner: def,
             overflow: self.overflow_of(def),
             tracks: self.tracks(def),
             time,

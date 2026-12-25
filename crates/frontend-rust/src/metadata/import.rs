@@ -427,6 +427,11 @@ impl Imported {
         self.linked.get(c as usize).copied().unwrap_or(false)
     }
 
+    /// Whether every imported crate in the graph is linked into the client.
+    pub fn all_linked(&self) -> bool {
+        self.linked.iter().all(|&b| b)
+    }
+
     /// The graph crates that the client's source names.
     pub fn named(&self) -> Vec<u32> {
         let named = (0..).zip(&self.named).filter(|(_, named)| **named);

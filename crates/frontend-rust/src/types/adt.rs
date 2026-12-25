@@ -292,6 +292,7 @@ pub struct Adts {
     /// covers, and whether each application a body has meets them
     /// ([`super::copycond`]).
     pub copy_impls: usize,
+    pub copy_classified: usize,
     pub copy_bounds_synced: bool,
     pub conditional_copies: FxMap<u32, ()>,
     pub conditional_clones: FxMap<u32, ()>,
@@ -508,6 +509,7 @@ impl Adts {
             lifetime_copies: FxMap::default(),
             copy_free: Vec::new(),
             copy_impls: 0,
+            copy_classified: 0,
             copy_bounds_synced: false,
             conditional_impls: FxMap::default(),
             tails: Default::default(),
@@ -1042,7 +1044,38 @@ impl Cx<'_> {
     /// `Split<'_, T, P>` for any `T`, as the reference); its other
     /// where-clauses are its selection's ([`Body::select_goal`]).
     pub fn source_copy_impls(&mut self) {
-        self.apply_copy_impls(0..self.out.traits.impls.len());
+        let len = self.out.traits.impls.len();
+        self.apply_copy_impls(0..len);
+        self.out.records.copy_classified = self.out.records.copy_classified.max(len);
+    }
+
+    /// Incremental [`Self::source_copy_impls`] for `Copy`/`Clone` impls newly
+    /// added at `from..` after `traits.all_indexed` (when `by_head` already
+    /// holds all earlier impls of each affected aggregate).
+    pub(super) fn source_copy_impls_from(&mut self, from: usize) {
+        if from == 0 || !self.out.traits.all_indexed {
+            return self.source_copy_impls();
+        }
+        use super::traits::Lang;
+        let len = self.out.traits.impls.len();
+        let traits = &self.out.traits;
+        let langs = [Lang::Copy, Lang::Clone].map(|lang| traits.lang_trait(lang));
+        let mut of: Vec<u32> = Vec::new();
+        for i in &traits.impls[from..] {
+            if !langs.contains(&Some(i.tref.def)) {
+                continue;
+            }
+            let subject = self.out.types.list(i.tref.targs).first();
+            let key = subject.and_then(|&t| super::traits::head_key(&self.out.types, t));
+            let Some(key) = key else { continue };
+            for lang in langs.into_iter().flatten() {
+                of.extend_from_slice(traits.by_head.get(&(lang, key)).map_or(&[], |v| v));
+            }
+        }
+        of.sort_unstable();
+        of.dedup();
+        self.apply_copy_impls(of.into_iter().map(|at| at as usize));
+        self.out.records.copy_classified = self.out.records.copy_classified.max(len);
     }
 
     /// [`Self::source_copy_impls`] once typing is over, when the impls
@@ -1090,22 +1123,24 @@ impl Cx<'_> {
             mask: u64,
             first_mask: Option<u64>,
             need_templates: bool,
-            indices: Short<u32, 4>,
+            indices: Short<(u32, bool), 4>,
         }
         let mut by_adt: FxMap<u32, AdtCopySummary> = FxMap::default();
         let mut seen_params: Vec<u32> = Vec::new();
-        let mut impl_list: Vec<usize> = impls.collect();
-        impl_list.retain(|&idx| {
-            let d = Some(self.out.traits.impls[idx].tref.def);
-            d == copy || d == clone
-        });
-        for idx in impl_list {
-            let (self_def, tref_def, subject) = {
+        let known_cond = (
+            self.out.records.conditional_copies.len(),
+            self.out.records.lifetime_copies.len(),
+        );
+        for idx in impls {
+            let (self_def, tref_def, tref_targs, subject) = {
                 let i = &self.out.traits.impls[idx];
+                if Some(i.tref.def) != copy && Some(i.tref.def) != clone {
+                    continue;
+                }
                 let Some(&subject) = self.out.types.list(i.tref.targs).first() else {
                     continue;
                 };
-                (i.self_def, i.tref.def, subject)
+                (i.self_def, i.tref.def, i.tref.targs, subject)
             };
             let TyKind::Adt { def, .. } = self.out.types.kind(subject) else {
                 continue;
@@ -1113,18 +1148,26 @@ impl Cx<'_> {
             let Some(&at) = self.out.records.of_def.get(&def) else {
                 continue;
             };
-            let flag = if Some(tref_def) == copy {
-                COPY | CLONE
-            } else {
-                CLONE
-            };
-            let info = self.classify_copy_impl(idx, self_def, subject, flag, &mut seen_params);
+            let is_copy = Some(tref_def) == copy;
+            let flag = if is_copy { COPY | CLONE } else { CLONE };
+            let info =
+                self.classify_copy_impl(self_def, tref_targs, subject, flag, &mut seen_params);
+            if is_copy {
+                if info.conditional {
+                    self.out.records.conditional_copies.insert(def, ());
+                }
+                if info.lifetimes {
+                    self.out.records.lifetime_copies.insert(def, ());
+                }
+            } else if info.conditional {
+                self.out.records.conditional_clones.insert(def, ());
+            }
             let entry = by_adt.entry(at).or_insert_with(|| AdtCopySummary {
                 bits: 0,
                 mask: 0,
                 first_mask: None,
                 need_templates: false,
-                indices: Short::new(0),
+                indices: Short::new((0, false)),
             });
             entry.bits |= flag;
             entry.mask |= info.mask;
@@ -1137,7 +1180,15 @@ impl Cx<'_> {
             }
             entry.need_templates |=
                 info.irregular || info.composite || info.weak_copy_param || !info.exact;
-            entry.indices.push(idx as u32);
+            entry.indices.push((idx as u32, info.exact));
+        }
+        if known_cond
+            != (
+                self.out.records.conditional_copies.len(),
+                self.out.records.lifetime_copies.len(),
+            )
+        {
+            self.out.records.copy_free.clear();
         }
         for (at, summary) in by_adt {
             let (flag, mask, need_templates, indices) = (
@@ -1148,7 +1199,7 @@ impl Cx<'_> {
             );
             if need_templates {
                 let mut templates = Vec::with_capacity(indices.len());
-                for &idx in indices.iter() {
+                for &(idx, exact) in indices.iter() {
                     let (self_def, tref_def, subject) = {
                         let i = &self.out.traits.impls[idx as usize];
                         (i.self_def, i.tref.def, self.out.types.list(i.tref.targs)[0])
@@ -1158,14 +1209,7 @@ impl Cx<'_> {
                     } else {
                         CLONE
                     };
-                    let info = self.classify_copy_impl(
-                        idx as usize,
-                        self_def,
-                        subject,
-                        f,
-                        &mut seen_params,
-                    );
-                    templates.push(self.build_copy_template(idx, self_def, subject, f, info.exact));
+                    templates.push(self.build_copy_template(idx, self_def, subject, f, exact));
                 }
                 self.out.records.builtin_templates.insert(at, templates);
             }
@@ -1187,8 +1231,8 @@ impl Cx<'_> {
     /// parameter-index bitset (and `seen_scratch` only beyond 64 params).
     pub(super) fn classify_copy_impl(
         &mut self,
-        idx: usize,
         self_def: u32,
+        tref_targs: super::ty::List,
         subject: TyId,
         flag: u8,
         seen_scratch: &mut Vec<u32>,
@@ -1333,16 +1377,20 @@ impl Cx<'_> {
                 mask |= 1 << pos;
             }
         }
-        let lifetimes = {
-            let i = self.out.traits.impls[idx].clone();
-            self.impl_at_lifetimes(&i)
+        let conditional = composite || other_pred || projected;
+        let lifetimes = if flag & COPY != 0 || !conditional {
+            self.impl_at_lifetimes(self_def, tref_targs)
+        } else {
+            false
         };
         CopyImplInfo {
             mask,
             irregular,
             composite,
             weak_copy_param,
-            exact: !(composite || other_pred || projected || lifetimes),
+            conditional,
+            lifetimes,
+            exact: !(conditional || lifetimes),
         }
     }
 
@@ -2650,6 +2698,8 @@ pub(super) struct CopyImplInfo {
     pub irregular: bool,
     pub composite: bool,
     pub weak_copy_param: bool,
+    pub conditional: bool,
+    pub lifetimes: bool,
     pub exact: bool,
 }
 

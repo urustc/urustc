@@ -236,10 +236,10 @@ impl Cx<'_> {
     }
 
     /// Prepares the lazy on-demand imported interior-mutability analyzer on
-    /// `layouts`. Only referenced non-trait imported constants whose type
-    /// may hold interior-mutable storage have missing templates decoded; no
-    /// template is analyzed until [`super::layout::value_interior`] queries
-    /// it.
+    /// `layouts`. Only non-trait imported constants actually referenced by
+    /// the crate (or transitively by their templates) whose type may hold
+    /// interior-mutable storage have missing templates decoded; no template
+    /// is analyzed until [`super::layout::value_interior`] queries it.
     pub(super) fn prepare_imported_interior(
         &mut self,
         layouts: &mut Layouts,
@@ -255,24 +255,60 @@ impl Cx<'_> {
                 && !cx.out.traits.member_of.contains_key(&def)
                 && !cx.out.traits.impl_member.contains_key(&def)
         };
-        let to_demand: Vec<u32> = (0..self.k.defs.len() as u32)
-            .filter(|&def| {
-                if !is_non_trait_imported_const(self, def) {
-                    return false;
-                }
-                let ty = self.out.def_ty[def as usize];
-                ty != NONE && super::layout::may_hold_interior(layouts, ty) && self.demandable(def)
-            })
-            .collect();
-        if !to_demand.is_empty() {
-            let mark = self.out.types.listing_mark();
-            let prev_types = self.out.types.len();
-            let prev_adts = self.out.records.adts.len();
-            for def in to_demand {
-                if self.demandable(def) {
-                    self.demand_const_body(def)?;
+        let mut seen = crate::names::FxSet::default();
+        let mut worklist = Vec::new();
+        for r in &self.k.refs {
+            if r.ns != Ns::Value {
+                continue;
+            }
+            let crate::names::Target::Def(def) = r.target else {
+                continue;
+            };
+            if !is_non_trait_imported_const(self, def) {
+                continue;
+            }
+            let ty = self.out.def_ty[def as usize];
+            if ty != NONE && super::layout::may_hold_interior(layouts, ty) && seen.insert(def) {
+                worklist.push(def);
+            }
+        }
+        if worklist.is_empty() {
+            return Ok(());
+        }
+        let mut referenced = seen.clone();
+        let mark = self.out.types.listing_mark();
+        let prev_types = self.out.types.len();
+        let prev_adts = self.out.records.adts.len();
+        let mut demanded_any = false;
+        while let Some(def) = worklist.pop() {
+            if self.demandable(def) {
+                self.demand_const_body(def)?;
+                demanded_any = true;
+            }
+            if let Some(&at) = self.out.template_of.get(&def) {
+                let deps: Vec<u32> = self.out.imported_templates[at as usize]
+                    .values
+                    .iter()
+                    .filter_map(|v| match v.rvalue {
+                        crate::bodies::Rvalue::Constant(dep) => Some(dep),
+                        _ => None,
+                    })
+                    .collect();
+                for dep in deps {
+                    if !is_non_trait_imported_const(self, dep) {
+                        continue;
+                    }
+                    referenced.insert(dep);
+                    let ty = self.out.def_ty[dep as usize];
+                    if (ty == NONE || super::layout::may_hold_interior(layouts, ty))
+                        && seen.insert(dep)
+                    {
+                        worklist.push(dep);
+                    }
                 }
             }
+        }
+        if demanded_any {
             if self.out.records.adts.len() > prev_adts {
                 self.normalize_records(prev_adts);
             }
@@ -288,16 +324,15 @@ impl Cx<'_> {
         }
         let mut templates = FxMap::default();
         let mut def_tys = FxMap::default();
-        for (&def, &at) in &self.out.template_of {
-            if !is_non_trait_imported_const(self, def) {
-                continue;
-            }
+        for def in referenced {
             let ty = self.out.def_ty[def as usize];
             if ty == NONE {
                 continue;
             }
             def_tys.insert(def, ty);
-            if super::layout::may_hold_interior(layouts, ty) {
+            if super::layout::may_hold_interior(layouts, ty)
+                && let Some(&at) = self.out.template_of.get(&def)
+            {
                 templates.insert(def, self.out.imported_templates[at as usize].clone());
             }
         }
@@ -305,10 +340,12 @@ impl Cx<'_> {
             return Ok(());
         }
         let mut union_variants = crate::names::FxSet::default();
-        for adt in &self.out.records.adts {
-            if adt.is_union {
-                for v in adt.first..adt.first + adt.count {
-                    union_variants.insert(v);
+        if !templates.is_empty() {
+            for adt in &self.out.records.adts {
+                if adt.is_union {
+                    for v in adt.first..adt.first + adt.count {
+                        union_variants.insert(v);
+                    }
                 }
             }
         }

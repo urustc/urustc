@@ -219,7 +219,9 @@ impl Draft {
         }
         let mut d = Draft {
             locals: source.locals.to_vec(),
+            values: Vec::with_capacity(source.values.len()),
             same: (0..source.values.len() as u32).collect(),
+            blocks: Vec::with_capacity(source.blocks.len()),
             projections: source.projections.to_vec(),
             ..Draft::default()
         };
@@ -360,28 +362,52 @@ impl Draft {
     /// The blocks execution reaches, in reverse postorder, then with
     /// `cleanup` those that only an unwind does.
     pub fn reached(&self, cleanup: bool) -> Vec<u32> {
+        self.reached_with_main(cleanup).0
+    }
+
+    /// [`Self::reached`] together with the count of non-cleanup blocks at the
+    /// front of the returned order.
+    pub fn reached_with_main(&self, cleanup: bool) -> (Vec<u32>, usize) {
+        if self.blocks.is_empty() {
+            return (Vec::new(), 0);
+        }
+        if self.blocks.len() == 1 {
+            return (vec![0], 1);
+        }
         let mut seen = vec![false; self.blocks.len()];
-        let mut order = self.walk(0, &mut seen);
+        let mut order = Vec::with_capacity(self.blocks.len());
+        let mut stack = Vec::new();
+        self.walk_into(0, &mut seen, &mut order, &mut stack);
+        let main = order.len();
         if cleanup {
             let mut at = 0;
             while at < order.len() {
                 let mut term = self.blocks[order[at] as usize].term;
                 let (_, unwound) = targets(&mut term);
                 for to in unwound.into_iter().flatten() {
-                    order.extend(self.walk(*to, &mut seen));
+                    if *to != NONE && !seen[*to as usize] {
+                        self.walk_into(*to, &mut seen, &mut order, &mut stack);
+                    }
                 }
                 at += 1;
             }
         }
-        order
+        (order, main)
     }
 
-    fn walk(&self, root: u32, seen: &mut [bool]) -> Vec<u32> {
-        let mut order = Vec::new();
+    fn walk_into(
+        &self,
+        root: u32,
+        seen: &mut [bool],
+        order: &mut Vec<u32>,
+        stack: &mut Vec<(u32, usize)>,
+    ) {
         if std::mem::replace(&mut seen[root as usize], true) {
-            return order;
+            return;
         }
-        let mut stack = vec![(root, 0)];
+        let start = order.len();
+        stack.clear();
+        stack.push((root, 0));
         while let Some((at, next)) = stack.last_mut() {
             let mut term = self.blocks[*at as usize].term;
             let (taken, _) = targets(&mut term);
@@ -399,14 +425,13 @@ impl Draft {
                 }
             }
         }
-        order.reverse();
-        order
+        order[start..].reverse();
     }
 
     /// The body as it is published. A call of a function that is `free` is
     /// an instruction of the body's own.
     pub fn finish(self, free: &dyn Fn(u32) -> bool) -> Body {
-        let order = self.reached(true);
+        let (order, main) = self.reached_with_main(true);
         let mut out = Numbering {
             locals: vec![NONE; self.locals.len()],
             values: vec![NONE; self.values.len()],
@@ -425,7 +450,6 @@ impl Draft {
             blocks[at as usize] = n as u32;
         }
         let mut cost = 0;
-        let main = self.reached(false).len();
         for (n, &at) in order.iter().enumerate() {
             let part = &self.blocks[at as usize];
             let first = out.body.stmts.len() as u32;
@@ -595,11 +619,14 @@ impl Numbering<'_> {
             let rvalue = match list_of(rvalue) {
                 Some(at) => {
                     let at = at as usize;
-                    let list = &self.draft.args[at + 1..=at + self.draft.args[at] as usize];
-                    let list: Vec<u32> = list.iter().map(|&v| self.value(v)).collect();
+                    let src = &self.draft.args[at + 1..=at + self.draft.args[at] as usize];
+                    let mut list = crate::short::Short::<u32, 8>::new(0);
+                    for &v in src {
+                        list.push(self.value(v));
+                    }
                     let first = self.body.args.len() as u32;
                     self.body.args.push(list.len() as u32);
-                    self.body.args.extend(list);
+                    self.body.args.extend_from_slice(&list);
                     with_list(rvalue, first)
                 }
                 None => rvalue,

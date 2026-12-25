@@ -2478,20 +2478,38 @@ impl<'a> Cx<'a> {
     /// accessible from `module`, through its structure and an item's
     /// signature (a function pointer hides the function it holds).
     pub fn names_private(&mut self, root: TyId, module: u32) -> bool {
-        let key = u64::from(root) << 32 | u64::from(module);
+        let mut fast = root;
+        loop {
+            match self.out.types.kind(fast) {
+                ty::TyKind::Prim(_)
+                | ty::TyKind::Never
+                | ty::TyKind::Param { .. }
+                | ty::TyKind::ConstParam { .. }
+                | ty::TyKind::ConstValue { .. }
+                | ty::TyKind::Foreign { .. } => return false,
+                ty::TyKind::Reference { referent: e, .. }
+                | ty::TyKind::Pointer { pointee: e, .. }
+                | ty::TyKind::Slice(e)
+                | ty::TyKind::Array { elem: e, .. }
+                | ty::TyKind::ArrayN { elem: e, .. }
+                | ty::TyKind::Pattern { base: e, .. } => fast = e,
+                _ => break,
+            }
+        }
+        let key = u64::from(fast) << 32 | u64::from(module);
         if let Some(&found) = self.privacy.get(&key) {
             return found;
         }
         let types = &self.out.types;
         let k = self.k;
         let private = |def: u32| !k.accessible(k.defs[def as usize].access, module);
-        let mut stack = vec![root];
+        let mut stack = crate::short::Short::<TyId, 8>::of(&[fast], 0);
         let mut found = false;
         while let Some(t) = stack.pop() {
             match types.kind(t) {
                 ty::TyKind::Adt { def, targs, .. } => {
                     found = private(def);
-                    stack.extend_from_slice(types.list(targs));
+                    stack.extend(types.list(targs).iter().copied());
                 }
                 ty::TyKind::FnItem { def, sig, .. } => {
                     found = private(def);
@@ -2501,13 +2519,15 @@ impl<'a> Cx<'a> {
                 ty::TyKind::Projection { targs, .. }
                 | ty::TyKind::Opaque { targs, .. }
                 | ty::TyKind::Closure { targs, .. }
-                | ty::TyKind::Dynamic { targs, .. } => stack.extend_from_slice(types.list(targs)),
+                | ty::TyKind::Dynamic { targs, .. } => {
+                    stack.extend(types.list(targs).iter().copied())
+                }
                 ty::TyKind::Param { .. }
                 | ty::TyKind::ConstParam { .. }
                 | ty::TyKind::ConstValue { .. } => {}
-                ty::TyKind::Tuple(list) => stack.extend_from_slice(types.list(list)),
+                ty::TyKind::Tuple(list) => stack.extend(types.list(list).iter().copied()),
                 ty::TyKind::Function { params, result, .. } => {
-                    stack.extend_from_slice(types.list(params));
+                    stack.extend(types.list(params).iter().copied());
                     stack.push(result);
                 }
                 ty::TyKind::Array { elem, .. }

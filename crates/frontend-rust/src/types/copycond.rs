@@ -18,8 +18,8 @@ use super::Cx;
 use super::adt::{CLONE, COPY};
 use super::body::Body;
 use super::body::PFact;
-use super::traits::{ImplDecl, Lang, TraitRef, head_key};
-use super::ty::{Region, TyId, TyKind};
+use super::traits::{Lang, TraitRef, head_key};
+use super::ty::{List, Region, TyId, TyKind};
 use super::useneeds::{Labels, ObjectNeeds};
 use crate::names::{DefKind, FxMap, Ns, node_key};
 use crate::short::Short;
@@ -27,21 +27,38 @@ use crate::syntax::{BinOp, Kind, NodeId, UnOp};
 use std::rc::Rc;
 
 impl Cx<'_> {
-    /// Whether `Copy` or `Clone` impl `i` holds at some lifetimes only: its
-    /// header names `'static` or one lifetime twice, or it has an outlives
-    /// predicate.
-    pub(super) fn impl_at_lifetimes(&mut self, i: &ImplDecl) -> bool {
+    /// Whether impl `self_def` has any declared outlives predicates (without
+    /// allocating a `Vec` for imported impls).
+    fn impl_has_outlives(&mut self, self_def: u32) -> bool {
+        if let Some(frame) = self.impl_frames.get(&self_def).cloned() {
+            !self.frame_predicates(&frame, None).is_empty()
+        } else {
+            !self.out.generics_of(self_def).1.is_empty()
+        }
+    }
+
+    /// Whether `Copy` or `Clone` impl `(self_def, targs)` holds at some
+    /// lifetimes only: its header names `'static` or one lifetime twice, or
+    /// it has an outlives predicate.
+    pub(super) fn impl_at_lifetimes(&mut self, self_def: u32, targs: List) -> bool {
         let mut seen: Short<Region, 8> = Short::new(Region::STATIC);
         let mut fixed = false;
-        for &subject in self.out.types.list(i.tref.targs) {
-            super::declbindings::visit_regions(&self.out.types, subject, &mut |r, depth| {
+        let types = &self.out.types;
+        for &subject in types.list(targs) {
+            if !types.has_regions(subject) {
+                continue;
+            }
+            super::declbindings::visit_regions(types, subject, &mut |r, depth| {
                 if r.as_bound().is_none_or(|(d, _)| d >= depth) {
                     fixed |= r.as_bound().is_none() || seen.contains(&r);
                     seen.push(r);
                 }
             });
+            if fixed {
+                return true;
+            }
         }
-        fixed || !self.owner_outlives(i.self_def).is_empty()
+        self.impl_has_outlives(self_def)
     }
 
     /// Notes the aggregates whose `Copy` or `Clone` impl has a condition
@@ -68,18 +85,31 @@ impl Cx<'_> {
             return;
         }
         let from = std::mem::replace(&mut self.out.records.copy_impls, len);
+        let classified = self.out.records.copy_classified;
         let mut touched: Vec<(u32, u32)> = Vec::new();
         for at in from..len {
-            self.note_one_copy_impl(at, copy, clone, &mut touched);
+            let is_local =
+                self.k.defs[self.out.traits.impls[at].self_def as usize].file != crate::names::NONE;
+            if at < classified && !is_local {
+                continue;
+            }
+            self.note_one_copy_impl(at, copy, clone, true, &mut touched);
         }
         if sync_bounds {
             self.out.records.copy_bounds_synced = true;
-            let bound_owners: Vec<u32> = self.out.records.fn_bounds.keys().copied().collect();
+            let bound_owners: Vec<u32> = self
+                .out
+                .records
+                .fn_bounds
+                .keys()
+                .chain(self.out.records.quantified_bounds.keys())
+                .copied()
+                .collect();
             for owner in bound_owners {
                 if let Some(&at) = self.out.traits.impl_of.get(&owner)
-                    && (at as usize) < from
+                    && (at as usize) < len
                 {
-                    self.note_one_copy_impl(at as usize, copy, clone, &mut touched);
+                    self.note_one_copy_impl(at as usize, copy, clone, true, &mut touched);
                 }
             }
         }
@@ -88,6 +118,7 @@ impl Cx<'_> {
             touched.dedup();
             self.refine_copy_templates(&touched);
         }
+        self.out.records.copy_classified = self.out.records.copy_classified.max(len);
     }
 
     /// Classifies newly-indexed `Copy` or `Clone` impl `at` and records its
@@ -97,9 +128,10 @@ impl Cx<'_> {
         at: usize,
         copy: Option<u32>,
         clone: Option<u32>,
+        reclassify: bool,
         touched: &mut Vec<(u32, u32)>,
     ) {
-        let (self_def, is_copy, def, conditional) = {
+        let (self_def, tref_targs, is_copy, def, conditional) = {
             let (traits, types) = (&self.out.traits, &self.out.types);
             let i = &traits.impls[at];
             let is_copy = copy == Some(i.tref.def);
@@ -149,9 +181,9 @@ impl Cx<'_> {
                         _ => true,
                     }
                 });
-            (i.self_def, is_copy, def, conditional)
+            (i.self_def, i.tref.targs, is_copy, def, conditional)
         };
-        if let Some(&adt) = self.out.records.of_def.get(&def) {
+        if reclassify && let Some(&adt) = self.out.records.of_def.get(&def) {
             touched.push((def, adt));
         }
         if !is_copy {
@@ -160,9 +192,7 @@ impl Cx<'_> {
             }
             return;
         }
-        let i = self.out.traits.impls[at].clone();
-        let _ = self_def;
-        let lifetimes = self.impl_at_lifetimes(&i);
+        let lifetimes = self.impl_at_lifetimes(self_def, tref_targs);
         let records = &mut self.out.records;
         let known = (
             records.conditional_copies.len(),
@@ -220,22 +250,22 @@ impl Cx<'_> {
             let mut exact_flags: Short<(u32, u32, TyId, u8, bool), 4> =
                 Short::new((0, 0, 0, 0, false));
             for &idx in impl_indices.iter() {
-                let (self_def, tref_def, subject) = {
+                let (self_def, tref_def, tref_targs, subject) = {
                     let i = &self.out.traits.impls[idx as usize];
-                    (i.self_def, i.tref.def, self.out.types.list(i.tref.targs)[0])
+                    (
+                        i.self_def,
+                        i.tref.def,
+                        i.tref.targs,
+                        self.out.types.list(i.tref.targs)[0],
+                    )
                 };
                 let flag = if Some(tref_def) == copy {
                     COPY | CLONE
                 } else {
                     CLONE
                 };
-                let info = self.classify_copy_impl(
-                    idx as usize,
-                    self_def,
-                    subject,
-                    flag,
-                    &mut seen_params,
-                );
+                let info =
+                    self.classify_copy_impl(self_def, tref_targs, subject, flag, &mut seen_params);
                 if let Some(prev) = first_mask {
                     if prev != info.mask {
                         need_templates = true;
@@ -272,14 +302,14 @@ impl Body<'_, '_> {
         self.cx.note_copy_impls();
         let records = &self.cx.out.records;
         let reads = self.cx.records_uses() && !records.lifetime_copies.is_empty();
-        if records.conditional_copies.is_empty() && !reads {
+        if (records.conditional_copies.is_empty() && !reads) || self.nodes.is_empty() {
             return Ok(());
         }
-        let env = self.env();
+        let mut env: Option<Rc<Vec<TraitRef>>> = None;
         let mut copied: Vec<(NodeId, TyId)> = Vec::new();
         let mut held = false;
         let mut seen: FxMap<TyId, ()> = FxMap::default();
-        let mut stack = Vec::new();
+        let mut stack: Short<TyId, 8> = Short::new(0);
         let words = self.cx.out.types.len().div_ceil(64);
         let known = &mut self.cx.out.records.copy_free;
         if known.len() < words {
@@ -293,14 +323,31 @@ impl Body<'_, '_> {
             if known.get(word).is_some_and(|w| w & bit != 0) {
                 continue;
             }
+            let mut fast = root;
+            let skip = loop {
+                match self.cx.out.types.kind(fast) {
+                    TyKind::Reference { referent: t, .. }
+                    | TyKind::Array { elem: t, .. }
+                    | TyKind::ArrayN { elem: t, .. }
+                    | TyKind::Slice(t) => fast = t,
+                    TyKind::Tuple(_) | TyKind::Adt { .. } => break false,
+                    _ => break true,
+                }
+            };
+            if skip {
+                if let Some(w) = self.cx.out.records.copy_free.get_mut(word) {
+                    *w |= bit;
+                }
+                continue;
+            }
             // (A part seen under another root may hold one.)
             let mut free = true;
-            stack.push(root);
+            stack.push(fast);
             while let Some(ty) = stack.pop() {
                 let types = &self.cx.out.types;
                 match types.kind(ty) {
                     TyKind::Tuple(items) => match seen.insert(ty, ()) {
-                        None => stack.extend_from_slice(types.list(items)),
+                        None => stack.extend(types.list(items).iter().copied()),
                         Some(()) => free = false,
                     },
                     TyKind::Reference { referent: t, .. }
@@ -312,7 +359,7 @@ impl Body<'_, '_> {
                             free = false;
                             continue;
                         }
-                        stack.extend_from_slice(types.list(targs));
+                        stack.extend(types.list(targs).iter().copied());
                         let records = &self.cx.out.records;
                         if reads && records.lifetime_copies.contains_key(&def) {
                             (free, held) = (false, true);
@@ -323,7 +370,9 @@ impl Body<'_, '_> {
                         free = false;
                         // A type copies where one body's assumptions make it
                         // (methods of one impl may differ).
-                        let holds = (self.cx).proves(&env, copy, &[ty], &[], 0, self.file, node)?;
+                        let body_env = env.get_or_insert_with(|| self.env());
+                        let holds =
+                            (self.cx).proves(body_env, copy, &[ty], &[], 0, self.file, node)?;
                         let verdicts = &mut self.cx.out.records.copy_verdicts;
                         *verdicts.entry(ty).or_default() |= holds;
                     }
@@ -338,7 +387,8 @@ impl Body<'_, '_> {
             }
         }
         if held && !copied.is_empty() {
-            self.copy_needs(&env, copy, copied);
+            let body_env = env.get_or_insert_with(|| self.env());
+            self.copy_needs(body_env, copy, copied);
         }
         Ok(())
     }

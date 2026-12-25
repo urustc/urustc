@@ -847,7 +847,12 @@ impl Body<'_, '_> {
         let goal = self.goals[at].clone();
         let args = (goal.regions).or_else(|| self.quantified_args.get(&goal.serial).copied());
         let bound = (goal.def, args.unwrap_or(List::EMPTY));
-        self.supertrait_sig_selected(bound, &goal.targs, is_async, (goal.node, goal.binder))
+        self.supertrait_sig_selected(
+            bound,
+            &goal.targs,
+            is_async,
+            (goal.node.index(), goal.binder),
+        )
     }
 
     /// The signature that a bound by trait `def` at lifetime arguments
@@ -861,7 +866,7 @@ impl Body<'_, '_> {
         targs: &[T],
         is_async: bool,
     ) -> Option<T> {
-        self.supertrait_sig_selected(bound, targs, is_async, (NodeId::from_index(NONE), 0))
+        self.supertrait_sig_selected(bound, targs, is_async, (NONE, 0))
             .map(|(sig, _)| sig)
     }
 
@@ -870,7 +875,7 @@ impl Body<'_, '_> {
         (def, args): (u32, List),
         targs: &[T],
         is_async: bool,
-        (goal_node, binder): (NodeId, u32),
+        (goal_node, binder): (u32, u32),
     ) -> Option<(T, Option<SelectedCallable>)> {
         let args = self.cx.out.types.list(args);
         let regions: Vec<Region> = args.iter().map(|&raw| Region::from_raw(raw)).collect();
@@ -917,13 +922,17 @@ impl Body<'_, '_> {
             Some(sig) => (sig, None),
             None => {
                 let sig = self.outer_sig(&params, output);
-                let selected = self.selected_from_open(
-                    (goal_node.index(), def, binder),
-                    &params,
-                    (!future).then_some(output),
-                    inputs_tmpl,
-                    (!future).then_some(output_tmpl),
-                );
+                let selected = (goal_node != NONE)
+                    .then(|| {
+                        self.selected_from_open(
+                            (goal_node, def, binder),
+                            &params,
+                            (!future).then_some(output),
+                            inputs_tmpl,
+                            (!future).then_some(output_tmpl),
+                        )
+                    })
+                    .flatten();
                 (sig, selected)
             }
         };
@@ -1102,9 +1111,10 @@ impl Body<'_, '_> {
         }
         let mut arena = SlotArena::default();
         let mut memo = FxMap::default();
+        let mut seen = Vec::new();
         let param_slots: Vec<u32> = params
             .iter()
-            .map(|&p| self.slot_from_t(&mut arena, p, 0, &mut memo))
+            .map(|&p| self.slot_from_t(&mut arena, p, 0, &mut memo, &mut seen))
             .collect();
         let result_slot = if future {
             let future_val = output_proj.and_then(|(out, _, _)| self.find_future_output_tmpl(out));
@@ -1113,7 +1123,7 @@ impl Body<'_, '_> {
                 None => 0,
             }
         } else {
-            let from_t = self.slot_from_t(&mut arena, result, 0, &mut memo);
+            let from_t = self.slot_from_t(&mut arena, result, 0, &mut memo, &mut seen);
             if from_t != 0 {
                 from_t
             } else if let Some((_, _, tmpl)) = output_proj
@@ -1183,11 +1193,12 @@ impl Body<'_, '_> {
         let tmpl_params: Vec<TyId> = types.list(items).to_vec();
         let mut arena = SlotArena::default();
         let mut memo = FxMap::default();
+        let mut seen = Vec::new();
         let param_slots: Vec<u32> = params
             .iter()
             .enumerate()
             .map(|(i, &p)| {
-                let s = self.slot_from_t(&mut arena, p, 0, &mut memo);
+                let s = self.slot_from_t(&mut arena, p, 0, &mut memo, &mut seen);
                 if s != 0 {
                     s
                 } else {
@@ -1199,7 +1210,7 @@ impl Body<'_, '_> {
             .collect();
         let result_slot = match output {
             Some(out) => {
-                let s = self.slot_from_t(&mut arena, out, 0, &mut memo);
+                let s = self.slot_from_t(&mut arena, out, 0, &mut memo, &mut seen);
                 if s != 0 {
                     s
                 } else {
@@ -2032,7 +2043,8 @@ impl Body<'_, '_> {
             return None;
         };
         if let Some(at) = self.inf.pending_projection_of(var) {
-            return (!self.inf.projections[at].equality).then_some(at);
+            let p = &self.inf.projections[at];
+            return (!p.done && !p.equality).then_some(at);
         }
         if self.inf.projection_state(t).is_some() {
             return None;
@@ -2129,7 +2141,14 @@ impl Body<'_, '_> {
 
     /// Collects all `QDEPTH` bound slots reachable inside inference type `t`
     /// (including pending projections) into `(mask, extra)`.
-    fn collect_t_slots(&mut self, t: T, depth: u32, mask: &mut u64, extra: &mut Vec<u32>) {
+    fn collect_t_slots(
+        &mut self,
+        t: T,
+        depth: u32,
+        mask: &mut u64,
+        extra: &mut Vec<u32>,
+        seen: &mut Vec<usize>,
+    ) {
         use super::quantified::{local_slot, visit_regions};
         let t = self.inf.shallow(t);
         if let Some(ty) = t.as_canon() {
@@ -2148,7 +2167,10 @@ impl Body<'_, '_> {
             return;
         }
         if let View::Var(_) = self.view(t) {
-            if let Some(at) = self.pending_projection_for(t) {
+            if let Some(at) = self.pending_projection_for(t)
+                && !seen.contains(&at)
+            {
+                seen.push(at);
                 let args = self.inf.projections[at].args;
                 let targs = self.inf.projections[at].targs.clone();
                 for &raw in self.cx.out.types.list(args) {
@@ -2157,8 +2179,9 @@ impl Body<'_, '_> {
                     }
                 }
                 for child in targs {
-                    self.collect_t_slots(child, depth, mask, extra);
+                    self.collect_t_slots(child, depth, mask, extra, seen);
                 }
+                seen.pop();
             }
             return;
         }
@@ -2178,24 +2201,24 @@ impl Body<'_, '_> {
                 if let Some(slot) = local_slot(r, depth) {
                     record_slot(slot, mask, extra);
                 }
-                self.collect_t_slots(inner, depth, mask, extra);
+                self.collect_t_slots(inner, depth, mask, extra, seen);
             }
             Shape::Tuple(s, e) => {
                 for c in self.inf.local_children((s, e)) {
-                    self.collect_t_slots(c, depth, mask, extra);
+                    self.collect_t_slots(c, depth, mask, extra, seen);
                 }
             }
             Shape::Array(e, _)
             | Shape::ArrayN(e, _)
             | Shape::Slice(e)
             | Shape::Pattern(e, _)
-            | Shape::Pointer(_, e) => self.collect_t_slots(e, depth, mask, extra),
+            | Shape::Pointer(_, e) => self.collect_t_slots(e, depth, mask, extra, seen),
             Shape::Adt { args, targs, .. }
             | Shape::Opaque { args, targs, .. }
             | Shape::Closure { args, targs, .. } => {
                 note_list(&self.cx.out.types, args, depth, mask, extra);
                 for c in self.inf.local_children(targs) {
-                    self.collect_t_slots(c, depth, mask, extra);
+                    self.collect_t_slots(c, depth, mask, extra, seen);
                 }
             }
             Shape::FnItem {
@@ -2204,9 +2227,9 @@ impl Body<'_, '_> {
                 if args != List::EMPTY && args != self.cx.out.types.item_marker {
                     note_list(&self.cx.out.types, args, depth, mask, extra);
                 }
-                self.collect_t_slots(sig, depth, mask, extra);
+                self.collect_t_slots(sig, depth, mask, extra, seen);
                 for c in self.inf.local_children(targs) {
-                    self.collect_t_slots(c, depth, mask, extra);
+                    self.collect_t_slots(c, depth, mask, extra, seen);
                 }
             }
             Shape::Dynamic {
@@ -2226,14 +2249,14 @@ impl Body<'_, '_> {
                         .object_level(self.cx.out.types.list(shape));
                 note_list(&self.cx.out.types, args, inner, mask, extra);
                 for c in self.inf.local_children(targs) {
-                    self.collect_t_slots(c, inner, mask, extra);
+                    self.collect_t_slots(c, inner, mask, extra, seen);
                 }
             }
             Shape::Function { params, result, .. } => {
                 for c in self.inf.local_children(params) {
-                    self.collect_t_slots(c, depth + 1, mask, extra);
+                    self.collect_t_slots(c, depth + 1, mask, extra, seen);
                 }
-                self.collect_t_slots(result, depth + 1, mask, extra);
+                self.collect_t_slots(result, depth + 1, mask, extra, seen);
             }
             Shape::Var(_) | Shape::Len(_) => {}
         }
@@ -2248,6 +2271,7 @@ impl Body<'_, '_> {
         t: T,
         depth: u32,
         memo: &mut FxMap<(TyId, u32), u32>,
+        seen: &mut Vec<usize>,
     ) -> u32 {
         use super::quantified::local_slot;
         let t = self.inf.shallow(t);
@@ -2258,6 +2282,10 @@ impl Body<'_, '_> {
             let Some(at) = self.pending_projection_for(t) else {
                 return 0;
             };
+            if seen.contains(&at) {
+                return 0;
+            }
+            seen.push(at);
             let (mut mask, mut extra) = (0u64, Vec::new());
             let (def, owner, args) = (
                 self.inf.projections[at].def,
@@ -2272,10 +2300,11 @@ impl Body<'_, '_> {
             }
             let mut targ_slots = Vec::with_capacity(targs.len());
             for child in targs {
-                self.collect_t_slots(child, depth, &mut mask, &mut extra);
-                let child_slot = self.slot_from_t(arena, child, depth, memo);
+                self.collect_t_slots(child, depth, &mut mask, &mut extra, seen);
+                let child_slot = self.slot_from_t(arena, child, depth, memo, seen);
                 targ_slots.push((child, child_slot));
             }
+            seen.pop();
             return if mask == 0 && extra.is_empty() {
                 0
             } else {
@@ -2304,7 +2333,7 @@ impl Body<'_, '_> {
         match shape {
             Shape::Reference(_, region, referent) => {
                 let slot = local_slot(region, depth);
-                let ref_id = self.slot_from_t(arena, referent, depth, memo);
+                let ref_id = self.slot_from_t(arena, referent, depth, memo, seen);
                 if slot.is_none() && ref_id == 0 {
                     0
                 } else {
@@ -2319,7 +2348,7 @@ impl Body<'_, '_> {
                     .inf
                     .local_children((start, end))
                     .into_iter()
-                    .map(|c| self.slot_from_t(arena, c, depth, memo))
+                    .map(|c| self.slot_from_t(arena, c, depth, memo, seen))
                     .collect();
                 if kids.iter().all(|&s| s == 0) {
                     0
@@ -2332,7 +2361,7 @@ impl Body<'_, '_> {
             | Shape::Slice(e)
             | Shape::Pattern(e, _)
             | Shape::Pointer(_, e) => {
-                let inner = self.slot_from_t(arena, e, depth, memo);
+                let inner = self.slot_from_t(arena, e, depth, memo, seen);
                 if inner == 0 {
                     0
                 } else {
@@ -2347,7 +2376,7 @@ impl Body<'_, '_> {
                     .inf
                     .local_children(targs)
                     .into_iter()
-                    .map(|c| self.slot_from_t(arena, c, depth, memo))
+                    .map(|c| self.slot_from_t(arena, c, depth, memo, seen))
                     .collect();
                 if args.iter().all(Option::is_none) && targs.iter().all(|&s| s == 0) {
                     0
@@ -2363,12 +2392,12 @@ impl Body<'_, '_> {
                 } else {
                     Box::new([])
                 };
-                let sig_id = self.slot_from_t(arena, sig, depth, memo);
+                let sig_id = self.slot_from_t(arena, sig, depth, memo, seen);
                 let targs: Box<[u32]> = self
                     .inf
                     .local_children(targs)
                     .into_iter()
-                    .map(|c| self.slot_from_t(arena, c, depth, memo))
+                    .map(|c| self.slot_from_t(arena, c, depth, memo, seen))
                     .collect();
                 if sig_id == 0 && args.iter().all(Option::is_none) && targs.iter().all(|&s| s == 0)
                 {
@@ -2399,7 +2428,7 @@ impl Body<'_, '_> {
                     .inf
                     .local_children(targs)
                     .into_iter()
-                    .map(|c| self.slot_from_t(arena, c, inner, memo))
+                    .map(|c| self.slot_from_t(arena, c, inner, memo, seen))
                     .collect();
                 if reg_slot.is_none()
                     && args.iter().all(Option::is_none)
@@ -2419,9 +2448,9 @@ impl Body<'_, '_> {
                     .inf
                     .local_children(params)
                     .into_iter()
-                    .map(|c| self.slot_from_t(arena, c, depth + 1, memo))
+                    .map(|c| self.slot_from_t(arena, c, depth + 1, memo, seen))
                     .collect();
-                let res = self.slot_from_t(arena, result, depth + 1, memo);
+                let res = self.slot_from_t(arena, result, depth + 1, memo, seen);
                 if ps.iter().all(|&s| s == 0) && res == 0 {
                     0
                 } else {

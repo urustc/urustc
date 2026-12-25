@@ -13,10 +13,14 @@ use super::{List, REGIONS, Region, TyId, TyKind, Types};
 /// No erased type known ([`Erased`]).
 const UNKNOWN: TyId = TyId::MAX;
 
-/// The erased types found since [`Types::keep_erased`], by type. A
+/// The erased types found so far, by type: each is made once, so that the
+/// work is linear in the types, not in what each says when written out
+/// (`((((A, B), C), D), E)`, or an argument named twice at each level). A
 /// rollback forgets those found since its mark: their types may be gone.
 #[derive(Default)]
 pub(super) struct Erased {
+    /// Whether callable types keep their binders' counts
+    /// ([`Types::keep_erased`]).
     on: bool,
     of: Vec<TyId>,
     /// The types of `of`'s entries, in the order found.
@@ -52,10 +56,14 @@ impl Types {
         items
     }
 
-    /// Keeps each erased type from here on ([`Erased`]): instantiation
-    /// erases the types of every body it copies. A callable type's erased
-    /// type has its binder's count from here on.
+    /// Lets a callable type's erased type have its binder's count from here
+    /// on, which those found so far lack.
     pub fn keep_erased(&mut self) {
+        for ty in self.erased.log.drain(..) {
+            if let Some(slot) = self.erased.of.get_mut(ty as usize) {
+                *slot = UNKNOWN;
+            }
+        }
         self.erased.on = true;
     }
 
@@ -70,7 +78,8 @@ impl Types {
         if self.flags[ty as usize] & REGIONS == 0 {
             return ty;
         }
-        if !self.erased.on {
+        // The walk lists the hidden types it meets.
+        if !self.hidden.is_empty() {
             return self.erase_kind(ty);
         }
         if let Some(&done) = self.erased.of.get(ty as usize)
@@ -79,8 +88,8 @@ impl Types {
             return done;
         }
         let done = self.erase_kind(ty);
-        if self.erased.of.len() < self.kinds.len() {
-            self.erased.of.resize(self.kinds.len(), UNKNOWN);
+        if ty as usize >= self.erased.of.len() {
+            self.erased.of.resize(ty as usize + 1, UNKNOWN);
         }
         self.erased.of[ty as usize] = done;
         self.erased.log.push(ty);

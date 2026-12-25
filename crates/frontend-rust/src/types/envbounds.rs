@@ -15,7 +15,7 @@ use super::adt::{CLONE, COPY};
 use super::assume::Assumption;
 use super::generics::SIZED_BOUND;
 use super::traits::{Lang, TraitRef};
-use super::ty::{List, Region, TyId, TyKind};
+use super::ty::{Region, TyId, TyKind};
 use super::{Cx, Predicate};
 use crate::names::NONE;
 
@@ -84,18 +84,8 @@ impl Cx<'_> {
             let owner = self.impl_of_member(def)?;
             return Some((owner, self.assumptions(owner)));
         };
-        let decl = &self.out.traits.decls[at as usize];
-        let (owner, count) = (decl.def, decl.lifetimes);
-        let terms: Vec<TyId> = self.params_of(owner).iter().map(|p| p.term).collect();
-        let regions: Vec<u32> = (0..count).map(|i| Region::bound(0, i).raw()).collect();
-        let own = TraitRef {
-            def: owner,
-            args: match count {
-                0 => List::EMPTY,
-                _ => self.out.types.intern_list(&regions),
-            },
-            targs: self.out.types.intern_list(&terms),
-        };
+        let own = self.trait_of_self(at);
+        let owner = own.def;
         let mut env = vec![own];
         env.extend(self.out.traits.preds_of(owner).iter().map(|p| p.tref));
         let env = self.close_supers(env);
