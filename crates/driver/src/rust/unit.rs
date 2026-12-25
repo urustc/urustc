@@ -238,6 +238,9 @@ pub fn build(
     let mut object = object::compile(program, code)
         .map_err(diagnostics::error)
         .ok()?;
+    inspect::write_object(&object)
+        .map_err(diagnostics::error)
+        .ok()?;
     object::bind_personality(&mut object);
     Some((products, object))
 }

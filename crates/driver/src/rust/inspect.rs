@@ -33,6 +33,16 @@ pub fn threads() -> Threads {
         .map_or_else(Threads::spare, Threads::exactly)
 }
 
+/// Observe an installed unit before personality binding and packaging.
+pub fn write_object(object: &[u8]) -> Result<(), String> {
+    let Some(path) = std::env::var_os("URUSTC_LOWIR_OBJECT") else {
+        return Ok(());
+    };
+    let path = PathBuf::from(path);
+    std::fs::write(&path, object)
+        .map_err(|error| format!("cannot write object to {}: {error}", path.display()))
+}
+
 /// With `URUSTC_LOWIR_PROGRAM`, writes there the program handed to the code
 /// generator, before any optimization. `urc -c` makes the same object of it.
 pub fn write_program(program: &Program) -> Result<(), String> {
