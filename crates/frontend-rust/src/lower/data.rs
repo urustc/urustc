@@ -467,7 +467,15 @@ impl Lower<'_> {
         )) = self.k.imported.decl(def)
         {
             let layout = *self.typed.layouts.get(self.static_ty(def));
+            let exact = !symbol.starts_with(super::unit::SYMBOL_PREFIX);
+            if let Some(&id) = self.data.by_name.get(symbol).filter(|_| exact) {
+                self.data.of_def.insert(def, id);
+                return Ok(id);
+            }
             let id = self.p.globals.len() as u32;
+            if exact {
+                self.data.by_name.insert(symbol.to_owned(), id);
+            }
             let name = self.p.symbols.globals.len() as u32;
             self.p.symbols.globals.push(symbol.to_owned());
             self.p.globals.push(Global {
@@ -538,9 +546,10 @@ impl Lower<'_> {
     }
 
     /// Foreign static `def`'s global: the global its linker name already
-    /// has, or a declaration of external storage of its type. A place
-    /// took its name at its node; a relocation takes it here, a conflict
-    /// at the first function body's root.
+    /// has, or a declaration of external storage of its type. Several
+    /// declarations may give it other types, and one stands for them all.
+    /// A place took its name at its node; a relocation takes it here, a
+    /// conflict at the first function body's root.
     fn foreign_global(&mut self, def: u32) -> LResult<u32> {
         let name = match self.data.static_names.get(&def) {
             Some(name) => name.clone(),
@@ -551,20 +560,35 @@ impl Lower<'_> {
         }
         self.link_foreign_static(def)
             .map_err(|message| self.first_body_error(message))?;
-        if let Some(&id) = self.data.by_name.get(&name) {
+        let known = self.data.by_name.get(&name).copied();
+        let t = self.static_ty(def);
+        if t == NONE || !self.typed.layouts.get(t).is_sized() {
+            return match known {
+                Some(id) => {
+                    self.data.of_def.insert(def, id);
+                    Ok(id)
+                }
+                None => Err(self.def_error(def, UNSUPPORTED)),
+            };
+        }
+        let layout = *self.typed.layouts.get(t);
+        let size = layout.size.max(u64::from(layout.align));
+        if let Some(id) = known {
+            let writable = self.static_mutable(def) || layout.interior_mutable();
+            let global = &mut self.p.globals[id as usize];
+            if global.declare {
+                global.size = global.size.max(size);
+                global.align = global.align.min(layout.align);
+                global.writable |= writable;
+            }
             self.data.of_def.insert(def, id);
             return Ok(id);
         }
-        let t = self.static_ty(def);
-        if t == NONE || !self.typed.layouts.get(t).is_sized() {
-            return Err(self.def_error(def, UNSUPPORTED));
-        }
-        let layout = *self.typed.layouts.get(t);
         let id = self.p.globals.len() as u32;
         let symbol = self.p.symbols.globals.len() as u32;
         self.p.symbols.globals.push(name.clone());
         self.p.globals.push(Global {
-            size: layout.size.max(u64::from(layout.align)),
+            size,
             align: layout.align,
             items: self.p.data.len() as u32,
             items_end: self.p.data.len() as u32,

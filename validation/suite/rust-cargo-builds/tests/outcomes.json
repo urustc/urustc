@@ -3280,6 +3280,82 @@
       "installed_only": true
     },
     {
+      "name": "compiled-clashing-symbols",
+      "files": [
+        "compiled/clashing.rs",
+        "compiled/use_clashing.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/clashing.rs",
+            "--crate-type=lib"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/use_clashing.rs",
+            "--extern",
+            "clashing=libclashing.rlib"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/clashing.rs"
+          ]
+        }
+      ],
+      "installed_only": true,
+      "runs": [
+        {
+          "program": "use_clashing",
+          "status": 0,
+          "stdout": "8 2\n4 3\n5 6\n2 3\n7 7\n"
+        }
+      ]
+    },
+    {
+      "name": "compiled-clashing-symbols-optimized",
+      "files": [
+        "compiled/clashing.rs",
+        "compiled/use_clashing.rs"
+      ],
+      "steps": [
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/clashing.rs",
+            "--crate-type=lib",
+            "-Copt-level=3"
+          ],
+          "status": 0
+        },
+        {
+          "args": [
+            "--edition=2024",
+            "compiled/use_clashing.rs",
+            "--extern",
+            "clashing=libclashing.rlib",
+            "-Copt-level=3"
+          ],
+          "status": 0,
+          "remove": [
+            "compiled/clashing.rs"
+          ]
+        }
+      ],
+      "installed_only": true,
+      "runs": [
+        {
+          "program": "use_clashing",
+          "status": 0,
+          "stdout": "8 2\n4 3\n5 6\n2 3\n7 7\n"
+        }
+      ]
+    },
+    {
       "name": "compiled-cdylib-shared-static",
       "files": [
         "compiled/cdylib_common.rs",

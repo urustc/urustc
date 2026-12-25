@@ -892,15 +892,15 @@
     "test": "rust-cargo-builds/tests/direct/configured_out_harness.rs",
     "path": "rust-cargo-builds/tests/README.md",
     "before": "786224a6e863e2bb3750aafb316d3ba145c22c44",
-    "after": "a837bccc216fe92c82ff4342ac2e4f07d000e5f4",
-    "reason": "Describes the added harness cases and the cases on lints in macro output."
+    "after": "59d8310599e34bd1568b5d0cb711425348f55901",
+    "reason": "Describes the added harness cases, the cases on lints in macro output and the case on clashing symbols."
   },
   {
     "test": "rust-cargo-builds/tests/direct/configured_out_harness.rs",
     "path": "rust-cargo-builds/tests/outcomes.json",
     "before": "345570bf45bf4b89558ac364be78e3ef73d707ce",
-    "after": "2aacc51043e65eaa3a824f3b1b7d735067c93ac3",
-    "reason": "Declares the added cases `test-harness-configured-out`, `test-harness-repeated`, `test-harness-raw-names`, `macro-item-lints`, `macro-item-lints-own`, `compiled-edition2015-test`, `compiled-cross-crate-const-cell`, `compiled-cross-crate-const-cell-reject`, `compiled-extern-format-check`, `compiled-extern-format-reject`, `compiled-macro-crate-and-unused-extern`, `compiled-dylib-duplicate-std-reject` and `compiled-cdylib-shared-static`. The other cases are the same."
+    "after": "4f89c5096a7427ba987f435790578c9d67c1c5eb",
+    "reason": "Declares the added cases `test-harness-configured-out`, `test-harness-repeated`, `test-harness-raw-names`, `macro-item-lints`, `macro-item-lints-own`, `compiled-edition2015-test`, `compiled-cross-crate-const-cell`, `compiled-cross-crate-const-cell-reject`, `compiled-extern-format-check`, `compiled-extern-format-reject`, `compiled-macro-crate-and-unused-extern`, `compiled-dylib-duplicate-std-reject`, `compiled-clashing-symbols`, `compiled-clashing-symbols-optimized` and `compiled-cdylib-shared-static`. The other cases are the same."
   },
   {
     "test": "rust-intrinsics-and-atomics/tests/spec/hosted-large-moves/main.rs",
@@ -943,5 +943,12 @@
     "before": "3879df894025aba7e1fa987a065c4c48389171d9",
     "after": "d7af34e898981c412286471d72c4d0db5464b1e1",
     "reason": "Lists the added cases `alias-unused`, `alias-used` and `alias-chained-used` of `annotations/dynamic-source`. The other cases are the same."
+  },
+  {
+    "test": "rust-ffi/tests/spec/hosted-clashing-declarations/main.rs",
+    "path": "rust-ffi/tests/README.md",
+    "before": "33f0bb90e07a8d3e163b63c1ce98c3e9f5c8088b",
+    "after": "86428b07b940c2f81a7266fe9ff3562ef980121c",
+    "reason": "Describes the added test that declares and defines C symbols with several signatures."
   }
 ]

@@ -1341,9 +1341,24 @@ impl Lower<'_> {
     /// A function item's address: the item is demanded.
     pub(super) fn reify(&mut self, frame: Frame, item: u32, node: u32) -> LResult<Operand> {
         let sym = self.reify_sym(frame, item, node)?;
+        Ok(self.procedure_address(sym))
+    }
+
+    /// `target`, or its address if the procedure that has its name has
+    /// another signature: the call then states its own.
+    fn callee_of_signature(&mut self, target: Callee) -> Callee {
+        match target {
+            Callee::Item(def) if self.clashing.contains_key(&def) => {
+                Callee::Pointer(self.procedure_address(def))
+            }
+            _ => target,
+        }
+    }
+
+    fn procedure_address(&mut self, sym: u32) -> Operand {
         let dst = self.temp();
         self.emit(Inst::Addr { dst, sym });
-        Ok(Operand::Temp(dst))
+        Operand::Temp(dst)
     }
 
     /// The procedure a function item value `item` reifies to, demanded:
@@ -1408,6 +1423,14 @@ impl Lower<'_> {
         sig: u32,
         noreturn: bool,
     ) -> u32 {
+        let (callee, sig) = match callee {
+            Operand::Sym(sym) if let Some(params) = self.clashing_runtime(sym) => {
+                let sig = self.p.types.len() as u32;
+                self.p.types.extend(params);
+                (self.procedure_address(sym), sig)
+            }
+            _ => (callee, sig),
+        };
         let call = self.p.calls.len() as u32;
         self.p.calls.push(CallSite {
             callee,
@@ -1612,13 +1635,13 @@ impl Lower<'_> {
         };
         let noreturn = result == ty::NEVER;
         let objs = self.p.abi_objs.len() as u32;
-        let (callee, sig) = match target {
-            Callee::Item(def) => {
-                if shim.is_none() || closure.is_some() {
-                    self.demand_body(frame, def, node)?;
-                }
-                (Operand::Sym(def), u32::MAX)
-            }
+        if let Callee::Item(def) = target
+            && (shim.is_none() || closure.is_some())
+        {
+            self.demand_body(frame, def, node)?;
+        }
+        let (callee, sig) = match self.callee_of_signature(target) {
+            Callee::Item(def) => (Operand::Sym(def), u32::MAX),
             Callee::Pointer(pointer) => {
                 let sig = self.p.types.len() as u32;
                 if out_pointer {

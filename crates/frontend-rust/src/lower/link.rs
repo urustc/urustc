@@ -44,7 +44,8 @@ pub(super) struct Entry {
 
 impl Lower<'_> {
     /// Takes linker `name` for `owner` of `key`: `None` when new, the
-    /// existing owner when compatible, else the conflict.
+    /// existing owner when compatible, else the conflict. The first owner
+    /// keeps the name.
     fn link(
         &mut self,
         name: &str,
@@ -70,18 +71,17 @@ impl Lower<'_> {
                 Ok(None)
             }
             Some(e) if e.global != global => Err(KIND_CONFLICT),
-            Some(e) if *e.key != *key => Err(if global {
-                INCOMPATIBLE_GLOBAL
-            } else {
-                INCOMPATIBLE_SYMBOL
-            }),
             Some(e) => {
                 // A strong declaration joining an `extern_weak` static's
                 // symbol makes it strong ([`Lower::bind_weak`]).
                 if self.data.weak.contains_key(&e.owner) && !self.data.weak.contains_key(&owner) {
                     self.data.strong.insert(e.owner, ());
                 }
-                Ok(Some(e.owner))
+                match *e.key == *key {
+                    true => Ok(Some(e.owner)),
+                    false if global => Err(INCOMPATIBLE_GLOBAL),
+                    false => Err(INCOMPATIBLE_SYMBOL),
+                }
             }
         }
     }
@@ -282,11 +282,24 @@ impl Lower<'_> {
         }
     }
 
+    /// Whether function `def` is another crate's of C's convention that
+    /// has an exact linker name. This crate may have one of that name too.
+    pub(super) fn imports_c_function(&self, def: u32) -> bool {
+        let named = |symbol: &[u8]| !symbol.starts_with(super::unit::SYMBOL_PREFIX.as_bytes());
+        self.k.imported.symbol(def).is_some_and(named)
+            && self.typed.def_type(def).is_some_and(|item| {
+                let types = &self.typed.types;
+                matches!(types.kind(item), TyKind::FnItem { sig, .. }
+                    if matches!(types.kind(sig), TyKind::Function { c_abi, .. } if c_abi.is_c()))
+            })
+    }
+
     /// Foreign function `def`'s name, as lowering first demands it: its
-    /// own declaration, or the compatible owner's alias. A source
-    /// client's imported declaration is linked as its own foreign one
-    /// (two of core's extern blocks declare `panic_impl`, which the
-    /// client's panic handler defines).
+    /// own declaration, or the owner's alias. An owner of another
+    /// signature is called through its address ([`Lower::clashing`]): the
+    /// linker compares no signatures. Another crate's exact name is linked
+    /// as the crate's own foreign one (two of core's extern blocks declare
+    /// `panic_impl`, which the client's panic handler defines).
     pub(super) fn link_foreign_fn(&mut self, def: u32) -> LResult<Result<(), &'static str>> {
         if self.linked.insert(def, ()).is_some() {
             return Ok(Ok(()));
@@ -294,18 +307,27 @@ impl Lower<'_> {
         if let Some(symbol) = self.imported_declaration(def) {
             let symbol = symbol.to_owned();
             self.p.symbols.named.insert(def, symbol);
+        } else if self.imports_c_function(def) {
+            let symbol = self.k.imported.symbol(def).unwrap_or_default();
+            let symbol = String::from_utf8_lossy(symbol).into_owned();
+            self.p.symbols.named.insert(def, symbol);
         }
         let Some(name) = self.p.symbols.named.get(&def).cloned() else {
             return Ok(Ok(()));
         };
         let key = self.fn_key(def)?;
-        let linked = self.link(&name, false, key, def);
-        if let Ok(Some(owner)) = linked
-            && owner != def
-        {
+        let owner = match self.link(&name, false, key, def) {
+            Err(INCOMPATIBLE_SYMBOL) => {
+                self.clashing.insert(def, ());
+                Some(self.linker[&name].owner)
+            }
+            Err(message) => return Ok(Err(message)),
+            Ok(owner) => owner,
+        };
+        if let Some(owner) = owner.filter(|&owner| owner != def) {
             self.foreign_alias.insert(def, owner);
         }
-        Ok(linked.map(drop))
+        Ok(Ok(()))
     }
 
     /// Records `message` at the current body's root, reported once that
@@ -344,9 +366,12 @@ impl Lower<'_> {
             Some(name) => name.clone(),
             None => self.k.names.get(self.k.defs[def as usize].name).to_owned(),
         };
-        if let Some(owner) = self.link(&name, global, key, def)?
-            && weak
-        {
+        let owner = match self.link(&name, global, key, def) {
+            // Only its address counts ([`super::data`]).
+            Err(INCOMPATIBLE_GLOBAL | INCOMPATIBLE_SYMBOL) => Some(self.linker[&name].owner),
+            linked => linked?,
+        };
+        if let Some(owner) = owner.filter(|_| weak) {
             self.data.weak_owner.insert(def, owner);
         }
         Ok(())
@@ -361,7 +386,25 @@ impl Lower<'_> {
             crate::lowered::FLOAT_KERNELS[(sym - crate::lowered::SYM_FLOAT) as usize];
         let mut key = vec![ty as u64; usize::from(arity)];
         key.extend([u64::MAX, ty as u64, 0]);
-        self.link_c_function(name, key, sym)
+        self.link_runtime(name, key, sym)
+    }
+
+    /// The parameters of runtime function `sym`, which the unit declares or
+    /// defines with others.
+    pub(super) fn clashing_runtime(&self, sym: Sym) -> Option<Vec<Ty>> {
+        let runtime = sym == SYM_ABORT || sym == SYM_UNWIND_RESUME;
+        if !(runtime || crate::lowered::is_float(sym)) || !self.clashing.contains_key(&sym) {
+            return None;
+        }
+        Some(match sym {
+            SYM_ABORT => Vec::new(),
+            SYM_UNWIND_RESUME => vec![Ty::Ptr],
+            _ => {
+                let at = (sym - crate::lowered::SYM_FLOAT) as usize;
+                let (_, _, ty, arity) = crate::lowered::FLOAT_KERNELS[at];
+                vec![ty; usize::from(arity)]
+            }
+        })
     }
 
     /// The name of the C or compiler runtime's function `sym`, of the
@@ -406,9 +449,7 @@ impl Lower<'_> {
     }
 
     /// The runtime `abort`'s name as a panic path first needs it:
-    /// whether it is declared here (else a compatible owner provides
-    /// `@abort`). A conflict is the current body's, reported once that
-    /// procedure is lowered.
+    /// whether it is declared here (else its owner provides `@abort`).
     pub(super) fn link_abort(&mut self) -> bool {
         self.link_runtime("abort", vec![u64::MAX, 2], SYM_ABORT)
     }
@@ -420,10 +461,17 @@ impl Lower<'_> {
         self.link_runtime("_Unwind_Resume", key, SYM_UNWIND_RESUME)
     }
 
+    /// The name of runtime function `sym` of the signature `key`: whether
+    /// it is declared here. One of another signature is called through its
+    /// address ([`Lower::clashing_runtime`]).
     fn link_runtime(&mut self, name: &str, key: Vec<u64>, sym: Sym) -> bool {
         match self.link(name, false, key, sym) {
             Ok(None) => true,
             Ok(Some(_)) => false,
+            Err(INCOMPATIBLE_SYMBOL) => {
+                self.clashing.insert(sym, ());
+                false
+            }
             Err(message) => {
                 self.body_conflict(message);
                 false

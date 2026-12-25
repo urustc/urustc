@@ -302,6 +302,9 @@ pub(crate) struct Lower<'a> {
     /// A foreign function whose linker name a definition or an earlier
     /// foreign declaration has: that procedure.
     foreign_alias: FxMap<u32, u32>,
+    /// Those of them, and the runtime's functions, that have another
+    /// signature than that procedure.
+    clashing: FxMap<u32, ()>,
     /// Each classified C boundary type, and each checked C struct's
     /// fields ([`cabi`]).
     c_reprs: FxMap<ty::TyId, cabi::CRepr>,
@@ -554,6 +557,7 @@ pub fn lower_crate(
         linked: FxMap::default(),
         link_error: None,
         foreign_alias: FxMap::default(),
+        clashing: FxMap::default(),
         c_reprs: FxMap::default(),
         reprs: compact::Reprs::new(typed.types.len()),
         unpinned: Default::default(),
@@ -868,9 +872,13 @@ impl Lower<'_> {
         // reification's or constant's was taken at its node): a
         // static's relocation names it, and a conflict is the first
         // function body's. An alias is its name's procedure.
-        if (self.k.foreign.contains_key(&def) || self.imported_declaration(def).is_some())
-            && !self.linked.contains_key(&def)
-        {
+        let exact = |lower: &Self| {
+            lower.k.foreign.contains_key(&def)
+                || lower.k.imported.contains(def)
+                    && !lower.demand.procs[def as usize]
+                    && (lower.imported_declaration(def).is_some() || lower.imports_c_function(def))
+        };
+        if exact(self) && !self.linked.contains_key(&def) {
             let message = match self.link_foreign_fn(def) {
                 Ok(Err(message)) => Some(message),
                 Err(error) => Some(error.message),

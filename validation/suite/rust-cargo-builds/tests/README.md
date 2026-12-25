@@ -56,6 +56,10 @@ failing case keeps its folders for diagnosis.
     [both versions](direct/compiled/use_twin.rs) under different aliases.
     Each copy of the private helper must read its own byte string. The
     explicit export that resembles a generated name must return `!`.
+  - `compiled-clashing-symbols` links a [library](direct/compiled/clashing.rs)
+    and a [client](direct/compiled/use_clashing.rs) that give the same C symbols
+    other signatures. The library's `#[inline]` functions are compiled into the
+    client, beside its own definitions.
   - `compiled-inline-reader` removes the [library source](direct/compiled/reader.rs)
     before optimizing the [client](direct/compiled/use_reader.rs).
     The program must link without a definition of `optional_input_byte`

@@ -19,6 +19,10 @@ wide reference. Check the interior pointer, length, contents and score
 of the aggregate result. Inspect the exported signature too, since
 a caller and callee with the same wrong convention can agree at runtime.
 
+The [clashing declarations test](hosted-clashing-declarations.json) declares
+one C symbol with several signatures and defines some of them with another. The
+linker compares no signatures, so each call passes its own arguments.
+
 The [weak callback test](hosted-weak-callback.json) calls the C library's
 `abs` through a weak import and checks a missing callback in the same
 program. Run both installed optimization levels to exercise symbol folding.

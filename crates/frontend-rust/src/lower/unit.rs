@@ -117,9 +117,12 @@ fn published(k: &Crate) -> Vec<u32> {
     out
 }
 
+/// What each symbol that the compiler makes for an item begins with.
+pub const SYMBOL_PREFIX: &str = "rgc$";
+
 /// A library's symbol prefix, `rgc$NAME$DISAMBIGUATOR$`.
 pub fn symbol_prefix(name: &str, disambiguator: &str) -> String {
-    let mut id = String::from("rgc$");
+    let mut id = String::from(SYMBOL_PREFIX);
     part(&mut id, name);
     id.push('$');
     part(&mut id, disambiguator);
