@@ -276,6 +276,76 @@ impl Body<'_, '_> {
         self.pending_family_projection_at(t).is_some()
     }
 
+    /// Whether a non-`Self` argument of `targs` is still an unnormalized
+    /// pending projection whose inputs have open variables, and the matching
+    /// assumption's argument `env_targs` at that slot is not a rigid
+    /// projection of the same family (which [`Body::rigid_family_inputs`]
+    /// uses to infer family arguments). An unnormalized projection is an
+    /// alias rather than a free inference variable, so a `ParamEnv`
+    /// candidate must not eagerly bind it before its inputs settle.
+    pub(super) fn awaits_pending_projection_arg(
+        &mut self,
+        env_targs: super::ty::List,
+        targs: &[T],
+    ) -> bool {
+        if targs.len() < 2 {
+            return false;
+        }
+        for (k, &arg) in targs.iter().enumerate().skip(1) {
+            if !self.inf.pending_projection_var(arg) {
+                continue;
+            }
+            let open_def = if let Some(at) = self.inf.pending_projection_at(arg) {
+                let pdef = self.inf.projections[at].def;
+                let n = self.inf.projections[at].targs.len();
+                (0..n)
+                    .any(|j| {
+                        let t = self.inf.projections[at].targs[j];
+                        self.has_vars(t)
+                    })
+                    .then_some(pdef)
+            } else {
+                self.inf.var_root(arg).and_then(|root| {
+                    (0..self.inf.projections.len()).find_map(|at| {
+                        if self.inf.projections[at].done {
+                            return None;
+                        }
+                        let pvar = self.inf.projections[at].var;
+                        if self.inf.var_root(pvar) != Some(root) {
+                            return None;
+                        }
+                        let pdef = self.inf.projections[at].def;
+                        let n = self.inf.projections[at].targs.len();
+                        (0..n)
+                            .any(|j| {
+                                let t = self.inf.projections[at].targs[j];
+                                self.has_vars(t)
+                            })
+                            .then_some(pdef)
+                    })
+                })
+            };
+            let Some(pdef) = open_def else {
+                continue;
+            };
+            let same_family = self
+                .cx
+                .out
+                .types
+                .list(env_targs)
+                .get(k)
+                .copied()
+                .is_some_and(|a| {
+                    matches!(self.cx.out.types.kind(a), TyKind::Projection { def, .. }
+                        if def == pdef && self.cx.out.types.family_counts(def).1 > 0)
+                });
+            if !same_family {
+                return true;
+            }
+        }
+        false
+    }
+
     /// Whether a pending rigid GAT projection `targs[0]` (for example
     /// `<Self as Allocator<R, C>>::BufferUninit<?T>`) satisfies
     /// `trait_def` over `targs` via a unique declared item bound on its

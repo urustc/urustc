@@ -2283,15 +2283,29 @@ impl Cx<'_> {
         let (nr, nt) = self.out.types.family_split(def, args, targs);
         let (trait_regions, trait_items) = (&parent[..nr], &items[..nt]);
         for b in bounds {
-            let instance = match applied {
+            let mut instance = match applied {
                 true => self.out.types.list(b.targs).to_vec(),
                 false => self.instantiate_pred(b, &items, Some(&parent)),
             };
-            let matched = instance.len() == goal.len()
-                && instance.iter().zip(goal).all(|(&t, &g)| {
-                    let t = erase_outer(&mut self.out.types, t, 0, &mut memo);
-                    match_erased(&mut self.out.types, t, g, &[], &mut [])
-                });
+            if instance.len() != goal.len() {
+                continue;
+            }
+            if instance[1..]
+                .iter()
+                .any(|&t| self.out.types.has_projections(t))
+            {
+                let keep = self.proofs.needs.is_some();
+                for t in &mut instance[1..] {
+                    *t = match keep {
+                        true => self.normalize_keeping(*t, env),
+                        false => self.normalize_assuming(*t, env),
+                    };
+                }
+            }
+            let matched = instance.iter().zip(goal).all(|(&t, &g)| {
+                let t = erase_outer(&mut self.out.types, t, 0, &mut memo);
+                match_erased(&mut self.out.types, t, g, &[], &mut [])
+            });
             if !matched {
                 continue;
             }

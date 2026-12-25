@@ -195,6 +195,45 @@ impl Body<'_, '_> {
         Ok(output)
     }
 
+    /// Commits any deferred `FromResidual` goal in [`Body::try_goals`] that
+    /// still names open inference variables and already proves uniquely in a
+    /// probe, so later method lookups, coercions and `?` operands see the
+    /// types it determines. Goals that fail or remain ambiguous, or that
+    /// name no open variables, stay deferred until [`Body::finish`] so error
+    /// ordering and semantic-view ordering are preserved.
+    pub(super) fn progress_try_goals(&mut self) -> TResult<bool> {
+        if self.try_goals.is_empty() || self.inf.probing() {
+            return Ok(false);
+        }
+        let mut progressed = false;
+        let mut at = 0;
+        while at < self.try_goals.len() {
+            let (node, residual, ret, r) = self.try_goals[at];
+            if (ret.as_canon().is_some() && r.as_canon().is_some())
+                || !(self.has_vars(ret) || self.has_vars(r))
+                || matches!(self.view(ret), View::Var(_))
+            {
+                at += 1;
+                continue;
+            }
+            let mark = self.cx.semantics.then(|| self.cx.out.types.mark());
+            self.inf.probe();
+            let outcome = self.select_goal(residual, &[ret, r], 0, None);
+            self.inf.rollback();
+            if let Some(mark) = mark {
+                self.cx.out.types.rollback_grown(mark);
+            }
+            if matches!(outcome?, super::solve::Outcome::Proved) {
+                self.try_goals.remove(at);
+                self.push_member_goal(node, residual, vec![ret, r], None);
+                progressed = true;
+            } else {
+                at += 1;
+            }
+        }
+        Ok(progressed)
+    }
+
     /// The exit call of `?` at `node` is a use of `callee` apart from the
     /// node's own `branch`: its predicates' lifetimes are the region
     /// check's (`&'a u8` returned as `Result<_, &'static u8>`'s error).

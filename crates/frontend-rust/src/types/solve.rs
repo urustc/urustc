@@ -581,7 +581,12 @@ impl Body<'_, '_> {
         self.unify_pins(pinned)?;
         let lazy = std::mem::take(&mut self.sem.lazy_pins);
         self.unify_pins(lazy)?;
-        self.progress_goals()
+        loop {
+            self.progress_goals()?;
+            if !self.progress_try_goals()? {
+                return Ok(());
+            }
+        }
     }
 
     /// Unifies each where-clause pick's trait arguments with its
@@ -604,6 +609,10 @@ impl Body<'_, '_> {
             || !self.pinned.is_empty()
             || !self.sem.lazy_pins.is_empty()
             || self.inf.has_projection_work()
+            || self
+                .try_goals
+                .iter()
+                .any(|&(_, _, ret, r)| ret.as_canon().is_none() || r.as_canon().is_none())
     }
 
     /// Progresses what may decide an unknown structural base (a field,
@@ -612,7 +621,14 @@ impl Body<'_, '_> {
     /// generic aggregate's projection field `w.v.0`; the goal pass was
     /// skipped with no goal, leaving "type annotations needed").
     pub(super) fn progress_pending(&mut self) -> TResult<()> {
-        if !self.goals.is_empty() || !self.pinned.is_empty() || !self.sem.lazy_pins.is_empty() {
+        if !self.goals.is_empty()
+            || !self.pinned.is_empty()
+            || !self.sem.lazy_pins.is_empty()
+            || self
+                .try_goals
+                .iter()
+                .any(|&(_, _, ret, r)| ret.as_canon().is_none() || r.as_canon().is_none())
+        {
             return self.process_goals();
         }
         self.normalize_projections().map(|_| ())
@@ -1256,14 +1272,18 @@ impl Body<'_, '_> {
         let inputs = args.first().map(|&t| self.view(t));
         let (true, Some(View::Function { params, .. } | View::Tuple(params))) = (callable, inputs)
         else {
-            return (args.iter()).any(|&t| self.inf.pending_projection_at(t).is_some());
+            return (args.iter()).any(|&t| {
+                self.inf.pending_projection_var(t)
+                    || self.inf.holds_pending_projection(t, &self.cx.out.types)
+            });
         };
         (0..self.inf.child_count(params, &self.cx.out.types)).any(|at| {
             let mut input = self.inf.child(params, &self.cx.out.types, at);
             while let View::Reference(_, _, inner) = self.view(input) {
                 input = inner;
             }
-            self.inf.pending_projection_at(input).is_some()
+            self.inf.pending_projection_var(input)
+                || self.inf.holds_pending_projection(input, &self.cx.out.types)
         })
     }
 
@@ -2195,7 +2215,7 @@ impl Body<'_, '_> {
             let types = &self.cx.out.types;
             types.list(env[i].targs) == types.list(env[first].targs)
         });
-        if !same {
+        if !same || self.awaits_pending_projection_arg(env[first].targs, targs) {
             return Some(Outcome::Ambiguous);
         }
         // The semantic view's goal takes the assumption under the
@@ -2484,12 +2504,21 @@ impl Body<'_, '_> {
         let key: (u32, Box<[TyId]>) = (owner, items.as_slice().into());
         let known = self.alias_proved.1.contains_key(&key);
         for b in bounds {
-            let instance = match applied {
+            let mut instance = match applied {
                 true => self.cx.out.types.list(b.targs).to_vec(),
                 false => self.cx.instantiate_pred(b, &items, Some(&parent)),
             };
             if instance.len() != targs.len() {
                 continue;
+            }
+            if instance[1..]
+                .iter()
+                .any(|&t| self.cx.out.types.has_projections(t))
+            {
+                let env = self.env();
+                for t in &mut instance[1..] {
+                    *t = self.cx.normalize_keeping(*t, &env);
+                }
             }
             self.inf.probe();
             let fits = instance
