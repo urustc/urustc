@@ -1026,6 +1026,27 @@ impl Cx<'_> {
                     w.tasks.push(Task::Expr(cond, 0));
                 }
             }
+            Kind::Range {
+                start: Some(start),
+                end: Some(end),
+                inclusive: true,
+            } => {
+                w.tasks.push(Task::Set(typed));
+                w.tasks.push(Task::Or(2, false));
+                w.tasks.push(Task::Expr(end, 0));
+                w.tasks.push(Task::Expr(start, 0));
+            }
+            Kind::Range { start, end, .. } => {
+                let count = u32::from(start.is_some()) + u32::from(end.is_some());
+                let own = typed && self.custom_drop(file, node);
+                w.tasks.push(Task::Or(count, own));
+                if let Some(end) = end {
+                    w.tasks.push(Task::Expr(end, extended));
+                }
+                if let Some(start) = start {
+                    w.tasks.push(Task::Expr(start, extended));
+                }
+            }
             Kind::Attributed { .. } => {
                 match crate::names::walk::active(ast, &source.configured, node) {
                     Some(owned) => w.tasks.push(Task::Expr(owned, ctx)),
@@ -1445,6 +1466,17 @@ pub fn value_needs_drop(
                 if qualified {
                     return true;
                 }
+            }
+            Kind::Range {
+                start,
+                end,
+                inclusive,
+            } if !(inclusive && start.is_some() && end.is_some()) => {
+                if custom(ty) {
+                    return true;
+                }
+                stack.extend(start);
+                stack.extend(end);
             }
             Kind::Attributed { .. } => {
                 match crate::names::walk::active(ast, &source.configured, node) {

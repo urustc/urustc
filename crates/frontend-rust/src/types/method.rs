@@ -639,8 +639,12 @@ impl Body<'_, '_> {
             }
             if let View::Var(var) = v {
                 // A numeric variable is a known step (rustc probes it by
-                // value and autoref, its `Self` selecting among impls).
-                if self.inf.var_kind(var) != VarKind::General {
+                // value and autoref, its `Self` selecting among impls),
+                // as is a pending GAT projection whose declared item
+                // bounds may decide a trait method call.
+                if self.inf.var_kind(var) != VarKind::General
+                    || self.has_pending_family_projection(t)
+                {
                     steps.push(t);
                 }
                 return Ok(());
@@ -1051,10 +1055,11 @@ impl Body<'_, '_> {
         adjusted: T,
         object_only: bool,
     ) -> TResult<Option<Cand>> {
-        let mut hits: Vec<Cand> = Vec::new();
+        let mut hits: Vec<(Cand, bool)> = Vec::new();
         for &(trait_def, method) in cands {
             self.inf.probe();
             let mut ok = false;
+            let mut proved = false;
             if let Some(vars) = self.receiver_vars(method, adjusted, None)
                 && (!object_only || self.is_object_for(vars[0], trait_def))
             {
@@ -1066,7 +1071,9 @@ impl Body<'_, '_> {
                     false => None,
                 };
                 self.sem.selected = NONE;
-                ok = self.query_goal(node, trait_def, &vars[..n])? != super::solve::Outcome::Failed;
+                let outcome = self.query_goal(node, trait_def, &vars[..n])?;
+                ok = outcome != super::solve::Outcome::Failed;
+                proved = outcome == super::solve::Outcome::Proved;
                 if ok && self.sem.selected != NONE && self.freshens_probe(subject) {
                     self.probe_instance(self.sem.selected, &vars[..n]);
                 }
@@ -1079,16 +1086,28 @@ impl Body<'_, '_> {
             }
             self.inf.rollback();
             if ok {
-                hits.push(Cand {
-                    method,
-                    origin: Origin::Lexical,
-                    assume: NONE,
-                });
+                hits.push((
+                    Cand {
+                        method,
+                        origin: Origin::Lexical,
+                        assume: NONE,
+                    },
+                    proved,
+                ));
+            }
+        }
+        if hits.len() > 1 && hits.iter().any(|&(_, p)| p) {
+            let mut inner = adjusted;
+            while let View::Reference(_, _, next) = self.view(inner) {
+                inner = next;
+            }
+            if self.has_pending_family_projection(inner) {
+                hits.retain(|&(_, p)| p);
             }
         }
         match hits.len() {
             0 => Ok(None),
-            1 => Ok(Some(hits[0])),
+            1 => Ok(Some(hits[0].0)),
             _ => Err(self.error(node, AMBIGUOUS_METHOD)),
         }
     }
@@ -1192,6 +1211,7 @@ impl Body<'_, '_> {
                         actual = inner;
                         formal = referent;
                     }
+                    View::Var(_) if self.has_pending_family_projection(actual) => return true,
                     View::Var(_) | View::Never | View::Len(_) => return false,
                     _ => return true,
                 },
@@ -1294,6 +1314,22 @@ impl Body<'_, '_> {
         };
         let first = *self.cx.out.types.list(params).first()?;
         let own = self.inf.instantiate(&mut self.cx.out.types, first, &vars);
+        // A pending rigid GAT projection (`<Self as Allocator>::BufferUninit<?T>`)
+        // is an unnormalized associated type, not a fresh reference/smart-pointer
+        // variable: do not unify it directly with `&mut Self` / `&Self` / `Box<Self>`
+        // at `borrow == 0` so autoref (`borrow == 1`/`2`) binds `Self` to it instead.
+        let (mut o, mut a) = (own, adjusted);
+        while let (View::Reference(mo, _, io), View::Reference(ma, _, ia)) =
+            (self.view(o), self.view(a))
+        {
+            if mo != ma {
+                return None;
+            }
+            (o, a) = (io, ia);
+        }
+        if !matches!(self.view(o), View::Var(_)) && self.has_pending_family_projection(a) {
+            return None;
+        }
         self.inf.unify(own, adjusted, &self.cx.out.types).ok()?;
         Some(vars)
     }
@@ -3022,11 +3058,14 @@ impl Body<'_, '_> {
                 Some(&term) => T::canon(term),
                 None => return Ok(None),
             },
-            DefKind::SelfType => match self.cx.out.traits.selfs.get(&base) {
-                Some(info) => T::canon(info.template),
-                None => match self.cx.out.inherent.selfs.get(&base) {
+            DefKind::SelfType => match self.trait_impl_self(node, base)? {
+                Some(template) => T::canon(template),
+                None => match self.cx.out.traits.selfs.get(&base) {
                     Some(info) => T::canon(info.template),
-                    None => return Ok(None),
+                    None => match self.cx.out.inherent.selfs.get(&base) {
+                        Some(info) => T::canon(info.template),
+                        None => return Ok(None),
+                    },
                 },
             },
             DefKind::Primitive => T::canon(self.cx.out.def_ty[base as usize]),

@@ -296,20 +296,43 @@ impl Eval<'_, '_> {
         Ok(Value::Union(variant, field - first, self.push(value)))
     }
 
-    /// `start..end`: its `Range` record.
+    /// A range expression (`..`, `a..`, `..b`, `a..b`, `..=b`, `a..=b`):
+    /// its `RangeInclusive::new` call for a source-core `a..=b`, else its
+    /// range aggregate record.
     pub fn range(
         &self,
         file: u32,
         node: NodeId,
-        values: [NodeId; 2],
+        (start, end, inclusive): (Option<NodeId>, Option<NodeId>, bool),
         depth: u32,
     ) -> EResult<Value> {
+        if let (Some(start), Some(end), true) = (start, end, inclusive)
+            && let Some(callee) =
+                self.cx
+                    .facts_at(file, node)
+                    .iter()
+                    .find_map(|&(_, fact)| match fact {
+                        Fact::Method { callee, .. } => Some(callee),
+                        _ => None,
+                    })
+        {
+            return self.call_item(file, node, callee, None, &[start, end], depth);
+        }
         let Some(Fact::Aggregate(variant)) = self.fact(file, node, 3) else {
             return Err(self.error(file, node, NOT_CONSTANT));
         };
-        let start = self.expr(file, values[0], depth)?;
-        let end = self.expr(file, values[1], depth)?;
-        Ok(Value::Adt(variant, self.push_all(&[start, end])))
+        self.construct_owned(file, node, variant)?;
+        let mut values = Vec::with_capacity(2);
+        if let Some(start) = start {
+            values.push(self.expr(file, start, depth)?);
+        }
+        if let Some(end) = end {
+            values.push(self.expr(file, end, depth)?);
+        }
+        if values.is_empty() {
+            return Ok(Value::Variant(variant));
+        }
+        Ok(Value::Adt(variant, self.push_all(&values)))
     }
 
     /// `value.field`.

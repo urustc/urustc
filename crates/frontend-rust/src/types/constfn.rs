@@ -423,6 +423,7 @@ impl Check<'_> {
                 | Kind::Unary { .. }
                 | Kind::Index { .. }
                 | Kind::Field { .. }
+                | Kind::Range { .. }
                     if let Some(callee) = self.method_callee(node) =>
                 {
                     walk::children(ast, node, children);

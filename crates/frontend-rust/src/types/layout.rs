@@ -50,7 +50,7 @@ use super::niche::{NicheKind, range_niche};
 use super::ty::{self, TyId, TyKind, Types};
 use super::{TResult, TypeError};
 use crate::literal::IntTy;
-use crate::names::{FxMap, NONE};
+use crate::names::{FxMap, FxSet, NONE};
 use crate::syntax::NodeId;
 
 /// The type of a node, and the definition it names, by file and node.
@@ -310,7 +310,9 @@ impl Layouts {
         }
         for child in children {
             if let Some(holders) = self.holders.get_mut(child) {
-                holders.push(ty);
+                if !holders.contains(&ty) {
+                    holders.push(ty);
+                }
                 self.holders.entry(ty).or_default();
             }
         }
@@ -477,15 +479,31 @@ fn relayout_recorded(
 ) -> TResult<()> {
     let seen = std::mem::replace(&mut out.recorded, adts.recorded.len());
     let new = &adts.recorded[seen.min(adts.recorded.len())..];
-    let mut work: Vec<TyId> = new.iter().rev().copied().collect();
-    work.retain(|&ty| (ty as usize) < from);
+    // `records_for` appends a parent before its by-value children, so
+    // popping `work` from the end updates children before parents. Any
+    // remaining ordering (or a child whose own record arrives in a later
+    // pass) is tracked by registering every newly recorded type's new
+    // storage children in `out.holders` before the worklist runs.
+    let mut work: Vec<TyId> = Vec::with_capacity(new.len());
+    let mut queued = FxSet::default();
+    let mut children = Vec::new();
+    for &ty in new {
+        if (ty as usize) < from && queued.insert(ty) {
+            work.push(ty);
+            children.clear();
+            storage_children(types, adts, out, ty, &mut children);
+            out.held_by(types, adts, ty, &children);
+        }
+    }
     while let Some(ty) = work.pop() {
+        queued.remove(&ty);
         let shape = |out: &Layouts| {
             let offsets = 0;
             let layout = out.layouts[ty as usize];
             (Layout { offsets, ..layout }, out.niches.get(&ty).copied())
         };
         let before = shape(out);
+        out.units.remove(&ty);
         let layout = layout_of(types, adts, k, out, ty)?;
         out.layouts[ty as usize] = layout;
         if out.source && !(out.compact && placed(types, adts, ty)) {
@@ -495,11 +513,24 @@ fn relayout_recorded(
         if before != shape(out)
             && let Some(holders) = out.holders.get(&ty)
         {
-            work.extend(holders.iter().rev());
+            for &h in holders.iter().rev() {
+                if queued.insert(h) {
+                    work.push(h);
+                }
+            }
         }
     }
-    for ty in new {
-        out.holders.remove(ty);
+    // Only drop a recorded type from `holders` once none of its storage
+    // children still await a record (children first, reverse of `new`).
+    for &ty in new.iter().rev() {
+        if !out.holders.contains_key(&ty) || adts.awaits_record(types, ty) {
+            continue;
+        }
+        children.clear();
+        storage_children(types, adts, out, ty, &mut children);
+        if !children.iter().any(|c| out.holders.contains_key(c)) {
+            out.holders.remove(&ty);
+        }
     }
     Ok(())
 }

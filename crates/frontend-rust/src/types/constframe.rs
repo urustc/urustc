@@ -643,7 +643,7 @@ impl Eval<'_, '_> {
 
     /// A call of `const fn` item type `fn_ty` on `receiver` (a method
     /// call's) and `args`.
-    fn call_item(
+    pub(super) fn call_item(
         &self,
         file: u32,
         node: NodeId,

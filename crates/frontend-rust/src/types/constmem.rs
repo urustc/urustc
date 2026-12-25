@@ -73,6 +73,9 @@ pub struct Pointer {
     /// The alignment its address guarantees, as its log2 plus one (a raw
     /// borrow's of a whole local); 0 when unknown.
     pub(super) align: u8,
+    /// Whether the pointer came from reinterpreting an immutable reference
+    /// (reads decode from the cell's byte image; writes are rejected).
+    pub(super) readonly: bool,
 }
 
 /// Pointers are equal when they name the same storage the same way.
@@ -97,11 +100,16 @@ impl Pointer {
 pub(super) struct Place {
     pub slot: Slot,
     pub view: Option<MTy>,
+    pub readonly: bool,
 }
 
 impl Place {
     pub(super) fn plain(slot: Slot) -> Place {
-        Place { slot, view: None }
+        Place {
+            slot,
+            view: None,
+            readonly: false,
+        }
     }
 }
 
@@ -264,6 +272,7 @@ impl Eval<'_, '_> {
             return Ok(Place {
                 slot: Slot::Arena(at),
                 view: Some(view),
+                readonly: false,
             });
         }
         let cell = self.push(value);
@@ -405,6 +414,7 @@ impl Eval<'_, '_> {
         Ok(Place {
             slot,
             view: p.view(),
+            readonly: p.readonly,
         })
     }
 
@@ -421,6 +431,7 @@ impl Eval<'_, '_> {
             ty,
             env,
             align: 0,
+            readonly: place.readonly,
         }
     }
 
@@ -455,6 +466,7 @@ impl Eval<'_, '_> {
             ty: NONE,
             env: NONE,
             align: 0,
+            readonly: false,
         })
     }
 
@@ -744,6 +756,9 @@ impl Eval<'_, '_> {
         access: MTy,
         value: Value,
     ) -> EResult<()> {
+        if place.readonly {
+            return Err(self.error(file, node, NOT_CONSTANT));
+        }
         let value = match place.view {
             Some(storage) if !self.same_ty(storage, access, 0) => {
                 let old = self.read(place.slot);
@@ -865,6 +880,9 @@ impl Eval<'_, '_> {
             return Err(self.error(file, node, super::constintrinsic::NOT_IMPLEMENTED));
         };
         let place = self.pointee(file, node, p)?;
+        if place.readonly {
+            return Err(self.error(file, node, NOT_CONSTANT));
+        }
         if count == 0 {
             return Ok(Value::Unit);
         }
@@ -905,7 +923,8 @@ impl Eval<'_, '_> {
         let mut stack = vec![value];
         while let Some(value) = stack.pop() {
             let (first, len) = match value {
-                Value::Mut(_) => return true,
+                Value::Mut(p) if !p.readonly => return true,
+                Value::Mut(_) => continue,
                 Value::Tuple(first, len) | Value::Array(first, len) => (first, len),
                 Value::Adt(variant, first) => {
                     (first, self.cx.out.records.variants[variant as usize].count)

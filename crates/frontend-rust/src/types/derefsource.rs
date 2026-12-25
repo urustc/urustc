@@ -723,7 +723,10 @@ impl Body<'_, '_> {
     /// itself has the methods of the traits in scope, each an undecided
     /// obligation.
     pub(super) fn known_receiver(&mut self, node: NodeId, recv: T, name: &str) -> TResult<()> {
-        if recv.as_canon().is_some() || !self.derefs_unknown(recv)? {
+        if recv.as_canon().is_some()
+            || self.has_pending_family_projection(recv)
+            || !self.derefs_unknown(recv)?
+        {
             return Ok(());
         }
         if !self.goals.is_empty() {
@@ -763,7 +766,9 @@ impl Body<'_, '_> {
     fn ends_unknown(&mut self, mut t: T) -> TResult<bool> {
         for _ in 0..MAX_DEREFS {
             t = match self.view(t) {
-                View::Var(_) => return Ok(self.is_general(t)),
+                View::Var(_) => {
+                    return Ok(self.is_general(t) && !self.has_pending_family_projection(t));
+                }
                 View::Reference(_, _, referent) => referent,
                 View::Pointer(_, pointee) if self.cx.k.edition_of(self.file) != Edition::E2015 => {
                     pointee

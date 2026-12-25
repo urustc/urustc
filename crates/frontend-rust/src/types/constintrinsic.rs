@@ -570,11 +570,29 @@ impl Eval<'_, '_> {
             }),
             _ if from_p.ty == super::ty::STR => Some(MTy::closed(super::ty::U8)),
             _ => None,
-        }?;
-        if !self.same_ty(elem, to_p, 0) {
-            return None;
+        };
+        if let Some(elem) = elem
+            && self.same_ty(elem, to_p, 0)
+        {
+            return self.slice_elem_ptr(at);
         }
-        self.slice_elem_ptr(at)
+        // Reinterpreting an immutable pointer inside the constant machine
+        // (`&[u8; N] as *const [u8; N] as *const [AsciiByte; N]`): retarget
+        // the referent cell as a read-only storage pointer so a dereference
+        // decodes the target type from its byte image.
+        if self.machine.borrow().active()
+            && let Some(cell) = self.slice_ptr_cell(at)
+            && !matches!(self.get(cell), Value::Str(..))
+        {
+            let p = super::constmem::Pointer {
+                readonly: true,
+                ..self.pointer_to(super::constmem::Place::plain(
+                    super::constframe::Slot::Arena(cell),
+                ))
+            };
+            return Some(Value::Mut(self.retarget(p, from_p, to_p)));
+        }
+        None
     }
 
     /// Creates a thin element pointer at offset 0 into immutable array,

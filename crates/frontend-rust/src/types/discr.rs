@@ -889,7 +889,10 @@ impl Cx<'_> {
                 // Its member of a const impl is allowed, as a call's (core's
                 // `type_id::<Self>() == type_id::<()>()` through `const
                 // impl PartialEq for TypeId`).
-                Kind::Binary { .. } | Kind::Unary { .. } | Kind::Index { .. } => {
+                Kind::Binary { .. }
+                | Kind::Unary { .. }
+                | Kind::Index { .. }
+                | Kind::Range { .. } => {
                     let method = self.scanned_method(file, node, typed, &methods);
                     // An array's constant subslice is a call of its `Index`.
                     if let Kind::Index { index, .. } = ast.node(node).kind
@@ -1637,10 +1640,10 @@ impl Eval<'_, '_> {
             Kind::MethodCall(_) => self.method_call(file, node, depth),
             Kind::Struct { fields, base, .. } => self.record(file, node, fields, base, depth),
             Kind::Range {
-                start: Some(start),
-                end: Some(end),
-                ..
-            } => self.range(file, node, [start, end], depth),
+                start,
+                end,
+                inclusive,
+            } => self.range(file, node, (start, end, inclusive), depth),
             Kind::Field { .. }
             | Kind::Index { .. }
             | Kind::Unary {

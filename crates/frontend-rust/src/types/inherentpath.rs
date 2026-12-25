@@ -23,16 +23,55 @@ impl Body<'_, '_> {
     /// refuses a generic `Self` elsewhere (`fn f() -> [u8; Self::N]` in
     /// `impl<T> S<T>`; the reference accepts it).
     fn anon_self(&self, node: NodeId, base: u32) -> TResult<()> {
+        self.check_anon_self(node, self.cx.out.inherent.selfs[&base].template)
+    }
+
+    fn check_anon_self(&self, node: NodeId, template: TyId) -> TResult<()> {
         let key = node_key(self.file, self.root.index());
         let Some(&(_, false)) = self.cx.k.anon_scopes.get(&key) else {
             return Ok(());
         };
-        let template = self.cx.out.inherent.selfs[&base].template;
         let types = &self.cx.out.types;
         match types.has_params(template) || types.has_regions(template) {
             true => Err(self.error(node, GENERIC_SELF)),
             false => Ok(()),
         }
+    }
+
+    /// The `Self` type of trait impl `base`, lowering its target type on
+    /// demand when an anonymous constant inside the impl's own header
+    /// (`impl From<[u8; Self::MAX_LEN]> for AeadKey`) names `Self` before
+    /// [`super::Cx::trait_impl_header`] records [`super::traits::Traits::selfs`].
+    pub(super) fn trait_impl_self(&mut self, node: NodeId, base: u32) -> TResult<Option<TyId>> {
+        if !self.cx.out.traits.impl_of.contains_key(&base) {
+            return Ok(None);
+        }
+        let template = match self.cx.out.traits.selfs.get(&base) {
+            Some(info) => info.template,
+            None => {
+                if self.def != self.cx.k.root_def {
+                    return Ok(None);
+                }
+                let (file, _, item) = self.cx.item_of(base);
+                let crate::syntax::ItemKind::Impl { ty: target, .. } = item.kind else {
+                    return Ok(None);
+                };
+                let lifetimes = self.cx.lifetime_params(file, item.generics)?;
+                let mut nodes = Vec::new();
+                let mut lower =
+                    super::elab::Lower::new(file, super::elab::Mode::Signature, None, &mut nodes);
+                lower.push_impl_frame(lifetimes);
+                let t = self.cx.lower(&mut lower, target)?;
+                let Some(template) = t.as_canon() else {
+                    return Ok(None);
+                };
+                template
+            }
+        };
+        if self.def == self.cx.k.root_def {
+            self.check_anon_self(node, template)?;
+        }
+        Ok(Some(template))
     }
 
     /// The inherent member function a type-relative value path
@@ -93,8 +132,8 @@ impl Body<'_, '_> {
         };
         let t = match (own_impl, trait_impl) {
             (true, _) => T::canon(self.cx.out.inherent.selfs[&base].template),
-            (false, true) => match self.cx.out.traits.selfs.get(&base) {
-                Some(info) => T::canon(info.template),
+            (false, true) => match self.trait_impl_self(node, base)? {
+                Some(template) => T::canon(template),
                 None => return Ok(None),
             },
             (false, false) if primitive => T::canon(self.cx.out.def_ty[base as usize]),
