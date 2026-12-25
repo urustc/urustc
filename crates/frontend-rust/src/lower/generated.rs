@@ -336,9 +336,10 @@ impl<'a> Lower<'a> {
 
     /// Lowers the ordered blocks and the pads after them.
     fn blocks(&mut self, frame: Frame) -> LResult<()> {
-        let order = std::mem::take(&mut self.f.order);
-        let lowered = order.iter().try_for_each(|&b| self.block(frame, b));
-        self.f.order = order;
+        let lowered = (0..self.f.order.len()).try_for_each(|i| {
+            let b = self.f.order[i];
+            self.block(frame, b)
+        });
         self.f.visited.fill(false);
         lowered?;
         self.eh_finish(frame)?;

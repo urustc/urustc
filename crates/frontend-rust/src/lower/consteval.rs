@@ -88,6 +88,8 @@ pub(super) enum Base {
 pub(super) enum Stop {
     /// A construct outside the evaluator.
     Unsupported,
+    /// The evaluator's step budget was exhausted.
+    Budget,
     /// The value of constant or static `def` is not evaluated yet.
     Need(u32),
     /// An evaluation error: an overflow, an out-of-bounds index, a limit.
@@ -98,6 +100,8 @@ pub(super) enum Stop {
     /// ([`super::machine`] decides and runs the statement again).
     StaticOnly(&'static str),
 }
+
+pub(super) const WALK_LIMIT: &str = "constant execution step limit exceeded";
 
 pub(super) const OVERFLOW: &str = "constant integer arithmetic overflows or divides by zero";
 const NEGATION: &str = "constant negation overflows";
@@ -122,6 +126,14 @@ const PROVENANCE_WORD: &str = "symbolic pointer read requires one complete prove
 
 pub(super) type EResult<V> = Result<V, Stop>;
 
+/// Cached single-store `Role::Merge` summary for one body, built lazily
+/// once per body and shared across every promoted evaluation of that body.
+pub struct BodyMerges {
+    pub body: usize,
+    pub frame: Frame,
+    pub map: FxMap<u32, u32>,
+}
+
 /// One body's evaluated values and places, and in the machine its local
 /// slots.
 pub(super) struct Eval {
@@ -140,10 +152,6 @@ pub(super) struct Eval {
     /// The activation's serial number: its locals' storage objects are
     /// recorded under it ([`super::data::Data::local_objects`]).
     pub serial: u32,
-    /// For a promoted borrow's walk (`!machine`), each `Role::Merge` local
-    /// of the body with a single whole store across reachable blocks,
-    /// mapped to that stored value (built lazily on first local encounter).
-    pub merges: Option<FxMap<u32, u32>>,
 }
 
 impl Eval {
@@ -181,7 +189,6 @@ impl Lower<'_> {
             homes: FxMap::default(),
             temporaries: FxMap::default(),
             serial: 0,
-            merges: None,
         }
     }
 
@@ -221,6 +228,7 @@ impl Lower<'_> {
             match self.walk(&mut e, v) {
                 Ok(value) => break Some(value),
                 Err(Stop::Unsupported) => return Err(self.error(frame, node, UNSUPPORTED)),
+                Err(Stop::Budget) => return Err(self.error(frame, node, WALK_LIMIT)),
                 Err(Stop::Fault(_) | Stop::StaticOnly(_)) => break None,
                 Err(Stop::Need(def)) => self.evaluate(def)?,
             }
@@ -238,7 +246,7 @@ impl Lower<'_> {
         while let Some((node, expanded)) = stack.pop() {
             steps += 1;
             if steps > 1 << 20 {
-                return Err(Stop::Unsupported);
+                return Err(Stop::Budget);
             }
             let done = |e: &Eval, n: Node| match n {
                 Node::Value(v) => e.vals.contains(v),
@@ -250,7 +258,7 @@ impl Lower<'_> {
             if !expanded {
                 stack.push((node, true));
                 inputs.clear();
-                self.node_inputs(e, node, &mut inputs);
+                self.node_inputs(e.frame, node, &mut inputs);
                 stack.extend(inputs.iter().filter(|&&n| !done(e, n)).map(|&n| (n, false)));
                 continue;
             }
@@ -269,14 +277,12 @@ impl Lower<'_> {
     }
 
     /// The values and projections `node` is computed from.
-    fn node_inputs(&self, e: &mut Eval, node: Node, out: &mut Vec<Node>) {
-        let frame = e.frame;
-        let place_input = |this: &Self, e: &mut Eval, place: Place, out: &mut Vec<Node>| match place
-        {
+    fn node_inputs(&mut self, frame: Frame, node: Node, out: &mut Vec<Node>) {
+        let place_input = |this: &mut Self, place: Place, out: &mut Vec<Node>| match place {
             Place::Temporary(t) => out.push(Node::Value(t)),
             Place::Projection(p) => out.push(Node::Proj(p)),
             Place::Local(l) => {
-                if let Some(v) = this.merge_value(e, l) {
+                if let Some(v) = this.merge_value(frame, l) {
                     out.push(Node::Value(v));
                 }
             }
@@ -285,7 +291,7 @@ impl Lower<'_> {
         match node {
             Node::Proj(p) => {
                 let proj = self.b.projections[frame.projections + p as usize];
-                place_input(self, e, proj.base, out);
+                place_input(self, proj.base, out);
                 for value in proj.kind.operands() {
                     out.push(Node::Value(value));
                 }
@@ -306,85 +312,62 @@ impl Lower<'_> {
                     out.push(Node::Value(left));
                     out.push(Node::Value(right));
                 }
-                Rvalue::Read(place) | Rvalue::Borrow(place) => place_input(self, e, place, out),
+                Rvalue::Read(place) | Rvalue::Borrow(place) => place_input(self, place, out),
                 _ => {}
             },
         }
     }
 
-    /// The single stored value of `Role::Merge` local `local` across the
-    /// current body's reachable blocks, when that local has exactly one
-    /// whole store and no partial stores or mutable borrows: promoted
-    /// single-completion control flow (`&(1 + loop { break 1 })`,
-    /// `&('a: { break 'a 1 })`, `&(if c { 1 } else { return &0 })`).
-    fn merge_value(&self, e: &mut Eval, local: u32) -> Option<u32> {
-        if self.b.locals[e.frame.locals + local as usize].role != Role::Merge {
-            return None;
-        }
-        let merges = e.merges.get_or_insert_with(|| self.collect_merges(e.frame));
-        merges.get(&local).copied()
+    /// Whether `frame`'s arena bases and metadata match body `body`.
+    fn frame_matches_body(&self, body: usize, frame: Frame) -> bool {
+        let Some(record) = self.b.bodies.get(body) else {
+            return false;
+        };
+        let [locals, values, _, blocks, projections] = self.b.ranges(body);
+        record.source.0 == frame.file
+            && record.result == frame.result
+            && locals.start == frame.locals
+            && values.start == frame.values
+            && blocks.start == frame.blocks
+            && projections.start == frame.projections
     }
 
-    /// Collects the single-store `Role::Merge` locals of the body at
-    /// `frame` across its reachable blocks.
-    fn collect_merges(&self, frame: Frame) -> FxMap<u32, u32> {
-        let blocks_range = self.b.ranges(self.f.body)[3].clone();
-        if blocks_range.start != frame.blocks {
-            return FxMap::default();
+    /// The body index owning `frame`, verifying all frame bases explicitly.
+    fn body_of_frame(&self, frame: Frame) -> Option<usize> {
+        if self.frame_matches_body(self.f.body, frame) {
+            return Some(self.f.body);
         }
-        let blocks = &self.b.blocks[blocks_range];
-        let (mut visited, mut stack, mut order) = (Vec::new(), Vec::new(), Vec::new());
-        crate::bodies::reverse_postorder(blocks, &[0], &mut visited, &mut stack, &mut order);
-        let root_local = |mut place: Place| -> Option<(u32, bool)> {
-            let mut projected = false;
-            while let Place::Projection(p) = place {
-                projected = true;
-                place = self.b.projections[frame.projections + p as usize].base;
-            }
-            match place {
-                Place::Local(l) if self.b.locals[frame.locals + l as usize].role == Role::Merge => {
-                    Some((l, projected))
-                }
-                _ => None,
-            }
+        (0..self.b.bodies.len()).find(|&at| self.frame_matches_body(at, frame))
+    }
+
+    /// The single stored value of `Role::Merge` local `local` across the
+    /// body's reachable blocks, when that local has exactly one whole store
+    /// and no partial stores or mutable borrows: promoted single-completion
+    /// control flow (`&(1 + loop { break 1 })`, `&('a: { break 'a 1 })`,
+    /// `&(if c { 1 } else { return &0 })`). Cached lazily once per body on
+    /// `self.f.merges`.
+    fn merge_value(&mut self, frame: Frame, local: u32) -> Option<u32> {
+        if self.b.locals[frame.locals + local as usize].role != Role::Merge {
+            return None;
+        }
+        if let Some(cached) = &self.f.merges
+            && cached.frame == frame
+            && self.frame_matches_body(cached.body, frame)
+        {
+            return cached.map.get(&local).copied();
+        }
+        let body = self.body_of_frame(frame)?;
+        let blocks = &self.b.blocks[self.b.ranges(body)[3].clone()];
+        let (map, _scanned) = if body == self.f.body && !self.f.order.is_empty() {
+            collect_merges_in(self.b, &self.typed.types, frame, blocks, &self.f.order)
+        } else {
+            let (mut visited, mut stack, mut order) = (Vec::new(), Vec::new(), Vec::new());
+            crate::bodies::reverse_postorder(blocks, &[0], &mut visited, &mut stack, &mut order);
+            collect_merges_in(self.b, &self.typed.types, frame, blocks, &order)
         };
-        let mut found: FxMap<u32, u32> = FxMap::default();
-        for block in order {
-            let b = blocks[block as usize];
-            for stmt in &self.b.stmts[b.first as usize..b.end as usize] {
-                match stmt.kind {
-                    crate::bodies::StmtKind::Store { place, value } => {
-                        let Some((l, projected)) = root_local(place) else {
-                            continue;
-                        };
-                        if projected {
-                            found.insert(l, NONE);
-                        } else {
-                            found
-                                .entry(l)
-                                .and_modify(|prev| *prev = NONE)
-                                .or_insert(value);
-                        }
-                    }
-                    crate::bodies::StmtKind::Value(v) => {
-                        let rec = self.b.values[frame.values + v as usize];
-                        if let Rvalue::Borrow(place) = rec.rvalue
-                            && matches!(
-                                self.typed.types.kind(rec.ty),
-                                TyKind::Reference { mutable: true, .. }
-                                    | TyKind::Pointer { mutable: true, .. }
-                            )
-                            && let Some((l, _)) = root_local(place)
-                        {
-                            found.insert(l, NONE);
-                        }
-                    }
-                    _ => {}
-                }
-            }
-        }
-        found.retain(|_, v| *v != NONE);
-        found
+        let result = map.get(&local).copied();
+        self.f.merges = Some(BodyMerges { body, frame, map });
+        result
     }
 
     /// Pointer value `inner` of type `from` retyped as `to` at value `v`,
@@ -676,7 +659,7 @@ impl Lower<'_> {
             Place::Temporary(t) => Base::Temp(t),
             Place::Projection(p) => return self.ev_formed(e, p),
             Place::Local(l) if e.machine => e.base(Base::Local(l)),
-            Place::Local(l) => match e.merges.as_ref().and_then(|m| m.get(&l).copied()) {
+            Place::Local(l) => match self.merge_value(e.frame, l) {
                 Some(v) => Base::Temp(v),
                 None => return Err(Stop::Unsupported),
             },
@@ -1626,10 +1609,81 @@ fn sign_extend(bits: u128, bytes: u32) -> i128 {
     ((bits << shift) as i128) >> shift
 }
 
+/// Scans `order`'s reachable blocks of `frame` once to find every
+/// `Role::Merge` local with exactly one whole store and no projected stores
+/// or mutable borrows. Returns `(map, scanned_stmts)`.
+fn collect_merges_in(
+    b: &crate::bodies::Bodies,
+    types: &crate::types::ty::Types,
+    frame: Frame,
+    blocks: &[crate::bodies::Block],
+    order: &[u32],
+) -> (FxMap<u32, u32>, usize) {
+    let root_local = |mut place: Place| -> Option<(u32, bool)> {
+        let mut projected = false;
+        while let Place::Projection(p) = place {
+            projected = true;
+            place = b.projections[frame.projections + p as usize].base;
+        }
+        match place {
+            Place::Local(l) if b.locals[frame.locals + l as usize].role == Role::Merge => {
+                Some((l, projected))
+            }
+            _ => None,
+        }
+    };
+    let mut found: FxMap<u32, u32> = FxMap::default();
+    let mut scanned = 0usize;
+    for &block in order {
+        let blk = blocks[block as usize];
+        for stmt in &b.stmts[blk.first as usize..blk.end as usize] {
+            scanned += 1;
+            match stmt.kind {
+                crate::bodies::StmtKind::Store { place, value } => {
+                    let Some((l, projected)) = root_local(place) else {
+                        continue;
+                    };
+                    if projected {
+                        found.insert(l, NONE);
+                    } else {
+                        found
+                            .entry(l)
+                            .and_modify(|prev| *prev = NONE)
+                            .or_insert(value);
+                    }
+                }
+                crate::bodies::StmtKind::Value(v) => {
+                    let rec = b.values[frame.values + v as usize];
+                    if let Rvalue::Borrow(place) = rec.rvalue
+                        && matches!(
+                            types.kind(rec.ty),
+                            TyKind::Reference { mutable: true, .. }
+                                | TyKind::Pointer { mutable: true, .. }
+                        )
+                        && let Some((l, _)) = root_local(place)
+                    {
+                        found.insert(l, NONE);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    found.retain(|_, v| *v != NONE);
+    (found, scanned)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{float_binary, float_bits};
+    use super::{collect_merges_in, float_binary, float_bits};
+    use crate::bodies::{
+        Block, Bodies, Local, Place, ProjKind, Projection, Role, Rvalue, Stmt, StmtKind, Term,
+        Value,
+    };
+    use crate::lower::func::Frame;
+    use crate::names::NONE;
     use crate::syntax::BinOp;
+    use crate::types::ty::{self, Region, TyKind, Types};
 
     #[test]
     fn computed_nans_are_canonical() {
@@ -1639,5 +1693,157 @@ mod tests {
         // 0.0 / 0.0 in f32.
         let quotient = float_binary(BinOp::Div, 4, 0, 0, 4).expect("divides");
         assert_eq!(quotient[0].bits, 0x7fc0_0000);
+    }
+
+    #[test]
+    fn collect_merges_handles_single_two_projected_and_mut_borrow() {
+        let mut types = Types::new();
+        let mut_ref_u32 = types.intern(TyKind::Reference {
+            region: Region::STATIC,
+            mutable: true,
+            referent: ty::U32,
+        });
+        let mut b = Bodies::default();
+        // 4 merge locals:
+        // l0: single whole store v0 (eligible)
+        // l1: two whole stores v0, v1 (disqualified)
+        // l2: projected store l2.0 = v0 (disqualified)
+        // l3: single whole store v0 + escaped &mut l3 (disqualified)
+        for _ in 0..4 {
+            b.locals.push(Local {
+                ty: ty::U32,
+                def: NONE,
+                role: Role::Merge,
+                parent: NONE,
+                source: 0,
+                mutable: false,
+            });
+        }
+        b.values.push(Value {
+            ty: ty::U32,
+            rvalue: Rvalue::Unit,
+        });
+        b.values.push(Value {
+            ty: ty::U32,
+            rvalue: Rvalue::Unit,
+        });
+        b.values.push(Value {
+            ty: mut_ref_u32,
+            rvalue: Rvalue::Borrow(Place::Local(3)),
+        });
+        b.projections.push(Projection {
+            base: Place::Local(2),
+            kind: ProjKind::Field(0),
+            ty: ty::U32,
+        });
+        b.stmts.extend([
+            Stmt {
+                source: 0,
+                kind: StmtKind::Store {
+                    place: Place::Local(0),
+                    value: 0,
+                },
+            },
+            Stmt {
+                source: 0,
+                kind: StmtKind::Store {
+                    place: Place::Local(1),
+                    value: 0,
+                },
+            },
+            Stmt {
+                source: 0,
+                kind: StmtKind::Store {
+                    place: Place::Local(1),
+                    value: 1,
+                },
+            },
+            Stmt {
+                source: 0,
+                kind: StmtKind::Store {
+                    place: Place::Projection(0),
+                    value: 0,
+                },
+            },
+            Stmt {
+                source: 0,
+                kind: StmtKind::Store {
+                    place: Place::Local(3),
+                    value: 0,
+                },
+            },
+            Stmt {
+                source: 0,
+                kind: StmtKind::Value(2),
+            },
+        ]);
+        let blocks = [Block {
+            first: 0,
+            end: b.stmts.len() as u32,
+            term: Term::Return(0),
+            source: 0,
+        }];
+        let frame = Frame {
+            file: 0,
+            locals: 0,
+            values: 0,
+            blocks: 0,
+            projections: 0,
+            result: ty::U32,
+        };
+        let (map, scanned) = collect_merges_in(&b, &types, frame, &blocks, &[0]);
+        assert_eq!(scanned, b.stmts.len());
+        assert_eq!(map.get(&0), Some(&0));
+        assert_eq!(map.get(&1), None);
+        assert_eq!(map.get(&2), None);
+        assert_eq!(map.get(&3), None);
+    }
+
+    #[test]
+    fn collect_merges_single_pass_over_many_independent_merges() {
+        let types = Types::new();
+        let mut b = Bodies::default();
+        let count = 256u32;
+        for i in 0..count {
+            b.locals.push(Local {
+                ty: ty::U32,
+                def: NONE,
+                role: Role::Merge,
+                parent: NONE,
+                source: 0,
+                mutable: false,
+            });
+            b.values.push(Value {
+                ty: ty::U32,
+                rvalue: Rvalue::Unit,
+            });
+            b.stmts.push(Stmt {
+                source: 0,
+                kind: StmtKind::Store {
+                    place: Place::Local(i),
+                    value: i,
+                },
+            });
+        }
+        let blocks = [Block {
+            first: 0,
+            end: b.stmts.len() as u32,
+            term: Term::Return(0),
+            source: 0,
+        }];
+        let frame = Frame {
+            file: 0,
+            locals: 0,
+            values: 0,
+            blocks: 0,
+            projections: 0,
+            result: ty::U32,
+        };
+        let (map, scanned) = collect_merges_in(&b, &types, frame, &blocks, &[0]);
+        assert_eq!(scanned, count as usize);
+        assert_eq!(map.len(), count as usize);
+        for i in 0..count {
+            assert_eq!(map.get(&i), Some(&i));
+        }
     }
 }

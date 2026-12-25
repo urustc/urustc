@@ -76,12 +76,15 @@ pub struct Pointer {
     /// Whether the pointer came from reinterpreting an immutable reference
     /// (reads decode from the cell's byte image; writes are rejected).
     pub(super) readonly: bool,
+    /// Byte offset inside the reinterpreted storage allocation.
+    pub(super) offset: u64,
 }
 
 /// Pointers are equal when they name the same storage the same way.
 impl PartialEq for Pointer {
     fn eq(&self, other: &Pointer) -> bool {
-        (self.at, self.serial, self.ty, self.env) == (other.at, other.serial, other.ty, other.env)
+        (self.at, self.serial, self.ty, self.env, self.offset)
+            == (other.at, other.serial, other.ty, other.env, other.offset)
     }
 }
 
@@ -101,6 +104,7 @@ pub(super) struct Place {
     pub slot: Slot,
     pub view: Option<MTy>,
     pub readonly: bool,
+    pub offset: u64,
 }
 
 impl Place {
@@ -109,6 +113,7 @@ impl Place {
             slot,
             view: None,
             readonly: false,
+            offset: 0,
         }
     }
 }
@@ -273,6 +278,7 @@ impl Eval<'_, '_> {
                 slot: Slot::Arena(at),
                 view: Some(view),
                 readonly: false,
+                offset: 0,
             });
         }
         let cell = self.push(value);
@@ -415,6 +421,7 @@ impl Eval<'_, '_> {
             slot,
             view: p.view(),
             readonly: p.readonly,
+            offset: p.offset,
         })
     }
 
@@ -432,6 +439,7 @@ impl Eval<'_, '_> {
             env,
             align: 0,
             readonly: place.readonly,
+            offset: place.offset,
         }
     }
 
@@ -467,6 +475,7 @@ impl Eval<'_, '_> {
             env: NONE,
             align: 0,
             readonly: false,
+            offset: 0,
         })
     }
 
@@ -714,7 +723,10 @@ impl Eval<'_, '_> {
     /// reinterpretation.
     pub(super) fn load_plain(&self, file: u32, node: NodeId, value: Value) -> EResult<Value> {
         match value {
-            Value::Ref(at) => Ok(self.get(at)),
+            Value::Ref(at) => match self.slice_ptr_cell(at) {
+                Some(cell) => Ok(self.get(cell)),
+                None => Err(self.error(file, node, super::constval::OUT_OF_BOUNDS)),
+            },
             Value::Mut(p) => {
                 let place = self.pointee(file, node, p)?;
                 self.plain_read(file, node, place)
@@ -740,8 +752,8 @@ impl Eval<'_, '_> {
     ) -> EResult<Value> {
         let value = self.read(place.slot);
         match place.view {
-            Some(storage) if !self.same_ty(storage, access, 0) => {
-                self.reinterpret_read(file, node, value, storage, access)
+            Some(storage) if place.offset != 0 || !self.same_ty(storage, access, 0) => {
+                self.reinterpret_read_at(file, node, value, storage, access, place.offset)
             }
             _ => Ok(value),
         }
@@ -803,7 +815,7 @@ impl Eval<'_, '_> {
     }
 
     /// `m` under an environment that outlives the frames.
-    fn kept(&self, m: MTy) -> MTy {
+    pub(super) fn kept(&self, m: MTy) -> MTy {
         if !self.cx.out.types.has_params(m.ty) {
             return MTy::closed(m.ty);
         }
@@ -813,7 +825,7 @@ impl Eval<'_, '_> {
         }
     }
 
-    /// `value` of type `storage` read as `access` from its byte image.
+    /// `value` of type `storage` read as `access` from its byte image at offset 0.
     pub(super) fn reinterpret_read(
         &self,
         file: u32,
@@ -822,8 +834,21 @@ impl Eval<'_, '_> {
         storage: MTy,
         access: MTy,
     ) -> EResult<Value> {
-        let image = self.storage_image(file, node, value, storage, access)?;
-        self.decode(access, &image, 0, 0)
+        self.reinterpret_read_at(file, node, value, storage, access, 0)
+    }
+
+    /// `value` of type `storage` read as `access` from its byte image at `offset`.
+    fn reinterpret_read_at(
+        &self,
+        file: u32,
+        node: NodeId,
+        value: Value,
+        storage: MTy,
+        access: MTy,
+        offset: u64,
+    ) -> EResult<Value> {
+        let image = self.storage_image_at(file, node, value, storage, access, offset)?;
+        self.decode(access, &image, offset, 0)
             .map_err(|e| self.layout_error(file, node, e, false))
     }
 
@@ -854,16 +879,69 @@ impl Eval<'_, '_> {
         storage: MTy,
         access: MTy,
     ) -> EResult<Image> {
-        let layout = |e| self.layout_error(file, node, e, false);
-        let size = self.layout(storage, 0).map_err(layout)?.size;
-        let needed = self.layout(access, 0).map_err(layout)?.size;
-        if needed > size || size > MAX_IMAGE {
-            return Err(self.error(file, node, NOT_CONSTANT));
+        self.storage_image_at(file, node, value, storage, access, 0)
+    }
+
+    /// Encodes `value` of type `storage` (including unsized slice or `str`
+    /// storage) into a byte image when `offset..offset + needed` fits within
+    /// `storage` and [`MAX_IMAGE`].
+    pub(super) fn slice_storage_image(
+        &self,
+        value: Value,
+        storage: MTy,
+        offset: u64,
+        needed: u64,
+    ) -> Option<Image> {
+        let resolved = self.resolve(storage)?;
+        let size = match self.cx.out.types.kind(resolved.ty) {
+            TyKind::Slice(elem) => {
+                let stride = self
+                    .layout(
+                        MTy {
+                            ty: elem,
+                            env: resolved.env,
+                        },
+                        0,
+                    )
+                    .ok()?
+                    .size;
+                let count = match value {
+                    Value::Array(_, len) | Value::Str(_, len) => u64::from(len),
+                    Value::Repeat(_, count) => count,
+                    _ => return None,
+                };
+                count.checked_mul(stride)?
+            }
+            _ if resolved.ty == super::ty::STR => match value {
+                Value::Str(_, len) | Value::Array(_, len) => u64::from(len),
+                Value::Repeat(_, count) => count,
+                _ => return None,
+            },
+            _ => self.layout(storage, 0).ok()?.size,
+        };
+        if offset.checked_add(needed).is_none_or(|end| end > size) || size > MAX_IMAGE {
+            return None;
         }
         let mut image = Image::new(size);
-        self.encode(value, storage, &mut image, 0, 0)
-            .map_err(layout)?;
-        Ok(image)
+        self.encode(value, storage, &mut image, 0, 0).ok()?;
+        Some(image)
+    }
+
+    /// The byte image of `value` of type `storage` (including unsized slice
+    /// or `str` storage), which an access of type `access` at `offset` must fit.
+    fn storage_image_at(
+        &self,
+        file: u32,
+        node: NodeId,
+        value: Value,
+        storage: MTy,
+        access: MTy,
+        offset: u64,
+    ) -> EResult<Image> {
+        let layout = |e| self.layout_error(file, node, e, false);
+        let needed = self.layout(access, 0).map_err(layout)?.size;
+        self.slice_storage_image(value, storage, offset, needed)
+            .ok_or_else(|| self.error(file, node, NOT_CONSTANT))
     }
 
     /// `write_bytes::<access>(dst, byte, count)`: `count` values of

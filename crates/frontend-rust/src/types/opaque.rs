@@ -515,7 +515,7 @@ impl Typed {
             (s.sig, s.call, s.fields) = (sig, call, fields);
         }
         for ((id, targs), fields) in self.types.stated_closure_envs() {
-            let revealed = self.reveal_list(fields);
+            let revealed = self.reveal_and_normalize_list(fields);
             if revealed != fields {
                 self.types.state_closure_env(id, targs, revealed);
                 changed = true;
@@ -531,6 +531,68 @@ impl Typed {
         }
         let items: Vec<TyId> = items.into_iter().map(|t| self.reveal(t)).collect();
         self.types.intern_list(&items)
+    }
+
+    /// Reveals opaque types and normalizes closed projections in stated
+    /// closure environment list `list` (an RPIT closure instantiated with
+    /// concrete arguments may capture `<I as IntoIterator>::IntoIter`, which
+    /// must normalize before `layout::extend` caches the closure's layout).
+    fn reveal_and_normalize_list(&mut self, list: super::ty::List) -> super::ty::List {
+        let items: Vec<TyId> = self.types.list(list).to_vec();
+        let needs = items.iter().any(|&t| {
+            self.types.has_opaques(t)
+                || (self.types.has_projections(t) && !self.types.has_params(t))
+        });
+        if !needs {
+            return list;
+        }
+        let mut out = Vec::with_capacity(items.len());
+        for mut t in items {
+            t = self.reveal(t);
+            if self.types.has_projections(t) && !self.types.has_params(t) {
+                t = self.normalize(t);
+                t = self.reveal(t);
+            }
+            out.push(t);
+        }
+        self.types.intern_list(&out)
+    }
+
+    /// Normalizes any closed projection in the stated environment of a
+    /// closure type reachable within `root` (when `reveal` runs after
+    /// `reveal_closures`, e.g. during monomorphization).
+    fn normalize_revealed_closure_envs(&mut self, root: TyId) {
+        let mut stack = vec![root];
+        let mut seen = FxMap::default();
+        while let Some(ty) = stack.pop() {
+            if seen.insert(ty, ()).is_some() {
+                continue;
+            }
+            match self.types.kind(ty) {
+                TyKind::Closure { id, targs, .. } => {
+                    let fields = self.types.closure_fields(id, targs);
+                    let normalized = self.reveal_and_normalize_list(fields);
+                    if normalized != fields {
+                        self.types.state_closure_env(id, targs, normalized);
+                    }
+                    stack.extend_from_slice(self.types.list(normalized));
+                }
+                TyKind::Adt { targs, .. } | TyKind::Tuple(targs) => {
+                    stack.extend_from_slice(self.types.list(targs));
+                }
+                TyKind::Array { elem, .. }
+                | TyKind::ArrayN { elem, .. }
+                | TyKind::Slice(elem)
+                | TyKind::Pattern { base: elem, .. }
+                | TyKind::Reference { referent: elem, .. }
+                | TyKind::Pointer { pointee: elem, .. } => stack.push(elem),
+                TyKind::Function { params, result, .. } => {
+                    stack.extend_from_slice(self.types.list(params));
+                    stack.push(result);
+                }
+                _ => {}
+            }
+        }
     }
 
     /// States the hidden type each function's opaque result publishes, as
@@ -595,6 +657,7 @@ impl Typed {
             return done;
         }
         let out = self.reveal_as(ty, false).unwrap_or(ty);
+        self.normalize_revealed_closure_envs(out);
         self.revealed.insert(ty, out);
         self.opaques.concealing.insert(out, ());
         out

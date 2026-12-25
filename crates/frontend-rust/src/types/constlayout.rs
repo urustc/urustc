@@ -203,6 +203,17 @@ impl Image {
         self.bytes.len() as u64
     }
 
+    /// Plain initialized bytes `at..at + len` (none uninitialized or symbolic).
+    pub(super) fn raw_bytes(&self, at: u64, len: u64) -> Option<&[u8]> {
+        let start = usize::try_from(at).ok()?;
+        let end = start.checked_add(usize::try_from(len).ok()?)?;
+        let states = self.state.get(start..end)?;
+        if states.iter().any(|&s| s != 1) {
+            return None;
+        }
+        self.bytes.get(start..end)
+    }
+
     /// Sets the `len` bytes from `at` to `byte` (`write_bytes`).
     pub(super) fn fill(&mut self, at: u64, len: u64, byte: u8) {
         let range = at as usize..(at + len) as usize;
@@ -926,19 +937,10 @@ impl Eval<'_, '_> {
                     depth,
                 )?;
             }
-            (TyKind::Array { elem, .. }, Value::Array(first, len)) => {
-                let stride = self.layout_in(MTy { ty: elem, env }, depth + 1)?.size;
-                for i in 0..len {
-                    self.encode_in(
-                        self.get(first + i),
-                        MTy { ty: elem, env },
-                        image,
-                        at + u64::from(i) * stride,
-                        depth + 1,
-                    )?;
-                }
-            }
-            (TyKind::ArrayN { elem, .. }, Value::Array(first, len)) => {
+            (
+                TyKind::Array { elem, .. } | TyKind::ArrayN { elem, .. } | TyKind::Slice(elem),
+                Value::Array(first, len),
+            ) => {
                 let stride = self.layout_in(MTy { ty: elem, env }, depth + 1)?.size;
                 for i in 0..len {
                     self.encode_in(
@@ -951,7 +953,7 @@ impl Eval<'_, '_> {
                 }
             }
             (
-                TyKind::Array { elem, .. } | TyKind::ArrayN { elem, .. },
+                TyKind::Array { elem, .. } | TyKind::ArrayN { elem, .. } | TyKind::Slice(elem),
                 Value::Repeat(item, count),
             ) => {
                 let stride = self.layout_in(MTy { ty: elem, env }, depth + 1)?.size;
@@ -964,6 +966,30 @@ impl Eval<'_, '_> {
                         at + i * stride,
                         depth + 1,
                     )?;
+                }
+            }
+            (
+                TyKind::Array { elem, .. } | TyKind::ArrayN { elem, .. } | TyKind::Slice(elem),
+                Value::Str(start, len),
+            ) if self
+                .resolve(MTy { ty: elem, env })
+                .is_some_and(|e| e.ty == super::ty::U8) =>
+            {
+                let arena = self.arena.borrow();
+                for (i, &b) in arena.bytes[start as usize..(start + len) as usize]
+                    .iter()
+                    .enumerate()
+                {
+                    image.write(at + i as u64, u128::from(b), 1);
+                }
+            }
+            (_, Value::Str(start, len)) if m.ty == super::ty::STR => {
+                let arena = self.arena.borrow();
+                for (i, &b) in arena.bytes[start as usize..(start + len) as usize]
+                    .iter()
+                    .enumerate()
+                {
+                    image.write(at + i as u64, u128::from(b), 1);
                 }
             }
             (

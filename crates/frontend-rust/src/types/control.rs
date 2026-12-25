@@ -773,16 +773,10 @@ impl Body<'_, '_> {
         if let Some(target) = self.safety_join(ta, tb) {
             return self.meet_pointer(node, [(a, ta), (b, tb)], target);
         }
+        if let Some(sig) = self.fn_item_join(node, &[a], ta, (b, tb))? {
+            return Ok(sig);
+        }
         match (self.view(ta), self.view(tb)) {
-            (View::FnItem(d1, s1, _), View::FnItem(d2, s2, _))
-                if d1 != d2 || !self.referents_unify(ta, tb) =>
-            {
-                self.unify(node, s1, s2)?;
-                let sig = s1;
-                self.adjust(a, AdjustKind::FunctionPointer, sig);
-                self.adjust(b, AdjustKind::FunctionPointer, sig);
-                Ok(sig)
-            }
             (View::FnItem(_, sig, _), View::Function { .. }) => {
                 self.unify(node, sig, tb)?;
                 self.adjust(a, AdjustKind::FunctionPointer, tb);
@@ -2497,28 +2491,54 @@ impl Body<'_, '_> {
         Ok(())
     }
 
+    /// Joins two function items into their common function pointer type when
+    /// their full item identity (definition and arguments) differs (rustc's
+    /// `CoerceMany` LUB across branches and array elements). Probes signature
+    /// compatibility before committing inference, then adjusts every earlier
+    /// expression and `item` to the common signature.
+    pub(super) fn fn_item_join(
+        &mut self,
+        node: NodeId,
+        earlier: &[NodeId],
+        elem: T,
+        (item, t): (NodeId, T),
+    ) -> TResult<Option<T>> {
+        let (View::FnItem(d1, s1, _), View::FnItem(d2, s2, _)) = (self.view(elem), self.view(t))
+        else {
+            return Ok(None);
+        };
+        if d1 == d2 && self.referents_unify(elem, t) {
+            return Ok(None);
+        }
+        if !self.referents_unify(s1, s2) {
+            return Err(self.error(node, super::INCOMPATIBLE));
+        }
+        self.unify(node, s1, s2)?;
+        for &before in earlier {
+            self.adjust(before, AdjustKind::FunctionPointer, s1);
+        }
+        self.adjust(item, AdjustKind::FunctionPointer, s1);
+        Ok(Some(s1))
+    }
+
     /// Constrains open general type variables in source pointee `x` from a
     /// concrete raw-pointer cast target pointee `y` (`&[] as *const [u8]`,
     /// `&[] as *const u8`, `&None as *const Option<u8>`), leaving numeric
     /// variables for fallback (`&[1] as *const [u8]` still defaults to `i32`).
     fn constrain_ptr_source(&mut self, value: NodeId, reference: bool, x: T, y: T) {
-        let general_only = |this: &mut Self, t: T| -> bool {
-            let mut vars = Vec::new();
-            this.unbound_vars(t, &mut vars);
+        let mut vars = Vec::new();
+        let all_general = |this: &mut Self, vars: &[u32]| -> bool {
             !vars.is_empty()
                 && vars
                     .iter()
                     .all(|&v| this.inf.var_kind(v) == VarKind::General)
         };
         if let Some((pairs, e, f)) = self.tail_unsizing(x, y) {
-            let all_general = pairs
-                .iter()
-                .all(|&(a, _)| general_only(self, a) || !self.has_vars(a))
-                && (general_only(self, e) || !self.has_vars(e));
-            if all_general
-                && pairs.iter().all(|&(a, b)| self.referents_unify(a, b))
-                && self.referents_unify(e, f)
-            {
+            for &(a, _) in &pairs {
+                self.unbound_vars(a, &mut vars);
+            }
+            self.unbound_vars(e, &mut vars);
+            if all_general(self, &vars) && self.all_unify(&pairs, (e, f)) {
                 for (a, b) in pairs {
                     let _ = self.unify(value, a, b);
                 }
@@ -2526,21 +2546,23 @@ impl Body<'_, '_> {
             }
             return;
         }
-        if reference
-            && (!matches!(self.view(x), View::Var(_)) || !self.unsized_tail(y))
-            && general_only(self, x)
-            && self.referents_unify(x, y)
-        {
-            let _ = self.unify(value, x, y);
-            return;
+        if reference && (!matches!(self.view(x), View::Var(_)) || !self.unsized_tail(y)) {
+            vars.clear();
+            self.unbound_vars(x, &mut vars);
+            if all_general(self, &vars) && self.referents_unify(x, y) {
+                let _ = self.unify(value, x, y);
+                return;
+            }
         }
         if reference
             && let View::Array(e, _) | View::ArrayN(e, _) = self.view(x)
             && !self.unsized_tail(y)
-            && general_only(self, e)
-            && self.referents_unify(e, y)
         {
-            let _ = self.unify(value, e, y);
+            vars.clear();
+            self.unbound_vars(e, &mut vars);
+            if all_general(self, &vars) && self.referents_unify(e, y) {
+                let _ = self.unify(value, e, y);
+            }
         }
     }
 

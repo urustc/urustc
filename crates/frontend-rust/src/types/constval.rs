@@ -411,6 +411,13 @@ impl Eval<'_, '_> {
         let Value::Int(at, _) = self.expr(file, index, depth)? else {
             return Err(self.error(file, index, NOT_CONSTANT));
         };
+        if let Value::Str(start, len) = base {
+            if at >= u128::from(len) {
+                return Err(self.error(file, node, OUT_OF_BOUNDS));
+            }
+            let b = self.arena.borrow().bytes[(u64::from(start) + at as u64) as usize];
+            return Ok((Value::Int(u128::from(b), IntTy::U8), at as u64));
+        }
         let (first, len, repeat) = match base {
             Value::Array(first, len) => (first, u64::from(len), false),
             Value::Repeat(element, count) => (element, count, true),

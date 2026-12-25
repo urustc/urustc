@@ -1489,6 +1489,12 @@ impl Lower<'_> {
                 node,
                 ..
             }) => Err(self.unsupported(file, node)),
+            Err(Halt {
+                stop: Stop::Budget,
+                file,
+                node,
+                ..
+            }) => Err(self.node_error(file, node, super::consteval::WALK_LIMIT)),
             // A foreign static's read in the initializer is reported at
             // the read; in an executed `const fn` body at the body, with
             // the machine's message.

@@ -213,6 +213,9 @@ impl Eval<'_, '_> {
             Value::Array(first, len) if lo <= hi && hi <= len => {
                 Some(Value::Array(first + lo, hi - lo))
             }
+            Value::Str(start, len) if lo <= hi && hi <= len => {
+                Some(Value::Str(start + lo, hi - lo))
+            }
             Value::Repeat(..) if lo == hi => Some(Value::Array(0, 0)),
             Value::Repeat(at, len) if lo < hi && u64::from(hi) <= len => {
                 Some(Value::Repeat(at, u64::from(hi - lo)))
@@ -234,7 +237,7 @@ impl Eval<'_, '_> {
         let patterns = &self.cx.out.patterns;
         let p = patterns.pats[pat as usize];
         let fail = || Err(self.error(file, NodeId::from_index(p.node), NOT_CONSTANT));
-        let Some((len, part)) = sequence(value) else {
+        let Some(len) = sequence_len(value) else {
             return fail();
         };
         let len = len as u32;
@@ -246,7 +249,7 @@ impl Eval<'_, '_> {
             _ => return fail(),
         };
         let Some(hi) = hi else {
-            return self.matches(file, pat, self.get(part(lo)), binds, depth);
+            return self.matches(file, pat, self.sequence_item(value, lo), binds, depth);
         };
         let Some(rest) = Self::rest(value, lo, hi) else {
             return fail();
@@ -350,7 +353,7 @@ impl Eval<'_, '_> {
                 variant: NONE,
                 first,
                 end,
-            } if matches!(value, Value::Array(..) | Value::Repeat(..)) => {
+            } if matches!(value, Value::Array(..) | Value::Repeat(..) | Value::Str(..)) => {
                 self.matches_elements(file, (first, end), value, binds, depth + 1)
             }
             PatKind::Slice {
@@ -358,8 +361,8 @@ impl Eval<'_, '_> {
                 exact,
                 first,
                 end,
-            } => match sequence(value) {
-                Some((len, _)) if u32::try_from(len).is_ok() => {
+            } => match sequence_len(value) {
+                Some(len) if u32::try_from(len).is_ok() => {
                     let minimum = u64::from(minimum);
                     let fits = len == minimum || !exact && len > minimum;
                     Ok(fits
@@ -470,8 +473,7 @@ impl Eval<'_, '_> {
                     value == constant
                 }
                 _ => {
-                    let (Some((len, part)), Some((count, other))) =
-                        (sequence(value), sequence(constant))
+                    let (Some(len), Some(count)) = (sequence_len(value), sequence_len(constant))
                     else {
                         return Err(self.error(d.file, node, NOT_CONSTANT));
                     };
@@ -482,7 +484,12 @@ impl Eval<'_, '_> {
                     };
                     if len == count {
                         let parts = (0..pairs as u32).rev();
-                        stack.extend(parts.map(|i| (self.get(part(i)), self.get(other(i)))));
+                        stack.extend(parts.map(|i| {
+                            (
+                                self.sequence_item(value, i),
+                                self.sequence_item(constant, i),
+                            )
+                        }));
                     }
                     len == count
                 }
@@ -588,18 +595,28 @@ impl Eval<'_, '_> {
             d.open,
         ))
     }
+    /// Element `i` of sequence `value` (`Tuple`, `Array`, `Repeat`, `Str`).
+    fn sequence_item(&self, value: Value, i: u32) -> Value {
+        match value {
+            Value::Tuple(first, _) | Value::Array(first, _) => self.get(first + i),
+            Value::Repeat(at, _) => self.get(at),
+            Value::Str(start, _) => {
+                let b = self.arena.borrow().bytes[(start + i) as usize];
+                Value::Int(u128::from(b), crate::literal::IntTy::U8)
+            }
+            _ => Value::Unit,
+        }
+    }
 }
 
-/// The length of tuple, array or repeat `value` and the arena index of its
-/// part `i`.
-fn sequence(value: Value) -> Option<(u64, impl Fn(u32) -> u32)> {
-    let (first, len, step) = match value {
-        Value::Unit => (0, 0, 0),
-        Value::Tuple(first, len) | Value::Array(first, len) => (first, u64::from(len), 1),
-        Value::Repeat(at, count) => (at, count, 0),
-        _ => return None,
-    };
-    Some((len, move |i| first + i * step))
+/// The length of tuple, array, repeat or byte-string slice `value`.
+fn sequence_len(value: Value) -> Option<u64> {
+    match value {
+        Value::Unit => Some(0),
+        Value::Tuple(_, len) | Value::Array(_, len) | Value::Str(_, len) => Some(u64::from(len)),
+        Value::Repeat(_, count) => Some(count),
+        _ => None,
+    }
 }
 
 /// Whether condition `cond` has a `let` operand (in an `&&` chain).

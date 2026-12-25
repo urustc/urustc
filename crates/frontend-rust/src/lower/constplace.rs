@@ -48,7 +48,7 @@ use crate::types::ty::{TyId, TyKind};
 pub(super) const NO_PROVENANCE: &str = "constant pointer has no allocation provenance";
 const NULL_REFERENCE: &str = "constant reference is null";
 const DANGLING: &str = "constant reference is dangling without allocation provenance";
-const ADDRESS_BOUNDS: &str = "constant byte address is outside allocation bounds";
+pub(super) const ADDRESS_BOUNDS: &str = "constant byte address is outside allocation bounds";
 const UNALIGNED: &str = "constant reference is unaligned";
 pub(super) const UNINHABITED: &str = "constant reference requires inhabited storage";
 const SLICE_BOUNDS: &str = "constant raw slice element is outside backing bounds";

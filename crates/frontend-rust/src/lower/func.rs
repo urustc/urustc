@@ -115,6 +115,10 @@ pub struct Scratch {
     /// The generated body's activation being lowered
     /// ([`super::generated`]).
     pub activation: super::generated::Activation,
+    /// Cached single-store `Role::Merge` summary for the current body,
+    /// built lazily on first promoted-merge lookup and shared across all
+    /// promoted roots of the body ([`super::consteval::BodyMerges`]).
+    pub merges: Option<super::consteval::BodyMerges>,
 }
 
 /// A call's target.
@@ -126,7 +130,7 @@ enum Callee {
 }
 
 /// The current body's arena bases.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Frame {
     pub file: u32,
     pub locals: usize,
@@ -274,11 +278,12 @@ impl Lower<'_> {
         if self.naked_body(frame, at, (params, param_count, ret), (objs, ret_obj))? {
             return Ok(());
         }
-        let order = std::mem::take(&mut self.f.order);
         let mut visited = std::mem::take(&mut self.f.visited);
-        let lowered = order
-            .iter()
-            .try_for_each(|&block| self.block(frame, block))
+        let lowered = (0..self.f.order.len())
+            .try_for_each(|i| {
+                let block = self.f.order[i];
+                self.block(frame, block)
+            })
             .map(|()| {
                 // A block execution cannot reach, built for ownership
                 // checks behind a false edge, is bare. (A hosted unit
@@ -296,7 +301,6 @@ impl Lower<'_> {
                     self.terminate(Term::Unreachable);
                 }
             });
-        self.f.order = order;
         visited.fill(false);
         self.f.visited = visited;
         lowered?;

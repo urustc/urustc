@@ -193,12 +193,27 @@ pub struct Arena {
     pub(super) slice_ptrs: FxMap<u32, SlicePtr>,
 }
 
-/// A thin pointer into an immutable arena array, repeat or single cell.
+/// How a [`SlicePtr`] interprets its `origin` allocation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum PtrView {
+    /// Pointer to the whole value stored in `origin` (`&A as *const [u8; 2]`).
+    Single,
+    /// Pointer into elements of `origin` (`Array`, `Repeat`, or `Str`).
+    Elements,
+}
+
+/// A thin pointer into an immutable arena allocation (`Array`, `Repeat`,
+/// `Str`, or a single cell), separating allocation identity, signed byte
+/// displacement, element stride and view.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct SlicePtr {
     pub origin: u32,
-    pub offset: u64,
-    pub len: u64,
+    pub byte_offset: i64,
+    pub alloc_bytes: u64,
+    pub elem_size: u64,
+    pub origin_ty: TyId,
+    pub origin_env: u32,
+    pub view: PtrView,
 }
 
 /// The storage a borrowed place selects from: a static's, or the
@@ -830,6 +845,7 @@ impl Cx<'_> {
                 // No call runs one of whose operands diverges.
                 Kind::Call { .. }
                 | Kind::MethodCall(_)
+                | Kind::GenericMethodCall { .. }
                 | Kind::Binary { .. }
                 | Kind::Unary { .. }
                 | Kind::Index { .. }
@@ -864,7 +880,7 @@ impl Cx<'_> {
                         None => {}
                     }
                 }
-                Kind::MethodCall(_) => {
+                Kind::MethodCall(_) | Kind::GenericMethodCall { .. } => {
                     let method = self.scanned_method(file, node, typed, &methods);
                     if method.is_some_and(|callee| self.runtime_only_callee(callee)) {
                         return Err(self.error(file, root, super::constfn::RUNTIME_ONLY));
@@ -1637,7 +1653,9 @@ impl Eval<'_, '_> {
             Kind::Array(items) => self.elements(file, items, depth, true),
             Kind::Repeat { value, .. } => self.repeat(file, node, value, depth),
             Kind::Call { callee, args } => self.construct(file, node, callee, args, depth),
-            Kind::MethodCall(_) => self.method_call(file, node, depth),
+            Kind::MethodCall(_) | Kind::GenericMethodCall { .. } => {
+                self.method_call(file, node, depth)
+            }
             Kind::Struct { fields, base, .. } => self.record(file, node, fields, base, depth),
             Kind::Range {
                 start,
@@ -2154,7 +2172,11 @@ impl Eval<'_, '_> {
             (CastKind::U8ToChar, Value::Int(bits, _)) => Value::Char(bits as u32),
             (
                 CastKind::Identity,
-                v @ (Value::Bool(_) | Value::Char(_) | Value::Array(..) | Value::Repeat(..)),
+                v @ (Value::Bool(_)
+                | Value::Char(_)
+                | Value::Array(..)
+                | Value::Repeat(..)
+                | Value::Str(..)),
             ) => v,
             (CastKind::IntegerToFloat, Value::Int(bits, from))
                 if ty::as_float(target) == Some(FloatTy::F128) =>

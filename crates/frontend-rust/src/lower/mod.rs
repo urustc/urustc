@@ -1114,6 +1114,7 @@ impl Lower<'_> {
         f.location = None;
         f.any_stored = false;
         f.direct.reset();
+        f.merges = None;
         f.slot_types.clear();
         f.slot_objs.clear();
         f.blocks = self.p.blocks.len() as u32;

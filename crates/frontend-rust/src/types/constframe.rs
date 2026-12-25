@@ -582,28 +582,32 @@ impl Eval<'_, '_> {
     /// its arguments.
     pub(super) fn method_call(&self, file: u32, node: NodeId, depth: u32) -> EResult<Value> {
         let ast = &self.cx.k.files[file as usize].ast;
-        let (
-            Kind::MethodCall(id),
-            Some(Fact::Method {
-                callee,
-                derefs,
-                borrow,
-                ..
-            }),
-        ) = (ast.node(node).kind, self.fact(file, node, 3))
+        let Some(Fact::Method {
+            callee,
+            derefs,
+            borrow,
+            ..
+        }) = self.fact(file, node, 3)
         else {
             return Err(self.error(file, node, NOT_CONSTANT));
+        };
+        let (receiver, raw_args) = match ast.node(node).kind {
+            Kind::MethodCall(id) => {
+                let call = *ast.method(id);
+                (call.receiver, call.args)
+            }
+            Kind::GenericMethodCall { receiver, args, .. } => (receiver, args),
+            _ => return Err(self.error(file, node, NOT_CONSTANT)),
         };
         if borrow > 2 {
             return Err(self.error(file, node, NOT_CONSTANT));
         }
-        let call = *ast.method(id);
-        let args = self.active(file, call.args);
+        let args = self.active(file, raw_args);
         self.call_item(
             file,
             node,
             callee,
-            Some((call.receiver, derefs, borrow)),
+            Some((receiver, derefs, borrow)),
             &args,
             depth,
         )
@@ -926,7 +930,9 @@ impl Eval<'_, '_> {
             return Err(self.error(file, node, NOT_CONSTANT));
         };
         match self.get(at) {
-            Value::Array(_, len) => Ok(Value::Int(u128::from(len), IntTy::Usize)),
+            Value::Array(_, len) | Value::Str(_, len) => {
+                Ok(Value::Int(u128::from(len), IntTy::Usize))
+            }
             Value::Repeat(_, count) => Ok(Value::Int(u128::from(count), IntTy::Usize)),
             _ => Err(self.error(file, node, NOT_CONSTANT)),
         }
@@ -1621,6 +1627,7 @@ impl super::Cx<'_> {
             match ast.node(node).kind {
                 Kind::Call { callee, .. } if !self.ctor_callee(file, callee) => return true,
                 Kind::MethodCall(_)
+                | Kind::GenericMethodCall { .. }
                 | Kind::While { .. }
                 | Kind::Loop(_)
                 | Kind::Label { .. }

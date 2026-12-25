@@ -247,10 +247,10 @@ pub struct Layouts {
     /// `UnsafeCell`'s definition id (or [`NONE`]), for value-based interior
     /// mutability checks.
     pub(super) unsafe_cell: u32,
-    /// Value-based interior-mutability verdicts for imported non-trait
-    /// constants, populated once by [`super::Cx::check_constant_drops`] so
-    /// both constant checking and region promotion share them.
-    pub(super) imported_interior: std::sync::OnceLock<FxMap<u32, bool>>,
+    /// Lazy, on-demand value-based interior-mutability analyzer/cache for
+    /// imported non-trait constants, shared via `Arc` so [`Layouts::renewed`]
+    /// and [`Layouts::reset`] keep verdicts without deep copying.
+    pub(super) imported_interior: Option<std::sync::Arc<ImportedInterior>>,
 }
 
 impl Layouts {
@@ -268,7 +268,7 @@ impl Layouts {
             holders: FxMap::default(),
             may_drop: MayDrop::default(),
             unsafe_cell: NONE,
-            imported_interior: std::sync::OnceLock::new(),
+            imported_interior: None,
         }
     }
 
@@ -284,15 +284,11 @@ impl Layouts {
 
     /// No layouts, under the same model.
     pub fn renewed(&self) -> Layouts {
-        let imported_interior = std::sync::OnceLock::new();
-        if let Some(map) = self.imported_interior.get() {
-            let _ = imported_interior.set(map.clone());
-        }
         Layouts {
             source: self.source,
             compact: self.compact,
             unsafe_cell: self.unsafe_cell,
-            imported_interior,
+            imported_interior: self.imported_interior.clone(),
             ..Layouts::new()
         }
     }
@@ -1884,9 +1880,8 @@ pub fn value_interior(
                 {
                     let has_interior = layouts
                         .imported_interior
-                        .get()
-                        .and_then(|m| m.get(&def).copied())
-                        .unwrap_or(true);
+                        .as_ref()
+                        .is_none_or(|ii| ii.query(def, k, layouts, types));
                     if has_interior {
                         return found(&stack, memo);
                     }
@@ -1962,4 +1957,633 @@ fn plain_bindings(
         values.extend(ast.list(items).iter().map(|&n| NodeId::from_index(n)));
     }
     true
+}
+
+/// Per-constant interior-mutability state in [`ImportedInterior`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum InteriorVerdict {
+    /// Currently on the active recursion stack; treated conservatively as
+    /// interior-mutable so cycles never publish a false negative.
+    InProgress,
+    /// Proven free of interior-mutable storage.
+    Clean,
+    /// Holds or may hold interior-mutable storage.
+    Interior,
+}
+
+/// Coarse runaway step guard for [`ImportedInterior`] template analysis.
+const INTERIOR_WORK_BUDGET: usize = 1 << 20;
+
+/// Lazy, on-demand value-based interior-mutability analyzer for imported
+/// non-trait constants.
+pub(super) struct ImportedInterior {
+    templates: FxMap<u32, crate::bodies::Template>,
+    def_tys: FxMap<u32, TyId>,
+    union_variants: FxSet<u32>,
+    verdicts: std::sync::Mutex<FxMap<u32, InteriorVerdict>>,
+    analyzed: std::sync::atomic::AtomicUsize,
+}
+
+/// Whether a value of `ty` may hold interior-mutable storage (concrete
+/// `INTERIOR`, uncomputed/missing layout, or a generic type whose argument
+/// could instantiate to an interior-mutable type).
+pub(super) fn may_hold_interior(layouts: &Layouts, ty: TyId) -> bool {
+    if ty == NONE {
+        return true;
+    }
+    let Some(&l) = layouts.layouts.get(ty as usize) else {
+        return true;
+    };
+    l == Layout::PENDING || l.interior_mutable() || (l.flags & GENERIC != 0)
+}
+
+/// Walks `place` through projections up to `t.projections.len()` steps
+/// (no fixed depth truncation), rejecting dereferences, out-of-bounds
+/// projections and cycles as `None` (conservative).
+fn template_place_root(
+    t: &crate::bodies::Template,
+    mut p: crate::bodies::Place,
+) -> Option<crate::bodies::Place> {
+    use crate::bodies::{Place, ProjKind};
+    let limit = t.projections.len();
+    let mut steps = 0usize;
+    loop {
+        match p {
+            Place::Projection(idx) => {
+                let proj = t.projections.get(idx as usize)?;
+                if matches!(proj.kind, ProjKind::Deref { .. }) || steps >= limit {
+                    return None;
+                }
+                steps += 1;
+                p = proj.base;
+            }
+            other => return Some(other),
+        }
+    }
+}
+
+/// Flat CSR-like reachability graph for [`ImportedInterior::analyze_template`].
+struct InteriorGraph {
+    marked: Vec<bool>,
+    queue: Vec<u32>,
+    head: Vec<u32>,
+    edge_to: Vec<u32>,
+    edge_next: Vec<u32>,
+    steps: usize,
+    budget: usize,
+}
+
+impl InteriorGraph {
+    fn new(total: usize, budget: usize) -> InteriorGraph {
+        InteriorGraph {
+            marked: vec![false; total],
+            queue: Vec::new(),
+            head: vec![NONE; total],
+            edge_to: Vec::new(),
+            edge_next: Vec::new(),
+            steps: 0,
+            budget,
+        }
+    }
+
+    fn charge(&mut self) -> bool {
+        self.steps += 1;
+        self.steps <= self.budget
+    }
+
+    fn mark(&mut self, node: u32) {
+        let idx = node as usize;
+        if idx < self.marked.len() && !self.marked[idx] {
+            self.marked[idx] = true;
+            self.queue.push(node);
+        }
+    }
+
+    fn add_edge(&mut self, src: u32, dst: u32) -> bool {
+        if !self.charge() {
+            return false;
+        }
+        let (s, d) = (src as usize, dst as usize);
+        if s >= self.head.len() || d >= self.head.len() {
+            return false;
+        }
+        let e = self.edge_to.len() as u32;
+        self.edge_to.push(dst);
+        self.edge_next.push(self.head[s]);
+        self.head[s] = e;
+        true
+    }
+
+    fn propagate(&mut self) -> bool {
+        while let Some(u) = self.queue.pop() {
+            let mut e = self.head[u as usize];
+            while e != NONE {
+                if !self.charge() {
+                    return false;
+                }
+                let w = self.edge_to[e as usize];
+                if !self.marked[w as usize] {
+                    self.marked[w as usize] = true;
+                    self.queue.push(w);
+                }
+                e = self.edge_next[e as usize];
+            }
+        }
+        true
+    }
+}
+
+impl ImportedInterior {
+    pub(super) fn new(
+        templates: FxMap<u32, crate::bodies::Template>,
+        def_tys: FxMap<u32, TyId>,
+        union_variants: FxSet<u32>,
+    ) -> ImportedInterior {
+        ImportedInterior {
+            templates,
+            def_tys,
+            union_variants,
+            verdicts: std::sync::Mutex::new(FxMap::default()),
+            analyzed: std::sync::atomic::AtomicUsize::new(0),
+        }
+    }
+
+    #[cfg(test)]
+    fn analyzed_count(&self) -> usize {
+        self.analyzed.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Queries whether imported non-trait constant `def` may hold
+    /// interior-mutable storage, analyzing its template lazily on first
+    /// demand and caching the verdict across subsequent queries and layout
+    /// resets.
+    pub(super) fn query(
+        &self,
+        def: u32,
+        k: &crate::names::Crate,
+        layouts: &Layouts,
+        types: &Types,
+    ) -> bool {
+        self.query_with_budget(def, k, layouts, types, INTERIOR_WORK_BUDGET)
+    }
+
+    fn query_with_budget(
+        &self,
+        def: u32,
+        k: &crate::names::Crate,
+        layouts: &Layouts,
+        types: &Types,
+        budget: usize,
+    ) -> bool {
+        {
+            let mut verdicts = self
+                .verdicts
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            match verdicts.get(&def).copied() {
+                Some(InteriorVerdict::Clean) => return false,
+                Some(InteriorVerdict::Interior | InteriorVerdict::InProgress) => return true,
+                None => {}
+            }
+            if let Some(&ty) = self.def_tys.get(&def)
+                && !may_hold_interior(layouts, ty)
+            {
+                verdicts.insert(def, InteriorVerdict::Clean);
+                return false;
+            }
+            if !self.templates.contains_key(&def) {
+                verdicts.insert(def, InteriorVerdict::Interior);
+                return true;
+            }
+            verdicts.insert(def, InteriorVerdict::InProgress);
+        }
+        self.analyzed
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let has_interior = self.analyze_template(&self.templates[&def], k, layouts, types, budget);
+        let mut verdicts = self
+            .verdicts
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        verdicts.insert(
+            def,
+            if has_interior {
+                InteriorVerdict::Interior
+            } else {
+                InteriorVerdict::Clean
+            },
+        );
+        has_interior
+    }
+
+    /// Linear O(V + L + E) worklist interior-mutability analysis over an
+    /// imported constant's BodyIR template. Treats cycles, dereferences,
+    /// unsupported/cyclic projections, unknown layouts and budget exhaustion
+    /// conservatively as interior-mutable.
+    fn analyze_template(
+        &self,
+        t: &crate::bodies::Template,
+        k: &crate::names::Crate,
+        layouts: &Layouts,
+        types: &Types,
+        budget: usize,
+    ) -> bool {
+        use crate::bodies::{Place, Rvalue, StmtKind, Term};
+        use crate::names::DefKind;
+        if t.blocks.is_empty() {
+            return true;
+        }
+        let nv = t.values.len();
+        let mut g = InteriorGraph::new(nv + t.locals.len(), budget);
+        let is_cell_ty = |ty: TyId| -> bool {
+            matches!(
+                types.kind(ty),
+                TyKind::Adt { def, .. }
+                    if def == k.library.atomic_u32
+                        || (layouts.unsafe_cell != NONE && def == layouts.unsafe_cell)
+            )
+        };
+        let arg_slice = |args: u32| -> Option<&[u32]> {
+            let start = args as usize;
+            let n = *t.args.get(start)? as usize;
+            t.args.get(start + 1..start + 1 + n)
+        };
+        let place_node = |p: Place| -> Option<u32> {
+            match template_place_root(t, p)? {
+                Place::Local(l) if (l as usize) < t.locals.len() => Some((nv + l as usize) as u32),
+                Place::Temporary(o) if (o as usize) < nv => Some(o),
+                _ => None,
+            }
+        };
+
+        for b in &t.blocks {
+            let Some(stmts) = t.stmts.get(b.first as usize..b.end as usize) else {
+                return true;
+            };
+            for s in stmts {
+                if !g.charge() {
+                    return true;
+                }
+                match s.kind {
+                    StmtKind::Value(v) => {
+                        let Some(&val) = t.values.get(v as usize) else {
+                            return true;
+                        };
+                        if let Rvalue::Borrow(place) = val.rvalue
+                            && val.ty != NONE
+                            && matches!(
+                                types.kind(val.ty),
+                                TyKind::Reference { mutable: true, .. }
+                                    | TyKind::Pointer { mutable: true, .. }
+                            )
+                        {
+                            let Some(target) = place_node(place) else {
+                                return true;
+                            };
+                            let target_ty = match template_place_root(t, place) {
+                                Some(Place::Local(l)) => t.locals[l as usize].ty,
+                                Some(Place::Temporary(o)) => t.values[o as usize].ty,
+                                _ => NONE,
+                            };
+                            if may_hold_interior(layouts, target_ty) {
+                                g.mark(target);
+                            }
+                            continue;
+                        }
+                        if val.ty == NONE {
+                            if !matches!(val.rvalue, Rvalue::Unit | Rvalue::Validate(_)) {
+                                g.mark(v);
+                            }
+                            continue;
+                        }
+                        if !may_hold_interior(layouts, val.ty)
+                            || matches!(
+                                types.kind(val.ty),
+                                TyKind::Array {
+                                    len_lo: 0,
+                                    len_hi: 0,
+                                    ..
+                                }
+                            )
+                        {
+                            continue;
+                        }
+                        if is_cell_ty(val.ty) {
+                            g.mark(v);
+                            continue;
+                        }
+                        match val.rvalue {
+                            Rvalue::Unit
+                            | Rvalue::Scalar(_)
+                            | Rvalue::Text(_)
+                            | Rvalue::Function(_)
+                            | Rvalue::IsVariant { .. }
+                            | Rvalue::Len(_)
+                            | Rvalue::TextEq { .. }
+                            | Rvalue::Validate(_)
+                            | Rvalue::Borrow(_) => {}
+                            Rvalue::Constrain(o) | Rvalue::Reify(o) | Rvalue::Repeat(o) => {
+                                if !g.add_edge(o, v) {
+                                    return true;
+                                }
+                            }
+                            Rvalue::Aggregate { variant, args } => {
+                                if variant != NONE && self.union_variants.contains(&variant) {
+                                    g.mark(v);
+                                } else {
+                                    let Some(list) = arg_slice(args) else {
+                                        return true;
+                                    };
+                                    if !list.iter().all(|&o| g.add_edge(o, v)) {
+                                        return true;
+                                    }
+                                }
+                            }
+                            Rvalue::Call { callee, args, .. } => {
+                                let ctor = t.values.get(callee as usize).is_some_and(|cv| {
+                                    matches!(cv.rvalue, Rvalue::Function(_))
+                                        && matches!(
+                                            types.kind(cv.ty),
+                                            TyKind::FnItem { def, .. }
+                                                if matches!(
+                                                    k.defs.get(def as usize).map(|d| d.kind),
+                                                    Some(DefKind::Constructor | DefKind::Variant)
+                                                )
+                                        )
+                                });
+                                if !ctor {
+                                    g.mark(v);
+                                } else {
+                                    let Some(list) = arg_slice(args) else {
+                                        return true;
+                                    };
+                                    if !list.iter().all(|&o| g.add_edge(o, v)) {
+                                        return true;
+                                    }
+                                }
+                            }
+                            Rvalue::Read(place) => match place_node(place) {
+                                Some(src) if !g.add_edge(src, v) => return true,
+                                Some(_) => {}
+                                None => g.mark(v),
+                            },
+                            Rvalue::Constant(cdef) => {
+                                if self.query_with_budget(cdef, k, layouts, types, budget) {
+                                    g.mark(v);
+                                }
+                            }
+                            _ => g.mark(v),
+                        }
+                    }
+                    StmtKind::Store { place, value } => {
+                        let Some(dst) = place_node(place) else {
+                            return true;
+                        };
+                        if !g.add_edge(value, dst) {
+                            return true;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if !g.propagate() {
+            return true;
+        }
+        t.blocks.iter().any(|b| match b.term {
+            Term::Return(v) => g.marked.get(v as usize).copied().unwrap_or(true),
+            _ => false,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bodies::{
+        Block, Local, Place, ProjKind, Projection, Role, Rvalue, Stmt, StmtKind, Template, Term,
+        Value,
+    };
+    use crate::names::Crate;
+
+    fn test_env() -> (Crate, Types, Layouts, TyId) {
+        let mut k = Crate::empty();
+        k.library.atomic_u32 = 1;
+        let mut types = Types::new();
+        let cell_ty = types.intern(TyKind::Adt {
+            def: 1,
+            args: ty::List::EMPTY,
+            targs: ty::List::EMPTY,
+        });
+        let opt_ty = types.intern(TyKind::Adt {
+            def: 2,
+            args: ty::List::EMPTY,
+            targs: ty::List::EMPTY,
+        });
+        let mut layouts = Layouts::new();
+        layouts.layouts.resize(types.len(), Layout::scalar(4));
+        layouts.layouts[cell_ty as usize].flags |= INTERIOR;
+        layouts.layouts[opt_ty as usize].flags |= INTERIOR;
+        (k, types, layouts, opt_ty)
+    }
+
+    fn blank_template(def: u32, result: TyId) -> Template {
+        Template {
+            def,
+            origin: (0, 0),
+            closure: NONE,
+            signature: NONE,
+            result,
+            locals: Vec::new(),
+            values: Vec::new(),
+            args: Vec::new(),
+            stmts: Vec::new(),
+            blocks: Vec::new(),
+            projections: Vec::new(),
+            scalars: Vec::new(),
+            promoted: Vec::new(),
+            sites: Vec::new(),
+            view_binds: Vec::new(),
+        }
+    }
+
+    fn local(ty: TyId) -> Local {
+        Local {
+            ty,
+            def: NONE,
+            role: Role::Binding,
+            parent: NONE,
+            source: 0,
+            mutable: false,
+        }
+    }
+
+    fn stmt(kind: StmtKind) -> Stmt {
+        Stmt { kind, source: 0 }
+    }
+
+    fn block(first: u32, end: u32, term: Term) -> Block {
+        Block {
+            first,
+            end,
+            term,
+            source: 0,
+        }
+    }
+
+    #[test]
+    fn imported_interior_long_reversed_deps_and_lazy_visit() {
+        let (k, types, mut layouts, opt_ty) = test_env();
+        let cell_ty = opt_ty - 1;
+        // Build a template with 200 locals written in reverse order:
+        // l[0] <- l[1] <- ... <- l[199] <- cell_ty, returning l[0].
+        let n = 200u32;
+        let mut t = blank_template(10, opt_ty);
+        for _ in 0..n {
+            t.locals.push(local(opt_ty));
+        }
+        let mut stmts = Vec::new();
+        // v0 = read(l[1]), store l[0] = v0, ..., v_{n-2} = read(l[n-1]), store l[n-2] = v_{n-2}
+        for i in 0..n - 1 {
+            let v = t.values.len() as u32;
+            t.values.push(Value {
+                ty: opt_ty,
+                rvalue: Rvalue::Read(Place::Local(i + 1)),
+            });
+            stmts.push(stmt(StmtKind::Value(v)));
+            stmts.push(stmt(StmtKind::Store {
+                place: Place::Local(i),
+                value: v,
+            }));
+        }
+        // Final statement seeds l[n-1] with an interior-mutable cell value.
+        let seed = t.values.len() as u32;
+        t.values.push(Value {
+            ty: cell_ty,
+            rvalue: Rvalue::Unit,
+        });
+        stmts.push(stmt(StmtKind::Value(seed)));
+        stmts.push(stmt(StmtKind::Store {
+            place: Place::Local(n - 1),
+            value: seed,
+        }));
+        let ret = t.values.len() as u32;
+        t.values.push(Value {
+            ty: opt_ty,
+            rvalue: Rvalue::Read(Place::Local(0)),
+        });
+        stmts.push(stmt(StmtKind::Value(ret)));
+        t.blocks
+            .push(block(0, stmts.len() as u32, Term::Return(ret)));
+        t.stmts = stmts;
+
+        // Add 1,000 unrelated clean templates; only queried ones should be analyzed.
+        let mut templates = FxMap::default();
+        let mut def_tys = FxMap::default();
+        templates.insert(10, t);
+        def_tys.insert(10, opt_ty);
+        for id in 1000..2000u32 {
+            let mut clean = blank_template(id, opt_ty);
+            clean.values.push(Value {
+                ty: opt_ty,
+                rvalue: Rvalue::Unit,
+            });
+            clean.stmts.push(stmt(StmtKind::Value(0)));
+            clean.blocks.push(block(0, 1, Term::Return(0)));
+            templates.insert(id, clean);
+            def_tys.insert(id, opt_ty);
+        }
+
+        let ii = std::sync::Arc::new(ImportedInterior::new(templates, def_tys, FxSet::default()));
+        layouts.imported_interior = Some(ii.clone());
+        assert_eq!(ii.analyzed_count(), 0);
+        assert!(ii.query(10, &k, &layouts, &types));
+        assert_eq!(ii.analyzed_count(), 1);
+        assert!(!ii.query(1000, &k, &layouts, &types));
+        assert_eq!(ii.analyzed_count(), 2);
+        // Layout renewal keeps cached verdicts without deep copy or reanalysis.
+        let renewed = layouts.renewed();
+        assert!(
+            renewed
+                .imported_interior
+                .as_ref()
+                .unwrap()
+                .query(10, &k, &layouts, &types)
+        );
+        assert!(
+            !renewed
+                .imported_interior
+                .as_ref()
+                .unwrap()
+                .query(1000, &k, &layouts, &types)
+        );
+        assert_eq!(ii.analyzed_count(), 2);
+    }
+
+    #[test]
+    fn imported_interior_deep_projection_and_cycle_and_budget() {
+        let (k, types, layouts, opt_ty) = test_env();
+        let cell_ty = opt_ty - 1;
+        // 80-step projection chain (> old 64-step limit) storing into local 0.
+        let mut deep = blank_template(20, opt_ty);
+        deep.locals.push(local(opt_ty));
+        let mut place = Place::Local(0);
+        for i in 0..80u32 {
+            deep.projections.push(Projection {
+                base: place,
+                kind: ProjKind::Field(0),
+                ty: opt_ty,
+            });
+            place = Place::Projection(i);
+        }
+        deep.values.push(Value {
+            ty: cell_ty,
+            rvalue: Rvalue::Unit,
+        });
+        deep.values.push(Value {
+            ty: opt_ty,
+            rvalue: Rvalue::Read(Place::Local(0)),
+        });
+        deep.stmts.push(stmt(StmtKind::Value(0)));
+        deep.stmts.push(stmt(StmtKind::Store { place, value: 0 }));
+        deep.stmts.push(stmt(StmtKind::Value(1)));
+        deep.blocks.push(block(0, 3, Term::Return(1)));
+
+        // Mutual cycle: 30 reads 31, 31 reads 30 (must stay conservative `true`).
+        let mut c1 = blank_template(30, opt_ty);
+        c1.values.push(Value {
+            ty: opt_ty,
+            rvalue: Rvalue::Constant(31),
+        });
+        c1.stmts.push(stmt(StmtKind::Value(0)));
+        c1.blocks.push(block(0, 1, Term::Return(0)));
+        let mut c2 = blank_template(31, opt_ty);
+        c2.values.push(Value {
+            ty: opt_ty,
+            rvalue: Rvalue::Constant(30),
+        });
+        c2.stmts.push(stmt(StmtKind::Value(0)));
+        c2.blocks.push(block(0, 1, Term::Return(0)));
+
+        // Clean constant that exhausts a tiny test budget must fall back to `true`.
+        let mut tiny = blank_template(40, opt_ty);
+        tiny.values.push(Value {
+            ty: opt_ty,
+            rvalue: Rvalue::Unit,
+        });
+        tiny.stmts.push(stmt(StmtKind::Value(0)));
+        tiny.blocks.push(block(0, 1, Term::Return(0)));
+
+        let mut templates = FxMap::default();
+        let mut def_tys = FxMap::default();
+        for (id, tmpl) in [(20, deep), (30, c1), (31, c2), (40, tiny)] {
+            templates.insert(id, tmpl);
+            def_tys.insert(id, opt_ty);
+        }
+        let ii = ImportedInterior::new(templates, def_tys, FxSet::default());
+        assert!(ii.query(20, &k, &layouts, &types));
+        assert!(ii.query(30, &k, &layouts, &types));
+        assert!(ii.query(31, &k, &layouts, &types));
+        // Budget of 0 steps forces conservative `true` even on a clean template.
+        assert!(ii.query_with_budget(40, &k, &layouts, &types, 0));
+    }
 }

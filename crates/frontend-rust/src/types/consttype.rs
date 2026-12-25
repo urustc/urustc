@@ -23,9 +23,71 @@
 //! names the `T::NonZeroInner` field);.
 
 use super::discr::{EResult, Eval, NOT_CONSTANT, Value};
-use super::ty::{List, TyId, TyKind};
+use super::traits::{ImplDecl, Traits};
+use super::ty::{List, TyId, TyKind, Types};
 use crate::names::{FxMap, NONE, node_key};
 use crate::syntax::NodeId;
+
+/// Incremental per-trait and per-head impl index used by const-eval before
+/// [`super::readiness::Readiness::indexed`] seals [`Traits`].
+#[derive(Default)]
+pub(super) struct EarlyConstImpls {
+    cursor: usize,
+    pending: Vec<u32>,
+    by_head: FxMap<(u32, u64), Vec<u32>>,
+    blanket: FxMap<u32, Vec<u32>>,
+}
+
+impl EarlyConstImpls {
+    /// Registers newly checked impl headers since the last sync without
+    /// rescanning already-indexed entries.
+    fn sync(&mut self, types: &Types, traits: &Traits) {
+        let len = traits.impls.len();
+        if self.cursor == len && self.pending.is_empty() {
+            return;
+        }
+        for imp in self.cursor..len {
+            let imp = imp as u32;
+            if !Self::insert(types, traits, &mut self.by_head, &mut self.blanket, imp) {
+                self.pending.push(imp);
+            }
+        }
+        self.cursor = len;
+        let (by_head, blanket) = (&mut self.by_head, &mut self.blanket);
+        self.pending
+            .retain(|&imp| !Self::insert(types, traits, by_head, blanket, imp));
+    }
+
+    fn insert(
+        types: &Types,
+        traits: &Traits,
+        by_head: &mut FxMap<(u32, u64), Vec<u32>>,
+        blanket: &mut FxMap<u32, Vec<u32>>,
+        imp: u32,
+    ) -> bool {
+        let tref = traits.impls[imp as usize].tref;
+        if tref.def == NONE {
+            return false;
+        }
+        let self_ty = types.list(tref.targs).first().copied();
+        match self_ty.and_then(|s| super::traits::head_key(types, s)) {
+            Some(head) => by_head.entry((tref.def, head)).or_default().push(imp),
+            None => blanket.entry(tref.def).or_default().push(imp),
+        }
+        true
+    }
+}
+
+/// Outcome of matching a trait goal against available checked impl headers.
+enum ImplPick {
+    /// Uniquely matched impl and its bound parameters.
+    Unique(u32, Vec<MTy>),
+    /// No unique match while `!ready.indexed`: header set is unsealed, so
+    /// callers must not cache a definitive negative or ambiguous answer.
+    Unsealed,
+    /// Definitive no-match or ambiguity after `ready.indexed` seals headers.
+    None,
+}
 
 /// The longest parameter and projection chain a head resolves through.
 const RESOLVE_DEPTH: u32 = 64;
@@ -217,6 +279,35 @@ impl Eval<'_, '_> {
         matches!(self.cx.out.types.kind(m.ty), TyKind::ConstValue { .. }).then_some(m.ty)
     }
 
+    /// Resolves trait member `decl` on checked impl `entry`, reusing its
+    /// resolved `(declared, own)` index once populated and falling back to
+    /// matching by name in `defined` only before `ready.indexed` seals
+    /// member mappings (`Some(NONE)` selects the trait's default when allowed).
+    fn resolve_impl_member(
+        &self,
+        resolved: &[(u32, u32)],
+        defined: &[u32],
+        decl: u32,
+        allow_default: bool,
+    ) -> Option<u32> {
+        if let Some(&(_, own)) = resolved.iter().find(|&&(d, _)| d == decl) {
+            return (own != NONE || allow_default).then_some(own);
+        }
+        if !self.cx.ready.indexed {
+            let name = self.cx.k.defs[decl as usize].name;
+            if let Some(&own) = defined
+                .iter()
+                .find(|&&d| self.cx.k.defs[d as usize].name == name)
+            {
+                return Some(own);
+            }
+            if allow_default {
+                return Some(NONE);
+            }
+        }
+        None
+    }
+
     /// The definition of associated type `def` of trait `owner` over
     /// `targs` (`Self` first) under `env`: the selected impl's definition
     /// under its header's bindings.
@@ -228,21 +319,12 @@ impl Eval<'_, '_> {
             .iter()
             .map(|&ty| MTy { ty, env })
             .collect();
-        let (imp, binds) = self.select_impl(owner, &goal)?;
+        let ImplPick::Unique(imp, binds) = self.select_impl(owner, &goal) else {
+            return None;
+        };
         let entry = &cx.out.traits.impls[imp as usize];
-        let definition = entry
-            .assoc
-            .iter()
-            .find(|&&(d, _)| d == def)
-            .map(|&(_, d)| d)
-            .or_else(|| {
-                let name = cx.k.defs[def as usize].name;
-                entry
-                    .assoc_defined
-                    .iter()
-                    .copied()
-                    .find(|&d| cx.k.defs[d as usize].name == name)
-            })?;
+        let definition =
+            self.resolve_impl_member(&entry.assoc, &entry.assoc_defined, def, false)?;
         let ty = cx.out.def_ty[definition as usize];
         if ty == NONE {
             return None;
@@ -255,46 +337,89 @@ impl Eval<'_, '_> {
     }
 
     /// The one checked impl of trait `trait_def` whose header matches
-    /// `goal` (`Self` first), and its parameters' bindings; `None` for
-    /// none, several, or a parameter its header leaves unbound.
-    fn select_impl(&self, trait_def: u32, goal: &[MTy]) -> Option<(u32, Vec<MTy>)> {
+    /// `goal` (`Self` first), and its parameters' bindings. Borrows candidate
+    /// lists directly in both the early (`!ready.indexed`) and sealed
+    /// (`ready.indexed`) phases and defers definitive negative/ambiguous
+    /// verdicts until headers are sealed.
+    fn select_impl(&self, trait_def: u32, goal: &[MTy]) -> ImplPick {
         let cx = self.cx;
         let types = &cx.out.types;
         let traits = &cx.out.traits;
-        let subject = self.resolve(*goal.first()?)?;
-        let head = super::traits::head_key(types, subject.ty)?;
-        let candidates: Vec<u32> = if cx.ready.indexed {
-            traits
-                .candidates_by(trait_def, head, None)
-                .into_iter()
-                .collect()
+        let sealed = cx.ready.indexed;
+        let missing = if sealed {
+            ImplPick::None
         } else {
-            (0..traits.impls.len() as u32)
-                .filter(|&imp| traits.impls[imp as usize].tref.def == trait_def)
-                .collect()
+            ImplPick::Unsealed
         };
-        let mut found = None;
-        for imp in candidates {
-            let pattern = types.list(traits.impls[imp as usize].tref.targs);
-            if pattern.len() != goal.len() {
-                continue;
-            }
-            let mut binds = Vec::new();
-            if !pattern
-                .iter()
-                .zip(goal)
-                .all(|(&p, &g)| self.match_ty(p, g, &mut binds, 0))
-            {
-                continue;
-            }
-            if found.is_some() {
-                return None;
-            }
-            found = Some((imp, binds));
+        let Some(subject) = goal.first().and_then(|&g| self.resolve(g)) else {
+            return missing;
+        };
+        let Some(head) = super::traits::head_key(types, subject.ty) else {
+            return missing;
+        };
+        if sealed {
+            let blanket = traits
+                .blanket
+                .get(&trait_def)
+                .map_or(&[][..], Vec::as_slice);
+            let headed = traits
+                .by_head
+                .get(&(trait_def, head))
+                .map_or(&[][..], Vec::as_slice);
+            return self.select_from_slices(goal, [blanket, headed], true);
         }
-        let (imp, binds) = found?;
-        let binds: Option<Vec<MTy>> = binds.into_iter().collect();
-        Some((imp, binds?))
+        // Sync outside any immutable borrow so recursive `select_impl` calls
+        // through `resolve` -> `select_assoc` can share `Ref` safely.
+        if let Ok(mut early) = cx.early_const_impls.try_borrow_mut() {
+            early.sync(types, traits);
+        }
+        let early = cx.early_const_impls.borrow();
+        let blanket = early.blanket.get(&trait_def).map_or(&[][..], Vec::as_slice);
+        let headed = early
+            .by_head
+            .get(&(trait_def, head))
+            .map_or(&[][..], Vec::as_slice);
+        self.select_from_slices(goal, [blanket, headed], false)
+    }
+
+    /// Shared candidate matching over borrowed impl-id slices.
+    fn select_from_slices(&self, goal: &[MTy], lists: [&[u32]; 2], sealed: bool) -> ImplPick {
+        let types = &self.cx.out.types;
+        let impls: &[ImplDecl] = &self.cx.out.traits.impls;
+        let missing = if sealed {
+            ImplPick::None
+        } else {
+            ImplPick::Unsealed
+        };
+        let mut found: Option<(u32, Vec<Option<MTy>>)> = None;
+        let mut trial: Vec<Option<MTy>> = Vec::new();
+        for list in lists {
+            for &imp in list {
+                let pattern = types.list(impls[imp as usize].tref.targs);
+                if pattern.len() != goal.len() {
+                    continue;
+                }
+                trial.clear();
+                if !pattern
+                    .iter()
+                    .zip(goal)
+                    .all(|(&p, &g)| self.match_ty(p, g, &mut trial, 0))
+                {
+                    continue;
+                }
+                if found.is_some() {
+                    return missing;
+                }
+                found = Some((imp, std::mem::take(&mut trial)));
+            }
+        }
+        let Some((imp, binds)) = found else {
+            return missing;
+        };
+        match binds.into_iter().collect::<Option<Vec<MTy>>>() {
+            Some(binds) => ImplPick::Unique(imp, binds),
+            None => missing,
+        }
     }
 
     /// A use of an associated constant whose arguments name the innermost
@@ -353,29 +478,17 @@ impl Eval<'_, '_> {
             Err(self.error(file, node, message))
         };
         let selected = match cx.out.traits.member_of.get(&def) {
-            Some(&t) => self
-                .select_impl(cx.out.traits.decls[t as usize].def, &goal)
-                .map(|(imp, binds)| {
+            Some(&t) => match self.select_impl(cx.out.traits.decls[t as usize].def, &goal) {
+                ImplPick::Unique(imp, binds) => {
                     let entry = &cx.out.traits.impls[imp as usize];
-                    let constant = entry
-                        .consts
-                        .iter()
-                        .find(|&&(d, _)| d == def)
-                        .map(|&(_, c)| c)
-                        .unwrap_or_else(|| {
-                            let name = cx.k.defs[def as usize].name;
-                            entry
-                                .consts_defined
-                                .iter()
-                                .copied()
-                                .find(|&d| cx.k.defs[d as usize].name == name)
-                                .unwrap_or(NONE)
-                        });
-                    match constant {
-                        NONE => (def, goal),
-                        constant => (constant, binds),
-                    }
-                }),
+                    self.resolve_impl_member(&entry.consts, &entry.consts_defined, def, true)
+                        .map(|constant| match constant {
+                            NONE => (def, goal),
+                            constant => (constant, binds),
+                        })
+                }
+                ImplPick::Unsealed | ImplPick::None => None,
+            },
             None => Some((def, goal)),
         };
         let Some((constant, args)) = selected else {
@@ -452,9 +565,11 @@ impl Eval<'_, '_> {
             .collect();
         let count = cx.params_of(trait_def).len().min(targs.len());
         let (goal, own) = targs.split_at(count);
-        let (imp, mut binds) = self.select_impl(trait_def, goal)?;
-        let &(_, member) = (cx.out.traits.impls[imp as usize].members.iter())
-            .find(|&&(declared, _)| declared == def)?;
+        let ImplPick::Unique(imp, mut binds) = self.select_impl(trait_def, goal) else {
+            return None;
+        };
+        let entry = &cx.out.traits.impls[imp as usize];
+        let member = self.resolve_impl_member(&entry.members, &entry.defined, def, true)?;
         Some(match member {
             NONE => (def, self.args_env(targs)),
             member => {

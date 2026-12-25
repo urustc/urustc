@@ -1692,6 +1692,9 @@ pub(crate) struct Cx<'a> {
     pub(super) consts: assocconst::ConstEnv,
     /// Trait impls made ready for early evaluations.
     pub(super) ready: readiness::Readiness,
+    /// Incremental per-trait/head impl index for const-eval before
+    /// `ready.indexed` seals [`traits::Traits`].
+    early_const_impls: RefCell<consttype::EarlyConstImpls>,
     /// Each trait's member-use goals ([`Cx::member_trait_preds`]).
     pub(super) member_preds: FxMap<u32, Option<std::rc::Rc<[traits::TraitRef]>>>,
     /// Per-owner cached assumptions and supertrait-closure scratch ([`paramenv::EnvCache`]).
@@ -2269,6 +2272,7 @@ impl<'a> Cx<'a> {
             anon: anon::AnonState::default(),
             consts: assocconst::ConstEnv::default(),
             ready: readiness::Readiness::default(),
+            early_const_impls: RefCell::default(),
             member_preds: FxMap::default(),
             env_cache: paramenv::EnvCache::default(),
             assoc_wheres: implied::AssocWheres::default(),
@@ -3235,7 +3239,8 @@ fn finish_crate(cx: &mut Cx<'_>, semantics: bool) -> TResult<Typed> {
     if semantics {
         cx.out.types.unlist(mark);
     }
-    let layouts = layout::compute(&cx.out.types, &cx.out.records, k)?;
+    let mut layouts = layout::compute(&cx.out.types, &cx.out.records, k)?;
+    cx.prepare_imported_interior(&mut layouts, semantics)?;
     cx.check_packed_borrows(&layouts)?;
     let const_drops = cx.check_constant_drops(&layouts)?;
     // The semantic view's records serve only that view.

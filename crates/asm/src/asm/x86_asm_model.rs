@@ -162,6 +162,7 @@ pub enum Encoding {
     VectorExtractImmediate,
     PackedShift,
     VectorScalarMove,
+    VectorMask,
     SystemRegister,
     UndefinedOperands,
     Crc32,
@@ -510,6 +511,9 @@ static INSTRUCTION_FORMS: &[Form] = &[
     Form!(b"punpcklqdq", E::VectorRM, 0x0f6c, 0x66, 128, false, 0),
     Form!(b"punpckhqdq", E::VectorRM, 0x0f6d, 0x66, 128, false, 0),
     Form!(b"movd", E::VectorScalarMove, 0, 0, 32, false, 0),
+    Form!(b"pmovmskb", E::VectorMask, 0x0fd7, 0x66, 128, false, 0),
+    Form!(b"movmskps", E::VectorMask, 0x0f50, 0, 128, false, 0),
+    Form!(b"movmskpd", E::VectorMask, 0x0f50, 0x66, 128, false, 0),
     Form!(b"pshufd", E::VectorImmediate, 0x0f70, 0x66, 128, false, 0),
     Form!(
         b"palignr",
@@ -1511,4 +1515,23 @@ pub fn mask_move_forms() -> &'static [MaskMoveForm] {
         MaskMoveForm!(b"kmovq", 64, 0, 1, 3, 1),
     ];
     kMaskMoveForms
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Encoding, forms};
+
+    #[test]
+    fn sse_mask_extraction_forms_registered() {
+        let find = |name: &[u8]| forms().iter().find(|f| f.mnemonic == name);
+        let pmov = find(b"pmovmskb").expect("pmovmskb form");
+        assert!(pmov.encoding == Encoding::VectorMask);
+        assert_eq!((pmov.opcode, pmov.prefix, pmov.bits), (0x0fd7, 0x66, 128));
+        let ps = find(b"movmskps").expect("movmskps form");
+        assert!(ps.encoding == Encoding::VectorMask);
+        assert_eq!((ps.opcode, ps.prefix, ps.bits), (0x0f50, 0, 128));
+        let pd = find(b"movmskpd").expect("movmskpd form");
+        assert!(pd.encoding == Encoding::VectorMask);
+        assert_eq!((pd.opcode, pd.prefix, pd.bits), (0x0f50, 0x66, 128));
+    }
 }

@@ -387,6 +387,39 @@ fn scalar_vector_move(out: &mut Assembler, inst: &Instruction, bits: u16) -> Res
     Ok(())
 }
 
+fn vector_mask(out: &mut Assembler, inst: &Instruction, form: &Form) -> Result<(), Error> {
+    if inst.prefix != 0 || inst.operands.len() != 2 {
+        return fail(
+            inst,
+            b"vector mask extraction requires a general register and an XMM register",
+        );
+    }
+    let dst = &inst.operands[0];
+    let src = &inst.operands[1];
+    if dst.kind != OperandKind::Register
+        || dst.reg.bank != RegisterBank::Gpr
+        || dst.reg.offset != 0
+        || !matches!(dst.bits, 32 | 64)
+        || !xmm(src)
+    {
+        return fail(
+            inst,
+            b"vector mask extraction requires a 32- or 64-bit general register and an XMM register",
+        );
+    }
+    let src = rm(src, inst)?;
+    let dst = physical(&dst.reg, inst)?;
+    out.op(
+        form.prefix,
+        false,
+        (form.opcode, 2),
+        u32::from(dst),
+        &src,
+        (false, 0),
+    )?;
+    Ok(())
+}
+
 fn vector(out: &mut Assembler, inst: &Instruction, form: &Form) -> Result<(), Error> {
     let explicit_xmm0 = matches!(form.opcode, 0x0f38cb | 0x0f3810)
         && inst.operands.len() == 3
@@ -631,6 +664,9 @@ pub fn encode_instruction(out: &mut Assembler, inst: &Instruction) -> Result<(),
     {
         return scalar_vector_move(out, inst, if suffix != 0 { suffix } else { form.bits });
     }
+    if form.encoding == Encoding::VectorMask {
+        return vector_mask(out, inst, form);
+    }
     if matches!(form.encoding, Encoding::UndefinedOperands | Encoding::Crc32) {
         return integer_system_binary(out, inst, form);
     }
@@ -866,4 +902,107 @@ pub fn encode_assembly(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::asm_model_h::{Register, RegisterBank};
+    use super::super::assembler_h::Assembler;
+    use super::super::assembly_parser_h::{Instruction, Operand, OperandKind};
+    use super::encode_instruction;
+    use crate::compat::byte_string::ByteString;
+
+    fn gpr(number: u8, bits: u16) -> Operand {
+        let mut op = Operand::default();
+        op.kind = OperandKind::Register;
+        op.reg = Register {
+            bank: RegisterBank::Gpr,
+            number,
+            bits,
+            offset: 0,
+        };
+        op.bits = bits;
+        op
+    }
+
+    fn xmm_reg(number: u8, bits: u16) -> Operand {
+        let mut op = Operand::default();
+        op.kind = OperandKind::Register;
+        op.reg = Register {
+            bank: RegisterBank::Vector,
+            number,
+            bits,
+            offset: 0,
+        };
+        op.bits = bits;
+        op
+    }
+
+    fn encode(mnemonic: &[u8], operands: Vec<Operand>) -> Result<Vec<u8>, String> {
+        let mut inst = Instruction::default();
+        inst.code_bits = 64;
+        inst.mnemonic = ByteString::from_bytes(mnemonic).expect("mnemonic");
+        inst.operands = operands;
+        let mut code = Vec::new();
+        {
+            let mut asm = Assembler::over(&mut code);
+            encode_instruction(&mut asm, &inst).map_err(|e| format!("{e:?}"))?;
+        }
+        Ok(code)
+    }
+
+    #[test]
+    fn encode_sse_vector_mask_instructions() {
+        assert_eq!(
+            encode(b"pmovmskb", vec![gpr(0, 32), xmm_reg(0, 128)]).unwrap(),
+            [0x66, 0x0f, 0xd7, 0xc0]
+        );
+        assert_eq!(
+            encode(b"pmovmskb", vec![gpr(0, 32), xmm_reg(8, 128)]).unwrap(),
+            [0x66, 0x41, 0x0f, 0xd7, 0xc0]
+        );
+        assert_eq!(
+            encode(b"pmovmskb", vec![gpr(8, 32), xmm_reg(0, 128)]).unwrap(),
+            [0x66, 0x44, 0x0f, 0xd7, 0xc0]
+        );
+        assert_eq!(
+            encode(b"pmovmskb", vec![gpr(8, 32), xmm_reg(15, 128)]).unwrap(),
+            [0x66, 0x45, 0x0f, 0xd7, 0xc7]
+        );
+        assert_eq!(
+            encode(b"pmovmskb", vec![gpr(0, 64), xmm_reg(0, 128)]).unwrap(),
+            [0x66, 0x0f, 0xd7, 0xc0]
+        );
+        assert_eq!(
+            encode(b"pmovmskb", vec![gpr(8, 64), xmm_reg(15, 128)]).unwrap(),
+            [0x66, 0x45, 0x0f, 0xd7, 0xc7]
+        );
+        assert_eq!(
+            encode(b"movmskps", vec![gpr(0, 32), xmm_reg(0, 128)]).unwrap(),
+            [0x0f, 0x50, 0xc0]
+        );
+        assert_eq!(
+            encode(b"movmskps", vec![gpr(8, 32), xmm_reg(15, 128)]).unwrap(),
+            [0x45, 0x0f, 0x50, 0xc7]
+        );
+        assert_eq!(
+            encode(b"movmskpd", vec![gpr(0, 32), xmm_reg(0, 128)]).unwrap(),
+            [0x66, 0x0f, 0x50, 0xc0]
+        );
+        assert_eq!(
+            encode(b"movmskpd", vec![gpr(8, 32), xmm_reg(15, 128)]).unwrap(),
+            [0x66, 0x45, 0x0f, 0x50, 0xc7]
+        );
+    }
+
+    #[test]
+    fn reject_invalid_sse_vector_mask_operands() {
+        let mut mem = Operand::default();
+        mem.kind = OperandKind::Memory;
+        mem.bits = 128;
+        assert!(encode(b"pmovmskb", vec![gpr(0, 32), mem]).is_err());
+        assert!(encode(b"pmovmskb", vec![gpr(0, 16), xmm_reg(0, 128)]).is_err());
+        assert!(encode(b"pmovmskb", vec![gpr(0, 32), xmm_reg(0, 256)]).is_err());
+        assert!(encode(b"pmovmskb", vec![xmm_reg(0, 128), xmm_reg(1, 128)]).is_err());
+    }
 }

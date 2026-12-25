@@ -360,6 +360,26 @@ impl Cx<'_> {
                 let fields = self.expand_fields(e, &children, true)?;
                 self.sequence(kind, count as u32, fields)
             }
+            (TyKind::Array { elem, .. } | TyKind::Slice(elem), Value::Str(start, len))
+                if elem == super::ty::U8 =>
+            {
+                if u64::from(len) > EXPANSION_WORK {
+                    return Err(self.expand_error(e, EXPANSION_LIMIT));
+                }
+                let children: Vec<_> = e.arena.bytes[start as usize..(start + len) as usize]
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &b)| {
+                        (
+                            FieldSel::Index(i as u32),
+                            Value::Int(u128::from(b), crate::literal::IntTy::U8),
+                            elem,
+                        )
+                    })
+                    .collect();
+                let fields = self.expand_fields(e, &children, false)?;
+                self.sequence(kind, len, fields)
+            }
             (_, Value::Str(start, len)) if ty == super::ty::STR => {
                 e.text = true;
                 let bytes = &e.arena.bytes[start as usize..(start + len) as usize];

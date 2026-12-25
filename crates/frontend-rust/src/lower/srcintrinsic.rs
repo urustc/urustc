@@ -72,12 +72,9 @@ impl Lower<'_> {
             ("copy_nonoverlapping", _) => return self.ev_ptr_call(e, id, PTR_COPY_NONOVERLAPPING),
             ("write_bytes", _) => return self.ev_ptr_call(e, id, PTR_WRITE_BYTES),
             ("offset" | "arith_offset", &[ptr, count]) => {
-                let t = *self
-                    .typed
-                    .types
-                    .list(targs)
-                    .first()
-                    .ok_or(Stop::Unsupported)?;
+                let list = self.typed.types.list(targs);
+                let t = *list.first().ok_or(Stop::Unsupported)?;
+                let delta_ty = list.get(1).copied();
                 let pointee = match (name, self.typed.types.kind(t)) {
                     ("offset", TyKind::Pointer { pointee, .. }) => pointee,
                     ("offset", _) => return Err(Stop::Unsupported),
@@ -87,6 +84,9 @@ impl Lower<'_> {
                     e.vals.get(ptr).ok_or(Stop::Unsupported)?,
                     e.vals.get(count).ok_or(Stop::Unsupported)?,
                 );
+                if name == "offset" {
+                    return self.ev_checked_offset(pointee, delta_ty, ptr, bits_of(count) as u64);
+                }
                 return self.ev_offset(pointee, ptr, bits_of(count) as u64);
             }
             ("ptr_guaranteed_cmp", &[a, b]) => {
@@ -331,6 +331,55 @@ impl Lower<'_> {
         let meta = ptr.iter().find(|w| w.offset == 8);
         self.referent_shape(t, meta.map_or(0, Write::meta))
             .ok_or(Stop::Unsupported)
+    }
+
+    /// Checked in-bounds thin pointer offset (`intrinsics::offset`): checks
+    /// signed byte-delta overflow and allocation bounds before delegating to
+    /// [`Self::ev_offset`].
+    fn ev_checked_offset(
+        &self,
+        pointee: TyId,
+        delta_ty: Option<TyId>,
+        ptr: &Value,
+        count: u64,
+    ) -> EResult<Value> {
+        let layout = self.typed.layouts.get(pointee);
+        if !layout.is_sized() || ptr.iter().any(|w| w.offset >= 8) {
+            return Err(Stop::Unsupported);
+        }
+        let signed = delta_ty
+            .and_then(crate::types::ty::as_int)
+            .is_none_or(crate::literal::IntTy::is_signed);
+        let step = if signed {
+            i128::from(count as i64)
+        } else {
+            i128::from(count)
+        };
+        if step == 0 {
+            return Ok(ptr.clone());
+        }
+        if layout.size == 0 {
+            if i64::try_from(step).is_err() {
+                return Err(Stop::Fault(super::constplace::ADDRESS_BOUNDS));
+            }
+            return Ok(ptr.clone());
+        }
+        let byte_delta = step
+            .checked_mul(i128::from(layout.size))
+            .and_then(|d| i64::try_from(d).ok())
+            .ok_or(Stop::Fault(super::constplace::ADDRESS_BOUNDS))?;
+        if let Some(w) = ptr.iter().find(|w| w.offset == 0)
+            && let Some((target, addend)) = w.target()
+        {
+            let size = self.object_shape(target)?.0;
+            let next = i128::from(addend)
+                .checked_add(i128::from(byte_delta))
+                .ok_or(Stop::Fault(super::constplace::ADDRESS_BOUNDS))?;
+            if next < 0 || next > i128::from(size) {
+                return Err(Stop::Fault(super::constplace::ADDRESS_BOUNDS));
+            }
+        }
+        self.ev_offset(pointee, ptr, count)
     }
 
     /// Thin pointer `ptr` moved by `count` (wrapping) elements of type

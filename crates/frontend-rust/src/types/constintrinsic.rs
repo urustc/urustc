@@ -365,9 +365,20 @@ impl Eval<'_, '_> {
                 .aggregate_thin((targs[1], targs[0]), data)
                 .or_else(|| self.aggregate_slice(targs[0], data, meta))
                 .map_or_else(|| fault(NOT_IMPLEMENTED), Ok),
-            ("offset" | "arith_offset", &[ptr, count]) if (1..=2).contains(&targs.len()) => self
-                .ptr_offset(ptr, count)
-                .map_or_else(|| fault(NOT_IMPLEMENTED), Ok),
+            ("offset" | "arith_offset", &[ptr, count]) if (1..=2).contains(&targs.len()) => {
+                let wrapped = name == "arith_offset";
+                let pointee = if wrapped {
+                    Some(targs[0])
+                } else {
+                    self.pointee_ty(targs[0])
+                };
+                match pointee {
+                    Some(p) => self
+                        .ptr_offset(wrapped, p, ptr, count)
+                        .map_err(|msg| self.error(file, node, msg)),
+                    None => fault(NOT_IMPLEMENTED),
+                }
+            }
             ("assert_inhabited", []) if targs.len() == 1 => match self.inhabited(targs[0], 0) {
                 Ok(true) => Ok(Value::Unit),
                 Ok(false) => fault(UNINHABITED),
@@ -551,9 +562,12 @@ impl Eval<'_, '_> {
     }
 
     /// Preserves a `Value::Ref` pointer across a cast from `from` to `to`:
-    /// same pointee keeps `at` (and any `SlicePtr` metadata), while casting
-    /// a slice, array or `str` pointer to its element pointer produces a
-    /// `SlicePtr` at offset 0.
+    /// same pointee keeps `at` (and any `SlicePtr` metadata), casting a
+    /// slice, array or `str` pointer to its element pointer produces an
+    /// `Elements` `SlicePtr` at byte offset 0 without expanding bytes, and
+    /// reinterpreting an immutable pointer inside the constant machine
+    /// retargets the underlying allocation at its byte offset as read-only
+    /// storage.
     pub(super) fn cast_ref_ptr(&self, from: MTy, to: MTy, at: u32) -> Option<Value> {
         let from_p = self.resolve(self.pointee_ty(from)?)?;
         let to_p = self.resolve(self.pointee_ty(to)?)?;
@@ -574,20 +588,67 @@ impl Eval<'_, '_> {
         if let Some(elem) = elem
             && self.same_ty(elem, to_p, 0)
         {
-            return self.slice_elem_ptr(at);
+            return self.slice_elem_ptr(at, from_p, to_p);
         }
-        // Reinterpreting an immutable pointer inside the constant machine
-        // (`&[u8; N] as *const [u8; N] as *const [AsciiByte; N]`): retarget
-        // the referent cell as a read-only storage pointer so a dereference
-        // decodes the target type from its byte image.
-        if self.machine.borrow().active()
-            && let Some(cell) = self.slice_ptr_cell(at)
-            && !matches!(self.get(cell), Value::Str(..))
+        // Transparent single-field DST wrapper casts (`&[T::ULE] as *const ZeroSlice<T>`
+        // and back).
+        let mark = self.env_mark();
+        if let Some((variant, field)) = self.transparent_single_field(to_p)
+            && self.same_ty(from_p, field, 0)
         {
+            self.env_release(mark);
+            return Some(Value::Ref(self.push(Value::Adt(variant, at))));
+        }
+        self.env_release(mark);
+        let mark = self.env_mark();
+        if let Some((variant, field)) = self.transparent_single_field(from_p)
+            && self.same_ty(field, to_p, 0)
+            && let Value::Adt(v, inner) = self.get(at)
+            && v == variant
+        {
+            self.env_release(mark);
+            return Some(Value::Ref(inner));
+        }
+        self.env_release(mark);
+        // Reinterpreting an immutable pointer (`&[u8; N] as *const [u8; N] as
+        // *const [AsciiByte; N]`, `self.bytes.as_ptr() as *const [u8; N]`, or
+        // `bytes.as_ptr() as *const T::ULE`): retarget the underlying
+        // allocation at its byte offset as read-only storage so a dereference
+        // or `from_raw_parts` decodes `to_p` from its byte image.
+        if let Some(sp) = self.arena.borrow().slice_ptrs.get(&at).copied() {
+            if sp.byte_offset < 0 {
+                return None;
+            }
+            if sp.view == super::discr::PtrView::Elements && sp.origin_ty != crate::names::NONE {
+                let p = super::constmem::Pointer {
+                    at: sp.origin,
+                    serial: crate::names::NONE,
+                    ty: sp.origin_ty,
+                    env: sp.origin_env,
+                    align: 0,
+                    readonly: true,
+                    offset: sp.byte_offset as u64,
+                };
+                return Some(Value::Mut(p));
+            }
+            if self.machine.borrow().active()
+                && let Some(cell) = self.slice_ptr_cell(at)
+            {
+                let p = super::constmem::Pointer {
+                    readonly: true,
+                    ..self.pointer_to(super::constmem::Place::plain(
+                        super::constframe::Slot::Arena(cell),
+                    ))
+                };
+                return Some(Value::Mut(self.retarget(p, from_p, to_p)));
+            }
+            return None;
+        }
+        if self.machine.borrow().active() && !matches!(self.get(at), Value::Str(..)) {
             let p = super::constmem::Pointer {
                 readonly: true,
                 ..self.pointer_to(super::constmem::Place::plain(
-                    super::constframe::Slot::Arena(cell),
+                    super::constframe::Slot::Arena(at),
                 ))
             };
             return Some(Value::Mut(self.retarget(p, from_p, to_p)));
@@ -595,41 +656,64 @@ impl Eval<'_, '_> {
         None
     }
 
-    /// Creates a thin element pointer at offset 0 into immutable array,
-    /// repeat or `str` referent `at`.
-    fn slice_elem_ptr(&self, at: u32) -> Option<Value> {
-        let (origin, len) = match self.get(at) {
-            Value::Array(_, len) => (at, u64::from(len)),
-            Value::Repeat(_, count) => (at, count),
-            Value::Str(start, len) => {
-                let existing = self.arena.borrow().reinterpreted.get(&at).copied();
-                let arr_slot = match existing {
-                    Some(other) => other,
-                    None => {
-                        let data: Vec<Value> = {
-                            let arena = self.arena.borrow();
-                            arena.bytes[start as usize..(start + len) as usize]
-                                .iter()
-                                .map(|&b| Value::Int(u128::from(b), IntTy::U8))
-                                .collect()
-                        };
-                        let first = self.push_all(&data);
-                        let other = self.push(Value::Array(first, len));
-                        self.arena.borrow_mut().reinterpreted.insert(at, other);
-                        other
-                    }
-                };
-                (arr_slot, u64::from(len))
-            }
+    /// If `m` resolves to a `#[repr(transparent)]` single-field struct,
+    /// returns `(variant, field_type)` (the caller must release `env_mark`).
+    fn transparent_single_field(&self, m: MTy) -> Option<(u32, MTy)> {
+        let m = self.resolve(m)?;
+        let super::ty::TyKind::Adt { def, targs, .. } = self.cx.out.types.kind(m.ty) else {
+            return None;
+        };
+        let adts = &self.cx.out.records;
+        let adt = adts.adts[self.adt_index(def).ok()? as usize];
+        if adt.is_enum || adt.is_union || !adt.repr.transparent {
+            return None;
+        }
+        let variant = adt.first;
+        let fields = adts.variant_fields(variant);
+        if fields.len() != 1 {
+            return None;
+        }
+        let env = self.push_env(targs, m.env);
+        Some((
+            variant,
+            MTy {
+                ty: fields[0].ty,
+                env,
+            },
+        ))
+    }
+
+    /// Creates a thin `Elements` pointer at byte offset 0 into immutable
+    /// array, repeat or `str` referent `at`, without expanding strings or
+    /// repeats into per-byte arena values.
+    fn slice_elem_ptr(&self, at: u32, from_p: MTy, elem_ty: MTy) -> Option<Value> {
+        let cell = self.slice_ptr_cell(at)?;
+        let count = match self.get(cell) {
+            Value::Array(_, len) | Value::Str(_, len) => u64::from(len),
+            Value::Repeat(_, count) => count,
             _ => return None,
+        };
+        let elem_size = self.layout(elem_ty, 0).ok()?.size;
+        let alloc_bytes = count.checked_mul(elem_size)?;
+        let (origin_ty, origin_env) = if self.machine.borrow().active() {
+            let kept = self.kept(from_p);
+            (kept.ty, kept.env)
+        } else if !self.cx.out.types.has_params(from_p.ty) {
+            (from_p.ty, crate::names::NONE)
+        } else {
+            (crate::names::NONE, crate::names::NONE)
         };
         let slot = self.push(Value::Ptr);
         self.arena.borrow_mut().slice_ptrs.insert(
             slot,
             super::discr::SlicePtr {
-                origin,
-                offset: 0,
-                len,
+                origin: cell,
+                byte_offset: 0,
+                alloc_bytes,
+                elem_size,
+                origin_ty,
+                origin_env,
+                view: super::discr::PtrView::Elements,
             },
         );
         Some(Value::Ref(slot))
@@ -637,25 +721,51 @@ impl Eval<'_, '_> {
 
     /// Resolves `at` for dereferencing a `Value::Ref(at)`: returns `at`
     /// itself for ordinary references, or the element's arena slot for a
-    /// `SlicePtr` when in bounds.
+    /// `SlicePtr` when in bounds (resolving a single byte lazily for `Str`).
     pub(super) fn slice_ptr_cell(&self, at: u32) -> Option<u32> {
         let Some(sp) = self.arena.borrow().slice_ptrs.get(&at).copied() else {
             return Some(at);
         };
-        if sp.offset >= sp.len {
+        if sp.elem_size == 0 {
+            return match sp.view {
+                super::discr::PtrView::Single => Some(sp.origin),
+                super::discr::PtrView::Elements => match self.get(sp.origin) {
+                    Value::Array(first, len) if len > 0 => Some(first),
+                    Value::Repeat(elem, _) => Some(elem),
+                    _ => Some(self.push(Value::Unit)),
+                },
+            };
+        }
+        if sp.byte_offset < 0 {
             return None;
         }
-        match self.get(sp.origin) {
-            Value::Array(first, len) if sp.offset < u64::from(len) => {
-                Some(first + sp.offset as u32)
-            }
-            Value::Repeat(elem, count) if sp.offset < count => Some(elem),
-            _ if sp.len == 1 && sp.offset == 0 => Some(sp.origin),
-            _ => None,
+        let off = sp.byte_offset as u64;
+        if off
+            .checked_add(sp.elem_size)
+            .is_none_or(|e| e > sp.alloc_bytes)
+            || !off.is_multiple_of(sp.elem_size)
+        {
+            return None;
+        }
+        let idx = off / sp.elem_size;
+        match sp.view {
+            super::discr::PtrView::Single => (idx == 0).then_some(sp.origin),
+            super::discr::PtrView::Elements => match self.get(sp.origin) {
+                Value::Array(first, len) if idx < u64::from(len) => Some(first + idx as u32),
+                Value::Repeat(elem, count) if idx < count => Some(elem),
+                Value::Str(start, len) if idx < u64::from(len) => {
+                    let byte = self.arena.borrow().bytes[(u64::from(start) + idx) as usize];
+                    Some(self.push(Value::Int(u128::from(byte), IntTy::U8)))
+                }
+                _ => None,
+            },
         }
     }
 
-    fn slice_ptr_of(&self, value: Value) -> Option<super::discr::SlicePtr> {
+    /// The `SlicePtr` view of immutable thin pointer `value` for pointee type
+    /// `pointee` (with byte size `elem_size`): an existing `SlicePtr`, or a
+    /// `Single` pointer to the whole value stored in `at`.
+    fn slice_ptr_of(&self, value: Value, elem_size: u64) -> Option<super::discr::SlicePtr> {
         let Value::Ref(at) = value else {
             return None;
         };
@@ -664,15 +774,26 @@ impl Eval<'_, '_> {
         }
         Some(super::discr::SlicePtr {
             origin: at,
-            offset: 0,
-            len: 1,
+            byte_offset: 0,
+            alloc_bytes: elem_size,
+            elem_size,
+            origin_ty: crate::names::NONE,
+            origin_env: crate::names::NONE,
+            view: super::discr::PtrView::Single,
         })
     }
 
-    /// `intrinsics::offset` / `arith_offset` on an immutable element pointer.
-    fn ptr_offset(&self, ptr: Value, count: Value) -> Option<Value> {
+    /// `intrinsics::offset` (checked, `!wrapped`) and `intrinsics::arith_offset`
+    /// (wrapping, `wrapped`) on an immutable thin pointer to `pointee`.
+    fn ptr_offset(
+        &self,
+        wrapped: bool,
+        pointee: MTy,
+        ptr: Value,
+        count: Value,
+    ) -> Result<Value, &'static str> {
         let Value::Int(bits, by) = count else {
-            return None;
+            return Err(NOT_IMPLEMENTED);
         };
         let step = if by.is_signed() {
             signed(bits, by)
@@ -680,23 +801,60 @@ impl Eval<'_, '_> {
             (bits & mask(by)) as i128
         };
         if step == 0 {
-            return Some(ptr);
+            return Ok(ptr);
         }
-        let sp = self.slice_ptr_of(ptr)?;
-        let next = i128::from(sp.offset).checked_add(step)?;
-        if next < 0 || next > i128::from(sp.len) {
-            return None;
-        }
+        let elem_size = self.layout(pointee, 0).map_err(|_| NOT_IMPLEMENTED)?.size;
+        let sp = self.slice_ptr_of(ptr, elem_size).ok_or(NOT_IMPLEMENTED)?;
+        let next = if elem_size == 0 {
+            if !wrapped && i64::try_from(step).is_err() {
+                return Err(super::constval::OUT_OF_BOUNDS);
+            }
+            sp.byte_offset
+        } else if wrapped {
+            let delta = (step as i64).wrapping_mul(elem_size as i64);
+            sp.byte_offset.wrapping_add(delta)
+        } else {
+            let delta = step
+                .checked_mul(i128::from(elem_size))
+                .ok_or(super::constval::OUT_OF_BOUNDS)?;
+            let _ = i64::try_from(delta).map_err(|_| super::constval::OUT_OF_BOUNDS)?;
+            let next = i128::from(sp.byte_offset)
+                .checked_add(delta)
+                .ok_or(super::constval::OUT_OF_BOUNDS)?;
+            if next < 0 || next > i128::from(sp.alloc_bytes) {
+                return Err(super::constval::OUT_OF_BOUNDS);
+            }
+            next as i64
+        };
         let slot = self.push(Value::Ptr);
         self.arena.borrow_mut().slice_ptrs.insert(
             slot,
             super::discr::SlicePtr {
-                origin: sp.origin,
-                offset: next as u64,
-                len: sp.len,
+                byte_offset: next,
+                ..sp
             },
         );
-        Some(Value::Ref(slot))
+        Ok(Value::Ref(slot))
+    }
+
+    /// A zero-sized value cell of type `elem_ty` for ZST `from_raw_parts`.
+    fn zst_elem_cell(&self, data: Value, elem_ty: MTy) -> Option<u32> {
+        if let Value::Ref(at) = data {
+            if let Some(sp) = self.arena.borrow().slice_ptrs.get(&at).copied() {
+                match sp.view {
+                    super::discr::PtrView::Single => return Some(sp.origin),
+                    super::discr::PtrView::Elements => match self.get(sp.origin) {
+                        Value::Array(first, len) if len > 0 => return Some(first),
+                        Value::Repeat(elem, _) => return Some(elem),
+                        _ => {}
+                    },
+                }
+            } else {
+                return Some(at);
+            }
+        }
+        let val = self.decode(elem_ty, &Image::new(0), 0, 0).ok()?;
+        Some(self.push(val))
     }
 
     /// `aggregate_raw_ptr::<*const [T] | *const str, *const T, usize>(data, meta)`.
@@ -710,69 +868,236 @@ impl Eval<'_, '_> {
             env: m.env,
         })?;
         let is_str = pointee.ty == super::ty::STR;
-        let is_slice = matches!(
-            self.cx.out.types.kind(pointee.ty),
-            super::ty::TyKind::Slice(_)
-        );
-        if !is_slice && !is_str {
+        let elem_ty = if is_str {
+            MTy::closed(super::ty::U8)
+        } else if let super::ty::TyKind::Slice(e) = self.cx.out.types.kind(pointee.ty) {
+            MTy {
+                ty: e,
+                env: pointee.env,
+            }
+        } else {
             return None;
-        }
+        };
         let Value::Int(count, _) = meta else {
             return None;
         };
         let count = u64::try_from(count).ok()?;
-        let referent = if count == 0 {
-            match data {
-                Value::Address(0) => return None,
+        if count == 0 {
+            return match data {
+                Value::Address(0) => None,
                 Value::Ref(_) | Value::Ptr | Value::Mut(_) | Value::Address(_) => {
-                    if is_str {
+                    let empty = if is_str {
                         Value::Str(0, 0)
                     } else {
                         Value::Array(0, 0)
-                    }
+                    };
+                    Some(Value::Ref(self.push(empty)))
                 }
-                _ => return None,
-            }
-        } else {
-            let sp = self.slice_ptr_of(data)?;
-            if sp.offset.checked_add(count).is_none_or(|end| end > sp.len) {
-                return None;
-            }
-            let arr = match self.get(sp.origin) {
-                Value::Array(first, _) => {
-                    let len = u32::try_from(count).ok()?;
-                    Value::Array(first + sp.offset as u32, len)
-                }
-                Value::Repeat(elem, _) => Value::Repeat(elem, count),
-                _ if sp.len == 1 && sp.offset == 0 && count == 1 => Value::Array(sp.origin, 1),
-                _ => return None,
+                _ => None,
             };
-            if !is_str {
-                arr
-            } else {
-                let bytes: Vec<u8> = match arr {
-                    Value::Array(first, len) => (first..first + len)
-                        .map(|i| match self.get(i) {
-                            Value::Int(b, _) => Some(b as u8),
-                            _ => None,
-                        })
-                        .collect::<Option<_>>()?,
-                    Value::Repeat(elem, len) => {
-                        let Value::Int(b, _) = self.get(elem) else {
-                            return None;
-                        };
-                        vec![b as u8; usize::try_from(len).ok()?]
+        }
+        let elem_size = self.layout(elem_ty, 0).ok()?.size;
+        if elem_size == 0 {
+            return match data {
+                Value::Address(0) => None,
+                Value::Ref(_) | Value::Ptr | Value::Mut(_) | Value::Address(_) => {
+                    let cell = self.zst_elem_cell(data, elem_ty)?;
+                    Some(Value::Ref(self.push(Value::Repeat(cell, count))))
+                }
+                _ => None,
+            };
+        }
+        let need_bytes = count.checked_mul(elem_size)?;
+        if let Value::Mut(p) = data {
+            let slot = match p.serial {
+                crate::names::NONE => super::constframe::Slot::Arena(p.at),
+                serial => {
+                    if self.local_serial(p.at) != Some(serial) {
+                        return None;
                     }
-                    _ => return None,
-                };
-                let mut arena = self.arena.borrow_mut();
-                let start = arena.bytes.len() as u32;
-                let len = u32::try_from(bytes.len()).ok()?;
-                arena.bytes.extend_from_slice(&bytes);
-                Value::Str(start, len)
+                    super::constframe::Slot::Local(p.at)
+                }
+            };
+            return self.reinterpret_slice(
+                self.read(slot),
+                MTy {
+                    ty: p.ty,
+                    env: p.env,
+                },
+                p.offset,
+                (elem_ty, elem_size, count, need_bytes, is_str),
+            );
+        }
+        let sp = self.slice_ptr_of(data, elem_size)?;
+        if sp.byte_offset < 0 {
+            return None;
+        }
+        let start_byte = sp.byte_offset as u64;
+        if start_byte
+            .checked_add(need_bytes)
+            .is_none_or(|end| end > sp.alloc_bytes)
+            || !start_byte.is_multiple_of(elem_size)
+        {
+            return None;
+        }
+        let elem_off = start_byte / elem_size;
+        let referent = match sp.view {
+            super::discr::PtrView::Single => {
+                if elem_off != 0 || count != 1 {
+                    return None;
+                }
+                if !is_str {
+                    Value::Array(sp.origin, 1)
+                } else {
+                    let Value::Int(b, _) = self.get(sp.origin) else {
+                        return None;
+                    };
+                    let mut arena = self.arena.borrow_mut();
+                    let start = u32::try_from(arena.bytes.len()).ok()?;
+                    let _ = start.checked_add(1)?;
+                    arena.bytes.push(b as u8);
+                    Value::Str(start, 1)
+                }
             }
+            super::discr::PtrView::Elements if sp.elem_size != elem_size => {
+                if sp.origin_ty == crate::names::NONE {
+                    return None;
+                }
+                return self.reinterpret_slice(
+                    self.get(sp.origin),
+                    MTy {
+                        ty: sp.origin_ty,
+                        env: sp.origin_env,
+                    },
+                    start_byte,
+                    (elem_ty, elem_size, count, need_bytes, is_str),
+                );
+            }
+            super::discr::PtrView::Elements => match self.get(sp.origin) {
+                Value::Str(s, len) if elem_size == 1 => {
+                    if elem_off
+                        .checked_add(count)
+                        .is_none_or(|e| e > u64::from(len))
+                    {
+                        return None;
+                    }
+                    let start = u32::try_from(u64::from(s).checked_add(elem_off)?).ok()?;
+                    let len = u32::try_from(count).ok()?;
+                    Value::Str(start, len)
+                }
+                Value::Array(first, len) => {
+                    if elem_off
+                        .checked_add(count)
+                        .is_none_or(|e| e > u64::from(len))
+                    {
+                        return None;
+                    }
+                    let off = u32::try_from(elem_off).ok()?;
+                    let len = u32::try_from(count).ok()?;
+                    let first = first.checked_add(off)?;
+                    if !is_str {
+                        Value::Array(first, len)
+                    } else {
+                        self.materialize_array_str(first, len)?
+                    }
+                }
+                Value::Repeat(elem, orig) => {
+                    if elem_off.checked_add(count).is_none_or(|e| e > orig) {
+                        return None;
+                    }
+                    if !is_str {
+                        Value::Repeat(elem, count)
+                    } else {
+                        self.materialize_repeat_str(elem, count)?
+                    }
+                }
+                _ => return None,
+            },
         };
         Some(Value::Ref(self.push(referent)))
+    }
+
+    /// Decodes a reinterpreted slice (`bytes.as_ptr() as *const T::ULE`) of
+    /// `count` elements of `elem_ty` (each `elem_size` bytes, `need_bytes`
+    /// total) from `storage` starting at byte `offset`.
+    fn reinterpret_slice(
+        &self,
+        storage_val: Value,
+        storage: MTy,
+        offset: u64,
+        (elem_ty, elem_size, count, need_bytes, is_str): (MTy, u64, u64, u64, bool),
+    ) -> Option<Value> {
+        if need_bytes > MAX_BYTES {
+            return None;
+        }
+        let len = u32::try_from(count).ok()?;
+        let image = self.slice_storage_image(storage_val, storage, offset, need_bytes)?;
+        let referent = if is_str {
+            if elem_size != 1 {
+                return None;
+            }
+            let bytes = image.raw_bytes(offset, need_bytes)?;
+            let mut arena = self.arena.borrow_mut();
+            let start = u32::try_from(arena.bytes.len()).ok()?;
+            let _ = start.checked_add(len)?;
+            arena.bytes.extend_from_slice(bytes);
+            Value::Str(start, len)
+        } else {
+            let mut items = Vec::with_capacity(len as usize);
+            for i in 0..count {
+                let at = offset.checked_add(i.checked_mul(elem_size)?)?;
+                items.push(self.decode(elem_ty, &image, at, 0).ok()?);
+            }
+            Value::Array(self.push_all(&items), len)
+        };
+        Some(Value::Ref(self.push(referent)))
+    }
+
+    /// Materializes `len` byte values from `arena.values[first..first+len]`
+    /// directly into `arena.bytes` as a `Value::Str`, checking bounds and
+    /// budget before writing.
+    fn materialize_array_str(&self, first: u32, len: u32) -> Option<Value> {
+        if u64::from(len) > MAX_BYTES {
+            return None;
+        }
+        let end = first.checked_add(len)?;
+        let mut arena = self.arena.borrow_mut();
+        if (end as usize) > arena.values.len() {
+            return None;
+        }
+        let start = u32::try_from(arena.bytes.len()).ok()?;
+        let _ = start.checked_add(len)?;
+        if !arena.values[first as usize..end as usize]
+            .iter()
+            .all(|v| matches!(v, Value::Int(..)))
+        {
+            return None;
+        }
+        arena.bytes.reserve(len as usize);
+        for i in first as usize..end as usize {
+            if let Value::Int(b, _) = arena.values[i] {
+                arena.bytes.push(b as u8);
+            }
+        }
+        Some(Value::Str(start, len))
+    }
+
+    /// Materializes `count` repetitions of byte cell `elem` directly into
+    /// `arena.bytes` as a `Value::Str`, checking length, sum and budget
+    /// before allocating.
+    fn materialize_repeat_str(&self, elem: u32, count: u64) -> Option<Value> {
+        if count > MAX_BYTES {
+            return None;
+        }
+        let len = u32::try_from(count).ok()?;
+        let Value::Int(b, _) = self.get(elem) else {
+            return None;
+        };
+        let mut arena = self.arena.borrow_mut();
+        let start = u32::try_from(arena.bytes.len()).ok()?;
+        let new_len = start.checked_add(len)? as usize;
+        arena.bytes.resize(new_len, b as u8);
+        Some(Value::Str(start, len))
     }
 
     /// A reference or raw pointer reinterpreted as another to a referent
@@ -782,20 +1107,51 @@ impl Eval<'_, '_> {
     /// `None` for another.
     fn pointer_transmute(&self, (src, dst): (MTy, MTy), value: Value) -> Option<Value> {
         use super::ty::TyKind;
+        // Transparent single-field wrappers around pointers (`NonNull<T>`,
+        // `Unique<T>`, `ZeroSlice<T>`).
+        let mark = self.env_mark();
+        if let Some((variant, field)) = self.transparent_single_field(dst) {
+            let out = self
+                .pointer_transmute((src, field), value)
+                .map(|inner| Value::Adt(variant, self.push(inner)));
+            self.env_release(mark);
+            if out.is_some() {
+                return out;
+            }
+        } else {
+            self.env_release(mark);
+        }
+        let mark = self.env_mark();
+        if let Value::Adt(v, first) = value
+            && let Some((variant, field)) = self.transparent_single_field(src)
+            && v == variant
+        {
+            let out = self.pointer_transmute((field, dst), self.get(first));
+            self.env_release(mark);
+            if out.is_some() {
+                return out;
+            }
+        } else {
+            self.env_release(mark);
+        }
         let Value::Ref(at) = value else {
             return None;
         };
         let types = &self.cx.out.types;
-        let pointee = |m: MTy| match types.kind(self.resolve(m)?.ty) {
-            TyKind::Reference { referent: ty, .. } | TyKind::Pointer { pointee: ty, .. } => self
-                .resolve(MTy {
-                    ty,
-                    env: self.resolve(m)?.env,
-                }),
-            _ => None,
+        let pointee = |m: MTy| {
+            let resolved = self.resolve(m)?;
+            match types.kind(resolved.ty) {
+                TyKind::Reference { referent: ty, .. } | TyKind::Pointer { pointee: ty, .. } => {
+                    self.resolve(MTy {
+                        ty,
+                        env: resolved.env,
+                    })
+                }
+                _ => None,
+            }
         };
         let (from, to) = (pointee(src)?, pointee(dst)?);
-        if from.ty == to.ty && !types.has_params(from.ty) {
+        if self.same_ty(from, to, 0) {
             return Some(value);
         }
         if let Some(&other) = self.arena.borrow().reinterpreted.get(&at) {
@@ -811,26 +1167,13 @@ impl Eval<'_, '_> {
             _ => false,
         };
         let referent = match self.get(at) {
-            Value::Str(start, len) if from.ty == super::ty::STR && bytes(to) => {
-                let data: Vec<Value> = {
-                    let arena = self.arena.borrow();
-                    arena.bytes[start as usize..(start + len) as usize]
-                        .iter()
-                        .map(|&b| Value::Int(u128::from(b), IntTy::U8))
-                        .collect()
-                };
-                Value::Array(self.push_all(&data), len)
-            }
+            Value::Str(..) if from.ty == super::ty::STR && bytes(to) => return Some(value),
+            Value::Str(..) if bytes(from) && to.ty == super::ty::STR => return Some(value),
             Value::Array(first, len) if bytes(from) && to.ty == super::ty::STR => {
-                let data = (first..first + len).map(|i| match self.get(i) {
-                    Value::Int(b, _) => Some(b as u8),
-                    _ => None,
-                });
-                let data: Vec<u8> = data.collect::<Option<_>>()?;
-                let mut arena = self.arena.borrow_mut();
-                let start = arena.bytes.len() as u32;
-                arena.bytes.extend_from_slice(&data);
-                Value::Str(start, len)
+                self.materialize_array_str(first, len)?
+            }
+            Value::Repeat(elem, count) if bytes(from) && to.ty == super::ty::STR => {
+                self.materialize_repeat_str(elem, count)?
             }
             _ => return None,
         };

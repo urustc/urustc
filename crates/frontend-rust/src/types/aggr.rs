@@ -413,7 +413,7 @@ impl Body<'_, '_> {
                 elem = merged;
                 continue;
             }
-            if let Some(merged) = self.fn_item_lub(node, &items[..at], elem, (item, t))? {
+            if let Some(merged) = self.fn_item_join(node, &items[..at], elem, (item, t))? {
                 elem = merged;
                 continue;
             }
@@ -601,37 +601,9 @@ impl Body<'_, '_> {
     }
 
     /// The function pointer element type `[a, b]`'s elements merge at
-    /// when element `item` of type `t` is a function item other than the
-    /// one earlier elements `before` gave `elem` (rustc's `CoerceMany`
-    /// least upper bound of two function items: every element so far and
-    /// this one reify to the first's signature,
-    /// `borrowed-callable-literal`).
-    fn fn_item_lub(
-        &mut self,
-        node: NodeId,
-        before: &[NodeId],
-        elem: T,
-        (item, t): (NodeId, T),
-    ) -> TResult<Option<T>> {
-        let (View::FnItem(d1, sig, _), View::FnItem(d2, s2, _)) = (self.view(elem), self.view(t))
-        else {
-            return Ok(None);
-        };
-        if d1 == d2 {
-            return Ok(None);
-        }
-        self.unify(node, sig, s2)?;
-        for &earlier in before {
-            self.adjust(earlier, AdjustKind::FunctionPointer, sig);
-        }
-        self.adjust(item, AdjustKind::FunctionPointer, sig);
-        Ok(Some(sig))
-    }
-
-    /// The function pointer element type `[a, b]`'s elements merge at
     /// when a closure meets another closure, a function item or a
     /// function pointer (rustc's `CoerceMany` least upper bound, as
-    /// [`Self::fn_item_lub`]): the earlier elements' signature, or the
+    /// [`Self::fn_item_join`]): the earlier elements' signature, or the
     /// pointer's; a signature mismatch fails at the array, a capturing
     /// closure at its element (the reference's `[|| 1, || x]`).
     fn closure_lub(

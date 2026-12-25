@@ -214,7 +214,6 @@ impl Cx<'_> {
     /// Returns the qualifications of the constants the walk looks inside
     /// (see the module documentation).
     pub fn check_constant_drops(&self, layouts: &Layouts) -> TResult<FxMap<u32, bool>> {
-        self.record_imported_interior(layouts);
         let mut walk = Walk::default();
         for def in self.k.own_defs() {
             let Some((file, mutable, value)) = self.initializer_of(def) else {
@@ -236,218 +235,87 @@ impl Cx<'_> {
         Ok(walk.known)
     }
 
-    /// Computes value-based interior mutability for imported free and
-    /// inherent-impl constants whose decoded BodyIR templates are present,
-    /// storing the table on `layouts` for both constant checking and
-    /// region promotion.
-    fn record_imported_interior(&self, layouts: &Layouts) {
-        let mut trait_consts: FxMap<u32, ()> = FxMap::default();
-        for &def in self.out.traits.member_of.keys() {
-            trait_consts.insert(def, ());
+    /// Prepares the lazy on-demand imported interior-mutability analyzer on
+    /// `layouts`. Only referenced non-trait imported constants whose type
+    /// may hold interior-mutable storage have missing templates decoded; no
+    /// template is analyzed until [`super::layout::value_interior`] queries
+    /// it.
+    pub(super) fn prepare_imported_interior(
+        &mut self,
+        layouts: &mut Layouts,
+        semantics: bool,
+    ) -> TResult<()> {
+        if self.k.imported.is_empty() {
+            return Ok(());
         }
-        for &def in self.out.traits.impl_member.keys() {
-            trait_consts.insert(def, ());
-        }
-        for imp in &self.out.traits.impls {
-            for &(_, c) in &imp.consts {
-                if c != NONE {
-                    trait_consts.insert(c, ());
-                }
-            }
-        }
-        let mut map: FxMap<u32, bool> = FxMap::default();
-        let mut defs: Vec<u32> = self
-            .out
-            .template_of
-            .keys()
-            .copied()
+        let is_non_trait_imported_const = |cx: &Self, def: u32| -> bool {
+            let d = &cx.k.defs[def as usize];
+            d.file == NONE
+                && d.kind == DefKind::Const
+                && !cx.out.traits.member_of.contains_key(&def)
+                && !cx.out.traits.impl_member.contains_key(&def)
+        };
+        let to_demand: Vec<u32> = (0..self.k.defs.len() as u32)
             .filter(|&def| {
-                self.k.defs[def as usize].kind == DefKind::Const
-                    && self.k.defs[def as usize].file == NONE
-                    && !trait_consts.contains_key(&def)
+                if !is_non_trait_imported_const(self, def) {
+                    return false;
+                }
+                let ty = self.out.def_ty[def as usize];
+                ty != NONE && super::layout::may_hold_interior(layouts, ty) && self.demandable(def)
             })
             .collect();
-        defs.sort_unstable();
-        for def in defs {
-            let ty = self.out.def_ty[def as usize];
-            if ty == NONE || !layouts.get(ty).interior_mutable() {
+        if !to_demand.is_empty() {
+            let mark = self.out.types.listing_mark();
+            let prev_types = self.out.types.len();
+            let prev_adts = self.out.records.adts.len();
+            for def in to_demand {
+                if self.demandable(def) {
+                    self.demand_const_body(def)?;
+                }
+            }
+            if self.out.records.adts.len() > prev_adts {
+                self.normalize_records(prev_adts);
+            }
+            if self.out.types.len() > prev_types || self.out.records.adts.len() > prev_adts {
+                self.with_records(|out| out.instantiate_own_records())?;
+                if semantics {
+                    self.out.types.unlist(mark);
+                }
+                super::layout::extend(&self.out.types, &self.out.records, self.k, layouts)?;
+            } else if semantics {
+                self.out.types.unlist(mark);
+            }
+        }
+        let mut templates = FxMap::default();
+        let mut def_tys = FxMap::default();
+        for (&def, &at) in &self.out.template_of {
+            if !is_non_trait_imported_const(self, def) {
                 continue;
             }
-            self.imported_const_interior(layouts, &trait_consts, &mut map, def);
-        }
-        let _ = layouts.imported_interior.set(map);
-    }
-
-    fn imported_const_interior(
-        &self,
-        layouts: &Layouts,
-        trait_consts: &FxMap<u32, ()>,
-        memo: &mut FxMap<u32, bool>,
-        def: u32,
-    ) -> bool {
-        if let Some(&known) = memo.get(&def) {
-            return known;
-        }
-        let ty = self.out.def_ty[def as usize];
-        if ty != NONE && !layouts.get(ty).interior_mutable() {
-            memo.insert(def, false);
-            return false;
-        }
-        if trait_consts.contains_key(&def) {
-            return true;
-        }
-        let Some(&at) = self.out.template_of.get(&def) else {
-            return true;
-        };
-        // Guard against cycles while evaluating this constant's template.
-        memo.insert(def, false);
-        let result = self.template_interior(
-            layouts,
-            trait_consts,
-            memo,
-            &self.out.imported_templates[at as usize],
-        );
-        memo.insert(def, result);
-        result
-    }
-
-    /// Monotone value-based interior-mutability check (rustc's
-    /// `HasMutInterior` const-qualif) over an imported constant's BodyIR
-    /// template.
-    fn template_interior(
-        &self,
-        layouts: &Layouts,
-        trait_consts: &FxMap<u32, ()>,
-        memo: &mut FxMap<u32, bool>,
-        t: &crate::bodies::Template,
-    ) -> bool {
-        use crate::bodies::{Place, Rvalue, StmtKind, Term};
-        let types = &self.out.types;
-        let adts = &self.out.records;
-        let mut local_int = vec![false; t.locals.len()];
-        let mut val_int = vec![false; t.values.len()];
-        let arg_slice = |args: u32| -> &[u32] {
-            let n = t.args[args as usize] as usize;
-            &t.args[args as usize + 1..args as usize + 1 + n]
-        };
-        let place_root = |mut p: Place| -> Option<Place> {
-            for _ in 0..64 {
-                match p {
-                    Place::Projection(idx) => p = t.projections[idx as usize].base,
-                    other => return Some(other),
-                }
+            let ty = self.out.def_ty[def as usize];
+            if ty == NONE {
+                continue;
             }
-            None
-        };
-        let is_cell_ty = |ty: TyId| -> bool {
-            matches!(
-                types.kind(ty),
-                TyKind::Adt { def, .. }
-                    if def == self.k.library.atomic_u32
-                        || (layouts.unsafe_cell != NONE && def == layouts.unsafe_cell)
-            )
-        };
-        let mut changed = true;
-        let mut pass = 0usize;
-        while changed && pass <= t.locals.len() + 2 {
-            changed = false;
-            pass += 1;
-            for b in &t.blocks {
-                for s in &t.stmts[b.first as usize..b.end as usize] {
-                    match s.kind {
-                        StmtKind::Value(v) => {
-                            if val_int[v as usize] {
-                                continue;
-                            }
-                            let val = t.values[v as usize];
-                            if val.ty == NONE || !layouts.get(val.ty).interior_mutable() {
-                                continue;
-                            }
-                            if matches!(
-                                types.kind(val.ty),
-                                TyKind::Array {
-                                    len_lo: 0,
-                                    len_hi: 0,
-                                    ..
-                                }
-                            ) {
-                                continue;
-                            }
-                            let has = if is_cell_ty(val.ty) {
-                                true
-                            } else {
-                                match val.rvalue {
-                                    Rvalue::Unit
-                                    | Rvalue::Scalar(_)
-                                    | Rvalue::Text(_)
-                                    | Rvalue::Function(_)
-                                    | Rvalue::IsVariant { .. }
-                                    | Rvalue::Len(_)
-                                    | Rvalue::TextEq { .. }
-                                    | Rvalue::Validate(_)
-                                    | Rvalue::Borrow(_) => false,
-                                    Rvalue::Constrain(o) | Rvalue::Reify(o) | Rvalue::Repeat(o) => {
-                                        val_int[o as usize]
-                                    }
-                                    Rvalue::Aggregate { variant, args } => {
-                                        let is_union = variant != NONE
-                                            && adts.adts
-                                                [adts.variants[variant as usize].adt as usize]
-                                                .is_union;
-                                        is_union
-                                            || arg_slice(args).iter().any(|&o| val_int[o as usize])
-                                    }
-                                    Rvalue::Call { callee, args, .. } => {
-                                        let ctor = matches!(
-                                            t.values[callee as usize].rvalue,
-                                            Rvalue::Function(_)
-                                        ) && matches!(
-                                            types.kind(t.values[callee as usize].ty),
-                                            TyKind::FnItem { def, .. }
-                                                if matches!(
-                                                    self.k.defs[def as usize].kind,
-                                                    DefKind::Constructor | DefKind::Variant
-                                                )
-                                        );
-                                        !ctor
-                                            || arg_slice(args).iter().any(|&o| val_int[o as usize])
-                                    }
-                                    Rvalue::Read(place) => match place_root(place) {
-                                        Some(Place::Local(l)) => local_int[l as usize],
-                                        Some(Place::Temporary(o)) => val_int[o as usize],
-                                        _ => true,
-                                    },
-                                    Rvalue::Constant(cdef) => self.imported_const_interior(
-                                        layouts,
-                                        trait_consts,
-                                        memo,
-                                        cdef,
-                                    ),
-                                    _ => true,
-                                }
-                            };
-                            if has {
-                                val_int[v as usize] = true;
-                                changed = true;
-                            }
-                        }
-                        StmtKind::Store { place, value } => {
-                            if val_int[value as usize]
-                                && let Some(Place::Local(l)) = place_root(place)
-                                && !local_int[l as usize]
-                            {
-                                local_int[l as usize] = true;
-                                changed = true;
-                            }
-                        }
-                        _ => {}
-                    }
+            def_tys.insert(def, ty);
+            if super::layout::may_hold_interior(layouts, ty) {
+                templates.insert(def, self.out.imported_templates[at as usize].clone());
+            }
+        }
+        if templates.is_empty() && def_tys.is_empty() {
+            return Ok(());
+        }
+        let mut union_variants = crate::names::FxSet::default();
+        for adt in &self.out.records.adts {
+            if adt.is_union {
+                for v in adt.first..adt.first + adt.count {
+                    union_variants.insert(v);
                 }
             }
         }
-        t.blocks
-            .iter()
-            .any(|b| matches!(b.term, Term::Return(v) if val_int[v as usize]))
+        layouts.imported_interior = Some(std::sync::Arc::new(
+            super::layout::ImportedInterior::new(templates, def_tys, union_variants),
+        ));
+        Ok(())
     }
 
     /// Walks the body of root `value`; its value's qualification.

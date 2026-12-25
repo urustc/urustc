@@ -1026,6 +1026,14 @@ impl Body<'_, '_> {
             self.normalize_projections()?;
             referent = self.inf.shallow(referent);
         }
+        // A byte-string pattern also resolves an open referent constrained
+        // by a trait goal (`match name.as_ref() { b"plist" => .., b"dict" => .. }`
+        // where `LocalName: AsRef<[u8]>`) before deciding between `&[u8]`
+        // and `&[u8; N]`.
+        if bytes {
+            self.input_shape(referent)?;
+            referent = self.inf.shallow(referent);
+        }
         // The element type of the input may still be open (`&[0; 2]`): the
         // literal decides it.
         match self.view(referent) {

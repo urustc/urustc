@@ -108,16 +108,255 @@ impl<'c, 'a> Body<'c, 'a> {
         }
     }
 
+    /// A qualified value path without an explicit trait whose suffix names
+    /// an associated type of a type parameter or `Self` followed by a member
+    /// (`<M>::I::rc_for_type`, `<Self>::Item::ZERO`): lowers the shorthand
+    /// projection `<M>::I` and resolves the final member against it.
+    fn qualified_shorthand_member(&mut self, node: NodeId) -> TResult<Option<(u32, Vec<T>)>> {
+        let Kind::Qualified {
+            mut ty,
+            trait_path: None,
+            rest,
+        } = self.ast.node(node).kind
+        else {
+            return Ok(None);
+        };
+        let Kind::Path { segments, .. } = self.ast.node(rest).kind else {
+            return Ok(None);
+        };
+        let segs = self.ast.list(segments);
+        if segs.len() < 2 {
+            return Ok(None);
+        }
+        while let Kind::Group(inner) = self.ast.node(ty).kind {
+            ty = inner;
+        }
+        let Some(base) = self.cx.reference(self.file, ty, Ns::Type) else {
+            return Ok(None);
+        };
+        if !matches!(
+            self.cx.k.defs[base as usize].kind,
+            DefKind::Generic | DefKind::SelfType
+        ) {
+            return Ok(None);
+        }
+        let mid = NodeId::from_index(segs[0]);
+        if !matches!(self.ast.node(mid).kind, Kind::Name) {
+            return Ok(None);
+        }
+        if segs.len() > 2 {
+            return Err(self.error(NodeId::from_index(segs[1]), super::assoc::AMBIGUOUS));
+        }
+        let last = NodeId::from_index(segs[1]);
+        let (name_node, generic) = match self.ast.node(last).kind {
+            Kind::Name => (last, None),
+            Kind::Applied { base: inner, .. } => (inner, Some(last)),
+            _ => return Ok(None),
+        };
+        let t =
+            self.in_body_lower_pub(node, |cx, lower| cx.shorthand_named(lower, node, base, mid))?;
+        self.normalize_projections()?;
+        let t = self.closed_alias_prefix(t)?;
+        self.qualified_prefix_member(node, t, (last, name_node, generic), mid)
+            .map(Some)
+    }
+
+    /// Resolves member `last` (`name_node`, optional `generic`) on prefix
+    /// type `t` (lowered from `prefix`) for [`Self::qualified_shorthand_member`].
+    fn qualified_prefix_member(
+        &mut self,
+        node: NodeId,
+        t: T,
+        (rest, name_node, generic): (NodeId, NodeId, Option<NodeId>),
+        prefix: NodeId,
+    ) -> TResult<(u32, Vec<T>)> {
+        let span = self.ast.node(name_node).span;
+        let raw = &self.cx.k.files[self.file as usize].text[span.range()];
+        let name = raw.strip_prefix("r#").unwrap_or(raw).to_owned();
+        if let Some(def) = self.primitive_member(node, t, name_node, generic)? {
+            return Ok((def, Vec::new()));
+        }
+        let finish_inherent = |this: &mut Self, found: (u32, Vec<T>)| -> TResult<(u32, Vec<T>)> {
+            if let Some(g) = generic {
+                this.own_args(node, g, found.0, &found.1)?;
+            }
+            if this.cx.semantics {
+                this.sem.paths.push(super::semantic::Path {
+                    source: (this.file, node.index()),
+                    method: found.0,
+                    kind: super::semantic::PathKind::Inherent {
+                        implementation: this.cx.out.inherent.members[&found.0],
+                        prefix: (this.file, prefix.index()),
+                        annotation: true,
+                    },
+                });
+                this.prefix = Some((node, t));
+            }
+            Ok(found)
+        };
+        if let View::Adt(def, _) = self.view(t) {
+            if self.cx.k.defs[def as usize].kind == DefKind::Enum
+                && self.names_variant_strict(t, name_node)
+            {
+                if generic.is_some() {
+                    return Err(self.error(rest, super::pattern::QUALIFIED_ARGS));
+                }
+                return self.enum_member(node, t, rest);
+            }
+            if let Some(found) = self.inherent_in(node, t, name_node)? {
+                return finish_inherent(self, found);
+            }
+        }
+        if let Some(object) = self
+            .known_canon(t)
+            .filter(|&s| matches!(self.cx.out.types.kind(s), TyKind::Dynamic { .. }))
+            && let Some(found) = self.inherent_in(node, t, name_node)?
+        {
+            if self
+                .cx
+                .out
+                .object_refs(object)
+                .iter()
+                .any(|r| self.cx.trait_member_named(r.def, &name).is_some())
+            {
+                return Err(self.error(node, super::method::AMBIGUOUS_METHOD));
+            }
+            return finish_inherent(self, found);
+        }
+        if matches!(self.view(t), View::Slice(_))
+            && let Some(found) = self.inherent_in(node, t, name_node)?
+        {
+            if let Some(g) = generic {
+                self.own_args(node, g, found.0, &found.1)?;
+            }
+            return Ok(found);
+        }
+        if self.cx.out.inherent.primitive
+            && self.primitive_step_owner(t).is_some()
+            && let Some(found) = self.inherent_in(node, t, name_node)?
+        {
+            return finish_inherent(self, found);
+        }
+        let (def, vars) = self.qualified_trait_member(node, t, &name, prefix)?;
+        if let Some(g) = generic {
+            self.own_args(node, g, def, &vars)?;
+        }
+        self.cx
+            .refs
+            .insert(super::ref_key(self.file, node.index(), Ns::Value), def);
+        Ok((def, vars))
+    }
+
+    /// Resolves a trait value member named `name` on projected prefix `self_ty`
+    /// for [`Self::qualified_prefix_member`].
+    fn qualified_trait_member(
+        &mut self,
+        node: NodeId,
+        self_ty: T,
+        name: &str,
+        subject: NodeId,
+    ) -> TResult<(u32, Vec<T>)> {
+        let mut hits: Vec<u32> = Vec::new();
+        for (trait_def, method) in self.lexical_members(name, true) {
+            let n = self.cx.trait_param_count(method);
+            self.inf.probe();
+            let mut targs = vec![self_ty];
+            targs.extend((1..n).map(|_| self.inf.new_var(super::infer::VarKind::General)));
+            self.sem.selected = NONE;
+            let outcome = self.query_goal(node, trait_def, &targs)?;
+            let probed = self
+                .cx
+                .annotation_regions
+                .probed_paths
+                .contains_key(&crate::names::node_key(self.file, node.index()));
+            if outcome != super::solve::Outcome::Failed
+                && self.cx.semantics
+                && self.sem.selected != NONE
+                && !probed
+            {
+                let base = match self.def == self.cx.k.root_def {
+                    true => self.cx.region_high() + 1,
+                    false => self.cx.next_region,
+                };
+                self.probe_instance_at(self.sem.selected, &targs, base);
+            }
+            self.inf.rollback();
+            if outcome != super::solve::Outcome::Failed {
+                hits.push(method);
+            }
+        }
+        if hits.len() > 1 {
+            self.prefer_stable(node, &mut hits);
+        }
+        let method = match hits.as_slice() {
+            [] if !std::mem::take(&mut self.leak_rejected)
+                && !self.trait_value_declared(name)
+                && matches!(self.view(self_ty), View::Adt(adt, _) if self.cx.inherent_members(adt, name).iter().any(|&(m, _)| self.cx.k.defs[m as usize].kind == DefKind::Function)) =>
+            {
+                return Err(self.error(node, super::inherent::NO_METHOD));
+            }
+            [] if self.trait_value_declared(name) => {
+                return Err(self.error(node, super::method::NO_TRAIT_METHOD));
+            }
+            [] => return Err(self.error(node, super::aggr::NO_CONSTRUCTOR)),
+            &[one] => one,
+            _ => return Err(self.error(node, super::method::AMBIGUOUS_TRAIT)),
+        };
+        let trait_def = self
+            .cx
+            .out
+            .traits
+            .trait_of_member(method)
+            .expect("a trait member")
+            .def;
+        let n = self.cx.trait_param_count(method);
+        let total = self.cx.params_of(method).len();
+        let mut vars = vec![self_ty];
+        vars.extend((1..total).map(|_| self.inf.new_var(super::infer::VarKind::General)));
+        let own_args = self.member_segment_args(node);
+        let regions = self.member_regions(node, method, &[], &own_args);
+        vars[0] = self.aliased_written(node, vars[0]);
+        self.push_member_goal(node, trait_def, vars[..n].to_vec(), regions);
+        if self.cx.semantics {
+            let env = self.env();
+            let bound = self
+                .complete(vars[0])
+                .is_some_and(|t| matches!(self.cx.out.types.kind(t), TyKind::Projection { .. }))
+                && !self.env_matches(&env, trait_def, &vars[..n]).is_empty();
+            let ready = self.cx.anon.depth == 0
+                || self
+                    .cx
+                    .out
+                    .traits
+                    .trait_of_member(self.def)
+                    .is_some_and(|t| t.def == trait_def);
+            self.sem.paths.push(super::semantic::Path {
+                source: (self.file, node.index()),
+                method,
+                kind: super::semantic::PathKind::Trait {
+                    trait_def,
+                    explicit: false,
+                    bound: bound && ready,
+                    subject: Some((self.file, subject.index())),
+                },
+            });
+        }
+        Ok((method, vars))
+    }
+
     /// The item value path `node` names and, through a type prefix or a
     /// trait, the arguments the prefix gives.
     fn path_item(&mut self, node: NodeId) -> TResult<(u32, Option<Vec<T>>)> {
         Ok(match self.ast.node(node).kind {
             Kind::Qualified { .. } => match self.qualified_member(node)? {
                 Some((def, targs)) => (def, Some(targs)),
-                None => {
-                    let (def, targs) = self.qualified_variant(node)?;
-                    (def, Some(targs))
-                }
+                None => match self.qualified_shorthand_member(node)? {
+                    Some((def, targs)) => (def, Some(targs)),
+                    None => {
+                        let (def, targs) = self.qualified_variant(node)?;
+                        (def, Some(targs))
+                    }
+                },
             },
             _ => match self.cx.reference(self.file, node, Ns::Value) {
                 // A trait member named through its trait.

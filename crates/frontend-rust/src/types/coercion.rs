@@ -1032,6 +1032,18 @@ impl<'c, 'a> Body<'c, 'a> {
         ok
     }
 
+    /// Whether every `(a, b)` in `pairs` and `tail` unify simultaneously in a
+    /// single inference transaction (always rolled back).
+    pub(super) fn all_unify(&mut self, pairs: &[(T, T)], (e, f): (T, T)) -> bool {
+        self.inf.probe();
+        let ok = pairs
+            .iter()
+            .all(|&(a, b)| self.inf.unify(a, b, &self.cx.out.types).is_ok())
+            && self.inf.unify(e, f, &self.cx.out.types).is_ok();
+        self.inf.rollback();
+        ok
+    }
+
     /// The dereferences of an inferred referent `x` that a deref coercion
     /// to referent `y` takes before unifying: rustc's autoderef unifies at
     /// the first step that succeeds, which through references alone is

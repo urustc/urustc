@@ -399,7 +399,9 @@ impl Eval<'_, '_> {
                 Value::Ref(_) | Value::Mut(_) | Value::Fn(_),
             )
             // An array is its own.
-            | (CastKind::Identity, Value::Array(..) | Value::Repeat(..)) => Ok(value),
+            | (CastKind::Identity, Value::Array(..) | Value::Repeat(..) | Value::Str(..)) => {
+                Ok(value)
+            }
             _ => {
                 let target = self.resolve(self.under(a, ty));
                 let target = target.ok_or_else(|| self.unsupported(a))?.ty;
@@ -542,16 +544,41 @@ impl Eval<'_, '_> {
             (ProjKind::Element(at), _) => {
                 self.template_element(a, (slot, value), u128::from(at), stored)
             }
-            (ProjKind::FromEnd { offset, .. }, Value::Array(_, len)) if offset <= len => {
+            (ProjKind::FromEnd { offset, .. }, Value::Array(_, len) | Value::Str(_, len))
+                if offset <= len =>
+            {
                 self.template_element(a, (slot, value), u128::from(len - offset), stored)
             }
-            // The parts of a subslice are its array's.
+            (ProjKind::FromEnd { offset, .. }, Value::Repeat(_, count))
+                if u64::from(offset) <= count =>
+            {
+                self.template_element(
+                    a,
+                    (slot, value),
+                    u128::from(count - u64::from(offset)),
+                    stored,
+                )
+            }
+            // The parts of a subslice are its array's, string's or repeat's.
             (ProjKind::Subslice { prefix, suffix }, Value::Array(first, len))
                 if !stored && prefix + suffix <= len =>
             {
                 Ok(At::Value(Value::Array(
                     first + prefix,
                     len - prefix - suffix,
+                )))
+            }
+            (ProjKind::Subslice { prefix, suffix }, Value::Str(start, len))
+                if !stored && prefix + suffix <= len =>
+            {
+                Ok(At::Value(Value::Str(start + prefix, len - prefix - suffix)))
+            }
+            (ProjKind::Subslice { prefix, suffix }, Value::Repeat(elem, count))
+                if !stored && u64::from(prefix) + u64::from(suffix) <= count =>
+            {
+                Ok(At::Value(Value::Repeat(
+                    elem,
+                    count - u64::from(prefix) - u64::from(suffix),
                 )))
             }
             _ => Err(self.unsupported(a)),
@@ -576,6 +603,16 @@ impl Eval<'_, '_> {
         stored: bool,
     ) -> EResult<At> {
         let (file, node) = a.site;
+        if let Value::Str(start, len) = value {
+            if stored {
+                return Err(self.unsupported(a));
+            }
+            if at >= u128::from(len) {
+                return Err(self.error(file, node, super::constval::OUT_OF_BOUNDS));
+            }
+            let b = self.arena.borrow().bytes[(u64::from(start) + at as u64) as usize];
+            return Ok(At::Value(Value::Int(u128::from(b), IntTy::U8)));
+        }
         let len = match value {
             Value::Array(_, len) => u64::from(len),
             Value::Repeat(_, count) => count,
