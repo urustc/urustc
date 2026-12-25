@@ -829,7 +829,7 @@
     "test": "rust-library-bindings/tests/spec/hosted-destructuring-order/main.rs",
     "path": "rust-cargo-builds/hosted/regressions.json",
     "before": "f0559303d2d6668854e8f4e2830d9b5209a93470",
-    "after": "3287688252972162ef17acd67028531eafe27a4e",
+    "after": "f92cbb04f9fd172e3ba0e3d0d8a0033fec3b9f69",
     "reason": "Lists the programs over the standard library that urustc adds to earlier lessons. None of RustGM's is removed."
   },
   {
@@ -899,8 +899,8 @@
     "test": "rust-cargo-builds/tests/direct/configured_out_harness.rs",
     "path": "rust-cargo-builds/tests/outcomes.json",
     "before": "345570bf45bf4b89558ac364be78e3ef73d707ce",
-    "after": "aa8d69eca75f8383a2e96c1d0b0d42c4f6849559",
-    "reason": "Declares the added cases `test-harness-configured-out`, `test-harness-repeated`, `test-harness-raw-names`, `macro-item-lints` and `macro-item-lints-own`. The other cases are the same."
+    "after": "2aacc51043e65eaa3a824f3b1b7d735067c93ac3",
+    "reason": "Declares the added cases `test-harness-configured-out`, `test-harness-repeated`, `test-harness-raw-names`, `macro-item-lints`, `macro-item-lints-own`, `compiled-edition2015-test`, `compiled-cross-crate-const-cell`, `compiled-cross-crate-const-cell-reject`, `compiled-extern-format-check`, `compiled-extern-format-reject`, `compiled-macro-crate-and-unused-extern`, `compiled-dylib-duplicate-std-reject` and `compiled-cdylib-shared-static`. The other cases are the same."
   },
   {
     "test": "rust-intrinsics-and-atomics/tests/spec/hosted-large-moves/main.rs",
@@ -915,5 +915,33 @@
     "before": "43147b5648bbbf8a1dbf5f351170027ae0c18f50",
     "after": "a1d7e3718ff891c4cdd44fe981f75854498256fd",
     "reason": "Repeating a 32-bit integer in the four lanes of a vector takes a move to a vector register and one shuffle, and a byte shift takes the shift instruction. RustGM multiplies the widened integer by a 64-bit constant, and copies the eleven bytes that stay. The results are the same."
+  },
+  {
+    "test": "rust-editions/tests/spec/public-lints/doc-hidden-and-module.rs",
+    "path": "rust-editions/tests/manifest.json",
+    "before": "280ac7bed757473a786c282856185c625f372406",
+    "after": "4e4030d0f14cfa3b2ae962a3564f6a752b6824df",
+    "reason": "Lists the added cases `doc-hidden-and-module`, `dead-code-methods`, `unsafe-op-warnings-2021` and `unsafe-op-warnings-2024` of `public-lints`. The other cases are the same."
+  },
+  {
+    "test": "rust-editions/tests/spec/public-lints/dead-code-methods.rs",
+    "path": "rust-editions/tests/units/edition-closure.json",
+    "before": "cc32d2212af3418b5cc527fcba979b931a94a4a7",
+    "after": "e189e601c25bedef13a6ac8132aff937fb1b0bfc",
+    "reason": "Lists the added cases `doc-hidden-and-module`, `dead-code-methods`, `unsafe-op-warnings-2021` and `unsafe-op-warnings-2024` of `public-lints`. The other cases are the same."
+  },
+  {
+    "test": "rust-macro-expansion/tests/spec/include/nested-macro-bytes/main.rs",
+    "path": "rust-macro-expansion/tests/manifest.json",
+    "before": "c4ed3f90357012bdd3a2ff425ed6f45fbddd964b",
+    "after": "f704af9bcf4f50bfb094488a162907a940cef060",
+    "reason": "Lists the added case `include/nested-macro-bytes`. The other cases are the same."
+  },
+  {
+    "test": "rust-trait-objects/tests/spec/annotations/dynamic-source/alias-used.rs",
+    "path": "rust-trait-objects/tests/manifest.json",
+    "before": "3879df894025aba7e1fa987a065c4c48389171d9",
+    "after": "d7af34e898981c412286471d72c4d0db5464b1e1",
+    "reason": "Lists the added cases `alias-unused`, `alias-used` and `alias-chained-used` of `annotations/dynamic-source`. The other cases are the same."
   }
 ]
