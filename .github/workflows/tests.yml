@@ -74,7 +74,7 @@ jobs:
           cd "$RUNNER_TEMP/rust-course"
           (cd 01-rust-tokens && perl test.pl --check)
           test -L 06-rust-name-resolution/tests/spec/modules/requested_root_alias/lib.rs
-          test -f 46-rust-frontend-acceptance/tests/suite.json
+          test -f 47-rust-frontend-acceptance/tests/suite.json
       - run: cargo test --workspace --locked
       # The other jobs test the tools with the single unit of a release.
       - run: cargo test --workspace --locked --release
