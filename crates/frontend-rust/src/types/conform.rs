@@ -130,7 +130,7 @@ impl Cx<'_> {
             }
             let self_def =
                 self.out.traits.impls[self.out.traits.impl_member[&own] as usize].self_def;
-            let env = self.promised_env(self_def, declared, &args, results);
+            let env = self.promised_env(self_def, (declared, own), tref, &args, results);
             let mark = self.out.types.mark();
             (same, projected, binders) = self.same_signature(declared, own, tref, Some(&env));
             self.out.types.rollback(mark);
@@ -1026,7 +1026,8 @@ impl Cx<'_> {
     fn promised_env(
         &mut self,
         self_def: u32,
-        declared: u32,
+        (declared, own): (u32, u32),
+        tref: TraitRef,
         args: &[TyId],
         results: bool,
     ) -> Vec<TraitRef> {
@@ -1052,26 +1053,44 @@ impl Cx<'_> {
             .map(|p| p.tref)
             .collect();
         let imp = self.out.traits.impl_of.get(&self_def).copied();
+        let (map, _) = self.contract_map(declared, own, tref);
         // Under the impl's own assumptions where its application alone
         // does not decide (core's `Cloned<I>`'s `Self::Item`, whose `T`
         // the impl's `I: DoubleEndedIterator<Item = &'a T>` binds).
+        // Regions are mapped into `own`'s frame and kept through
+        // normalization so rigid projections with trait lifetimes
+        // (`yoke`'s `Option<<T as Yokeable<'a>>::Output>`) keep `'a`
+        // rather than turning into `'static`.
         let mut header: Option<Vec<TraitRef>> = None;
         for p in promised {
-            let mut targs = self.instantiate_pred(p, args, None);
+            let mut targs = self.instantiate_pred(p, args, Some(&map));
+            let p_args: Vec<u32> = self
+                .out
+                .types
+                .list(p.args)
+                .iter()
+                .map(|&raw| match Region::from_raw(raw).as_bound() {
+                    Some((0, i)) => map.get(i as usize).map_or(raw, |r| r.raw()),
+                    _ => raw,
+                })
+                .collect();
+            let p_args = self.out.types.intern_list(&p_args);
             for t in &mut targs {
                 if self.out.types.has_projections(*t) {
-                    *t = self.normalize_in(*t, imp);
+                    self.ready_projections(*t);
+                    self.map_selected(*t);
+                    *t = self.with_records(|out| out.normalize_kept(*t, imp));
                 }
                 if self.out.types.has_projections(*t) {
                     if header.is_none() {
                         header = Some(close(self, env.clone()));
                     }
-                    *t = self.normalize_assuming(*t, header.as_deref().unwrap_or_default());
+                    *t = self.normalize_keeping(*t, header.as_deref().unwrap_or_default());
                 }
             }
             env.push(TraitRef {
                 def: p.def,
-                args: p.args,
+                args: p_args,
                 targs: self.out.types.intern_list(&targs),
             });
         }
@@ -1107,7 +1126,7 @@ impl Cx<'_> {
         tref: TraitRef,
     ) -> TResult<Option<&'static str>> {
         let args = self.trait_to_impl(own, tref);
-        let env = self.promised_env(self_def, declared, &args, false);
+        let env = self.promised_env(self_def, (declared, own), tref, &args, false);
         let pairs: Vec<(ParamDecl, ParamDecl)> = self
             .own_params(declared)
             .iter()
@@ -1179,7 +1198,9 @@ impl Cx<'_> {
             // ([`Cx::own_projections_break`] compares it rigid).
             for t in &mut goal {
                 if self.out.types.has_projections(*t) {
-                    *t = self.normalize_in(*t, imp);
+                    self.ready_projections(*t);
+                    self.map_selected(*t);
+                    *t = self.with_records(|out| out.normalize_kept(*t, imp));
                 }
             }
             if self.proves(&env, p.def, &goal, &[], 0, file, node)? {
@@ -1187,9 +1208,9 @@ impl Cx<'_> {
             }
             // An associated type's bound may say what the promise is about
             // ([`Cx::conform_signature`]).
-            let env = self.promised_env(self_def, declared, &args, true);
+            let env = self.promised_env(self_def, (declared, own), tref, &args, true);
             for t in &mut goal {
-                *t = self.normalize_assuming(*t, &env);
+                *t = self.normalize_keeping(*t, &env);
             }
             if !self.proves(&env, p.def, &goal, &[], 0, file, node)? {
                 return Ok(Some(STRONGER));

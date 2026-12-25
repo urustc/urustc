@@ -662,8 +662,11 @@ fn regions_match(
         reps.iter().find(|p| p.0 == r).map_or(r, |p| p.1)
     };
     // A quantified subject's own regions meet any; its item's sit one
-    // binder further out.
+    // binder further out when lowered under a binder (`quantified`), or
+    // stay at depth 0 when recorded from a trait predicate (whose own
+    // regions sit at `QDEPTH`).
     let own = |r: Region| match (quantified, r.as_bound()) {
+        (_, Some((d, _))) if d >= super::quantified::QDEPTH => None,
         (true, Some((0, _))) => None,
         (true, Some((d, k))) => Some(Region::bound(d - 1, k)),
         _ => Some(r),
@@ -709,10 +712,9 @@ fn regions_match(
                 let (r1, r2) = (types.list(a1), types.list(a2));
                 d == e
                     && r1.len() == r2.len()
-                    && r1
-                        .iter()
-                        .zip(r2)
-                        .all(|(&p, &q)| rep(Region::from_raw(p)) == rep(Region::from_raw(q)))
+                    && r1.iter().zip(r2).all(|(&p, &q)| {
+                        own(Region::from_raw(p)).is_none_or(|r| rep(r) == rep(Region::from_raw(q)))
+                    })
                     && lists(t1, t2, &mut stack)
             }
             // A rigid projection under other region arguments (the semantic
@@ -736,10 +738,9 @@ fn regions_match(
                 d == e
                     && o == p
                     && r1.len() == r2.len()
-                    && r1
-                        .iter()
-                        .zip(r2)
-                        .all(|(&p, &q)| rep(Region::from_raw(p)) == rep(Region::from_raw(q)))
+                    && r1.iter().zip(r2).all(|(&p, &q)| {
+                        own(Region::from_raw(p)).is_none_or(|r| rep(r) == rep(Region::from_raw(q)))
+                    })
                     && lists(t1, t2, &mut stack)
             }
             (TyKind::Tuple(l), TyKind::Tuple(m)) => lists(l, m, &mut stack),

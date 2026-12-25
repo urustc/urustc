@@ -825,10 +825,13 @@ pub fn slot_count(types: &Types, ty: TyId) -> u32 {
 }
 
 /// Whether `test` holds of a region `ty` names, asked of each in turn.
+/// Each distinct `TyId` is visited once so nested tuple/ADT DAGs stay
+/// linear.
 fn any_region(types: &Types, ty: TyId, test: &mut dyn FnMut(Region) -> bool) -> bool {
+    let mut seen: FxMap<TyId, ()> = FxMap::default();
     let mut stack = vec![ty];
     while let Some(t) = stack.pop() {
-        if !types.has_regions(t) {
+        if !types.has_regions(t) || seen.insert(t, ()).is_some() {
             continue;
         }
         match types.kind(t) {

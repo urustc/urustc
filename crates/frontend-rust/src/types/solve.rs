@@ -1555,32 +1555,42 @@ impl Body<'_, '_> {
         // The built-in bounds of the impls written projections selected
         // (`impl<T: Copy> Q<u16> for W<T>` with `T = &mut u8`).
         for (node, t, traits) in std::mem::take(&mut self.member_needs) {
-            if let Some(ty) = self.complete(t)
-                && !self.cx.out.records.implements_aliased(
-                    &self.cx.out.types,
-                    ty,
-                    traits,
-                    &self.aliases,
-                )
-            {
-                // A comparison trait's failure is the trait obligation
-                // (`W::<f32>::K` of `impl<T: Ord> W<T>`, the reference's).
-                let copy = traits & (super::adt::COPY | super::adt::CLONE);
-                let message = match traits & super::adt::COPY {
-                    _ if copy == 0
-                        || self.cx.out.records.implements_aliased(
-                            &self.cx.out.types,
-                            ty,
-                            copy,
-                            &self.aliases,
-                        ) =>
-                    {
-                        UNPROVED
-                    }
-                    0 => super::assume::ARGUMENT_CLONE,
-                    _ => super::assume::ARGUMENT_COPY,
-                };
-                return Err(self.error(node, message));
+            if let Some(ty) = self.complete(t) {
+                let sized = traits & super::generics::SIZED_BOUND;
+                if sized != 0
+                    && (!self.cx.out.types.is_sized(ty) || self.cx.tail_unsized(ty))
+                    && !self.sized_by_clause(ty)
+                {
+                    return Err(self.error(node, UNPROVED));
+                }
+                let traits = traits & super::adt::IMPL_BUILTINS;
+                if traits != 0
+                    && !self.cx.out.records.implements_aliased(
+                        &self.cx.out.types,
+                        ty,
+                        traits,
+                        &self.aliases,
+                    )
+                {
+                    // A comparison trait's failure is the trait obligation
+                    // (`W::<f32>::K` of `impl<T: Ord> W<T>`, the reference's).
+                    let copy = traits & (super::adt::COPY | super::adt::CLONE);
+                    let message = match traits & super::adt::COPY {
+                        _ if copy == 0
+                            || self.cx.out.records.implements_aliased(
+                                &self.cx.out.types,
+                                ty,
+                                copy,
+                                &self.aliases,
+                            ) =>
+                        {
+                            UNPROVED
+                        }
+                        0 => super::assume::ARGUMENT_CLONE,
+                        _ => super::assume::ARGUMENT_COPY,
+                    };
+                    return Err(self.error(node, message));
+                }
             }
         }
         for (node, imp, vars) in std::mem::take(&mut self.parent_picks) {
@@ -2855,13 +2865,19 @@ impl Body<'_, '_> {
                 || self.scratch_projections_meet(pending);
             return Ok(if met { outcome } else { Outcome::Failed });
         }
-        // Its projections wait to be normalized: closed ones decide it.
-        // The semantic view lists no type for that.
+        // Its projections wait to be normalized: closed ones decide it,
+        // else open ones settled in a scratch probe (`Vec<{integer}>:
+        // TryRng` through `Deref::Target = [{integer}]`). The semantic
+        // view lists no type for that.
+        let env = self.env();
         let mark = self.cx.semantics.then(|| self.cx.out.types.mark());
-        let outcome = match self.closed_condition(p, vars) {
+        let outcome = match self.closed_condition(p, vars, &env) {
             Some(goal) => {
                 self.autos.fresh = fresh;
                 self.select_goal(p.def, &goal, depth, None)
+            }
+            None if self.inf.projections.len() > pending => {
+                self.open_condition(p.def, &goal, pending, depth, fresh)
             }
             None => Ok(outcome),
         };
@@ -2883,7 +2899,7 @@ impl Body<'_, '_> {
 
     /// Whether the projections evaluated from `first` on, with those their
     /// normal forms name, meet the values unification gave them.
-    fn projections_meet(&mut self, first: usize) -> bool {
+    pub(super) fn projections_meet(&mut self, first: usize) -> bool {
         let mut at = first;
         while at < self.inf.projections.len() {
             if self.settle_projection(at as u32, false).is_err() {
@@ -2892,33 +2908,6 @@ impl Body<'_, '_> {
             at += 1;
         }
         true
-    }
-
-    /// Condition `p`'s arguments under `vars` with its projections
-    /// normalized, when it names any and they all normalize.
-    fn closed_condition(&mut self, p: TraitRef, vars: &[T]) -> Option<Vec<T>> {
-        let items: Vec<TyId> = self.cx.out.types.list(p.targs).to_vec();
-        if !items.iter().any(|&t| self.cx.out.types.has_projections(t)) {
-            return None;
-        }
-        let closed: Vec<TyId> = vars
-            .iter()
-            .map(|&v| self.complete(v))
-            .collect::<Option<_>>()?;
-        let mut goal = Vec::with_capacity(items.len());
-        for t in items {
-            let subst = Subst {
-                regions: None,
-                types: &closed,
-            };
-            let t = self.cx.out.types.subst(t, subst);
-            let t = self.cx.out.normalize(t);
-            if self.cx.out.types.has_projections(t) {
-                return None;
-            }
-            goal.push(T::canon(t));
-        }
-        Some(goal)
     }
 
     /// Binds the variables `vars` of impl `imp`'s parameters that its
@@ -3299,7 +3288,7 @@ impl Body<'_, '_> {
             // closure's signature fixes (`<FilterMap<Counter, C> as
             // Source>::Item` of `impl<B, I, F: FnMut(I::Item) ->
             // Option<B>>`): the body's inference holds that signature.
-            if projects_closure(&self.cx.out.types, ty) {
+            if super::opengoal::projects_closure(&self.cx.out.types, ty) {
                 late.push((subject, traits));
                 continue;
             }
@@ -3350,7 +3339,7 @@ impl Body<'_, '_> {
         let v = self.inf.instantiate(&mut self.cx.out.types, subject, vars);
         self.normalize_in_probe(mark);
         match self.complete(v) {
-            Some(ty) if !projects_closure(&self.cx.out.types, ty) => {
+            Some(ty) if !super::opengoal::projects_closure(&self.cx.out.types, ty) => {
                 match self.cx.out.records.implements_aliased(
                     &self.cx.out.types,
                     ty,
@@ -3685,31 +3674,4 @@ impl ScopeSet {
             self.list.push(t);
         }
     }
-}
-
-/// Whether `ty` holds a projection whose arguments name a closure type.
-fn projects_closure(types: &super::ty::Types, ty: TyId) -> bool {
-    if !types.has_projections(ty) {
-        return false;
-    }
-    let mut stack = Short::<_, 16>::of(&[(ty, false)], (ty, false));
-    while let Some((t, under)) = stack.pop() {
-        match types.kind(t) {
-            TyKind::Closure { .. } if under => return true,
-            TyKind::Projection { targs, .. } => {
-                stack.extend(types.list(targs).iter().map(|&a| (a, true)))
-            }
-            TyKind::Adt { targs, .. } => {
-                stack.extend(types.list(targs).iter().map(|&a| (a, under)))
-            }
-            TyKind::Tuple(items) => stack.extend(types.list(items).iter().map(|&a| (a, under))),
-            TyKind::Reference { referent: e, .. }
-            | TyKind::Pointer { pointee: e, .. }
-            | TyKind::Array { elem: e, .. }
-            | TyKind::ArrayN { elem: e, .. }
-            | TyKind::Slice(e) => stack.push((e, under)),
-            _ => {}
-        }
-    }
-    false
 }

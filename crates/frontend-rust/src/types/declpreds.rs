@@ -1185,6 +1185,9 @@ impl Cx<'_> {
         let Some(&value) = self.out.types.list(p.tref.targs).last() else {
             return;
         };
+        if super::quantified::has_local(&self.out.types, value) {
+            return;
+        }
         let mut pairs = Vec::new();
         self.wf_pairs(value, 0, &mut pairs);
         if pairs.is_empty() {
@@ -1730,11 +1733,13 @@ impl Cx<'_> {
         if !supers {
             let mut wf = Vec::new();
             for &a in args.iter().skip(1) {
-                self.wf_pairs(a, 0, &mut wf);
+                if !super::quantified::has_local(&self.out.types, a) {
+                    self.wf_pairs(a, 0, &mut wf);
+                }
             }
-            // rustc's well-formedness skips what a quantified bound's own
-            // binder binds (`for<'a> C: Tr<&'a T>`, `C: Fn(&T)`: no `T:
-            // 'a`).
+            // rustc's well-formedness skips arguments naming a quantified
+            // bound's own binder (`for<'a> C: Tr<&'a T>`, `C: Fn(&T)`,
+            // `for<'a> F: FnOnce(&'this <Y as Yokeable<'a>>::Output)`).
             let local = super::declregions::local_node;
             pairs.extend(
                 wf.into_iter()

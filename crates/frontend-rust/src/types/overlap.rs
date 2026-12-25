@@ -701,8 +701,16 @@ pub(super) fn may_match_impl(
     impl_binds(traits, types, imp, goal, resolve).is_some()
 }
 
-/// [`may_match_impl`]'s parameter bindings (the first type each
-/// parameter meets), when impl `imp`'s header may match `goal`.
+/// [`may_match_impl`]'s parameter bindings (for each template parameter
+/// that unifies with a goal-side type), when impl `imp`'s header may match
+/// `goal`.
+///
+/// Unifies template (side `false`) and goal (side `true`) in disjoint
+/// namespaces with a rigid-constructor occurs check over both parameters
+/// and alias atoms (projections/opaques), so infinite types such as
+/// `L = Option<L>` or `L::Item = Option<L::Item>` are refuted while
+/// `L = Option<L::Item>` (where `L` appears only inside a projection's
+/// inputs) stays allowed.
 pub(super) fn impl_binds(
     traits: &Traits,
     types: &Types,
@@ -714,60 +722,172 @@ pub(super) fn impl_binds(
     if template.len() != goal.len() {
         return None;
     }
-    let wild = |t: TyId| {
-        matches!(
-            types.kind(t),
-            TyKind::Param { .. } | TyKind::ConstParam { .. } | TyKind::Projection { .. }
-        )
-    };
-    let mut binds: FxMap<u32, TyId> = FxMap::default();
-    let mut pairs: Vec<(TyId, TyId)> = template.into_iter().zip(goal.iter().copied()).collect();
+    let mut env: FxMap<Atom, (bool, TyId)> = FxMap::default();
+    let mut pairs: Vec<((bool, TyId), (bool, TyId))> = template
+        .into_iter()
+        .zip(goal.iter().copied())
+        .map(|(t, g)| ((false, t), (true, g)))
+        .collect();
     let (mut xs, mut ys) = (Vec::new(), Vec::new());
-    while let Some((t, g)) = pairs.pop() {
-        let g = resolve(g);
-        if wild(g) {
+    let mut steps = 0usize;
+    while let Some((lhs, rhs)) = pairs.pop() {
+        steps += 1;
+        if steps > UNIFY_WORK {
+            break;
+        }
+        let (sa, a) = resolve_tagged(types, lhs, &env, resolve);
+        let (sb, b) = resolve_tagged(types, rhs, &env, resolve);
+        if sa == sb && a == b {
             continue;
         }
-        match types.kind(t) {
-            TyKind::Param { def, .. } | TyKind::ConstParam { def, .. } => {
-                // A parameter met twice needs the two to unify: two closed
-                // types apart, or two whose constructors part (`&[T; N]`
-                // and `&[T]`, core's `TryFrom<&'a [T]> for &'a [T; N]`
-                // beside `impl<T> From<T> for T`), never do.
-                match binds.get(&def) {
-                    Some(&prev)
-                        if !super::assoc::same_erased(types, prev, g)
-                            && !types.has_params(prev)
-                            && !types.has_params(g) =>
-                    {
-                        return None;
-                    }
-                    Some(&prev) if prev != g && !may_unify(types, prev, g, resolve) => return None,
-                    Some(_) => {}
-                    None => {
-                        binds.insert(def, g);
-                    }
-                }
-                continue;
-            }
-            TyKind::Projection { .. } => continue,
-            _ => {}
+        let (ka, kb) = (types.kind(a), types.kind(b));
+        if sa == sb
+            && matches!(ka, TyKind::Projection { .. } | TyKind::Opaque { .. })
+            && matches!(kb, TyKind::Projection { .. } | TyKind::Opaque { .. })
+            && super::assoc::same_erased(types, a, b)
+        {
+            continue;
         }
-        match same_head(types, t, g) {
+        let bind = match (ka, kb) {
+            (TyKind::Param { def, .. } | TyKind::ConstParam { def, .. }, _) => {
+                Some((Atom::Param(sa, def), (sb, b)))
+            }
+            (_, TyKind::Param { def, .. } | TyKind::ConstParam { def, .. }) => {
+                Some((Atom::Param(sb, def), (sa, a)))
+            }
+            (TyKind::Projection { .. } | TyKind::Opaque { .. }, _) => {
+                Some((Atom::Alias(sa, a), (sb, b)))
+            }
+            (_, TyKind::Projection { .. } | TyKind::Opaque { .. }) => {
+                Some((Atom::Alias(sb, b), (sa, a)))
+            }
+            _ => None,
+        };
+        if let Some((key, target)) = bind {
+            if occurs_tagged(types, key, target, &env, resolve) {
+                return None;
+            }
+            env.insert(key, target);
+            continue;
+        }
+        match same_head(types, a, b) {
             Some(false) => return None,
             None => {
-                pairs.extend(open_array_elements(types, t, g));
+                if let Some((ea, eb)) = open_array_elements(types, a, b) {
+                    pairs.push(((sa, ea), (sb, eb)));
+                }
                 continue;
             }
             Some(true) => {}
         }
         xs.clear();
         ys.clear();
-        ty_children(types, t, &mut xs);
-        ty_children(types, g, &mut ys);
-        pairs.extend(xs.iter().copied().zip(ys.iter().copied()));
+        ty_children(types, a, &mut xs);
+        ty_children(types, b, &mut ys);
+        pairs.extend(
+            xs.iter()
+                .copied()
+                .zip(ys.iter().copied())
+                .map(|(x, y)| ((sa, x), (sb, y))),
+        );
+    }
+    let mut binds: FxMap<u32, TyId> = FxMap::default();
+    for (&key, &bound) in &env {
+        if let Atom::Param(false, def) = key {
+            let (tside, ty) = resolve_tagged(types, bound, &env, resolve);
+            if tside {
+                binds.insert(def, ty);
+            }
+        }
     }
     Some(binds)
+}
+
+/// A bindable unknown in tagged header unification: a parameter or an
+/// unnormalized projection/opaque atom on side `false` (template) or
+/// `true` (goal).
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Atom {
+    Param(bool, u32),
+    Alias(bool, TyId),
+}
+
+/// Work bound for tagged header unification and its occurs check.
+const UNIFY_WORK: usize = 4096;
+
+/// Follows parameter and alias bindings for `(side, ty)` through
+/// `resolve` (for goal-side types) and `env`.
+fn resolve_tagged(
+    types: &Types,
+    (mut side, mut ty): (bool, TyId),
+    env: &FxMap<Atom, (bool, TyId)>,
+    resolve: &dyn Fn(TyId) -> TyId,
+) -> (bool, TyId) {
+    for _ in 0..64 {
+        if side {
+            ty = resolve(ty);
+        }
+        let key = match types.kind(ty) {
+            TyKind::Param { def, .. } | TyKind::ConstParam { def, .. } => Atom::Param(side, def),
+            TyKind::Projection { .. } | TyKind::Opaque { .. } => Atom::Alias(side, ty),
+            _ => break,
+        };
+        let Some(&next) = env.get(&key) else {
+            break;
+        };
+        (side, ty) = next;
+    }
+    (side, ty)
+}
+
+/// Whether atom `needle` occurs strictly inside `target` through rigid
+/// constructors alone (never through a projection's or opaque's own
+/// input arguments, which may normalize to a smaller type). Visits each
+/// `(side, TyId)` once.
+fn occurs_tagged(
+    types: &Types,
+    needle: Atom,
+    target: (bool, TyId),
+    env: &FxMap<Atom, (bool, TyId)>,
+    resolve: &dyn Fn(TyId) -> TyId,
+) -> bool {
+    let mut seen: FxMap<(bool, TyId), ()> = FxMap::default();
+    let mut stack = Short::<_, 16>::of(&[target], target);
+    let mut kids = Vec::new();
+    let mut steps = 0usize;
+    while let Some(item) = stack.pop() {
+        steps += 1;
+        if steps > UNIFY_WORK {
+            return false;
+        }
+        let (side, ty) = resolve_tagged(types, item, env, resolve);
+        if seen.insert((side, ty), ()).is_some() {
+            continue;
+        }
+        match types.kind(ty) {
+            TyKind::Param { def, .. } | TyKind::ConstParam { def, .. } => {
+                if Atom::Param(side, def) == needle {
+                    return true;
+                }
+            }
+            TyKind::Projection { .. } | TyKind::Opaque { .. } => {
+                if let Atom::Alias(nside, nty) = needle
+                    && side == nside
+                    && (ty == nty || super::assoc::same_erased(types, ty, nty))
+                {
+                    return true;
+                }
+            }
+            _ => {
+                kids.clear();
+                ty_children(types, ty, &mut kids);
+                for &k in &kids {
+                    stack.push((side, k));
+                }
+            }
+        }
+    }
+    false
 }
 
 /// Whether `a` and `b` may unify: their constructors agree wherever
@@ -887,9 +1007,20 @@ fn same_head(types: &Types, a: TyId, b: TyId) -> Option<bool> {
             TyKind::ArrayN { .. } | TyKind::Array { .. },
             TyKind::ArrayN { .. } | TyKind::Array { .. },
         ) => return None,
-        (TyKind::Function { params: p, .. }, TyKind::Function { params: q, .. }) => {
-            types.list(p).len() == types.list(q).len()
-        }
+        (
+            TyKind::Function {
+                is_unsafe: u,
+                c_abi: a,
+                params: p,
+                ..
+            },
+            TyKind::Function {
+                is_unsafe: v,
+                c_abi: b,
+                params: q,
+                ..
+            },
+        ) => u == v && a == b && types.list(p).len() == types.list(q).len(),
         (TyKind::Prim(p), TyKind::Prim(q)) => p == q,
         (TyKind::ConstValue { .. }, TyKind::ConstValue { .. }) => a == b,
         (TyKind::Dynamic { shape: s, .. }, TyKind::Dynamic { shape: t, .. }) => s == t,

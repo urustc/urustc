@@ -13,9 +13,14 @@
 //! the evaluation: a goal's cost is its own size and a comparison with
 //! the active goals of its trait.
 
+use super::TResult;
 use super::body::Body;
 use super::infer::{T, VarKind, View};
+use super::solve::Outcome;
+use super::traits::TraitRef;
+use super::ty::{Subst, TyId, TyKind, Types};
 use crate::names::FxMap;
+use crate::short::Short;
 
 /// The active nested open goals, outermost first.
 #[derive(Default)]
@@ -138,4 +143,142 @@ impl Body<'_, '_> {
             }
         }
     }
+
+    /// Condition `p`'s arguments under `vars` with its projections
+    /// normalized under `env`, when it names any and every projection that
+    /// remains is a rigid one `env` assumes (e.g. `pin-project-lite`'s
+    /// `PinnedFieldsOf<__Origin<'_, Ordered<F>, Vec<F::Output>>>: Unpin`,
+    /// which normalizes the outer projection while keeping rigid
+    /// `F::Output`).
+    pub(super) fn closed_condition(
+        &mut self,
+        p: TraitRef,
+        vars: &[T],
+        env: &[TraitRef],
+    ) -> Option<Vec<T>> {
+        let items: Vec<TyId> = self.cx.out.types.list(p.targs).to_vec();
+        if !items.iter().any(|&t| self.cx.out.types.has_projections(t)) {
+            return None;
+        }
+        let closed: Vec<TyId> = vars
+            .iter()
+            .map(|&v| self.complete(v))
+            .collect::<Option<_>>()?;
+        let mut goal = Vec::with_capacity(items.len());
+        for t in items {
+            let subst = Subst {
+                regions: None,
+                types: &closed,
+            };
+            let t = self.cx.out.types.subst(t, subst);
+            let before = std::mem::replace(&mut self.cx.out.normalize_overflow, false);
+            let t = self.cx.normalize_assuming(t, env);
+            let overflow = std::mem::replace(&mut self.cx.out.normalize_overflow, before);
+            if overflow || projects_closure(&self.cx.out.types, t) {
+                return None;
+            }
+            if self.cx.out.types.has_projections(t) && !self.rigid_projections(t, env) {
+                return None;
+            }
+            goal.push(T::canon(t));
+        }
+        Some(goal)
+    }
+
+    /// Whether every projection reachable in `ty` is a rigid projection
+    /// whose trait application is assumed in `env` (or by an opaque's
+    /// bounds): each distinct `TyId` is visited once.
+    fn rigid_projections(&mut self, ty: TyId, env: &[TraitRef]) -> bool {
+        let mut seen: FxMap<TyId, ()> = FxMap::default();
+        let mut stack = vec![ty];
+        while let Some(t) = stack.pop() {
+            let types = &self.cx.out.types;
+            if !types.has_projections(t) || seen.insert(t, ()).is_some() {
+                continue;
+            }
+            if let TyKind::Projection { owner, targs, .. } = types.kind(t) {
+                let items = types.list(targs);
+                let assumed = env.iter().any(|a| {
+                    a.def == owner && {
+                        let given = types.list(a.targs);
+                        given.len() == items.len()
+                            && given
+                                .iter()
+                                .zip(items)
+                                .all(|(&x, &y)| super::assoc::same_erased(types, x, y))
+                    }
+                });
+                let first = items.first().copied();
+                if !assumed && !first.is_some_and(|s| self.cx.out.opaque_bounds_name(s, owner)) {
+                    return false;
+                }
+            }
+            self.cx.out.types.parts(t, &mut stack);
+        }
+        true
+    }
+
+    /// Re-evaluates condition `def` over `goal` after settling the pending
+    /// projections pushed since `pending` in a scratch probe: handles
+    /// conditions with open inference variables whose projection already
+    /// normalizes through a known head (`impl<R: DerefMut> TryRng for R
+    /// where R::Target: TryRng` on `Vec<{integer}>`, where `Target`
+    /// normalizes to `[{integer}]` and fails `TryRng`).
+    pub(super) fn open_condition(
+        &mut self,
+        def: u32,
+        goal: &[T],
+        pending: usize,
+        depth: u32,
+        fresh: bool,
+    ) -> TResult<Outcome> {
+        let saved_overflow = self.equality_overflow;
+        self.inf.probe();
+        let met = self.projections_meet(pending);
+        let overflowed = self.equality_overflow && !saved_overflow;
+        self.equality_overflow = saved_overflow;
+        let outcome = if overflowed {
+            Ok(Outcome::Ambiguous)
+        } else if !met {
+            Ok(Outcome::Failed)
+        } else if (pending..self.inf.projections.len()).any(|i| self.inf.projections[i].done) {
+            self.autos.fresh = fresh;
+            self.select_goal(def, goal, depth, None)
+        } else {
+            Ok(Outcome::Ambiguous)
+        };
+        self.inf.rollback();
+        outcome
+    }
+}
+
+/// Whether `ty` holds a projection whose arguments name a closure type.
+pub(super) fn projects_closure(types: &Types, ty: TyId) -> bool {
+    if !types.has_projections(ty) {
+        return false;
+    }
+    let mut seen: FxMap<(TyId, bool), ()> = FxMap::default();
+    let mut stack = Short::<_, 16>::of(&[(ty, false)], (ty, false));
+    while let Some((t, under)) = stack.pop() {
+        if seen.insert((t, under), ()).is_some() {
+            continue;
+        }
+        match types.kind(t) {
+            TyKind::Closure { .. } if under => return true,
+            TyKind::Projection { targs, .. } => {
+                stack.extend(types.list(targs).iter().map(|&a| (a, true)))
+            }
+            TyKind::Adt { targs, .. } => {
+                stack.extend(types.list(targs).iter().map(|&a| (a, under)))
+            }
+            TyKind::Tuple(items) => stack.extend(types.list(items).iter().map(|&a| (a, under))),
+            TyKind::Reference { referent: e, .. }
+            | TyKind::Pointer { pointee: e, .. }
+            | TyKind::Array { elem: e, .. }
+            | TyKind::ArrayN { elem: e, .. }
+            | TyKind::Slice(e) => stack.push((e, under)),
+            _ => {}
+        }
+    }
+    false
 }

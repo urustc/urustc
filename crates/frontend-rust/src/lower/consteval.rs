@@ -140,6 +140,10 @@ pub(super) struct Eval {
     /// The activation's serial number: its locals' storage objects are
     /// recorded under it ([`super::data::Data::local_objects`]).
     pub serial: u32,
+    /// For a promoted borrow's walk (`!machine`), each `Role::Merge` local
+    /// of the body with a single whole store across reachable blocks,
+    /// mapped to that stored value (built lazily on first local encounter).
+    pub merges: Option<FxMap<u32, u32>>,
 }
 
 impl Eval {
@@ -177,6 +181,7 @@ impl Lower<'_> {
             homes: FxMap::default(),
             temporaries: FxMap::default(),
             serial: 0,
+            merges: None,
         }
     }
 
@@ -229,7 +234,12 @@ impl Lower<'_> {
     fn walk(&mut self, e: &mut Eval, root: u32) -> EResult<Value> {
         let mut stack = vec![(Node::Value(root), false)];
         let mut inputs = Vec::new();
+        let mut steps = 0usize;
         while let Some((node, expanded)) = stack.pop() {
+            steps += 1;
+            if steps > 1 << 20 {
+                return Err(Stop::Unsupported);
+            }
             let done = |e: &Eval, n: Node| match n {
                 Node::Value(v) => e.vals.contains(v),
                 Node::Proj(p) => e.places.contains(p),
@@ -240,7 +250,7 @@ impl Lower<'_> {
             if !expanded {
                 stack.push((node, true));
                 inputs.clear();
-                self.node_inputs(e.frame, node, &mut inputs);
+                self.node_inputs(e, node, &mut inputs);
                 stack.extend(inputs.iter().filter(|&&n| !done(e, n)).map(|&n| (n, false)));
                 continue;
             }
@@ -259,16 +269,23 @@ impl Lower<'_> {
     }
 
     /// The values and projections `node` is computed from.
-    fn node_inputs(&self, frame: Frame, node: Node, out: &mut Vec<Node>) {
-        let place_input = |place: Place, out: &mut Vec<Node>| match place {
+    fn node_inputs(&self, e: &mut Eval, node: Node, out: &mut Vec<Node>) {
+        let frame = e.frame;
+        let place_input = |this: &Self, e: &mut Eval, place: Place, out: &mut Vec<Node>| match place
+        {
             Place::Temporary(t) => out.push(Node::Value(t)),
             Place::Projection(p) => out.push(Node::Proj(p)),
-            Place::Local(_) | Place::Static(_) => {}
+            Place::Local(l) => {
+                if let Some(v) = this.merge_value(e, l) {
+                    out.push(Node::Value(v));
+                }
+            }
+            Place::Static(_) => {}
         };
         match node {
             Node::Proj(p) => {
                 let proj = self.b.projections[frame.projections + p as usize];
-                place_input(proj.base, out);
+                place_input(self, e, proj.base, out);
                 for value in proj.kind.operands() {
                     out.push(Node::Value(value));
                 }
@@ -289,10 +306,85 @@ impl Lower<'_> {
                     out.push(Node::Value(left));
                     out.push(Node::Value(right));
                 }
-                Rvalue::Read(place) | Rvalue::Borrow(place) => place_input(place, out),
+                Rvalue::Read(place) | Rvalue::Borrow(place) => place_input(self, e, place, out),
                 _ => {}
             },
         }
+    }
+
+    /// The single stored value of `Role::Merge` local `local` across the
+    /// current body's reachable blocks, when that local has exactly one
+    /// whole store and no partial stores or mutable borrows: promoted
+    /// single-completion control flow (`&(1 + loop { break 1 })`,
+    /// `&('a: { break 'a 1 })`, `&(if c { 1 } else { return &0 })`).
+    fn merge_value(&self, e: &mut Eval, local: u32) -> Option<u32> {
+        if self.b.locals[e.frame.locals + local as usize].role != Role::Merge {
+            return None;
+        }
+        let merges = e.merges.get_or_insert_with(|| self.collect_merges(e.frame));
+        merges.get(&local).copied()
+    }
+
+    /// Collects the single-store `Role::Merge` locals of the body at
+    /// `frame` across its reachable blocks.
+    fn collect_merges(&self, frame: Frame) -> FxMap<u32, u32> {
+        let blocks_range = self.b.ranges(self.f.body)[3].clone();
+        if blocks_range.start != frame.blocks {
+            return FxMap::default();
+        }
+        let blocks = &self.b.blocks[blocks_range];
+        let (mut visited, mut stack, mut order) = (Vec::new(), Vec::new(), Vec::new());
+        crate::bodies::reverse_postorder(blocks, &[0], &mut visited, &mut stack, &mut order);
+        let root_local = |mut place: Place| -> Option<(u32, bool)> {
+            let mut projected = false;
+            while let Place::Projection(p) = place {
+                projected = true;
+                place = self.b.projections[frame.projections + p as usize].base;
+            }
+            match place {
+                Place::Local(l) if self.b.locals[frame.locals + l as usize].role == Role::Merge => {
+                    Some((l, projected))
+                }
+                _ => None,
+            }
+        };
+        let mut found: FxMap<u32, u32> = FxMap::default();
+        for block in order {
+            let b = blocks[block as usize];
+            for stmt in &self.b.stmts[b.first as usize..b.end as usize] {
+                match stmt.kind {
+                    crate::bodies::StmtKind::Store { place, value } => {
+                        let Some((l, projected)) = root_local(place) else {
+                            continue;
+                        };
+                        if projected {
+                            found.insert(l, NONE);
+                        } else {
+                            found
+                                .entry(l)
+                                .and_modify(|prev| *prev = NONE)
+                                .or_insert(value);
+                        }
+                    }
+                    crate::bodies::StmtKind::Value(v) => {
+                        let rec = self.b.values[frame.values + v as usize];
+                        if let Rvalue::Borrow(place) = rec.rvalue
+                            && matches!(
+                                self.typed.types.kind(rec.ty),
+                                TyKind::Reference { mutable: true, .. }
+                                    | TyKind::Pointer { mutable: true, .. }
+                            )
+                            && let Some((l, _)) = root_local(place)
+                        {
+                            found.insert(l, NONE);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        found.retain(|_, v| *v != NONE);
+        found
     }
 
     /// Pointer value `inner` of type `from` retyped as `to` at value `v`,
@@ -584,7 +676,10 @@ impl Lower<'_> {
             Place::Temporary(t) => Base::Temp(t),
             Place::Projection(p) => return self.ev_formed(e, p),
             Place::Local(l) if e.machine => e.base(Base::Local(l)),
-            Place::Local(_) => return Err(Stop::Unsupported),
+            Place::Local(l) => match e.merges.as_ref().and_then(|m| m.get(&l).copied()) {
+                Some(v) => Base::Temp(v),
+                None => return Err(Stop::Unsupported),
+            },
         };
         Ok(CPlace {
             base,
