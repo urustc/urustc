@@ -36,7 +36,7 @@ LABELS = crates.LABELS
 # The most seconds that one process of a program may take, with the preparation of its input.
 TIMEOUT = 900
 # Programs whose upstream benchmark closure returns a non-'static borrowed result (no Any downcasting possible).
-BORROWED_RESULTS = frozenset({'css'})
+BORROWED_RESULTS = frozenset({'css', 'parsing'})
 
 
 class Unlike(Exception):
