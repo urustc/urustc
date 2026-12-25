@@ -55,9 +55,12 @@ bin/urustc --urustc-build-sysroot
 ```
 
 Afterwards, `bin/urustc --edition=2024 hello.rs` builds a program.
-`bin/urc` starts the same frontend for a `.rs` file or after `-x rust`. For
-Cargo, set `RUSTC` to the absolute path of `bin/urustc`. The host's `cc` links
-the programs.
+`bin/urc` starts the same frontend for a `.rs` file or after `-x rust`. The
+host's `cc` links the programs.
+
+For Cargo, add `bin` to `PATH` and run `cargo urc build`. This also
+[skips the crates that an edit leaves as they were](incremental-builds.md). Or
+set `RUSTC` to the absolute path of `bin/urustc` and run Cargo as usual.
 
 The WASI package has `bin/urc.wasm`, `bin/urustc.wasm` and the same eight stage
 tools as separate modules. Try `wasmtime --dir . bin/urc.wasm --emit-lowir hello.cpp -o hello.lowir`.

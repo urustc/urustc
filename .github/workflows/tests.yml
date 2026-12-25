@@ -103,6 +103,11 @@ jobs:
         run: |
           python3 validation/suite/rust-course/maintainer/language/run.py target/release/urustc
           python3 validation/suite/rust-course/maintainer/random/run.py target/release/urustc --count 100
+      - name: Edit the workspace at random and compare what is reused with new builds
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        run: >-
+          python3 tools/reuse_edits.py . --urustc target/release/urustc
+          --count 20 --seed "$GITHUB_RUN_NUMBER"
       - name: Build the compiler with itself and run every lesson with the result
         run: >-
           make -C validation/suite/rust-frontend-acceptance test RUST_COMPILER="$PWD/target/release/urustc"

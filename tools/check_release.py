@@ -166,11 +166,12 @@ def check(root, name, cc, cxx):
                 f'WASI Rust linking: {linked.returncode} {linked.stderr}')
         return
 
-    for tool in (*COMMANDS, 'install-wasm-headers', 'cppgm'):
+    for tool in (*COMMANDS, 'install-wasm-headers', 'cppgm', 'cargo-urc'):
         path = root / 'bin' / tool
         check_machine(path, name)
         require(os.access(path, os.X_OK), f'{tool} is not executable')
     require(run('bin/urustc', '--version').startswith('rustc 1.98.0 ('), 'Wrong urustc version')
+    require('--explain-reuse' in run('bin/cargo-urc', 'urc', '--help'), 'Wrong cargo-urc help')
     for alias in ('urc', 'cppgm'):
         cmd = 'bin/' + alias
         require(run(cmd, '--version').startswith(f'urc {VERSION} '), f'Wrong {alias} version')

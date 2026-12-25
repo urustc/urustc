@@ -87,7 +87,7 @@ Keep renames separate from changes in behavior so that a regression can be bisec
 ## Known limits
 
 * `-C debuginfo` is accepted and writes no debug information for Rust code. Turn it off for both compilers when comparing a build with rustc.
-* `-C codegen-units`, `-C incremental` and `-C lto` are accepted without effect. `--emit=obj`, `--emit=asm`, `-C save-temps`, coverage and profile-guided optimization are refused.
+* `-C codegen-units` and `-C lto` are accepted without effect. [`-C incremental`](incremental-builds.md) reuses whole units, not parts of one. `--emit=obj`, `--emit=asm`, `-C save-temps`, coverage and profile-guided optimization are refused.
 * A constant that a type depends on, such as an array length, cannot write through raw pointers. Other constants can.
 * The lint `unused_unsafe` is not reported.
 * The WASI package's `urustc.wasm` writes libraries, metadata and LowIR for x86-64 Linux. A WASI command cannot start other programs, so it refuses to link a program, a `cdylib` or a `proc-macro` crate, and to expand a procedural macro. It can address 4 GB: initialized data beyond that is refused too. See [Compile Rust](wasm.md#compile-rust).

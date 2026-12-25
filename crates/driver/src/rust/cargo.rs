@@ -113,7 +113,7 @@ pub fn main(args: &[OsString]) -> ExitCode {
 fn run(request: &Request) -> Result<ExitCode, String> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let mut command = Command::new(&cargo);
-    command.args(&request.cargo).env("URUSTC_REUSE", "1");
+    command.args(&request.cargo);
     if std::env::var_os("RUSTC").is_none() {
         command.env("RUSTC", beside()?);
     }

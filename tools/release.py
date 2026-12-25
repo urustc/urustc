@@ -159,7 +159,7 @@ def binary(destination, revision, name, build, cxx):
                       'Supply project headers and any target sysroot under an accessible directory.',
                       *wasm_rust_usage()]
         else:
-            for command in (*COMMANDS, 'cppgm', 'install-wasm-headers'):
+            for command in (*COMMANDS, 'cppgm', 'cargo-urc', 'install-wasm-headers'):
                 shutil.copyfile(build / command, root / 'bin' / command)
             (root / 'lib').mkdir()
             for ext in ('a', 'dylib' if name.startswith('macos') else 'so'):

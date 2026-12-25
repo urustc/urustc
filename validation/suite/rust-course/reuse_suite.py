@@ -48,7 +48,7 @@ class Workspace:
         self.env = clean_environment(
             RUSTC=str(compiler), CARGO_TARGET_DIR=str(self.target), CARGO_HOME=str(folder / 'home'),
             CARGO_TERM_COLOR='never', CARGO_BUILD_JOBS='4', WITNESS=str(self.witness),
-            LINKED=str(self.linked), URUSTC_REUSE='1', CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=str(linker),
+            LINKED=str(self.linked), CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=str(linker),
             **case.get('environment', {}))
         if case.get('report'):
             self.env['URUSTC_REUSE_REPORT'] = str(self.report)

@@ -79,9 +79,6 @@ impl Reuse {
         set: &Set,
     ) -> Option<Reuse> {
         let folder = options.codegen.incremental.as_deref()?;
-        if std::env::var("URUSTC_REUSE").as_deref() != Ok("1") {
-            return None;
-        }
         // A crate without a path is searched for among all that is there.
         let found = |used: &super::options::Extern| {
             used.path.is_some() || set.metadata(&used.name).is_file()

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Edit a copy of a Cargo workspace at random and check that reused units are right.
 
-Each edit is built with `-C incremental` and URUSTC_REUSE. Half of the builds
+Each edit is built with `-C incremental`. Half of the builds
 also compile what they would reuse and compare the two (URUSTC_REUSE_CHECK).
 After every --compare edits the workspace is built once more in an empty
 folder at the same path, and every library and program is compared.
@@ -20,6 +20,9 @@ import shutil
 import subprocess
 import sys
 import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'validation/suite/rust-course'))
+from installed import with_libraries  # noqa: E402
 
 # Text that holds no code: comments, strings and characters. A lifetime is
 # not the start of a character.
@@ -141,7 +144,13 @@ class Workspace:
         self.folder = args.output / f'{args.workspace.name}-{args.seed}'
         shutil.rmtree(self.folder, ignore_errors=True)
         self.source, self.target = self.folder / 'source', self.folder / 'target'
-        ignored = shutil.ignore_patterns('target', '.git')
+
+        def ignored(folder, names):
+            # A module can have the name `target` too.
+            top = Path(folder) == args.workspace
+            return [name for name in names if name == '.git' or name == 'target'
+                    and (top or (Path(folder) / name / 'CACHEDIR.TAG').exists())]
+
         shutil.copytree(args.workspace, self.source, symlinks=True, ignore=ignored)
         self.report = self.folder / 'report'
         self.results, self.reasons = collections.Counter(), collections.Counter()
@@ -157,7 +166,7 @@ class Workspace:
     def env(self, check):
         env = {k: v for k, v in os.environ.items() if not k.startswith(('URUSTC_', 'CARGO_', 'RUST'))}
         env.update(RUSTC=str(self.args.urustc), CARGO_TARGET_DIR=str(self.target), CARGO_INCREMENTAL='1',
-                   URUSTC_REUSE='1', URUSTC_REUSE_REPORT=str(self.report), CARGO_TERM_COLOR='never')
+                   URUSTC_REUSE_REPORT=str(self.report), CARGO_TERM_COLOR='never')
         for name in ('CARGO_HOME', 'RUSTUP_HOME', 'RUSTUP_TOOLCHAIN'):
             if name in os.environ:
                 env[name] = os.environ[name]
@@ -173,6 +182,7 @@ class Workspace:
         lines = self.report.read_text().splitlines() if self.report.exists() else []
         for unit in map(json.loads, lines):
             self.results[unit['action']] += 1
+            self.results['linked'] += unit['linked']
             if unit['action'] == 'compiled':
                 reason = re.sub(r'the crate \w+', 'the crate X', unit['reason'])
                 self.reasons[re.sub(r'(file|variable) \S+', r'\1 X', reason)] += 1
@@ -265,7 +275,7 @@ class Workspace:
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('workspace', type=Path)
-    parser.add_argument('--urustc', type=Path, required=True, help='an installed compiler')
+    parser.add_argument('--urustc', type=Path, required=True, help='the compiler')
     parser.add_argument('--count', type=int, default=100)
     parser.add_argument('--seed', type=int, default=1)
     parser.add_argument('--compare', type=int, default=50, help='edits between two builds from nothing')
@@ -273,6 +283,7 @@ def main():
     parser.add_argument('cargo', nargs='*', help='arguments of cargo build, after --')
     args = parser.parse_args()
     args.workspace, args.urustc, args.output = (p.resolve() for p in (args.workspace, args.urustc, args.output))
+    args.urustc = with_libraries(args.urustc)
     Workspace(args).run()
 
 
