@@ -26,7 +26,7 @@ use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
 use super::live::{Cfg, Effects, Intervals};
-use super::places::{PlaceIndex, Root, Step};
+use super::places::{PlaceIndex, Root, Step, StorageReach};
 use super::typing::Typing;
 use crate::bodies::{
     Bodies, EndKind, ExtLink, Place, ProjKind, Rvalue, Stmt, StmtKind, Term, ViewBind,
@@ -997,18 +997,26 @@ impl Body<'_> {
         }
     }
 
-    /// A `super let` local's storage end: a live loan of it conflicts.
+    /// A `super let` local's storage end: a live loan reaching its storage
+    /// (not behind a reference dereference) conflicts.
     fn local_ended(&mut self, local: u32, live: &[u64], source: u32) -> bool {
-        if !self.rooted(live, Root::Local(local)) {
+        let held = self.by_root.get(&Root::Local(local)).is_some_and(|loans| {
+            loans.iter().any(|&l| {
+                has(live, l)
+                    && self.places.places[self.loans[l as usize].place as usize].reach
+                        != StorageReach::BehindDeref
+            })
+        });
+        if !held {
             return false;
         }
         self.error = Some((source, CONFLICT));
         true
     }
 
-    /// Temporary `t`'s storage end: a live loan of it other than a
-    /// promoted constant's is a borrowed temporary's error, `deferred` to
-    /// the end of the flow.
+    /// Temporary `t`'s storage end: a live loan of its own storage (not
+    /// behind a reference dereference) other than a promoted constant's is
+    /// a borrowed temporary's error, `deferred` to the end of the flow.
     fn temp_ended(
         &mut self,
         t: u32,
@@ -1022,7 +1030,10 @@ impl Body<'_> {
         }
         let held = self.by_root.get(&Root::Temp(t)).and_then(|loans| {
             loans.iter().copied().find(|&l| {
-                live[l as usize / 64] & 1 << (l % 64) != 0 && !self.loans[l as usize].promoted
+                has(live, l)
+                    && !self.loans[l as usize].promoted
+                    && self.places.places[self.loans[l as usize].place as usize].reach
+                        != StorageReach::BehindDeref
             })
         });
         let Some(l) = held else {

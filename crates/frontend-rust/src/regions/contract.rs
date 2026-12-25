@@ -14,9 +14,10 @@ use super::Rx;
 use super::graph::{self, CheckScratch, Rg};
 use super::relate::Variance;
 use super::rty::{self, RTy};
+use crate::names::FxSet;
 use crate::syntax::NodeId;
 use crate::types::traits::{MethodContract, TraitRef};
-use crate::types::ty::{Region, TyKind};
+use crate::types::ty::{Region, Subst, TyId, TyKind};
 use crate::types::{Subject, TResult, TypeError};
 
 const CONTRACT: &str = "implementation method lifetime contract does not satisfy trait: required lifetime does not outlive its target";
@@ -91,7 +92,13 @@ impl Rx<'_> {
             .iter()
             .map(|&t| self.rt.import(&typed.types, t, &mut import))
             .collect();
-        for &ty in theirs.iter().chain([&their_result]).chain(&normal) {
+        let implied = self.trait_implied(c.own, &mut import);
+        for &ty in theirs
+            .iter()
+            .chain([&their_result])
+            .chain(&normal)
+            .chain(&implied)
+        {
             self.assume_wf(ty);
         }
         let (theirs, their_result) = match normal.split_last() {
@@ -149,11 +156,121 @@ impl Rx<'_> {
         }
     }
 
+    /// The trait method's signature types that name projections, under the
+    /// impl's application before the impl's associated type definitions
+    /// replaced them (`NonNull<Self::Target>` implies `Self` well formed).
+    fn trait_implied(
+        &mut self,
+        own: u32,
+        import: &mut impl FnMut(Region, u32) -> Region,
+    ) -> Vec<RTy> {
+        let typed = self.typed;
+        let Some(&imp) = typed.traits.impl_member.get(&own) else {
+            return Vec::new();
+        };
+        let decl = &typed.traits.impls[imp as usize];
+        let Some(declared) = decl
+            .members
+            .iter()
+            .find_map(|&(t, m)| (m == own).then_some(t))
+        else {
+            return Vec::new();
+        };
+        let TyKind::FnItem { sig, .. } = typed.types.kind(typed.def_ty[declared as usize]) else {
+            return Vec::new();
+        };
+        let TyKind::Function { params, result, .. } = typed.types.kind(sig) else {
+            return Vec::new();
+        };
+        let items: Vec<TyId> = typed
+            .types
+            .list(params)
+            .iter()
+            .copied()
+            .chain([result])
+            .filter(|&t| typed.types.has_projections(t))
+            .collect();
+        if items.is_empty() {
+            return Vec::new();
+        }
+        let tref = decl.tref;
+        let trait_lifetimes = typed
+            .traits
+            .member_of
+            .get(&declared)
+            .map_or(0, |&t| typed.traits.decls[t as usize].lifetimes as usize);
+        let count = typed.generics_of(declared).0.len();
+        let own_count = typed.generics_of(own).0.len() as u32;
+        let their_early = typed.own_early(declared);
+        let my_early = typed.own_early(own);
+        let impl_args = typed.types.list(tref.args);
+        let mut late = 0;
+        let map: Vec<Region> = (0..count)
+            .map(|i| {
+                if i < trait_lifetimes {
+                    return impl_args
+                        .get(i)
+                        .map_or(Region::STATIC, |&raw| Region::from_raw(raw));
+                }
+                match their_early.iter().position(|&at| at as usize == i) {
+                    Some(k) => my_early
+                        .get(k)
+                        .map_or(Region::STATIC, |&to| Region::bound(0, to)),
+                    None => {
+                        late += 1;
+                        Region::bound(0, own_count + late - 1)
+                    }
+                }
+            })
+            .collect();
+        let parent_params = typed.params_of(decl.self_def).len();
+        let all_own = typed.params_of(own);
+        let own_tail = all_own.get(parent_params..).unwrap_or(&[]);
+        let args: Vec<RTy> = typed
+            .types
+            .list(tref.targs)
+            .iter()
+            .copied()
+            .chain(own_tail.iter().map(|p| p.term))
+            .map(|t| self.rt.import(&typed.types, t, import))
+            .collect();
+        let mut out = Vec::with_capacity(items.len());
+        for t in items {
+            let mut remap = |r: Region, depth: u32| {
+                let r = match r.as_bound() {
+                    Some((d, i)) if d == depth => match map.get(i as usize).copied() {
+                        Some(m) => match m.as_bound() {
+                            Some((0, j)) => Region::bound(depth, j),
+                            _ => m,
+                        },
+                        None => r,
+                    },
+                    _ => r,
+                };
+                import(r, depth)
+            };
+            let ty = self.rt.import(&typed.types, t, &mut remap);
+            let ty = self.rt.t.subst(
+                ty,
+                Subst {
+                    regions: None,
+                    types: &args,
+                },
+            );
+            out.push(ty);
+        }
+        out
+    }
+
     /// Requires the well-formedness of the associated types `ty` names,
     /// but nothing of what they stand for.
-    fn require_applications(&mut self, ty: RTy, source: u32) {
+    pub(super) fn require_applications(&mut self, ty: RTy, source: u32) {
+        let mut seen = FxSet::default();
         let mut stack = vec![ty];
         while let Some(t) = stack.pop() {
+            if !seen.insert(t) {
+                continue;
+            }
             match self.rt.kind(t) {
                 TyKind::Projection { .. } => self.require_wf(t, source),
                 TyKind::Tuple(items) | TyKind::Adt { targs: items, .. } => {

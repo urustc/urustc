@@ -349,6 +349,11 @@ impl Rx<'_> {
             ) => {
                 let args: Vec<Rg> = self.region_args(args);
                 let view = self.fn_view(def, &args, targs);
+                // The pointer's type does not show what the item's
+                // signature needs.
+                if self.item(def).applies {
+                    self.require_applications(view, source);
+                }
                 self.relate(view, b, v, source);
             }
             (
@@ -359,6 +364,9 @@ impl Rx<'_> {
             ) => {
                 let args: Vec<Rg> = self.region_args(args);
                 let view = self.fn_view(def, &args, targs);
+                if self.item(def).applies {
+                    self.require_applications(view, source);
+                }
                 self.relate(a, view, v, source);
             }
             // Invariance opens each side in turn and equates the opened
@@ -812,7 +820,8 @@ impl Rx<'_> {
         let types = &self.typed.types;
         while let TyKind::Pointer { pointee: inner, .. }
         | TyKind::Slice(inner)
-        | TyKind::Array { elem: inner, .. } = types.kind(ty)
+        | TyKind::Array { elem: inner, .. }
+        | TyKind::ArrayN { elem: inner, .. } = types.kind(ty)
         {
             ty = inner;
         }

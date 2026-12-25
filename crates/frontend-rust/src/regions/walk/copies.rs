@@ -346,7 +346,9 @@ impl Walk<'_, '_> {
                 .list(items)
                 .iter()
                 .any(|&t| self.holds_arguments(t)),
-            TyKind::Array { elem, .. } | TyKind::Slice(elem) => self.holds_arguments(elem),
+            TyKind::Array { elem, .. } | TyKind::ArrayN { elem, .. } | TyKind::Slice(elem) => {
+                self.holds_arguments(elem)
+            }
             _ => false,
         }
     }
@@ -402,7 +404,10 @@ impl Walk<'_, '_> {
             && matches!(v.place, Place::Local | Place::Static | Place::StaticBase)
             && matches!(
                 self.rx.rt.kind(v.ty),
-                TyKind::Adt { .. } | TyKind::Tuple(_) | TyKind::Array { .. }
+                TyKind::Adt { .. }
+                    | TyKind::Tuple(_)
+                    | TyKind::Array { .. }
+                    | TyKind::ArrayN { .. }
             )
             && !self.dereferences(arg)
             && (self.is_place_expr(arg) || self.returns_parameter(arg))

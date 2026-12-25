@@ -70,13 +70,11 @@ impl Walk<'_, '_> {
         // `IntoIterator::into_iter(iter)`: its formal is an inference
         // variable at the coercion, so a mutable reference moves into it
         // unreborrowed (the reference's; `iteration/mutable-reference`),
-        // and `Self` is the source's own type: an explicit `into_iter`
-        // call's result iterated shares its instance.
+        // and its type relates covariantly to `Self` (so `&'s C<'a>` may
+        // shorten `'a` to `'s` for `impl<'x> IntoIterator for &'x C<'x>`).
         let (c, v, _) = self.method_receiver(node, iter);
         self.sig_node = node.index();
-        self.for_source = true;
         let (iterator, _) = self.call_with(node, c, &[], false, Some((iter, v, false)), None);
-        self.for_source = false;
         if let Some(rec) = self.rx.rec.as_mut() {
             rec.for_results.insert(node.index(), iterator);
         }
@@ -499,6 +497,7 @@ fn pair_regions(
                 stack.extend(rt.list(a).iter().copied().zip(rt.list(b).iter().copied()))
             }
             (TyKind::Array { elem: a, .. }, TyKind::Array { elem: b, .. })
+            | (TyKind::ArrayN { elem: a, .. }, TyKind::ArrayN { elem: b, .. })
             | (TyKind::Slice(a), TyKind::Slice(b)) => stack.push((a, b)),
             _ => {}
         }

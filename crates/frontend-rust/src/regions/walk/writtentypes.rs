@@ -22,20 +22,30 @@ type Read = FxMap<TyId, RTy>;
 
 impl Walk<'_, '_> {
     /// `ty` with each item lifetime, `'static` among them (`|| { if c {
-    /// return "a"; } s.as_str() }`), a fresh inferred variable.
+    /// return "a"; } s.as_str() }`), and each missing aggregate lifetime
+    /// argument (an unannotated struct expression inside a closure), a fresh
+    /// inferred variable.
     pub(super) fn fresh_universals(&mut self, ty: RTy) -> RTy {
         let inferred = &mut self.inferred;
         let g = &mut self.rx.g;
-        self.rx
-            .rt
-            .fold(rty::Src::Own, ty, 0, &mut |r, _| match rty::rg(r) {
+        let fill_adts = std::mem::replace(&mut self.rx.rt.fill_adts, true);
+        let ty = self.rx.rt.fold(rty::Src::Own, ty, 0, &mut |r, _| {
+            if r == Region::AUTOREF {
+                let v = g.var();
+                inferred.insert(v, ());
+                return rty::region(v);
+            }
+            match rty::rg(r) {
                 Some(rg) if rg == crate::regions::graph::STATIC || super::is_universal(rg) => {
                     let v = g.var();
                     inferred.insert(v, ());
                     rty::region(v)
                 }
                 _ => r,
-            })
+            }
+        });
+        self.rx.rt.fill_adts = fill_adts;
+        ty
     }
 
     /// Type `ty` of annotation `node` with the item lifetimes of its `_`

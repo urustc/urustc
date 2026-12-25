@@ -355,7 +355,8 @@ impl RTypes {
             } => {
                 let mut raws = list(self, args_id);
                 let mut extended = false;
-                if let (Src::Typer(_), true, true) = (src, raws.is_empty(), self.fill_adts)
+                if raws.is_empty()
+                    && self.fill_adts
                     && let Some(&count) = self.adt_lifetimes.get(&def)
                 {
                     raws.extend(std::iter::repeat_n(Region::AUTOREF.raw(), count as usize));
@@ -1076,13 +1077,16 @@ impl RTypes {
                 len_lo,
                 len_hi,
             },
-            (TyKind::Slice(elem), TyKind::Slice(e) | TyKind::Array { elem: e, .. }) => {
-                TyKind::Slice(self.fill(elem, e))
+            (
+                TyKind::Slice(elem),
+                TyKind::Slice(e) | TyKind::Array { elem: e, .. } | TyKind::ArrayN { elem: e, .. },
+            ) => TyKind::Slice(self.fill(elem, e)),
+            (TyKind::ArrayN { elem, len }, TyKind::ArrayN { elem: e, .. } | TyKind::Slice(e)) => {
+                TyKind::ArrayN {
+                    elem: self.fill(elem, e),
+                    len,
+                }
             }
-            (TyKind::ArrayN { elem, len }, TyKind::ArrayN { elem: e, .. }) => TyKind::ArrayN {
-                elem: self.fill(elem, e),
-                len,
-            },
             (TyKind::Pointer { mutable, pointee }, TyKind::Pointer { pointee: p, .. }) => {
                 TyKind::Pointer {
                     mutable,

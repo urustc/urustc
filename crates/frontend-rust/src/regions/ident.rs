@@ -165,6 +165,7 @@ impl<'a> Idents<'a> {
                 }
                 TyKind::Tuple(items) => stack.extend(self.rt.list(items).iter().rev().copied()),
                 TyKind::Array { elem, .. }
+                | TyKind::ArrayN { elem, .. }
                 | TyKind::Slice(elem)
                 | TyKind::Pattern { base: elem, .. } => stack.push(elem),
                 TyKind::Adt { args, .. } => {

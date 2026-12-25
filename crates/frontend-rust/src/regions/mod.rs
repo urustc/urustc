@@ -75,6 +75,11 @@ pub struct ItemDecl {
     pub sig: RTy,
     pub early: (u32, u32),
     pub preds: (u32, u32),
+    /// Whether the signature applies an associated type to a type that is
+    /// well formed only under some lifetimes (`<Task<S> as Link>::Target`
+    /// of `struct Task<S: 'static>`). Its definition does not show them:
+    /// a use proves the signature as written, and the body assumes it.
+    pub applies: bool,
 }
 
 /// A predicate over an item's parameters: `subject: bound`, the subject a
@@ -604,12 +609,39 @@ impl Rx<'_> {
     fn declare_item(&mut self, def: u32, sig: crate::types::ty::TyId) {
         let typed = self.typed;
         let (params, preds) = typed.generics_of(def);
+        let applies = typed.types.has_projections(sig) && self.applies_formed(sig);
         let sig = self.rt.import_same(&typed.types, sig);
         let first = self.decls.early.len() as u32;
         self.decls.early.extend(params.iter().map(|p| p.early));
         let early = (first, self.decls.early.len() as u32);
         let preds = self.declare_predicates(preds);
-        self.decls.items.insert(def, ItemDecl { sig, early, preds });
+        let item = ItemDecl {
+            sig,
+            early,
+            preds,
+            applies,
+        };
+        self.decls.items.insert(def, item);
+    }
+
+    /// Whether signature `sig` applies an associated type to a type whose
+    /// well-formedness may need lifetimes ([`ItemDecl::applies`]).
+    fn applies_formed(&self, sig: TyId) -> bool {
+        let types = &self.typed.types;
+        let mut seen = crate::names::FxSet::default();
+        let mut stack = vec![sig];
+        while let Some(t) = stack.pop() {
+            if !seen.insert(t) {
+                continue;
+            }
+            if let TyKind::Projection { targs, .. } = types.kind(t)
+                && types.list(targs).iter().any(|&t| self.may_require(t))
+            {
+                return true;
+            }
+            types.parts(t, &mut stack);
+        }
+        false
     }
 
     /// Function item `def`'s template ([`Rx::item_declared`]).
@@ -957,6 +989,18 @@ impl Rx<'_> {
         };
         for &ty in inputs.iter().chain(&implied) {
             self.assume_wf(ty);
+        }
+        // So does the signature as written, before an implementation's
+        // definitions replaced the associated types it names.
+        if f.signature != f.body_signature
+            && (self.decls.items.get(&f.def)).is_some_and(|item| item.applies)
+            && let TyKind::Function { params, result, .. } = typed.types.kind(f.signature)
+        {
+            let result = (!hidden).then_some(result);
+            for &ty in typed.types.list(params).iter().chain(&result) {
+                let ty = self.rt.import(&typed.types, ty, &mut universal);
+                self.assume_wf(ty);
+            }
         }
         // An impl member's header is implied well formed too (rustc's
         // implied bounds of the impl).

@@ -48,7 +48,9 @@ impl Walk<'_, '_> {
             };
         };
         let ty = match self.rx.rt.kind(referent) {
-            TyKind::Array { elem, .. } => self.rx.rt.t.intern(TyKind::Slice(elem)),
+            TyKind::Array { elem, .. } | TyKind::ArrayN { elem, .. } => {
+                self.rx.rt.t.intern(TyKind::Slice(elem))
+            }
             _ => referent,
         };
         Val {

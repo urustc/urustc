@@ -135,6 +135,12 @@ impl Idents<'_> {
                 len_lo,
                 len_hi,
             },
+            TyKind::ArrayN { elem, len } => {
+                let elem = self.normal_in(typed, elem, memo);
+                let out = self.rt.t.array_of(elem, len);
+                memo.insert(ty, out);
+                return out;
+            }
             _ => return ty,
         };
         let out = self.rt.t.intern(kind);
@@ -217,6 +223,11 @@ fn export(from: &Types, to: &mut Types, ty: TyId) -> Option<TyId> {
             len_lo,
             len_hi,
         },
+        TyKind::ArrayN { elem, len } => {
+            let elem = export(from, to, elem)?;
+            let len = export(from, to, len)?;
+            return Some(to.array_of(elem, len));
+        }
         TyKind::Function {
             binders,
             is_unsafe,

@@ -281,9 +281,6 @@ pub struct Walk<'r, 'a> {
     /// The body's value when a call or a tuple, whose requirements the
     /// blame meets in an order of their own ([`graph::BodyValue`]).
     body_value: u32,
-    /// A `for` loop's source passes to `into_iter` as its `Self`, equal
-    /// to its formal.
-    pub(super) for_source: bool,
     /// The overloaded operator whose by-value operand passes to its
     /// method as its `Self`, uncoerced: a `&mut` operand moves (rustc's
     /// `check_overloaded_binop`), or [`NONE`].
@@ -375,7 +372,6 @@ impl<'r, 'a> Walk<'r, 'a> {
             expected: false,
             result_known: false,
             body_value: NONE,
-            for_source: false,
             operand_self: NONE,
             operator_statics: FxMap::default(),
             in_place: NONE,
@@ -1997,7 +1993,7 @@ impl<'r, 'a> Walk<'r, 'a> {
                         len_lo,
                         len_hi,
                     } => (elem, Some(u64::from(len_hi) << 32 | u64::from(len_lo))),
-                    TyKind::Slice(elem) => (elem, None),
+                    TyKind::ArrayN { elem, .. } | TyKind::Slice(elem) => (elem, None),
                     _ => (self.node_type(node), None),
                 };
                 let place = match v.place {
@@ -2066,7 +2062,7 @@ impl<'r, 'a> Walk<'r, 'a> {
                     target
                         .filter(|_| !uncoerced)
                         .and_then(|t| match self.rx.rt.kind(t) {
-                            TyKind::Array { elem, .. } => Some(elem),
+                            TyKind::Array { elem, .. } | TyKind::ArrayN { elem, .. } => Some(elem),
                             _ => None,
                         });
                 let mut elem = expected;
@@ -2124,6 +2120,7 @@ impl<'r, 'a> Walk<'r, 'a> {
                             len_hi,
                         })
                     }
+                    (Some(elem), TyKind::ArrayN { len, .. }) => self.rx.rt.t.array_of(elem, len),
                     // Without elements, the regions of its element type are
                     // its own (type checking's are those of whichever value
                     // it met: `if c { &[] } else { list }`).
@@ -3054,6 +3051,9 @@ impl<'r, 'a> Walk<'r, 'a> {
                         self.rx.rt.t.subst(opened, s)
                     }
                 };
+                if item.applies && normalized.is_some() {
+                    self.rx.require_applications(instantiated, node.index());
+                }
                 normalized.unwrap_or(instantiated)
             }
             TyKind::Function { binders, .. } => {
@@ -3134,14 +3134,13 @@ impl<'r, 'a> Walk<'r, 'a> {
                 self.rx.require_bindings(v.ty, receiver.index());
             }
             let from = self.rx.g.edges.len();
-            match (direct, std::mem::take(&mut self.for_source)) {
-                (true, _) if operand => self.rx.relate(v.ty, formal, Variance::Co, site.index()),
-                (true, _) => {
+            match direct {
+                true if operand => self.rx.relate(v.ty, formal, Variance::Co, site.index()),
+                true => {
                     self.note_coerced(receiver, formal);
                     self.coerce(receiver, v, formal, false);
                 }
-                (false, true) => self.rx.relate(v.ty, formal, Variance::Inv, site.index()),
-                (false, false) => self.rx.relate(v.ty, formal, Variance::Co, site.index()),
+                false => self.rx.relate(v.ty, formal, Variance::Co, site.index()),
             }
             if binary {
                 self.rx.g.moves_from(from, graph::Moved::Lifetimes);

@@ -98,10 +98,12 @@ impl Walk<'_, '_> {
             _ => r,
         };
         let filled = std::mem::replace(&mut rx.rt.fill, true);
+        let fill_adts = std::mem::replace(&mut rx.rt.fill_adts, true);
         let types = (named.iter())
             .map(|&t| rx.rt.import(&typed.types, t, &mut map))
             .collect();
         rx.rt.fill = filled;
+        rx.rt.fill_adts = fill_adts;
         for future in futures {
             rx.rt.closure_args.remove(&future);
         }

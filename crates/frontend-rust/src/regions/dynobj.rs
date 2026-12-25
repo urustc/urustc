@@ -576,6 +576,9 @@ impl Rx<'_> {
                     len_hi: hi,
                 },
             ) => (len_lo, len_hi) != (lo, hi) || self.differs_beyond_regions(x, y),
+            (TyKind::ArrayN { elem: x, len: lx }, TyKind::ArrayN { elem: y, len: ly }) => {
+                lx != ly || self.differs_beyond_regions(x, y)
+            }
             (
                 TyKind::Function {
                     params: x,

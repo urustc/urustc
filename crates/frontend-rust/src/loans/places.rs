@@ -78,6 +78,20 @@ pub enum Depth {
     Drop,
 }
 
+/// How a storage end or destruction of a place's root reaches the place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StorageReach {
+    /// No reference dereference or custom-destructor field seen yet: ending
+    /// or dropping the root (including through `Box`) reaches the place.
+    Direct,
+    /// Passed through a field of a type with a custom destructor before any
+    /// reference dereference: dropping the root reaches the place.
+    Dtor,
+    /// Passed through a reference dereference before any custom-destructor
+    /// field: ending the root's storage does not touch what it points to.
+    BehindDeref,
+}
+
 /// An interned place: 32 bytes.
 #[derive(Clone, Copy, Debug)]
 pub struct PlaceRec {
@@ -91,6 +105,8 @@ pub struct PlaceRec {
     /// reference, a borrow of it is not tracked (rustc's
     /// `ignore_borrow`).
     pub raw: bool,
+    /// Whether ending the root's storage reaches this place.
+    pub reach: StorageReach,
     pub depth: u32,
 }
 
@@ -114,6 +130,7 @@ impl PlaceIndex {
                 step: Step::Index(0),
                 shared: false,
                 raw: false,
+                reach: StorageReach::Direct,
                 depth: 0,
             });
             places.len() as u32 - 1
@@ -159,12 +176,21 @@ impl PlaceIndex {
         let places = &mut self.places;
         *self.children.entry((parent, step)).or_insert_with(|| {
             let p = places[parent as usize];
+            let reach = match p.reach {
+                StorageReach::Direct => match step {
+                    Step::Deref { .. } => StorageReach::BehindDeref,
+                    Step::DtorField(_) | Step::UnionField { dtor: true, .. } => StorageReach::Dtor,
+                    _ => StorageReach::Direct,
+                },
+                other => other,
+            };
             places.push(PlaceRec {
                 root: p.root,
                 parent,
                 step,
                 shared: p.shared || step == Step::Deref { mutable: false },
                 raw: p.raw,
+                reach,
                 depth: p.depth + 1,
             });
             places.len() as u32 - 1
@@ -265,7 +291,33 @@ fn disjoint(a: Step, b: Step) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Depth, PlaceIndex, Root, Step};
+    use super::{Depth, PlaceIndex, PlaceRec, Root, Step, StorageReach};
+
+    #[test]
+    fn storage_reach_tracks_derefs_and_destructors() {
+        assert!(std::mem::size_of::<PlaceRec>() <= 32);
+        let mut ix = PlaceIndex::default();
+        let t = ix.root(Root::Temp(0));
+        assert_eq!(ix.places[t as usize].reach, StorageReach::Direct);
+        let deref = ix.child(t, Step::Deref { mutable: true });
+        let field_under_deref = ix.child(deref, Step::NominalField(0));
+        assert_eq!(ix.places[deref as usize].reach, StorageReach::BehindDeref);
+        assert_eq!(
+            ix.places[field_under_deref as usize].reach,
+            StorageReach::BehindDeref
+        );
+        let boxed = ix.child(t, Step::Boxed);
+        assert_eq!(ix.places[boxed as usize].reach, StorageReach::Direct);
+        let deref_in_box = ix.child(boxed, Step::Deref { mutable: true });
+        assert_eq!(
+            ix.places[deref_in_box as usize].reach,
+            StorageReach::BehindDeref
+        );
+        let dtor_field = ix.child(t, Step::DtorField(0));
+        let deref_in_dtor = ix.child(dtor_field, Step::Deref { mutable: true });
+        assert_eq!(ix.places[dtor_field as usize].reach, StorageReach::Dtor);
+        assert_eq!(ix.places[deref_in_dtor as usize].reach, StorageReach::Dtor);
+    }
 
     #[test]
     fn fields_are_disjoint_and_shallow_access_stops_at_a_deref() {
