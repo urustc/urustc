@@ -115,15 +115,58 @@ impl Body<'_, '_> {
         if !callable || s.binders == 0 || s.assoc.len() != 1 || children.len() != 2 {
             return Ok(false);
         }
+        let output = s.assoc[0];
         let x = self.inf.shallow(x);
-        let Some((sig, _)) = self.builtin_callable_sig(x) else {
-            return Ok(false);
-        };
-        let View::Function { result, .. } = self.view(sig) else {
+        if let Some((sig, _)) = self.builtin_callable_sig(x) {
+            let View::Function { result, .. } = self.view(sig) else {
+                return Ok(false);
+            };
+            self.unify(node, children[1], result)?;
+            return Ok(true);
+        }
+        let Some(result) = self.assumed_callable_output(x, output, children[0]) else {
             return Ok(false);
         };
         self.unify(node, children[1], result)?;
         Ok(true)
+    }
+
+    /// The unambiguous `FnOnce::Output` (`output`) of `x` for input tuple
+    /// `args` from the current body's assumed equalities (for example,
+    /// `where C: FnMut(&str, &Entry<'_>) -> T` coerced to
+    /// `&mut dyn FnMut(&str, &Entry<'_>) -> ?T`).
+    fn assumed_callable_output(&mut self, x: T, output: u32, args: T) -> Option<T> {
+        let env = self.env();
+        let mut found: Option<TyId> = None;
+        for a in env.iter() {
+            if a.def != output {
+                continue;
+            }
+            let items = self.cx.out.types.list(a.targs);
+            if items.len() != 3 {
+                continue;
+            }
+            let (subject, inputs, result) = (items[0], items[1], items[2]);
+            self.inf.probe();
+            let ok = self
+                .inf
+                .unify(T::canon(subject), x, &self.cx.out.types)
+                .is_ok()
+                && self
+                    .inf
+                    .unify(T::canon(inputs), args, &self.cx.out.types)
+                    .is_ok();
+            self.inf.rollback();
+            if !ok {
+                continue;
+            }
+            match found {
+                None => found = Some(result),
+                Some(prev) if prev == result => {}
+                Some(_) => return None,
+            }
+        }
+        found.map(T::canon)
     }
 
     /// The tail object over pending arguments that referent `x` coerces

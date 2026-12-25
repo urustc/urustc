@@ -279,6 +279,9 @@ impl Body<'_, '_> {
         }
         let mut ats: Short<usize, 4> = Short::new(0);
         for (k, &arg) in targs.iter().enumerate().skip(1) {
+            if !matches!(self.view(arg), View::Var(_)) {
+                continue;
+            }
             self.inf.pending_projections_of(arg, &mut ats);
             if ats.is_empty() {
                 continue;

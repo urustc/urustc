@@ -325,8 +325,16 @@ impl super::Cx<'_> {
         let items = types.list(params).to_vec();
         let written = types.tuple(&items);
         let mut memo = crate::names::FxMap::default();
-        let inputs = super::declproof::erase_outer(types, written, 0, &mut memo);
-        let erased = super::declproof::erase_outer(types, args, 0, &mut memo);
+        let (inputs, erased) = match self.proofs.use_site {
+            true => (
+                super::declproof::erase_deep(types, written, &mut memo),
+                super::declproof::erase_deep(types, args, &mut memo),
+            ),
+            false => (
+                super::declproof::erase_outer(types, written, 0, &mut memo),
+                super::declproof::erase_outer(types, args, 0, &mut memo),
+            ),
+        };
         let holds = super::declproof::match_erased(types, inputs, erased, &[], &mut []);
         let named =
             |types: &Types, list: List| types.list(list).iter().any(|&t| types.has_regions(t));

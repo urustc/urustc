@@ -415,7 +415,9 @@ impl Cx<'_> {
     pub(super) fn holds_settled(&mut self, leak: &Leak, env: &[TraitRef]) -> TResult<bool> {
         self.out.records.enter_body(leak.body);
         let outer = std::mem::replace(&mut self.out.concrete_outputs, true);
+        let outer_use_site = std::mem::replace(&mut self.proofs.use_site, true);
         let held = self.proves(env, leak.def, &leak.targs, &[], 0, leak.file, leak.node);
+        self.proofs.use_site = outer_use_site;
         self.out.concrete_outputs = outer;
         self.out.records.enter_body(NONE);
         held

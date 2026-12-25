@@ -1839,10 +1839,14 @@ impl Eval<'_, '_> {
                     }) if let Value::Ref(at) = v => {
                         let from = self.here(self.node_ty(file, value));
                         let to = self.here(target);
-                        if let Some(kept) = self.cast_ref_ptr(from, to, at) {
-                            Ok(kept)
-                        } else {
-                            self.cast(file, node, CastKind::PointerToThin, v, target)
+                        match self.cast_ref_ptr(from, to, at) {
+                            Ok(Some(kept)) => Ok(kept),
+                            Err(super::constlayout::LErr::Stop(Stop::Need(dep))) => {
+                                Err(Stop::Need(dep))
+                            }
+                            Ok(None) | Err(_) => {
+                                self.cast(file, node, CastKind::PointerToThin, v, target)
+                            }
                         }
                     }
                     Some(Fact::Cast { kind, target, .. }) => self.cast(file, node, kind, v, target),

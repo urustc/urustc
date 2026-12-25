@@ -884,15 +884,16 @@ impl Eval<'_, '_> {
 
     /// Encodes `value` of type `storage` (including unsized slice or `str`
     /// storage) into a byte image when `offset..offset + needed` fits within
-    /// `storage` and [`MAX_IMAGE`].
+    /// `storage` and [`MAX_IMAGE`], propagating layout/discriminant
+    /// dependencies (`LErr::Need`).
     pub(super) fn slice_storage_image(
         &self,
         value: Value,
         storage: MTy,
         offset: u64,
         needed: u64,
-    ) -> Option<Image> {
-        let resolved = self.resolve(storage)?;
+    ) -> Result<Image, super::constlayout::LErr> {
+        let resolved = self.resolve(storage).ok_or(NOT_CONSTANT)?;
         let size = match self.cx.out.types.kind(resolved.ty) {
             TyKind::Slice(elem) => {
                 let stride = self
@@ -902,29 +903,28 @@ impl Eval<'_, '_> {
                             env: resolved.env,
                         },
                         0,
-                    )
-                    .ok()?
+                    )?
                     .size;
                 let count = match value {
                     Value::Array(_, len) | Value::Str(_, len) => u64::from(len),
                     Value::Repeat(_, count) => count,
-                    _ => return None,
+                    _ => return Err(NOT_CONSTANT.into()),
                 };
-                count.checked_mul(stride)?
+                count.checked_mul(stride).ok_or(NOT_CONSTANT)?
             }
             _ if resolved.ty == super::ty::STR => match value {
                 Value::Str(_, len) | Value::Array(_, len) => u64::from(len),
                 Value::Repeat(_, count) => count,
-                _ => return None,
+                _ => return Err(NOT_CONSTANT.into()),
             },
-            _ => self.layout(storage, 0).ok()?.size,
+            _ => self.layout(storage, 0)?.size,
         };
         if offset.checked_add(needed).is_none_or(|end| end > size) || size > MAX_IMAGE {
-            return None;
+            return Err(NOT_CONSTANT.into());
         }
         let mut image = Image::new(size);
-        self.encode(value, storage, &mut image, 0, 0).ok()?;
-        Some(image)
+        self.encode(value, storage, &mut image, 0, 0)?;
+        Ok(image)
     }
 
     /// The byte image of `value` of type `storage` (including unsized slice
@@ -941,7 +941,7 @@ impl Eval<'_, '_> {
         let layout = |e| self.layout_error(file, node, e, false);
         let needed = self.layout(access, 0).map_err(layout)?.size;
         self.slice_storage_image(value, storage, offset, needed)
-            .ok_or_else(|| self.error(file, node, NOT_CONSTANT))
+            .map_err(layout)
     }
 
     /// `write_bytes::<access>(dst, byte, count)`: `count` values of

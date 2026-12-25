@@ -239,7 +239,7 @@ pub(super) fn erase_outer(
 
 /// [`erase_outer`] also erasing the regions of projections (a use's
 /// replayed goal matches its assumptions up to regions).
-fn erase_deep(types: &mut Types, ty: TyId, memo: &mut FxMap<(TyId, u32), TyId>) -> TyId {
+pub(super) fn erase_deep(types: &mut Types, ty: TyId, memo: &mut FxMap<(TyId, u32), TyId>) -> TyId {
     let erase = |r: Region, depth: u32| match r.as_bound() {
         Some((d, _)) if d < depth => r,
         _ => Region::STATIC,
@@ -1880,7 +1880,7 @@ impl Cx<'_> {
         let exact = std::mem::take(&mut self.proofs.exact_families);
         let condition = std::mem::take(&mut self.proofs.condition);
         let mut memo = FxMap::default();
-        let deep = self.proofs.use_site && self.proofs.needs.is_some();
+        let deep = self.proofs.use_site;
         let mut erase = |types: &mut Types, t: TyId| match deep {
             true => erase_deep(types, t, &mut memo),
             false => erase_outer(types, t, 0, &mut memo),
@@ -1891,6 +1891,7 @@ impl Cx<'_> {
         // solver's selection does; at a LowIR use the bound's regions are
         // the goal's ([`Cx::opaque_proves`]).
         if deep
+            && self.proofs.needs.is_some()
             && !self.semantics
             && self.opaque_proves(
                 env,
@@ -2334,7 +2335,10 @@ impl Cx<'_> {
                 }
             }
             let matched = instance.iter().zip(goal).all(|(&t, &g)| {
-                let t = erase_outer(&mut self.out.types, t, 0, &mut memo);
+                let t = match self.proofs.use_site {
+                    true => erase_deep(&mut self.out.types, t, &mut memo),
+                    false => erase_outer(&mut self.out.types, t, 0, &mut memo),
+                };
                 match_erased(&mut self.out.types, t, g, &[], &mut [])
             });
             if !matched {
@@ -2929,7 +2933,10 @@ impl Cx<'_> {
                     true => self.normalize_assuming(t, env),
                     false => t,
                 };
-                erased.push(erase_outer(&mut self.out.types, t, 0, &mut memo));
+                erased.push(match self.proofs.use_site {
+                    true => erase_deep(&mut self.out.types, t, &mut memo),
+                    false => erase_outer(&mut self.out.types, t, 0, &mut memo),
+                });
             }
             let items = erased;
             let tuple = self.key_tuple(&items);

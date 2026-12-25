@@ -353,11 +353,8 @@ impl Cx<'_> {
             }
             let mut env = self.region_env(def);
             pairs.retain(|&(long, short)| !env.holds(long, short));
-            let projected = |&(long, _): &(RNode, RNode)| {
-                matches!(long, RNode::Param(t)
-                    if matches!(self.out.types.kind(t), TyKind::Projection { .. }))
-            };
-            if !pairs.iter().all(projected) {
+            let deferred = |&(long, _): &(RNode, RNode)| matches!(long, RNode::Param(_));
+            if !pairs.iter().all(deferred) {
                 let (file, node, _) = self.item_of(def);
                 return Err(self.error(file, node, TYPE_LIFETIME));
             }

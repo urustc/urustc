@@ -1582,6 +1582,7 @@ fn side_size(arena: &Arena) -> usize {
         + arena.inline_borrows.len()
         + arena.promoted.len()
         + arena.reinterpreted.len()
+        + arena.slice_ptrs.len()
 }
 
 /// Whether `message` is a fault or one of the machine's limits.

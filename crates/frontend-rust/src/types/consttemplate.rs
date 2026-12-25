@@ -384,12 +384,14 @@ impl Eval<'_, '_> {
             (CastKind::PointerToPointer | CastKind::PointerToThin, Value::Ref(at)) => {
                 let from = self.under(a, a.t.values[o as usize].ty);
                 let to = self.under(a, ty);
-                if let Some(kept) = self.cast_ref_ptr(from, to, at) {
-                    Ok(kept)
-                } else {
-                    let target = self.resolve(to);
-                    let target = target.ok_or_else(|| self.unsupported(a))?.ty;
-                    self.cast(file, node, kind, value, target)
+                match self.cast_ref_ptr(from, to, at) {
+                    Ok(Some(kept)) => Ok(kept),
+                    Err(super::constlayout::LErr::Stop(Stop::Need(dep))) => Err(Stop::Need(dep)),
+                    Ok(None) | Err(_) => {
+                        let target = self.resolve(to);
+                        let target = target.ok_or_else(|| self.unsupported(a))?.ty;
+                        self.cast(file, node, kind, value, target)
+                    }
                 }
             }
             // An array's reference is its slice's, a function item its
