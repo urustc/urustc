@@ -68,7 +68,9 @@ jobs:
     needs: select
     strategy:
       fail-fast: false
-      max-parallel: 2
+      # Each suite has a machine of its own. GitHub runs 20 jobs of the organization at once, and the tests of
+      # the next push need some of them. With 8, the queue takes little longer than its longest suite, boost.
+      max-parallel: 8
       matrix:
         suite: ${{ fromJSON(needs.select.outputs.suites) }}
     uses: ./.github/workflows/benchmark.yml

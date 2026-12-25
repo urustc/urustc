@@ -77,7 +77,7 @@ The [WASI comparison](wasm.md#compare-with-the-frozen-cppgm-compiler) uses the a
 
 ## Measurement and publication
 
-[Benchmark queue](../.github/workflows/benchmark-queue.yml) finds the strict-tested tool archive for the exact revision, then runs up to two suites at once. A push to main queues a batch after Tests. The `run-benchmarks` label requests a tested PR build. Select a suite manually for a previously tested revision. Only main pushes publish results. A missing matching artifact requires another Tests run.
+[Benchmark queue](../.github/workflows/benchmark-queue.yml) finds the strict-tested tool archive for the exact revision, then runs up to eight suites at once, each on a machine of its own. A push to main queues a batch after Tests. The `run-benchmarks` label requests a tested PR build. Select a suite manually for a previously tested revision. Only main pushes publish results. A missing matching artifact requires another Tests run.
 
 * The [hosted commands](../tools/benchmark.sh) use the suite’s public programs, internal C++ cohort, index-cpp, Boost, Godot, simdjson, LLVM, Wasm, WASI compiler builds, PA36, Arm kernels and five Rust workloads. Several suites download additional archives verified by the suite’s drivers.
 * In records and reports, the candidate named `cppgm` is the Rust compatibility executable. The bootstrap workload builds the pinned **C++** compiler. Rust builds the first generation, and that generated compiler rebuilds itself. The [adapter](../tools/bootstrap_benchmark.py) isolates the GCC and Clang reference builds. Paired rebuilds measure generated compiler performance.
