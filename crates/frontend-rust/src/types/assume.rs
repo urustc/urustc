@@ -20,6 +20,7 @@ use super::generics::SIZED_BOUND;
 use super::ty::{self, Region, Subst, TyId, TyKind, Types};
 use super::{Cx, Predicate, Subject, TResult, TypeError};
 use crate::names::{DefKind, NONE, Ns};
+use crate::short::Short;
 use crate::syntax::{Item, Kind, NodeId};
 
 pub(super) const ARGUMENT_COPY: &str = "generic argument must implement Copy";
@@ -183,16 +184,13 @@ impl Adts {
                     if flag & COPY != 0 && self.denies_copy(ty) {
                         return false;
                     }
-                    // An aggregate whose impls a mask cannot state takes
-                    // the first matching impl's ([`Adts::template_owes`]).
+                    // An aggregate whose impls a mask cannot state streams
+                    // matching templates without nested allocations.
                     if let Some(&adt) = self.of_def.get(&def)
                         && self.builtin_templates.contains_key(&adt)
                     {
-                        let owes = self.template_owes(types, adt, ty, flag);
-                        match owes.iter().any(|owed| {
-                            owed.iter().all(|&(t, need)| {
-                                self.implements_with(types, t, need, erased, aliases)
-                            })
+                        match self.any_template_holds(types, adt, ty, flag, false, |t, need| {
+                            self.implements_with(types, t, need, erased, aliases)
                         }) {
                             true => continue,
                             false => return false,
@@ -283,18 +281,24 @@ impl Adts {
                     if derives & COPY == 0 {
                         return false;
                     }
+                    // A conditional or lifetime-constrained `Copy` impl
+                    // cannot be certified by the fast structural check;
+                    // [`Cx::check_source_copy`] proves it in the caller's
+                    // environment.
+                    if self.conditional_copies.contains_key(&def)
+                        || self.lifetime_copies.contains_key(&def)
+                    {
+                        return false;
+                    }
                     if let Some(&adt) = self.of_def.get(&def)
                         && self.builtin_templates.contains_key(&adt)
                     {
-                        let owes = self.template_owes(types, adt, ty, COPY);
-                        match owes.iter().any(|owed| {
-                            owed.iter().all(|&(t, need)| {
-                                if need & COPY != 0 {
-                                    self.source_copy(types, t, covered)
-                                } else {
-                                    self.implements(types, t, need)
-                                }
-                            })
+                        match self.any_template_holds(types, adt, ty, COPY, true, |t, need| {
+                            if need & COPY != 0 {
+                                self.source_copy(types, t, covered)
+                            } else {
+                                self.implements(types, t, need)
+                            }
                         }) {
                             true => continue,
                             false => return false,
@@ -663,7 +667,9 @@ fn erased_eq(types: &Types, a: TyId, b: TyId) -> bool {
 }
 
 /// Whether `a` and `b` have one structure whose regions agree up to the
-/// equality classes `reps`.
+/// equality classes `reps`, mapping each locally quantified bound region
+/// slot consistently to one representative per binder across repeated
+/// occurrences (`for<'c> W<'c, 'c>: P` matches `W<'a, 'a>`, not `W<'a, 'b>`).
 fn regions_match(
     types: &Types,
     (a, b): (TyId, TyId),
@@ -678,19 +684,34 @@ fn regions_match(
             .map_or(r, |k| Region::bound(0, k as u32));
         reps.iter().find(|p| p.0 == r).map_or(r, |p| p.1)
     };
-    // A quantified subject's own regions meet any; its item's sit one
-    // binder further out when lowered under a binder (`quantified`), or
-    // stay at depth 0 when recorded from a trait predicate (whose own
-    // regions sit at `QDEPTH`).
-    let own = |r: Region| match (quantified, r.as_bound()) {
-        (_, Some((d, _))) if d >= super::quantified::QDEPTH => None,
-        (true, Some((0, _))) => None,
-        (true, Some((d, k))) => Some(Region::bound(d - 1, k)),
-        _ => Some(r),
+    // Classifies an assumption-side region: `Err((depth, slot))` for a
+    // locally quantified bound slot (which must map consistently across
+    // every occurrence), or `Ok(free_r)` for an outer region.
+    let classify = |r: Region| match (quantified, r.as_bound()) {
+        (_, Some((d, k))) if d >= super::quantified::QDEPTH => Err((d, k)),
+        (true, Some((0, k))) => Err((0, k)),
+        (true, Some((d, k))) => Ok(Region::bound(d - 1, k)),
+        _ => Ok(r),
+    };
+    let mut slot_reps: Short<((u32, u32), Region), 4> = Short::new(((0, 0), Region::STATIC));
+    let mut match_region = |r: Region, s: Region| -> bool {
+        let target = rep(s);
+        match classify(r) {
+            Ok(free_r) => rep(free_r) == target,
+            Err(slot) => match slot_reps.iter().find(|&&(k, _)| k == slot) {
+                Some(&(_, expected)) => expected == target,
+                None => {
+                    slot_reps.push((slot, target));
+                    true
+                }
+            },
+        }
     };
     let mut stack = vec![(a, b)];
     while let Some((x, y)) = stack.pop() {
-        if x == y {
+        if x == y
+            && (!types.has_regions(x) || (!quantified && !super::quantified::has_local(types, x)))
+        {
             continue;
         }
         let lists = |l: ty::List, m: ty::List, stack: &mut Vec<(TyId, TyId)>| {
@@ -712,7 +733,7 @@ fn regions_match(
                 },
             ) => {
                 stack.push((t, u));
-                m == n && own(r).is_none_or(|r| rep(r) == rep(s))
+                m == n && match_region(r, s)
             }
             (
                 TyKind::Adt {
@@ -729,9 +750,10 @@ fn regions_match(
                 let (r1, r2) = (types.list(a1), types.list(a2));
                 d == e
                     && r1.len() == r2.len()
-                    && r1.iter().zip(r2).all(|(&p, &q)| {
-                        own(Region::from_raw(p)).is_none_or(|r| rep(r) == rep(Region::from_raw(q)))
-                    })
+                    && r1
+                        .iter()
+                        .zip(r2)
+                        .all(|(&p, &q)| match_region(Region::from_raw(p), Region::from_raw(q)))
                     && lists(t1, t2, &mut stack)
             }
             // A rigid projection under other region arguments (the semantic
@@ -755,9 +777,10 @@ fn regions_match(
                 d == e
                     && o == p
                     && r1.len() == r2.len()
-                    && r1.iter().zip(r2).all(|(&p, &q)| {
-                        own(Region::from_raw(p)).is_none_or(|r| rep(r) == rep(Region::from_raw(q)))
-                    })
+                    && r1
+                        .iter()
+                        .zip(r2)
+                        .all(|(&p, &q)| match_region(Region::from_raw(p), Region::from_raw(q)))
                     && lists(t1, t2, &mut stack)
             }
             (TyKind::Tuple(l), TyKind::Tuple(m)) => lists(l, m, &mut stack),
@@ -1643,7 +1666,6 @@ impl Cx<'_> {
     /// every source impl gave its built-in bits; later uses are judged at
     /// once.
     pub(super) fn judge_deferred_nominals(&mut self) -> TResult<()> {
-        self.refine_all_copy_templates();
         for (file, node, def, targs) in self.deferred_nominals.take().unwrap_or_default() {
             match self.obligation(def, &targs) {
                 Some(ARGUMENT_COPY) => return Err(self.error(file, node, NOMINAL_COPY)),
@@ -2122,5 +2144,85 @@ impl Cx<'_> {
             Some(_) => Err(self.error(file, node, DEFAULT_BOUND)),
             None => Ok(()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::regions_match;
+    use crate::types::quantified::QDEPTH;
+    use crate::types::ty::{List, Region, TyKind, Types, U8};
+
+    #[test]
+    fn regions_match_enforces_repeated_bound_slot_identity() {
+        let mut types = Types::new();
+        let c = Region::bound(0, 0);
+        let q = Region::bound(QDEPTH, 0);
+        let ra = Region::bound(0, 0);
+        let rb = Region::bound(0, 1);
+
+        // `for<'c> W<'c, 'c>` vs `W<'a, 'b>` and `W<'a, 'a>`
+        let args_cc = types.intern_list(&[c.raw(), c.raw()]);
+        let args_ab = types.intern_list(&[ra.raw(), rb.raw()]);
+        let args_aa = types.intern_list(&[ra.raw(), ra.raw()]);
+        let w_cc = types.intern(TyKind::Adt {
+            def: 1,
+            args: args_cc,
+            targs: List::EMPTY,
+        });
+        let w_ab = types.intern(TyKind::Adt {
+            def: 1,
+            args: args_ab,
+            targs: List::EMPTY,
+        });
+        let w_aa = types.intern(TyKind::Adt {
+            def: 1,
+            args: args_aa,
+            targs: List::EMPTY,
+        });
+        assert!(!regions_match(&types, (w_cc, w_ab), &[], &[], true));
+        assert!(regions_match(&types, (w_cc, w_aa), &[], &[], true));
+        // Equivalent regions in `reps` (`'b` -> `'a`) still match.
+        assert!(regions_match(&types, (w_cc, w_ab), &[(rb, ra)], &[], true));
+
+        // Nested projection + reference sharing one `QDEPTH` slot:
+        // `for<'c> (&'c u8, <u8 as Tr<'c>>::Out)`
+        let q_list = types.intern_list(&[q.raw()]);
+        let a_list = types.intern_list(&[ra.raw()]);
+        let b_list = types.intern_list(&[rb.raw()]);
+        let u8_list = types.intern_list(&[U8]);
+        let ref_q = types.intern(TyKind::Reference {
+            mutable: false,
+            region: q,
+            referent: U8,
+        });
+        let ref_a = types.intern(TyKind::Reference {
+            mutable: false,
+            region: ra,
+            referent: U8,
+        });
+        let proj_q = types.intern(TyKind::Projection {
+            def: 2,
+            owner: 3,
+            args: q_list,
+            targs: u8_list,
+        });
+        let proj_a = types.intern(TyKind::Projection {
+            def: 2,
+            owner: 3,
+            args: a_list,
+            targs: u8_list,
+        });
+        let proj_b = types.intern(TyKind::Projection {
+            def: 2,
+            owner: 3,
+            args: b_list,
+            targs: u8_list,
+        });
+        let pat = types.tuple(&[ref_q, proj_q]);
+        let same = types.tuple(&[ref_a, proj_a]);
+        let diff = types.tuple(&[ref_a, proj_b]);
+        assert!(regions_match(&types, (pat, same), &[], &[], false));
+        assert!(!regions_match(&types, (pat, diff), &[], &[], false));
     }
 }

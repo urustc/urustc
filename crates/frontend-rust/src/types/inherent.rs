@@ -111,6 +111,17 @@ pub struct InherentImpls {
     /// before trait impls were indexed and whose bounds or projections may
     /// prove them disjoint in [`Cx::check_deferred_inherent_overlaps`].
     pub(super) deferred_overlaps: Vec<(u32, u32)>,
+    /// O(1) membership index for [`Self::deferred_overlaps`].
+    pub(super) deferred_overlap_set: FxMap<(u32, u32), ()>,
+}
+
+/// Which checks [`Cx::impls_overlap`] runs for a pair of inherent impls.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OverlapPhase {
+    /// Before trait impls are indexed: header unification and built-in bounds.
+    Early,
+    /// After trait impls are indexed: also user-trait and `Sized` disjointness.
+    Late,
 }
 
 /// The head of a parameter (or an unkeyed type), which meets any head.
@@ -473,7 +484,7 @@ impl Cx<'_> {
             let self_has_bounds =
                 self.has_bounds(file, &item) || self.out.types.has_projections(template);
             for other in earlier {
-                if !self.impls_overlap(other, self_def) {
+                if !self.impls_overlap(other, self_def, OverlapPhase::Early) {
                     continue;
                 }
                 // An early evaluation's lookup meets both members first
@@ -484,7 +495,7 @@ impl Cx<'_> {
                     defer_self = true;
                     break;
                 }
-                let other_has_bounds = !self.out.traits.all_indexed && {
+                let other_has_bounds = !self.out.traits.all_indexed && !self_has_bounds && {
                     let (ofile, _, oitem) = self.item_of(other);
                     self.has_bounds(ofile, &oitem)
                         || self
@@ -496,7 +507,13 @@ impl Cx<'_> {
                 };
                 if !self.out.traits.all_indexed && (self_has_bounds || other_has_bounds) {
                     let pair = (other, self_def);
-                    if !self.out.inherent.deferred_overlaps.contains(&pair) {
+                    if self
+                        .out
+                        .inherent
+                        .deferred_overlap_set
+                        .insert(pair, ())
+                        .is_none()
+                    {
                         self.out.inherent.deferred_overlaps.push(pair);
                     }
                     continue;
@@ -846,10 +863,11 @@ impl Cx<'_> {
     /// disjointness (`nalgebra`'s `OMatrix<T, R, C>` with `C: DimName` vs
     /// `OMatrix<T, R, Dyn>`).
     fn check_deferred_inherent_overlaps(&mut self) -> TResult<()> {
+        self.out.inherent.deferred_overlap_set.clear();
         for (other, self_def) in std::mem::take(&mut self.out.inherent.deferred_overlaps) {
-            self.ensure_inherent_bounds(other);
-            self.ensure_inherent_bounds(self_def);
-            if self.impls_overlap_late(other, self_def) {
+            self.ensure_inherent_bounds(other)?;
+            self.ensure_inherent_bounds(self_def)?;
+            if self.impls_overlap(other, self_def, OverlapPhase::Late) {
                 let (file, node, _) = self.item_of(self_def);
                 return Err(self.error(file, node, DUPLICATE));
             }
@@ -858,57 +876,31 @@ impl Cx<'_> {
     }
 
     /// Lowers inherent impl `imp`'s trait predicates into `pred_range` on
-    /// demand, matching [`Cx::check_inherent_constrained`].
-    fn ensure_inherent_bounds(&mut self, imp: u32) {
+    /// demand, matching [`Cx::check_inherent_constrained`] and propagating
+    /// any predicate lowering error rather than proceeding with empty bounds.
+    fn ensure_inherent_bounds(&mut self, imp: u32) -> TResult<()> {
         if self.early_bounds.contains_key(&imp) {
-            return;
+            return Ok(());
         }
         let (file, _, item) = self.item_of(imp);
         let lifetimes = self.declared_lifetimes(file, &item);
         let (done, (start, end)) = self.item_bounds(file, &item, &lifetimes);
-        if done.is_ok() {
-            if end > start {
-                self.out.traits.pred_range.insert(imp, (start, end));
-            }
-            self.early_bounds.insert(imp, ());
-        } else {
+        if let Err(err) = done {
             self.drop_preds((start, end));
+            return Err(err);
         }
-    }
-
-    /// [`Cx::impls_overlap`] once trait impls are indexed: checks
-    /// user-trait and `Sized` disjointness in addition to header
-    /// unification and built-in bounds.
-    fn impls_overlap_late(&mut self, a: u32, b: u32) -> bool {
-        let (ta, tb) = (
-            self.out.inherent.selfs[&a].template,
-            self.out.inherent.selfs[&b].template,
-        );
-        let mut subst = FxMap::default();
-        self.ready_projections(ta);
-        self.ready_projections(tb);
-        let mark = self.out.types.mark();
-        let none = Vec::new();
-        let unified = self.unify_headers(&[ta], &[tb], &mut subst, &|_| true)
-            && [a, b].iter().all(|imp| {
-                let needs = self.out.inherent.needs.get(imp).unwrap_or(&none);
-                needs
-                    .iter()
-                    .all(|&(term, flag)| !self.lacks(term, flag, &subst))
-            });
-        let overlap = unified
-            && !self.where_disjoint([b, a], &subst)
-            && self.sized_disjoint([b, a], &subst).is_none();
-        self.out.types.rollback(mark);
-        overlap
+        if end > start {
+            self.out.traits.pred_range.insert(imp, (start, end));
+        }
+        self.early_bounds.insert(imp, ());
+        Ok(())
     }
 
     /// Whether two impls' targets can denote one type that meets both
-    /// impls' bounds: the targets unify (regions never decide, a const
-    /// length meets any length) and no impl bound definitely fails for
-    /// the unified arguments (rustc's coherence: only a local aggregate's
-    /// missing derive or a definitely unsized type is negative evidence).
-    fn impls_overlap(&mut self, a: u32, b: u32) -> bool {
+    /// impls' bounds: in [`OverlapPhase::Early`], header unification and
+    /// built-in bounds; in [`OverlapPhase::Late`] (once trait impls are
+    /// indexed), user-trait and `Sized` disjointness as well.
+    fn impls_overlap(&mut self, a: u32, b: u32, phase: OverlapPhase) -> bool {
         let (ta, tb) = (
             self.out.inherent.selfs[&a].template,
             self.out.inherent.selfs[&b].template,
@@ -919,13 +911,21 @@ impl Cx<'_> {
         // The comparison's scratch types are not the crate's.
         let mark = self.out.types.mark();
         let none = Vec::new();
-        let overlap = self.unify_headers(&[ta], &[tb], &mut subst, &|_| true)
+        let unified = self.unify_headers(&[ta], &[tb], &mut subst, &|_| true)
             && [a, b].iter().all(|imp| {
                 let needs = self.out.inherent.needs.get(imp).unwrap_or(&none);
                 needs
                     .iter()
                     .all(|&(term, flag)| !self.lacks(term, flag, &subst))
             });
+        let overlap = match phase {
+            OverlapPhase::Early => unified,
+            OverlapPhase::Late => {
+                unified
+                    && !self.where_disjoint([b, a], &subst)
+                    && self.sized_disjoint([b, a], &subst).is_none()
+            }
+        };
         self.out.types.rollback(mark);
         overlap
     }

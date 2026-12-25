@@ -1948,18 +1948,94 @@ pub(super) fn template_pairs(
 }
 
 /// Whether `a` and `b` are the same type up to regions, without interning
-/// the erased types (the semantic view's type order).
+/// the erased types (the semantic view's type order). Uses an iterative
+/// worklist with lazy pair deduplication so shared type DAGs take linear
+/// work in the number of distinct pairs rather than exponential recursion.
 pub(super) fn same_erased(types: &super::ty::Types, a: TyId, b: TyId) -> bool {
-    // Types without regions are their interned identities.
     if a == b || !(types.has_regions(a) || types.has_regions(b)) {
         return a == b;
     }
-    let lists = |x: List, y: List| {
+    let mut stack: Short<(TyId, TyId), 16> = Short::of(&[(a, b)], (a, b));
+    let mut seen: Option<FxSet<(TyId, TyId)>> = None;
+    let mut steps = 0usize;
+    while let Some((x, y)) = stack.pop() {
+        if x == y {
+            continue;
+        }
+        if !(types.has_regions(x) || types.has_regions(y)) {
+            return false;
+        }
+        steps += 1;
+        if steps > 16 {
+            let set = seen.get_or_insert_with(FxSet::default);
+            if !set.insert((x, y)) {
+                continue;
+            }
+        }
+        if !same_erased_step(types, x, y, &mut stack) {
+            return false;
+        }
+    }
+    true
+}
+
+/// Bounded variant of [`same_erased`] sharing `work`/`limit` and `seen`
+/// scratch across a larger header-unification query. Returns `Err(())` if
+/// `*work` exceeds `limit`.
+pub(super) fn same_erased_bounded(
+    types: &super::ty::Types,
+    a: TyId,
+    b: TyId,
+    work: &mut usize,
+    limit: usize,
+    seen: &mut FxMap<(TyId, TyId), ()>,
+) -> Result<bool, ()> {
+    if a == b || !(types.has_regions(a) || types.has_regions(b)) {
+        return Ok(a == b);
+    }
+    let mut stack: Short<(TyId, TyId), 16> = Short::of(&[(a, b)], (a, b));
+    while let Some((x, y)) = stack.pop() {
+        if x == y {
+            continue;
+        }
+        if !(types.has_regions(x) || types.has_regions(y)) {
+            return Ok(false);
+        }
+        if seen.contains_key(&(x, y)) {
+            continue;
+        }
+        *work += 1;
+        if *work > limit {
+            return Err(());
+        }
+        seen.insert((x, y), ());
+        if !same_erased_step(types, x, y, &mut stack) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Checks one pair `(a, b)` of [`same_erased`] / [`same_erased_bounded`]
+/// and pushes child pairs onto `stack`.
+fn same_erased_step(
+    types: &super::ty::Types,
+    a: TyId,
+    b: TyId,
+    stack: &mut Short<(TyId, TyId), 16>,
+) -> bool {
+    let push_lists = |x: List, y: List, stack: &mut Short<(TyId, TyId), 16>| {
         let (x, y) = (types.list(x), types.list(y));
-        x.len() == y.len() && x.iter().zip(y).all(|(&p, &q)| same_erased(types, p, q))
+        if x.len() != y.len() {
+            return false;
+        }
+        for (&p, &q) in x.iter().zip(y) {
+            stack.push((p, q));
+        }
+        true
     };
     match (types.kind(a), types.kind(b)) {
-        (TyKind::Tuple(x), TyKind::Tuple(y)) => lists(x, y),
+        (TyKind::Tuple(x), TyKind::Tuple(y)) => push_lists(x, y, stack),
         (
             TyKind::Array {
                 elem: e,
@@ -1971,11 +2047,22 @@ pub(super) fn same_erased(types: &super::ty::Types, a: TyId, b: TyId) -> bool {
                 len_lo: m,
                 len_hi: i,
             },
-        ) => l == m && h == i && same_erased(types, e, f),
-        (TyKind::ArrayN { elem: e, len: l }, TyKind::ArrayN { elem: f, len: m }) => {
-            same_erased(types, e, f) && same_erased(types, l, m)
+        ) => {
+            if l != m || h != i {
+                return false;
+            }
+            stack.push((e, f));
+            true
         }
-        (TyKind::Slice(e), TyKind::Slice(f)) => same_erased(types, e, f),
+        (TyKind::ArrayN { elem: e, len: l }, TyKind::ArrayN { elem: f, len: m }) => {
+            stack.push((e, f));
+            stack.push((l, m));
+            true
+        }
+        (TyKind::Slice(e), TyKind::Slice(f)) => {
+            stack.push((e, f));
+            true
+        }
         // An object's regions (its own lifetime arguments and bound) are
         // erased too, so is its binder's region count.
         (
@@ -1985,7 +2072,7 @@ pub(super) fn same_erased(types: &super::ty::Types, a: TyId, b: TyId) -> bool {
             TyKind::Dynamic {
                 shape: t, targs: y, ..
             },
-        ) => types.same_erased_shape(s, t) && lists(x, y),
+        ) => types.same_erased_shape(s, t) && push_lists(x, y, stack),
         (
             TyKind::Pointer {
                 mutable: m,
@@ -1995,8 +2082,8 @@ pub(super) fn same_erased(types: &super::ty::Types, a: TyId, b: TyId) -> bool {
                 mutable: n,
                 pointee: q,
             },
-        ) => m == n && same_erased(types, p, q),
-        (
+        )
+        | (
             TyKind::Reference {
                 mutable: m,
                 referent: p,
@@ -2007,7 +2094,13 @@ pub(super) fn same_erased(types: &super::ty::Types, a: TyId, b: TyId) -> bool {
                 referent: q,
                 ..
             },
-        ) => m == n && same_erased(types, p, q),
+        ) => {
+            if m != n {
+                return false;
+            }
+            stack.push((p, q));
+            true
+        }
         (
             TyKind::Function {
                 binders: h,
@@ -2024,10 +2117,11 @@ pub(super) fn same_erased(types: &super::ty::Types, a: TyId, b: TyId) -> bool {
                 result: t,
             },
         ) => {
-            (u, c) == (v, d)
-                && (h == k || !types.keeps_binders())
-                && lists(p, q)
-                && same_erased(types, r, t)
+            if (u, c) != (v, d) || (h != k && types.keeps_binders()) {
+                return false;
+            }
+            stack.push((r, t));
+            push_lists(p, q, stack)
         }
         (
             TyKind::FnItem {
@@ -2052,7 +2146,7 @@ pub(super) fn same_erased(types: &super::ty::Types, a: TyId, b: TyId) -> bool {
             TyKind::Projection {
                 def: e, targs: y, ..
             },
-        ) => d == e && lists(x, y),
+        ) => d == e && push_lists(x, y, stack),
         // The rest are their interned identities.
         _ => false,
     }

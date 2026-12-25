@@ -2,58 +2,94 @@
 //! variable's class, finding a class's, and the binders one is placed under
 //! ([`Projection::placed`]).
 
-use super::{Infer, Known, MANY_PROJECTIONS, NO_PROJECTION, Projection, Shape, T};
+use super::{Infer, Known, NO_PROJECTION, Projection, Shape, T};
+use crate::short::Short;
 use crate::types::ty::{List, Region, Types};
 
 impl Infer {
-    /// Pushes pending projection `p`, recording it on its variable's
-    /// class.
+    /// Pushes pending projection `p`, linking it onto its variable class's
+    /// intrusive projection list in O(1) with rollback support.
     pub fn push_projection(&mut self, p: Projection) {
         if let Some(Shape::Var(var)) = self.local_shape(p.var) {
             self.vars[var as usize].own_projection = true;
         }
+        let at = self.projections.len() as u32;
+        self.proj_next.push(NO_PROJECTION);
         if let Some(root) = self.var_root(p.var) {
             self.save(root);
-            let at = self.projections.len() as u32;
-            let var = &mut self.vars[root as usize];
-            var.projection = match var.projection {
-                NO_PROJECTION => at,
-                _ => MANY_PROJECTIONS,
-            };
+            let head = self.vars[root as usize].projection;
+            if head == NO_PROJECTION {
+                self.vars[root as usize].projection = at;
+                self.vars[root as usize].projection_tail = at;
+            } else {
+                let tail = self.vars[root as usize].projection_tail;
+                self.save_proj_next(tail);
+                self.proj_next[tail as usize] = at;
+                self.vars[root as usize].projection_tail = at;
+            }
         }
         self.projections.push(p);
     }
 
-    /// Whether `t`'s variable class (bound or not) holds the variable of
-    /// a projection still pending: one recorded projection is checked
-    /// directly, a merged class of several by a scan.
+    /// Collects all still-pending projections in `t`'s variable equivalence
+    /// class in O(class size) without scanning unrelated projections.
+    pub fn pending_projections_of(&mut self, t: T, out: &mut Short<usize, 4>) {
+        out.retain(|_| false);
+        let Some(root) = self.var_root(t) else {
+            return;
+        };
+        let mut cur = self.vars[root as usize].projection;
+        while cur != NO_PROJECTION {
+            if let Some(p) = self.projections.get(cur as usize)
+                && !p.done
+            {
+                out.push(cur as usize);
+            }
+            cur = self
+                .proj_next
+                .get(cur as usize)
+                .copied()
+                .unwrap_or(NO_PROJECTION);
+        }
+    }
+
+    /// Whether `t`'s variable class (bound or not) holds any projection
+    /// still pending, checked in O(class size).
     pub fn pending_projection_var(&mut self, t: T) -> bool {
         let Some(root) = self.var_root(t) else {
             return false;
         };
-        match self.vars[root as usize].projection {
-            NO_PROJECTION => false,
-            MANY_PROJECTIONS => (0..self.projections.len()).any(|at| {
-                let p = self.projections[at].var;
-                !self.projections[at].done && self.var_root(p) == Some(root)
-            }),
-            at => self.projections.get(at as usize).is_some_and(|p| !p.done),
+        let mut cur = self.vars[root as usize].projection;
+        while cur != NO_PROJECTION {
+            if self.projections.get(cur as usize).is_some_and(|p| !p.done) {
+                return true;
+            }
+            cur = self
+                .proj_next
+                .get(cur as usize)
+                .copied()
+                .unwrap_or(NO_PROJECTION);
         }
+        false
     }
 
     /// The pending projection `t`'s variable class records alone.
     pub fn pending_projection_at(&mut self, t: T) -> Option<usize> {
         let root = self.var_root(t)?;
-        let at = self.vars[root as usize].projection;
-        (at < MANY_PROJECTIONS && self.projections.get(at as usize).is_some_and(|p| !p.done))
+        let at = self.single_projection(root)?;
+        self.projections
+            .get(at as usize)
+            .is_some_and(|p| !p.done)
             .then_some(at as usize)
     }
 
     /// [`Self::pending_projection_at`] of unbound variable `var`.
     pub fn pending_projection_of(&mut self, var: u32) -> Option<usize> {
         let root = self.root(var);
-        let at = self.vars[root as usize].projection;
-        (at < MANY_PROJECTIONS && self.projections.get(at as usize).is_some_and(|p| !p.done))
+        let at = self.single_projection(root)?;
+        self.projections
+            .get(at as usize)
+            .is_some_and(|p| !p.done)
             .then_some(at as usize)
     }
 
@@ -61,20 +97,9 @@ impl Infer {
     /// bound region in its arguments, nor through a pending projection
     /// among its inputs (`<<W<u8> as A<'a>>::Out as B>::Out`).
     pub(super) fn unbound_projection_free(&mut self, t: T, types: &Types) -> bool {
-        let Some(root) = self.var_root(t) else {
-            return false;
-        };
-        let ats: Vec<usize> = match self.vars[root as usize].projection {
-            NO_PROJECTION => return false,
-            MANY_PROJECTIONS => (0..self.projections.len())
-                .filter(|&at| {
-                    let v = self.projections[at].var;
-                    !self.projections[at].done && self.var_root(v) == Some(root)
-                })
-                .collect(),
-            at => vec![at as usize],
-        };
-        ats.into_iter().any(|at| !self.projection_binds(at, types))
+        let mut ats: Short<usize, 4> = Short::new(0);
+        self.pending_projections_of(t, &mut ats);
+        ats.iter().any(|&at| !self.projection_binds(at, types))
     }
 
     /// Whether pending projection `at` names a bound region in its
@@ -106,15 +131,12 @@ impl Infer {
                 match self.known(t) {
                     Known::Ty(_) => {}
                     Known::Unbound => {
-                        if let Some(root) = self.var_root(t) {
-                            let inner = self.vars[root as usize].projection;
-                            if inner != NO_PROJECTION
-                                && inner != MANY_PROJECTIONS
-                                && !seen.contains(&(inner as usize))
-                            {
-                                seen.push(inner as usize);
-                                work.push(inner as usize);
-                            }
+                        if let Some(root) = self.var_root(t)
+                            && let Some(inner) = self.single_projection(root)
+                            && !seen.contains(&(inner as usize))
+                        {
+                            seen.push(inner as usize);
+                            work.push(inner as usize);
                         }
                     }
                     Known::Pending(shape) => {
@@ -168,7 +190,9 @@ impl Infer {
                 return false;
             };
             let var = &self.vars[var as usize];
-            let own = self.projections.get(var.projection as usize);
+            let own = (var.projection != NO_PROJECTION && var.projection == var.projection_tail)
+                .then(|| self.projections.get(var.projection as usize))
+                .flatten();
             var.own_projection && own.is_some_and(|p| p.placed > 0)
         })
     }

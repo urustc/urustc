@@ -1719,7 +1719,7 @@ impl Body<'_, '_> {
         impls.retain(|&imp| {
             let self_def = self.cx.out.traits.impls[imp as usize].self_def;
             match self.cx.k.imported.origin(self_def) {
-                Some((c, _)) => self.cx.imported_crate_linked(c),
+                Some((c, _)) => self.cx.k.imported.is_linked(c),
                 None => true,
             }
         });
@@ -2004,10 +2004,7 @@ impl Body<'_, '_> {
         if let View::Var(var) = self.view(self_ty)
             && self.inf.var_kind(var) == super::infer::VarKind::General
         {
-            if self.pending_alias_bound_holds(trait_def, targs, depth)? {
-                return Ok(Outcome::Proved);
-            }
-            return Ok(Outcome::Ambiguous);
+            return self.pending_alias_bound_outcome(trait_def, targs, depth);
         }
         // An opaque `Self` meets its published bounds first; a
         // generalized one interns here.

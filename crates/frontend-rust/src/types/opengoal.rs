@@ -251,38 +251,24 @@ impl Body<'_, '_> {
         outcome
     }
 
-    /// Finds an active pending GAT projection whose variable shares `t`'s
-    /// equivalence class (handling both single and merged classes).
-    fn pending_family_projection_at(&mut self, t: T) -> Option<usize> {
-        if let Some(at) = self.inf.pending_projection_at(t) {
-            let def = self.inf.projections[at].def;
-            return (self.cx.out.types.family_counts(def).1 > 0).then_some(at);
-        }
-        if !self.inf.pending_projection_var(t) {
-            return None;
-        }
-        let root = self.inf.var_root(t)?;
-        (0..self.inf.projections.len()).find(|&at| {
-            let p = &self.inf.projections[at];
-            !p.done
-                && self.cx.out.types.family_counts(p.def).1 > 0
-                && self.inf.var_root(p.var) == Some(root)
-        })
-    }
-
-    /// Whether `t` is an open variable carrying a pending GAT projection
-    /// whose declared item bounds may decide goals over `t`.
+    /// Whether `t` is an open variable whose equivalence class contains any
+    /// pending GAT projection whose declared item bounds may decide goals
+    /// over `t`.
     pub(super) fn has_pending_family_projection(&mut self, t: T) -> bool {
-        self.pending_family_projection_at(t).is_some()
+        let mut ats: Short<usize, 4> = Short::new(0);
+        self.inf.pending_projections_of(t, &mut ats);
+        ats.iter().any(|&at| {
+            let def = self.inf.projections[at].def;
+            self.cx.out.types.family_counts(def).1 > 0
+        })
     }
 
     /// Whether a non-`Self` argument of `targs` is still an unnormalized
     /// pending projection whose inputs have open variables, and the matching
     /// assumption's argument `env_targs` at that slot is not a rigid
     /// projection of the same family (which [`Body::rigid_family_inputs`]
-    /// uses to infer family arguments). An unnormalized projection is an
-    /// alias rather than a free inference variable, so a `ParamEnv`
-    /// candidate must not eagerly bind it before its inputs settle.
+    /// uses to infer family arguments). Inspects every pending projection in
+    /// the argument's equivalence class via the per-class index.
     pub(super) fn awaits_pending_projection_arg(
         &mut self,
         env_targs: super::ty::List,
@@ -291,165 +277,261 @@ impl Body<'_, '_> {
         if targs.len() < 2 {
             return false;
         }
+        let mut ats: Short<usize, 4> = Short::new(0);
         for (k, &arg) in targs.iter().enumerate().skip(1) {
-            if !self.inf.pending_projection_var(arg) {
+            self.inf.pending_projections_of(arg, &mut ats);
+            if ats.is_empty() {
                 continue;
             }
-            let open_def = if let Some(at) = self.inf.pending_projection_at(arg) {
-                let pdef = self.inf.projections[at].def;
+            for &at in ats.iter() {
                 let n = self.inf.projections[at].targs.len();
-                (0..n)
-                    .any(|j| {
-                        let t = self.inf.projections[at].targs[j];
-                        self.has_vars(t)
-                    })
-                    .then_some(pdef)
-            } else {
-                self.inf.var_root(arg).and_then(|root| {
-                    (0..self.inf.projections.len()).find_map(|at| {
-                        if self.inf.projections[at].done {
-                            return None;
-                        }
-                        let pvar = self.inf.projections[at].var;
-                        if self.inf.var_root(pvar) != Some(root) {
-                            return None;
-                        }
-                        let pdef = self.inf.projections[at].def;
-                        let n = self.inf.projections[at].targs.len();
-                        (0..n)
-                            .any(|j| {
-                                let t = self.inf.projections[at].targs[j];
-                                self.has_vars(t)
-                            })
-                            .then_some(pdef)
-                    })
-                })
-            };
-            let Some(pdef) = open_def else {
-                continue;
-            };
-            let same_family = self
-                .cx
-                .out
-                .types
-                .list(env_targs)
-                .get(k)
-                .copied()
-                .is_some_and(|a| {
-                    matches!(self.cx.out.types.kind(a), TyKind::Projection { def, .. }
-                        if def == pdef && self.cx.out.types.family_counts(def).1 > 0)
+                let open = (0..n).any(|j| {
+                    let t = self.inf.projections[at].targs[j];
+                    self.has_vars(t)
                 });
-            if !same_family {
-                return true;
+                if !open {
+                    continue;
+                }
+                let pdef = self.inf.projections[at].def;
+                let same_family = self
+                    .cx
+                    .out
+                    .types
+                    .list(env_targs)
+                    .get(k)
+                    .copied()
+                    .is_some_and(|a| {
+                        matches!(self.cx.out.types.kind(a), TyKind::Projection { def, .. }
+                            if def == pdef && self.cx.out.types.family_counts(def).1 > 0)
+                    });
+                if !same_family {
+                    return true;
+                }
             }
         }
         false
     }
 
-    /// Whether a pending rigid GAT projection `targs[0]` (for example
-    /// `<Self as Allocator<R, C>>::BufferUninit<?T>`) satisfies
-    /// `trait_def` over `targs` via a unique declared item bound on its
-    /// associated type, unifying `targs[1..]` with that bound's arguments
-    /// (`nalgebra`'s `Allocator::allocate_from_row_iterator`).
-    pub(super) fn pending_alias_bound_holds(
+    /// Evaluates whether a pending rigid GAT projection in `targs[0]`'s
+    /// equivalence class satisfies `trait_def` over `targs` via a unique
+    /// applicable witness: examines every pending family projection in the
+    /// class (independent of discovery order), probes bound arguments,
+    /// parent trait obligation, and item-specific where-clauses / built-in
+    /// bounds together in one rollback scope, stays [`Outcome::Ambiguous`]
+    /// while any obligation remains unresolved or multiple witnesses apply,
+    /// and verifies the final commit.
+    pub(super) fn pending_alias_bound_outcome(
         &mut self,
         trait_def: u32,
         targs: &[T],
         depth: u32,
-    ) -> TResult<bool> {
-        let Some(at) = self.pending_family_projection_at(targs[0]) else {
-            return Ok(false);
-        };
-        let (def, owner, p_targs) = {
-            let p = &self.inf.projections[at];
-            (p.def, p.owner, p.targs.clone())
-        };
-        let (_, own) = self.cx.out.types.family_counts(def);
-        if own == 0 {
-            return Ok(false);
+    ) -> TResult<Outcome> {
+        let mut ats: Short<usize, 4> = Short::new(0);
+        self.inf.pending_projections_of(targs[0], &mut ats);
+        if ats.is_empty() {
+            return Ok(Outcome::Ambiguous);
         }
-        let parts = p_targs.len().saturating_sub(own);
-        if parts == 0 {
-            return Ok(false);
-        }
-        let parent_targs: Vec<T> = p_targs[..parts]
-            .iter()
-            .map(|&t| self.inf.shallow(t))
-            .collect();
-        let Some(first_parent) = parent_targs.first().and_then(|t| t.as_canon()) else {
-            return Ok(false);
-        };
-        if !matches!(
-            self.cx.out.types.kind(first_parent),
-            TyKind::Param { .. } | TyKind::Projection { .. }
-        ) || parent_targs.iter().any(|t| t.as_canon().is_none())
-        {
-            return Ok(false);
-        }
-        let Some(&t_idx) = self.cx.out.traits.of_def.get(&owner) else {
-            return Ok(false);
-        };
-        let self_term = self.cx.out.traits.decls[t_idx as usize].self_term;
-        let mut bounds: Vec<TraitRef> = self
-            .cx
-            .out
-            .traits
-            .preds_of(def)
-            .iter()
-            .map(|p| p.tref)
-            .filter(|r| {
-                self.cx.out.types.list(r.targs).first().is_some_and(|&x| {
+        let mut witness: Option<(Vec<T>, Vec<TyId>, Outcome)> = None;
+        for &at in ats.iter() {
+            let (def, owner, p_targs) = {
+                let p = &self.inf.projections[at];
+                (p.def, p.owner, p.targs.clone())
+            };
+            let (_, own) = self.cx.out.types.family_counts(def);
+            if own == 0 {
+                continue;
+            }
+            let parts = p_targs.len().saturating_sub(own);
+            if parts == 0 {
+                continue;
+            }
+            let parent_targs: Vec<T> = p_targs[..parts]
+                .iter()
+                .map(|&t| self.inf.shallow(t))
+                .collect();
+            let Some(first_parent) = parent_targs.first().and_then(|t| t.as_canon()) else {
+                continue;
+            };
+            if !matches!(
+                self.cx.out.types.kind(first_parent),
+                TyKind::Param { .. } | TyKind::Projection { .. }
+            ) || parent_targs.iter().any(|t| t.as_canon().is_none())
+            {
+                continue;
+            }
+            let Some(&t_idx) = self.cx.out.traits.of_def.get(&owner) else {
+                continue;
+            };
+            let self_term = self.cx.out.traits.decls[t_idx as usize].self_term;
+            let mut bounds: Vec<TraitRef> = Vec::new();
+            let mut item_preds: Vec<TraitRef> = Vec::new();
+            for pred in self.cx.out.traits.preds_of(def) {
+                let r = pred.tref;
+                let on_self_assoc = self.cx.out.types.list(r.targs).first().is_some_and(|&x| {
                     matches!(
                         self.cx.out.types.kind(x),
                         TyKind::Projection { def: d, targs: of, .. }
                             if d == def
                                 && self.cx.out.types.list(of).first() == Some(&self_term)
                     )
-                })
-            })
-            .collect();
-        if bounds.is_empty() {
-            return Ok(false);
+                });
+                if on_self_assoc {
+                    bounds.push(r);
+                } else {
+                    item_preds.push(r);
+                }
+            }
+            if bounds.is_empty() {
+                continue;
+            }
+            self.cx.out.close_applied(&mut bounds);
+            for b in bounds {
+                if b.def != trait_def {
+                    continue;
+                }
+                let items: Vec<TyId> = self.cx.out.types.list(b.targs).to_vec();
+                if items.len() != targs.len() {
+                    continue;
+                }
+                // Probe arguments, parent trait, and item-specific where-clauses
+                // and built-in bounds together in one rollback scope.
+                self.inf.probe();
+                let outcome = self.probe_pending_alias_witness(
+                    (def, owner),
+                    &parent_targs,
+                    &p_targs,
+                    &items,
+                    &item_preds,
+                    targs,
+                    depth,
+                );
+                self.inf.rollback();
+                let outcome = outcome?;
+                if outcome == Outcome::Failed {
+                    continue;
+                }
+                if witness.is_some() {
+                    return Ok(Outcome::Ambiguous);
+                }
+                witness = Some((p_targs.clone(), items, outcome));
+            }
         }
-        self.cx.out.close_applied(&mut bounds);
-        let mut matched: Option<Vec<TyId>> = None;
-        for b in bounds {
-            if b.def != trait_def {
-                continue;
-            }
-            let items: Vec<TyId> = self.cx.out.types.list(b.targs).to_vec();
-            if items.len() != targs.len() {
-                continue;
-            }
+        let Some((p_targs, items, Outcome::Proved)) = witness else {
+            return Ok(Outcome::Ambiguous);
+        };
+        if !self.inf.probing() {
             self.inf.probe();
-            let fits = items[1..].iter().zip(&targs[1..]).all(|(&tpl, &goal)| {
+            let ok = items[1..].iter().zip(&targs[1..]).all(|(&tpl, &goal)| {
                 let inst = self.inf.instantiate(&mut self.cx.out.types, tpl, &p_targs);
                 self.inf.unify(inst, goal, &self.cx.out.types).is_ok()
             });
             self.inf.rollback();
-            if fits {
-                if matched.is_some() {
-                    return Ok(false);
-                }
-                matched = Some(items);
+            if !ok {
+                return Ok(Outcome::Ambiguous);
             }
-        }
-        let Some(items) = matched else {
-            return Ok(false);
-        };
-        self.inf.probe();
-        let parent_holds = self.select_goal(owner, &parent_targs, depth + 1, None);
-        self.inf.rollback();
-        if parent_holds? != Outcome::Proved {
-            return Ok(false);
-        }
-        if !self.inf.probing() {
             for (&tpl, &goal) in items[1..].iter().zip(&targs[1..]) {
                 let inst = self.inf.instantiate(&mut self.cx.out.types, tpl, &p_targs);
-                let _ = self.inf.unify(inst, goal, &self.cx.out.types);
+                if self.inf.unify(inst, goal, &self.cx.out.types).is_err() {
+                    return Ok(Outcome::Ambiguous);
+                }
             }
         }
-        Ok(true)
+        Ok(Outcome::Proved)
+    }
+
+    /// Probes one candidate `(def, owner)` witness inside an already-open
+    /// probe: unifies the bound's non-`Self` arguments, checks the parent
+    /// trait goal, checks every item-specific trait predicate of `def`, and
+    /// checks `def`'s built-in parameter/composite bounds.
+    #[allow(clippy::too_many_arguments)]
+    fn probe_pending_alias_witness(
+        &mut self,
+        (def, owner): (u32, u32),
+        parent_targs: &[T],
+        p_targs: &[T],
+        items: &[TyId],
+        item_preds: &[TraitRef],
+        targs: &[T],
+        depth: u32,
+    ) -> TResult<Outcome> {
+        for (&tpl, &goal) in items[1..].iter().zip(&targs[1..]) {
+            let inst = self.inf.instantiate(&mut self.cx.out.types, tpl, p_targs);
+            if self.inf.unify(inst, goal, &self.cx.out.types).is_err() {
+                return Ok(Outcome::Failed);
+            }
+        }
+        let mut combined = self.select_goal(owner, parent_targs, depth + 1, None)?;
+        if combined == Outcome::Failed {
+            return Ok(Outcome::Failed);
+        }
+        for &pred in item_preds {
+            if self.cx.out.traits.is_equality(pred.def) {
+                let eq_items: Vec<TyId> = self.cx.out.types.list(pred.targs).to_vec();
+                let Some((&val, inputs)) = eq_items.split_last() else {
+                    continue;
+                };
+                let inst_val = self.inf.instantiate(&mut self.cx.out.types, val, p_targs);
+                let mut proj_targs = Vec::with_capacity(inputs.len());
+                for &in_ty in inputs {
+                    proj_targs.push(self.inf.instantiate(&mut self.cx.out.types, in_ty, p_targs));
+                }
+                let Some(&assoc_owner_idx) = self.cx.out.traits.assoc_of.get(&pred.def) else {
+                    combined = combined.and(Outcome::Ambiguous);
+                    continue;
+                };
+                let assoc_owner = self.cx.out.traits.decls[assoc_owner_idx as usize].def;
+                let pending = self.inf.projections.len();
+                let var = self.inf.new_var(super::infer::VarKind::General);
+                self.inf.push_projection(super::infer::Projection {
+                    var,
+                    def: pred.def,
+                    owner: assoc_owner,
+                    args: pred.args,
+                    targs: proj_targs,
+                    node: crate::names::NONE,
+                    site: crate::names::NONE,
+                    origin: crate::names::NONE,
+                    brought: crate::names::NONE,
+                    bound: crate::names::NONE,
+                    use_at: crate::names::NONE,
+                    goal_at: crate::names::NONE,
+                    equality: true,
+                    condition: true,
+                    given: false,
+                    quantified: false,
+                    equated: false,
+                    value: crate::names::NONE,
+                    binder: 0,
+                    pointers: 0,
+                    scope: 0,
+                    placed: 0,
+                    depth: 0,
+                    done: false,
+                    mapped: false,
+                });
+                if self.inf.unify(var, inst_val, &self.cx.out.types).is_err()
+                    || !self.projections_meet(pending)
+                {
+                    return Ok(Outcome::Failed);
+                }
+                if !self.inf.projections[pending].done {
+                    combined = combined.and(Outcome::Ambiguous);
+                }
+                continue;
+            }
+            let pred_items: Vec<TyId> = self.cx.out.types.list(pred.targs).to_vec();
+            let goal: Vec<T> = pred_items
+                .into_iter()
+                .map(|ty| self.inf.instantiate(&mut self.cx.out.types, ty, p_targs))
+                .collect();
+            let out = self.select_goal(pred.def, &goal, depth + 1, None)?;
+            combined = combined.and(out);
+            if combined == Outcome::Failed {
+                return Ok(Outcome::Failed);
+            }
+        }
+        let builtins = self.builtin_conditions(def, p_targs);
+        Ok(combined.and(builtins))
     }
 
     /// Whether coercion source `from` is an aggregate with an open

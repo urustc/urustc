@@ -1072,11 +1072,23 @@ impl Body<'_, '_> {
         applying.next().is_some() && applying.next().is_some()
     }
 
-    /// Unifies an assumed rigid pending projection's open arguments with the
-    /// canonical projection its variable is already bound to (`nalgebra`'s
-    /// `<Self as Allocator<R, C>>::Buffer<?T>` equated to `Self::Buffer<T>`).
-    fn unify_rigid_projection_args(&mut self, p: &Projection) {
-        if self.inf.probing() || !p.targs.iter().any(|&t| self.complete(t).is_none()) {
+    /// Unifies a genuinely rigid pending GAT projection's open own arguments
+    /// (`p.targs[nt..]`) with the canonical rigid projection `p.var` is
+    /// already bound to (`nalgebra`'s `<Self as Allocator<R, C>>::Buffer<?T>`
+    /// equated to `Self::Buffer<T>`). Never propagates backwards across
+    /// trait inputs (`p.targs[..nt]`) or when any associated-type equality
+    /// or normalization applies to `p.def`, preventing unsound collapse of
+    /// many-to-one associated types.
+    fn unify_rigid_projection_args(&mut self, p: &Projection, env: &[TraitRef], nt: usize) {
+        if self.inf.probing()
+            || nt >= p.targs.len()
+            || !p.targs[nt..].iter().any(|&t| self.complete(t).is_none())
+        {
+            return;
+        }
+        // Only valid when the trait application itself is already complete
+        // and no associated-type equality in `env` can equate `p.def`.
+        if env.iter().any(|a| a.def == p.def) {
             return;
         }
         let Some(canon) = self.inf.shallow(p.var).as_canon() else {
@@ -1098,16 +1110,31 @@ impl Body<'_, '_> {
         if known.len() != p.targs.len() {
             return;
         }
+        // Verify that the trait application arguments are already complete
+        // and match `known[..nt]` up to regions (same rigid parent), and
+        // that `canon` itself is rigid in `env`.
+        for (&pt, &kt) in p.targs[..nt].iter().zip(&known[..nt]) {
+            let Some(pc) = self.complete(pt) else {
+                return;
+            };
+            if !same_erased(&self.cx.out.types, pc, kt) {
+                return;
+            }
+        }
+        if self.cx.normalize_assuming(canon, env) != canon {
+            return;
+        }
         self.inf.probe();
-        let fits = p
-            .targs
+        let fits = p.targs[nt..]
             .iter()
-            .zip(&known)
+            .zip(&known[nt..])
             .all(|(&x, &y)| self.inf.unify(x, T::canon(y), &self.cx.out.types).is_ok());
         self.inf.rollback();
         if fits {
-            for (&x, &y) in p.targs.iter().zip(&known) {
-                let _ = self.inf.unify(x, T::canon(y), &self.cx.out.types);
+            for (&x, &y) in p.targs[nt..].iter().zip(&known[nt..]) {
+                if self.inf.unify(x, T::canon(y), &self.cx.out.types).is_err() {
+                    break;
+                }
             }
         }
     }
@@ -1260,38 +1287,11 @@ impl Body<'_, '_> {
         if let Some(value) = self.pending_object_value((p.def, p.owner), &p.targs) {
             return Some(value);
         }
-        // An assumption of the trait meets a rigid application.
-        let assumed = env.iter().position(|a: &TraitRef| {
-            if a.def != p.owner {
-                return false;
-            }
-            self.inf.probe();
-            let items: Vec<TyId> = self.cx.out.types.list(a.targs).to_vec();
-            let ok = items.len() == trait_targs.len()
-                && items
-                    .iter()
-                    .zip(trait_targs)
-                    .all(|(&x, &y)| self.inf.unify(T::canon(x), y, &self.cx.out.types).is_ok());
-            self.inf.rollback();
-            ok
-        });
-        if let Some(at) = assumed {
-            self.unify_rigid_projection_args(p);
-            let mut items = Vec::with_capacity(p.targs.len());
-            for &t in &p.targs {
-                items.push(self.complete(t)?);
-            }
-            if self.cx.semantics && !self.cx.out.traits.quantified_refs.is_empty() {
-                self.quantified_site_rows(p, env[at]);
-            }
-            let targs = self.cx.out.types.intern_list(&items);
-            let ty = self.cx.out.types.intern(TyKind::Projection {
-                def: p.def,
-                owner: p.owner,
-                args: p.args,
-                targs,
-            });
-            return Some(T::canon(self.cx.normalize_assuming(ty, &env)));
+        // An assumption of the trait meets a rigid application (rustc prefers
+        // a unique param-env WhereClause over impl candidates, binding open
+        // trait arguments such as `nalgebra`'s `Allocator<?D, U1>` to `D`).
+        if let Some(normal) = self.assumed_projection_normal(p, &env, trait_targs, nt) {
+            return normal;
         }
         // So do an application's item bounds no assumption states, their
         // equalities first ([`super::itembounds`]).
@@ -1402,6 +1402,75 @@ impl Body<'_, '_> {
         self.sem.proof_regions = None;
         self.sem.matched_regions = None;
         normal
+    }
+
+    /// Normalizes projection `p` (trait part `nt` long) when a `ParamEnv`
+    /// assumption in `env` matches `p.owner` over `trait_targs`. Returns
+    /// `Some(Some(t))` when settled, `Some(None)` when the assumption claims
+    /// the projection but it must stay pending, and `None` when no assumption
+    /// matches.
+    fn assumed_projection_normal(
+        &mut self,
+        p: &Projection,
+        env: &[TraitRef],
+        trait_targs: &[T],
+        nt: usize,
+    ) -> Option<Option<T>> {
+        let matched = self.env_matches(env, p.owner, trait_targs);
+        let &at = matched.first()?;
+        let same = matched.iter().all(|&i| {
+            let types = &self.cx.out.types;
+            let (x, y) = (types.list(env[i].targs), types.list(env[at].targs));
+            x.len() == y.len() && x.iter().zip(y).all(|(&l, &r)| same_erased(types, l, r))
+        });
+        if !same || self.awaits_pending_projection_arg(env[at].targs, trait_targs) {
+            return Some(None);
+        }
+        if !self.inf.probing() && trait_targs.iter().any(|&t| self.has_vars(t)) {
+            let owns_goal = self.goals.iter().any(|g| {
+                g.def == p.owner
+                    && g.targs.len() == trait_targs.len()
+                    && g.targs
+                        .iter()
+                        .zip(trait_targs)
+                        .all(|(&a, &b)| self.inf.shallow(a) == self.inf.shallow(b))
+            });
+            if owns_goal {
+                return Some(None);
+            }
+            let ok =
+                match self.aliases.is_empty() {
+                    true => self.unify_list(env[at].targs, trait_targs),
+                    false => {
+                        let aliased = self.aliased_env();
+                        aliased[at].1.iter().zip(trait_targs).all(|(&a, &b)| {
+                            self.inf.unify(T::canon(a), b, &self.cx.out.types).is_ok()
+                        })
+                    }
+                };
+            if !ok {
+                return Some(None);
+            }
+        }
+        self.unify_rigid_projection_args(p, env, nt);
+        let mut items = Vec::with_capacity(p.targs.len());
+        for &t in &p.targs {
+            let Some(c) = self.complete(t) else {
+                return Some(None);
+            };
+            items.push(c);
+        }
+        if self.cx.semantics && !self.cx.out.traits.quantified_refs.is_empty() {
+            self.quantified_site_rows(p, env[at]);
+        }
+        let targs = self.cx.out.types.intern_list(&items);
+        let ty = self.cx.out.types.intern(TyKind::Projection {
+            def: p.def,
+            owner: p.owner,
+            args: p.args,
+            targs,
+        });
+        Some(Some(T::canon(self.cx.normalize_assuming(ty, env))))
     }
 
     /// The normal form of projection `p` (trait part `nt` long) whose
@@ -1931,7 +2000,10 @@ impl Body<'_, '_> {
         for p in preds {
             let traits = &self.cx.out.traits;
             use super::traits::Lang;
-            let builtin = traits.lang_of(p.def).is_some_and(|l| {
+            let lang = traits.lang_of(p.def);
+            let copy_clone = matches!(lang, Some(Lang::Copy | Lang::Clone | Lang::TrivialClone));
+            let is_sized = lang == Some(Lang::Sized);
+            let builtin = lang.is_some_and(|l| {
                 l.callable_kind().is_none()
                     && !matches!(
                         l,
@@ -1941,6 +2013,10 @@ impl Body<'_, '_> {
                             | Lang::Try
                             | Lang::Deref
                             | Lang::DerefMut
+                            | Lang::Sized
+                            | Lang::Copy
+                            | Lang::Clone
+                            | Lang::TrivialClone
                     )
             });
             if traits.is_equality(p.def)
@@ -1958,6 +2034,33 @@ impl Body<'_, '_> {
             let Some(&first) = goal.first() else {
                 continue;
             };
+            if is_sized {
+                if self.unsized_tail(first) {
+                    let env = self.env();
+                    let assumed = env.iter().any(|a| {
+                        a.def == p.def
+                            && self.cx.out.types.list(a.targs).len() == goal.len()
+                            && self.unify_list_probe(a.targs, &goal)
+                    });
+                    if !assumed {
+                        return true;
+                    }
+                }
+                continue;
+            }
+            // For Copy/Clone/TrivialClone, tuples, arrays, closures, and
+            // functions may hold via built-in rules without a written impl
+            // header; only refute ADTs, slices, and mutable references by
+            // header absence (`image`'s `[?B]: Clone`, `openssl`'s
+            // `KeyRef<?T>: Clone` against blanket `impl<T: Clone> ToOwned`).
+            if copy_clone
+                && !matches!(
+                    self.view(first),
+                    View::Adt(..) | View::Slice(_) | View::Reference(true, ..)
+                )
+            {
+                continue;
+            }
             let structural = matches!(
                 self.view(first),
                 View::Prim
@@ -1974,17 +2077,9 @@ impl Body<'_, '_> {
             }
             let env = self.env();
             let assumed = env.iter().any(|a| {
-                if a.def != p.def || self.cx.out.types.list(a.targs).len() != goal.len() {
-                    return false;
-                }
-                let items: Vec<TyId> = self.cx.out.types.list(a.targs).to_vec();
-                self.inf.probe();
-                let ok = items
-                    .iter()
-                    .zip(&goal)
-                    .all(|(&x, &y)| self.inf.unify(T::canon(x), y, &self.cx.out.types).is_ok());
-                self.inf.rollback();
-                ok
+                a.def == p.def
+                    && self.cx.out.types.list(a.targs).len() == goal.len()
+                    && self.unify_list_probe(a.targs, &goal)
             });
             if assumed {
                 continue;
@@ -2008,17 +2103,56 @@ impl Body<'_, '_> {
         false
     }
 
-    /// Whether impl `imp`'s sized type parameters take, for an
-    /// application to `targs`, no argument whose completed storage tail
-    /// is unsized (unknown arguments may).
-    fn impl_sized_may_apply(&mut self, imp: u32, targs: &[T]) -> bool {
+    /// Probes whether canonical list `list` unifies element-wise with `goal`.
+    fn unify_list_probe(&mut self, list: super::ty::List, goal: &[T]) -> bool {
+        let items: Vec<TyId> = self.cx.out.types.list(list).to_vec();
         self.inf.probe();
-        let args: Option<Vec<TyId>> = self
-            .match_impl(imp, targs)
-            .and_then(|vars| vars.into_iter().map(|v| self.complete(v)).collect());
+        let ok = items
+            .iter()
+            .zip(goal)
+            .all(|(&x, &y)| self.inf.unify(T::canon(x), y, &self.cx.out.types).is_ok());
         self.inf.rollback();
+        ok
+    }
+
+    /// Whether impl `imp`'s sized type parameters take, for an
+    /// application to `targs`, no argument whose completed storage tail or
+    /// open structural tail (`[?B]`, `dyn ...`) is definitely unsized.
+    fn impl_sized_may_apply(&mut self, imp: u32, targs: &[T]) -> bool {
         let self_def = self.cx.out.traits.impls[imp as usize].self_def;
-        args.is_none_or(|args| self.cx.sized_args_hold(self_def, &args))
+        self.inf.probe();
+        let matched = self.match_impl(imp, targs);
+        let closed: Option<Vec<TyId>> = matched
+            .as_ref()
+            .and_then(|vars| vars.iter().map(|&v| self.complete(v)).collect());
+        let open_ok = if closed.is_some() {
+            true
+        } else if let Some(vars) = matched {
+            let params: Vec<(u32, bool)> = self
+                .cx
+                .params_of(self_def)
+                .iter()
+                .map(|p| (p.def, p.is_const()))
+                .collect();
+            params.into_iter().zip(vars).all(|((pdef, is_const), v)| {
+                if is_const
+                    || !super::tails::sized_param(&self.cx.out.types, &self.cx.out.records, pdef)
+                {
+                    return true;
+                }
+                match self.complete(v) {
+                    Some(ty) => !self.cx.tail_unsized(ty),
+                    None => !self.unsized_tail(v),
+                }
+            })
+        } else {
+            false
+        };
+        self.inf.rollback();
+        match closed {
+            Some(args) => self.cx.sized_args_hold(self_def, &args),
+            None => open_ok,
+        }
     }
 
     /// The semantic view's selection key of a projection's application

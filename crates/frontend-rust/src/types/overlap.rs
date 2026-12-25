@@ -420,7 +420,9 @@ impl Cx<'_> {
             return None;
         }
         let mut matching = self.matching_impls(owner, &goal, subst).into_iter();
-        let (Some((at, binds)), None) = (matching.next(), matching.next()) else {
+        // Incomplete unification may keep a candidate alive conservatively
+        // but must never supply bindings for a proof or normalization.
+        let (Some((at, Some(binds))), None) = (matching.next(), matching.next()) else {
             return None;
         };
         let imp = &self.out.traits.impls[at as usize];
@@ -455,14 +457,14 @@ impl Cx<'_> {
     }
 
     /// The impls of trait `def` whose header may match `goal`, a known one
-    /// ([`Self::goal_known`]), with what each binds. Its `Self` resolves to a
-    /// constructor, whose head indexes them.
+    /// ([`Self::goal_known`]), with complete bindings when unification
+    /// finished (`Some(binds)`) or `None` when it hit a work/depth cutoff.
     fn matching_impls(
         &self,
         def: u32,
         goal: &[TyId],
         subst: &FxMap<u32, TyId>,
-    ) -> Vec<(u32, FxMap<u32, TyId>)> {
+    ) -> Vec<(u32, Option<FxMap<u32, TyId>>)> {
         let Some(&first) = goal.first() else {
             return Vec::new();
         };
@@ -471,7 +473,11 @@ impl Cx<'_> {
         let candidates = traits.candidates(types, def, resolve(first));
         let reserved = traits.reserved_of.get(&def);
         (candidates.iter().chain(reserved.into_iter().flatten()))
-            .filter_map(|&c| Some((c, impl_binds(traits, types, c, goal, &resolve)?)))
+            .filter_map(|&c| match impl_binds(traits, types, c, goal, &resolve) {
+                HeaderMatch::Impossible => None,
+                HeaderMatch::PossibleIncomplete => Some((c, None)),
+                HeaderMatch::Complete(binds) => Some((c, Some(binds))),
+            })
             .collect()
     }
 
@@ -534,6 +540,11 @@ impl Cx<'_> {
         }
         let matching = self.matching_impls(p.def, &goal, subst);
         !matching.into_iter().any(|(c, binds)| {
+            // An incomplete header match keeps the candidate alive
+            // conservatively without refuting via partial bindings.
+            let Some(binds) = binds else {
+                return true;
+            };
             // A matching impl whose own where-clause cannot hold does not
             // apply (bounded: past the depth it may).
             let nested = self.out.traits.impls[c as usize].self_def;
@@ -689,6 +700,19 @@ fn knowable(types: &Types, goal: &[TyId], resolve: &dyn Fn(TyId) -> TyId) -> boo
     })
 }
 
+/// Outcome of unifying an impl header against a trait goal.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum HeaderMatch {
+    /// The header definitely cannot match the goal.
+    Impossible,
+    /// Unification hit a work or chain-depth cutoff before completing:
+    /// the candidate may still match conservatively, but no partial bindings
+    /// may be used to prove or refute downstream obligations.
+    PossibleIncomplete,
+    /// Unification completed with exact template-parameter bindings.
+    Complete(FxMap<u32, TyId>),
+}
+
 /// Whether impl `imp`'s application may match `goal`, its parameters
 /// resolved by `resolve` (parameters left and projections are
 /// wildcards; regions never decide).
@@ -699,45 +723,74 @@ pub(super) fn may_match_impl(
     goal: &[TyId],
     resolve: &dyn Fn(TyId) -> TyId,
 ) -> bool {
-    impl_binds(traits, types, imp, goal, resolve).is_some()
+    !matches!(
+        impl_binds(traits, types, imp, goal, resolve),
+        HeaderMatch::Impossible
+    )
 }
 
 /// [`may_match_impl`]'s parameter bindings (for each template parameter
-/// that unifies with a goal-side type), when impl `imp`'s header may match
-/// `goal`.
+/// that unifies with a goal-side type), distinguishing impossibility,
+/// incomplete cutoffs, and completed substitutions.
 ///
 /// Unifies template (side `false`) and goal (side `true`) in disjoint
 /// namespaces with a rigid-constructor occurs check over both parameters
-/// and alias atoms (projections/opaques), so infinite types such as
-/// `L = Option<L>` or `L::Item = Option<L::Item>` are refuted while
-/// `L = Option<L::Item>` (where `L` appears only inside a projection's
-/// inputs) stays allowed.
+/// and alias atoms (projections/opaques), sharing one coarse work guard and
+/// scratch buffers across the entire query.
 pub(super) fn impl_binds(
     traits: &Traits,
     types: &Types,
     imp: u32,
     goal: &[TyId],
     resolve: &dyn Fn(TyId) -> TyId,
-) -> Option<FxMap<u32, TyId>> {
-    let template: Vec<TyId> = types.list(traits.impls[imp as usize].tref.targs).to_vec();
+) -> HeaderMatch {
+    let template = types.list(traits.impls[imp as usize].tref.targs);
+    unify_header_slices(types, template, goal, resolve)
+}
+
+/// Shared scratch and coarse work guard for one tagged header-unification
+/// query.
+#[derive(Default)]
+struct UnifyScratch {
+    work: usize,
+    xs: Vec<TyId>,
+    ys: Vec<TyId>,
+    kids: Vec<TyId>,
+    occurs_stack: Vec<(bool, TyId)>,
+    occurs_seen: FxMap<(bool, TyId), ()>,
+    erased_seen: FxMap<(TyId, TyId), ()>,
+}
+
+/// Core tagged header unification over `template` (side `false`) and `goal`
+/// (side `true`).
+fn unify_header_slices(
+    types: &Types,
+    template: &[TyId],
+    goal: &[TyId],
+    resolve: &dyn Fn(TyId) -> TyId,
+) -> HeaderMatch {
     if template.len() != goal.len() {
-        return None;
+        return HeaderMatch::Impossible;
     }
     let mut env: FxMap<Atom, (bool, TyId)> = FxMap::default();
     let mut pairs: Vec<((bool, TyId), (bool, TyId))> = template
-        .into_iter()
+        .iter()
+        .copied()
         .zip(goal.iter().copied())
         .map(|(t, g)| ((false, t), (true, g)))
         .collect();
-    let (mut xs, mut ys) = (Vec::new(), Vec::new());
-    let mut steps = 0usize;
+    let mut scratch = UnifyScratch::default();
     while let Some((lhs, rhs)) = pairs.pop() {
-        steps += 1;
-        if steps > UNIFY_WORK {
-            break;
+        scratch.work += 1;
+        if scratch.work > UNIFY_WORK {
+            return HeaderMatch::PossibleIncomplete;
         }
-        let (sa, a) = resolve_tagged(types, lhs, &env, resolve);
-        let (sb, b) = resolve_tagged(types, rhs, &env, resolve);
+        let Ok((sa, a)) = resolve_tagged(types, lhs, &env, resolve, &mut scratch.work) else {
+            return HeaderMatch::PossibleIncomplete;
+        };
+        let Ok((sb, b)) = resolve_tagged(types, rhs, &env, resolve, &mut scratch.work) else {
+            return HeaderMatch::PossibleIncomplete;
+        };
         if sa == sb && a == b {
             continue;
         }
@@ -745,9 +798,19 @@ pub(super) fn impl_binds(
         if sa == sb
             && matches!(ka, TyKind::Projection { .. } | TyKind::Opaque { .. })
             && matches!(kb, TyKind::Projection { .. } | TyKind::Opaque { .. })
-            && super::assoc::same_erased(types, a, b)
         {
-            continue;
+            match super::assoc::same_erased_bounded(
+                types,
+                a,
+                b,
+                &mut scratch.work,
+                UNIFY_WORK,
+                &mut scratch.erased_seen,
+            ) {
+                Ok(true) => continue,
+                Ok(false) => {}
+                Err(()) => return HeaderMatch::PossibleIncomplete,
+            }
         }
         let bind = match (ka, kb) {
             (TyKind::Param { def, .. } | TyKind::ConstParam { def, .. }, _) => {
@@ -765,14 +828,17 @@ pub(super) fn impl_binds(
             _ => None,
         };
         if let Some((key, target)) = bind {
-            if occurs_tagged(types, key, target, &env, resolve) {
-                return None;
+            match occurs_tagged(types, key, target, &env, resolve, &mut scratch) {
+                Ok(true) => return HeaderMatch::Impossible,
+                Ok(false) => {
+                    env.insert(key, target);
+                    continue;
+                }
+                Err(()) => return HeaderMatch::PossibleIncomplete,
             }
-            env.insert(key, target);
-            continue;
         }
         match same_head(types, a, b) {
-            Some(false) => return None,
+            Some(false) => return HeaderMatch::Impossible,
             None => {
                 if let Some((ea, eb)) = open_array_elements(types, a, b) {
                     pairs.push(((sa, ea), (sb, eb)));
@@ -781,27 +847,32 @@ pub(super) fn impl_binds(
             }
             Some(true) => {}
         }
-        xs.clear();
-        ys.clear();
-        ty_children(types, a, &mut xs);
-        ty_children(types, b, &mut ys);
+        scratch.xs.clear();
+        scratch.ys.clear();
+        ty_children(types, a, &mut scratch.xs);
+        ty_children(types, b, &mut scratch.ys);
         pairs.extend(
-            xs.iter()
+            scratch
+                .xs
+                .iter()
                 .copied()
-                .zip(ys.iter().copied())
+                .zip(scratch.ys.iter().copied())
                 .map(|(x, y)| ((sa, x), (sb, y))),
         );
     }
     let mut binds: FxMap<u32, TyId> = FxMap::default();
     for (&key, &bound) in &env {
         if let Atom::Param(false, def) = key {
-            let (tside, ty) = resolve_tagged(types, bound, &env, resolve);
+            let Ok((tside, ty)) = resolve_tagged(types, bound, &env, resolve, &mut scratch.work)
+            else {
+                return HeaderMatch::PossibleIncomplete;
+            };
             if tside {
                 binds.insert(def, ty);
             }
         }
     }
-    Some(binds)
+    HeaderMatch::Complete(binds)
 }
 
 /// A bindable unknown in tagged header unification: a parameter or an
@@ -813,82 +884,132 @@ enum Atom {
     Alias(bool, TyId),
 }
 
-/// Work bound for tagged header unification and its occurs check.
+/// Coarse work bound shared across one tagged header-unification query.
 const UNIFY_WORK: usize = 4096;
+/// Maximum binding-chain hops in [`resolve_tagged`].
+const RESOLVE_HOPS: usize = 64;
 
 /// Follows parameter and alias bindings for `(side, ty)` through
-/// `resolve` (for goal-side types) and `env`.
+/// `resolve` (for goal-side types) and `env`, returning `Err(())` if the
+/// chain exceeds [`RESOLVE_HOPS`] or shared `work` exceeds [`UNIFY_WORK`].
 fn resolve_tagged(
     types: &Types,
     (mut side, mut ty): (bool, TyId),
     env: &FxMap<Atom, (bool, TyId)>,
     resolve: &dyn Fn(TyId) -> TyId,
-) -> (bool, TyId) {
-    for _ in 0..64 {
+    work: &mut usize,
+) -> Result<(bool, TyId), ()> {
+    for _ in 0..RESOLVE_HOPS {
         if side {
             ty = resolve(ty);
         }
         let key = match types.kind(ty) {
             TyKind::Param { def, .. } | TyKind::ConstParam { def, .. } => Atom::Param(side, def),
             TyKind::Projection { .. } | TyKind::Opaque { .. } => Atom::Alias(side, ty),
-            _ => break,
+            _ => return Ok((side, ty)),
         };
         let Some(&next) = env.get(&key) else {
-            break;
+            return Ok((side, ty));
         };
+        *work += 1;
+        if *work > UNIFY_WORK {
+            return Err(());
+        }
         (side, ty) = next;
     }
-    (side, ty)
+    Err(())
 }
 
 /// Whether atom `needle` occurs strictly inside `target` through rigid
 /// constructors alone (never through a projection's or opaque's own
-/// input arguments, which may normalize to a smaller type). Visits each
-/// `(side, TyId)` once.
+/// input arguments, which may normalize to a smaller type). Skips map
+/// allocation for rigid leaves and shares `scratch` across the query.
 fn occurs_tagged(
     types: &Types,
     needle: Atom,
     target: (bool, TyId),
     env: &FxMap<Atom, (bool, TyId)>,
     resolve: &dyn Fn(TyId) -> TyId,
-) -> bool {
-    let mut seen: FxMap<(bool, TyId), ()> = FxMap::default();
-    let mut stack = Short::<_, 16>::of(&[target], target);
-    let mut kids = Vec::new();
-    let mut steps = 0usize;
-    while let Some(item) = stack.pop() {
-        steps += 1;
-        if steps > UNIFY_WORK {
-            return false;
+    scratch: &mut UnifyScratch,
+) -> Result<bool, ()> {
+    let (side, ty) = resolve_tagged(types, target, env, resolve, &mut scratch.work)?;
+    match types.kind(ty) {
+        // Rigid leaves have no children and cannot contain any atom.
+        TyKind::Prim(_) | TyKind::Never | TyKind::ConstValue { .. } | TyKind::Foreign { .. } => {
+            return Ok(false);
         }
-        let (side, ty) = resolve_tagged(types, item, env, resolve);
-        if seen.insert((side, ty), ()).is_some() {
+        TyKind::Param { def, .. } | TyKind::ConstParam { def, .. } => {
+            return Ok(Atom::Param(side, def) == needle);
+        }
+        TyKind::Projection { .. } | TyKind::Opaque { .. } => {
+            return match needle {
+                Atom::Alias(nside, nty) if side == nside => {
+                    if ty == nty {
+                        Ok(true)
+                    } else {
+                        super::assoc::same_erased_bounded(
+                            types,
+                            ty,
+                            nty,
+                            &mut scratch.work,
+                            UNIFY_WORK,
+                            &mut scratch.erased_seen,
+                        )
+                    }
+                }
+                _ => Ok(false),
+            };
+        }
+        _ => {}
+    }
+    scratch.occurs_seen.clear();
+    scratch.occurs_stack.clear();
+    scratch.occurs_stack.push((side, ty));
+    while let Some(item) = scratch.occurs_stack.pop() {
+        scratch.work += 1;
+        if scratch.work > UNIFY_WORK {
+            return Err(());
+        }
+        let (side, ty) = resolve_tagged(types, item, env, resolve, &mut scratch.work)?;
+        if scratch.occurs_seen.insert((side, ty), ()).is_some() {
             continue;
         }
         match types.kind(ty) {
+            TyKind::Prim(_)
+            | TyKind::Never
+            | TyKind::ConstValue { .. }
+            | TyKind::Foreign { .. } => {}
             TyKind::Param { def, .. } | TyKind::ConstParam { def, .. } => {
                 if Atom::Param(side, def) == needle {
-                    return true;
+                    return Ok(true);
                 }
             }
             TyKind::Projection { .. } | TyKind::Opaque { .. } => {
                 if let Atom::Alias(nside, nty) = needle
                     && side == nside
-                    && (ty == nty || super::assoc::same_erased(types, ty, nty))
+                    && (ty == nty
+                        || super::assoc::same_erased_bounded(
+                            types,
+                            ty,
+                            nty,
+                            &mut scratch.work,
+                            UNIFY_WORK,
+                            &mut scratch.erased_seen,
+                        )?)
                 {
-                    return true;
+                    return Ok(true);
                 }
             }
             _ => {
-                kids.clear();
-                ty_children(types, ty, &mut kids);
-                for &k in &kids {
-                    stack.push((side, k));
+                scratch.kids.clear();
+                ty_children(types, ty, &mut scratch.kids);
+                for &k in &scratch.kids {
+                    scratch.occurs_stack.push((side, k));
                 }
             }
         }
     }
-    false
+    Ok(false)
 }
 
 /// Whether `a` and `b` may unify: their constructors agree wherever
@@ -1027,4 +1148,131 @@ fn same_head(types: &Types, a: TyId, b: TyId) -> Option<bool> {
         (TyKind::Dynamic { shape: s, .. }, TyKind::Dynamic { shape: t, .. }) => s == t,
         _ => false,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{HeaderMatch, RESOLVE_HOPS, UNIFY_WORK, unify_header_slices};
+    use crate::types::assoc::same_erased;
+    use crate::types::ty::{List, Region, TyId, TyKind, Types, U8, USIZE};
+
+    #[test]
+    fn header_unify_refutes_occurs_cycles_and_allows_projection_input() {
+        let mut types = Types::new();
+        let l = types.intern(TyKind::Param { def: 10, index: 0 });
+        let l_args = types.intern_list(&[l]);
+        let opt_l = types.intern(TyKind::Adt {
+            def: 1,
+            args: List::EMPTY,
+            targs: l_args,
+        });
+        let p = types.intern(TyKind::Param { def: 20, index: 0 });
+        // Template `(P, P)` vs Goal `(L, Option<L>)` -> `L = Option<L>` cycle -> Impossible.
+        assert_eq!(
+            unify_header_slices(&types, &[p, p], &[l, opt_l], &|t| t),
+            HeaderMatch::Impossible
+        );
+        // Projection alias cycle: `L::Item = Option<L::Item>` -> Impossible.
+        let l_item = types.intern(TyKind::Projection {
+            def: 30,
+            owner: 31,
+            args: List::EMPTY,
+            targs: l_args,
+        });
+        let l_item_args = types.intern_list(&[l_item]);
+        let opt_l_item = types.intern(TyKind::Adt {
+            def: 1,
+            args: List::EMPTY,
+            targs: l_item_args,
+        });
+        assert_eq!(
+            unify_header_slices(&types, &[p, p], &[l_item, opt_l_item], &|t| t),
+            HeaderMatch::Impossible
+        );
+        // `L = Option<L::Item>` (L only inside projection input) stays allowed.
+        assert!(matches!(
+            unify_header_slices(&types, &[p, p], &[l, opt_l_item], &|t| t),
+            HeaderMatch::Complete(_)
+        ));
+    }
+
+    #[test]
+    fn header_unify_cutoff_returns_incomplete_never_complete() {
+        let mut types = Types::new();
+        // Build a deep tuple chain > UNIFY_WORK with a late contradiction (u8 vs usize) at the leaf.
+        let depth = UNIFY_WORK + 10;
+        let mut lhs = U8;
+        let mut rhs = USIZE;
+        for _ in 0..depth {
+            lhs = types.tuple(&[lhs]);
+            rhs = types.tuple(&[rhs]);
+        }
+        assert_eq!(
+            unify_header_slices(&types, &[lhs], &[rhs], &|t| t),
+            HeaderMatch::PossibleIncomplete
+        );
+    }
+
+    #[test]
+    fn header_unify_long_alias_chain_returns_incomplete() {
+        let mut types = Types::new();
+        let len = RESOLVE_HOPS + 6;
+        let t_params: Vec<TyId> = (0..len)
+            .map(|i| {
+                types.intern(TyKind::Param {
+                    def: 100 + i as u32,
+                    index: i as u32,
+                })
+            })
+            .collect();
+        let g_params: Vec<TyId> = (0..len)
+            .map(|i| {
+                types.intern(TyKind::Param {
+                    def: 500 + i as u32,
+                    index: i as u32,
+                })
+            })
+            .collect();
+        // Push the endpoint bindings first (popped last by LIFO `pairs`) so
+        // the `len`-link parameter chain is constructed in `env` first and
+        // resolving `t[0]` exceeds `RESOLVE_HOPS`.
+        let mut template = vec![t_params[0], t_params[len - 1]];
+        let mut goal = vec![U8, USIZE];
+        for i in (0..len - 1).rev() {
+            template.push(t_params[i + 1]);
+            goal.push(g_params[i]);
+            template.push(t_params[i]);
+            goal.push(g_params[i]);
+        }
+        assert_eq!(
+            unify_header_slices(&types, &template, &goal, &|t| t),
+            HeaderMatch::PossibleIncomplete
+        );
+    }
+
+    #[test]
+    fn same_erased_handles_shared_tuple_dag_linearly() {
+        let mut types = Types::new();
+        let ra = Region::bound(0, 0);
+        let rb = Region::bound(0, 1);
+        let mut a = types.intern(TyKind::Reference {
+            mutable: false,
+            region: ra,
+            referent: U8,
+        });
+        let mut b = types.intern(TyKind::Reference {
+            mutable: false,
+            region: rb,
+            referent: U8,
+        });
+        // 30 levels of shared-node doubling would take 2^30 calls without pair deduplication.
+        for _ in 0..30 {
+            a = types.tuple(&[a, a]);
+            b = types.tuple(&[b, b]);
+        }
+        assert!(same_erased(&types, a, b));
+        let diff = types.tuple(&[a, USIZE]);
+        let same = types.tuple(&[b, U8]);
+        assert!(!same_erased(&types, diff, same));
+    }
 }

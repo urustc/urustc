@@ -16,7 +16,7 @@
 //! rolls back.
 
 use super::adt::{CLONE, COPY};
-use super::declregions::{ARGUMENT_LIFETIME, IMPL_LIFETIME};
+use super::declregions::{ARGUMENT_LIFETIME, IMPL_LIFETIME, RNode};
 use super::elab::{Lower, Mode};
 use super::generics::{Builtin, SIZED_BOUND};
 use super::semantic::{Bound, Pred};
@@ -1185,12 +1185,9 @@ impl Cx<'_> {
         let Some(&value) = self.out.types.list(p.tref.targs).last() else {
             return;
         };
-        if super::quantified::has_local(&self.out.types, value) {
-            return;
-        }
         let mut pairs = Vec::new();
-        self.wf_pairs(value, 0, &mut pairs);
-        if pairs.is_empty() {
+        self.equality_wf_pairs(value, 0, &mut pairs);
+        if pairs.is_empty() && !self.out.types.has_projections(value) {
             return;
         }
         if self.out.types.has_projections(value) {
@@ -1198,8 +1195,11 @@ impl Cx<'_> {
             let normal = self.normalize_keeping(value, env);
             if normal != value {
                 pairs.clear();
-                self.wf_pairs(normal, 0, &mut pairs);
+                self.equality_wf_pairs(normal, 0, &mut pairs);
             }
+        }
+        if pairs.is_empty() {
+            return;
         }
         let site = (p.file, p.node, ARGUMENT_LIFETIME);
         let saved = std::mem::replace(&mut self.proofs.site, site);
@@ -1210,6 +1210,128 @@ impl Cx<'_> {
             }
         }
         self.proofs.site = saved;
+    }
+
+    /// Collects well-formedness outlives pairs of `ty` (at binder depth
+    /// `depth`) for an assumed associated-type equality: delegates intact
+    /// subterms free of the predicate's bound lifetimes to [`Cx::wf_pairs`]
+    /// and skips only individual outlives obligations discharged by the
+    /// binder, preserving independent nonlocal components (for example
+    /// `U: 'static` in `for<'a> X: T<'a, O = (&'a (), &'static U)>`).
+    fn equality_wf_pairs(&mut self, ty: TyId, depth: u32, out: &mut Vec<(RNode, RNode)>) {
+        let mut stack = vec![(ty, depth)];
+        while let Some((ty, depth)) = stack.pop() {
+            if !super::quantified::has_local(&self.out.types, ty) {
+                self.wf_pairs(ty, depth, out);
+                continue;
+            }
+            match self.out.types.kind(ty) {
+                TyKind::Reference { referent, .. } => {
+                    // `ty` names a local bound region, so `referent: region`
+                    // involves the binder and is discharged; still check
+                    // `referent`'s own independent subterms.
+                    stack.push((referent, depth));
+                }
+                TyKind::Adt { def, args, targs } => {
+                    let regions: Vec<Region> = self
+                        .out
+                        .types
+                        .list(args)
+                        .iter()
+                        .map(|&raw| Region::from_raw(raw))
+                        .collect();
+                    let types: Vec<TyId> = self.out.types.list(targs).to_vec();
+                    let preds: Vec<Predicate> = self.out.generics_of(def).1.to_vec();
+                    self.nonlocal_predicate_pairs(&preds, &regions, &types, depth, out);
+                    let inferred = self.field_outlives(def);
+                    self.nonlocal_predicate_pairs(&inferred, &regions, &types, depth, out);
+                    stack.extend(types.iter().map(|&t| (t, depth)));
+                }
+                TyKind::Tuple(items) => {
+                    stack.extend(self.out.types.list(items).iter().map(|&t| (t, depth)));
+                }
+                TyKind::Array { elem, .. }
+                | TyKind::ArrayN { elem, .. }
+                | TyKind::Slice(elem)
+                | TyKind::Pointer { pointee: elem, .. } => {
+                    stack.push((elem, depth));
+                }
+                TyKind::Function { params, result, .. } => {
+                    stack.extend(self.out.types.list(params).iter().map(|&t| (t, depth + 1)));
+                    stack.push((result, depth + 1));
+                }
+                TyKind::Projection {
+                    def, args, targs, ..
+                } => {
+                    if let Some(outlives) = self
+                        .out
+                        .traits
+                        .families
+                        .get(&def)
+                        .map(|f| f.outlives.clone())
+                        && !outlives.is_empty()
+                    {
+                        let normal = self.normalize_in(ty, None);
+                        if normal != ty {
+                            stack.push((normal, depth));
+                            continue;
+                        }
+                        let regions: Vec<Region> = self
+                            .out
+                            .types
+                            .list(args)
+                            .iter()
+                            .map(|&raw| Region::from_raw(raw))
+                            .collect();
+                        let types: Vec<TyId> = self.out.types.list(targs).to_vec();
+                        self.nonlocal_predicate_pairs(&outlives, &regions, &types, depth, out);
+                    }
+                    stack.extend(self.out.types.list(targs).iter().map(|&t| (t, depth)));
+                }
+                TyKind::Dynamic { shape, targs, .. } => {
+                    let types = &self.out.types;
+                    let inner = depth + types.object_level(types.list(shape));
+                    stack.extend(types.list(targs).iter().map(|&t| (t, inner)));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Emits outlives pairs for those predicates in `preds` whose
+    /// instantiated subject and bound contain no quantified-predicate local
+    /// lifetime.
+    fn nonlocal_predicate_pairs(
+        &mut self,
+        preds: &[Predicate],
+        regions: &[Region],
+        types: &[TyId],
+        depth: u32,
+        out: &mut Vec<(RNode, RNode)>,
+    ) {
+        let subst_region = |r: Region| match r.as_bound() {
+            Some((0, k)) => regions.get(k as usize).copied().unwrap_or(Region::STATIC),
+            _ => r,
+        };
+        for &p in preds {
+            if super::quantified::is_local(subst_region(p.bound)) {
+                continue;
+            }
+            let local_subject = match p.subject {
+                Subject::Region(r) => super::quantified::is_local(subst_region(r)),
+                Subject::Type(t) => {
+                    let s = super::ty::Subst {
+                        regions: Some(regions),
+                        types,
+                    };
+                    let t = self.out.types.subst(t, s);
+                    super::quantified::has_local(&self.out.types, t)
+                }
+            };
+            if !local_subject {
+                self.predicate_pairs(&[p], regions, types, depth, out);
+            }
+        }
     }
 
     /// Rejects a predicate of `owner` naming one parameter, whose
@@ -1473,7 +1595,7 @@ impl Cx<'_> {
                 .get(&pdef)
                 .copied()
                 .unwrap_or(0);
-            if !self.meets_builtin_under(owner, env, arg, need) {
+            if !self.meets_builtin_under(owner, env, arg, need, file, node)? {
                 return Ok(false);
             }
             let sized = matches!(self.out.types.kind(term), TyKind::Param { .. })
@@ -1482,7 +1604,16 @@ impl Cx<'_> {
                 return Ok(false);
             }
         }
-        if supers && !self.meets_builtin_under(owner, env, args[0], self.builtin_supers(tref.def)) {
+        if supers
+            && !self.meets_builtin_under(
+                owner,
+                env,
+                args[0],
+                self.builtin_supers(tref.def),
+                file,
+                node,
+            )?
+        {
             return Ok(false);
         }
         let self_term = self
@@ -1500,7 +1631,7 @@ impl Cx<'_> {
             };
             let t = self.out.types.subst(subject, s);
             if !super::quantified::has_local(&self.out.types, t)
-                && !self.meets_builtin_under(owner, env, t, flags)
+                && !self.meets_builtin_under(owner, env, t, flags, file, node)?
             {
                 return Ok(false);
             }
@@ -1798,61 +1929,88 @@ impl Cx<'_> {
     /// Whether `ty` meets built-in bounds `flags` under `owner` and `env`:
     /// checks `ty` directly first so assumed projections keep their
     /// associated-type bounds, then normalizes under `env` (and without
-    /// assumptions for concrete projections). When `Copy`/`Clone` is not in
-    /// the static parameter bits (for example an impl parameter bounded on a
-    /// member via `where T: Scalar`), proves it in `env`.
-    fn meets_builtin_under(&mut self, owner: u32, env: &[TraitRef], ty: TyId, flags: u8) -> bool {
+    /// assumptions for concrete projections). When `Copy`/`Clone` involves
+    /// an aggregate whose impl is conditional/composite or is not in the
+    /// static parameter bits (for example an impl parameter bounded on a
+    /// member via `where T: Scalar`), proves it in `env`, preserving
+    /// lifetime needs and propagating proof errors.
+    fn meets_builtin_under(
+        &mut self,
+        owner: u32,
+        env: &[TraitRef],
+        ty: TyId,
+        flags: u8,
+        file: u32,
+        node: NodeId,
+    ) -> TResult<bool> {
         if flags == 0 {
-            return true;
+            return Ok(true);
         }
         if flags & (COPY | CLONE) != 0 {
             self.note_copy_impls();
         }
-        let check = |this: &mut Self, t: TyId| -> bool {
+        let check = |this: &mut Self, t: TyId| -> TResult<bool> {
             if flags & SIZED_BOUND != 0 && !this.sized_in(owner, t) {
-                return false;
+                return Ok(false);
             }
             let cmp = flags & super::adt::CMP_TRAITS;
             if cmp != 0 && !this.meets_builtin_raw(t, cmp) {
-                return false;
+                return Ok(false);
             }
             let traits = flags & (COPY | CLONE);
             if traits == 0 {
-                return true;
+                return Ok(true);
+            }
+            if !this.semantics
+                && this.out.traits.all_indexed
+                && this
+                    .out
+                    .records
+                    .has_inexact_copy_clone(&this.out.types, t, traits)
+            {
+                return this.proves_copy_clone_in(env, t, traits, file, node);
             }
             let outer = this.out.records.enter_within(owner);
             let met = this.meets_builtin_raw(t, traits);
             this.out.records.reenter(outer);
             if met {
-                return true;
+                return Ok(true);
             }
-            this.proves_copy_clone_in(env, t, traits)
+            this.proves_copy_clone_in(env, t, traits, file, node)
         };
-        if check(self, ty) {
-            return true;
+        if check(self, ty)? {
+            return Ok(true);
         }
         if self.out.types.has_projections(ty) {
             let normal = self.normalize_assuming(ty, env);
-            if normal != ty && check(self, normal) {
-                return true;
+            if normal != ty && check(self, normal)? {
+                return Ok(true);
             }
             let fallback = self.normalize_in(ty, None);
-            if fallback != ty && fallback != normal && check(self, fallback) {
-                return true;
+            if fallback != ty && fallback != normal && check(self, fallback)? {
+                return Ok(true);
             }
         }
-        false
+        Ok(false)
     }
 
     /// Proves `Copy`/`Clone` requirements `traits` of `ty` under `env` when
-    /// source-core impls are indexed (covers member-level bounds on impl
-    /// parameters such as `where T: Scalar` for `Storage<T, R2, C2>`).
-    fn proves_copy_clone_in(&mut self, env: &[TraitRef], ty: TyId, traits: u8) -> bool {
+    /// source-core impls are indexed (covers composite/conditional impls
+    /// and member-level bounds on impl parameters such as `where T: Scalar`
+    /// for `Storage<T, R2, C2>`), preserving required region facts on
+    /// success and propagating real errors such as overflow.
+    fn proves_copy_clone_in(
+        &mut self,
+        env: &[TraitRef],
+        ty: TyId,
+        traits: u8,
+        file: u32,
+        node: NodeId,
+    ) -> TResult<bool> {
         if self.semantics || !self.out.traits.all_indexed {
-            return false;
+            return Ok(false);
         }
-        let saved = self.proofs.needs.take();
-        let mut ok = true;
+        let recorded = self.proofs.needs.as_ref().map_or(0, Vec::len);
         for (bit, lang) in [
             (COPY, super::traits::Lang::Copy),
             (CLONE, super::traits::Lang::Clone),
@@ -1861,19 +2019,20 @@ impl Cx<'_> {
                 continue;
             }
             let Some(trait_def) = self.out.traits.lang_trait(lang) else {
-                ok = false;
-                break;
+                if let Some(needs) = self.proofs.needs.as_mut() {
+                    needs.truncate(recorded);
+                }
+                return Ok(false);
             };
-            let proved = self
-                .proves(env, trait_def, &[ty], &[], 0, 0, NodeId::from_index(0))
-                .unwrap_or(false);
+            let proved = self.proves(env, trait_def, &[ty], &[], 0, file, node)?;
             if !proved {
-                ok = false;
-                break;
+                if let Some(needs) = self.proofs.needs.as_mut() {
+                    needs.truncate(recorded);
+                }
+                return Ok(false);
             }
         }
-        self.proofs.needs = saved;
-        ok
+        Ok(true)
     }
 
     /// Whether `ty` has the built-in bounds `flags` ([`COPY`], [`CLONE`],

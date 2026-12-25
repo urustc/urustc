@@ -109,7 +109,7 @@ pub struct DeclProofs {
     /// [`DeclProofs::header_uses`]).
     impls_of: FxMap<u32, Vec<u32>>,
     /// The goals being proved (an inductive cycle fails).
-    pub(super) stack: Vec<(u32, TyId)>,
+    stack: Vec<(u32, TyId)>,
     /// The lowest [`DeclProofs::stack`] index a coinductive cycle reached
     /// since an auto trait proof began: a proof leaning on an unfinished
     /// goal caches nothing.
@@ -1636,9 +1636,7 @@ impl Cx<'_> {
                 .and_then(
                     |()| match (copy_cover.as_ref(), self.out.traits.impl_of.get(&owner)) {
                         // A `no_core` crate's `impl Copy`.
-                        (Some(cover), Some(&at)) => self
-                            .check_source_copy(at, cover)
-                            .or_else(|err| self.source_copy_fields_hold(at, cover.copy, err)),
+                        (Some(cover), Some(&at)) => self.check_source_copy(at, cover),
                         _ => Ok(()),
                     },
                 );
@@ -2161,6 +2159,39 @@ impl Cx<'_> {
         }
         self.proofs.cycles = Some(self.proofs.cycles.map_or(at, |c| c.min(at)));
         true
+    }
+
+    /// Proves `Copy` for a field of `Copy` impl `subject` when the fast
+    /// structural check in [`Cx::check_source_copy`] cannot certify it
+    /// (composite, conditional, lifetime-constrained, or supertrait-implied
+    /// bounds), reusing the normal proof stack API, preserving required
+    /// lifetime facts on success, and propagating errors such as overflow.
+    pub(super) fn prove_source_copy_field(
+        &mut self,
+        env: &[TraitRef],
+        copy: u32,
+        subject: TyId,
+        field: TyId,
+        file: u32,
+        node: NodeId,
+    ) -> TResult<bool> {
+        let mut memo = FxMap::default();
+        let erased = erase_outer(&mut self.out.types, subject, 0, &mut memo);
+        let guard = (copy, self.key_tuple(&[erased]));
+        let entered = self.enter_proof(guard);
+        let norm = if self.proofs.needs.is_some() {
+            self.normalize_keeping(field, env)
+        } else {
+            self.normalize_assuming(field, env)
+        };
+        let recorded = self.proofs.needs.as_ref().map_or(0, Vec::len);
+        let res = self.proves(env, copy, &[norm], &[], 0, file, node);
+        let held = matches!(res, Ok(true));
+        if !held && let Some(needs) = self.proofs.needs.as_mut() {
+            needs.truncate(recorded);
+        }
+        self.leave_proof(env, entered, None, held);
+        res
     }
 
     fn enter_proof(&mut self, goal: (u32, TyId)) -> EnteredProof {

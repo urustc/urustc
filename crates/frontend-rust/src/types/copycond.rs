@@ -15,22 +15,23 @@
 //! ([`super::Typed::copy_needs`]).
 
 use super::Cx;
-use super::adt::{BuiltinTemplate, CLONE, COPY};
+use super::adt::{CLONE, COPY};
 use super::body::Body;
 use super::body::PFact;
 use super::traits::{ImplDecl, Lang, TraitRef, head_key};
 use super::ty::{Region, TyId, TyKind};
 use super::useneeds::{Labels, ObjectNeeds};
 use crate::names::{DefKind, FxMap, Ns, node_key};
+use crate::short::Short;
 use crate::syntax::{BinOp, Kind, NodeId, UnOp};
 use std::rc::Rc;
 
 impl Cx<'_> {
-    /// Whether `Copy` impl `i` holds at some lifetimes only: its header
-    /// names `'static` or one lifetime twice, or it has an outlives
+    /// Whether `Copy` or `Clone` impl `i` holds at some lifetimes only: its
+    /// header names `'static` or one lifetime twice, or it has an outlives
     /// predicate.
-    fn at_lifetimes(&mut self, i: &ImplDecl) -> bool {
-        let mut seen: Vec<Region> = Vec::new();
+    pub(super) fn impl_at_lifetimes(&mut self, i: &ImplDecl) -> bool {
+        let mut seen: Short<Region, 8> = Short::new(Region::STATIC);
         let mut fixed = false;
         for &subject in self.out.types.list(i.tref.targs) {
             super::declbindings::visit_regions(&self.out.types, subject, &mut |r, depth| {
@@ -45,317 +46,218 @@ impl Cx<'_> {
 
     /// Notes the aggregates whose `Copy` or `Clone` impl has a condition
     /// besides built-in bounds, holds at some lifetimes only, or needs
-    /// per-impl templates ([`Self::refine_copy_templates`]), over the impls
-    /// declared since the last call once all impls are indexed.
+    /// per-impl templates ([`Self::refine_copy_templates`]), scanning only
+    /// impls added since the last call (and once after `bounds_collected`,
+    /// impls that gained composite `fn_bounds`).
     pub(super) fn note_copy_impls(&mut self) {
         if !self.out.traits.all_indexed {
             return;
         }
         let len = self.out.traits.impls.len();
-        if self.out.records.copy_impls == len {
+        let sync_bounds = self.bounds_collected && !self.out.records.copy_bounds_synced;
+        if self.out.records.copy_impls == len && !sync_bounds {
             return;
         }
         let copy = self.out.traits.lang_trait(Lang::Copy);
         let clone = self.out.traits.lang_trait(Lang::Clone);
         if copy.is_none() && clone.is_none() {
             self.out.records.copy_impls = len;
+            if sync_bounds {
+                self.out.records.copy_bounds_synced = true;
+            }
             return;
         }
         let from = std::mem::replace(&mut self.out.records.copy_impls, len);
         let mut touched: Vec<(u32, u32)> = Vec::new();
         for at in from..len {
+            self.note_one_copy_impl(at, copy, clone, &mut touched);
+        }
+        if sync_bounds {
+            self.out.records.copy_bounds_synced = true;
+            let bound_owners: Vec<u32> = self.out.records.fn_bounds.keys().copied().collect();
+            for owner in bound_owners {
+                if let Some(&at) = self.out.traits.impl_of.get(&owner)
+                    && (at as usize) < from
+                {
+                    self.note_one_copy_impl(at as usize, copy, clone, &mut touched);
+                }
+            }
+        }
+        if !touched.is_empty() {
+            touched.sort_unstable();
+            touched.dedup();
+            self.refine_copy_templates(&touched);
+        }
+    }
+
+    /// Classifies newly-indexed `Copy` or `Clone` impl `at` and records its
+    /// aggregate in `touched` when template refinement may be affected.
+    fn note_one_copy_impl(
+        &mut self,
+        at: usize,
+        copy: Option<u32>,
+        clone: Option<u32>,
+        touched: &mut Vec<(u32, u32)>,
+    ) {
+        let (self_def, is_copy, def, conditional) = {
             let (traits, types) = (&self.out.traits, &self.out.types);
             let i = &traits.impls[at];
             let is_copy = copy == Some(i.tref.def);
             let is_clone = clone == Some(i.tref.def);
             if !is_copy && !is_clone {
-                continue;
+                return;
             }
             let Some(TyKind::Adt { def, .. }) =
                 (types.list(i.tref.targs).first()).map(|&t| types.kind(t))
             else {
-                continue;
+                return;
             };
-            if let Some(&adt) = self.out.records.of_def.get(&def) {
-                touched.push((def, adt));
-            }
-            // An impl whose header names an associated type, has a
-            // composite built-in where-clause, or adds a user-trait bound
-            // cannot be decided by the aggregate's parameter bits alone.
             let projected = (types.list(i.tref.targs).iter()).any(|&t| types.has_projections(t));
             let composite = self
                 .out
                 .records
                 .fn_bounds
                 .get(&i.self_def)
-                .is_some_and(|b| !b.is_empty());
+                .is_some_and(|b| !b.is_empty())
+                || self
+                    .out
+                    .records
+                    .quantified_bounds
+                    .get(&i.self_def)
+                    .is_some_and(|b| !b.is_empty());
+            let callable = self.callables.contains_key(&i.self_def)
+                || self.out.impl_callables.contains_key(&i.self_def);
             let conditional = projected
                 || composite
-                || (traits.preds_of(i.self_def).iter()).any(|p| match traits.lang_of(p.tref.def) {
-                    // The bits state such a bound on a parameter only, not
-                    // `where [T; 2]: Copy` or `where Tz::Offset: Copy`.
-                    Some(Lang::Copy | Lang::Clone) => {
-                        let subject = types.list(p.tref.targs).first();
-                        subject.is_none_or(|&t| !matches!(types.kind(t), TyKind::Param { .. }))
+                || callable
+                || (traits.preds_of(i.self_def).iter()).any(|p| {
+                    if traits.is_equality(p.tref.def) {
+                        return true;
                     }
-                    lang => lang != Some(Lang::Sized),
+                    match traits.lang_of(p.tref.def) {
+                        Some(Lang::Copy | Lang::Clone) => {
+                            let subject = types.list(p.tref.targs).first();
+                            subject.is_none_or(|&t| !matches!(types.kind(t), TyKind::Param { .. }))
+                        }
+                        Some(Lang::Sized) => {
+                            let subject = types.list(p.tref.targs).first();
+                            subject.is_none_or(|&t| !matches!(types.kind(t), TyKind::Param { .. }))
+                        }
+                        Some(
+                            Lang::Unsized | Lang::Destruct | Lang::Pointee | Lang::DiscriminantKind,
+                        ) => false,
+                        _ => true,
+                    }
                 });
-            if is_clone {
-                continue;
-            }
-            let i = i.clone();
-            let lifetimes = self.at_lifetimes(&i);
-            let records = &mut self.out.records;
-            let known = (
-                records.conditional_copies.len(),
-                records.lifetime_copies.len(),
-            );
+            (i.self_def, is_copy, def, conditional)
+        };
+        if let Some(&adt) = self.out.records.of_def.get(&def) {
+            touched.push((def, adt));
+        }
+        if !is_copy {
             if conditional {
-                records.conditional_copies.insert(def, ());
+                self.out.records.conditional_clones.insert(def, ());
             }
-            if lifetimes {
-                records.lifetime_copies.insert(def, ());
-            }
-            if known
-                != (
-                    records.conditional_copies.len(),
-                    records.lifetime_copies.len(),
-                )
-            {
-                records.copy_free.clear();
-            }
-        }
-        if !touched.is_empty() {
-            touched.sort_unstable();
-            touched.dedup();
-            self.refine_copy_templates(&touched);
-        }
-    }
-
-    /// Refines [`super::adt::Adts::builtin_templates`] over all currently
-    /// declared `Copy` and `Clone` impls before trait indexing completes
-    /// (for early header nominal checks).
-    pub(super) fn refine_all_copy_templates(&mut self) {
-        let copy = self.out.traits.lang_trait(Lang::Copy);
-        let clone = self.out.traits.lang_trait(Lang::Clone);
-        if copy.is_none() && clone.is_none() {
             return;
         }
-        let mut touched: Vec<(u32, u32)> = Vec::new();
-        for i in &self.out.traits.impls {
-            if Some(i.tref.def) != copy && Some(i.tref.def) != clone {
-                continue;
-            }
-            if let Some(&subject) = self.out.types.list(i.tref.targs).first()
-                && let TyKind::Adt { def, .. } = self.out.types.kind(subject)
-                && let Some(&adt) = self.out.records.of_def.get(&def)
-            {
-                touched.push((def, adt));
-            }
+        let i = self.out.traits.impls[at].clone();
+        let _ = self_def;
+        let lifetimes = self.impl_at_lifetimes(&i);
+        let records = &mut self.out.records;
+        let known = (
+            records.conditional_copies.len(),
+            records.lifetime_copies.len(),
+        );
+        if conditional {
+            records.conditional_copies.insert(def, ());
         }
-        if !touched.is_empty() {
-            touched.sort_unstable();
-            touched.dedup();
-            self.refine_copy_templates(&touched);
+        if lifetimes {
+            records.lifetime_copies.insert(def, ());
+        }
+        if known
+            != (
+                records.conditional_copies.len(),
+                records.lifetime_copies.len(),
+            )
+        {
+            records.copy_free.clear();
         }
     }
 
-    /// Rebuilds per-impl [`BuiltinTemplate`]s for aggregates whose `Copy`
-    /// and `Clone` impls cannot be represented by one shared parameter
-    /// mask: asymmetric `Copy` vs `Clone` bounds (`Hasher`), a `Copy` impl
-    /// bounding a parameter only by `Clone` (`UnitRef`), or a composite
-    /// built-in where-clause (`DateTime` with `Tz::Offset: Copy`).
+    /// Rebuilds per-impl [`super::adt::BuiltinTemplate`]s for aggregates
+    /// whose `Copy` and `Clone` impls cannot be represented by one shared
+    /// parameter mask or carry non-exact predicates, reusing the shared
+    /// O(arity) header classifier and allocating templates only when needed.
     fn refine_copy_templates(&mut self, touched: &[(u32, u32)]) {
         let copy = self.out.traits.lang_trait(Lang::Copy);
         let clone = self.out.traits.lang_trait(Lang::Clone);
         let langs = [copy, clone];
-        let indexed = self.out.traits.all_indexed;
-        let mut by_adt: FxMap<u32, Vec<usize>> = FxMap::default();
-        if !indexed {
-            let wanted: FxMap<u32, ()> = touched.iter().map(|&(def, _)| (def, ())).collect();
-            for (at, i) in self.out.traits.impls.iter().enumerate() {
-                if !langs.contains(&Some(i.tref.def)) {
-                    continue;
-                }
-                if let Some(&subject) = self.out.types.list(i.tref.targs).first()
-                    && let TyKind::Adt { def, .. } = self.out.types.kind(subject)
-                    && wanted.contains_key(&def)
-                {
-                    by_adt.entry(def).or_default().push(at);
-                }
-            }
-        }
+        let mut seen_params: Vec<u32> = Vec::new();
         for &(def, adt) in touched {
-            let mut impl_indices: Vec<usize> = if indexed {
-                let mut list = Vec::new();
-                let key = head_key(&self.out.types, self.out.records.adts[adt as usize].ty);
-                if let Some(key) = key {
-                    for lang in langs.into_iter().flatten() {
-                        if let Some(v) = self.out.traits.by_head.get(&(lang, key)) {
-                            list.extend(v.iter().map(|&idx| idx as usize));
+            let mut impl_indices: Short<u32, 4> = Short::new(0);
+            let key = head_key(&self.out.types, self.out.records.adts[adt as usize].ty);
+            if let Some(key) = key {
+                for lang in langs.into_iter().flatten() {
+                    if let Some(v) = self.out.traits.by_head.get(&(lang, key)) {
+                        for &idx in v {
+                            let i = &self.out.traits.impls[idx as usize];
+                            if self.out.types.list(i.tref.targs).first().is_some_and(
+                                |&s| matches!(self.out.types.kind(s), TyKind::Adt { def: d, .. } if d == def),
+                            ) && !impl_indices.contains(&idx)
+                            {
+                                impl_indices.push(idx);
+                            }
                         }
                     }
                 }
-                list.sort_unstable();
-                list.dedup();
-                list
-            } else {
-                by_adt.remove(&def).unwrap_or_default()
-            };
-            impl_indices.retain(|&idx| {
-                let i = &self.out.traits.impls[idx];
-                self.out.types.list(i.tref.targs).first().is_some_and(
-                    |&s| matches!(self.out.types.kind(s), TyKind::Adt { def: d, .. } if d == def),
-                )
-            });
+            }
             if impl_indices.is_empty() {
                 continue;
             }
+            impl_indices.sort_unstable();
             let mut need_templates = self.out.records.builtin_templates.contains_key(&adt);
             let mut first_mask: Option<u64> = None;
-            let mut templates = Vec::with_capacity(impl_indices.len());
-            for idx in impl_indices {
-                let i = &self.out.traits.impls[idx];
-                let flag = if Some(i.tref.def) == copy {
+            let mut exact_flags: Short<(u32, u32, TyId, u8, bool), 4> =
+                Short::new((0, 0, 0, 0, false));
+            for &idx in impl_indices.iter() {
+                let (self_def, tref_def, subject) = {
+                    let i = &self.out.traits.impls[idx as usize];
+                    (i.self_def, i.tref.def, self.out.types.list(i.tref.targs)[0])
+                };
+                let flag = if Some(tref_def) == copy {
                     COPY | CLONE
                 } else {
                     CLONE
                 };
-                let subject = self.out.types.list(i.tref.targs)[0];
-                let TyKind::Adt { targs, .. } = self.out.types.kind(subject) else {
-                    continue;
-                };
-                let params = self.out.params_of(i.self_def);
-                let targs = self.out.types.list(targs);
-                let composite = self
-                    .out
-                    .records
-                    .fn_bounds
-                    .get(&i.self_def)
-                    .is_some_and(|b| !b.is_empty())
-                    || self.out.traits.preds_of(i.self_def).iter().any(|p| {
-                        match self.out.traits.lang_of(p.tref.def) {
-                            Some(Lang::Copy | Lang::Clone) => {
-                                self.out.types.list(p.tref.targs).first().is_none_or(|&t| {
-                                    !matches!(self.out.types.kind(t), TyKind::Param { .. })
-                                })
-                            }
-                            _ => false,
-                        }
-                    });
-                let irregular = targs.iter().any(|&a| {
-                    !matches!(self.out.types.kind(a), TyKind::Param { def: d, .. } if params.iter().any(|p| p.def == d))
-                        || targs.iter().filter(|&&b| b == a).count() > 1
-                });
-                let mut mask = if targs.len() > 64 { u64::MAX } else { 0 };
-                let mut weak_copy_param = false;
-                for (pos, &a) in targs.iter().enumerate().take(64) {
-                    if let TyKind::Param { def: d, .. } = self.out.types.kind(a)
-                        && params.iter().any(|p| p.def == d)
-                    {
-                        let b = self.out.records.param_bounds.get(&d).copied().unwrap_or(0)
-                            & (COPY | CLONE);
-                        if b != 0 {
-                            mask |= 1 << pos;
-                        }
-                        if flag & COPY != 0 && b == CLONE {
-                            weak_copy_param = true;
-                        }
-                    }
-                }
+                let info = self.classify_copy_impl(
+                    idx as usize,
+                    self_def,
+                    subject,
+                    flag,
+                    &mut seen_params,
+                );
                 if let Some(prev) = first_mask {
-                    if prev != mask {
+                    if prev != info.mask {
                         need_templates = true;
                     }
                 } else {
-                    first_mask = Some(mask);
+                    first_mask = Some(info.mask);
                 }
-                if irregular || composite || weak_copy_param {
+                if info.irregular || info.composite || info.weak_copy_param || !info.exact {
                     need_templates = true;
                 }
-                let needs = params
-                    .iter()
-                    .map(|p| {
-                        (
-                            p.def,
-                            self.out
-                                .records
-                                .param_bounds
-                                .get(&p.def)
-                                .copied()
-                                .unwrap_or(0)
-                                & (COPY | CLONE),
-                        )
-                    })
-                    .collect();
-                templates.push(BuiltinTemplate {
-                    flag,
-                    subject,
-                    needs,
-                });
+                exact_flags.push((idx, self_def, subject, flag, info.exact));
             }
             if need_templates {
+                let templates = exact_flags
+                    .iter()
+                    .map(|&(idx, self_def, subject, flag, exact)| {
+                        self.build_copy_template(idx, self_def, subject, flag, exact)
+                    })
+                    .collect();
                 self.out.records.builtin_templates.insert(adt, templates);
             }
         }
-    }
-
-    /// Proves every field of `Copy` impl `at` implements `Copy` under the
-    /// impl's closed parameter environment when [`Cx::check_source_copy`]'s
-    /// structural bit check cannot see transitive supertrait or composite
-    /// projection bounds (`nalgebra`'s `Transform` with `DimNameSum:
-    /// DimName: Dim: Copy` and `Owned<...>: Copy`).
-    pub(super) fn source_copy_fields_hold(
-        &mut self,
-        at: u32,
-        copy: u32,
-        err: super::TypeError,
-    ) -> super::TResult<()> {
-        if self.semantics {
-            return Err(err);
-        }
-        let imp = &self.out.traits.impls[at as usize];
-        let owner = imp.self_def;
-        let Some(&subject) = self.out.types.list(imp.tref.targs).first() else {
-            return Err(err);
-        };
-        let TyKind::Adt { def, targs, .. } = self.out.types.kind(subject) else {
-            return Err(err);
-        };
-        let Some(&a) = self.out.records.of_def.get(&def) else {
-            return Err(err);
-        };
-        let a = self.out.records.adts[a as usize];
-        let targs: Vec<TyId> = self.out.types.list(targs).to_vec();
-        let fields: Vec<TyId> = (a.first..a.first + a.count)
-            .flat_map(|v| self.out.records.variant_fields(v).iter().map(|f| f.ty))
-            .collect();
-        let env = self.assumptions(owner);
-        let (file, node, _) = self.item_of(owner);
-        let saved = self.proofs.needs.take();
-        let guard = (copy, self.out.types.tuple(&[subject]));
-        self.proofs.stack.push(guard);
-        let mut ok = true;
-        for field in fields {
-            let field = self.out.types.subst(
-                field,
-                super::ty::Subst {
-                    regions: None,
-                    types: &targs,
-                },
-            );
-            let field = self.normalize_assuming(field, &env);
-            if !self
-                .proves(&env, copy, &[field], &[], 0, file, node)
-                .unwrap_or(false)
-            {
-                ok = false;
-                break;
-            }
-        }
-        self.proofs.stack.pop();
-        self.proofs.needs = saved;
-        if ok { Ok(()) } else { Err(err) }
     }
 }
 

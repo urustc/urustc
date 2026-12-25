@@ -131,9 +131,12 @@ struct Var {
     /// A pending projection waits on the variable: binding or merging it
     /// wakes those ([`Infer::woken`]).
     watched: bool,
-    /// The projection whose variable is in the root's class
-    /// ([`NO_PROJECTION`], or [`MANY_PROJECTIONS`] after merging two).
+    /// Head of the intrusive linked list of projections whose variables are
+    /// in the root's class ([`NO_PROJECTION`] when empty).
     projection: u32,
+    /// Tail of that linked list ([`NO_PROJECTION`] when empty; equals
+    /// `projection` when the class holds a single projection).
+    projection_tail: u32,
     /// The variable was created as a projection's own (not merged with
     /// one later): an application over it is nested in that projection.
     own_projection: bool,
@@ -170,8 +173,6 @@ pub(super) const NORMALIZED: u32 = u32::MAX - 1;
 
 /// [`Var::projection`] of a class holding no projection's variable.
 const NO_PROJECTION: u32 = u32::MAX;
-/// [`Var::projection`] of a class holding several.
-const MANY_PROJECTIONS: u32 = u32::MAX - 1;
 
 /// A structural view of a type, canonical or local.
 #[derive(Clone, Copy, Debug)]
@@ -443,6 +444,11 @@ pub struct Infer {
     /// While a probe is open, each variable record before its first
     /// change (the isolated candidate equations).
     undo: Vec<(u32, Var)>,
+    /// Next pointer per projection index in its variable class's intrusive
+    /// projection list ([`NO_PROJECTION`] terminates the list).
+    proj_next: Vec<u32>,
+    /// While a probe is open, previous `proj_next[at]` entries before linking.
+    proj_next_undo: Vec<(u32, u32)>,
     /// The open probes' marks.
     probes: Vec<Probe>,
     /// The shapes whose resolution was memoized while a probe was open:
@@ -716,6 +722,7 @@ struct Probe {
     children: u32,
     vars: u32,
     undo: u32,
+    proj_next_undo: u32,
     resolved: u32,
     projections: u32,
     opaques: u32,
@@ -746,6 +753,7 @@ impl Infer {
             children: self.children.len() as u32,
             vars: self.vars.len() as u32,
             undo: self.undo.len() as u32,
+            proj_next_undo: self.proj_next_undo.len() as u32,
             resolved: self.resolved_log.len() as u32,
             projections: self.projections.len() as u32,
             opaques: self.opaques.len() as u32,
@@ -833,6 +841,12 @@ impl Infer {
                 self.vars[var as usize] = old;
             }
         }
+        while self.proj_next_undo.len() > p.proj_next_undo as usize {
+            let (at, old) = self.proj_next_undo.pop().expect("a proj_next undo record");
+            if (at as usize) < self.proj_next.len() {
+                self.proj_next[at as usize] = old;
+            }
+        }
         for shape in self.resolved_log.drain(p.resolved as usize..) {
             if let Some(memo) = self.resolved.get_mut(shape as usize) {
                 *memo = UNRESOLVED;
@@ -843,6 +857,7 @@ impl Infer {
         self.vars.truncate(p.vars as usize);
         self.var_shape.truncate(p.vars as usize);
         self.projections.truncate(p.projections as usize);
+        self.proj_next.truncate(p.projections as usize);
         self.projection_scan = self.projection_scan.min(p.projections);
         self.opaques.truncate(p.opaques as usize);
     }
@@ -854,8 +869,17 @@ impl Infer {
         }
     }
 
+    /// Records `proj_next[at]` before linking while a probe is open.
+    pub(super) fn save_proj_next(&mut self, at: u32) {
+        if !self.probes.is_empty() {
+            self.proj_next_undo.push((at, self.proj_next[at as usize]));
+        }
+    }
+
     pub fn clear(&mut self) {
         self.undo.clear();
+        self.proj_next.clear();
+        self.proj_next_undo.clear();
         self.probes.clear();
         self.resolved_log.clear();
         self.memo_log.clear();
@@ -957,6 +981,7 @@ impl Infer {
             born: self.goal_serial,
             watched: false,
             projection: NO_PROJECTION,
+            projection_tail: NO_PROJECTION,
             own_projection: false,
             opaque: false,
             opaque_watch: false,
@@ -1899,15 +1924,18 @@ impl Infer {
         var
     }
 
+    /// The projection index when `root`'s class records exactly one.
+    pub(super) fn single_projection(&self, root: u32) -> Option<u32> {
+        let v = &self.vars[root as usize];
+        (v.projection != NO_PROJECTION && v.projection == v.projection_tail).then_some(v.projection)
+    }
+
     /// The projection whose variable `t` is, and whether it is
     /// normalized outside the current probes (its binding is its normal
     /// form); `None` for another variable.
     pub fn projection_state(&mut self, t: T) -> Option<(u32, bool)> {
         let root = self.var_root(t)?;
-        let at = self.vars[root as usize].projection;
-        if at == NO_PROJECTION || at == MANY_PROJECTIONS {
-            return None;
-        }
+        let at = self.single_projection(root)?;
         self.projections.get(at as usize).map(|p| (at, p.done))
     }
 
@@ -1924,10 +1952,7 @@ impl Infer {
             return None;
         }
         let root = self.root(var);
-        let at = self.vars[root as usize].projection;
-        if at == NO_PROJECTION || at == MANY_PROJECTIONS {
-            return None;
-        }
+        let at = self.single_projection(root)?;
         // Only a projection whose inputs are open waits (a closed one
         // normalizes as unified, `overrides/late-function-pointer`), and
         // not one over a fn pointer's bound region: its value keeps the
@@ -2005,8 +2030,10 @@ impl Infer {
     /// when its class records that one alone.
     pub fn normal_form_of(&mut self, t: T) -> Option<usize> {
         let root = self.var_root(t)?;
-        let at = self.vars[root as usize].projection;
-        (at < MANY_PROJECTIONS && self.projections.get(at as usize).is_some_and(|p| p.done))
+        let at = self.single_projection(root)?;
+        self.projections
+            .get(at as usize)
+            .is_some_and(|p| p.done)
             .then_some(at as usize)
     }
 
@@ -2015,7 +2042,10 @@ impl Infer {
     /// what its use was written with or is expected to give.
     pub fn meets_projections(&mut self, t: T) -> bool {
         let root = self.var_root(t);
-        root.is_some_and(|root| self.vars[root as usize].projection == MANY_PROJECTIONS)
+        root.is_some_and(|root| {
+            let v = &self.vars[root as usize];
+            v.projection != NO_PROJECTION && v.projection != v.projection_tail
+        })
     }
 
     /// Whether `t` is a projection's own variable (bound or not): an
@@ -2044,9 +2074,10 @@ impl Infer {
         let var = &self.vars[root as usize];
         let by = match var.projection {
             NO_PROJECTION => var.decided,
-            at => (self.projections.get(at as usize))
+            at if at == var.projection_tail => (self.projections.get(at as usize))
                 .filter(|p| p.given)
                 .map_or(NORMALIZED, |p| p.origin | GIVEN),
+            _ => NORMALIZED,
         };
         Some((var.value?, by))
     }
@@ -2521,18 +2552,25 @@ impl Infer {
         self.save(x);
         self.save(y);
         let born = self.vars[x as usize].born.min(self.vars[y as usize].born);
-        let (px, py) = (
+        let (px, px_tail) = (
             self.vars[x as usize].projection,
-            self.vars[y as usize].projection,
+            self.vars[x as usize].projection_tail,
         );
+        let (py, py_tail) = (
+            self.vars[y as usize].projection,
+            self.vars[y as usize].projection_tail,
+        );
+        let single_x = (px != NO_PROJECTION && px == px_tail).then_some(px);
+        let single_y = (py != NO_PROJECTION && py == py_tail).then_some(py);
         // A projection's variable merged with a numeric literal's is bound
         // there, as a written value would bind it (`let p: T::Out = 5;`
         // reports a rigid normal form at `5`, rustc's coercion site).
         let single = match (px, py) {
-            (NO_PROJECTION, p) | (p, NO_PROJECTION) if p != MANY_PROJECTIONS => p,
-            _ => NO_PROJECTION,
+            (NO_PROJECTION, _) => single_y,
+            (_, NO_PROJECTION) => single_x,
+            _ => None,
         };
-        if single != NO_PROJECTION
+        if let Some(single) = single
             && kind != VarKind::General
             && self.site != 0
             && self.probes.is_empty()
@@ -2549,35 +2587,39 @@ impl Infer {
         // (`pending-projections/distinct-inputs`: `pick(first.out(),
         // second.out())` over `W<u8>` and `W<u32>` fails at
         // `second.out()` `e1`, `e2`, `e4`).
-        if px < MANY_PROJECTIONS && py < MANY_PROJECTIONS && self.probes.is_empty() {
-            let of = |at: u32| self.projections.get(at as usize).filter(|p| !p.done);
-            if let (Some(p), Some(q)) = (of(px), of(py))
-                && p.def == q.def
-            {
-                self.met.push((px, py));
-            }
-        }
-        if px < MANY_PROJECTIONS
-            && py < MANY_PROJECTIONS
-            && self.site != 0
+        if let (Some(sx), Some(sy)) = (single_x, single_y)
             && self.probes.is_empty()
         {
-            for at in [px, py] {
-                if let Some(p) = self.projections.get_mut(at as usize)
-                    && !p.done
-                    && p.bound == NONE
-                {
-                    p.bound = match p.brought {
-                        NONE => self.site - 1,
-                        brought => brought,
-                    };
+            let of = |at: u32| self.projections.get(at as usize).filter(|p| !p.done);
+            if let (Some(p), Some(q)) = (of(sx), of(sy))
+                && p.def == q.def
+            {
+                self.met.push((sx, sy));
+            }
+            if self.site != 0 {
+                for at in [sx, sy] {
+                    if let Some(p) = self.projections.get_mut(at as usize)
+                        && !p.done
+                        && p.bound == NONE
+                    {
+                        p.bound = match p.brought {
+                            NONE => self.site - 1,
+                            brought => brought,
+                        };
+                    }
                 }
             }
         }
-        self.vars[x as usize].projection = match (px, py) {
-            (NO_PROJECTION, p) | (p, NO_PROJECTION) => p,
-            _ => MANY_PROJECTIONS,
-        };
+        if py != NO_PROJECTION {
+            if px == NO_PROJECTION {
+                self.vars[x as usize].projection = py;
+                self.vars[x as usize].projection_tail = py_tail;
+            } else {
+                self.save_proj_next(px_tail);
+                self.proj_next[px_tail as usize] = py;
+                self.vars[x as usize].projection_tail = py_tail;
+            }
+        }
         if self.vars[x as usize].opaque && self.vars[y as usize].opaque {
             self.opaque_met = true;
         }
@@ -2689,9 +2731,9 @@ impl Infer {
         if self.vars[root as usize].opaque_watch {
             self.opaque_woken.push(root);
         }
-        let at = self.vars[root as usize].projection;
         if self.site != 0
             && self.probes.is_empty()
+            && let Some(at) = self.single_projection(root)
             && let Some(p) = self.projections.get_mut(at as usize)
             && !p.done
             && p.bound == NONE

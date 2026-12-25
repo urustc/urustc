@@ -3105,7 +3105,7 @@ impl Body<'_, '_> {
         name: &str,
         subject: NodeId,
     ) -> TResult<(u32, Vec<T>)> {
-        if let Some(s) = self_ty.as_canon()
+        if let Some(s) = self.inf.shallow(self_ty).as_canon()
             && matches!(self.cx.out.types.kind(s), TyKind::Param { .. })
         {
             let env = self.env();
