@@ -107,6 +107,7 @@ impl Cx<'_> {
     /// `<I::IntoIter as Iterator>::Item` is `I::Item` for an `I:
     /// IntoIterator`.
     pub(super) fn copies_given(&mut self, ty: TyId, flag: u8, given: Given<'_>) -> bool {
+        self.note_copy_impls();
         let holds = |this: &Self, ty: TyId| {
             let (types, records) = (&this.out.types, &this.out.records);
             records.implements_aliased(types, ty, flag, given.aliases)

@@ -283,6 +283,23 @@ impl Adts {
                     if derives & COPY == 0 {
                         return false;
                     }
+                    if let Some(&adt) = self.of_def.get(&def)
+                        && self.builtin_templates.contains_key(&adt)
+                    {
+                        let owes = self.template_owes(types, adt, ty, COPY);
+                        match owes.iter().any(|owed| {
+                            owed.iter().all(|&(t, need)| {
+                                if need & COPY != 0 {
+                                    self.source_copy(types, t, covered)
+                                } else {
+                                    self.implements(types, t, need)
+                                }
+                            })
+                        }) {
+                            true => continue,
+                            false => return false,
+                        }
+                    }
                     let owed = types
                         .list(targs)
                         .iter()
@@ -1537,8 +1554,13 @@ impl Cx<'_> {
                 .get(&pdef)
                 .copied()
                 .unwrap_or(0);
-            // A projection argument is its definition where one applies.
-            let arg = self.normalize_in(arg, None);
+            // A projection argument is its definition where one applies,
+            // keeping projections assumed in `given.env` rigid so their
+            // associated-type bounds are not lost through a fallback impl.
+            let arg = match given.env.is_empty() {
+                true => self.normalize_in(arg, None),
+                false => self.normalize_assuming(arg, given.env),
+            };
             // A type parameter not relaxed by `?Sized` requires Sized,
             // before its written bounds; one relaxed and then bounded by
             // `Sized` requires it as a written bound.
@@ -1575,11 +1597,12 @@ impl Cx<'_> {
             let t = match self.semantics && self.out.types.has_projections(t) {
                 true => {
                     let quiet = std::mem::replace(&mut self.out.fresh_quiet, true);
-                    let t = self.normalize_keeping(t, &[]);
+                    let t = self.normalize_keeping(t, given.env);
                     self.out.fresh_quiet = quiet;
                     t
                 }
-                false => self.normalize_in(t, None),
+                false if given.env.is_empty() => self.normalize_in(t, None),
+                false => self.normalize_assuming(t, given.env),
             };
             if let Some(message) = self.missing_trait_given(t, flag, given) {
                 return Some(written_sized(message));
@@ -1620,6 +1643,7 @@ impl Cx<'_> {
     /// every source impl gave its built-in bits; later uses are judged at
     /// once.
     pub(super) fn judge_deferred_nominals(&mut self) -> TResult<()> {
+        self.refine_all_copy_templates();
         for (file, node, def, targs) in self.deferred_nominals.take().unwrap_or_default() {
             match self.obligation(def, &targs) {
                 Some(ARGUMENT_COPY) => return Err(self.error(file, node, NOMINAL_COPY)),
@@ -1659,6 +1683,7 @@ impl Cx<'_> {
     /// Iterator<Item = A>` in the field `W<A>`); later uses are judged at
     /// once.
     pub(super) fn judge_deferred_uses(&mut self) -> TResult<()> {
+        self.note_copy_impls();
         let mut decided = 0;
         let (mut env, mut sized) = (Vec::new(), Vec::new());
         for (owner, file, (node, at), def, mut targs) in

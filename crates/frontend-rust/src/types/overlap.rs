@@ -673,8 +673,9 @@ impl Cx<'_> {
 /// where-clause through their own where-clauses.
 const REFUTE_DEPTH: u32 = 4;
 
-/// Whether no input of `goal` (through references) is an unresolved
-/// parameter or a projection: no downstream crate could implement it.
+/// Whether no input of `goal` (through references) is an unresolved type
+/// parameter or a projection: no downstream crate could implement it. A
+/// const parameter ranges over values, never downstream local types.
 fn knowable(types: &Types, goal: &[TyId], resolve: &dyn Fn(TyId) -> TyId) -> bool {
     goal.iter().all(|&t| {
         let mut t = resolve(t);
@@ -683,7 +684,7 @@ fn knowable(types: &Types, goal: &[TyId], resolve: &dyn Fn(TyId) -> TyId) -> boo
         }
         !matches!(
             types.kind(t),
-            TyKind::Param { .. } | TyKind::ConstParam { .. } | TyKind::Projection { .. }
+            TyKind::Param { .. } | TyKind::Projection { .. }
         )
     })
 }

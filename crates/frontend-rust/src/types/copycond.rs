@@ -15,9 +15,10 @@
 //! ([`super::Typed::copy_needs`]).
 
 use super::Cx;
+use super::adt::{BuiltinTemplate, CLONE, COPY};
 use super::body::Body;
 use super::body::PFact;
-use super::traits::{ImplDecl, Lang, TraitRef};
+use super::traits::{ImplDecl, Lang, TraitRef, head_key};
 use super::ty::{Region, TyId, TyKind};
 use super::useneeds::{Labels, ObjectNeeds};
 use crate::names::{DefKind, FxMap, Ns, node_key};
@@ -42,16 +43,32 @@ impl Cx<'_> {
         fixed || !self.owner_outlives(i.self_def).is_empty()
     }
 
-    /// Notes the aggregates whose `Copy` impl has a condition besides
-    /// built-in bounds, or holds at some lifetimes only, over the impls
-    /// declared since the last call.
-    fn note_conditional_copies(&mut self, copy: u32) {
+    /// Notes the aggregates whose `Copy` or `Clone` impl has a condition
+    /// besides built-in bounds, holds at some lifetimes only, or needs
+    /// per-impl templates ([`Self::refine_copy_templates`]), over the impls
+    /// declared since the last call once all impls are indexed.
+    pub(super) fn note_copy_impls(&mut self) {
+        if !self.out.traits.all_indexed {
+            return;
+        }
         let len = self.out.traits.impls.len();
+        if self.out.records.copy_impls == len {
+            return;
+        }
+        let copy = self.out.traits.lang_trait(Lang::Copy);
+        let clone = self.out.traits.lang_trait(Lang::Clone);
+        if copy.is_none() && clone.is_none() {
+            self.out.records.copy_impls = len;
+            return;
+        }
         let from = std::mem::replace(&mut self.out.records.copy_impls, len);
+        let mut touched: Vec<(u32, u32)> = Vec::new();
         for at in from..len {
             let (traits, types) = (&self.out.traits, &self.out.types);
             let i = &traits.impls[at];
-            if i.tref.def != copy {
+            let is_copy = copy == Some(i.tref.def);
+            let is_clone = clone == Some(i.tref.def);
+            if !is_copy && !is_clone {
                 continue;
             }
             let Some(TyKind::Adt { def, .. }) =
@@ -59,19 +76,33 @@ impl Cx<'_> {
             else {
                 continue;
             };
-            // So does one whose header names an associated type, which
-            // the bits take for any type.
+            if let Some(&adt) = self.out.records.of_def.get(&def) {
+                touched.push((def, adt));
+            }
+            // An impl whose header names an associated type, has a
+            // composite built-in where-clause, or adds a user-trait bound
+            // cannot be decided by the aggregate's parameter bits alone.
             let projected = (types.list(i.tref.targs).iter()).any(|&t| types.has_projections(t));
+            let composite = self
+                .out
+                .records
+                .fn_bounds
+                .get(&i.self_def)
+                .is_some_and(|b| !b.is_empty());
             let conditional = projected
+                || composite
                 || (traits.preds_of(i.self_def).iter()).any(|p| match traits.lang_of(p.tref.def) {
                     // The bits state such a bound on a parameter only, not
-                    // `where [T; 2]: Copy`.
+                    // `where [T; 2]: Copy` or `where Tz::Offset: Copy`.
                     Some(Lang::Copy | Lang::Clone) => {
                         let subject = types.list(p.tref.targs).first();
                         subject.is_none_or(|&t| !matches!(types.kind(t), TyKind::Param { .. }))
                     }
                     lang => lang != Some(Lang::Sized),
                 });
+            if is_clone {
+                continue;
+            }
             let i = i.clone();
             let lifetimes = self.at_lifetimes(&i);
             let records = &mut self.out.records;
@@ -94,6 +125,237 @@ impl Cx<'_> {
                 records.copy_free.clear();
             }
         }
+        if !touched.is_empty() {
+            touched.sort_unstable();
+            touched.dedup();
+            self.refine_copy_templates(&touched);
+        }
+    }
+
+    /// Refines [`super::adt::Adts::builtin_templates`] over all currently
+    /// declared `Copy` and `Clone` impls before trait indexing completes
+    /// (for early header nominal checks).
+    pub(super) fn refine_all_copy_templates(&mut self) {
+        let copy = self.out.traits.lang_trait(Lang::Copy);
+        let clone = self.out.traits.lang_trait(Lang::Clone);
+        if copy.is_none() && clone.is_none() {
+            return;
+        }
+        let mut touched: Vec<(u32, u32)> = Vec::new();
+        for i in &self.out.traits.impls {
+            if Some(i.tref.def) != copy && Some(i.tref.def) != clone {
+                continue;
+            }
+            if let Some(&subject) = self.out.types.list(i.tref.targs).first()
+                && let TyKind::Adt { def, .. } = self.out.types.kind(subject)
+                && let Some(&adt) = self.out.records.of_def.get(&def)
+            {
+                touched.push((def, adt));
+            }
+        }
+        if !touched.is_empty() {
+            touched.sort_unstable();
+            touched.dedup();
+            self.refine_copy_templates(&touched);
+        }
+    }
+
+    /// Rebuilds per-impl [`BuiltinTemplate`]s for aggregates whose `Copy`
+    /// and `Clone` impls cannot be represented by one shared parameter
+    /// mask: asymmetric `Copy` vs `Clone` bounds (`Hasher`), a `Copy` impl
+    /// bounding a parameter only by `Clone` (`UnitRef`), or a composite
+    /// built-in where-clause (`DateTime` with `Tz::Offset: Copy`).
+    fn refine_copy_templates(&mut self, touched: &[(u32, u32)]) {
+        let copy = self.out.traits.lang_trait(Lang::Copy);
+        let clone = self.out.traits.lang_trait(Lang::Clone);
+        let langs = [copy, clone];
+        let indexed = self.out.traits.all_indexed;
+        let mut by_adt: FxMap<u32, Vec<usize>> = FxMap::default();
+        if !indexed {
+            let wanted: FxMap<u32, ()> = touched.iter().map(|&(def, _)| (def, ())).collect();
+            for (at, i) in self.out.traits.impls.iter().enumerate() {
+                if !langs.contains(&Some(i.tref.def)) {
+                    continue;
+                }
+                if let Some(&subject) = self.out.types.list(i.tref.targs).first()
+                    && let TyKind::Adt { def, .. } = self.out.types.kind(subject)
+                    && wanted.contains_key(&def)
+                {
+                    by_adt.entry(def).or_default().push(at);
+                }
+            }
+        }
+        for &(def, adt) in touched {
+            let mut impl_indices: Vec<usize> = if indexed {
+                let mut list = Vec::new();
+                let key = head_key(&self.out.types, self.out.records.adts[adt as usize].ty);
+                if let Some(key) = key {
+                    for lang in langs.into_iter().flatten() {
+                        if let Some(v) = self.out.traits.by_head.get(&(lang, key)) {
+                            list.extend(v.iter().map(|&idx| idx as usize));
+                        }
+                    }
+                }
+                list.sort_unstable();
+                list.dedup();
+                list
+            } else {
+                by_adt.remove(&def).unwrap_or_default()
+            };
+            impl_indices.retain(|&idx| {
+                let i = &self.out.traits.impls[idx];
+                self.out.types.list(i.tref.targs).first().is_some_and(
+                    |&s| matches!(self.out.types.kind(s), TyKind::Adt { def: d, .. } if d == def),
+                )
+            });
+            if impl_indices.is_empty() {
+                continue;
+            }
+            let mut need_templates = self.out.records.builtin_templates.contains_key(&adt);
+            let mut first_mask: Option<u64> = None;
+            let mut templates = Vec::with_capacity(impl_indices.len());
+            for idx in impl_indices {
+                let i = &self.out.traits.impls[idx];
+                let flag = if Some(i.tref.def) == copy {
+                    COPY | CLONE
+                } else {
+                    CLONE
+                };
+                let subject = self.out.types.list(i.tref.targs)[0];
+                let TyKind::Adt { targs, .. } = self.out.types.kind(subject) else {
+                    continue;
+                };
+                let params = self.out.params_of(i.self_def);
+                let targs = self.out.types.list(targs);
+                let composite = self
+                    .out
+                    .records
+                    .fn_bounds
+                    .get(&i.self_def)
+                    .is_some_and(|b| !b.is_empty())
+                    || self.out.traits.preds_of(i.self_def).iter().any(|p| {
+                        match self.out.traits.lang_of(p.tref.def) {
+                            Some(Lang::Copy | Lang::Clone) => {
+                                self.out.types.list(p.tref.targs).first().is_none_or(|&t| {
+                                    !matches!(self.out.types.kind(t), TyKind::Param { .. })
+                                })
+                            }
+                            _ => false,
+                        }
+                    });
+                let irregular = targs.iter().any(|&a| {
+                    !matches!(self.out.types.kind(a), TyKind::Param { def: d, .. } if params.iter().any(|p| p.def == d))
+                        || targs.iter().filter(|&&b| b == a).count() > 1
+                });
+                let mut mask = if targs.len() > 64 { u64::MAX } else { 0 };
+                let mut weak_copy_param = false;
+                for (pos, &a) in targs.iter().enumerate().take(64) {
+                    if let TyKind::Param { def: d, .. } = self.out.types.kind(a)
+                        && params.iter().any(|p| p.def == d)
+                    {
+                        let b = self.out.records.param_bounds.get(&d).copied().unwrap_or(0)
+                            & (COPY | CLONE);
+                        if b != 0 {
+                            mask |= 1 << pos;
+                        }
+                        if flag & COPY != 0 && b == CLONE {
+                            weak_copy_param = true;
+                        }
+                    }
+                }
+                if let Some(prev) = first_mask {
+                    if prev != mask {
+                        need_templates = true;
+                    }
+                } else {
+                    first_mask = Some(mask);
+                }
+                if irregular || composite || weak_copy_param {
+                    need_templates = true;
+                }
+                let needs = params
+                    .iter()
+                    .map(|p| {
+                        (
+                            p.def,
+                            self.out
+                                .records
+                                .param_bounds
+                                .get(&p.def)
+                                .copied()
+                                .unwrap_or(0)
+                                & (COPY | CLONE),
+                        )
+                    })
+                    .collect();
+                templates.push(BuiltinTemplate {
+                    flag,
+                    subject,
+                    needs,
+                });
+            }
+            if need_templates {
+                self.out.records.builtin_templates.insert(adt, templates);
+            }
+        }
+    }
+
+    /// Proves every field of `Copy` impl `at` implements `Copy` under the
+    /// impl's closed parameter environment when [`Cx::check_source_copy`]'s
+    /// structural bit check cannot see transitive supertrait or composite
+    /// projection bounds (`nalgebra`'s `Transform` with `DimNameSum:
+    /// DimName: Dim: Copy` and `Owned<...>: Copy`).
+    pub(super) fn source_copy_fields_hold(
+        &mut self,
+        at: u32,
+        copy: u32,
+        err: super::TypeError,
+    ) -> super::TResult<()> {
+        if self.semantics {
+            return Err(err);
+        }
+        let imp = &self.out.traits.impls[at as usize];
+        let owner = imp.self_def;
+        let Some(&subject) = self.out.types.list(imp.tref.targs).first() else {
+            return Err(err);
+        };
+        let TyKind::Adt { def, targs, .. } = self.out.types.kind(subject) else {
+            return Err(err);
+        };
+        let Some(&a) = self.out.records.of_def.get(&def) else {
+            return Err(err);
+        };
+        let a = self.out.records.adts[a as usize];
+        let targs: Vec<TyId> = self.out.types.list(targs).to_vec();
+        let fields: Vec<TyId> = (a.first..a.first + a.count)
+            .flat_map(|v| self.out.records.variant_fields(v).iter().map(|f| f.ty))
+            .collect();
+        let env = self.assumptions(owner);
+        let (file, node, _) = self.item_of(owner);
+        let saved = self.proofs.needs.take();
+        let guard = (copy, self.out.types.tuple(&[subject]));
+        self.proofs.stack.push(guard);
+        let mut ok = true;
+        for field in fields {
+            let field = self.out.types.subst(
+                field,
+                super::ty::Subst {
+                    regions: None,
+                    types: &targs,
+                },
+            );
+            let field = self.normalize_assuming(field, &env);
+            if !self
+                .proves(&env, copy, &[field], &[], 0, file, node)
+                .unwrap_or(false)
+            {
+                ok = false;
+                break;
+            }
+        }
+        self.proofs.stack.pop();
+        self.proofs.needs = saved;
+        if ok { Ok(()) } else { Err(err) }
     }
 }
 
@@ -105,7 +367,7 @@ impl Body<'_, '_> {
         let Some(copy) = self.cx.out.traits.lang_trait(Lang::Copy) else {
             return Ok(());
         };
-        self.cx.note_conditional_copies(copy);
+        self.cx.note_copy_impls();
         let records = &self.cx.out.records;
         let reads = self.cx.records_uses() && !records.lifetime_copies.is_empty();
         if records.conditional_copies.is_empty() && !reads {

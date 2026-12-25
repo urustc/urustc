@@ -109,7 +109,7 @@ pub struct DeclProofs {
     /// [`DeclProofs::header_uses`]).
     impls_of: FxMap<u32, Vec<u32>>,
     /// The goals being proved (an inductive cycle fails).
-    stack: Vec<(u32, TyId)>,
+    pub(super) stack: Vec<(u32, TyId)>,
     /// The lowest [`DeclProofs::stack`] index a coinductive cycle reached
     /// since an auto trait proof began: a proof leaning on an unfinished
     /// goal caches nothing.
@@ -1636,7 +1636,9 @@ impl Cx<'_> {
                 .and_then(
                     |()| match (copy_cover.as_ref(), self.out.traits.impl_of.get(&owner)) {
                         // A `no_core` crate's `impl Copy`.
-                        (Some(cover), Some(&at)) => self.check_source_copy(at, cover),
+                        (Some(cover), Some(&at)) => self
+                            .check_source_copy(at, cover)
+                            .or_else(|err| self.source_copy_fields_hold(at, cover.copy, err)),
                         _ => Ok(()),
                     },
                 );

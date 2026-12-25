@@ -1072,6 +1072,46 @@ impl Body<'_, '_> {
         applying.next().is_some() && applying.next().is_some()
     }
 
+    /// Unifies an assumed rigid pending projection's open arguments with the
+    /// canonical projection its variable is already bound to (`nalgebra`'s
+    /// `<Self as Allocator<R, C>>::Buffer<?T>` equated to `Self::Buffer<T>`).
+    fn unify_rigid_projection_args(&mut self, p: &Projection) {
+        if self.inf.probing() || !p.targs.iter().any(|&t| self.complete(t).is_none()) {
+            return;
+        }
+        let Some(canon) = self.inf.shallow(p.var).as_canon() else {
+            return;
+        };
+        let TyKind::Projection {
+            def,
+            owner,
+            targs: known,
+            ..
+        } = self.cx.out.types.kind(canon)
+        else {
+            return;
+        };
+        if def != p.def || owner != p.owner {
+            return;
+        }
+        let known: Vec<TyId> = self.cx.out.types.list(known).to_vec();
+        if known.len() != p.targs.len() {
+            return;
+        }
+        self.inf.probe();
+        let fits = p
+            .targs
+            .iter()
+            .zip(&known)
+            .all(|(&x, &y)| self.inf.unify(x, T::canon(y), &self.cx.out.types).is_ok());
+        self.inf.rollback();
+        if fits {
+            for (&x, &y) in p.targs.iter().zip(&known) {
+                let _ = self.inf.unify(x, T::canon(y), &self.cx.out.types);
+            }
+        }
+    }
+
     /// The type projection `p` normalizes to now, if its `Self` decides
     /// it.
     pub(super) fn normalize_one(&mut self, p: &Projection) -> Option<T> {
@@ -1236,6 +1276,7 @@ impl Body<'_, '_> {
             ok
         });
         if let Some(at) = assumed {
+            self.unify_rigid_projection_args(p);
             let mut items = Vec::with_capacity(p.targs.len());
             for &t in &p.targs {
                 items.push(self.complete(t)?);

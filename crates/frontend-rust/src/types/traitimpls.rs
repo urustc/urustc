@@ -88,6 +88,7 @@ impl Cx<'_> {
         }
         self.settle_headers()?;
         self.out.traits.all_indexed = true;
+        self.note_copy_impls();
         for &at in &sourced {
             self.check_library_orphan(at)?;
         }
@@ -112,7 +113,14 @@ impl Cx<'_> {
             self.settle_specialization()?;
         }
         for &at in &sourced {
-            self.check_assoc_overflow(at)?;
+            let before = self.out.normalize_overflow;
+            if let Err(err) = self.check_assoc_overflow(at) {
+                let self_def = self.out.traits.impls[at as usize].self_def;
+                if self.assoc_overflows_in_env(at, self_def) {
+                    return Err(err);
+                }
+                self.out.normalize_overflow = before;
+            }
         }
         for &at in &sourced {
             self.check_assoc_bounds(at)?;
@@ -128,6 +136,32 @@ impl Cx<'_> {
             }
         }
         Ok(())
+    }
+
+    /// Re-checks impl `at`'s associated type definitions inside its own
+    /// parameter environment: a projection assumed by the impl's
+    /// where-clauses (`diesel`'s `where Self: OrderDsl<Expr>`) is rigid in
+    /// rustc's `param_env` rather than expanding through an inapplicable
+    /// blanket impl.
+    fn assoc_overflows_in_env(&mut self, at: u32, self_def: u32) -> bool {
+        let env = self.assumptions(self_def);
+        if env.is_empty() {
+            return true;
+        }
+        let assoc = self.out.traits.impls[at as usize].assoc.clone();
+        for (_, own) in assoc {
+            let Some(&ty) = self.out.traits.assoc_ty.get(&own) else {
+                continue;
+            };
+            let before = std::mem::replace(&mut self.out.normalize_overflow, false);
+            self.out.normalize_kept_under(ty, Some(at), &env);
+            let overflow = self.out.normalize_overflow;
+            self.out.normalize_overflow |= before;
+            if overflow {
+                return true;
+            }
+        }
+        false
     }
 
     /// The semantic view's coherence proof of library trait impl `at`

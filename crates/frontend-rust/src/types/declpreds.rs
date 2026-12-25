@@ -1466,24 +1466,23 @@ impl Cx<'_> {
             if super::quantified::has_local(&self.out.types, arg) {
                 continue;
             }
-            if !self.meets_builtin(
-                arg,
-                self.out
-                    .records
-                    .param_bounds
-                    .get(&pdef)
-                    .copied()
-                    .unwrap_or(0),
-            ) {
+            let need = self
+                .out
+                .records
+                .param_bounds
+                .get(&pdef)
+                .copied()
+                .unwrap_or(0);
+            if !self.meets_builtin_under(owner, env, arg, need) {
                 return Ok(false);
             }
             let sized = matches!(self.out.types.kind(term), TyKind::Param { .. })
                 && !self.out.types.is_unsized_param(pdef);
-            if sized && !self.sized_in(owner, arg) {
+            if sized && !self.sized_under(owner, env, arg) {
                 return Ok(false);
             }
         }
-        if supers && !self.meets_builtin(args[0], self.builtin_supers(tref.def)) {
+        if supers && !self.meets_builtin_under(owner, env, args[0], self.builtin_supers(tref.def)) {
             return Ok(false);
         }
         let self_term = self
@@ -1500,7 +1499,9 @@ impl Cx<'_> {
                 types: &args,
             };
             let t = self.out.types.subst(subject, s);
-            if !super::quantified::has_local(&self.out.types, t) && !self.meets_builtin(t, flags) {
+            if !super::quantified::has_local(&self.out.types, t)
+                && !self.meets_builtin_under(owner, env, t, flags)
+            {
                 return Ok(false);
             }
         }
@@ -1778,11 +1779,113 @@ impl Cx<'_> {
         self.meets_builtin(ty, flags & !SIZED_BOUND)
     }
 
+    /// Whether `ty` is sized under `owner` and `env`, normalizing any
+    /// projection through `env`'s equalities when needed (`r14.rs`'s
+    /// `T::Target` equated to `<T as Counted>::Base`).
+    fn sized_under(&mut self, owner: u32, env: &[TraitRef], ty: TyId) -> bool {
+        if self.sized_in(owner, ty) {
+            return true;
+        }
+        if self.out.types.has_projections(ty) {
+            let normal = self.normalize_assuming(ty, env);
+            if normal != ty && self.sized_in(owner, normal) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Whether `ty` meets built-in bounds `flags` under `owner` and `env`:
+    /// checks `ty` directly first so assumed projections keep their
+    /// associated-type bounds, then normalizes under `env` (and without
+    /// assumptions for concrete projections). When `Copy`/`Clone` is not in
+    /// the static parameter bits (for example an impl parameter bounded on a
+    /// member via `where T: Scalar`), proves it in `env`.
+    fn meets_builtin_under(&mut self, owner: u32, env: &[TraitRef], ty: TyId, flags: u8) -> bool {
+        if flags == 0 {
+            return true;
+        }
+        if flags & (COPY | CLONE) != 0 {
+            self.note_copy_impls();
+        }
+        let check = |this: &mut Self, t: TyId| -> bool {
+            if flags & SIZED_BOUND != 0 && !this.sized_in(owner, t) {
+                return false;
+            }
+            let cmp = flags & super::adt::CMP_TRAITS;
+            if cmp != 0 && !this.meets_builtin_raw(t, cmp) {
+                return false;
+            }
+            let traits = flags & (COPY | CLONE);
+            if traits == 0 {
+                return true;
+            }
+            let outer = this.out.records.enter_within(owner);
+            let met = this.meets_builtin_raw(t, traits);
+            this.out.records.reenter(outer);
+            if met {
+                return true;
+            }
+            this.proves_copy_clone_in(env, t, traits)
+        };
+        if check(self, ty) {
+            return true;
+        }
+        if self.out.types.has_projections(ty) {
+            let normal = self.normalize_assuming(ty, env);
+            if normal != ty && check(self, normal) {
+                return true;
+            }
+            let fallback = self.normalize_in(ty, None);
+            if fallback != ty && fallback != normal && check(self, fallback) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Proves `Copy`/`Clone` requirements `traits` of `ty` under `env` when
+    /// source-core impls are indexed (covers member-level bounds on impl
+    /// parameters such as `where T: Scalar` for `Storage<T, R2, C2>`).
+    fn proves_copy_clone_in(&mut self, env: &[TraitRef], ty: TyId, traits: u8) -> bool {
+        if self.semantics || !self.out.traits.all_indexed {
+            return false;
+        }
+        let saved = self.proofs.needs.take();
+        let mut ok = true;
+        for (bit, lang) in [
+            (COPY, super::traits::Lang::Copy),
+            (CLONE, super::traits::Lang::Clone),
+        ] {
+            if traits & bit == 0 {
+                continue;
+            }
+            let Some(trait_def) = self.out.traits.lang_trait(lang) else {
+                ok = false;
+                break;
+            };
+            let proved = self
+                .proves(env, trait_def, &[ty], &[], 0, 0, NodeId::from_index(0))
+                .unwrap_or(false);
+            if !proved {
+                ok = false;
+                break;
+            }
+        }
+        self.proofs.needs = saved;
+        ok
+    }
+
     /// Whether `ty` has the built-in bounds `flags` ([`COPY`], [`CLONE`],
     /// [`SIZED_BOUND`], the comparison traits), regions aside.
     fn meets_builtin(&mut self, ty: TyId, flags: u8) -> bool {
         // A requirement on a projection is its definition's.
         let ty = self.normalize_in(ty, None);
+        self.meets_builtin_raw(ty, flags)
+    }
+
+    /// [`Cx::meets_builtin`] without re-normalizing `ty`.
+    fn meets_builtin_raw(&mut self, ty: TyId, flags: u8) -> bool {
         if flags & SIZED_BOUND != 0 && !(self.out.types.is_sized(ty) && self.tail_sized_here(ty)) {
             return false;
         }

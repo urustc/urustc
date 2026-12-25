@@ -762,42 +762,6 @@ impl Body<'_, '_> {
             && matches!(self.view(y), View::Var(var) if self.inf.var_kind(var) == super::infer::VarKind::General)
     }
 
-    /// Whether coercion source `from` is an aggregate with an open
-    /// argument where known target `to`, of the same definition, has an
-    /// unsized one: the pending goals decide it first, so a
-    /// `CoerceUnsized` source keeps its own pointee (alloc's
-    /// `NonNull::from(&inner)` for `NonNull<ArcInner<[u8]>>` selects
-    /// `From<&T>` with `T = ArcInner<[u8; 1]>`, then unsizes; unifying
-    /// first would take the slice). Other open sources unify first
-    /// (`method-value-wrong-result`: `Option<U>` for `Option<B::Item>`
-    /// fails at the call). So is a reference to an open referent: it may
-    /// unsize (std's `builder.field("fd", self.0.as_inner())`: `Socket`'s
-    /// one `AsInner<FileDesc>` decides `&?I`, a `&dyn Debug` then;
-    /// `ends(&[a, b].glue())`, whose implementation gives an array,
-    /// `borrowed-pending-projection-elements`) or dereference (`let s:
-    /// &String = &cell.try_borrow().must()`, a `&Ref<String>`).
-    pub(super) fn open_unsizing_source(&mut self, from: T, to: T) -> bool {
-        if self.has_vars(to) {
-            return false;
-        }
-        if let (View::Reference(_, _, x), View::Reference(..)) = (self.view(from), self.view(to)) {
-            return matches!(self.view(x), View::Var(var) if self.inf.var_kind(var) == super::infer::VarKind::General);
-        }
-        let (View::Adt(a, fa), View::Adt(b, ta)) = (self.view(from), self.view(to)) else {
-            return false;
-        };
-        let types = &self.cx.out.types;
-        let n = self.inf.child_count(fa, types);
-        if a != b || n != self.inf.child_count(ta, types) {
-            return false;
-        }
-        (0..n).any(|at| {
-            let types = &self.cx.out.types;
-            let (x, y) = (self.inf.child(fa, types, at), self.inf.child(ta, types, at));
-            matches!(self.view(x), View::Var(_)) && self.unsized_tail(y)
-        })
-    }
-
     /// [`Body::progress_goals_for`] for a coercion's unknown source
     /// (rustc's coercion resolves its source with obligations), when the
     /// innermost call or statement created it: the goals from its birth
@@ -1499,7 +1463,8 @@ impl Body<'_, '_> {
         let self_ty = self.goals[at].targs[0];
         let unknown = matches!(self.view(self_ty), View::Var(var)
             if self.inf.var_kind(var) == super::infer::VarKind::General
-                || self.inf.is_guessed(var) && self.is_hint(&self.goals[at]));
+                || self.inf.is_guessed(var) && self.is_hint(&self.goals[at]))
+            && !self.has_pending_family_projection(self_ty);
         if unknown && !self.aliases.is_empty() && self.aliased_env.is_none() {
             self.aliased_env();
         }
@@ -1714,22 +1679,30 @@ impl Body<'_, '_> {
         )
     }
 
-    /// Keeps the impls a body of its whole-graph crate sees: its own
-    /// crate's and the earlier crates', its `--extern` dependencies.
-    /// rustc checks each crate against its dependencies alone
-    /// (serde_json's `impl PartialEq<Value> for u32` must not make
-    /// core's `v == (ErrorKind::X as _)` ambiguous). The last crate sees
-    /// all.
+    /// Keeps the impls a body sees: in a whole-graph crate, its own crate's
+    /// and the earlier crates'; in separate compilation, local impls and
+    /// those of linked `--extern` crates. rustc checks each crate against
+    /// its linked dependencies alone (an unused dev-dependency such as
+    /// `criterion` -> `serde_json`'s `impl PartialEq<Value> for i32` must
+    /// not make `i32 == _` ambiguous).
     fn visible_impls(&mut self, impls: &mut crate::short::Short<u32, 8>) {
         let k = self.cx.k;
-        if k.guests.is_empty() {
+        if !k.guests.is_empty() {
+            let krate = k.crate_of_file(self.file);
+            if krate as usize != k.guests.len() {
+                impls.retain(|&imp| self.cx.impl_crate(imp) <= krate);
+            }
+        }
+        if k.imported.is_empty() {
             return;
         }
-        let krate = k.crate_of_file(self.file);
-        if krate as usize == k.guests.len() {
-            return;
-        }
-        impls.retain(|&imp| self.cx.impl_crate(imp) <= krate);
+        impls.retain(|&imp| {
+            let self_def = self.cx.out.traits.impls[imp as usize].self_def;
+            match self.cx.k.imported.origin(self_def) {
+                Some((c, _)) => self.cx.imported_crate_linked(c),
+                None => true,
+            }
+        });
     }
 
     /// [`super::traits::head_key`] of an inference type; `None` while
@@ -2006,10 +1979,14 @@ impl Body<'_, '_> {
         }
         let self_ty = targs[0];
         // A numeric variable selects among the impls it can be (rustc
-        // infers it from a single one); any other is ambiguous.
+        // infers it from a single one); a pending rigid GAT projection
+        // may satisfy its declared item bounds; any other is ambiguous.
         if let View::Var(var) = self.view(self_ty)
             && self.inf.var_kind(var) == super::infer::VarKind::General
         {
+            if self.pending_alias_bound_holds(trait_def, targs, depth)? {
+                return Ok(Outcome::Proved);
+            }
             return Ok(Outcome::Ambiguous);
         }
         // An opaque `Self` meets its published bounds first; a

@@ -45,6 +45,9 @@ pub(super) struct EnvCache {
     items: Vec<TyId>,
     subst: Vec<TyId>,
     raw_args: Vec<u32>,
+    /// Cached reachability of imported crates from the compiling crate's
+    /// named, prelude, and macro-referenced dependencies.
+    linked_crates: Option<Vec<bool>>,
 }
 
 /// What an environment is of.
@@ -130,6 +133,64 @@ impl EnvCache {
         self.entries.clear();
         self.made.clear();
         self.arena.clear();
+    }
+}
+
+impl Cx<'_> {
+    /// Whether imported crate `c` is linked into the compiling crate (named
+    /// by source, active implicit prelude, macro `$crate`, or reachable
+    /// dependency of a linked crate): rustc does not load unused `--extern`
+    /// crates or their trait impls.
+    pub(super) fn imported_crate_linked(&mut self, c: u32) -> bool {
+        let linked = self.env_cache.linked_crates.get_or_insert_with(|| {
+            let imported = &self.k.imported;
+            let crates = &imported.graph.crates;
+            let mut linked = vec![false; crates.len()];
+            for idx in imported.named() {
+                if let Some(slot) = linked.get_mut(idx as usize) {
+                    *slot = true;
+                }
+            }
+            for &(_, idx, entry) in &imported.graph.externs {
+                if entry == crate::metadata::Entry::Unless
+                    && let Some(slot) = linked.get_mut(idx as usize)
+                {
+                    *slot = true;
+                }
+            }
+            for &idx in imported.dollar_imports.values() {
+                if let Some(slot) = linked.get_mut(idx as usize) {
+                    *slot = true;
+                }
+            }
+            for idx in (0..crates.len()).rev() {
+                if !linked[idx] || crates[idx].hosts_macros() {
+                    continue;
+                }
+                let krate = &crates[idx];
+                if krate.is_source_core()
+                    || krate.provides()
+                    || krate.disambiguator == "hosted"
+                    || krate.link.uses.is_empty()
+                {
+                    for &dep in &krate.deps {
+                        if let Some(slot) = linked.get_mut(dep as usize) {
+                            *slot = true;
+                        }
+                    }
+                } else {
+                    for &at in &krate.link.uses {
+                        if let Some(&dep) = krate.deps.get(at as usize)
+                            && let Some(slot) = linked.get_mut(dep as usize)
+                        {
+                            *slot = true;
+                        }
+                    }
+                }
+            }
+            linked
+        });
+        linked.get(c as usize).copied().unwrap_or(false)
     }
 }
 

@@ -107,6 +107,10 @@ pub struct InherentImpls {
     pub refused: FxMap<(u32, u32), u32>,
     /// Whether a primitive target has members ([`primitive_owner`]).
     pub primitive: bool,
+    /// Inherent impl pairs `(earlier, later)` whose headers overlapped
+    /// before trait impls were indexed and whose bounds or projections may
+    /// prove them disjoint in [`Cx::check_deferred_inherent_overlaps`].
+    pub(super) deferred_overlaps: Vec<(u32, u32)>,
 }
 
 /// The head of a parameter (or an unkeyed type), which meets any head.
@@ -465,18 +469,42 @@ impl Cx<'_> {
                     .copied()
                     .collect(),
             };
-            if earlier
-                .into_iter()
-                .any(|other| self.impls_overlap(other, self_def))
-            {
+            let mut defer_self = false;
+            let self_has_bounds =
+                self.has_bounds(file, &item) || self.out.types.has_projections(template);
+            for other in earlier {
+                if !self.impls_overlap(other, self_def) {
+                    continue;
+                }
                 // An early evaluation's lookup meets both members first
                 // (rustc's header evaluation before coherence:
                 // `overlapping-members`).
                 if self.anon.depth > 0 && !self.ready.indexed {
                     self.out.inherent.duplicates.insert(self_def, ());
+                    defer_self = true;
                     break;
                 }
+                let other_has_bounds = !self.out.traits.all_indexed && {
+                    let (ofile, _, oitem) = self.item_of(other);
+                    self.has_bounds(ofile, &oitem)
+                        || self
+                            .out
+                            .inherent
+                            .selfs
+                            .get(&other)
+                            .is_some_and(|s| self.out.types.has_projections(s.template))
+                };
+                if !self.out.traits.all_indexed && (self_has_bounds || other_has_bounds) {
+                    let pair = (other, self_def);
+                    if !self.out.inherent.deferred_overlaps.contains(&pair) {
+                        self.out.inherent.deferred_overlaps.push(pair);
+                    }
+                    continue;
+                }
                 return Err(self.error(file, node, DUPLICATE));
+            }
+            if defer_self {
+                break;
             }
         }
         self.out.inherent.primitive |= adt_def >= PRIMITIVE_OWNERS;
@@ -737,6 +765,7 @@ impl Cx<'_> {
     /// &Bucket<S, A>` for `Bucket<S>`, whose defaulted argument is `<S as
     /// Storage>::Item`, with `S: Storage<Item = A>`).
     pub(super) fn check_late_receivers(&mut self) -> TResult<()> {
+        self.check_deferred_inherent_overlaps()?;
         for (param, method, t, template) in std::mem::take(&mut self.late_receivers) {
             let env = self.assumptions(method);
             let t = self.normalize_assuming(t, &env);
@@ -812,6 +841,68 @@ impl Cx<'_> {
         (tag << 56) ^ value
     }
 
+    /// Re-checks inherent impl pairs deferred before trait indexing, now
+    /// that trait impls are indexed and user-trait where-clauses can prove
+    /// disjointness (`nalgebra`'s `OMatrix<T, R, C>` with `C: DimName` vs
+    /// `OMatrix<T, R, Dyn>`).
+    fn check_deferred_inherent_overlaps(&mut self) -> TResult<()> {
+        for (other, self_def) in std::mem::take(&mut self.out.inherent.deferred_overlaps) {
+            self.ensure_inherent_bounds(other);
+            self.ensure_inherent_bounds(self_def);
+            if self.impls_overlap_late(other, self_def) {
+                let (file, node, _) = self.item_of(self_def);
+                return Err(self.error(file, node, DUPLICATE));
+            }
+        }
+        Ok(())
+    }
+
+    /// Lowers inherent impl `imp`'s trait predicates into `pred_range` on
+    /// demand, matching [`Cx::check_inherent_constrained`].
+    fn ensure_inherent_bounds(&mut self, imp: u32) {
+        if self.early_bounds.contains_key(&imp) {
+            return;
+        }
+        let (file, _, item) = self.item_of(imp);
+        let lifetimes = self.declared_lifetimes(file, &item);
+        let (done, (start, end)) = self.item_bounds(file, &item, &lifetimes);
+        if done.is_ok() {
+            if end > start {
+                self.out.traits.pred_range.insert(imp, (start, end));
+            }
+            self.early_bounds.insert(imp, ());
+        } else {
+            self.drop_preds((start, end));
+        }
+    }
+
+    /// [`Cx::impls_overlap`] once trait impls are indexed: checks
+    /// user-trait and `Sized` disjointness in addition to header
+    /// unification and built-in bounds.
+    fn impls_overlap_late(&mut self, a: u32, b: u32) -> bool {
+        let (ta, tb) = (
+            self.out.inherent.selfs[&a].template,
+            self.out.inherent.selfs[&b].template,
+        );
+        let mut subst = FxMap::default();
+        self.ready_projections(ta);
+        self.ready_projections(tb);
+        let mark = self.out.types.mark();
+        let none = Vec::new();
+        let unified = self.unify_headers(&[ta], &[tb], &mut subst, &|_| true)
+            && [a, b].iter().all(|imp| {
+                let needs = self.out.inherent.needs.get(imp).unwrap_or(&none);
+                needs
+                    .iter()
+                    .all(|&(term, flag)| !self.lacks(term, flag, &subst))
+            });
+        let overlap = unified
+            && !self.where_disjoint([b, a], &subst)
+            && self.sized_disjoint([b, a], &subst).is_none();
+        self.out.types.rollback(mark);
+        overlap
+    }
+
     /// Whether two impls' targets can denote one type that meets both
     /// impls' bounds: the targets unify (regions never decide, a const
     /// length meets any length) and no impl bound definitely fails for
@@ -882,7 +973,7 @@ impl Cx<'_> {
     /// impls' targets, or an impl target and a prefix type whose own
     /// parameters are rigid) with an occurs check; regions never decide.
     pub(super) fn unify_templates(
-        &self,
+        &mut self,
         a: TyId,
         b: TyId,
         subst: &mut FxMap<u32, TyId>,
@@ -895,7 +986,7 @@ impl Cx<'_> {
     /// projection's part in `open` when given: what it is depends on what
     /// the rest binds ([`Cx::unify_headers`]).
     pub(super) fn unify_leaving(
-        &self,
+        &mut self,
         as_list: &[TyId],
         bs_list: &[TyId],
         subst: &mut FxMap<u32, TyId>,
@@ -905,7 +996,6 @@ impl Cx<'_> {
         if as_list.len() != bs_list.len() {
             return false;
         }
-        let types = &self.out.types;
         let mut pairs: crate::short::Short<(TyId, TyId), 8> = crate::short::Short::new((0, 0));
         for (&a, &b) in as_list.iter().zip(bs_list) {
             pairs.push((a, b));
@@ -919,7 +1009,7 @@ impl Cx<'_> {
             if a == b {
                 continue;
             }
-            let (ka, kb) = (types.kind(a), types.kind(b));
+            let (ka, kb) = (self.out.types.kind(a), self.out.types.kind(b));
             if let Some(open) = open
                 && (matches!(ka, TyKind::Projection { .. })
                     || matches!(kb, TyKind::Projection { .. }))
@@ -949,7 +1039,9 @@ impl Cx<'_> {
             }
             let same_shape = match (ka, kb) {
                 (TyKind::Adt { def: d, .. }, TyKind::Adt { def: e, .. }) => d == e,
-                (TyKind::Tuple(x), TyKind::Tuple(y)) => types.list(x).len() == types.list(y).len(),
+                (TyKind::Tuple(x), TyKind::Tuple(y)) => {
+                    self.out.types.list(x).len() == self.out.types.list(y).len()
+                }
                 (TyKind::Reference { mutable: m, .. }, TyKind::Reference { mutable: n, .. })
                 | (TyKind::Pointer { mutable: m, .. }, TyKind::Pointer { mutable: n, .. }) => {
                     m == n
@@ -971,7 +1063,9 @@ impl Cx<'_> {
                         ..
                     },
                 ) => (l, h) == (m, i),
-                // A const length meets any length its term may take.
+                // A const length meets any length its term may take; bind
+                // a bindable const parameter to the concrete length so
+                // downstream where-clause refutation sees `N = 2`.
                 (
                     TyKind::ArrayN { elem: x, len },
                     TyKind::Array {
@@ -988,7 +1082,16 @@ impl Cx<'_> {
                     },
                     TyKind::ArrayN { elem: x, len },
                 ) => {
-                    lengths.push((len, u64::from(len_lo) | (u64::from(len_hi) << 32)));
+                    let n = u64::from(len_lo) | (u64::from(len_hi) << 32);
+                    let term = self.resolve_param(len, subst);
+                    if let TyKind::ConstParam { def, ty, .. } = self.out.types.kind(term)
+                        && bindable(def)
+                    {
+                        let value = self.out.types.const_value(ty, u128::from(n));
+                        subst.insert(def, value);
+                    } else {
+                        lengths.push((len, n));
+                    }
                     pairs.push((x, y));
                     continue;
                 }
@@ -1005,7 +1108,9 @@ impl Cx<'_> {
                         params: y,
                         ..
                     },
-                ) => (u, c) == (v, d) && types.list(x).len() == types.list(y).len(),
+                ) => {
+                    (u, c) == (v, d) && self.out.types.list(x).len() == self.out.types.list(y).len()
+                }
                 _ => false,
             };
             if !same_shape {
@@ -1024,7 +1129,7 @@ impl Cx<'_> {
         let mut taken: FxMap<TyId, u64> = FxMap::default();
         lengths.into_iter().all(|(term, len)| {
             let term = self.resolve_param(term, subst);
-            match types.as_value(term) {
+            match self.out.types.as_value(term) {
                 Some((_, bits)) => bits == u128::from(len),
                 None => *taken.entry(term).or_insert(len) == len,
             }
