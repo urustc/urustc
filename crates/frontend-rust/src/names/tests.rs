@@ -446,3 +446,25 @@ fn braced_tail_macros_may_define_items() {
         assert!(rejects(src).ends_with("unresolved value name"), "{src:?}");
     }
 }
+
+#[test]
+fn block_globs_may_import_their_enclosing_module() {
+    accepts("mod m { pub struct S; pub fn f() { use super::m::*; let _: S; } }");
+    accepts("mod m { pub struct S; pub fn f() { use self::*; let _: S; } }");
+    accepts("pub struct S; pub fn f() { use crate::*; let _: S; }");
+    accepts(
+        "mod m { pub enum E { A } pub fn f(x: E) { match x { E::A => { use super::m::*; let _ = E::A; } } } }",
+    );
+    accepts("mod m { struct S; pub fn f() { use super::m::*; let _: S; } }");
+    accepts("mod m { pub struct S; pub fn f() { struct S; use super::m::*; let _: S; } }");
+    // Module-level self globs remain unresolved.
+    for src in [
+        "use self::*;",
+        "use crate::*;",
+        "mod m { use self::*; }",
+        "mod m { use super::m::*; }",
+        "fn f() { mod inner { use self::*; } }",
+    ] {
+        assert!(rejects(src).ends_with("unresolved import"), "{src:?}");
+    }
+}

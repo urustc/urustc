@@ -135,7 +135,7 @@ fn fragment_root(
         FragmentRoot::None => OpaqueRoot::None,
     };
     match found.frag {
-        macros::Frag::Meta => meta_root(site, found, root, meta_new),
+        macros::Frag::Meta => meta_root(site, found, meta_new),
         _ => root,
     }
 }
@@ -146,16 +146,17 @@ fn fragment_root(
 fn meta_root(
     site: MetaSite<'_>,
     found: &macros::Capture,
-    root: OpaqueRoot,
     meta_new: &mut Vec<(Span, TokenKind)>,
 ) -> OpaqueRoot {
     if let (Spelling::Source(a, b), true) = (found.spelling, found.forwarded) {
         let at = site.opaques.partition_point(|r| r.lo < a);
-        return site
+        if let Some(r) = site
             .opaques
             .get(at)
-            .filter(|r| r.lo == a && b > a)
-            .map_or(root, |r| r.root);
+            .filter(|r| r.lo == a && b > a && matches!(r.root, OpaqueRoot::Meta { .. }))
+        {
+            return r.root;
+        }
     }
     let Kind::Macro { capture, .. } = site.ast.node(site.node).kind else {
         unreachable!("an invocation is a macro node");

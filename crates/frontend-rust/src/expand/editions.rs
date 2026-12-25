@@ -11,10 +11,13 @@
 //!   input, or an `include!`d file, whose cached text several crates share.
 
 use super::{FileInfo, INHERIT, MacroKind, Session, State, find_origin};
+use crate::attr::{AttrInput, AttrKind};
 use crate::edition::Edition;
-use crate::lexer::keyword;
+use crate::lexer::{Punct, keyword};
+use crate::lints::Level;
 use crate::names::{Crate, NONE};
 use crate::syntax::NodeId;
+use crate::tree::{Delim, ident_name};
 
 /// Where a token's edition comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,6 +105,113 @@ impl State {
             let mac = &self.macros[inv.mac as usize];
             matches!(mac.kind, MacroKind::Procedural { .. })
         })
+    }
+
+    /// Whether a single trailing `;` in an expression-position macro expansion
+    /// (rustc's deny-by-default `semicolon_in_expressions_from_macros` lint,
+    /// issue #79813) is permitted at `(file, semi_lo)` under lint chain
+    /// `link`: allowed when the semicolon was written by an external macro, or
+    /// when the lint's effective level under `--cap-lints`, CLI flags and
+    /// enclosing lint attributes is below `deny`.
+    pub(super) fn allows_trailing_semi(
+        &self,
+        k: &Crate,
+        file: u32,
+        semi_lo: u32,
+        link: u32,
+    ) -> bool {
+        if self.in_foreign_macro(k, (file, semi_lo)) {
+            return true;
+        }
+        let krate = k.crate_of_file(file);
+        let cap = match &self.config.session {
+            Some(session) if session.krate == krate => session.lints.cap,
+            _ if self.config.cap_lints => Level::Allow,
+            _ => Level::Forbid,
+        };
+        if cap < Level::Deny {
+            return true;
+        }
+        let mut level = Level::Deny;
+        let mut warnings = Level::Warn;
+        let mut group_forbid = false;
+        let mut forced = false;
+        let mut apply = |next: Level, is_forced: bool, name: &str| {
+            let group = match name {
+                "semicolon_in_expressions_from_macros" => false,
+                "future_incompatible" => true,
+                "warnings" => {
+                    warnings = next;
+                    return;
+                }
+                _ => return,
+            };
+            let forbidden = level == Level::Forbid && cap == Level::Forbid && !group_forbid;
+            if forbidden && next != Level::Forbid {
+                return;
+            }
+            level = next;
+            group_forbid = group && next == Level::Forbid;
+            if is_forced {
+                forced = true;
+            }
+        };
+        if let Some(session) = &self.config.session
+            && session.krate == krate
+        {
+            for &(spec_level, spec_forced, ref raw_name) in &session.lints.specs {
+                let name = raw_name.replace('-', "_");
+                apply(spec_level, spec_forced, &name);
+            }
+        }
+        for at in self.lint_links(link).iter().rev() {
+            let source = &k.files[at.file as usize];
+            let Ok(effects) = self.effective_attrs(&source.ast, &source.text, at.file, at.node)
+            else {
+                continue;
+            };
+            let forest = source.ast.attr_forest();
+            for effect in effects.iter() {
+                let AttrKind::Normal(item) = effect.attr.kind else {
+                    continue;
+                };
+                let Some(attr_name) = item.path.word(forest, &source.text) else {
+                    continue;
+                };
+                let Some(attr_level) = Level::from_attr(attr_name) else {
+                    continue;
+                };
+                let AttrInput::Group(group) = item.input else {
+                    continue;
+                };
+                if forest.node(group).group() != Some(Delim::Paren) {
+                    continue;
+                }
+                let range = forest.children(group);
+                let mut cur = range.start;
+                while cur < range.end {
+                    let start = cur;
+                    while cur < range.end && !forest.node(cur).is_punct(Punct::Comma) {
+                        cur = forest.node(cur).after;
+                    }
+                    if cur == start + 1
+                        && let Some((lint_name, _)) = ident_name(&source.text, forest.node(start))
+                    {
+                        apply(attr_level, false, lint_name);
+                    }
+                    if cur < range.end {
+                        cur = forest.node(cur).after;
+                    }
+                }
+            }
+        }
+        let capped = level.min(cap);
+        let effective = match capped {
+            Level::Warn if forced => Level::Warn,
+            Level::Warn => warnings.min(cap),
+            other => other,
+        };
+        effective < Level::Deny
     }
 }
 

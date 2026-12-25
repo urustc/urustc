@@ -532,3 +532,80 @@ fn attributed_statement_macros_expand_as_statements() {
     )
     .expect_err("a is unresolved");
 }
+
+#[test]
+fn plain_path_ty_fragments_work_as_attribute_paths() {
+    for source in [
+        "macro_rules! m { ($x:ty) => { #[$x] pub enum E { A } }; } m!(non_exhaustive);",
+        "macro_rules! m { ($x:ty) => { #[$x] pub fn f() {} }; } m!(inline);",
+        "macro_rules! m { ($x:ty) => { #[$x(always)] pub fn f() {} }; } m!(inline);",
+        "macro_rules! m { ($x:ty) => { #[cfg_attr(all(), $x)] pub fn f() {} }; } m!(inline);",
+        "macro_rules! m { ($x:ty) => { #[cfg($x)] pub fn f() {} }; } m!(test);",
+        "macro_rules! m { ($x:ty) => { #[unsafe($x)] pub fn f() {} }; } m!(no_mangle);",
+        "macro_rules! m { ($x:ty) => { #[derive($x)] pub struct S; }; } m!(Default);",
+        "macro_rules! inner { (#[$m:meta]) => { #[$m] pub fn f() {} }; }\n\
+         macro_rules! outer { ($x:ty) => { inner!(#[$x]); }; }\nouter!(inline);",
+    ] {
+        crate_of(source).expect(source);
+    }
+    // `default` as a `:ty` attribute path parses cleanly (in course mode without
+    // library derives, it reaches attribute macro resolution rather than failing
+    // with "expected attribute path segment").
+    let err = crate_of(
+        "macro_rules! m { ($x:ty) => { #[derive(Default)] pub enum E { #[$x] A } }; } m!(default);",
+    )
+    .expect_err("course mode has no library Default derive");
+    assert!(
+        err.contains("unresolved attribute macro"),
+        "unexpected error: {err}"
+    );
+    for source in [
+        "macro_rules! m { ($x:ty) => { #[$x] pub fn f() {} }; } m!(&u8);",
+        "macro_rules! m { ($x:ty) => { #[$x] pub fn f() {} }; } m!(foo<u8>);",
+        "macro_rules! m { ($x:ty) => { #[$x] pub fn f() {} }; } m!(fn());",
+        "macro_rules! m { ($x:ty) => { #[$x::inline] pub fn f() {} }; } m!(core);",
+        "macro_rules! m { ($x:ty) => { #[::$x] pub fn f() {} }; } m!(inline);",
+        "macro_rules! m { ($x:ty) => { #[core::$x] pub fn f() {} }; } m!(inline);",
+        "macro_rules! m { ($x:path) => { #[$x::inline] pub fn f() {} }; } m!(core);",
+        "macro_rules! m { ($x:path) => { #[::$x] pub fn f() {} }; } m!(inline);",
+    ] {
+        crate_of(source).expect_err(source);
+    }
+}
+
+#[test]
+fn expression_macro_trailing_semicolon_respects_lint_level() {
+    for source in [
+        "macro_rules! fail { ($e:expr) => { return Err($e); }; }\n\
+         #[allow(semicolon_in_expressions_from_macros)]\n\
+         pub fn f(b: u8) -> Result<(), u8> { match b { 0 => Ok(()), _ => fail!(b), } }",
+        "macro_rules! val { () => { 1i32; }; }\n\
+         #[allow(future_incompatible)]\n\
+         pub fn f() -> i32 { val!() }",
+        "macro_rules! val { () => { 1i32; }; }\n\
+         #[warn(semicolon_in_expressions_from_macros)]\n\
+         pub fn f() -> i32 { val!() }",
+    ] {
+        crate_of(source).expect(source);
+    }
+    for source in [
+        // Denied by default without allow/cap-lints.
+        "macro_rules! fail { ($e:expr) => { return Err($e); }; }\n\
+         pub fn f(b: u8) -> Result<(), u8> { match b { 0 => Ok(()), _ => fail!(b), } }",
+        // Two semicolons remain a hard error even when allowed.
+        "macro_rules! fail { ($e:expr) => { return Err($e);; }; }\n\
+         #[allow(semicolon_in_expressions_from_macros)]\n\
+         pub fn f(b: u8) -> Result<(), u8> { match b { 0 => Ok(()), _ => fail!(b), } }",
+        // Multiple statements remain a hard error even when allowed.
+        "macro_rules! m { () => { 1u8; 2u8; }; }\n\
+         #[allow(semicolon_in_expressions_from_macros)]\n\
+         pub fn f() { let _: u8 = m!(); }",
+        // `#[deny(warnings)]` elevates `#[warn(...)]` back to an error.
+        "macro_rules! val { () => { 1i32; }; }\n\
+         #[deny(warnings)]\n\
+         #[warn(semicolon_in_expressions_from_macros)]\n\
+         pub fn f() -> i32 { val!() }",
+    ] {
+        crate_of(source).expect_err(source);
+    }
+}

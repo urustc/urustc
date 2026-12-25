@@ -27,6 +27,10 @@ pub enum Grammar {
     /// Block statements with an optional final expression.
     Stmts,
     Expr,
+    /// Expression-position macro output where a single trailing `;` is
+    /// permitted (rustc's `semicolon_in_expressions_from_macros` when
+    /// suppressed by external-macro origin, `--cap-lints`, or lint levels).
+    ExprAllowSemi,
     Ty,
     Pat,
     /// The comma-separated expressions of an eager builtin.
@@ -296,8 +300,14 @@ impl Parser<'_> {
                 let (items, tail) = self.statements_to_eof()?;
                 Ok(self.expansion_node(lo, items, tail))
             }
-            Grammar::Expr => {
+            Grammar::Expr | Grammar::ExprAllowSemi => {
                 let expr = self.expr()?;
+                if grammar == Grammar::ExprAllowSemi
+                    && self.tok()?.is(Punct::Semi)
+                    && self.peek(1)?.is_eof()
+                {
+                    self.bump()?;
+                }
                 self.expect_generated_end()?;
                 Ok(expr)
             }
@@ -551,12 +561,42 @@ impl Parser<'_> {
         }
     }
 
+    /// The arena that holds the opaque fragments.
+    pub(super) fn opaque_ast(&self) -> &Ast {
+        match self.opaques.and_then(|opaques| opaques.source.as_ref()) {
+            Some(source) => source.ast,
+            None => &self.ast,
+        }
+    }
+
     /// Node `index` of the arena that holds the opaque fragments.
     pub(super) fn opaque_node(&self, index: u32) -> super::Node {
-        let id = NodeId::from_index(index);
-        match self.opaques.and_then(|opaques| opaques.source.as_ref()) {
-            Some(source) => *source.ast.node(id),
-            None => *self.ast.node(id),
+        *self.opaque_ast().node(NodeId::from_index(index))
+    }
+
+    /// Whether `tok` is an opaque `path` fragment or a `ty` fragment whose
+    /// syntax is a plain path without generic arguments or a qualified self.
+    pub(super) fn is_opaque_plain_path(&self, tok: &Tok) -> bool {
+        if tok.kind != Some(TokenKind::Opaque) {
+            return false;
+        }
+        let Some(found) = self.opaque_at(*tok) else {
+            return false;
+        };
+        let OpaqueRoot::Nodes { last, .. } = found.root else {
+            return false;
+        };
+        if !matches!(found.fragment, Fragment::Path | Fragment::Ty) {
+            return false;
+        }
+        let ast = self.opaque_ast();
+        match ast.node(NodeId::from_index(last)).kind {
+            Kind::Name => true,
+            Kind::Path { segments, .. } => ast
+                .list(segments)
+                .iter()
+                .all(|&seg| ast.nodes()[seg as usize].kind == Kind::Name),
+            _ => false,
         }
     }
 
@@ -626,7 +666,8 @@ impl Parser<'_> {
         if toks.0 == toks.1 {
             return Ok(false);
         }
-        for &(span, kind) in &opaques.meta_toks[toks.0 as usize..toks.1 as usize] {
+        let slice = &opaques.meta_toks[toks.0 as usize..toks.1 as usize];
+        for (index, &(span, kind)) in slice.iter().enumerate() {
             let token = crate::lexer::Token {
                 span: Span {
                     lo: lo + span.lo,
@@ -634,47 +675,78 @@ impl Parser<'_> {
                 },
                 kind,
             };
+            let at_path_start = index == 0
+                || (index == 2
+                    && slice[1].1 == TokenKind::Punct(Punct::OpenParen)
+                    && &self.src[(lo + slice[0].0.lo) as usize..(lo + slice[0].0.hi) as usize]
+                        == "unsafe");
+            let next_is_sep = slice
+                .get(index + 1)
+                .is_some_and(|&(_, next)| next == TokenKind::Punct(Punct::PathSep));
+            if at_path_start && kind == TokenKind::Opaque && !next_is_sep {
+                self.push_plain_path(token.span)?;
+                continue;
+            }
             self.attr_builder.push(self.src, token)?;
         }
         Ok(true)
     }
 
-    /// Pushes the tokens of the opaque `path` fragment at `tok` into the
-    /// open attribute capture, whose first node is `first`, where an
-    /// attribute's path starts: after the opening bracket, or inside
-    /// `cfg_attr(..)`, `cfg(..)` and `unsafe(..)`. rustc's attribute parser
-    /// takes the fragment as that path. Elsewhere it stays opaque.
+    /// Pushes the tokens of the opaque `path` fragment (or a plain-path `ty`
+    /// fragment) at `tok` into the open attribute capture, whose first node
+    /// is `first`, where an attribute's path starts: after the opening
+    /// bracket, or inside `cfg_attr(..)`, `cfg(..)`, `unsafe(..)`,
+    /// `derive(..)` and `derive_const(..)`. rustc's attribute parser takes
+    /// the fragment as that path. Elsewhere it stays opaque.
     #[cold]
     pub(super) fn attr_path(&mut self, tok: Tok, first: u32) -> PResult<bool> {
-        let is_path = self
-            .opaque_at(tok)
-            .is_some_and(|found| found.fragment == Fragment::Path);
-        if !is_path {
+        if !self.is_opaque_plain_path(&tok) || self.tok()?.is(Punct::PathSep) {
             return Ok(false);
         }
         let nodes = &self.attr_builder.nodes()[first as usize..];
-        let word = nodes.iter().find(|node| {
-            matches!(node.kind, crate::tree::NodeKind::Token(kind)
-                if !matches!(kind, TokenKind::Punct(_)))
-        });
-        let starts = match word {
-            None => true,
-            Some(word) => {
-                let word = &self.src[word.span.range()];
-                let last = nodes.last().expect("the attribute's introducer");
-                matches!(word, "cfg_attr" | "cfg" | "unsafe")
-                    && !last.is_punct(Punct::PathSep)
-                    && !last.is_punct(Punct::Eq)
-            }
+        let last = nodes.last().expect("the attribute's introducer");
+        if last.is_punct(Punct::PathSep) || last.is_punct(Punct::Eq) {
+            return Ok(false);
+        }
+        let body_start = nodes
+            .iter()
+            .position(|node| matches!(node.kind, crate::tree::NodeKind::Group(_)))
+            .map_or(nodes.len(), |index| index + 1);
+        let body = &nodes[body_start..];
+        let first_group = body
+            .iter()
+            .position(|node| matches!(node.kind, crate::tree::NodeKind::Group(_)));
+        let starts = match first_group {
+            None => body.is_empty(),
+            Some(group) => body[..group]
+                .iter()
+                .rev()
+                .find(|node| {
+                    matches!(node.kind, crate::tree::NodeKind::Token(kind)
+                        if !matches!(kind, TokenKind::Punct(_)))
+                })
+                .is_some_and(|node| {
+                    matches!(
+                        &self.src[node.span.range()],
+                        "cfg_attr" | "cfg" | "unsafe" | "derive" | "derive_const"
+                    )
+                }),
         };
         if !starts {
             return Ok(false);
         }
-        let mut lexer = crate::lexer::Lexer::at(self.src, tok.span.lo as usize);
+        self.push_plain_path(tok.span)?;
+        Ok(true)
+    }
+
+    /// Re-lexes a plain-path fragment's span into the open attribute capture,
+    /// combining `$` and `crate` back into one `$crate` token.
+    fn push_plain_path(&mut self, span: Span) -> PResult<()> {
+        let mut lexer = crate::lexer::Lexer::at(self.src, span.lo as usize);
         let mut dollar = None;
         while let Some(token) = lexer.next_token() {
             let mut token = token?;
-            if token.span.lo >= tok.span.hi {
+            if token.span.lo >= span.hi {
                 break;
             }
             // `$crate` is one token of a generated image.
@@ -687,7 +759,7 @@ impl Parser<'_> {
             }
             self.attr_builder.push(self.src, token)?;
         }
-        Ok(true)
+        Ok(())
     }
 
     /// Installs the opaque fragment at `tok` when it is one of `kinds`,

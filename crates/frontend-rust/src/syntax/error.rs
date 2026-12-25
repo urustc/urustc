@@ -274,7 +274,7 @@ impl ErrorKind {
             ForIn => "for requires in",
             StructBaseComma => "struct update base must be the last field",
             Nesting => "syntax nesting exceeds 256 levels",
-            CrateNesting => "syntax nesting exceeds 128 levels",
+            CrateNesting => "syntax nesting exceeds 1024 levels",
             Attr(kind) => kind.message(),
             AttributeEof => "unexpected end of expression",
             ExpectedIdentifier => "expected identifier",

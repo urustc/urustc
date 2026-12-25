@@ -791,8 +791,10 @@ fn import_from(
             let Some(source) = k.import_members_of(container.def) else {
                 return Attempt::Failed(err("unresolved import"));
             };
-            let own = k.modules[import.module as usize].scope;
-            if source == own || source == import.scope {
+            // A scope cannot glob-import itself (e.g., module-level `use self::*;`
+            // or `use super::m::*;`), whereas a block inside a module may
+            // glob-import its enclosing module (`source != import.scope`).
+            if source == import.scope {
                 return Attempt::Failed(err("unresolved import"));
             }
             // The `#[prelude_import]` binds nothing in the root: its

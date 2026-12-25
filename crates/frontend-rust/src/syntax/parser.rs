@@ -16,8 +16,11 @@ pub type PResult<T> = Result<T, ParseError>;
 /// stack.
 pub const NESTING_BUDGET: u32 = 256;
 
-/// The nesting budget of a crate.
-pub const CRATE_NESTING_BUDGET: u32 = 128;
+/// The nesting budget of a crate. Generated Rust code (such as ISLE decision
+/// trees in cranelift-codegen) can nest >170 `if`/`while` blocks (~350 parser
+/// frames), well within the compiler's 256 MiB stack while still diagnosing
+/// runaway recursive inputs.
+pub const CRATE_NESTING_BUDGET: u32 = 1024;
 
 /// What the parser is reading.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

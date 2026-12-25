@@ -60,6 +60,10 @@ fn empty_crate() {
 
 #[test]
 fn crate_syntax_gets_the_crate_budget() {
+    crate::on_a_deep_stack(crate_syntax_budget);
+}
+
+fn crate_syntax_budget() {
     let budget = CRATE_NESTING_BUDGET as usize;
     let cases = [
         ("", "mod m { ", "", "}"),
@@ -81,6 +85,14 @@ fn crate_syntax_gets_the_crate_budget() {
     }
     let shallow = format!("{}{}", "mod m { ".repeat(32), "}".repeat(32));
     assert!(parse_crate(&shallow).is_ok());
+    // Deeply nested decision trees (like cranelift ISLE's ~170 nested if/while
+    // blocks) parse cleanly within the crate budget.
+    let nested_ifs = format!(
+        "fn f(a: bool) {{ {}() {} }}",
+        "if a { ".repeat(180),
+        "} ".repeat(180)
+    );
+    assert!(parse_crate(&nested_ifs).is_ok());
     let expr = format!(
         "const X: u8 = {}1{};",
         "(".repeat(budget),

@@ -3097,6 +3097,15 @@ impl Session<'_> {
         let refs = std::mem::take(&mut self.opaque_refs);
         let (k, state) = self.parts();
         let edition = k.edition_of(file);
+        let grammar = match (grammar, toks.last()) {
+            (Grammar::Expr, Some(last))
+                if last.is(crate::lexer::Punct::Semi)
+                    && state.allows_trailing_semi(k, file, last.span.lo, p.ctx.lint) =>
+            {
+                Grammar::ExprAllowSemi
+            }
+            _ => grammar,
+        };
         let source = &mut k.files[file as usize];
         let lo = toks
             .first()

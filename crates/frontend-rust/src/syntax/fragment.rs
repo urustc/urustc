@@ -261,21 +261,26 @@ impl Parser<'_> {
         if is_unsafe {
             self.expect(Punct::OpenParen)?;
         }
-        self.eat(Punct::PathSep)?;
-        loop {
-            let segment = self.tok()?;
-            if !segment.is_path_segment() {
-                return Err(self.error_at(segment, ErrorKind::ExpectedPathSegment));
-            }
+        let leading = self.eat(Punct::PathSep)?;
+        let first = self.tok()?;
+        if !leading && self.is_opaque_plain_path(&first) {
             self.bump()?;
-            // `::{` and `::*` end the path before the `::` (rustc's
-            // `is_import_coupler`).
-            if !self.at(Punct::PathSep)?
-                || matches!(self.peek(1)?, next if next.is(Punct::OpenBrace) || next.is(Punct::Star))
-            {
-                break;
+        } else {
+            loop {
+                let segment = self.tok()?;
+                if !segment.is_path_segment() {
+                    return Err(self.error_at(segment, ErrorKind::ExpectedPathSegment));
+                }
+                self.bump()?;
+                // `::{` and `::*` end the path before the `::` (rustc's
+                // `is_import_coupler`).
+                if !self.at(Punct::PathSep)?
+                    || matches!(self.peek(1)?, next if next.is(Punct::OpenBrace) || next.is(Punct::Star))
+                {
+                    break;
+                }
+                self.bump()?;
             }
-            self.bump()?;
         }
         let tok = self.tok()?;
         let root = if is_open(&tok) {
