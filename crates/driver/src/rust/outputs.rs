@@ -28,7 +28,7 @@ impl<'o> Outputs<'o> {
         let (single, folder, stem) = match &options.output {
             None => (None, options.out_dir.clone(), None),
             Some(output) => (
-                (unnamed.count() <= 1).then_some(output.as_path()),
+                (unnamed.count() <= 1 && types.len() <= 1).then_some(output.as_path()),
                 output.parent().map(Path::to_owned),
                 output.file_stem().map(|stem| stem.display().to_string()),
             ),

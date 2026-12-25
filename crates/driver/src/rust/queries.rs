@@ -24,7 +24,7 @@ Options:
         --cfg SPEC          Set a configuration option
         --check-cfg SPEC    List expected configuration options
         --crate-name NAME   Name the crate
-        --crate-type TYPES  bin, lib, rlib, cdylib or proc-macro
+        --crate-type TYPES  bin, lib, rlib, dylib, cdylib or proc-macro
         --edition YEAR      2015, 2018, 2021 or 2024 (rustc's default: 2015)
         --emit KINDS        link, metadata, dep-info or llvm-ir (LowIR text),
                             each with an optional =PATH

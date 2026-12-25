@@ -48,7 +48,7 @@ impl CrateType {
 
     /// Whether building one is not supported.
     pub fn is_refused(&self) -> bool {
-        matches!(self, CrateType::Dylib | CrateType::Staticlib)
+        matches!(self, CrateType::Staticlib)
     }
 
     pub fn name(self) -> &'static str {

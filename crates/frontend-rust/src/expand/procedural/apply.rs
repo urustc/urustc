@@ -24,7 +24,7 @@ use super::server::{CALL_SITE, DEF_SITE, Input, MIXED_SITE};
 use super::tokens::{Spacing, TT, Tok};
 use super::wire::{Delimiter, Message, Writer};
 use crate::attr::{AttrInput, AttrItem, AttrKind};
-use crate::configuration::Effect;
+use crate::configuration::{AttrEffect, Effect};
 use crate::expand::attrs::{AttrWork, peek_name};
 use crate::expand::derive::{unwrapped, unwrapped_entry};
 use crate::expand::{ExpandError, InvPos, MacroKind, Pending, Session};
@@ -33,6 +33,7 @@ use crate::names::collect::Assoc;
 use crate::names::{NONE, NameError};
 use crate::syntax::generated::ItemContext;
 use crate::syntax::{Ast, AttrCapture, ItemKind, Kind, NodeId};
+use crate::tree::Style;
 
 const FILE_MODULE: &str = "file modules in proc macro input are unstable";
 
@@ -203,6 +204,7 @@ impl Session<'_> {
             inners: Vec::new(),
         };
         let mut out = Vec::new();
+        let inner = |capture: &AttrCapture| capture.style == Style::Inner;
         for effect in effects.iter() {
             if state.is_course_derived(forest, src, file, &effect.attr) {
                 consumed.get_or_insert(effect.attr.span.lo);
@@ -214,6 +216,10 @@ impl Session<'_> {
             let Some(capture) = captures.iter().find(|c| c.span == effect.attr.span) else {
                 continue;
             };
+            // It stays in the item's body.
+            if inner(capture) {
+                continue;
+            }
             match (effect.parent, effect.attr.kind) {
                 (None, _) => {
                     let close = capture.span.hi;
@@ -225,7 +231,7 @@ impl Session<'_> {
         }
         let item = unwrapped_entry(ast, w.outer);
         let span = ast.node(item).span;
-        let lo = (captures.iter().map(|c| c.span.hi))
+        let lo = (captures.iter().filter(|c| !inner(c)).map(|c| c.span.hi))
             .fold(span.lo, u32::max)
             .min(span.hi);
         let edits = match configured {
@@ -233,7 +239,16 @@ impl Session<'_> {
                 let at = (w.outer, item);
                 configured_edits(&mut input, (ast, src, state), &source.configured, at)
             }
-            false => Vec::new(),
+            false => {
+                let mut edits = Vec::new();
+                inner_edits(&mut input, &captures, &effects, &mut edits);
+                if let Some(body) = attributed_body(ast, item) {
+                    let effects = (state.effective_attrs(ast, src, file, body)).unwrap_or_default();
+                    let captures = layer_captures(ast, body);
+                    inner_edits(&mut input, &captures, &effects, &mut edits);
+                }
+                edits
+            }
         };
         let trees = input.range(lo, span.hi);
         out.extend(apply_edits(&mut input, trees, &edits));
@@ -294,12 +309,15 @@ fn layer_captures(ast: &Ast, mut node: NodeId) -> Vec<AttrCapture> {
 }
 
 /// Attribute `item`, which the `cfg_attr` captured at `capture` selects,
-/// framed as its own `#[...]` with the `cfg_attr`'s `#` and brackets.
+/// framed as its own `#[...]` with the `cfg_attr`'s `#` and brackets, and
+/// with its `!` when it is an inner one.
 fn framed(input: &mut Input<'_>, capture: &AttrCapture, item: &AttrItem) -> Vec<TT> {
     let forest = input.forest;
     let pound = *forest.node(capture.first);
     let mut bracket = capture.first + 1;
+    let mut bang = None;
     if forest.node(bracket).is_punct(Punct::Not) {
+        bang = Some(forest.node(bracket).span);
         bracket += 1;
     }
     let group = *forest.node(bracket);
@@ -313,23 +331,73 @@ fn framed(input: &mut Input<'_>, capture: &AttrCapture, item: &AttrItem) -> Vec<
     let open = input.span(group.span.lo, group.span.lo + 1);
     let close = input.span(group.span.hi - 1, group.span.hi);
     let entire = input.span(group.span.lo, group.span.hi);
-    vec![
-        TT::Token {
-            tok: Tok::Op("#"),
-            span: hash,
+    let mut trees = vec![TT::Token {
+        tok: Tok::Op("#"),
+        span: hash,
+        spacing: match bang {
+            Some(_) => Spacing::Joint,
+            None => Spacing::Alone,
+        },
+    }];
+    if let Some(bang) = bang {
+        trees.push(TT::Token {
+            tok: Tok::Op("!"),
+            span: input.span(bang.lo, bang.hi),
             spacing: Spacing::Alone,
-        },
-        TT::Group {
-            delim: Delimiter::Bracket,
-            open,
-            close,
-            entire,
-            open_spacing: Spacing::Alone,
-            close_spacing: Spacing::Alone,
-            stream,
-            capture: None,
-        },
-    ]
+        });
+    }
+    trees.push(TT::Group {
+        delim: Delimiter::Bracket,
+        open,
+        close,
+        entire,
+        open_spacing: Spacing::Alone,
+        close_spacing: Spacing::Alone,
+        stream,
+        capture: None,
+    });
+    trees
+}
+
+/// Adds the edits that configuration makes to the inner attributes among
+/// `captures`, which an item starts its body with: a `cfg` is gone, and a
+/// `cfg_attr` becomes the attributes among `effects` it selects. Any other
+/// stays as it is.
+fn inner_edits(
+    input: &mut Input<'_>,
+    captures: &[AttrCapture],
+    effects: &[AttrEffect],
+    edits: &mut Vec<Edit>,
+) {
+    for capture in captures.iter().filter(|c| c.style == Style::Inner) {
+        let name = peek_name(input.forest, input.text, capture.first, capture.after);
+        if !matches!(name, Some(("cfg" | "cfg_attr", false))) {
+            continue;
+        }
+        let mut trees = Vec::new();
+        for effect in effects.iter().filter(|e| e.attr.span == capture.span) {
+            if let (Some(_), AttrKind::Normal(item)) = (effect.parent, effect.attr.kind) {
+                trees.extend(framed(input, capture, &item));
+            }
+        }
+        edits.push(Edit {
+            lo: capture.span.lo,
+            hi: capture.span.hi,
+            kind: EditKind::Replace(trees),
+        });
+    }
+}
+
+/// The body of function `item`, when it starts with inner attributes,
+/// which are the function's.
+fn attributed_body(ast: &Ast, item: NodeId) -> Option<NodeId> {
+    let Kind::Item(id) = ast.node(item).kind else {
+        return None;
+    };
+    let ItemKind::Function(signature) = ast.item(id).kind else {
+        return None;
+    };
+    (signature.body).filter(|&body| matches!(ast.node(body).kind, Kind::Attributed { .. }))
 }
 
 /// The edits configuration makes to derive target `item`, attributed

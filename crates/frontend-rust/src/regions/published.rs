@@ -84,6 +84,9 @@ impl RegionFold for Fill<'_> {
             _ if args != List::EMPTY => return args,
             TyKind::Closure { id, .. } => rty::env_regions(types, id),
             TyKind::Adt { def, .. } => (self.rt.adt_lifetimes.get(&def)).map_or(0, |&n| n as usize),
+            TyKind::FnItem { def, .. } => {
+                (self.rt.fn_lifetimes.get(&def)).map_or(0, |&n| n as usize)
+            }
             _ => 0,
         };
         types.intern_list(&vec![Region::STATIC.raw(); count])

@@ -37,8 +37,8 @@ use super::{
 use crate::attr::{AttrInput, AttrKind};
 use crate::lexer::{Lexer, Punct, Span, Token, TokenKind};
 use crate::names::{NONE, NameError, walk};
-use crate::syntax::generated::{Grammar, ItemContext};
-use crate::syntax::{Ast, ItemKind, Kind, NodeId, Shape, TyFlavor, classify};
+use crate::syntax::generated::{Grammar, ItemContext, OpaqueRef};
+use crate::syntax::{Ast, ItemKind, Kind, NodeId, Shape, Tok, TyFlavor, classify};
 use crate::tree::{NodeKind, ident_name};
 
 const PATH_LIST: &str = "derive requires a parenthesized path list";
@@ -1710,6 +1710,7 @@ impl Session<'_> {
         let unit_edition = k.edition_of(file);
         let src_len = state.files[file as usize].src_len;
         let mut made: Vec<(u32, u32, crate::edition::Edition)> = Vec::new();
+        let mut copied_ranges: Vec<(u32, u32, u32)> = Vec::new();
         // Precompute copied token editions before appending mutates `text`
         // (and `origins`), while `text` already contains every `orig_span`.
         let mut impl_lo = k.files[file as usize].text.len() as u32;
@@ -1718,6 +1719,9 @@ impl Session<'_> {
             for &(rel_lo, rel_hi, orig_span) in &spelling.spans {
                 let abs_lo = impl_lo + rel_lo;
                 let abs_hi = impl_lo + rel_hi;
+                if orig_span.lo < orig_span.hi {
+                    copied_ranges.push((abs_lo, orig_span.lo, orig_span.hi));
+                }
                 if orig_span.hi <= src_len {
                     if unit_edition != crate::edition::Edition::LIBRARY {
                         made.push((abs_lo, abs_hi, unit_edition));
@@ -1798,36 +1802,136 @@ impl Session<'_> {
                 src_hi: to,
                 context: INHERIT,
             });
+            copied_ranges.push((lo, from, to));
         }
+        let opaque_spans = self.copy_derived_opaques(file, &copied_ranges);
         self.toks.clear();
-        self.opaque_refs.clear();
-        let mut dollars: Vec<(u32, Dollar)> = Vec::new();
         let text = &self.c.krate.files[file as usize].text;
-        let mut lexer = Lexer::at(text, start as usize);
-        while let Some(Ok(mut token)) = lexer.next_token() {
-            if is_dollar_crate(text, &token) {
-                // One `$crate` token, as its macro transcribed it.
-                lexer.next_token();
-                token.kind = TokenKind::Ident;
-                token.span.hi += CRATE.len() as u32;
-                if token.span.lo < range.0
-                    && let Some(site) = read_site(&text[token.span.hi as usize..])
-                {
-                    dollars.push((token.span.lo, site));
-                }
-            }
-            if !matches!(
-                token.kind,
-                TokenKind::Whitespace | TokenKind::LineComment | TokenKind::BlockComment
-            ) {
-                self.toks.push(classify(text, token.span, token.kind));
-            }
-        }
+        let dollars = lex_derived(text, start, range.0, &opaque_spans, &mut self.toks);
         for (lo, site) in dollars {
             self.state().dollar_sites.insert((file, lo), site);
         }
         range
     }
+
+    /// Copies and remaps opaque fragment references from `copied_ranges`
+    /// (`(dest_lo, orig_lo, orig_hi)`) into `self.opaque_refs` and
+    /// `state.files[file].opaques`, returning `(lo, hi)` byte spans of each
+    /// remapped opaque fragment sorted by `lo`.
+    fn copy_derived_opaques(
+        &mut self,
+        file: u32,
+        copied_ranges: &[(u32, u32, u32)],
+    ) -> Vec<(u32, u32)> {
+        self.opaque_refs.clear();
+        let state = self.state();
+        let info = &mut state.files[file as usize];
+        if info.opaques.is_empty() || copied_ranges.is_empty() {
+            return Vec::new();
+        }
+        let captures = &state.engine.macros.captures;
+        let capture_len = |id: u32| match captures[id as usize].spelling {
+            crate::macros::Spelling::Source(a, b) | crate::macros::Spelling::Image(a, b) => b - a,
+        };
+        let mut remapped: Vec<(OpaqueRef, u32)> = Vec::new();
+        for &(dest_lo, orig_lo, orig_hi) in copied_ranges {
+            let from = info.opaques.partition_point(|r| r.lo < orig_lo);
+            let to = info.opaques.partition_point(|r| r.lo < orig_hi).max(from);
+            for r in &info.opaques[from..to] {
+                let len = capture_len(r.capture);
+                if r.lo + len <= orig_hi {
+                    let lo = r.lo - orig_lo + dest_lo;
+                    remapped.push((OpaqueRef { lo, ..*r }, lo + len));
+                }
+            }
+        }
+        if remapped.is_empty() {
+            return Vec::new();
+        }
+        remapped.sort_by_key(|(r, _)| r.lo);
+        let refs: Vec<OpaqueRef> = remapped.iter().map(|&(r, _)| r).collect();
+        let spans: Vec<(u32, u32)> = remapped.iter().map(|&(r, hi)| (r.lo, hi)).collect();
+        info.opaques.extend_from_slice(&refs);
+        self.opaque_refs = refs;
+        spans
+    }
+}
+
+/// Lexes appended derived text from `start`, emitting `TokenKind::Opaque` for
+/// remapped opaque fragments in `opaque_spans` (sorted by `lo`) and recording
+/// `$crate` sites before `copy_start`.
+fn lex_derived(
+    text: &str,
+    start: u32,
+    copy_start: u32,
+    opaque_spans: &[(u32, u32)],
+    toks: &mut Vec<Tok>,
+) -> Vec<(u32, Dollar)> {
+    let mut dollars = Vec::new();
+    let mut ref_idx = 0usize;
+    let mut lexer = Lexer::at(text, start as usize);
+    while let Some(Ok(mut token)) = lexer.next_token() {
+        if matches!(
+            token.kind,
+            TokenKind::Whitespace | TokenKind::LineComment | TokenKind::BlockComment
+        ) {
+            continue;
+        }
+        let mut consumed_by_opaque = false;
+        while let Some(&(op_lo, op_hi)) = opaque_spans.get(ref_idx) {
+            if op_lo > token.span.lo {
+                break;
+            }
+            toks.push(Tok {
+                span: Span {
+                    lo: op_lo,
+                    hi: op_hi,
+                },
+                kind: Some(TokenKind::Opaque),
+                kw: None,
+            });
+            ref_idx += 1;
+            if op_lo < op_hi {
+                while opaque_spans.get(ref_idx).is_some_and(|&(lo, _)| lo < op_hi) {
+                    ref_idx += 1;
+                }
+                if op_hi > token.span.lo {
+                    lexer = Lexer::at(text, op_hi as usize);
+                    consumed_by_opaque = true;
+                    break;
+                }
+            }
+        }
+        if consumed_by_opaque {
+            continue;
+        }
+        if is_dollar_crate(text, &token) {
+            // One `$crate` token, as its macro transcribed it.
+            lexer.next_token();
+            token.kind = TokenKind::Ident;
+            token.span.hi += CRATE.len() as u32;
+            if token.span.lo < copy_start
+                && let Some(site) = read_site(&text[token.span.hi as usize..])
+            {
+                dollars.push((token.span.lo, site));
+            }
+        }
+        toks.push(classify(text, token.span, token.kind));
+    }
+    while let Some(&(op_lo, op_hi)) = opaque_spans.get(ref_idx) {
+        if op_lo == op_hi {
+            toks.push(Tok {
+                span: Span {
+                    lo: op_lo,
+                    hi: op_hi,
+                },
+                kind: Some(TokenKind::Opaque),
+                kw: None,
+            });
+        }
+        ref_idx += 1;
+    }
+    dollars
 }
 
 /// Derive helper attributes in scope: `names` are inert inside the text

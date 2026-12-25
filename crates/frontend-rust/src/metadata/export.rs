@@ -3176,16 +3176,14 @@ impl Encoder<'_> {
                 self.types.vu32(elem);
                 self.types.vu32(len);
             }
-            // A function item names its declaration (templates).
+            // A function item names its declaration (templates and hidden
+            // result types).
             TyKind::FnItem {
                 def,
                 sig,
                 args,
                 targs,
             } => {
-                if args != crate::types::ty::List::EMPTY {
-                    return Err("generic function items in body templates");
-                }
                 if let Some(missing) = self.opaque_of(def) {
                     return Err(missing);
                 }
@@ -3199,12 +3197,21 @@ impl Encoder<'_> {
                     return Err("callable values in body templates");
                 }
                 let sig = self.encode(sig)?;
+                let args = if args == self.typed.types.item_marker {
+                    self.region_words_short(crate::types::ty::List::EMPTY)?
+                } else {
+                    self.region_words_short(args)?
+                };
                 let targs = self.encode_list_short(targs)?;
                 start = self.types.position();
                 self.types.u8(tag::FN_ITEM);
                 self.types.vu32(krate);
                 self.types.vu32(ordinal);
                 self.types.vu32(sig);
+                self.types.vu32(args.len() as u32);
+                for &a in args.iter() {
+                    self.types.vregion(a);
+                }
                 self.types.vu32(targs.len() as u32);
                 for &i in targs.iter() {
                     self.types.vu32(i);

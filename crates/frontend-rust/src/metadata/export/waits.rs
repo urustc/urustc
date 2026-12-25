@@ -101,6 +101,9 @@ impl Encoder<'_> {
             return;
         };
         for (c, artifact) in (0..).zip(&imported.graph.crates) {
+            if !imported.is_linked(c) {
+                continue;
+            }
             let Some(krate) = imported
                 .crate_in(c, home)
                 .filter(|_| artifact.source.is_some())

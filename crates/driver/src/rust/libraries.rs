@@ -286,10 +286,19 @@ pub fn archives(set: &Set, crates: &[Linked], folders: &[PathBuf]) -> Result<Vec
     for Linked { id, path, .. } in crates {
         let is = |path: &Path| Artifact::identify(path).is_ok_and(|known| known == *id);
         let beside = path.with_extension("rlib");
+        let beside_dylib = path.with_extension(HOST);
         let archive = match path.extension().is_some_and(|e| e == "rlib") {
             true => Some(path.clone()),
             false if is(&beside) => Some(beside),
-            false => search.find(id, "rlib").filter(|path| is(path)),
+            false => search.find(id, "rlib").filter(|path| is(path)).or_else(|| {
+                if path.extension().is_some_and(|e| e == HOST) && is(path) {
+                    Some(path.clone())
+                } else if is(&beside_dylib) {
+                    Some(beside_dylib)
+                } else {
+                    search.find(id, HOST).filter(|path| is(path))
+                }
+            }),
         };
         let Some(archive) = archive else {
             return Err(format!(

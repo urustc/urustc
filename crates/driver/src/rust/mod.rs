@@ -199,7 +199,9 @@ fn build(
     }
     outputs.check();
     outputs.prepare()?;
-    let library = types.contains(&CrateType::Rlib);
+    let library = types
+        .iter()
+        .any(|kind| matches!(kind, CrateType::Rlib | CrateType::Dylib));
     let hosts = types.contains(&CrateType::ProcMacro);
     let unit = Unit {
         root,
@@ -225,7 +227,9 @@ fn build(
         wants: Wants {
             object: outputs.wants(Emit::Link),
             placement: Placement {
-                pic: types.contains(&CrateType::Cdylib),
+                pic: types
+                    .iter()
+                    .any(|kind| matches!(kind, CrateType::Cdylib | CrateType::Dylib)),
                 // A library's archive may be linked in one, too.
                 loaded: types
                     .iter()
@@ -262,8 +266,11 @@ fn write(
     if outputs.wants(Emit::Ir) {
         outputs::write(&outputs.text(Emit::Ir, "ll"), &outcome.text, Emit::Ir)?;
     }
+    let library = types
+        .iter()
+        .any(|kind| matches!(kind, CrateType::Rlib | CrateType::Dylib));
     // A library's is written already. A program's states nothing.
-    if outputs.wants(Emit::Metadata) && !types.contains(&CrateType::Rlib) {
+    if outputs.wants(Emit::Metadata) && !library {
         outputs::write(&outputs.metadata(), &outcome.metadata, Emit::Metadata)?;
     }
     if !outputs.wants(Emit::Link) {
@@ -307,9 +314,11 @@ fn link(
         .collect();
     let inputs = link::Inputs {
         output: path,
+        shared: matches!(kind, CrateType::Cdylib | CrateType::Dylib),
         exports: (kind == CrateType::Cdylib).then_some(outcome.link.exports.as_slice()),
         object: &outcome.code,
-        interface: (kind == CrateType::ProcMacro).then_some(outcome.metadata.as_slice()),
+        interface: matches!(kind, CrateType::ProcMacro | CrateType::Dylib)
+            .then_some(outcome.metadata.as_slice()),
         archives: &archives,
         kept: &kept,
         native: &native,

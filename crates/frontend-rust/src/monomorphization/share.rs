@@ -22,7 +22,6 @@
 use super::{Instance, Walk};
 use crate::lower::LResult;
 use crate::lowered::is_closure;
-use crate::metadata::import::Imported;
 use crate::metadata::pack::{Lanes, hash};
 use crate::metadata::{DeclKind, ROOT};
 use crate::names::{Crate, DefKind, FxMap, NONE};
@@ -67,27 +66,6 @@ fn identity(name: &str, disambiguator: &str) -> u64 {
     hash(&[name.as_bytes(), disambiguator.as_bytes()]) as u64
 }
 
-/// The libraries of the graph that a program with the unit is linked with:
-/// those its source names, and those they name.
-fn linked(imported: &Imported) -> Vec<bool> {
-    let crates = &imported.graph.crates;
-    let mut linked = vec![false; crates.len()];
-    for c in imported.named() {
-        linked[c as usize] = true;
-    }
-    for c in (0..crates.len())
-        .rev()
-        .filter(|&c| !crates[c].hosts_macros())
-    {
-        if linked[c] {
-            let uses = crates[c].link.uses.iter();
-            uses.filter_map(|&at| crates[c].deps.get(at as usize))
-                .for_each(|&dep| linked[dep as usize] = true);
-        }
-    }
-    linked
-}
-
 /// Adds region `r`: a bound one's place, as rustc keeps it in identities.
 fn region(key: &mut Lanes, r: Region) {
     let word = r.as_bound();
@@ -107,12 +85,10 @@ impl Sharing {
     ) -> Sharing {
         let imported = &k.imported;
         let crates = &imported.graph.crates;
-        let linked = linked(imported);
         let serves = |&c: &u32| {
-            let c = c as usize;
-            let link = &crates[c].link;
+            let link = &crates[c as usize].link;
             let agrees = link.checks == checks && link.unwind == unwind;
-            linked[c] && agrees && crates[c].shares_instances()
+            imported.is_linked(c) && agrees && crates[c as usize].shares_instances()
         };
         Sharing {
             crates: (crates.iter())

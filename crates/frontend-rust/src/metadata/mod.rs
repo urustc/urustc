@@ -331,7 +331,7 @@ pub const TARGET: u32 = 1;
 /// is loaded, before anything links.
 pub const ABI: u8 = 1;
 /// The artifact schema version, at bytes 13..15.
-pub const VERSION: u16 = 47;
+pub const VERSION: u16 = 48;
 pub const GENERATED_ROW: u16 = 16;
 
 /// The version word of an artifact with source descriptor `profile`.
@@ -557,12 +557,14 @@ pub enum TypeRecord {
         args: Vec<u32>,
         targs: Vec<u32>,
     },
-    /// A function declaration `(crate, ordinal)`, its signature record
-    /// and its type argument records.
+    /// A function declaration `(crate, ordinal)`, its signature record,
+    /// its early-bound lifetime arguments (version 48) and its type
+    /// argument records.
     FnItem {
         krate: u32,
         ordinal: u32,
         sig: u32,
+        args: Vec<u32>,
         targs: Vec<u32>,
     },
     /// A type parameter: its definition's ordinal in this artifact (a
@@ -2730,12 +2732,14 @@ fn read_type(r: &mut Reader<'_>) -> WResult<TypeRecord> {
         }
         tag::FN_ITEM => {
             let (krate, ordinal, sig) = (r.vu32()?, r.vu32()?, r.vu32()?);
+            let args = read_regions(r)?;
             let n = r.vcount(1)?;
             let targs = r.list(n, |r| r.vu32())?;
             TypeRecord::FnItem {
                 krate,
                 ordinal,
                 sig,
+                args,
                 targs,
             }
         }

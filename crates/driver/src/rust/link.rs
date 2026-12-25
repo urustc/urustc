@@ -10,11 +10,14 @@ use super::options::{NativeLibrary, Options, Strip};
 /// What is linked besides the options' own libraries and arguments.
 pub struct Inputs<'i> {
     pub output: &'i Path,
-    /// The symbols a shared object shows; `None` links a program.
+    /// Whether the link produces a shared object (`cdylib` or `dylib`).
+    pub shared: bool,
+    /// The symbols a `cdylib` shared object shows via a version script;
+    /// `None` keeps all global symbols (for a program or `dylib`).
     pub exports: Option<&'i [String]>,
     /// The unit's object.
     pub object: &'i [u8],
-    /// The metadata of a macro crate, which its host keeps.
+    /// The metadata of a macro crate or `dylib`, kept in `.urustc`.
     pub interface: Option<&'i [u8]>,
     /// The archives of the crates it needs, dependents first.
     pub archives: &'i [PathBuf],
@@ -50,6 +53,19 @@ pub fn run(options: &Options, inputs: &Inputs<'_>) -> Result<(), String> {
         }
         if let Some(exports) = inputs.exports {
             write(&script, version_script(exports).as_bytes())?;
+            let mut flag = OsString::from("-Wl,--version-script=");
+            flag.push(&script);
+            args.push(flag);
+        } else if inputs.shared {
+            // A Rust `dylib` exports every global symbol its own object
+            // defines while keeping statically linked `rlib` dependencies
+            // local so their non-PIC internal relocations link cleanly and
+            // do not clash with downstream crates' static `std`.
+            let owned: Vec<String> = super::object::definitions(inputs.object)
+                .into_iter()
+                .filter_map(|name| std::str::from_utf8(name).ok().map(str::to_owned))
+                .collect();
+            write(&script, version_script(&owned).as_bytes())?;
             let mut flag = OsString::from("-Wl,--version-script=");
             flag.push(&script);
             args.push(flag);
@@ -109,8 +125,15 @@ fn spawn(options: &Options, args: Vec<OsString>) -> Result<(), String> {
 fn arguments(options: &Options, inputs: &Inputs<'_>, object: &Path) -> Vec<OsString> {
     let codegen = &options.codegen;
     let mut args: Vec<OsString> = Vec::new();
-    if inputs.exports.is_some() {
+    if inputs.shared {
         args.push("-shared".into());
+        if inputs.exports.is_none()
+            && let Some(name) = inputs.output.file_name()
+        {
+            let mut soname = OsString::from("-Wl,-soname,");
+            soname.push(name);
+            args.push(soname);
+        }
     }
     if codegen.linker.is_none() && has_lld() {
         args.push("-fuse-ld=lld".into());
@@ -193,6 +216,7 @@ mod tests {
         };
         let inputs = Inputs {
             output: "p".as_ref(),
+            shared: false,
             exports: None,
             object: &[],
             interface: None,

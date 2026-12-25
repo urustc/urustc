@@ -2425,7 +2425,7 @@ impl Types {
                 args: if args == self.item_marker && args != List::EMPTY {
                     List::EMPTY
                 } else {
-                    args
+                    self.subst_region_list(args, s, depth, memo.open)
                 },
                 targs: self.subst_list(targs, s, depth, memo),
             },
@@ -2646,12 +2646,24 @@ impl Types {
                 sig,
                 args,
                 targs,
-            } => TyKind::FnItem {
-                def,
-                sig,
-                args,
-                targs: list(self, targs, cutoff),
-            },
+            } => {
+                let args = if args == List::EMPTY || args == self.item_marker {
+                    args
+                } else {
+                    let raws: Vec<u32> = self
+                        .list(args)
+                        .iter()
+                        .map(|&raw| region(Region::from_raw(raw)).raw())
+                        .collect();
+                    self.intern_list(&raws)
+                };
+                TyKind::FnItem {
+                    def,
+                    sig,
+                    args,
+                    targs: list(self, targs, cutoff),
+                }
+            }
             TyKind::Adt { def, args, targs } => {
                 let raws: Vec<u32> = self
                     .list(args)

@@ -691,8 +691,8 @@ impl Cx<'_> {
             return Vec::new();
         };
         let mut all = Vec::new();
-        let sources =
-            (imported.graph.crates.iter().enumerate()).filter(|(_, a)| a.source.is_some());
+        let sources = (imported.graph.crates.iter().enumerate())
+            .filter(|&(c, a)| a.source.is_some() && imported.is_linked(c as u32));
         for (c, artifact) in sources {
             let c = c as u32;
             let Some(krate) = imported.crate_in(c, target) else {

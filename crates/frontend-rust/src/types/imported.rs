@@ -1635,16 +1635,18 @@ impl Cx<'_> {
                 krate,
                 ordinal,
                 sig,
+                args,
                 targs,
             } => {
                 let def = self.k.imported.def_in(c, krate, ordinal);
                 let sig = self.import_type(c, sig)?;
+                let args = self.out.types.intern_list(&args);
                 let targs = self.import_types(c, &targs)?;
                 self.out.decoding.callees.push(def);
                 self.out.types.intern(TyKind::FnItem {
                     def,
                     sig,
-                    args: List::EMPTY,
+                    args,
                     targs,
                 })
             }

@@ -1267,16 +1267,17 @@ fn bind_decided(
         return bind_single(k, w, id, found, false);
     };
     let import = k.imports[id as usize];
-    if !import.underscore && import.site == NONE {
+    let has_wide = found.iter().any(|b| {
+        !b.ambiguous
+            && k.accessible(b.access, import.module)
+            && k.accessible(b.access, k.access_module(import.access))
+            && k.within_access(import.access, b.access)
+    });
+    if !import.underscore && import.site == NONE && has_wide {
         for &b in found {
             let free = (k.binding(import.scope, b.ns, import.name))
                 .is_none_or(|e| e.origin == Origin::Glob);
-            if free
-                && !b.ambiguous
-                && k.accessible(b.access, import.module)
-                && k.accessible(b.access, k.access_module(import.access))
-                && k.within_access(import.access, b.access)
-            {
+            if free && !b.ambiguous && k.accessible(b.access, import.module) {
                 bind_import(k, w, id, b);
                 *w.bound.entry(id).or_default() |= 1 << b.ns as u8;
             }

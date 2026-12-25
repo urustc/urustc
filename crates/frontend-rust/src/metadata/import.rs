@@ -56,6 +56,9 @@ pub struct Imported {
     extensions: crate::names::FxMap<u32, Vec<(u32, super::MemberRecord)>>,
     /// Per graph crate, whether the client's source names it.
     named: Vec<bool>,
+    /// Per graph crate, whether it is linked into the client (named directly
+    /// by source or transitively used by a linked crate).
+    linked: Vec<bool>,
 }
 
 /// A crate's identity word in type identities: FNV-1a over its name and
@@ -379,7 +382,42 @@ impl Imported {
     pub fn name_root(&mut self, root: u32) {
         if let Ok(c) = self.roots.binary_search(&root) {
             self.named[c] = true;
+            self.mark_linked(c as u32);
         }
+    }
+
+    /// Marks graph crate `start` and the dependencies it links as linked.
+    fn mark_linked(&mut self, start: u32) {
+        if self.linked[start as usize] {
+            return;
+        }
+        let mut stack = vec![start];
+        while let Some(c) = stack.pop() {
+            if std::mem::replace(&mut self.linked[c as usize], true) {
+                continue;
+            }
+            let artifact = &self.graph.crates[c as usize];
+            if artifact.hosts_macros() {
+                continue;
+            }
+            // Hosted sysroot libraries need every dependency they were
+            // compiled against (`std` does not name its panic runtime).
+            if artifact.disambiguator == "hosted" {
+                stack.extend_from_slice(&artifact.deps);
+            } else {
+                for &at in &artifact.link.uses {
+                    if let Some(&dep) = artifact.deps.get(at as usize) {
+                        stack.push(dep);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Whether graph crate `c` is linked into the client (named directly by
+    /// source or transitively used by a linked crate).
+    pub fn is_linked(&self, c: u32) -> bool {
+        self.linked.get(c as usize).copied().unwrap_or(false)
     }
 
     /// The graph crates that the client's source names.
@@ -912,6 +950,7 @@ pub fn publish(k: &mut Crate, graph: Graph) {
     imported.primitive_bindings = primitives;
     imported.unnamed = k.underscore_imports.len();
     imported.named = vec![false; imported.roots.len()];
+    imported.linked = vec![false; imported.roots.len()];
     for (alias, c, entry) in &imported.graph.externs {
         if *entry == Entry::Never {
             continue;
