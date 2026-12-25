@@ -1048,7 +1048,7 @@ impl Resolver<'_> {
         // An argument-position `impl` type's synthetic parameter is
         // anonymous: an unnameable name, no binding ([`super::apit`]).
         if let Some(source) = source {
-            let spelling = format!("#impl-trait-{}-{}", ctx.file, source.index());
+            let spelling = format!("{}{}-{}", super::apit::ANONYMOUS, ctx.file, source.index());
             let name = self.k.names.intern_ident(&spelling);
             let at = Some((ctx.file, source.index()));
             self.k.new_def(

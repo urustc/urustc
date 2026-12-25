@@ -450,7 +450,11 @@ impl Imported {
             return None;
         };
         let (file, line, column) = site?;
-        let path = self.artifact(c).site_files().get(file as usize)?;
+        let artifact = self.artifact(c);
+        let path = artifact.site_files().get(file as usize)?;
+        let line = artifact
+            .line(line)
+            .unwrap_or_else(|error| super::refuse(error));
         Some((path.to_string(), line, column))
     }
 

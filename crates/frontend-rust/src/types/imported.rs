@@ -2275,6 +2275,10 @@ impl crate::metadata::template::Decode for TemplateMap<'_, '_> {
         self.cx.k.imported.artifact(self.c).site_files().len() as u32
     }
 
+    fn line(&self, row: u32) -> crate::metadata::wire::WResult<u32> {
+        self.cx.k.imported.artifact(self.c).line(row)
+    }
+
     fn text(&mut self, bytes: &[u8]) -> u32 {
         self.cx.out.patterns.push_text(bytes)
     }

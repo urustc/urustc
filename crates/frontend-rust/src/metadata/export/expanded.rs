@@ -32,6 +32,7 @@ impl Encoder<'_> {
         };
         let view = BodyView {
             origin: &origin,
+            numbered: true,
             literal: &literal,
             locals: &body.locals,
             values: &body.values,

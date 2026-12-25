@@ -13,8 +13,9 @@
 
 use super::wire::Writer;
 use super::{Head, section};
-use crate::names::FxMap;
+use crate::names::apit::ANONYMOUS;
 use crate::names::intern::NameId;
+use crate::names::{Def, DefKind, FxMap};
 
 /// The names section under construction: each distinct name once, in
 /// first-use order.
@@ -23,6 +24,10 @@ pub struct Names {
     ids: FxMap<NameId, u32>,
     ends: Vec<u32>,
     text: Vec<u8>,
+    /// The names of `impl Trait` parameters, by position.
+    anonymous: Vec<u32>,
+    /// The scope of the function that has the last one, and its position.
+    last: (u32, usize),
 }
 
 impl Names {
@@ -31,10 +36,34 @@ impl Names {
         if let Some(&id) = self.ids.get(&name) {
             return id;
         }
+        let id = self.add(text);
+        self.ids.insert(name, id);
+        id
+    }
+
+    /// The name of definition `d`, whose text is `text`. An `impl Trait`
+    /// parameter's holds its syntax node, which any edit before it changes:
+    /// its position among its function's, defined in a row, stands for it.
+    pub fn of(&mut self, d: &Def, text: &str) -> u32 {
+        if d.kind != DefKind::Generic || !text.starts_with(ANONYMOUS) {
+            return self.id(d.name, text);
+        }
+        let position = match self.last.0 == d.scope {
+            true => self.last.1 + 1,
+            false => 0,
+        };
+        self.last = (d.scope, position);
+        if position == self.anonymous.len() {
+            let id = self.add(&format!("{ANONYMOUS}{position}"));
+            self.anonymous.push(id);
+        }
+        self.anonymous[position]
+    }
+
+    fn add(&mut self, text: &str) -> u32 {
         let id = self.ends.len() as u32;
         self.text.extend_from_slice(text.as_bytes());
         self.ends.push(self.text.len() as u32);
-        self.ids.insert(name, id);
         id
     }
 

@@ -8,9 +8,13 @@
 //! template    SIGNATURE:u32 RESULT:u32 (type records)
 //!             N LOCAL*N  N VALUE*N  N STMT*N  N BLOCK*N  N PROJECTION*N
 //!             N NODE*N                       the promoted borrows' statement nodes
-//!             N (NODE FILE LINE COLUMN)*N    call sites by node (version 19)
 //!             N (VIEW PLACE)*N               its guards' binding views (version 27)
+//!             N (ROW (NODE FILE COLUMN)*N)?  call sites by node (version 19): the
+//!                                            first one's line is in row ROW (version 50)
 //! ```
+//!
+//! A node is the body's own number for a place in its source, from 1 in the
+//! order the template first names them (version 50).
 //!
 //! A guard's statements (version 27) index the body's binding views: a
 //! view's binding (`BindView`), a guard's start, and its success with
@@ -21,8 +25,9 @@
 //! the client's values name its own text values.
 //!
 //! A call site is a call statement's node whose callee may take a
-//! caller location: its path's index in the files section, its line and
-//! its column, as the client cannot locate provider nodes.
+//! caller location: its path's index in the files section, its line's row
+//! ([`super::lines`]) and its column, as the client cannot locate provider
+//! nodes.
 //!
 //! An inline assembly block's callee (version 29) carries its typed
 //! record inline, which the client adds to its own blocks:
@@ -53,7 +58,7 @@ use crate::bodies::{
     Value, ViewBind,
 };
 use crate::literal::FloatTy;
-use crate::names::NONE;
+use crate::names::{FxMap, NONE};
 use crate::syntax::AsmDir;
 use crate::syntax::BinOp;
 use crate::types::asm::{AsmOperand, AsmPiece, AsmRecord, AsmReg, RegClass};
@@ -288,6 +293,8 @@ pub trait Encode {
     fn site(&mut self, at: (u32, u32), callee: u32) -> Option<(u32, u32, u32)>;
     /// The location of the check at `at`, whose failure panics there.
     fn check_site(&mut self, at: (u32, u32)) -> Option<(u32, u32, u32)>;
+    /// The first of the rows that `lines` take in the lines section.
+    fn lines(&mut self, lines: &mut dyn Iterator<Item = u32>) -> u32;
     /// The bytes of string literal `lit` of source file `file`, a C
     /// string's with its terminator (version 24).
     fn text(&mut self, literal: (u32, u32)) -> Result<Vec<u8>, Refused>;
@@ -322,6 +329,8 @@ pub trait Decode {
     fn const_param(&mut self, krate: u32, ordinal: u32) -> WResult<u32>;
     /// The size of the provider's files section (version 19).
     fn site_files(&self) -> u32;
+    /// The line in row `row` of the provider's lines section (version 50).
+    fn line(&self, row: u32) -> WResult<u32>;
     /// The client's text value of a template's literal or text pattern
     /// bytes (version 24): an imported body's [`Rvalue::Text`] and
     /// [`Rvalue::TextEq`] name the client's pattern texts.
@@ -339,13 +348,16 @@ pub trait Decode {
 
 /// The arenas of one body, by its arena ranges.
 pub struct BodyView<'a> {
-    /// Its body number in the provider (a client's fault names it).
+    /// The ordinal of its declaration, or of the one that holds a closure's
+    /// or an inline constant's (a client's fault names it).
     pub body: u32,
     /// The file of its own root, and the file and node of each statement
     /// node and the file and literal of each text value: another
     /// function's, where the body was expanded ([`super::inlining`]).
     pub file: u32,
     pub origin: &'a dyn Fn(u32) -> (u32, u32),
+    /// Whether its nodes are its own numbers from 1, not a file's.
+    pub numbered: bool,
     pub literal: &'a dyn Fn(u32) -> (u32, u32),
     pub signature: TyId,
     pub result: TyId,
@@ -402,6 +414,31 @@ pub fn checks(value: Value, overflows: bool) -> bool {
     }
 }
 
+/// A template's own numbers for the nodes its records name: from 1, in the
+/// order it first names them, as [`crate::bodies::IMPORTED_NODE`] is the
+/// body itself. A provider's syntax numbers would change with every edit
+/// before the body.
+struct Nodes {
+    /// Whether the body has such numbers already ([`BodyView::numbered`]).
+    given: bool,
+    numbers: FxMap<u32, u32>,
+    /// The node numbered last and its number: runs of records share one.
+    last: (u32, u32),
+}
+
+impl Nodes {
+    fn number(&mut self, node: u32) -> u32 {
+        if self.given {
+            return node;
+        }
+        if node != self.last.0 {
+            let next = self.numbers.len() as u32 + 1;
+            self.last = (node, *self.numbers.entry(node).or_insert(next));
+        }
+        self.last.1
+    }
+}
+
 /// Writes body `b` as a template.
 pub fn write(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode) -> Result<(), Refused> {
     // A constant's initializer has no signature (version 24).
@@ -410,6 +447,11 @@ pub fn write(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode) -> Result<(),
         signature => e.ty(signature)?,
     };
     let result = e.ty(b.result)?;
+    let mut nodes = Nodes {
+        given: b.numbered,
+        numbers: FxMap::default(),
+        last: (NONE, NONE),
+    };
     w.vu32(b.body);
     w.vu32_opt(signature);
     w.vu32(result);
@@ -429,7 +471,7 @@ pub fn write(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode) -> Result<(),
         // reads none (its facts are its own bodies'), so a providing
         // core's parameters and locals are no declarations.
         w.vu32_opt(l.parent);
-        w.vu32_opt(l.source);
+        w.vu32_opt(nodes.number(l.source));
         w.u8(u8::from(l.mutable));
     }
     w.vu32(b.values.len() as u32);
@@ -443,7 +485,8 @@ pub fn write(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode) -> Result<(),
     let views = view_range(b);
     for s in b.stmts {
         write_stmt(w, e, s.kind, views.start)?;
-        w.vu32_opt(s.source);
+        let node = nodes.number(s.source);
+        w.vu32_opt(node);
         if let StmtKind::Value(v) = s.kind
             && matches!(
                 b.values.get(v as usize).map(|v| v.rvalue),
@@ -451,7 +494,7 @@ pub fn write(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode) -> Result<(),
             )
             && (b.promoted)(s.source)
         {
-            promoted.push(s.source);
+            promoted.push(node);
         }
     }
     w.vu32(b.blocks.len() as u32);
@@ -514,7 +557,7 @@ pub fn write(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode) -> Result<(),
             }
             Term::Cancelled => w.u8(9),
         }
-        w.vu32_opt(block.source);
+        w.vu32_opt(nodes.number(block.source));
     }
     w.vu32(b.projections.len() as u32);
     for p in b.projections {
@@ -557,12 +600,13 @@ pub fn write(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode) -> Result<(),
     }
     w.vu32(promoted.len() as u32);
     promoted.into_iter().for_each(|node| w.vu32(node));
-    write_sites(w, b, e);
     w.vu32(views.len() as u32);
     for v in &b.view_binds[views] {
         w.vu32(v.view);
         write_place(w, e, v.place)?;
     }
+    // Last: a refused template takes no rows.
+    write_sites(w, b, e, &mut nodes);
     Ok(())
 }
 
@@ -585,7 +629,7 @@ fn view_range(b: &BodyView<'_>) -> std::ops::Range<usize> {
 
 /// The sites of body `b` that pass a location, by node: its calls that may
 /// pass a caller location and its checks that may fail.
-fn write_sites(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode) {
+fn write_sites(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode, nodes: &mut Nodes) {
     let mut sites = Vec::new();
     let value = |v: u32| b.values.get(v as usize).copied();
     let rvalue = |v: u32| value(v).map(|v| v.rvalue);
@@ -607,7 +651,7 @@ fn write_sites(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode) {
             _ => None,
         };
         if let Some((file, line, column)) = site {
-            sites.push([s.source, file, line, column]);
+            sites.push([nodes.number(s.source), file, line, column]);
         }
     }
     if b.ended != NONE
@@ -618,7 +662,14 @@ fn write_sites(w: &mut Writer, b: &BodyView<'_>, e: &mut dyn Encode) {
     sites.sort_unstable_by_key(|site| site[0]);
     sites.dedup_by_key(|site| site[0]);
     w.vu32(sites.len() as u32);
-    sites.iter().flatten().for_each(|&word| w.vu32(word));
+    if !sites.is_empty() {
+        w.vu32(e.lines(&mut sites.iter().map(|site| site[2])));
+    }
+    for [node, file, _, column] in sites {
+        w.vu32(node);
+        w.vu32(file);
+        w.vu32(column);
+    }
 }
 
 fn write_def(w: &mut Writer, e: &mut dyn Encode, def: u32) -> Result<(), Refused> {
@@ -1195,21 +1246,6 @@ pub fn read(r: &mut Reader<'_>, def: u32, d: &mut dyn Decode) -> WResult<Templat
     }
     let n = r.vcount(1)?;
     t.promoted = r.list(n, |r| r.vu32())?;
-    let n = r.vcount(4)?;
-    t.sites.reserve(n as usize);
-    for _ in 0..n {
-        let site = Site {
-            node: r.vu32()?,
-            file: r.vu32()?,
-            line: r.vu32()?,
-            column: r.vu32()?,
-        };
-        if site.file >= d.site_files() || t.sites.last().is_some_and(|last| last.node >= site.node)
-        {
-            return Err(BAD);
-        }
-        t.sites.push(site);
-    }
     let n = r.vcount(2)?;
     t.view_binds.reserve(n as usize);
     for _ in 0..n {
@@ -1218,6 +1254,22 @@ pub fn read(r: &mut Reader<'_>, def: u32, d: &mut dyn Decode) -> WResult<Templat
             place: read_place(r, d)?,
             binding: NONE,
         });
+    }
+    let n = r.vcount(3)?;
+    t.sites.reserve(n as usize);
+    let row = if n == 0 { 0 } else { r.vu32()? };
+    for at in 0..n {
+        let site = Site {
+            node: r.vu32()?,
+            file: r.vu32()?,
+            line: d.line(row.checked_add(at).ok_or(BAD)?)?,
+            column: r.vu32()?,
+        };
+        if site.file >= d.site_files() || t.sites.last().is_some_and(|last| last.node >= site.node)
+        {
+            return Err(BAD);
+        }
+        t.sites.push(site);
     }
     check(&t)?;
     Ok(t)

@@ -9,6 +9,8 @@ mod checking;
 mod expansion;
 mod lowering;
 mod report;
+#[cfg(test)]
+mod tests;
 mod typed;
 mod view;
 mod views;

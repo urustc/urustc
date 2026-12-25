@@ -135,6 +135,17 @@ impl<'a> Templates<'a> {
             unnumbered,
         }
     }
+
+    /// The reference's number of each body: closure bodies are not counted.
+    fn numbers(&self) -> Vec<u32> {
+        let mut next = 0;
+        let mut numbers = Vec::with_capacity(self.count);
+        for body in &self.bodies.bodies[..self.count] {
+            numbers.push(next);
+            next += u32::from(body.closure == NONE);
+        }
+        numbers
+    }
 }
 
 /// A generated body under a source core profile whose templates have no
@@ -252,17 +263,9 @@ fn encoded(
             .collect(),
         _ => FxMap::default(),
     };
-    // The reference's number of each body: closure bodies are not counted.
-    let body_number: Vec<u32> = match &lowered.templates {
-        Some(t) if all => (t.bodies.bodies[..t.count].iter())
-            .scan(0u32, |n, b| {
-                let at = *n;
-                *n += u32::from(b.closure == NONE);
-                Some(at)
-            })
-            .collect(),
-        _ => Vec::new(),
-    };
+    let body_number = (lowered.templates.as_ref())
+        .filter(|_| all)
+        .map_or_else(Vec::new, Templates::numbers);
     // A source core's nominal types' inherent member functions and
     // constants, in definition order (their impls' `Self` is the type itself), and its
     // traits' objects' (`impl dyn Trait`).
@@ -376,6 +379,7 @@ fn encoded(
         parts: Vec::new(),
         expansion: lowered.expansion,
         lines: &lines,
+        site_lines: Default::default(),
         site_files: Vec::new(),
         site_file_index: FxMap::default(),
     };
@@ -636,6 +640,7 @@ impl Encoder<'_> {
         sections[section::TYPES] = std::mem::take(&mut self.types.buf);
         sections[section::PAYLOADS] = payloads;
         sections[section::TEMPLATES] = std::mem::take(&mut self.templates.buf);
+        sections[section::LINES] = std::mem::take(&mut self.site_lines).section();
         // Its templates' closures (version 26), numbered after the
         // provider's.
         let closures = match self.source {
@@ -1365,12 +1370,13 @@ struct Encoder<'a> {
     asked: Vec<(u32, u32)>,
     parts: Vec<(u32, Vec<u32>)>,
     /// Caller locations: the expansion state locating template call
-    /// sites, the line starts located so far, and the files section
-    /// (each requested path once, with its index).
+    /// sites, the line starts located so far, the lines section and the
+    /// files section (each requested path once, with its index).
     expansion: &'a crate::expand::State,
     /// The line starts of the files its call sites are in, shared by
     /// every encoding pass.
     lines: &'a std::cell::RefCell<crate::expand::location::Lines>,
+    site_lines: super::lines::Rows,
     site_files: Vec<String>,
     site_file_index: FxMap<String, u32>,
 }
@@ -1416,7 +1422,7 @@ impl Encoder<'_> {
         let mut heads = Vec::with_capacity(records.len());
         for (&def, &(kind, payload)) in published.decls.iter().zip(records) {
             let d = &k.defs[def as usize];
-            let name = names.id(d.name, k.name(d.name));
+            let name = names.of(d, k.name(d.name));
             let mut head = Head::new(kind, name, published.parent(k, def), payload);
             // Its number in this compilation: its identity in the
             // unit's and its clients' type identities (version 38); a
@@ -1656,7 +1662,7 @@ impl Encoder<'_> {
                     let (file, line, column) =
                         site.ok_or("unplaced functions in crate metadata")?;
                     w.u32(file);
-                    w.u32(line);
+                    w.u32(self.site_lines.add([line]));
                     w.u32(column);
                 }
                 // What the constant evaluator may run keeps its template.
@@ -1966,10 +1972,13 @@ impl Encoder<'_> {
                 (self.inherits(rec.file, rec.node), ended)
             }
         };
+        // The number of the body itself counts those that no client sees.
+        let declaration = self.published.ordinal.get(&record.def);
         let view = super::template::BodyView {
-            body: at as u32,
+            body: declaration.copied().unwrap_or(super::ROOT),
             file,
             origin: &origin,
+            numbered: false,
             literal: &literal,
             signature,
             result: record.result,
@@ -3464,6 +3473,10 @@ impl super::template::Encode for Encoder<'_> {
             true => self.located(at, false),
             false => None,
         }
+    }
+
+    fn lines(&mut self, lines: &mut dyn Iterator<Item = u32>) -> u32 {
+        self.site_lines.add(lines)
     }
 
     fn text(&mut self, (file, lit): (u32, u32)) -> Result<Vec<u8>, Refused> {

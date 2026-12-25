@@ -21,6 +21,9 @@
 use super::Crate;
 use crate::syntax::{Ast, ItemId, ItemKind, Kind, NodeId, TyFlavor};
 
+/// What the name of a synthetic parameter starts with: no path writes it.
+pub(crate) const ANONYMOUS: &str = "#impl-trait-";
+
 /// Adds the synthetic parameters of every function item of every file.
 pub(crate) fn desugar(k: &mut Crate) {
     for file in &mut k.files {

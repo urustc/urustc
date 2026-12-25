@@ -29,6 +29,7 @@
 //! extensions  N (CRATE:u32 ORDINAL:u32 MEMBERS)*N           a library's inherent members of a dependency's types (version 41)
 //! places      N P (ORDINAL:u32 PATH:u32)*N END:u32*P TEXT   declarations their head's module does not hold directly (version 41, [`marks`])
 //! instances   N BITS (FIRST:u32)*(2^BITS + 1) (KEY:u32*2 NUMBER:u32)*N   the generic instances its object defines (version 45, [`instances`])
+//! lines       LINE:u32*N                                    where its sites are (version 50, [`lines`])
 //! ```
 //!
 //! The directory (version 37, [`pack`]) lets a client read a section, and
@@ -273,6 +274,11 @@
 //! names the type of its header that a client may wait for before it states
 //! the impl ([`index::ImplRow`]).
 //!
+//! Version 50: what a record states does not change with an edit before it.
+//! A template numbers its own nodes ([`template`]) and names its
+//! declaration, and an `impl Trait` parameter is named by its position. The
+//! lines of its sites are in a section of their own ([`lines`]).
+//!
 //! A source core's roles bind its language and diagnostic items to its
 //! own declarations: a role naming another crate's declaration is
 //! refused at admission.
@@ -297,6 +303,7 @@ pub mod import;
 pub mod index;
 pub mod inlining;
 pub mod instances;
+pub mod lines;
 pub mod link;
 pub mod macros;
 pub mod marks;
@@ -331,7 +338,7 @@ pub const TARGET: u32 = 1;
 /// is loaded, before anything links.
 pub const ABI: u8 = 1;
 /// The artifact schema version, at bytes 13..15.
-pub const VERSION: u16 = 49;
+pub const VERSION: u16 = 50;
 pub const GENERATED_ROW: u16 = 16;
 
 /// The version word of an artifact with source descriptor `profile`.
@@ -768,7 +775,8 @@ pub mod section {
     pub const PLACES: usize = 22;
     pub const INSTANCES: usize = 23;
     pub const DYLIB_DEPS: usize = 24;
-    pub const COUNT: usize = 25;
+    pub const LINES: usize = 25;
+    pub const COUNT: usize = 26;
 
     /// The sections in the order the file holds them: directory order,
     /// but the templates last (version 40), so a client reads what
@@ -891,7 +899,8 @@ pub enum Decl<'a> {
         promotable: bool,
         /// It tracks its caller (`#[track_caller]`, version 19).
         tracked: bool,
-        /// Where it is defined, a site file, line and column ([`SITED`]).
+        /// Where it is defined, a site file, its line's row
+        /// ([`Artifact::line`]) and column ([`SITED`]).
         site: Option<(u32, u32, u32)>,
         /// Its target features (version 34).
         features: Option<crate::isa::features::FnFeatures>,
