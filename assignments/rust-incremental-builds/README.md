@@ -78,13 +78,27 @@ List all of that when you compile it:
 - each file that was looked for and *not* there. `mod part;` tries `part.rs` and
   `part/mod.rs`
 - each environment variable that was read, set or not
-- the macro crates that ran. A macro can read any file, so look at what rustc
-  does about that
+- the macro crates that ran, and what they read (see below)
 - the interface of every crate that the unit can reach, not only those on its
   command line
 
 `mid` re-exports `LIMIT` of `leaf`, and `app` uses it as the length of an array.
 If `LIMIT` changes, `mid` may well come out the same. `app` doesn't.
+
+A macro can list a folder or read a variable, and it tells nobody. rustc runs all
+macros again whenever Cargo runs rustc, so its users see the new folder. Yours
+must see it too, but a unit that is put back runs no macro. Two ways to find out
+what a macro reads:
+
+- Your macro host is a program that you link. If it defines `open64`, `opendir`,
+  `statx`, `getenv` and the like, the macros in it call yours. Note the name,
+  then call the C library's own (`dlsym` with `RTLD_NEXT`).
+- The host can run under `ptrace` or a similar supervisor, which sees each system
+  call. A variable that is read makes none.
+
+A macro may also read the clock or start a program. Then no list helps, and its
+unit is compiled each time. What a macro *writes* is not an input. `witness` shows
+that.
 
 ## What an interface is
 
@@ -197,8 +211,8 @@ give the same libraries and programs.
 3. The other edits after which a dependent must be compiled: `const-fn`,
    `private-field`, `drop-added`, `impl-added`, `exported-macro`, `generic-body`.
 4. The other inputs, and messages: `data-file`, `variable`, `module-moved`,
-   `generated-same`, `generated-new`, `macro-body`, `warnings`, `error-stays`,
-   `signature`.
+   `generated-same`, `generated-new`, `macro-body`, `macro-folder`,
+   `macro-variable`, `warnings`, `error-stays`, `signature`.
 5. `private-item` and `moved-lines`. They need the numbers and places above.
 6. `profiles`, `tests`, `check`, `switched-off`, `report`, and at last `series`,
    which makes many of these edits one after another.

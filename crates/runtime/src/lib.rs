@@ -13,6 +13,8 @@ pub mod rust_allocator;
 /// The server that a procedural macro crate links to become a host. It expects
 /// the frontend's wire format as its module `wire`.
 pub const RUST_MACRO_SERVER: &str = include_str!("rust/macro_server.rs");
+/// Its module `reads`, which notes what macros read.
+pub use urc_common::compat::MACRO_READS as RUST_MACRO_READS;
 /// The stand-in for the crate of the compiler's helper functions.
 pub const RUST_COMPILER_BUILTINS: &str = include_str!("rust/compiler_builtins.rs");
 

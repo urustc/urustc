@@ -9,7 +9,7 @@
 //! [`Message::Output`] or [`Message::Panicked`]. Until then the host may
 //! [`Message::Ask`] for what only the compilation knows (its spans, lexer and
 //! printer) and wait for the [`Message::Answer`], or [`Message::Remark`] on
-//! something that needs none.
+//! something that needs none. [`Message::Reads`] says what an entry read.
 //!
 //! A frame is its length, four bytes little-endian, and as many bytes: the
 //! message and its fields. A number is a base-128 varint, a text its length
@@ -19,7 +19,7 @@ use std::io::{self, Read, Write};
 use std::rc::Rc;
 
 /// Both ends state it: raised with any change of this file's format.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 /// The longest frame, beyond any token stream a crate can hold.
 const MAX_FRAME: usize = 1 << 30;
 /// The deepest nesting of groups and of diagnostics: each is read and
@@ -34,7 +34,7 @@ pub fn invalid(message: &str) -> io::Error {
 macro_rules! one_byte {
     ($(#[$doc:meta])* $name:ident: $what:literal { $($(#[$about:meta])* $case:ident,)+ }) => {
         $(#[$doc])*
-        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
         #[repr(u8)]
         pub enum $name {
             $($(#[$about])* $case,)+
@@ -65,6 +65,9 @@ one_byte! {
         Answer,
         /// Host: a [`Remark`] and its operands.
         Remark,
+        /// Host: what macros read that it has not told yet, each an
+        /// [`Access`] and a name. Only for a compilation that asked for it.
+        Reads,
         /// Host: the entry's output.
         Output,
         /// Host: the entry panicked, with the text of its payload if it is
@@ -123,6 +126,27 @@ one_byte! {
         Variable,
         /// A file it read.
         File,
+    }
+}
+
+one_byte! {
+    /// How a macro read something that it did not tell of. A name is a path
+    /// but for the first and the last.
+    Access: "access" {
+        /// A variable of the environment.
+        Variable,
+        /// What a file has, or a folder that was opened as one.
+        File,
+        /// The entries of a folder.
+        Folder,
+        /// What is there, if anything.
+        Entry,
+        /// The same of a link itself.
+        Link,
+        /// The path without links.
+        Place,
+        /// Something that cannot be compared later: what the macro does.
+        Beyond,
     }
 }
 

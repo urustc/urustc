@@ -185,6 +185,13 @@ impl Store {
         Ok(folder)
     }
 
+    /// Removes the unit's states.
+    pub fn forget(&self) {
+        for state in self.states() {
+            let _ = fs::remove_dir_all(&state.folder);
+        }
+    }
+
     /// The hash of a large file that seldom changes, the compiler's or a
     /// macro crate's, kept for as long as the file is the same.
     pub fn hash_of(&self, path: &Path) -> io::Result<u128> {
@@ -603,6 +610,22 @@ mod tests {
         // The other may belong to a compiler that is still at work.
         assert!(young.is_dir() && !old.exists());
         assert_eq!(store.states().len(), 1);
+    }
+
+    #[test]
+    fn no_state_is_used_after_a_wrong_one() {
+        let folder = Folder::new("wrong");
+        let output = folder.0.join("out");
+        let store = Store::new(&folder.0, "unit");
+        keep(&store, &output, b"first");
+        keep(&store, &output, b"second");
+        let kept = store.quarantine(&store.states()[0], &[]).expect("copies");
+        store.forget();
+        assert!(store.states().is_empty());
+        assert_eq!(
+            fs::read(kept.join("stored").join(NAME)).expect("a copy"),
+            b"second"
+        );
     }
 
     #[test]

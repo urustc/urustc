@@ -200,6 +200,16 @@
     {"name": "macro-body", "steps": [
       {"edit": "macro-body", "compiled": ["words", "mid"], "open": ["app"], "linked": ["words", "app"]}
     ]},
+    {"name": "macro-folder", "steps": [
+      {"rename": {"mid/spare/birch": "mid/names/birch"}, "touch": ["mid/src/lib.rs"], "compiled": ["mid"], "open": ["app"], "linked": ["app"]},
+      {"touch": ["mid/src/lib.rs"], "open_links": ["app"]},
+      {"rename": {"mid/names/birch": "mid/spare/birch"}, "touch": ["mid/src/lib.rs"], "open": ["app"], "linked": ["app"]}
+    ]},
+    {"name": "macro-variable", "steps": [
+      {"environment": {"SEASON": "spring"}, "touch": ["mid/src/lib.rs"], "compiled": ["mid"], "open": ["app"], "linked": ["app"]},
+      {"touch": ["mid/src/lib.rs"], "open_links": ["app"]},
+      {"environment": {"SEASON": "autumn"}, "touch": ["mid/src/lib.rs"], "compiled": ["mid"], "open": ["app"], "linked": ["app"]}
+    ]},
     {"name": "profiles", "environment": {"CARGO_INCREMENTAL": "1"}, "steps": [
       {"command": ["build", "--release"], "compiled": ["words", "leaf", "mid", "side", "app"], "linked": ["witness", "words", "build_script_build", "app"]},
       {"edit": "private-body", "compiled": ["leaf"], "linked": ["app"]},

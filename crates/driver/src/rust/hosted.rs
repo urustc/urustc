@@ -165,10 +165,11 @@ static LIBRARIES: [Library; 21] = {
     ]
 };
 
-/// The bridge's server with its half of the wire format.
+/// The bridge's server with its modules, one of them the wire format.
 fn server() -> String {
     let server = urc_runtime::RUST_MACRO_SERVER;
-    format!("{server}\nmod wire {{\n{WIRE}\n}}\n")
+    let reads = urc_runtime::RUST_MACRO_READS;
+    format!("{server}\nmod wire {{\n{WIRE}\n}}\nmod reads {{\n{reads}\n}}\n")
 }
 
 /// The libraries of the unwinding set, or of the aborting one.

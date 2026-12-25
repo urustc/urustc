@@ -7,17 +7,19 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use urc_frontend_rust::compile;
 use urc_frontend_rust::expand::ExpandProvider;
 use urc_frontend_rust::expand::procedural::host::{Failure, MacroHost};
+use urc_frontend_rust::expand::procedural::wire::Access;
 use urc_frontend_rust::expand::reads::Reads;
 use urc_frontend_rust::metadata::pack::hash;
 use urc_frontend_rust::names::{Provided, SourceProvider};
 
 use super::hosted::{self, Library};
 use super::platform;
+use super::reuse::macros::{self, Look};
 
 /// The name of a crate read from standard input, as rustc spells it.
 pub const ANONYMOUS: &str = "<anon>";
@@ -75,13 +77,9 @@ impl Mark {
     #[cfg(unix)]
     pub fn new(about: &Metadata) -> Option<Mark> {
         use std::os::unix::fs::MetadataExt;
-        let nanoseconds = u32::try_from(about.ctime_nsec()).ok()?;
-        let changed = Duration::new(u64::try_from(about.ctime()).ok()?, nanoseconds);
-        // Some file systems count in whole seconds, or in two.
-        let coarse = nanoseconds.is_multiple_of(1_000_000);
-        let tick = Duration::from_millis(if coarse { 2_000 } else { 100 });
+        let (changed, tick) = Mark::changed(about)?;
         let now = std::time::UNIX_EPOCH.elapsed().ok()?;
-        (now.checked_sub(changed)? > tick).then_some(Mark {
+        (now.checked_sub(changed)? > 5 * tick).then_some(Mark {
             device: about.dev(),
             inode: about.ino(),
             length: about.len(),
@@ -91,6 +89,26 @@ impl Mark {
 
     #[cfg(not(unix))]
     pub fn new(_: &Metadata) -> Option<Mark> {
+        None
+    }
+
+    /// The time of the last change, and how far its clock may be behind.
+    #[cfg(unix)]
+    pub fn changed(about: &Metadata) -> Option<(Duration, Duration)> {
+        use std::os::unix::fs::MetadataExt;
+        let nanoseconds = u32::try_from(about.ctime_nsec()).ok()?;
+        let changed = Duration::new(u64::try_from(about.ctime()).ok()?, nanoseconds);
+        // Some file systems count in whole seconds, or in two. Others have
+        // the time of the kernel's last tick, at most 10 ms ago.
+        let coarse = nanoseconds.is_multiple_of(1_000_000);
+        Some((
+            changed,
+            Duration::from_millis(if coarse { 2_000 } else { 20 }),
+        ))
+    }
+
+    #[cfg(not(unix))]
+    pub fn changed(_: &Metadata) -> Option<(Duration, Duration)> {
         None
     }
 
@@ -109,31 +127,16 @@ pub struct Trace {
     pub marks: Vec<Option<Mark>>,
     /// The files looked for that were not there.
     pub absent: BTreeSet<PathBuf>,
-    /// The variables that `env!` and `option_env!` read.
+    /// The variables that `env!`, `option_env!` and macros read.
     pub variables: BTreeMap<String, Value>,
-    /// The files of the macro crates that ran, and the variables that Cargo
-    /// sets for a package, which a macro reads without telling anyone.
+    /// The files of the macro crates that ran.
     pub hosts: BTreeSet<PathBuf>,
-    pub package: BTreeMap<String, Value>,
-}
-
-impl Trace {
-    /// The variables that Cargo sets for the package now.
-    pub fn package() -> BTreeMap<String, Value> {
-        let cargo = |name: &str| {
-            let named = ["CARGO_PKG_", "CARGO_MANIFEST_"];
-            named.iter().any(|start| name.starts_with(start))
-                || matches!(
-                    name,
-                    "CARGO_CRATE_NAME" | "CARGO_BIN_NAME" | "CARGO_PRIMARY_PACKAGE" | "OUT_DIR"
-                )
-        };
-        let names = std::env::vars_os().filter_map(|(name, _)| name.into_string().ok());
-        let names = names.filter(|name| cargo(name));
-        names
-            .map(|name| (name.clone(), Value::now(&name)))
-            .collect()
-    }
+    /// What macros learned of the file system beside what files have, and
+    /// the hash of each answer.
+    pub looks: BTreeMap<(Look, PathBuf), u128>,
+    /// What a macro did that cannot be compared: the unit is compiled
+    /// whenever Cargo runs it.
+    pub beyond: Option<String>,
 }
 
 /// The sources of the unit a command line compiles: its root, and what it
@@ -149,6 +152,9 @@ pub struct Sources {
     reads: RefCell<Reads>,
     /// Kept for a unit that may be used again.
     trace: Option<RefCell<Trace>>,
+    /// What its macros read, and when the first of them started.
+    macros: RefCell<BTreeSet<(Access, String)>>,
+    started: Cell<Option<SystemTime>>,
 }
 
 impl Sources {
@@ -168,11 +174,11 @@ impl Sources {
         })
     }
 
-    /// What was traced.
+    /// What was traced, after the last macro ran.
     pub fn trace(&self) -> Option<Trace> {
         let mut trace = self.trace.as_ref()?.borrow().clone();
-        if !trace.hosts.is_empty() {
-            trace.package = Trace::package();
+        if let Some(started) = self.started.get() {
+            macros::settle(&mut trace, &self.macros.borrow(), started);
         }
         Some(trace)
     }
@@ -384,12 +390,19 @@ impl ExpandProvider for Files<'_> {
         identity: &str,
         timeout: Duration,
     ) -> Result<Box<dyn MacroHost>, Failure> {
-        if let Some(sources) = &self.sources {
+        let traced = self.sources.as_ref().filter(|s| s.trace.is_some());
+        let reads = traced.map(|sources| -> platform::Reads {
             sources.traces(|trace| {
                 trace.hosts.insert(host.to_owned());
             });
-        }
-        platform::start_macro_host(host, identity, timeout)
+            let started = sources.started.get().unwrap_or_else(SystemTime::now);
+            sources.started.set(Some(started));
+            let sources = Rc::clone(sources);
+            Box::new(move |access, name| {
+                sources.macros.borrow_mut().insert((access, name));
+            })
+        });
+        platform::start_macro_host(host, identity, timeout, reads)
     }
 }
 

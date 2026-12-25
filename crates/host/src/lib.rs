@@ -9,6 +9,9 @@ pub mod host_float;
 pub mod host_integer;
 pub mod host_metrics;
 pub mod host_time;
+/// A module of a procedural macro host, as text: urustc compiles it with the
+/// macros. It defines C library functions, so its unsafe code is reviewed here.
+pub const MACRO_READS: &str = include_str!("macro_reads.rs");
 pub mod output_buffer;
 pub mod process_abi;
 pub mod resource;

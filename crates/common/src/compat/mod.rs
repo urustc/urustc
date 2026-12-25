@@ -28,6 +28,7 @@
 //! usize on the pinned 64-bit host. Signed overflow must follow each source's
 //! explicit unsigned conversion rules, never Rust's build-mode defaults.
 
+pub use urc_host::MACRO_READS;
 pub use urc_host::borrowed_stdio;
 pub use urc_memory::algorithm;
 pub use urc_memory::arena_cpp;

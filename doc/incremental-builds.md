@@ -53,9 +53,13 @@ reused    mid   leaf was written again, with the same interface
   only if its inode, its length or its change time, which no program can set, is
   another.
 * A module file that appeared where the compiler had looked for one.
-* A variable that `env!` or `option_env!` read. If the unit ran procedural
-  macros, the package's own variables count too.
+* A variable that `env!` or `option_env!` read.
 * A procedural macro crate with other bytes.
+* What a procedural macro read without telling: a file, a folder's entries, whether
+  something exists, a variable. Cargo does not know of these. The unit is compiled
+  when Cargo runs it, as with rustc, and not before.
+* A procedural macro that reads the clock or all variables, starts a program, or uses
+  the network. Its unit is compiled whenever Cargo runs it.
 * A crate that it uses, if something that it relies on is another.
 
 The last point decides how far an edit goes. A library's metadata has an
@@ -81,20 +85,52 @@ folders that hides the one linked before is not noticed.
 An inline `const { .. }` block and the decision whether dependents may compile a body
 belong to the interface. A change of one of them compiles all dependents.
 
+## When something goes wrong
+
+Most faults need nothing from you:
+
+| What happened | What the compiler does |
+| --- | --- |
+| A stored file is missing, cut or changed | Compiles the unit |
+| The compiler was stopped | Leaves no result, or none that is used |
+| Two builds ran at once | Each leaves a whole result, and the last one counts |
+| A unit has an error | Keeps nothing, so it fails again until it is repaired |
+
+A wrong result that is reused is a fault of the compiler, and it is silent: the
+program behaves as before an edit. If you suspect one, compile the crate anew:
+
+~~~sh
+cargo urc clean -p CRATE    # or: cargo clean -p CRATE, without cargo urc
+cargo urc build
+~~~
+
+`cargo urc clean` does it for all crates. These do not help, since Cargo or the
+compiler still takes the old result for current:
+
+* to build again, or to `touch` a source
+* to delete only the folder `incremental`. Cargo does not run the compiler for an
+  output that it finds up to date
+* `--no-reuse` or `CARGO_INCREMENTAL=0`. The build is right, but it is another one: the
+  old result is back when the option is gone
+
+To find such a crate, build with `cargo urc build --check-reuse`. Each unit that Cargo
+runs is compiled, and a difference is an error that names the unit and the file. The
+unit's results are not used again, so the next build is right. Both versions are kept in
+the unit's folder, in `differs`. Please report the fault with that folder.
+
+One such fault is known: a macro that reads by a system call of its own, without the C
+library's functions, is not noticed.
+
 ## Trust in a result
 
-A reused output is byte for byte what a new folder would get. To check this in a
-workspace, build with `cargo urc build --check-reuse`. A difference is an error that
-names the unit and the file, and keeps both versions in the unit's folder. Please
-report it with that folder.
+A reused output is byte for byte what a new folder would get.
 
 Without a file named by `URUSTC_REUSE_REPORT`, nothing is reported. With one, each
 run that builds a unit appends a JSON object with `crate`, `test`, `action`,
 `linked` and `reason`. Its `microseconds` end when all outputs are in place, those of
 a linker included.
 
-A unit with an error is not kept. A stored file that is missing or damaged is no
-error, the unit is compiled. You can delete `DIR` at any time.
+You can delete `DIR` at any time.
 
 ## Changing the compiler
 
@@ -108,6 +144,9 @@ and read, and `linked-<output>` is a second name of the file that it wrote. The 
   [`files.rs`](../crates/driver/src/rust/files.rs), which notes them. A new kind of input
   has to be noted there. Add a case to the
   [lesson](../assignments/rust-incremental-builds/README.md) for it.
+* **Macros.** They run in a process of their own, which notes what they read
+  ([`macro_reads.rs`](../crates/host/src/macro_reads.rs)). A function of the C
+  library that reads something else has to be added there.
 * **Metadata.** A section belongs to the interface unless
   [`section::BY_KEY`](../crates/frontend-rust/src/metadata/mod.rs) lists it. A reader of
   such a section notes [what it asked](../crates/frontend-rust/src/metadata/asked.rs),

@@ -8,9 +8,9 @@ use std::path::{Path, PathBuf};
 pub const STARTS_PROGRAMS: bool = cfg!(unix);
 
 #[cfg(unix)]
-pub use super::macrohost::start as start_macro_host;
+pub use super::macrohost::{Reads, start as start_macro_host};
 #[cfg(not(unix))]
-pub use refused::start_macro_host;
+pub use refused::{Reads, start_macro_host};
 
 #[cfg(not(unix))]
 mod refused {
@@ -18,9 +18,17 @@ mod refused {
     use std::time::Duration;
 
     use urc_frontend_rust::expand::procedural::host::{Failure, MacroHost};
+    use urc_frontend_rust::expand::procedural::wire::Access;
+
+    pub type Reads = Box<dyn FnMut(Access, String)>;
 
     /// In place of the start of a macro crate's host.
-    pub fn start_macro_host(_: &Path, _: &str, _: Duration) -> Result<Box<dyn MacroHost>, Failure> {
+    pub fn start_macro_host(
+        _: &Path,
+        _: &str,
+        _: Duration,
+        _: Option<Reads>,
+    ) -> Result<Box<dyn MacroHost>, Failure> {
         Err(Failure::Start(
             "a WASI command cannot start programs".into(),
         ))

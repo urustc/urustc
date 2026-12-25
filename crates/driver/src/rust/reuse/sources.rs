@@ -152,7 +152,7 @@ impl Marks {
 }
 
 /// The hash of the file at `path`.
-fn content(path: &Path) -> std::io::Result<u128> {
+pub fn content(path: &Path) -> std::io::Result<u128> {
     /// Up to here one read is faster than parts in a buffer.
     const SMALL: u64 = 1 << 20;
     let file = fs::File::open(path)?;

@@ -13,14 +13,18 @@ use std::time::{Duration, Instant};
 
 use urc_frontend_rust::expand::procedural::host::{Failure, MacroHost, Outcome, Server};
 use urc_frontend_rust::expand::procedural::wire::{
-    Message, Question, Reader, Remark, VERSION, Writer,
+    Access, Message, Question, Reader, Remark, VERSION, Writer,
 };
+
+/// Takes what macros read without telling, each once.
+pub type Reads = Box<dyn FnMut(Access, String)>;
 
 /// One running host.
 struct Host {
     child: Child,
     connection: UnixStream,
     dir: PathBuf,
+    reads: Option<Reads>,
 }
 
 static SOCKETS: AtomicU32 = AtomicU32::new(0);
@@ -43,17 +47,25 @@ fn start_error(error: io::Error) -> Failure {
     Failure::Start(error.to_string())
 }
 
-/// Starts `executable` and checks its greeting against `identity`.
+/// Starts `executable` and checks its greeting against `identity`. It says
+/// what its macros read if there are `reads` to take it.
 pub fn start(
     executable: &Path,
     identity: &str,
     timeout: Duration,
+    reads: Option<Reads>,
 ) -> Result<Box<dyn MacroHost>, Failure> {
-    Ok(Box::new(Host::start(executable, identity, timeout)?))
+    let host = Host::start(executable, identity, timeout, reads)?;
+    Ok(Box::new(host))
 }
 
 impl Host {
-    fn start(executable: &Path, identity: &str, timeout: Duration) -> Result<Host, Failure> {
+    fn start(
+        executable: &Path,
+        identity: &str,
+        timeout: Duration,
+        reads: Option<Reads>,
+    ) -> Result<Host, Failure> {
         let dir = socket_dir().map_err(start_error)?;
         let path = dir.join("socket");
         let listener = match UnixListener::bind(&path) {
@@ -66,6 +78,7 @@ impl Host {
         let spawned = listener.set_nonblocking(true).and_then(|()| {
             Command::new(executable)
                 .arg(&path)
+                .args(reads.is_some().then_some("reads"))
                 .stdin(Stdio::null())
                 .stdout(Stdio::from(io::stderr()))
                 .spawn()
@@ -111,6 +124,7 @@ impl Host {
             child,
             connection,
             dir,
+            reads,
         };
         let (frame, mut hello) = host.receive(deadline)?;
         if frame != Message::Hello {
@@ -212,6 +226,17 @@ impl MacroHost for Host {
                         .and_then(|remark| server.remark(remark, &mut fields))
                         .and_then(|()| fields.end())
                         .map_err(protocol)?;
+                }
+                Message::Reads => {
+                    for _ in 0..fields.size().map_err(protocol)? {
+                        let access = fields.byte().and_then(Access::from_byte);
+                        let access = access.map_err(protocol)?;
+                        let name = fields.text().map_err(protocol)?;
+                        if let Some(reads) = &mut self.reads {
+                            reads(access, name);
+                        }
+                    }
+                    fields.end().map_err(protocol)?;
                 }
                 Message::Panicked => {
                     let message = fields.optional_text().map_err(protocol)?;
@@ -317,6 +342,7 @@ mod tests {
             child: Command::new("true").spawn().expect("a process"),
             connection,
             dir: socket_dir().expect("a folder"),
+            reads: None,
         };
         let time = Duration::from_millis(500);
         let outcome = host.run(Writer::new(Message::Run), time, &mut NoAnswers);
@@ -382,7 +408,7 @@ mod tests {
                 .arg(&path)
                 .status();
             assert!(written.expect("a shell").success());
-            Host::start(&path, "identity", limit).err()
+            Host::start(&path, "identity", limit, None).err()
         };
         assert!(matches!(
             start("#!/bin/sh\nexit 3\n", Duration::from_secs(60)),
@@ -392,7 +418,7 @@ mod tests {
             start("#!/bin/sh\nexec sleep 5\n", Duration::from_millis(200)),
             Some(Failure::TimedOut)
         ));
-        let missing = Host::start(&dir.join("none"), "identity", Duration::from_secs(1));
+        let missing = Host::start(&dir.join("none"), "identity", Duration::from_secs(1), None);
         assert!(matches!(missing.err(), Some(Failure::Start(_))));
         std::fs::remove_dir_all(dir).expect("the folder");
     }

@@ -4,7 +4,8 @@
 //! entries to the compilations that start it. The streams a macro works on
 //! live here. Only what a compilation alone knows (its spans, lexer and
 //! printer) crosses the connection, as the module `wire` describes. The
-//! driver appends that module to this file.
+//! module `reads` notes what macros read. The driver appends both to this
+//! file.
 
 #![feature(proc_macro_internals, proc_macro_diagnostic, panic_can_unwind)]
 #![allow(internal_features, dead_code)]
@@ -33,8 +34,9 @@ static OUTPUT: Mutex<Option<UnixStream>> = Mutex::new(None);
 const ABORTS: bool = cfg!(panic = "abort");
 
 /// Serves the macros in `entries` to the compilation whose socket the first
-/// argument names. `identity` is that of the build, which the compilation
-/// compares with the interface it read.
+/// argument names, which hears what they read if there is a second one.
+/// `identity` is that of the build, which the compilation compares with the
+/// interface it read.
 pub fn serve(entries: &[Client], identity: &str) -> ExitCode {
     let Some(path) = std::env::args_os().nth(1) else {
         eprintln!("a procedural macro host is started by the compiler");
@@ -47,6 +49,9 @@ pub fn serve(entries: &[Client], identity: &str) -> ExitCode {
         hello.word(wire::VERSION);
         hello.text(identity);
         send(hello)?;
+        if std::env::args_os().len() > 2 {
+            reads::watch();
+        }
         requests(entries, &mut BufReader::new(connection))
     });
     match served {
@@ -87,6 +92,9 @@ fn requests(entries: &[Client], input: &mut BufReader<UnixStream>) -> io::Result
             request.end()?;
             entry.run1(&SAME_THREAD, server, item, ABORTS)
         };
+        if let Some(message) = reads::message() {
+            send(message)?;
+        }
         send(match output {
             Ok(tokens) => {
                 let mut reply = Writer::new(Message::Output);

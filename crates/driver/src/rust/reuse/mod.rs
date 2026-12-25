@@ -9,7 +9,7 @@
 //! interface ([`urc_frontend_rust::metadata::Identity`]) and by the answers
 //! to what it asked by key ([`urc_frontend_rust::metadata::asked`]), so a
 //! body that no other crate sees compiles its own crate alone. A macro crate
-//! that it ran counts by its file.
+//! that it ran counts by its file, and by [what it read](macros).
 //!
 //! A program, a shared library and a macro crate are linked from the stored
 //! object, unless their file is what a link would write ([`linked`]). A unit
@@ -17,6 +17,7 @@
 //! unit is compiled.
 
 mod linked;
+pub mod macros;
 pub mod record;
 mod report;
 mod sources;
@@ -30,7 +31,7 @@ use urc_frontend_rust::metadata::extent::{Extent, Stat};
 use urc_frontend_rust::metadata::pack::{hash, hash_file};
 use urc_frontend_rust::metadata::{self, Artifact, Build, Graph, section_name};
 
-use super::files::{Trace, Value};
+use super::files::Value;
 use super::libraries::{self, Set};
 use super::link;
 use super::options::{CrateType, Emit, Options};
@@ -170,16 +171,8 @@ impl Reuse {
                 return Err(format!("the variable {name}"));
             }
         }
-        if !trace.hosts.is_empty() {
-            let now = Trace::package();
-            let known = trace.package.iter();
-            let changed = known.chain(&now).find(|(name, _)| {
-                let name = name.as_str();
-                trace.package.get(name) != now.get(name)
-            });
-            if let Some((name, _)) = changed {
-                return Err(format!("the variable {name}"));
-            }
+        if let Some(change) = trace.beyond.clone().or_else(|| macros::changed(trace)) {
+            return Err(change);
         }
         let known = state.marks();
         let marks = known.renewed(trace)?;
@@ -351,6 +344,8 @@ impl Reuse {
             self.report.done(Action::Differs, &what, started);
             let kept = self.store.quarantine(&state, &files);
             let kept = kept.map_or_else(|error| error.to_string(), |at| at.display().to_string());
+            // What misled this one may mislead the next build.
+            self.store.forget();
             let name = &self.report.name;
             return Err(format!(
                 "reusing the crate `{name}` would give another result: {what} (see {kept})"

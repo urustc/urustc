@@ -12,9 +12,10 @@ use urc_frontend_rust::metadata::{Build, Identity};
 
 use super::super::files::{Trace, Value};
 use super::super::options::Emit;
+use super::macros::Look;
 
 /// The first bytes of a record. The last one is the format's version.
-const MAGIC: &[u8; 8] = b"urcunit\x01";
+const MAGIC: &[u8; 8] = b"urcunit\x02";
 
 const DAMAGED: Malformed = Malformed("a damaged record");
 
@@ -326,20 +327,26 @@ impl Trace {
             w.u32(paths.len() as u32);
             paths.iter().try_for_each(|listed| path(w, listed))?;
         }
-        for variables in [&self.variables, &self.package] {
-            w.u32(variables.len() as u32);
-            for (name, value) in variables {
-                w.str(name);
-                match value {
-                    Value::Absent => w.u8(0),
-                    Value::NotUnicode => w.u8(1),
-                    Value::Text(text) => {
-                        w.u8(2);
-                        w.str(text);
-                    }
+        w.u32(self.variables.len() as u32);
+        for (name, value) in &self.variables {
+            w.str(name);
+            match value {
+                Value::Absent => w.u8(0),
+                Value::NotUnicode => w.u8(1),
+                Value::Text(text) => {
+                    w.u8(2);
+                    w.str(text);
                 }
             }
         }
+        w.u32(self.looks.len() as u32);
+        for ((look, place), answer) in &self.looks {
+            w.u8(*look as u8);
+            path(w, place)?;
+            wide(w, *answer);
+        }
+        w.u8(u8::from(self.beyond.is_some()));
+        w.str(self.beyond.as_deref().unwrap_or_default());
         Some(())
     }
 
@@ -351,26 +358,31 @@ impl Trace {
             r.list(n, |r| Ok(PathBuf::from(r.str()?)))
         };
         let (absent, hosts) = (paths()?, paths()?);
-        let mut variables = || {
-            let n = r.count(5)?;
-            r.list(n, |r| {
-                let name = r.str()?.to_owned();
-                let value = match r.u8()? {
-                    0 => Value::Absent,
-                    1 => Value::NotUnicode,
-                    _ => Value::Text(r.str()?.to_owned()),
-                };
-                Ok((name, value))
-            })
-        };
-        let (read, package) = (variables()?, variables()?);
+        let n = r.count(5)?;
+        let variables = r.list(n, |r| {
+            let name = r.str()?.to_owned();
+            let value = match r.u8()? {
+                0 => Value::Absent,
+                1 => Value::NotUnicode,
+                _ => Value::Text(r.str()?.to_owned()),
+            };
+            Ok((name, value))
+        })?;
+        let n = r.count(21)?;
+        let looks = r.list(n, |r| {
+            let look = Look::ALL.get(usize::from(r.u8()?)).ok_or(DAMAGED)?;
+            Ok(((*look, PathBuf::from(r.str()?)), read_wide(r)?))
+        })?;
+        let beyond = r.u8()? != 0;
+        let what = r.str()?.to_owned();
         Ok(Trace {
             files,
             marks: Vec::new(),
             absent: absent.into_iter().collect(),
-            variables: read.into_iter().collect(),
-            package: package.into_iter().collect(),
+            variables: variables.into_iter().collect(),
             hosts: hosts.into_iter().collect(),
+            looks: looks.into_iter().collect(),
+            beyond: beyond.then_some(what),
         })
     }
 }
@@ -407,7 +419,9 @@ pub mod tests {
         trace
             .variables
             .insert("B".into(), Value::Text("x\ny".into()));
-        trace.package.insert("OUT_DIR".into(), Value::NotUnicode);
+        trace.variables.insert("OUT_DIR".into(), Value::NotUnicode);
+        trace.looks.insert((Look::Link, "a/link".into()), 7);
+        trace.beyond = Some("a macro that reads the clock".into());
         let mut events = vec![Event::Text("warning: é\n".into())];
         events.extend(outputs.into_iter().map(Event::Output));
         Record {

@@ -21,6 +21,7 @@ fn main() {
     println!("scale {} label {}", leaf::scale(7), leaf::label!());
     println!("note {} flavor {}", mid::note().trim(), mid::flavor());
     println!("word {} table {}", mid::word(), side::table());
+    println!("names {} season {}", mid::names(), mid::season());
     println!("meter {} of {} bytes", mid::measure(8), size_of::<leaf::Meter>());
     let meter = leaf::Meter::new(6);
     println!("{}, {} at {}", Read::read(&meter), meter.read(), meter.at());

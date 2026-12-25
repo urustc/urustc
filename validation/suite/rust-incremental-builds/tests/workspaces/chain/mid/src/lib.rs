@@ -50,6 +50,16 @@ pub fn word() -> &'static str {
     words::word!()
 }
 
+#[inline(never)]
+pub fn names() -> &'static str {
+    words::names!()
+}
+
+#[inline(never)]
+pub fn season() -> &'static str {
+    words::season!()
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

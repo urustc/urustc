@@ -2341,6 +2341,146 @@
       "validation": "Checked by the boundary audit and strict Clippy for all targets and features."
     },
     {
+      "file": "crates/host/src/macro_reads.rs",
+      "line": 90,
+      "kind": "unsafe_block",
+      "sha256": "ee688c3b80edee97946b1b304dfc20bed54de970b947edb871b39b6a7821aa43",
+      "source": "crates/host/src/macro_reads.rs",
+      "reason": "Read the path that a macro passes to a C library function.",
+      "invariants": "A caller passes the C library a text that ends in a zero, and a null is refused before. The text is borrowed only until the note has its copy.",
+      "validation": "Run the features rust-incremental-builds, whose cases macro-folder and macro-variable read through these functions, and rust-proc-macro-host."
+    },
+    {
+      "file": "crates/host/src/macro_reads.rs",
+      "line": 130,
+      "kind": "unsafe_block",
+      "sha256": "f73144effa45dd44031eca6861e7213c15773ff626a821a27bb3eb8d4fa26a52",
+      "source": "crates/host/src/macro_reads.rs",
+      "reason": "Read the name of a variable that a macro asks for.",
+      "invariants": "A caller passes the C library a text that ends in a zero, and a null is refused before. The text is borrowed only until the note has its copy.",
+      "validation": "Run the features rust-incremental-builds, whose cases macro-folder and macro-variable read through these functions, and rust-proc-macro-host."
+    },
+    {
+      "file": "crates/host/src/macro_reads.rs",
+      "line": 138,
+      "kind": "unsafe_block",
+      "sha256": "c94a78647c78c004655e0c5c7964561653f3a5ad8022f946ee9ed8b89e10e082",
+      "source": "crates/host/src/macro_reads.rs",
+      "reason": "Read the first character of the mode that a stream is opened with.",
+      "invariants": "A caller of fopen passes a mode, which has at least one character. Nothing after it is read.",
+      "validation": "Run the features rust-incremental-builds, whose cases macro-folder and macro-variable read through these functions, and rust-proc-macro-host."
+    },
+    {
+      "file": "crates/host/src/macro_reads.rs",
+      "line": 154,
+      "kind": "unsafe_block",
+      "sha256": "9e93a763f1ddbe2daee4527741f316e3a50d1f499dd8cc950e3ca7e660af41da",
+      "source": "crates/host/src/macro_reads.rs",
+      "reason": "Read the first entry of the list of variables, to notice a walk over all of them.",
+      "invariants": "The list ends in a null, so a list that exists has a first entry, and that is only compared. No lock is held: a macro that sets variables on one thread while another measures a text races, as it does with getenv.",
+      "validation": "Run the features rust-incremental-builds, whose cases macro-folder and macro-variable read through these functions, and rust-proc-macro-host."
+    },
+    {
+      "file": "crates/host/src/macro_reads.rs",
+      "line": 166,
+      "kind": "foreign_mod_item",
+      "sha256": "4318af211268ab3d0f7d4211171f0af440ba9fcd90e2b381bf1e4553a20263ee",
+      "source": "crates/host/src/macro_reads.rs",
+      "reason": "Declare the C library's lookup, its general system call and its list of variables.",
+      "invariants": "The three declarations agree with glibc's headers on x86-64 Linux. The library is always linked to a macro host.",
+      "validation": "Run the features rust-incremental-builds, whose cases macro-folder and macro-variable read through these functions, and rust-proc-macro-host."
+    },
+    {
+      "file": "crates/host/src/macro_reads.rs",
+      "line": 179,
+      "kind": "unsafe_block",
+      "sha256": "4ee3bdbb3599c14f91354d22d7fbdc075d69768a06b14c45382d4e9d90717292",
+      "source": "crates/host/src/macro_reads.rs",
+      "reason": "Find the C library's own definition after the one of this program.",
+      "invariants": "The name is a constant that ends in a zero. The handle is the reserved one for the next definition, and a null result ends the process before it is called.",
+      "validation": "Run the features rust-incremental-builds, whose cases macro-folder and macro-variable read through these functions, and rust-proc-macro-host."
+    },
+    {
+      "file": "crates/host/src/macro_reads.rs",
+      "line": 191,
+      "kind": "macro_definition",
+      "sha256": "c4dd254cf1ddc92c5b3e7bc84b9de38202cceb46d700d59801f0784302f3d90c",
+      "source": "crates/host/src/macro_reads.rs",
+      "reason": "Define functions of the C library that note their arguments and call the library's own.",
+      "invariants": "Each line states the library's parameters and result, so the found address is called with its own type and the arguments of the caller. The optional mode of open is an integer register that is passed on unread.",
+      "validation": "Run the features rust-incremental-builds, whose cases macro-folder and macro-variable read through these functions, and rust-proc-macro-host."
+    },
+    {
+      "file": "crates/host/src/macro_reads.rs",
+      "line": 254,
+      "kind": "macro_definition",
+      "sha256": "82f513363571a108fc8a3a251db3a0d0ee2b6c4cc43047ad6d38e613f41da2f7",
+      "source": "crates/host/src/macro_reads.rs",
+      "reason": "Define the functions that ask about a path relative to the working folder.",
+      "invariants": "The definition has the parameters and the result of the C library's function on x86-64 Linux, the only host of macros. Its caller owes it what it owes the library. The place for the answer is only passed on.",
+      "validation": "Run the features rust-incremental-builds, whose cases macro-folder and macro-variable read through these functions, and rust-proc-macro-host."
+    },
+    {
+      "file": "crates/host/src/macro_reads.rs",
+      "line": 272,
+      "kind": "function_modifiers",
+      "sha256": "d7016bded6c0f623f0c6255a04b9c3bf6a8f968c6f3dc024274325357d20a292",
+      "source": "crates/host/src/macro_reads.rs",
+      "reason": "Define fstatat, which older shared C libraries do not have.",
+      "invariants": "The definition has the parameters and the result of the C library's function on x86-64 Linux, the only host of macros. Its caller owes it what it owes the library.",
+      "validation": "Run the features rust-incremental-builds, whose cases macro-folder and macro-variable read through these functions, and rust-proc-macro-host."
+    },
+    {
+      "file": "crates/host/src/macro_reads.rs",
+      "line": 276,
+      "kind": "unsafe_block",
+      "sha256": "9c970a0d05d7caaded45020288bf127b874b30558c15e87162d4b0296720b9e5",
+      "source": "crates/host/src/macro_reads.rs",
+      "reason": "Ask the kernel about a path by the system call that fstatat makes.",
+      "invariants": "262 is newfstatat on x86-64, which takes these four arguments. The path and the place for the answer are the caller's, valid as fstatat requires.",
+      "validation": "Run the features rust-incremental-builds, whose cases macro-folder and macro-variable read through these functions, and rust-proc-macro-host."
+    },
+    {
+      "file": "crates/host/src/macro_reads.rs",
+      "line": 280,
+      "kind": "function_modifiers",
+      "sha256": "27abab2274f9ac08d7b49a1b4875fa12ce3e37b426e5fca07af1745495357580",
+      "source": "crates/host/src/macro_reads.rs",
+      "reason": "Define fstatat64, which is fstatat on a 64-bit host.",
+      "invariants": "The definition has the parameters and the result of the C library's function on x86-64 Linux, the only host of macros. Its caller owes it what it owes the library.",
+      "validation": "Run the features rust-incremental-builds, whose cases macro-folder and macro-variable read through these functions, and rust-proc-macro-host."
+    },
+    {
+      "file": "crates/host/src/macro_reads.rs",
+      "line": 282,
+      "kind": "unsafe_block",
+      "sha256": "b4751b5faba9a8d1116a559f2eedab4834547f5e86d0598f2306cd23d7c95d70",
+      "source": "crates/host/src/macro_reads.rs",
+      "reason": "Pass the arguments of fstatat64 on to fstatat.",
+      "invariants": "Both have the same parameters on a 64-bit host, and the caller's duties are the same.",
+      "validation": "Run the features rust-incremental-builds, whose cases macro-folder and macro-variable read through these functions, and rust-proc-macro-host."
+    },
+    {
+      "file": "crates/host/src/macro_reads.rs",
+      "line": 288,
+      "kind": "function_modifiers",
+      "sha256": "abf33652e38dfd0139357cf78c61d1e6b8a431afb2b65cc5728bcb2ce7d2dcd2",
+      "source": "crates/host/src/macro_reads.rs",
+      "reason": "Define vfork as a fork, since a frame of this function would be gone in a shared stack.",
+      "invariants": "The definition has the parameters and the result of the C library's function on x86-64 Linux, the only host of macros. Its caller owes it what it owes the library. A child with memory of its own may do all that a child of vfork may.",
+      "validation": "Run the features rust-incremental-builds, whose cases macro-folder and macro-variable read through these functions, and rust-proc-macro-host."
+    },
+    {
+      "file": "crates/host/src/macro_reads.rs",
+      "line": 290,
+      "kind": "unsafe_block",
+      "sha256": "8be7465284847e56d85116171262d8733e5683d44f71dc49b897fe816e3bbe53",
+      "source": "crates/host/src/macro_reads.rs",
+      "reason": "Start a child with memory of its own in place of vfork.",
+      "invariants": "The function has no arguments, and its result is passed on in the parent and in the child.",
+      "validation": "Run the features rust-incremental-builds, whose cases macro-folder and macro-variable read through these functions, and rust-proc-macro-host."
+    },
+    {
       "file": "crates/host/src/output_buffer.rs",
       "line": 62,
       "kind": "unsafe_block",
