@@ -609,3 +609,128 @@ fn expression_macro_trailing_semicolon_respects_lint_level() {
         crate_of(source).expect_err(source);
     }
 }
+
+#[test]
+fn deferred_macro_notes_settle_cleanly_without_pending_leftovers() {
+    let mut src =
+        String::from("#[deprecated = \"lit-note\"]\nmacro_rules! m_lit { () => { 1 }; }\n");
+    for i in 0..40 {
+        src.push_str(&format!(
+            "#[doc = concat!(\"d\", \"{i}\")]\n\
+             #[deprecated = concat!(\"note-\", \"{i}\")]\n\
+             macro_rules! m_{i} {{ () => {{ {i} }}; }}\n"
+        ));
+    }
+    src.push_str("pub fn f() -> u32 { m_lit!() + m_0!() + m_39!() }\n");
+    let mut mem = Memory::new(&[("lib.rs", &src)]);
+    let root = PathBuf::from("lib.rs");
+    let source = RootSource {
+        text: src,
+        path: root.clone(),
+        identity: Some(root),
+    };
+    let config = Config::course(&[]);
+    let expanded = expand_crate(
+        source,
+        "lib.rs".into(),
+        &mut mem,
+        &config,
+        None,
+        Default::default(),
+        &[],
+    )
+    .expect("expands");
+    assert!(expanded.state.late_notes.is_empty());
+    assert!(expanded.state.late_note_nodes.is_empty());
+    assert_eq!(expanded.state.deprecated.len(), 41);
+    let mut notes: Vec<(&str, bool)> = expanded
+        .state
+        .deprecated
+        .values()
+        .map(|d| (d.note.as_deref().unwrap_or(""), d.late))
+        .collect();
+    notes.sort_unstable();
+    assert!(notes.contains(&("lit-note", false)));
+    assert!(notes.contains(&("note-0", true)));
+    assert!(notes.contains(&("note-39", true)));
+    assert_eq!(notes.iter().filter(|&&(_, late)| late).count(), 40);
+}
+
+#[test]
+fn derived_opaques_stay_in_destination_order_and_edition_runs_coalesce() {
+    // Source-core-style stub with builtin `derive` + `Copy` + `Clone` over a
+    // cross-file nested meta fragment and a long generated tuple struct so
+    // `translate_meta_root`, `copy_derived_opaques`, and `edition_runs` all run.
+    let mut fields = String::new();
+    for i in 0..40 {
+        if i > 0 {
+            fields.push_str(", ");
+        }
+        fields.push_str("$t");
+    }
+    let sub = format!(
+        "macro_rules! outer {{\n\
+             ($m:meta, $t:ty) => {{\n\
+                 macro_rules! inner {{\n\
+                     () => {{\n\
+                         #[$m]\n\
+                         #[derive(Copy, Clone)]\n\
+                         pub struct Long({fields});\n\
+                     }};\n\
+                 }}\n\
+             }};\n\
+         }}\n\
+         outer!(cfg(all()), u32);\n"
+    );
+    let lib = "#![feature(no_core, rustc_attrs, decl_macro)]\n\
+        #![no_core]\n\
+        extern crate self as core;\n\
+        pub mod marker { pub trait Copy {} }\n\
+        pub mod clone {\n\
+            pub trait Clone { fn clone(&self) -> Self; }\n\
+            pub struct AssertParamIsClone<T: Clone>(*const T);\n\
+        }\n\
+        #[rustc_builtin_macro] macro derive() {}\n\
+        #[rustc_builtin_macro] macro Copy() {}\n\
+        #[rustc_builtin_macro] macro Clone() {}\n\
+        #[macro_use] mod sub;\n\
+        inner!();\n";
+    let mut mem = Memory::new(&[("lib.rs", lib), ("sub.rs", &sub)]);
+    let root = PathBuf::from("lib.rs");
+    let source = RootSource {
+        text: lib.to_owned(),
+        path: root.clone(),
+        identity: Some(root),
+    };
+    let mut config = Config::course(&[]);
+    config.edition = crate::edition::Edition::E2018;
+    config.no_prelude = true;
+    config.source_core = true;
+    config.source_gate = crate::configuration::SourceGate::Provider;
+    let expanded = expand_crate(
+        source,
+        "lib.rs".into(),
+        &mut mem,
+        &config,
+        None,
+        Default::default(),
+        &[],
+    )
+    .expect("expands");
+    let info = &expanded.state.files[0];
+    assert!(
+        !info.opaques.is_empty(),
+        "expected opaque fragments to be recorded"
+    );
+    assert!(
+        info.opaques.windows(2).all(|w| w[0].lo <= w[1].lo),
+        "remapped opaque refs must be in destination order: {:?}",
+        info.opaques
+    );
+    // Coalesced edition runs stay far smaller than the 40 copied field types.
+    assert!(
+        info.made.len() <= 8,
+        "expected coalesced edition runs, got {} records",
+        info.made.len()
+    );
+}

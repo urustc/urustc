@@ -592,8 +592,9 @@ impl Encoder<'_> {
             published.roles(lowered.source.map(|(_, roles)| roles), w);
             Ok(())
         })?;
+        let uses_recorded = disambiguator != "hosted";
         part(section::LINK, &mut |w| {
-            lowered.link.write(w);
+            lowered.link.write_section(w, uses_recorded);
             Ok(())
         })?;
         part(section::STABILITY, &mut |w| {

@@ -76,7 +76,7 @@ pub fn interface(
     sections[section::STABILITY] = part(&|w| Stability::write(&[], Default::default(), w));
     sections[section::NAMES] = pack::Names::default().section();
     sections[section::CLOSURES] = pack::closures(0, &[]);
-    sections[section::LINK] = part(&|w| Link::default().write(w));
+    sections[section::LINK] = part(&|w| Link::default().write_section(w, false));
     sections[section::MACROS] = part(&|w| macros::write(w, edition, &decls, &bindings, &[]));
     pack::assemble(w, &sections)
 }

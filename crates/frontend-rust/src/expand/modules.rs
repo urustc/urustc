@@ -265,6 +265,7 @@ impl Session<'_> {
                     }
                 }
                 (0, "$crate") if let Some(c) = dollar => {
+                    self.c.krate.imported.note_crate(c);
                     let root = self.c.krate.imported.roots[c as usize];
                     (NONE, self.c.krate.defs[root as usize].members)
                 }

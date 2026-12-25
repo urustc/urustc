@@ -331,7 +331,7 @@ pub const TARGET: u32 = 1;
 /// is loaded, before anything links.
 pub const ABI: u8 = 1;
 /// The artifact schema version, at bytes 13..15.
-pub const VERSION: u16 = 48;
+pub const VERSION: u16 = 49;
 pub const GENERATED_ROW: u16 = 16;
 
 /// The version word of an artifact with source descriptor `profile`.
@@ -767,7 +767,8 @@ pub mod section {
     pub const LINK: usize = 21;
     pub const PLACES: usize = 22;
     pub const INSTANCES: usize = 23;
-    pub const COUNT: usize = 24;
+    pub const DYLIB_DEPS: usize = 24;
+    pub const COUNT: usize = 25;
 
     /// The sections in the order the file holds them: directory order,
     /// but the templates last (version 40), so a client reads what
@@ -1199,6 +1200,12 @@ pub struct Artifact {
     legacy: OnceLock<marks::Legacy>,
     /// What a link with its object needs (version 41).
     pub link: link::Link,
+    /// Whether `link.uses` is an authoritative recorded use set (`true`) or
+    /// usage information is unavailable (`false`, version 49).
+    pub uses_recorded: bool,
+    /// For a linked dylib (`.so`), how each dependency in `dep_ids` was linked
+    /// (version 49); `None` for `.rmeta`, `.rlib`, or proc-macro hosts.
+    pub dylib_deps: Option<Vec<link::DepLink>>,
     /// The file it was read from.
     pub path: PathBuf,
     /// Which build of the crate it is (version 41).
@@ -1217,11 +1224,21 @@ pub struct Artifact {
 pub type Build = u128;
 
 /// A crate's identity and build.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Identity {
     pub name: String,
     pub disambiguator: String,
     pub build: Build,
+}
+
+/// Lightweight metadata probe of an artifact file on disk.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Probe {
+    pub identity: Identity,
+    pub container: extent::Container,
+    pub hosts_macros: bool,
+    /// For a linked dylib, each dependency's identity and recorded link format.
+    pub dylib_deps: Option<Vec<(Identity, link::DepLink)>>,
 }
 
 /// How many bytes [`Artifact::template`] reads first: most templates are
@@ -1301,6 +1318,64 @@ impl Artifact {
             disambiguator: p.disambiguator,
             build: p.build,
         })
+    }
+
+    /// Probes the artifact at `path` for its identity, container format and
+    /// (when it is a linked dylib) its recorded dependency link formats.
+    pub fn probe(path: &Path) -> Result<Probe, String> {
+        let extent = Extent::open(path)?;
+        let bytes = extent.first()?;
+        let p = Artifact::preamble(&bytes).map_err(|Malformed(m)| m.to_owned())?;
+        let hosts_macros = p.source.as_deref() == Some(host::PROFILE);
+        let dylib_deps = if extent.container == extent::Container::Object && !hosts_macros {
+            let read_sec = |s: usize| -> Result<Vec<u8>, String> {
+                let (at, len) = p.sections[s];
+                let mut buf = vec![0u8; len as usize];
+                extent.read(&mut buf, u64::from(at))?;
+                Ok(buf)
+            };
+            let deps_buf = read_sec(section::DEPS)?;
+            let dep_ids = read_dep_ids(&mut Reader::new(&deps_buf, 0), &p.name, &p.disambiguator)
+                .map_err(|Malformed(m)| m.to_owned())?;
+            let formats_buf = read_sec(section::DYLIB_DEPS)?;
+            let formats = link::read_dylib_deps(&mut Reader::new(&formats_buf, 0), dep_ids.len())
+                .map_err(|Malformed(m)| m.to_owned())?;
+            formats.map(|fs| dep_ids.into_iter().zip(fs).collect())
+        } else {
+            None
+        };
+        Ok(Probe {
+            identity: Identity {
+                name: p.name,
+                disambiguator: p.disambiguator,
+                build: p.build,
+            },
+            container: extent.container,
+            hosts_macros,
+            dylib_deps,
+        })
+    }
+
+    /// The graph indices of dependencies linked whenever this artifact is
+    /// linked: none for a procedural-macro host, all `deps` when usage
+    /// information was not recorded (`!self.uses_recorded`), and otherwise the
+    /// dependencies named in `self.link.uses` (empty means none used).
+    pub fn linked_deps(&self) -> impl Iterator<Item = u32> + '_ {
+        let all = if self.hosts_macros() || self.uses_recorded {
+            &[][..]
+        } else {
+            &self.deps[..]
+        };
+        let recorded = if self.hosts_macros() || !self.uses_recorded {
+            &[][..]
+        } else {
+            &self.link.uses[..]
+        };
+        all.iter().copied().chain(
+            recorded
+                .iter()
+                .filter_map(|&at| self.deps.get(at as usize).copied()),
+        )
     }
 
     pub fn identity(&self) -> Identity {
@@ -1409,19 +1484,9 @@ impl Artifact {
             Reader::new(&bytes[..(at + len) as usize], at as usize)
         };
         let mut r = part(section::DEPS);
-        let ndeps = r.count(8)?;
-        let mut dep_ids = Vec::with_capacity(ndeps as usize);
-        for _ in 0..ndeps {
-            let (dep, of) = identity(&mut r)?;
-            let known = |d: &Identity| d.name == dep && d.disambiguator == of;
-            if dep_ids.iter().any(known) || (dep == name && of == disambiguator) {
-                return Err(Malformed("duplicate dependency identity"));
-            }
-            dep_ids.push(Identity {
-                name: dep,
-                disambiguator: of,
-                build: read_build(&mut r)?,
-            });
+        let dep_ids = read_dep_ids(&mut r, &name, &disambiguator)?;
+        if !r.is_done() {
+            return Err(Malformed("invalid metadata section"));
         }
         // The fixed tables hold whole records; a record is read, and
         // checked, when a phase asks for it.
@@ -1465,6 +1530,8 @@ impl Artifact {
             closure_count: word(closures.rest(), 0).unwrap_or(0),
             legacy: OnceLock::new(),
             link: link::Link::default(),
+            uses_recorded: true,
+            dylib_deps: None,
             path: PathBuf::new(),
             build,
             bytes: Box::default(),
@@ -1478,7 +1545,10 @@ impl Artifact {
         artifact.roles = read_roles(&mut r, &artifact)?;
         done(&r)?;
         let mut r = part(section::LINK);
-        artifact.link = link::Link::read(&mut r)?;
+        (artifact.link, artifact.uses_recorded) = link::Link::read_section(&mut r)?;
+        done(&r)?;
+        let mut r = part(section::DYLIB_DEPS);
+        artifact.dylib_deps = link::read_dylib_deps(&mut r, artifact.dep_ids.len())?;
         done(&r)?;
         artifact.bytes = bytes.into_boxed_slice();
         let mut r = artifact.section_reader(section::EXTENSIONS);
@@ -2654,6 +2724,24 @@ fn identity(r: &mut Reader<'_>) -> WResult<(String, String)> {
 
 fn read_build(r: &mut Reader<'_>) -> WResult<Build> {
     Ok(u128::from(r.u64()?) | u128::from(r.u64()?) << 64)
+}
+
+fn read_dep_ids(r: &mut Reader<'_>, name: &str, disambiguator: &str) -> WResult<Vec<Identity>> {
+    let ndeps = r.count(8)?;
+    let mut dep_ids = Vec::with_capacity(ndeps as usize);
+    for _ in 0..ndeps {
+        let (dep, of) = identity(r)?;
+        let known = |d: &Identity| d.name == dep && d.disambiguator == of;
+        if dep_ids.iter().any(known) || (dep == name && of == disambiguator) {
+            return Err(Malformed("duplicate dependency identity"));
+        }
+        dep_ids.push(Identity {
+            name: dep,
+            disambiguator: of,
+            build: read_build(r)?,
+        });
+    }
+    Ok(dep_ids)
 }
 
 fn read_type(r: &mut Reader<'_>) -> WResult<TypeRecord> {

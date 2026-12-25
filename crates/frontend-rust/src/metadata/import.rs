@@ -381,36 +381,43 @@ impl Imported {
     /// is `root`, if that is an imported crate's.
     pub fn name_root(&mut self, root: u32) {
         if let Ok(c) = self.roots.binary_search(&root) {
-            self.named[c] = true;
-            self.mark_linked(c as u32);
+            self.note_crate(c as u32);
         }
     }
 
-    /// Marks graph crate `start` and the dependencies it links as linked.
+    /// Notes that the client uses imported graph crate `c` (via source naming,
+    /// active implicit prelude, or an imported macro's `$crate`), updating both
+    /// direct roots and the transitive linked set.
+    pub fn note_crate(&mut self, c: u32) {
+        if let Some(slot) = self.named.get_mut(c as usize) {
+            *slot = true;
+            self.mark_linked(c);
+        }
+    }
+
+    /// Records that import `id` starts with `$crate` transcribed by imported
+    /// graph crate `c`, and marks `c` as linked.
+    pub fn note_dollar_import(&mut self, id: u32, c: u32) {
+        self.dollar_imports.insert(id, c);
+        self.note_crate(c);
+    }
+
+    /// Marks graph crate `start` and the dependencies it links as linked,
+    /// using the single unified edge rule [`Artifact::linked_deps`].
     fn mark_linked(&mut self, start: u32) {
-        if self.linked[start as usize] {
+        let Some(artifact) = self.graph.crates.get(start as usize) else {
+            return;
+        };
+        if artifact.hosts_macros() || self.linked[start as usize] {
             return;
         }
         let mut stack = vec![start];
         while let Some(c) = stack.pop() {
-            if std::mem::replace(&mut self.linked[c as usize], true) {
-                continue;
-            }
             let artifact = &self.graph.crates[c as usize];
-            if artifact.hosts_macros() {
+            if artifact.hosts_macros() || std::mem::replace(&mut self.linked[c as usize], true) {
                 continue;
             }
-            // Hosted sysroot libraries need every dependency they were
-            // compiled against (`std` does not name its panic runtime).
-            if artifact.disambiguator == "hosted" {
-                stack.extend_from_slice(&artifact.deps);
-            } else {
-                for &at in &artifact.link.uses {
-                    if let Some(&dep) = artifact.deps.get(at as usize) {
-                        stack.push(dep);
-                    }
-                }
-            }
+            stack.extend(artifact.linked_deps());
         }
     }
 
@@ -958,6 +965,16 @@ pub fn publish(k: &mut Crate, graph: Graph) {
         let name = k.names.intern(alias);
         k.bind_extern_prelude(name, imported.roots[*c as usize]);
     }
+    let unless_roots: Vec<u32> = imported
+        .graph
+        .externs
+        .iter()
+        .filter(|(_, _, entry)| *entry == Entry::Unless)
+        .map(|&(_, c, _)| c)
+        .collect();
+    for c in unless_roots {
+        imported.note_crate(c);
+    }
     k.imported = imported;
 }
 
@@ -981,5 +998,165 @@ pub fn bind_primitives(k: &mut Crate) {
             ambiguous: false,
             member: false,
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::link::Link;
+    use super::super::marks::{Legacy, Places, Stability};
+    use super::super::wire::Writer;
+    use super::super::{
+        ABI, Artifact, Entry, Graph, MAGIC, TARGET, VERSION, macros, pack, section,
+    };
+    use super::publish;
+    use crate::edition::Edition;
+    use crate::names::Crate;
+
+    fn make_artifact(
+        name: &str,
+        disambiguator: &str,
+        deps: &[&Artifact],
+        uses: Vec<u32>,
+        uses_recorded: bool,
+    ) -> Artifact {
+        let mut w = Writer::default();
+        w.buf.extend_from_slice(&MAGIC);
+        w.u32(TARGET);
+        w.u8(ABI);
+        w.u16(VERSION);
+        w.str(name);
+        w.str(disambiguator);
+        w.u8(0);
+        let mut sections: [Vec<u8>; section::COUNT] = Default::default();
+        let part = |write: &dyn Fn(&mut Writer)| {
+            let mut w = Writer::default();
+            write(&mut w);
+            w.buf
+        };
+        sections[section::DEPS] = part(&|w| {
+            w.u32(deps.len() as u32);
+            for dep in deps {
+                w.str(&dep.name);
+                w.str(&dep.disambiguator);
+                w.u64(dep.build as u64);
+                w.u64((dep.build >> 64) as u64);
+            }
+        });
+        for s in [
+            section::ROLES,
+            section::PRIMITIVES,
+            section::EXTENSIONS,
+            section::FILES,
+        ] {
+            sections[s] = part(&|w| w.u32(0));
+        }
+        sections[section::LEGACY] = part(&|w| Legacy::write(&[], w));
+        sections[section::PLACES] = part(&|w| Places::default().write(w));
+        sections[section::STABILITY] = part(&|w| Stability::write(&[], Default::default(), w));
+        sections[section::NAMES] = pack::Names::default().section();
+        sections[section::CLOSURES] = pack::closures(0, &[]);
+        let link = Link {
+            uses,
+            ..Link::default()
+        };
+        sections[section::LINK] = part(&|w| link.write_section(w, uses_recorded));
+        sections[section::MACROS] = part(&|w| macros::write(w, Edition::E2024, &[], &[], &[]));
+        let bytes = pack::assemble(w, &sections);
+        Artifact::admit_from(bytes.clone(), None, bytes.len() as u64).expect("admits")
+    }
+
+    #[test]
+    fn unified_linked_graph_distinguishes_empty_uses_from_unavailable() {
+        let leaf = make_artifact("leaf", "d0", &[], vec![], true);
+        let empty_recorded = make_artifact("empty_rec", "d1", &[&leaf], vec![], true);
+        let unavailable = make_artifact("unavail", "d2", &[&leaf], vec![], false);
+        let used_mid = make_artifact("used_mid", "d3", &[&leaf], vec![0], true);
+        let unused_ext = make_artifact("unused_ext", "d4", &[], vec![], true);
+        let prelude = make_artifact("std_pre", "hosted", &[&leaf], vec![], false);
+
+        let mut graph = Graph {
+            crates: vec![
+                leaf,
+                empty_recorded,
+                unavailable,
+                used_mid,
+                unused_ext,
+                prelude,
+            ],
+            externs: vec![
+                ("empty_rec".into(), 1, Entry::Always),
+                ("unavail".into(), 2, Entry::Always),
+                ("used_mid".into(), 3, Entry::Always),
+                ("unused_ext".into(), 4, Entry::Always),
+                ("std_pre".into(), 5, Entry::Unless),
+            ],
+            unusable: Vec::new(),
+        };
+        graph.crates[1].deps = vec![0];
+        graph.crates[2].deps = vec![0];
+        graph.crates[3].deps = vec![0];
+        graph.crates[5].deps = vec![0];
+
+        // Decline `std_pre` first so `leaf` is not pulled in by it.
+        let mut declined = graph;
+        declined.externs[4].2 = Entry::Never;
+        let mut k = Crate::empty();
+        publish(&mut k, declined);
+
+        // Unused explicit extern is not linked.
+        assert!(!k.imported.is_linked(4));
+        assert!(!k.imported.is_linked(0));
+
+        // Naming `empty_rec` (uses=[], uses_recorded=true) does NOT link `leaf`.
+        k.imported.name_root(k.imported.roots[1]);
+        assert!(k.imported.is_linked(1));
+        assert!(!k.imported.is_linked(0));
+
+        // Naming `used_mid` via `$crate` import DOES link `used_mid` and `leaf`.
+        k.imported.note_dollar_import(0, 3);
+        assert!(k.imported.is_linked(3));
+        assert!(k.imported.is_linked(0));
+        assert!(!k.imported.is_linked(4));
+
+        // Macro-only dep (`note_crate`) and transitive 2-hop generic instance chain.
+        let deep = make_artifact("deep", "d10", &[], vec![], true);
+        let mid_inst = make_artifact("mid_inst", "d11", &[&deep], vec![0], true);
+        let top_mac = make_artifact("top_mac", "d12", &[&mid_inst], vec![0], true);
+        let unused_side = make_artifact("unused_side", "d13", &[], vec![], true);
+        let mut g3 = Graph {
+            crates: vec![deep, mid_inst, top_mac, unused_side],
+            externs: vec![
+                ("top_mac".into(), 2, Entry::Always),
+                ("unused_side".into(), 3, Entry::Always),
+            ],
+            unusable: Vec::new(),
+        };
+        g3.crates[1].deps = vec![0];
+        g3.crates[2].deps = vec![1];
+        let mut k3 = Crate::empty();
+        publish(&mut k3, g3);
+        assert!(!k3.imported.is_linked(0));
+        assert!(!k3.imported.is_linked(1));
+        assert!(!k3.imported.is_linked(2));
+        k3.imported.note_crate(2);
+        assert!(k3.imported.is_linked(2));
+        assert!(k3.imported.is_linked(1));
+        assert!(k3.imported.is_linked(0));
+        assert!(!k3.imported.is_linked(3));
+
+        // Active `Entry::Unless` root is linked automatically at publish().
+        let leaf2 = make_artifact("leaf", "d0", &[], vec![], true);
+        let unavail2 = make_artifact("unavail", "hosted", &[&leaf2], vec![], false);
+        let mut g2 = Graph {
+            crates: vec![leaf2, unavail2],
+            externs: vec![("unavail".into(), 1, Entry::Unless)],
+            unusable: Vec::new(),
+        };
+        g2.crates[1].deps = vec![0];
+        let mut k2 = Crate::empty();
+        publish(&mut k2, g2);
+        assert!(k2.imported.is_linked(1));
+        assert!(k2.imported.is_linked(0));
     }
 }

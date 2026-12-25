@@ -1,6 +1,7 @@
 //! The host link: the one place of the driver that runs another
 //! program, the C compiler as linker or `-C linker`'s.
 
+use std::borrow::Cow;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -51,30 +52,43 @@ pub fn run(options: &Options, inputs: &Inputs<'_>) -> Result<(), String> {
             write(&interface, &[&before, metadata, &after].concat())?;
             args.push(interface.clone().into());
         }
-        if let Some(exports) = inputs.exports {
-            write(&script, version_script(exports).as_bytes())?;
-            let mut flag = OsString::from("-Wl,--version-script=");
-            flag.push(&script);
-            args.push(flag);
-        } else if inputs.shared {
-            // A Rust `dylib` exports every global symbol its own object
-            // defines while keeping statically linked `rlib` dependencies
-            // local so their non-PIC internal relocations link cleanly and
-            // do not clash with downstream crates' static `std`.
-            let owned: Vec<String> = super::object::definitions(inputs.object)
-                .into_iter()
-                .filter_map(|name| std::str::from_utf8(name).ok().map(str::to_owned))
-                .collect();
-            write(&script, version_script(&owned).as_bytes())?;
-            let mut flag = OsString::from("-Wl,--version-script=");
-            flag.push(&script);
-            args.push(flag);
+        if let Some(exports) = shared_exports(inputs) {
+            write(&script, version_script(&exports).as_bytes())?;
+            push_linker_pair(&mut args, "--version-script", script.as_os_str());
         }
         spawn(options, args)
     });
     // What stays of it does no harm.
     let _ = std::fs::remove_dir_all(&folder);
     linked
+}
+
+/// The symbol list a shared object's version script exports, or `None` for
+/// an executable.
+fn shared_exports<'a>(inputs: &'a Inputs<'a>) -> Option<Cow<'a, [String]>> {
+    if let Some(exports) = inputs.exports {
+        return Some(Cow::Borrowed(exports));
+    }
+    if !inputs.shared {
+        return None;
+    }
+    // A Rust `dylib` exports every global symbol its own object defines while
+    // keeping statically linked `rlib` dependencies local so their non-PIC
+    // internal relocations link cleanly.
+    let owned: Vec<String> = super::object::definitions(inputs.object)
+        .into_iter()
+        .filter_map(|name| std::str::from_utf8(name).ok().map(str::to_owned))
+        .collect();
+    Some(Cow::Owned(owned))
+}
+
+/// Passes a linker flag and its unmodified OS argument without comma-splitting
+/// `-Wl,`, preserving commas in file names and parent directories.
+fn push_linker_pair(args: &mut Vec<OsString>, option: &str, value: &std::ffi::OsStr) {
+    args.push("-Xlinker".into());
+    args.push(option.into());
+    args.push("-Xlinker".into());
+    args.push(value.to_os_string());
 }
 
 /// Whether the host has LLVM's linker, which `cc` is then asked to use.
@@ -130,9 +144,7 @@ fn arguments(options: &Options, inputs: &Inputs<'_>, object: &Path) -> Vec<OsStr
         if inputs.exports.is_none()
             && let Some(name) = inputs.output.file_name()
         {
-            let mut soname = OsString::from("-Wl,-soname,");
-            soname.push(name);
-            args.push(soname);
+            push_linker_pair(&mut args, "-soname", name);
         }
     }
     if codegen.linker.is_none() && has_lld() {
@@ -233,5 +245,40 @@ mod tests {
             "p.o -Wl,--start-group l.rlib -Wl,--end-group -o p -Wl,--gc-sections -Wl,-u,k -Wl,--strip-all -Ln -Wl,-Bstatic,--whole-archive -lz -Wl,--no-whole-archive,-Bdynamic -lm a b c"
         );
         assert_eq!(native(&own), ["-lm"]);
+    }
+
+    #[test]
+    fn shared_output_with_commas_avoids_wl_splitting() {
+        let options = parse(&[]).expect("a valid command line");
+        let inputs = Inputs {
+            output: "dir,a/libdep,1.so".as_ref(),
+            shared: true,
+            exports: None,
+            object: &[],
+            interface: None,
+            archives: &[],
+            kept: &[],
+            native: &[],
+        };
+        let shown: Vec<_> = (arguments(&options, &inputs, "dir,a/unit.o".as_ref()).iter())
+            .map(|arg| arg.to_str().expect("text").to_owned())
+            .filter(|arg| arg != "-fuse-ld=lld")
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                "-shared",
+                "-Xlinker",
+                "-soname",
+                "-Xlinker",
+                "libdep,1.so",
+                "dir,a/unit.o",
+                "-Wl,--start-group",
+                "-Wl,--end-group",
+                "-o",
+                "dir,a/libdep,1.so",
+                "-Wl,--gc-sections",
+            ]
+        );
     }
 }

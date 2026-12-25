@@ -165,6 +165,58 @@ impl Snippet {
                 .map(|&(a, b, span)| (base + a, base + b, span)),
         );
     }
+
+    /// Appends `src[span]` directly without allocating a temporary `Snippet`,
+    /// annotating any `$crate` tokens and recording verbatim source ranges.
+    fn push_copied(&mut self, src: &str, span: Span) {
+        let text = &src[span.range()];
+        if !text.contains("$crate") {
+            if !text.is_empty() {
+                let lo = self.text.len() as u32;
+                self.text.push_str(text);
+                self.spans.push((lo, self.text.len() as u32, span));
+            }
+            return;
+        }
+        self.text.reserve(text.len() + 16);
+        let mut from = span.lo as usize;
+        let mut lexer = Lexer::at(src, from);
+        while let Some(Ok(token)) = lexer.next_token() {
+            if token.span.lo >= span.hi {
+                break;
+            }
+            if is_dollar_crate(src, &token) {
+                let hi = token.span.hi as usize + CRATE.len();
+                let lo_in = self.text.len() as u32;
+                self.text.push_str(&src[from..hi]);
+                if hi > from {
+                    self.spans.push((
+                        lo_in,
+                        self.text.len() as u32,
+                        Span {
+                            lo: from as u32,
+                            hi: hi as u32,
+                        },
+                    ));
+                }
+                use std::fmt::Write;
+                let _ = write!(self.text, "/*{}*/", token.span.lo);
+                from = hi;
+            }
+        }
+        let lo_in = self.text.len() as u32;
+        self.text.push_str(&src[from..span.hi as usize]);
+        if (span.hi as usize) > from {
+            self.spans.push((
+                lo_in,
+                self.text.len() as u32,
+                Span {
+                    lo: from as u32,
+                    hi: span.hi,
+                },
+            ));
+        }
+    }
 }
 
 /// Output buffer for a derived impl, tracking user-copied spans separately
@@ -284,6 +336,20 @@ const EQUAL: &str = "::core::cmp::Ordering::Equal";
 /// The string literal of a name (without `r#`).
 fn unraw(name: &str) -> &str {
     name.strip_prefix("r#").unwrap_or(name)
+}
+
+/// Escapes an edition-dependent keyword (`async`, `await`, `dyn`, `try`, `gen`)
+/// as a raw identifier when spelled inside a derived impl's library-edition
+/// syntax, preserving cross-edition structs, variants and fields.
+fn derived_ident(name: &str) -> String {
+    if !name.starts_with("r#")
+        && crate::lexer::keyword(name.as_bytes())
+            .is_some_and(|kw| kw.can_be_raw() && kw.reserved_in(crate::edition::Edition::LIBRARY))
+    {
+        format!("r#{name}")
+    } else {
+        name.to_owned()
+    }
 }
 
 /// Adds `[const]` to each bound component when `konst` is set.
@@ -980,7 +1046,10 @@ fn fields_of(
                     _ => false,
                 };
                 Some(Field {
-                    name: field.name.get().map_or(String::new(), |name| cx.text(name)),
+                    name: field
+                        .name
+                        .get()
+                        .map_or(String::new(), |name| derived_ident(&cx.text(name))),
                     ty: cx.snippet(ast.node(field.ty).span),
                     simple,
                     scalar,
@@ -1008,7 +1077,7 @@ struct Cx<'a> {
 
 impl Cx<'_> {
     fn text(&self, span: Span) -> String {
-        copied(self.src, span)
+        copied(self.src, span).into_owned()
     }
 
     fn snippet(&self, span: Span) -> Snippet {
@@ -1094,67 +1163,22 @@ fn is_dollar_crate(src: &str, token: &Token) -> bool {
 /// The text `span` of the item, for a derived impl. A `$crate` in it names
 /// the crate of the macro that wrote it, so a comment after the copy says
 /// where the original is (`$crate/*LO*/`), which [`Session::append_derived`]
-/// records ([`super::State::dollar_sites`]).
-fn copied(src: &str, span: Span) -> String {
-    copied_snippet(src, span).text
+/// records ([`super::State::dollar_sites`]). Borrows untouched slices.
+fn copied<'a>(src: &'a str, span: Span) -> std::borrow::Cow<'a, str> {
+    let text = &src[span.range()];
+    if !text.contains("$crate") {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    std::borrow::Cow::Owned(copied_snippet(src, span).text)
 }
 
 /// [`copied`], keeping the byte ranges of each verbatim source slice so
 /// built-in derives preserve the original token editions of copied types
 /// and bounds.
 fn copied_snippet(src: &str, span: Span) -> Snippet {
-    let text = &src[span.range()];
-    if !text.contains("$crate") {
-        let len = text.len() as u32;
-        let spans = if len > 0 {
-            vec![(0, len, span)]
-        } else {
-            Vec::new()
-        };
-        return Snippet {
-            text: text.to_owned(),
-            spans,
-        };
-    }
-    let mut out = String::with_capacity(text.len() + 16);
-    let mut spans = Vec::new();
-    let mut from = span.lo as usize;
-    let mut lexer = Lexer::at(src, from);
-    while let Some(Ok(token)) = lexer.next_token() {
-        if token.span.lo >= span.hi {
-            break;
-        }
-        if is_dollar_crate(src, &token) {
-            let hi = token.span.hi as usize + CRATE.len();
-            let lo_in = out.len() as u32;
-            out.push_str(&src[from..hi]);
-            if hi > from {
-                spans.push((
-                    lo_in,
-                    out.len() as u32,
-                    Span {
-                        lo: from as u32,
-                        hi: hi as u32,
-                    },
-                ));
-            }
-            out.push_str(&format!("/*{}*/", token.span.lo));
-            from = hi;
-        }
-    }
-    let lo_in = out.len() as u32;
-    out.push_str(&src[from..span.hi as usize]);
-    if (span.hi as usize) > from {
-        spans.push((
-            lo_in,
-            out.len() as u32,
-            Span {
-                lo: from as u32,
-                hi: span.hi,
-            },
-        ));
-    }
-    Snippet { text: out, spans }
+    let mut s = Snippet::default();
+    s.push_copied(src, span);
+    s
 }
 
 /// The crate noted after a `$crate`, whose spelling `rest` follows:
@@ -1197,7 +1221,7 @@ fn target(
         return None;
     };
     let item = *ast.item(id);
-    let name = src[item.name.get()?.range()].to_owned();
+    let name = derived_ident(&src[item.name.get()?.range()]);
     let text = |span: Span| copied(src, span);
     let span_of = |list: crate::syntax::ListId| {
         let nodes = ast.list(list);
@@ -1223,8 +1247,10 @@ fn target(
         let (spelled, ty, has_bounds) = match (g.kind, g.ty) {
             (crate::syntax::GenericKind::Const, Some(ty)) => {
                 let mut s = Snippet::default();
-                s.push_str(&format!("const {name}: "));
-                s.push_snippet(&copied_snippet(src, ast.node(ty).span));
+                s.push_str("const ");
+                s.push_str(&name);
+                s.push_str(": ");
+                s.push_copied(src, ast.node(ty).span);
                 (s, false, false)
             }
             (crate::syntax::GenericKind::Type, _) => {
@@ -1232,7 +1258,7 @@ fn target(
                 s.push_str(&name);
                 if let Some(bounds) = bounds {
                     s.push_str(": ");
-                    s.push_snippet(&copied_snippet(src, bounds));
+                    s.push_copied(src, bounds);
                 }
                 (s, true, bounds.is_some())
             }
@@ -1241,19 +1267,19 @@ fn target(
                 s.push_str(&name);
                 if let Some(bounds) = bounds {
                     s.push_str(": ");
-                    s.push_snippet(&copied_snippet(src, bounds));
+                    s.push_copied(src, bounds);
                 }
                 (s, false, bounds.is_some())
             }
         };
         if ty {
-            type_params.push(name.clone());
+            type_params.push(name.clone().into_owned());
         }
         params.push((spelled, ty, has_bounds));
         // (A constant's name alone would be a type's of that name.)
         args.push(match g.kind {
             crate::syntax::GenericKind::Const => format!("{{{name}}}"),
-            _ => name,
+            _ => name.into_owned(),
         });
     }
     let cx = Cx {
@@ -1286,7 +1312,7 @@ fn target(
             .filter_map(|(raw, node)| match ast.node(node).kind {
                 Kind::Variant(v) => {
                     let v = *ast.variant(v);
-                    let variant = text(v.name);
+                    let variant = derived_ident(&text(v.name));
                     Some(Case {
                         path: format!("{name}::{variant}"),
                         name: unraw(&variant).to_owned(),
@@ -1363,7 +1389,9 @@ impl Session<'_> {
             let state = self.c.pa8.as_deref().expect("expansion state");
             let attrs = state
                 .effective_attrs(ast, src, file, w.outer)
-                .unwrap_or_default();
+                .map_err(|error| {
+                    self.name_error(NameError::new(file, error.offset, error.message))
+                })?;
             target.packed = walk::lists_word(ast, src, &attrs, "repr", "packed");
         }
         // The reference's order: each `Copy`, each `Clone`, then the
@@ -1706,46 +1734,20 @@ impl Session<'_> {
         (impls, keep): (&[(Snippet, u32, Span)], bool),
     ) -> (u32, u32) {
         let file = w.ctx.file;
+        let mut scratch = std::mem::take(&mut self.image);
         let (k, state) = self.parts();
-        let unit_edition = k.edition_of(file);
-        let src_len = state.files[file as usize].src_len;
         let mut made: Vec<(u32, u32, crate::edition::Edition)> = Vec::new();
         let mut copied_ranges: Vec<(u32, u32, u32)> = Vec::new();
-        // Precompute copied token editions before appending mutates `text`
-        // (and `origins`), while `text` already contains every `orig_span`.
+        // Precompute copied edition runs from existing `made`/`origins` tables
+        // (without re-lexing) before appending mutates `text` and `origins`.
         let mut impl_lo = k.files[file as usize].text.len() as u32;
         for (spelling, _, _) in impls {
             impl_lo += 1; // '\n'
-            for &(rel_lo, rel_hi, orig_span) in &spelling.spans {
+            for &(rel_lo, _rel_hi, orig_span) in &spelling.spans {
                 let abs_lo = impl_lo + rel_lo;
-                let abs_hi = impl_lo + rel_hi;
                 if orig_span.lo < orig_span.hi {
                     copied_ranges.push((abs_lo, orig_span.lo, orig_span.hi));
-                }
-                if orig_span.hi <= src_len {
-                    if unit_edition != crate::edition::Edition::LIBRARY {
-                        made.push((abs_lo, abs_hi, unit_edition));
-                    }
-                    continue;
-                }
-                let text = &k.files[file as usize].text;
-                let mut lexer = Lexer::at(text, orig_span.lo as usize);
-                while let Some(Ok(token)) = lexer.next_token() {
-                    if token.span.lo >= orig_span.hi {
-                        break;
-                    }
-                    if matches!(
-                        token.kind,
-                        TokenKind::Whitespace | TokenKind::LineComment | TokenKind::BlockComment
-                    ) {
-                        continue;
-                    }
-                    let ed = state.edition_at(k, file, token.span.lo);
-                    if ed != crate::edition::Edition::LIBRARY {
-                        let tok_lo = abs_lo + (token.span.lo - orig_span.lo);
-                        let tok_hi = abs_lo + (token.span.hi - orig_span.lo);
-                        made.push((tok_lo, tok_hi, ed));
-                    }
+                    state.edition_runs(k, file, orig_span.lo..orig_span.hi, abs_lo, &mut made);
                 }
             }
             impl_lo += spelling.text.len() as u32;
@@ -1790,8 +1792,9 @@ impl Session<'_> {
             text.push('\n');
             let lo = text.len() as u32;
             range.0 = range.0.min(lo);
-            let copy = text[from as usize..to as usize].to_owned();
-            text.push_str(&copy);
+            scratch.clear();
+            scratch.push_str(&text[from as usize..to as usize]);
+            text.push_str(&scratch);
             let hi = text.len() as u32;
             range.1 = hi;
             origins.push(OriginRec {
@@ -1804,10 +1807,23 @@ impl Session<'_> {
             });
             copied_ranges.push((lo, from, to));
         }
+        self.image = scratch;
         let opaque_spans = self.copy_derived_opaques(file, &copied_ranges);
         self.toks.clear();
         let text = &self.c.krate.files[file as usize].text;
         let dollars = lex_derived(text, start, range.0, &opaque_spans, &mut self.toks);
+        let (k, state) = (
+            &self.c.krate,
+            self.c.pa8.as_deref().expect("expansion state"),
+        );
+        for tok in &mut self.toks {
+            if let Some(kw) = tok.kw
+                && !kw.reserved_in(crate::edition::Edition::E2015)
+                && !kw.reserved_in(state.edition_at(k, file, tok.span.lo))
+            {
+                tok.kw = None;
+            }
+        }
         for (lo, site) in dollars {
             self.state().dollar_sites.insert((file, lo), site);
         }
@@ -1815,25 +1831,27 @@ impl Session<'_> {
     }
 
     /// Copies and remaps opaque fragment references from `copied_ranges`
-    /// (`(dest_lo, orig_lo, orig_hi)`) into `self.opaque_refs` and
-    /// `state.files[file].opaques`, returning `(lo, hi)` byte spans of each
-    /// remapped opaque fragment sorted by `lo`.
+    /// (`(dest_lo, orig_lo, orig_hi)`, already in destination order) into
+    /// `self.opaque_refs` and `state.files[file].opaques`, returning `(lo, hi)`
+    /// byte spans in destination order without re-sorting.
     fn copy_derived_opaques(
         &mut self,
         file: u32,
         copied_ranges: &[(u32, u32, u32)],
     ) -> Vec<(u32, u32)> {
         self.opaque_refs.clear();
+        let mut refs = std::mem::take(&mut self.opaque_refs);
         let state = self.state();
         let info = &mut state.files[file as usize];
         if info.opaques.is_empty() || copied_ranges.is_empty() {
+            self.opaque_refs = refs;
             return Vec::new();
         }
         let captures = &state.engine.macros.captures;
         let capture_len = |id: u32| match captures[id as usize].spelling {
             crate::macros::Spelling::Source(a, b) | crate::macros::Spelling::Image(a, b) => b - a,
         };
-        let mut remapped: Vec<(OpaqueRef, u32)> = Vec::new();
+        let mut spans: Vec<(u32, u32)> = Vec::new();
         for &(dest_lo, orig_lo, orig_hi) in copied_ranges {
             let from = info.opaques.partition_point(|r| r.lo < orig_lo);
             let to = info.opaques.partition_point(|r| r.lo < orig_hi).max(from);
@@ -1841,17 +1859,18 @@ impl Session<'_> {
                 let len = capture_len(r.capture);
                 if r.lo + len <= orig_hi {
                     let lo = r.lo - orig_lo + dest_lo;
-                    remapped.push((OpaqueRef { lo, ..*r }, lo + len));
+                    debug_assert!(
+                        refs.last().is_none_or(|prev| prev.lo <= lo),
+                        "remapped opaque refs must be emitted in destination order"
+                    );
+                    refs.push(OpaqueRef { lo, ..*r });
+                    spans.push((lo, lo + len));
                 }
             }
         }
-        if remapped.is_empty() {
-            return Vec::new();
+        if !refs.is_empty() {
+            info.opaques.extend_from_slice(&refs);
         }
-        remapped.sort_by_key(|(r, _)| r.lo);
-        let refs: Vec<OpaqueRef> = remapped.iter().map(|&(r, _)| r).collect();
-        let spans: Vec<(u32, u32)> = remapped.iter().map(|&(r, hi)| (r.lo, hi)).collect();
-        info.opaques.extend_from_slice(&refs);
         self.opaque_refs = refs;
         spans
     }

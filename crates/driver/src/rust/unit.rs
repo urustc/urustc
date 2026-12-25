@@ -89,6 +89,8 @@ pub struct Outcome {
     pub link: Link,
     /// The crates it was compiled against, dependents first.
     pub crates: Vec<Linked>,
+    /// Total number of crates in the admitted metadata graph (matches `section::DEPS`).
+    pub graph_len: usize,
 }
 
 /// The crate's disambiguator: a hash of what tells it from the others of
@@ -110,18 +112,20 @@ fn disambiguator(unit: &Unit) -> String {
 /// Compiles `unit` against `set`'s libraries. Errors are reported.
 pub fn compile(unit: &Unit, set: &Set) -> Outcome {
     let hosts = unit.entrance == Entrance::Macros;
-    let graph = match libraries::graph(set, &unit.externs, &unit.search, hosts) {
-        Ok(graph) => graph,
+    let resolved = match libraries::graph(set, &unit.externs, &unit.search, hosts) {
+        Ok(resolved) => resolved,
         Err(message) => {
             diagnostics::error(message);
             return Outcome::default();
         }
     };
-    if let Err(message) = inspect::verify(&graph) {
+    if let Err(message) = inspect::verify(&resolved.graph) {
         diagnostics::error(message);
         return Outcome::default();
     }
-    let crates = libraries::linked(&graph);
+    let crates = libraries::linked(&resolved);
+    let graph = resolved.graph;
+    let graph_len = graph.crates.len();
     let core = graph.crates.iter().find(|krate| krate.name == "core");
     let core = core.map_or(String::new(), |core| core.disambiguator.clone());
     let disambiguator = disambiguator(unit);
@@ -188,6 +192,7 @@ pub fn compile(unit: &Unit, set: &Set) -> Outcome {
         text,
         metadata: files.metadata.unwrap_or_default(),
         crates,
+        graph_len,
         ..Outcome::default()
     };
     if let Some((products, code)) = compiled {

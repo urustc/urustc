@@ -499,9 +499,12 @@ pub struct State {
     /// Kept attributes whose feature the crate must enable.
     gated: Vec<gates::GatedAttr>,
     attribute_values: FxMap<u64, NodeId>,
-    /// The macros whose deprecation note a macro call gives: each with its
-    /// value's unit and first token node.
-    late_notes: Vec<(u32, (u32, u32))>,
+    /// Macros whose deprecation note comes from an attribute value not yet
+    /// parsed, keyed by `node_key(file, first_token) -> mac`.
+    late_notes: FxMap<u64, u32>,
+    /// Macros whose deprecation note is a parsed attribute value awaiting
+    /// settlement, keyed by `node_key(file, expr_node) -> mac`.
+    late_note_nodes: FxMap<u64, u32>,
     /// The derive helper attributes in scope, per unit.
     pub(crate) helper_scopes: FxMap<u32, Vec<derive::HelperScope>>,
     /// The names of the loaded procedural derive entries, and the course
@@ -576,8 +579,10 @@ pub struct State {
     textual_cache: FxMap<u64, (u32, u32)>,
     /// The lint chain ([`imported::LintLink`]).
     lint_chain: Vec<imported::LintLink>,
-    /// The deprecated macros in effect, by record, and their notes.
-    deprecated: FxMap<u32, Option<Box<str>>>,
+    /// The deprecated macros in effect, by record: their notes and whether
+    /// the note came from a deferred attribute value (a macro call), which
+    /// only other crates see.
+    deprecated: FxMap<u32, DeprecatedMacro>,
     /// `#![feature(staged_api)]`.
     pub staged: bool,
     /// `#![feature(deprecated_suggestion)]`.
@@ -654,6 +659,12 @@ fn library_allowance(
         .into_iter()
         .map(Into::into)
         .collect()
+}
+
+/// A deprecated macro's note and whether it came from a deferred macro call.
+struct DeprecatedMacro {
+    note: Option<Box<str>>,
+    late: bool,
 }
 
 /// Everything expansion produced.
@@ -807,7 +818,7 @@ impl State {
     /// `Some(None)` without one (its imports).
     pub fn macro_deprecation(&self, def: u32) -> Option<Option<&str>> {
         let mac = self.rec_of_def.get(&def)?;
-        self.deprecated.get(mac).map(|note| note.as_deref())
+        self.deprecated.get(mac).map(|dep| dep.note.as_deref())
     }
 
     /// Whether any macro is deprecated in effect.
@@ -829,9 +840,23 @@ impl State {
             self.deprecated_attr = Some(self.deprecated_attr.map_or(at, |first| first.min(at)));
             if deprecation.in_effect {
                 match deprecation.late {
-                    Some((first, _)) => self.late_notes.push((mac, (file, first))),
+                    Some((first, _)) => {
+                        let key = names::node_key(file, first);
+                        if let Some(&node) = self.attribute_values.get(&key) {
+                            self.late_note_nodes
+                                .insert(names::node_key(file, node.index()), mac);
+                        } else {
+                            self.late_notes.insert(key, mac);
+                        }
+                    }
                     None => {
-                        self.deprecated.insert(mac, deprecation.note);
+                        self.deprecated.insert(
+                            mac,
+                            DeprecatedMacro {
+                                note: deprecation.note,
+                                late: false,
+                            },
+                        );
                     }
                 }
             }
@@ -1800,7 +1825,8 @@ pub fn expand_crate(
         found_values: Vec::new(),
         gated: Vec::new(),
         attribute_values: FxMap::default(),
-        late_notes: Vec::new(),
+        late_notes: FxMap::default(),
+        late_note_nodes: FxMap::default(),
         helper_scopes: FxMap::default(),
         derive_entries: Vec::new(),
         course_derived: Vec::new(),

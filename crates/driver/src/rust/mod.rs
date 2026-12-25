@@ -289,37 +289,60 @@ fn write(
     Ok(())
 }
 
-/// Links `outcome`'s object with the archives of the crates it uses.
+/// Links `outcome`'s object with the archives/dylibs of the crates it uses.
 fn link(
     options: &Options,
     (path, kind): (&Path, CrateType),
     set: &Set,
     outcome: &Outcome,
 ) -> Result<(), String> {
-    let crates = libraries::needed(&outcome.crates, &outcome.link.uses);
-    let mut archives = libraries::archives(set, &crates, &options.crate_search)?;
-    let allocators = crates.iter().filter(|krate| krate.link.allocates());
-    let links = |name| crates.iter().any(|krate| krate.is_library(name));
+    let mut plan = libraries::plan(
+        set,
+        &outcome.crates,
+        &outcome.link.uses,
+        outcome.graph_len,
+        &options.crate_search,
+        options.codegen.prefer_dynamic,
+    )?;
+    let allocators = plan.needed.iter().filter(|krate| krate.link.allocates());
+    let static_links = |name| {
+        plan.static_crates
+            .iter()
+            .any(|&i| plan.needed[i].is_library(name))
+    };
     match (allocators.count(), outcome.link.allocates()) {
-        (0, false) if links("std") => archives.push(set.archive(hosted::ALLOCATOR)),
-        (0, false) if links("alloc") => return Err(allocator::REQUIRED.into()),
+        (0, false) if static_links("std") => plan.inputs.push(set.archive(hosted::ALLOCATOR)),
+        (0, false) if static_links("alloc") => return Err(allocator::REQUIRED.into()),
         (0, _) | (1, false) => {}
         _ => return Err(allocator::MULTIPLE.into()),
     }
     let mut native = outcome.link.libraries.clone();
-    native.extend((crates.iter()).flat_map(|krate| krate.link.libraries.iter().cloned()));
+    native.extend(
+        plan.static_crates
+            .iter()
+            .flat_map(|&i| plan.needed[i].link.libraries.iter().cloned()),
+    );
     let kept: Vec<&str> = (std::iter::once(&outcome.link))
-        .chain(crates.iter().map(|krate| &krate.link))
+        .chain(plan.static_crates.iter().map(|&i| &plan.needed[i].link))
         .flat_map(|link| link.kept.iter().map(String::as_str))
         .collect();
+    let dylib_meta = (kind == CrateType::Dylib)
+        .then(|| {
+            urc_frontend_rust::metadata::pack::with_dylib_deps(&outcome.metadata, &plan.dep_formats)
+        })
+        .transpose()?;
+    let interface = match kind {
+        CrateType::Dylib => dylib_meta.as_deref(),
+        CrateType::ProcMacro => Some(outcome.metadata.as_slice()),
+        _ => None,
+    };
     let inputs = link::Inputs {
         output: path,
         shared: matches!(kind, CrateType::Cdylib | CrateType::Dylib),
         exports: (kind == CrateType::Cdylib).then_some(outcome.link.exports.as_slice()),
         object: &outcome.code,
-        interface: matches!(kind, CrateType::ProcMacro | CrateType::Dylib)
-            .then_some(outcome.metadata.as_slice()),
-        archives: &archives,
+        interface,
+        archives: &plan.inputs,
         kept: &kept,
         native: &native,
     };

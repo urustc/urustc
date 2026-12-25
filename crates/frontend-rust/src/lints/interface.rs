@@ -59,25 +59,35 @@ const MISSING: &str = "exported declaration is missing documentation";
 const REACHABLE: u8 = 1;
 const EXPORTED: u8 = 2;
 
-/// Reports both lints over the declared crate.
+/// Reports interface lints (`unreachable_pub`, `missing_docs`,
+/// `private_bounds`) over the declared crate.
 pub fn check_interface(linter: &mut Linter<'_>, typed: Declared<'_>) -> LResult<()> {
     let k = linter.k;
-    let (mut unreachable, mut docs) = (false, false);
-    for def in std::iter::once(k.root_def).chain(k.own_defs().filter(|&def| item_kind(k, def))) {
+    let (mut unreachable, mut docs, mut private_bounds) = (false, false, false);
+    for def in std::iter::once(k.root_def).chain(
+        k.own_defs()
+            .filter(|&def| item_kind(k, def) || k.defs[def as usize].kind == DefKind::SelfType),
+    ) {
         let levels = linter.levels(def)?;
         unreachable |= !levels.suppressed(Lint::UnreachablePub);
         docs |= !levels.suppressed(Lint::MissingDocs);
+        private_bounds |= !levels.suppressed(Lint::PrivateBounds);
         linter.asks_dead_code |= !levels.suppressed(Lint::DeadCode);
     }
-    if !unreachable && !docs {
+    if !unreachable && !docs && !private_bounds {
         return Ok(());
     }
-    let interface = Interface::compute(linter, typed);
-    if unreachable {
-        report_unreachable(linter, &interface)?;
+    if unreachable || docs {
+        let interface = Interface::compute(linter, typed);
+        if unreachable {
+            report_unreachable(linter, &interface)?;
+        }
+        if docs {
+            report_missing(linter, &interface)?;
+        }
     }
-    if docs {
-        report_missing(linter, &interface)?;
+    if private_bounds {
+        report_private_bounds(linter, typed)?;
     }
     Ok(())
 }
@@ -549,14 +559,14 @@ fn report_missing(linter: &mut Linter<'_>, interface: &Interface) -> LResult<()>
         ) {
             continue;
         }
+        let levels = linter.levels(def)?;
+        if levels.suppressed(Lint::MissingDocs) {
+            continue;
+        }
         if let Some(&Block::Inherent(owner)) = interface.blocks.get(&def)
             && owner != NONE
             && linter.is_doc_hidden(owner)?
         {
-            continue;
-        }
-        let levels = linter.levels(def)?;
-        if levels.suppressed(Lint::MissingDocs) {
             continue;
         }
         let ast = &k.files[d.file as usize].ast;
@@ -607,4 +617,383 @@ fn report_missing(linter: &mut Linter<'_>, interface: &Interface) -> LResult<()>
         }
     }
     Ok(())
+}
+
+/// Effective visibility (`Some(PUBLIC)` or `Some(module_id)`, or `None` if
+/// not reachable from any module in the crate's module tree) of every local
+/// definition, accounting for re-exports and nested module restrictions.
+/// Note that `NONE == PUBLIC == u32::MAX`, so reachability is encoded with
+/// `Option<u32>`.
+fn effective_visibilities(k: &Crate) -> Vec<Option<u32>> {
+    let mut eff = vec![None; k.defs.len()];
+    let mut mod_eff = vec![None; k.modules.len()];
+    let module_of: FxMap<u32, u32> = (0..k.modules.len() as u32)
+        .map(|m| (k.modules[m as usize].def, m))
+        .collect();
+    let mut queue = Vec::new();
+    for (m, module) in k.modules.iter().enumerate() {
+        if module.parent == NONE {
+            mod_eff[m] = Some(PUBLIC);
+            eff[module.def as usize] = Some(PUBLIC);
+            queue.push(m as u32);
+        }
+    }
+    while let Some(m) = queue.pop() {
+        let m_vis = mod_eff[m as usize];
+        for b in k.bindings_of(k.modules[m as usize].scope) {
+            if b.member || b.ambiguous {
+                continue;
+            }
+            let d = k.defs[b.def as usize];
+            if d.file == NONE || k.imported.contains(b.def) {
+                continue;
+            }
+            let Some(vis) = intersect_vis(k, m_vis, Some(b.access)) else {
+                continue;
+            };
+            let prev = eff[b.def as usize];
+            let next = join_vis(k, prev, Some(vis));
+            if next != prev {
+                eff[b.def as usize] = next;
+                if d.kind == DefKind::Module
+                    && let Some(&sub) = module_of.get(&b.def)
+                    && mod_eff[sub as usize] != next
+                {
+                    mod_eff[sub as usize] = next;
+                    queue.push(sub);
+                }
+            }
+        }
+    }
+    eff
+}
+
+/// Whether visibility `a` is at least as wide as `b`.
+fn at_least_vis(k: &Crate, a: Option<u32>, b: Option<u32>) -> bool {
+    let Some(b) = b else {
+        return true;
+    };
+    let Some(a) = a else {
+        return false;
+    };
+    a == PUBLIC || (b != PUBLIC && k.is_within(b, a))
+}
+
+/// Intersection of two visibilities (`None` if disjoint or unreachable).
+fn intersect_vis(k: &Crate, a: Option<u32>, b: Option<u32>) -> Option<u32> {
+    let (a, b) = (a?, b?);
+    if a == PUBLIC {
+        Some(b)
+    } else if b == PUBLIC || k.is_within(a, b) {
+        Some(a)
+    } else if k.is_within(b, a) {
+        Some(b)
+    } else {
+        None
+    }
+}
+
+/// Widest visibility covering both `a` and `b`.
+fn join_vis(k: &Crate, a: Option<u32>, b: Option<u32>) -> Option<u32> {
+    match (a, b) {
+        (None, other) | (other, None) => other,
+        (Some(PUBLIC), _) | (_, Some(PUBLIC)) => Some(PUBLIC),
+        (Some(a), Some(b)) => Some(k.enclosing_both(a, b)),
+    }
+}
+
+/// Effective visibility of an inherent impl's `Self` type: the head nominal
+/// uses its effective visibility (so inherent impls on unexported `pub` types
+/// inside private modules stay capped by the module), intersected with the
+/// declared visibility of every local constituent inside the self type (so
+/// private type arguments narrow the impl's visibility while sealed `pub`
+/// types inside private modules remain public as in RFC 2145).
+fn self_ty_visibility(k: &Crate, types: &Types, eff: &[Option<u32>], root: TyId) -> Option<u32> {
+    let mut vis = Some(PUBLIC);
+    let head_def = head(types, root);
+    if head_def != NONE {
+        let d = k.defs[head_def as usize];
+        if d.file != NONE && !k.imported.contains(head_def) {
+            vis = intersect_vis(k, vis, eff[head_def as usize]);
+        }
+    }
+    let mut stack = Vec::new();
+    types.parts(root, &mut stack);
+    let mut seen: FxMap<TyId, ()> = FxMap::default();
+    while let Some(ty) = stack.pop() {
+        if seen.insert(ty, ()).is_some() {
+            continue;
+        }
+        let mut visit_def = |def: u32| {
+            if def == NONE {
+                return;
+            }
+            let d = k.defs[def as usize];
+            if d.file != NONE && !k.imported.contains(def) {
+                vis = intersect_vis(k, vis, Some(d.access));
+            }
+        };
+        match types.kind(ty) {
+            TyKind::Adt { def, .. } | TyKind::Foreign { def } => visit_def(def),
+            TyKind::Dynamic { shape, .. } => {
+                let shape = types.dyn_shape(shape);
+                visit_def(shape.principal);
+                for &auto in shape.autos {
+                    visit_def(auto);
+                }
+            }
+            TyKind::Projection { owner, .. } => visit_def(owner),
+            _ => {}
+        }
+        types.parts(ty, &mut stack);
+    }
+    vis
+}
+
+/// Reports `private_bounds` on module-visible items, inherent impl headers,
+/// trait members and inherent impl members whose generic/where/supertrait
+/// bounds mention a local trait or type whose declared visibility is strictly
+/// narrower than the item's effective visibility (RFC 2145).
+fn report_private_bounds(linter: &mut Linter<'_>, typed: Declared<'_>) -> LResult<()> {
+    let k = linter.k;
+    let eff = effective_visibilities(k);
+    // Map `(file, node) -> trait_def` for trait scopes and cache inherent impl
+    // receiver effective visibilities per impl scope.
+    let mut trait_at: FxMap<u64, u32> = FxMap::default();
+    for def in k.own_defs() {
+        let d = k.defs[def as usize];
+        if d.file != NONE && !k.imported.contains(def) && d.kind == DefKind::Trait {
+            trait_at.entry(node_key(d.file, d.node)).or_insert(def);
+        }
+    }
+    let mut impl_vis_cache: FxMap<u32, Option<u32>> = FxMap::default();
+    let mut inherent_vis = |scope: u32, self_def: Option<u32>| -> Option<u32> {
+        *impl_vis_cache.entry(scope).or_insert_with(|| {
+            let self_def = self_def?;
+            let b = k.defs[self_def as usize];
+            let ast = &k.files[b.file as usize].ast;
+            let Kind::Item(id) = ast.node(NodeId::from_index(b.node)).kind else {
+                return None;
+            };
+            let ItemKind::Impl {
+                trait_path: None, ..
+            } = ast.item(id).kind
+            else {
+                return None;
+            };
+            let self_ty = (typed.self_ty)(self_def)?;
+            self_ty_visibility(k, typed.types, &eff, self_ty)
+        })
+    };
+    let mut bound_roots = Vec::new();
+    let mut kids = Vec::new();
+    let mut stack = Vec::new();
+    let mut seen_aliases = FxMap::default();
+    for def in k.own_defs() {
+        let d = k.defs[def as usize];
+        if d.file == NONE
+            || d.scope == NONE
+            || k.imported.contains(def)
+            || !matches!(
+                d.kind,
+                DefKind::Function
+                    | DefKind::Struct
+                    | DefKind::Enum
+                    | DefKind::Trait
+                    | DefKind::TraitAlias
+                    | DefKind::Alias
+                    | DefKind::SelfType
+            )
+        {
+            continue;
+        }
+        let item_vis = if d.kind == DefKind::SelfType {
+            (k.scopes[d.scope as usize].kind == ScopeKind::Impl)
+                .then(|| inherent_vis(d.scope, Some(def)))
+                .flatten()
+        } else {
+            match k.scopes[d.scope as usize].kind {
+                ScopeKind::Module => eff[def as usize],
+                ScopeKind::Trait => linter.block_self(d.scope).and_then(|self_def| {
+                    let b = k.defs[self_def as usize];
+                    let owner = *trait_at.get(&node_key(b.file, b.node))?;
+                    eff[owner as usize]
+                }),
+                ScopeKind::Impl => {
+                    let self_def = linter.block_self(d.scope);
+                    intersect_vis(k, inherent_vis(d.scope, self_def), Some(d.access))
+                }
+                _ => None,
+            }
+        };
+        let Some(item_vis) = item_vis else {
+            continue;
+        };
+        let levels = linter.levels(def)?;
+        if levels.suppressed(Lint::PrivateBounds) {
+            continue;
+        }
+        let ast = &k.files[d.file as usize].ast;
+        let configured = &k.files[d.file as usize].configured;
+        let item_node = NodeId::from_index(d.node);
+        let item_span = ast.node(item_node).span;
+        if linter.is_foreign_item(Lint::PrivateBounds, d.file, item_span) {
+            continue;
+        }
+        let Kind::Item(id) = ast.node(item_node).kind else {
+            continue;
+        };
+        let item = ast.item(id);
+        bound_roots.clear();
+        for &raw in ast.list(item.generics) {
+            if let Some(node) = walk::active(ast, configured, NodeId::from_index(raw))
+                && let Kind::Generic(g) = ast.node(node).kind
+            {
+                let bounds = ast.generic(g).bounds;
+                bound_roots.extend(ast.list(bounds).iter().map(|&r| NodeId::from_index(r)));
+            }
+        }
+        bound_roots.extend(
+            ast.list(item.where_clause)
+                .iter()
+                .map(|&r| NodeId::from_index(r)),
+        );
+        match item.kind {
+            ItemKind::Trait { bounds, .. } | ItemKind::TypeAlias { bounds, .. } => {
+                bound_roots.extend(ast.list(bounds).iter().map(|&r| NodeId::from_index(r)));
+            }
+            _ => {}
+        }
+        if bound_roots.is_empty() {
+            continue;
+        }
+        seen_aliases.clear();
+        stack.clear();
+        stack.extend(bound_roots.iter().rev().map(|&n| (d.file, n, n)));
+        while let Some((file, node, site)) = stack.pop() {
+            let ast = &k.files[file as usize].ast;
+            if let Some(tdef) = (typed.resolve)(file, node, Ns::Type) {
+                let td = k.defs[tdef as usize];
+                if td.file != NONE && !k.imported.contains(tdef) {
+                    match td.kind {
+                        DefKind::Trait
+                        | DefKind::TraitAlias
+                        | DefKind::Struct
+                        | DefKind::Enum
+                        | DefKind::ForeignType
+                            if !at_least_vis(k, Some(td.access), Some(item_vis)) =>
+                        {
+                            let sort = match td.kind {
+                                DefKind::Trait | DefKind::TraitAlias => "trait",
+                                _ => "type",
+                            };
+                            let at = k.files[d.file as usize].ast.node(site).span.lo;
+                            let message = format!(
+                                "{sort} `{}` is more private than the item `{}`",
+                                k.name(td.name),
+                                k.name(d.name)
+                            );
+                            linter.report(
+                                &levels,
+                                Lint::PrivateBounds,
+                                LintError::new(d.file, at, message),
+                            )?;
+                        }
+                        DefKind::Alias if seen_aliases.insert(tdef, ()).is_none() => {
+                            if let Some((afile, aty)) = aliased(k, tdef) {
+                                stack.push((afile, aty, site));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            kids.clear();
+            walk::children(ast, node, &mut kids);
+            stack.extend(kids.iter().rev().map(|&kid| {
+                let next_site = if file == d.file { kid } else { site };
+                (file, kid, next_site)
+            }));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Linter;
+    use crate::configuration::Config;
+    use crate::expand::{ExpandProvider, expand_crate};
+    use crate::names::{DefKind, RootSource};
+    use std::path::PathBuf;
+
+    struct Single;
+    impl crate::names::SourceProvider for Single {
+        fn exists(&mut self, _: &std::path::Path) -> bool {
+            false
+        }
+        fn load(&mut self, _: &std::path::Path) -> Result<crate::names::Provided, String> {
+            Err("missing".into())
+        }
+    }
+    impl ExpandProvider for Single {
+        fn env(&mut self, _: &str) -> Option<Result<String, ()>> {
+            None
+        }
+        fn read_raw(&mut self, _: &std::path::Path) -> Result<Vec<u8>, String> {
+            Err("missing".into())
+        }
+        fn start(
+            &mut self,
+            _: &std::path::Path,
+            _: &str,
+            _: std::time::Duration,
+        ) -> Result<
+            Box<dyn crate::expand::procedural::host::MacroHost>,
+            crate::expand::procedural::host::Failure,
+        > {
+            Err(crate::expand::procedural::host::Failure::Identity)
+        }
+    }
+
+    #[test]
+    fn is_doc_hidden_caches_owner_result() {
+        let src =
+            "#[doc(hidden)] pub struct H; pub struct V; impl H { pub fn a() {} pub fn b() {} }";
+        let root = RootSource {
+            text: src.to_owned(),
+            path: PathBuf::from("lib.rs"),
+            identity: Some(PathBuf::from("lib.rs")),
+        };
+        let expanded = expand_crate(
+            root,
+            "lib.rs".into(),
+            &mut Single,
+            &Config::course(&[]),
+            None,
+            Default::default(),
+            &[],
+        )
+        .expect("expands");
+        let k = &expanded.krate;
+        let mut linter = Linter::new(&expanded);
+        let h = k
+            .own_defs()
+            .find(|&d| {
+                k.defs[d as usize].kind == DefKind::Struct && k.name(k.defs[d as usize].name) == "H"
+            })
+            .expect("struct H");
+        let v = k
+            .own_defs()
+            .find(|&d| {
+                k.defs[d as usize].kind == DefKind::Struct && k.name(k.defs[d as usize].name) == "V"
+            })
+            .expect("struct V");
+        assert!(linter.doc_hidden.is_empty());
+        assert!(linter.is_doc_hidden(h).expect("query H"));
+        assert!(!linter.is_doc_hidden(v).expect("query V"));
+        assert_eq!(linter.doc_hidden.get(&h), Some(&true));
+        assert_eq!(linter.doc_hidden.get(&v), Some(&false));
+        assert!(linter.is_doc_hidden(h).expect("cached H"));
+    }
 }

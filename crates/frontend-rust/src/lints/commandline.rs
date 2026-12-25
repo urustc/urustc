@@ -51,6 +51,7 @@ impl CommandLine {
             ..Levels::for_edition(edition)
         };
         levels.levels[Lint::NonCamelCaseTypes as usize] = Level::Warn;
+        levels.levels[Lint::PrivateBounds as usize] = Level::Warn;
         for (level, forced, name) in &self.specs {
             // Lints are spelled with either separator here.
             let name = name.replace('-', "_");

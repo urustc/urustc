@@ -2222,7 +2222,7 @@ impl Collector {
                 if &k.files[ctx.file as usize].text[span.range()] == "$crate"
                     && let Some(c) = state.dollar_crate(ctx.file, span.lo)
                 {
-                    k.imported.dollar_imports.insert(id, c);
+                    k.imported.note_dollar_import(id, c);
                 }
             }
         }

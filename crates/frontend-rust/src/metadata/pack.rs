@@ -123,6 +123,68 @@ pub fn assemble(mut w: Writer, sections: &[Vec<u8>; section::COUNT]) -> Vec<u8> 
     w.buf
 }
 
+/// Rewrites `section::DYLIB_DEPS` of an already-assembled metadata packet to
+/// record how a linked dylib resolved each dependency, preserving the crate's
+/// original `Build` hash so `.rmeta`, `.rlib` and `.so` share one `Identity`.
+pub fn with_dylib_deps(
+    metadata: &[u8],
+    formats: &[super::link::DepLink],
+) -> Result<Vec<u8>, String> {
+    let mut r = super::wire::Reader::new(metadata, 0);
+    let err = |e: super::wire::Malformed| e.0.to_owned();
+    if r.take(8).map_err(err)? != super::MAGIC {
+        return Err("metadata magic or schema mismatch".into());
+    }
+    r.take(7).map_err(err)?; // target(4) + abi(1) + version(2)
+    let _ = r.bytes().map_err(err)?; // name
+    let _ = r.bytes().map_err(err)?; // disambiguator
+    match r.u8().map_err(err)? {
+        0 => {}
+        1 => {
+            let _ = r.bytes().map_err(err)?;
+        }
+        _ => return Err("invalid metadata source descriptor".into()),
+    }
+    let preamble_end = r.pos();
+    let build_bytes = r.take(16).map_err(err)?;
+    let mut old_sections = [(0u32, 0u32); section::COUNT];
+    for slot in &mut old_sections {
+        *slot = (r.u32().map_err(err)?, r.u32().map_err(err)?);
+    }
+    let mut dylib_section = Writer::default();
+    super::link::write_dylib_deps(&mut dylib_section, Some(formats));
+    let mut out = Writer::default();
+    out.buf.extend_from_slice(&metadata[..preamble_end]);
+    out.buf.extend_from_slice(build_bytes);
+    let mut at = out.buf.len() + 8 * section::COUNT;
+    let mut new_sections = [(0u32, 0u32); section::COUNT];
+    for s in section::physical() {
+        let len = match s {
+            section::DYLIB_DEPS => dylib_section.buf.len() as u32,
+            _ => old_sections[s].1,
+        };
+        new_sections[s] = (at as u32, len);
+        at += len as usize;
+    }
+    for (offset, len) in new_sections {
+        out.u32(offset);
+        out.u32(len);
+    }
+    out.buf.reserve(at - out.buf.len());
+    for s in section::physical() {
+        if s == section::DYLIB_DEPS {
+            out.buf.extend_from_slice(&dylib_section.buf);
+        } else {
+            let (off, len) = old_sections[s];
+            let slice = metadata
+                .get(off as usize..off as usize + len as usize)
+                .ok_or_else(|| "truncated metadata".to_owned())?;
+            out.buf.extend_from_slice(slice);
+        }
+    }
+    Ok(out.buf)
+}
+
 /// A 128-bit hash in the making: two lanes of a folded multiplication per
 /// word.
 #[derive(Clone, Copy)]
@@ -165,4 +227,80 @@ pub fn hash(parts: &[&[u8]]) -> super::Build {
         lanes.add(part.len() as u64);
     }
     lanes.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::link::{DepLink, Link};
+    use super::super::marks::{Legacy, Places, Stability};
+    use super::super::{ABI, Artifact, MAGIC, TARGET, VERSION, macros, section};
+    use super::{Names, Writer, assemble, closures, with_dylib_deps};
+    use crate::edition::Edition;
+
+    fn minimal_artifact(name: &str, deps: &[(&str, &str, u128)], uses_recorded: bool) -> Vec<u8> {
+        let mut w = Writer::default();
+        w.buf.extend_from_slice(&MAGIC);
+        w.u32(TARGET);
+        w.u8(ABI);
+        w.u16(VERSION);
+        w.str(name);
+        w.str("dis");
+        w.u8(0);
+        let mut sections: [Vec<u8>; section::COUNT] = Default::default();
+        let part = |write: &dyn Fn(&mut Writer)| {
+            let mut w = Writer::default();
+            write(&mut w);
+            w.buf
+        };
+        sections[section::DEPS] = part(&|w| {
+            w.u32(deps.len() as u32);
+            for &(n, d, b) in deps {
+                w.str(n);
+                w.str(d);
+                w.u64(b as u64);
+                w.u64((b >> 64) as u64);
+            }
+        });
+        for s in [
+            section::ROLES,
+            section::PRIMITIVES,
+            section::EXTENSIONS,
+            section::FILES,
+        ] {
+            sections[s] = part(&|w| w.u32(0));
+        }
+        sections[section::LEGACY] = part(&|w| Legacy::write(&[], w));
+        sections[section::PLACES] = part(&|w| Places::default().write(w));
+        sections[section::STABILITY] = part(&|w| Stability::write(&[], Default::default(), w));
+        sections[section::NAMES] = Names::default().section();
+        sections[section::CLOSURES] = closures(0, &[]);
+        sections[section::LINK] = part(&|w| Link::default().write_section(w, uses_recorded));
+        sections[section::MACROS] = part(&|w| macros::write(w, Edition::E2024, &[], &[], &[]));
+        assemble(w, &sections)
+    }
+
+    #[test]
+    fn with_dylib_deps_preserves_build_identity() {
+        let bytes = minimal_artifact("dep", &[("common", "c1", 7), ("std", "hosted", 9)], true);
+        let orig = Artifact::admit_from(bytes.clone(), None, bytes.len() as u64).expect("admits");
+        assert!(orig.uses_recorded);
+        assert_eq!(orig.dylib_deps, None);
+
+        let rewritten = with_dylib_deps(&bytes, &[DepLink::Dynamic, DepLink::Static]).expect("ok");
+        let dylib = Artifact::admit_from(rewritten.clone(), None, rewritten.len() as u64)
+            .expect("rewritten admits");
+        assert_eq!(dylib.identity(), orig.identity());
+        assert_eq!(
+            dylib.dylib_deps,
+            Some(vec![DepLink::Dynamic, DepLink::Static])
+        );
+    }
+
+    #[test]
+    fn old_metadata_version_is_rejected() {
+        let mut bytes = minimal_artifact("old", &[], true);
+        // Header: MAGIC(8) + TARGET(4) + ABI(1) + VERSION(2) at bytes 13..15.
+        bytes[13..15].copy_from_slice(&48u16.to_le_bytes());
+        assert!(Artifact::admit_from(bytes.clone(), None, bytes.len() as u64).is_err());
+    }
 }

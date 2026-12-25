@@ -318,7 +318,7 @@ impl State {
             deprecated: self
                 .deprecated
                 .get(&mac)
-                .map(|note| note.as_deref().map(str::to_owned)),
+                .map(|dep| dep.note.as_deref().map(str::to_owned)),
             builtin: self
                 .declared
                 .get(&mac)
@@ -376,9 +376,13 @@ impl Session<'_> {
                 });
                 state.rec_of_def.insert(def, mac);
                 if let Some(note) = &m.deprecated {
-                    state
-                        .deprecated
-                        .insert(mac, note.as_deref().map(Into::into));
+                    state.deprecated.insert(
+                        mac,
+                        super::DeprecatedMacro {
+                            note: note.as_deref().map(Into::into),
+                            late: false,
+                        },
+                    );
                 }
                 if !m.builtin.is_empty() {
                     state.declared.insert(
@@ -455,14 +459,14 @@ impl Session<'_> {
     /// chain's level: a warning, or the error at `deny`.
     pub(super) fn check_deprecated(&mut self, p: &Pending, mac: u32) -> Result<(), ExpandError> {
         let (k, state) = self.parts();
-        let Some(note) = state.deprecated.get(&mac) else {
+        let Some(dep) = state.deprecated.get(&mac) else {
             return Ok(());
         };
         // Only other crates see a note that a macro call gives.
-        if state.late_notes.iter().any(|&(late, _)| late == mac) {
+        if dep.late {
             return Ok(());
         }
-        let message = crate::sysroot::deprecation::macro_message(note.as_deref());
+        let message = crate::sysroot::deprecation::macro_message(dep.note.as_deref());
         let lo = k.files[p.ctx.file as usize].ast.node(p.node).span.lo;
         let site = (p.ctx.file, lo, p.parent);
         if !state.expansion_lint(

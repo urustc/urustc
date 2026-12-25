@@ -156,6 +156,8 @@ pub struct Codegen {
     pub linker: Option<PathBuf>,
     /// `-C link-arg` and `-C link-args`, in order.
     pub link_args: Vec<String>,
+    /// `-C prefer-dynamic`.
+    pub prefer_dynamic: bool,
 }
 
 impl Codegen {
@@ -629,7 +631,8 @@ impl Parser {
                 units.ok_or_else(|| wrong("a number"))?;
             }
             "incremental" => drop(string()?),
-            "rpath" | "prefer-dynamic" | "embed-bitcode" => drop(boolean()?),
+            "prefer-dynamic" => codegen.prefer_dynamic = boolean()?,
+            "rpath" | "embed-bitcode" => drop(boolean()?),
             "debuginfo" => one_of(
                 &[
                     "0",

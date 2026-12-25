@@ -71,7 +71,7 @@ impl Session<'_> {
         }
         let id = self.record_derive(w, mac, NONE);
         self.begin_expansion(file, w.attr.span, id);
-        let item = self.item_input(w, false);
+        let item = self.item_input(w, false)?;
         let args = self.attr_args(w);
         let (item, args) = (self.wire(&item), self.wire(&args));
         let mut request = Writer::new(Message::Run);
@@ -131,7 +131,7 @@ impl Session<'_> {
             };
             let id = self.record_derive(w, mac, derive_id);
             self.begin_expansion(file, path, id);
-            let item = self.item_input(w, true);
+            let item = self.item_input(w, true)?;
             let item = self.wire(&item);
             let mut request = Writer::new(Message::Run);
             request.word(entry);
@@ -182,82 +182,89 @@ impl Session<'_> {
     /// attributes in order (a selected `cfg_attr`'s each framed as its
     /// own `#[...]`), then the item's tokens. `configured` (a derive's
     /// input) applies the item's configuration to its entries.
-    fn item_input(&mut self, w: &AttrWork, configured: bool) -> Vec<TT> {
+    fn item_input(&mut self, w: &AttrWork, configured: bool) -> Result<Vec<TT>, ExpandError> {
         let file = w.ctx.file;
-        let Session { c, procedural, .. } = self;
-        let state = c.pa8.as_deref().expect("expansion state");
-        let source = &c.krate.files[file as usize];
-        let (ast, src) = (&source.ast, source.text.as_str());
-        let effects = state
-            .effective_attrs(ast, src, file, w.outer)
-            .unwrap_or_default();
-        let captures = layer_captures(ast, w.outer);
-        let forest = ast.attr_forest();
-        let mut consumed = None;
-        let mut input = Input {
-            forest,
-            text: src,
-            file,
-            units: &c.krate.files,
-            state,
-            runtime: procedural,
-            inners: Vec::new(),
-        };
-        let mut out = Vec::new();
-        let inner = |capture: &AttrCapture| capture.style == Style::Inner;
-        for effect in effects.iter() {
-            if state.is_course_derived(forest, src, file, &effect.attr) {
-                consumed.get_or_insert(effect.attr.span.lo);
-                continue;
-            }
-            if effect.attr == w.attr {
-                continue;
-            }
-            let Some(capture) = captures.iter().find(|c| c.span == effect.attr.span) else {
-                continue;
-            };
-            // It stays in the item's body.
-            if inner(capture) {
-                continue;
-            }
-            match (effect.parent, effect.attr.kind) {
-                (None, _) => {
-                    let close = capture.span.hi;
-                    out.extend(input.siblings(capture.first, capture.after, close));
+        let result: Result<(Vec<TT>, Option<u32>), crate::diagnostics::SourceError> = {
+            let Session { c, procedural, .. } = self;
+            let state = c.pa8.as_deref().expect("expansion state");
+            let source = &c.krate.files[file as usize];
+            let (ast, src) = (&source.ast, source.text.as_str());
+            let effects = state.effective_attrs(ast, src, file, w.outer);
+            effects.and_then(|effects| {
+                let captures = layer_captures(ast, w.outer);
+                let forest = ast.attr_forest();
+                let mut consumed = None;
+                let mut input = Input {
+                    forest,
+                    text: src,
+                    file,
+                    units: &c.krate.files,
+                    state,
+                    runtime: procedural,
+                    inners: Vec::new(),
+                };
+                let mut out = Vec::new();
+                let inner = |capture: &AttrCapture| capture.style == Style::Inner;
+                for effect in effects.iter() {
+                    if state.is_course_derived(forest, src, file, &effect.attr) {
+                        consumed.get_or_insert(effect.attr.span.lo);
+                        continue;
+                    }
+                    if effect.attr == w.attr {
+                        continue;
+                    }
+                    let Some(capture) = captures.iter().find(|c| c.span == effect.attr.span) else {
+                        continue;
+                    };
+                    // It stays in the item's body.
+                    if inner(capture) {
+                        continue;
+                    }
+                    match (effect.parent, effect.attr.kind) {
+                        (None, _) => {
+                            let close = capture.span.hi;
+                            out.extend(input.siblings(capture.first, capture.after, close));
+                        }
+                        (Some(_), AttrKind::Normal(item)) => {
+                            out.extend(framed(&mut input, capture, &item));
+                        }
+                        (Some(_), AttrKind::Doc(_)) => {}
+                    }
                 }
-                (Some(_), AttrKind::Normal(item)) => out.extend(framed(&mut input, capture, &item)),
-                (Some(_), AttrKind::Doc(_)) => {}
-            }
-        }
-        let item = unwrapped_entry(ast, w.outer);
-        let span = ast.node(item).span;
-        let lo = (captures.iter().filter(|c| !inner(c)).map(|c| c.span.hi))
-            .fold(span.lo, u32::max)
-            .min(span.hi);
-        let edits = match configured {
-            true => {
-                let at = (w.outer, item);
-                configured_edits(&mut input, (ast, src, state), &source.configured, at)
-            }
-            false => {
-                let mut edits = Vec::new();
-                inner_edits(&mut input, &captures, &effects, &mut edits);
-                if let Some(body) = attributed_body(ast, item) {
-                    let effects = (state.effective_attrs(ast, src, file, body)).unwrap_or_default();
-                    let captures = layer_captures(ast, body);
-                    inner_edits(&mut input, &captures, &effects, &mut edits);
-                }
-                edits
-            }
+                let item = unwrapped_entry(ast, w.outer);
+                let span = ast.node(item).span;
+                let lo = (captures.iter().filter(|c| !inner(c)).map(|c| c.span.hi))
+                    .fold(span.lo, u32::max)
+                    .min(span.hi);
+                let edits = match configured {
+                    true => {
+                        let at = (w.outer, item);
+                        configured_edits(&mut input, (ast, src, state), &source.configured, at)?
+                    }
+                    false => {
+                        let mut edits = Vec::new();
+                        inner_edits(&mut input, &captures, &effects, &mut edits);
+                        if let Some(body) = attributed_body(ast, item) {
+                            let body_effects = state.effective_attrs(ast, src, file, body)?;
+                            let body_captures = layer_captures(ast, body);
+                            inner_edits(&mut input, &body_captures, &body_effects, &mut edits);
+                        }
+                        edits
+                    }
+                };
+                let trees = input.range(lo, span.hi);
+                out.extend(apply_edits(&mut input, trees, &edits));
+                Ok((out, consumed))
+            })
         };
-        let trees = input.range(lo, span.hi);
-        out.extend(apply_edits(&mut input, trees, &edits));
+        let (out, consumed) = result
+            .map_err(|error| self.name_error(NameError::new(file, error.offset, error.message)))?;
         // An attribute macro's output replaces the item, and the applied
         // course derive with it: the type checker refuses it still.
         if let Some(at) = consumed.filter(|_| !configured) {
             self.state().course_consumed.push((file, at));
         }
-        out
+        Ok(out)
     }
 }
 
@@ -411,7 +418,7 @@ fn configured_edits(
     (ast, src, state): (&Ast, &str, &crate::expand::State),
     configured: &crate::syntax::config::Configured,
     (outer, item): (NodeId, NodeId),
-) -> Vec<Edit> {
+) -> Result<Vec<Edit>, crate::diagnostics::SourceError> {
     let (file, forest) = (input.file, ast.attr_forest());
     let mut edits = Vec::new();
     // Nodes are in postorder: the item's subtree precedes it, and a
@@ -469,8 +476,15 @@ fn configured_edits(
         }
         // Configuration keeps the attributes each `cfg_attr` selects,
         // under the `cfg_attr`'s span; an unselected one is gone.
-        let effects = state.attr_effects(ast, src, file, node).unwrap_or_default();
-        for capture in layer_captures(ast, node) {
+        let captures = layer_captures(ast, node);
+        if !captures
+            .iter()
+            .any(|c| peek_name(forest, src, c.first, c.after) == Some(("cfg_attr", false)))
+        {
+            continue;
+        }
+        let effects = state.attr_effects(ast, src, file, node)?;
+        for capture in captures {
             if peek_name(forest, src, capture.first, capture.after) != Some(("cfg_attr", false)) {
                 continue;
             }
@@ -493,7 +507,7 @@ fn configured_edits(
         }
     }
     edits.sort_by_key(|edit| edit.lo);
-    edits
+    Ok(edits)
 }
 
 /// The text range of tree `tree` of [`Input::range`] before its spans

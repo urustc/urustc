@@ -131,14 +131,16 @@ impl State {
     }
 
     /// Gives the macro whose deprecation note is value `node` of unit
-    /// `file`, if there is one, its text.
+    /// `file`, if there is one, its text, consuming the pending entry.
     fn settle_note(&mut self, file: u32, node: NodeId, note: &str) {
-        let values = &self.attribute_values;
-        let of = |&(_, (unit, first)): &(u32, (u32, u32))| {
-            unit == file && values.get(&node_key(file, first)) == Some(&node)
-        };
-        if let Some(&(mac, _)) = self.late_notes.iter().find(|&late| of(late)) {
-            self.deprecated.insert(mac, Some(note.into()));
+        if let Some(mac) = self.late_note_nodes.remove(&node_key(file, node.index())) {
+            self.deprecated.insert(
+                mac,
+                super::DeprecatedMacro {
+                    note: Some(note.into()),
+                    late: true,
+                },
+            );
         }
     }
 }
@@ -185,9 +187,15 @@ impl Session<'_> {
         let node = parsed
             .map_err(|error| self.name_error(NameError::new(file, error.offset, error.message)))?;
         let (k, state) = self.parts();
-        state
-            .attribute_values
-            .insert(node_key(file, work.first), node);
+        let key = node_key(file, work.first);
+        state.attribute_values.insert(key, node);
+        if !state.late_notes.is_empty()
+            && let Some(mac) = state.late_notes.remove(&key)
+        {
+            state
+                .late_note_nodes
+                .insert(node_key(file, node.index()), mac);
+        }
         if !matches!(
             k.files[file as usize].ast.node(node).kind,
             Kind::Macro { .. }
@@ -234,7 +242,7 @@ impl Session<'_> {
     pub(super) fn check_value(&mut self, file: u32, node: NodeId) -> Result<(), ExpandError> {
         let source = &self.c.krate.files[file as usize];
         if let Some(text) = string(&source.ast, &source.text, node) {
-            if !self.state().late_notes.is_empty() {
+            if !self.state().late_note_nodes.is_empty() {
                 self.state().settle_note(file, node, &text);
             }
             return Ok(());

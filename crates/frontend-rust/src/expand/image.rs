@@ -196,44 +196,84 @@ fn meta_root(
     }
 }
 
-/// Builds a local [`crate::syntax::Capture`] in `ast` for a `meta` fragment
-/// transcribed from another unit's macro definition so both attribute parsing
-/// (`toks`) and `cfg($m)` evaluation (`input`, `first..end`) stay valid in
-/// this unit.
-fn rebuild_meta_root(
+/// Translates an existing parsed `meta` fragment forest from `def_ast` into
+/// `ast` shifted to `lo`, or rebuilds from `meta_toks` for an image capture
+/// without existing nodes. Returns `OpaqueRoot::None` for an absent/empty
+/// fragment and propagates a real `TreeError` instead of fabricating capture 0.
+fn translate_meta_root(
+    def_ast: &crate::syntax::Ast,
     ast: &mut crate::syntax::Ast,
     src: &str,
     lo: u32,
+    (orig_input, first, end, toks): (u32, u32, u32, (u32, u32)),
     meta_toks: &[(Span, TokenKind)],
-    toks: (u32, u32),
-) -> OpaqueRoot {
+) -> Result<OpaqueRoot, crate::tree::TreeError> {
     let slice = &meta_toks[toks.0 as usize..toks.1 as usize];
     if slice.is_empty() {
-        return OpaqueRoot::Meta {
-            input: 0,
-            first: 0,
-            end: 0,
-            toks,
-        };
+        return Ok(OpaqueRoot::None);
     }
-    let mut builder = crate::tree::TreeBuilder::with_capacity(slice.len() + 2);
     let end_offset = lo + slice.last().map_or(0, |&(s, _)| s.hi);
-    let open = crate::lexer::Token {
-        span: Span { lo, hi: lo },
-        kind: TokenKind::Punct(crate::lexer::Punct::OpenParen),
-    };
-    let close = crate::lexer::Token {
-        span: Span {
-            lo: end_offset,
-            hi: end_offset,
-        },
-        kind: TokenKind::Punct(crate::lexer::Punct::CloseParen),
-    };
-    let mut ok = builder.push(src, open).is_ok();
-    for &(span, kind) in slice {
-        if !ok {
-            break;
+    // Fast path: reuse the already-parsed token-tree structure from `def_ast`
+    // by translating each node's span and rebasing its `after` index.
+    if first < end {
+        let src_forest = &def_ast.capture(crate::syntax::CaptureId(orig_input)).forest;
+        if let Some(src_nodes) = src_forest.nodes().get(first as usize..end as usize)
+            && let Some(first_node) = src_nodes.first()
+            && let Some(base_lo) = first_node.span.lo.checked_sub(slice[0].0.lo)
+        {
+            let text_len = src.len() as u32;
+            let mut builder = crate::tree::TreeBuilder::with_capacity(src_nodes.len());
+            let mut valid = true;
+            for node in src_nodes {
+                let Some(rel_lo) = node.span.lo.checked_sub(base_lo) else {
+                    valid = false;
+                    break;
+                };
+                let Some(rel_hi) = node.span.hi.checked_sub(base_lo) else {
+                    valid = false;
+                    break;
+                };
+                let Some(new_lo) = lo.checked_add(rel_lo) else {
+                    valid = false;
+                    break;
+                };
+                let Some(new_hi) = lo.checked_add(rel_hi) else {
+                    valid = false;
+                    break;
+                };
+                if new_hi > text_len || node.after < first || node.after > end {
+                    valid = false;
+                    break;
+                }
+                builder.push_node(crate::tree::Node {
+                    span: Span {
+                        lo: new_lo,
+                        hi: new_hi,
+                    },
+                    after: node.after - first,
+                    kind: node.kind,
+                });
+            }
+            if valid {
+                let forest = builder.finish(end_offset)?;
+                let count = forest.nodes().len() as u32;
+                let id = ast.push_capture(crate::syntax::Capture {
+                    span: Span { lo, hi: end_offset },
+                    forest,
+                });
+                return Ok(OpaqueRoot::Meta {
+                    input: id.0,
+                    first: 0,
+                    end: count,
+                    toks,
+                });
+            }
         }
+    }
+    // Image-spelled `meta` capture (`first == end`): construct from `meta_toks`
+    // and propagate any tree error.
+    let mut builder = crate::tree::TreeBuilder::with_capacity(slice.len());
+    for &(span, kind) in slice {
         let token = crate::lexer::Token {
             span: Span {
                 lo: lo + span.lo,
@@ -241,33 +281,20 @@ fn rebuild_meta_root(
             },
             kind,
         };
-        ok = builder.push(src, token).is_ok();
+        builder.push(src, token)?;
     }
-    ok = ok && builder.push(src, close).is_ok();
-    let forest = if ok {
-        builder.finish(end_offset).ok()
-    } else {
-        None
-    };
-    let Some(forest) = forest else {
-        return OpaqueRoot::Meta {
-            input: 0,
-            first: 0,
-            end: 0,
-            toks,
-        };
-    };
-    let children = forest.children(0);
+    let forest = builder.finish(end_offset)?;
+    let count = forest.nodes().len() as u32;
     let id = ast.push_capture(crate::syntax::Capture {
         span: Span { lo, hi: end_offset },
         forest,
     });
-    OpaqueRoot::Meta {
+    Ok(OpaqueRoot::Meta {
         input: id.0,
-        first: children.start,
-        end: children.end,
+        first: 0,
+        end: count,
         toks,
-    }
+    })
 }
 
 /// Copies the opaque ref at `span.lo` (and any nested refs inside `span`)
@@ -292,20 +319,42 @@ fn copy_opaque_token(
     }
 }
 
-/// Rebuilds local `Meta` captures for any `OpaqueRef` entries copied from
-/// another unit's macro definition.
+/// Translates local `Meta` captures for any `OpaqueRef` entries copied from
+/// another unit's macro definition (`def_file != file`).
 fn fixup_cross_metas(
-    source: &mut crate::names::SourceFile,
+    files: &mut [crate::names::SourceFile],
+    file: u32,
+    def_file: u32,
     meta_toks: &[(Span, TokenKind)],
     refs: &mut [OpaqueRef],
     cross_metas: &[usize],
-) {
+) -> Result<(), crate::tree::TreeError> {
+    let (source, def_ast) = if file < def_file {
+        let (a, b) = files.split_at_mut(def_file as usize);
+        (&mut a[file as usize], &b[0].ast)
+    } else {
+        let (a, b) = files.split_at_mut(file as usize);
+        (&mut b[0], &a[def_file as usize].ast)
+    };
     for &idx in cross_metas {
-        if let OpaqueRoot::Meta { toks, .. } = refs[idx].root {
-            refs[idx].root =
-                rebuild_meta_root(&mut source.ast, &source.text, refs[idx].lo, meta_toks, toks);
+        if let OpaqueRoot::Meta {
+            input,
+            first,
+            end,
+            toks,
+        } = refs[idx].root
+        {
+            refs[idx].root = translate_meta_root(
+                def_ast,
+                &mut source.ast,
+                &source.text,
+                refs[idx].lo,
+                (input, first, end, toks),
+                meta_toks,
+            )?;
         }
     }
+    Ok(())
 }
 
 /// Clears edition-dependent keywords on transcribed tokens whose origin
@@ -486,6 +535,7 @@ impl Session<'_> {
         let opaques = &info.opaques;
         let mut cross_metas: Vec<usize> = Vec::new();
         let mut edition_kws: Vec<(usize, macros::Origin, u32)> = Vec::new();
+        let mut noted_dollar = false;
         let origins = &mut Origins {
             records: &mut info.origins,
             join: !state.config.lists_definitions,
@@ -604,6 +654,7 @@ impl Session<'_> {
                     }
                 }
                 Piece::Crate(span) => {
+                    noted_dollar = true;
                     image.push_str("$crate");
                     let hi = base + image.len() as u32;
                     image.push(' ');
@@ -653,42 +704,80 @@ impl Session<'_> {
                 }
             }
         }
-        let text = &mut k.files[file as usize].text;
-        text.push('\n');
-        text.push_str(&image);
-        if !cross_metas.is_empty() {
-            fixup_cross_metas(
-                &mut k.files[file as usize],
-                &state.engine.macros.meta_toks,
-                &mut refs,
-                &cross_metas,
-            );
-        }
-        if !edition_kws.is_empty() {
-            unreserve_edition_keywords(k, state, file, def_file, &mut toks, &edition_kws);
-        }
-        if !recorder.is_empty() {
-            let found = forwards(
+        let found = if recorder.is_empty() {
+            Vec::new()
+        } else {
+            forwards(
                 (k, state),
                 recorder,
                 &mut table,
                 (file, def_file, context, krate_now),
-            );
-            state.files[file as usize]
-                .forwards
-                .extend_from_slice(&found);
-        }
-        if !refs.is_empty() {
-            state.files[file as usize].opaques.extend_from_slice(&refs);
-        }
-        if !meta_new.is_empty() {
-            state.engine.macros.meta_toks.extend_from_slice(&meta_new);
-        }
+            )
+        };
+        let cross_err = commit_image(
+            (k, state),
+            (file, def_file),
+            (&image, noted_dollar),
+            (&cross_metas, &edition_kws),
+            (&found, &mut toks, &mut refs, &meta_new),
+        );
         self.metavar_spans = table;
         self.toks = toks;
         self.image = image;
         self.opaque_refs = refs;
         self.build_meta_new = meta_new;
+        if let Some(error) = cross_err {
+            return Err(self.name_error(NameError::new(file, error.offset, error.kind.message())));
+        }
         Ok(())
     }
+}
+
+/// Appends the spelled image to unit `file` and commits its cross-unit meta
+/// captures, edition keyword unreservations, metavariable forwards, opaque
+/// references and new meta tokens.
+#[allow(clippy::type_complexity)]
+fn commit_image(
+    (k, state): (&mut Crate, &mut State),
+    (file, def_file): (u32, u32),
+    (image, noted_dollar): (&str, bool),
+    (cross_metas, edition_kws): (&[usize], &[(usize, macros::Origin, u32)]),
+    (found, toks, refs, meta_new): (
+        &[Forward],
+        &mut [Tok],
+        &mut [OpaqueRef],
+        &[(Span, TokenKind)],
+    ),
+) -> Option<crate::tree::TreeError> {
+    let text = &mut k.files[file as usize].text;
+    text.push('\n');
+    text.push_str(image);
+    if noted_dollar && let Some(c) = state.imported_unit(def_file) {
+        k.imported.note_crate(c);
+    }
+    if !cross_metas.is_empty()
+        && let Err(error) = fixup_cross_metas(
+            &mut k.files,
+            file,
+            def_file,
+            &state.engine.macros.meta_toks,
+            refs,
+            cross_metas,
+        )
+    {
+        return Some(error);
+    }
+    if !edition_kws.is_empty() {
+        unreserve_edition_keywords(k, state, file, def_file, toks, edition_kws);
+    }
+    if !found.is_empty() {
+        state.files[file as usize].forwards.extend_from_slice(found);
+    }
+    if !refs.is_empty() {
+        state.files[file as usize].opaques.extend_from_slice(refs);
+    }
+    if !meta_new.is_empty() {
+        state.engine.macros.meta_toks.extend_from_slice(meta_new);
+    }
+    None
 }

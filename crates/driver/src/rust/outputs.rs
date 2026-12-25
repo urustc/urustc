@@ -7,28 +7,61 @@ use super::options::{CrateType, Emit, Options};
 use super::report;
 use urc_frontend_rust::expand::reads::Reads;
 
+/// One concrete output file a unit's command line asks for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Planned<'o> {
+    emit: Emit,
+    kind: Option<CrateType>,
+    explicit: Option<&'o Path>,
+}
+
 /// The names of a unit's outputs.
 pub struct Outputs<'o> {
     options: &'o Options,
     /// The crate's name with `-C extra-filename`.
     library: String,
-    /// `-o`'s path, when it names the only output.
+    /// `-o`'s path, when it names the only unnamed output.
     single: Option<&'o Path>,
     folder: PathBuf,
     /// The stem of the outputs named after the unit.
     stem: String,
     types: &'o [CrateType],
+    /// The expanded outputs: non-link emits once each, `Emit::Link` once per
+    /// requested crate type.
+    plan: Vec<Planned<'o>>,
 }
 
 impl<'o> Outputs<'o> {
     pub fn new(options: &'o Options, name: &str, types: &'o [CrateType]) -> Outputs<'o> {
         let extra = &options.codegen.extra_filename;
         let library = format!("{name}{extra}");
-        let unnamed = options.emit.iter().filter(|(_, path)| path.is_none());
+        let emits = match options.emit.as_slice() {
+            [] => &[(Emit::Link, None)][..],
+            given => given,
+        };
+        let mut plan = Vec::with_capacity(emits.len() + types.len());
+        for (emit, path) in emits {
+            if *emit == Emit::Link {
+                for &kind in types {
+                    plan.push(Planned {
+                        emit: Emit::Link,
+                        kind: Some(kind),
+                        explicit: path.as_deref(),
+                    });
+                }
+            } else {
+                plan.push(Planned {
+                    emit: *emit,
+                    kind: None,
+                    explicit: path.as_deref(),
+                });
+            }
+        }
+        let unnamed = plan.iter().filter(|entry| entry.explicit.is_none()).count();
         let (single, folder, stem) = match &options.output {
             None => (None, options.out_dir.clone(), None),
             Some(output) => (
-                (unnamed.count() <= 1 && types.len() <= 1).then_some(output.as_path()),
+                (unnamed <= 1).then_some(output.as_path()),
                 output.parent().map(Path::to_owned),
                 output.file_stem().map(|stem| stem.display().to_string()),
             ),
@@ -40,6 +73,7 @@ impl<'o> Outputs<'o> {
             single,
             folder: folder.unwrap_or_default(),
             types,
+            plan,
         }
     }
 
@@ -140,11 +174,15 @@ impl<'o> Outputs<'o> {
 
     /// The unit's dep-info, with a rule for each output.
     pub fn dependencies(&self, reads: &Reads) -> String {
-        let mut outputs = Vec::new();
-        for (emit, _) in self.emits() {
-            match emit {
+        let mut outputs = Vec::with_capacity(self.plan.len());
+        for entry in &self.plan {
+            match entry.emit {
                 Emit::DepInfo => outputs.push(self.dep_info()),
-                Emit::Link => outputs.extend(self.types.iter().map(|&kind| self.linked(kind))),
+                Emit::Link => {
+                    if let Some(kind) = entry.kind {
+                        outputs.push(self.linked(kind));
+                    }
+                }
                 Emit::Ir => outputs.push(self.text(Emit::Ir, "ll")),
                 Emit::Metadata => outputs.push(self.metadata()),
             }
@@ -190,6 +228,26 @@ mod tests {
         let out = Outputs::new(&given, "p", &[CrateType::Bin]);
         assert_eq!(out.linked(CrateType::Bin).to_str(), Some("d/q"));
         assert_eq!(out.dep_info().to_str(), Some("d/q.d"));
+    }
+
+    #[test]
+    fn multiple_crate_types_only_multiply_link_outputs() {
+        let given = options(&["--emit=metadata", "-o", "exact.rmeta"]);
+        let out = Outputs::new(&given, "dep", &[CrateType::Rlib, CrateType::Dylib]);
+        assert_eq!(out.single, Some("exact.rmeta".as_ref()));
+        assert_eq!(out.metadata().to_str(), Some("exact.rmeta"));
+
+        let given = options(&["--emit=metadata,dep-info=dep.d", "-o", "exact.rmeta"]);
+        let out = Outputs::new(&given, "dep", &[CrateType::Rlib, CrateType::Dylib]);
+        assert_eq!(out.single, Some("exact.rmeta".as_ref()));
+        assert_eq!(out.metadata().to_str(), Some("exact.rmeta"));
+        assert_eq!(out.dep_info().to_str(), Some("dep.d"));
+
+        let given = options(&["--emit=link", "-o", "multi"]);
+        let out = Outputs::new(&given, "dep", &[CrateType::Rlib, CrateType::Dylib]);
+        assert!(out.single.is_none());
+        assert_eq!(out.linked(CrateType::Rlib).to_str(), Some("libdep.rlib"));
+        assert_eq!(out.linked(CrateType::Dylib).to_str(), Some("libdep.so"));
     }
 
     #[test]

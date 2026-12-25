@@ -157,9 +157,11 @@ pub enum Lint {
     /// Warn by default (typing reports the arguments as it reaches them,
     /// [`unsafeops`]).
     LateBoundLifetimeArguments,
+    /// Allow by default, warn on rustc's command line ([`interface`]).
+    PrivateBounds,
 }
 
-const LINTS: [Lint; 35] = [
+const LINTS: [Lint; 36] = [
     Lint::UnusedMustUse,
     Lint::UnusedAttributes,
     Lint::MisplacedDiagnosticAttributes,
@@ -195,6 +197,7 @@ const LINTS: [Lint; 35] = [
     Lint::NonCamelCaseTypes,
     Lint::VarargsWithoutPattern,
     Lint::LateBoundLifetimeArguments,
+    Lint::PrivateBounds,
 ];
 
 impl Lint {
@@ -235,6 +238,7 @@ impl Lint {
             Lint::NonCamelCaseTypes => "non_camel_case_types",
             Lint::VarargsWithoutPattern => "varargs_without_pattern",
             Lint::LateBoundLifetimeArguments => "late_bound_lifetime_arguments",
+            Lint::PrivateBounds => "private_bounds",
         }
     }
 
@@ -312,6 +316,7 @@ fn named(name: &str) -> &'static [Lint] {
         "non_camel_case_types" | "nonstandard_style" | "bad_style" => &[Lint::NonCamelCaseTypes],
         "varargs_without_pattern" => &[Lint::VarargsWithoutPattern],
         "late_bound_lifetime_arguments" => &[Lint::LateBoundLifetimeArguments],
+        "private_bounds" => &[Lint::PrivateBounds],
         _ => &[],
     }
 }
@@ -372,6 +377,7 @@ impl Levels {
             Level::Allow,
             Level::Deny,
             Level::Warn,
+            Level::Allow,
         ],
         group_forbid: 0,
         forced: 0,
@@ -632,6 +638,8 @@ pub struct Linter<'a> {
     held: std::cell::RefCell<Option<Vec<Held>>>,
     /// Single-pass index of enabled attribute owners for layer scans.
     pub(crate) layer_index: std::cell::OnceCell<docattrs::LayerIndex>,
+    /// Memoized `#[doc(hidden)]` bit per definition.
+    doc_hidden: FxMap<u32, bool>,
 }
 
 /// A warning held back: its unit position and its located text.
@@ -710,6 +718,7 @@ impl<'a> Linter<'a> {
             frames: Vec::new(),
             held: Default::default(),
             layer_index: std::cell::OnceCell::new(),
+            doc_hidden: FxMap::default(),
         }
     }
 
@@ -882,18 +891,21 @@ impl<'a> Linter<'a> {
     }
 
     /// Whether `def` itself carries `#[doc(hidden)]`, a module file's
-    /// inner attributes included.
-    pub fn is_doc_hidden(&self, def: u32) -> LResult<bool> {
+    /// inner attributes included. Result is cached per definition.
+    pub fn is_doc_hidden(&mut self, def: u32) -> LResult<bool> {
+        if let Some(&hidden) = self.doc_hidden.get(&def) {
+            return Ok(hidden);
+        }
         let (own, inner) = self.item_attr_files(def)?;
         let file = if def == self.k.root_def {
             0
         } else {
             self.k.defs[def as usize].file
         };
-        if own.iter().any(|e| self.hides_docs(file, e)) {
-            return Ok(true);
-        }
-        Ok(inner.is_some_and(|(file, attrs)| attrs.iter().any(|e| self.hides_docs(file, e))))
+        let hidden = own.iter().any(|e| self.hides_docs(file, e))
+            || inner.is_some_and(|(file, attrs)| attrs.iter().any(|e| self.hides_docs(file, e)));
+        self.doc_hidden.insert(def, hidden);
+        Ok(hidden)
     }
 
     /// Whether attribute `effect` of `file` is a `doc(hidden)`.

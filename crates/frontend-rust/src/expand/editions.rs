@@ -73,12 +73,140 @@ impl State {
 
     /// The edition of position `offset` of unit `file`.
     pub fn edition_at(&self, k: &Crate, file: u32, offset: u32) -> Edition {
-        match self.edition_source(file, offset) {
-            Source::Unit(unit) => match self.imported_unit(unit) {
-                Some(krate) => k.imported.artifact(krate).edition,
-                None => k.edition_of(unit),
-            },
+        self.edition_of_source(k, self.edition_source(file, offset))
+    }
+
+    fn unit_edition(&self, k: &Crate, unit: u32) -> Edition {
+        match self.imported_unit(unit) {
+            Some(krate) => k.imported.artifact(krate).edition,
+            None => k.edition_of(unit),
+        }
+    }
+
+    fn edition_of_source(&self, k: &Crate, source: Source) -> Edition {
+        match source {
+            Source::Unit(unit) => self.unit_edition(k, unit),
             Source::Macro(edition) => edition,
+        }
+    }
+
+    /// Appends the non-`Edition::LIBRARY` edition runs of `range` in `file`,
+    /// shifted to start at `dest_lo`, directly from `FileInfo::made` and
+    /// `FileInfo::origins` without re-lexing the range.
+    pub(super) fn edition_runs(
+        &self,
+        k: &Crate,
+        file: u32,
+        range: std::ops::Range<u32>,
+        dest_lo: u32,
+        out: &mut Vec<(u32, u32, Edition)>,
+    ) {
+        self.edition_runs_inner(k, file, file, range, dest_lo, 0, out);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn edition_runs_inner(
+        &self,
+        k: &Crate,
+        root_unit: u32,
+        file: u32,
+        range: std::ops::Range<u32>,
+        mut dest_lo: u32,
+        depth: u8,
+        out: &mut Vec<(u32, u32, Edition)>,
+    ) {
+        let (mut cur_lo, cur_hi) = (range.start, range.end);
+        if cur_lo >= cur_hi {
+            return;
+        }
+        let info = &self.files[file as usize];
+        let root_ed = self.unit_edition(k, root_unit);
+        if cur_lo < info.src_len {
+            let end = cur_hi.min(info.src_len);
+            if root_ed != Edition::LIBRARY {
+                push_edition_run(out, dest_lo, dest_lo + (end - cur_lo), root_ed);
+            }
+            dest_lo += end - cur_lo;
+            cur_lo = end;
+            if cur_lo >= cur_hi {
+                return;
+            }
+        }
+        if depth >= 64 {
+            let ed = self.edition_of_source(k, self.edition_source(root_unit, cur_lo));
+            if ed != Edition::LIBRARY {
+                push_edition_run(out, dest_lo, dest_lo + (cur_hi - cur_lo), ed);
+            }
+            return;
+        }
+        let mut m_idx = info.made.partition_point(|e| e.0.end <= cur_lo);
+        let mut o_idx = info.origins.partition_point(|o| o.hi <= cur_lo);
+        let mut pos = cur_lo;
+        while pos < cur_hi {
+            while info.made.get(m_idx).is_some_and(|e| e.0.end <= pos) {
+                m_idx += 1;
+            }
+            if let Some((m_range, m_ed)) = info.made.get(m_idx)
+                && m_range.start <= pos
+            {
+                let end = m_range.end.min(cur_hi);
+                if *m_ed != Edition::LIBRARY {
+                    let lo = dest_lo + (pos - cur_lo);
+                    push_edition_run(out, lo, lo + (end - pos), *m_ed);
+                }
+                pos = end;
+                continue;
+            }
+            let limit = info
+                .made
+                .get(m_idx)
+                .map_or(cur_hi, |e| e.0.start)
+                .min(cur_hi);
+            while info.origins.get(o_idx).is_some_and(|o| o.hi <= pos) {
+                o_idx += 1;
+            }
+            match info.origins.get(o_idx) {
+                Some(origin) if origin.lo <= pos => {
+                    let end = origin.hi.min(limit);
+                    let seg_dest = dest_lo + (pos - cur_lo);
+                    if origin.context != INHERIT {
+                        let ed = self
+                            .edition_of_source(k, self.context_edition(root_unit, origin.context));
+                        if ed != Edition::LIBRARY {
+                            push_edition_run(out, seg_dest, seg_dest + (end - pos), ed);
+                        }
+                    } else {
+                        let src_len = origin.src_hi.saturating_sub(origin.src_lo);
+                        let src_lo = origin.src_lo + (pos - origin.lo).min(src_len);
+                        let src_hi = origin.src_lo + (end - origin.lo).min(src_len);
+                        if src_hi > src_lo && (src_hi - src_lo) == (end - pos) {
+                            self.edition_runs_inner(
+                                k,
+                                root_unit,
+                                origin.file,
+                                src_lo..src_hi,
+                                seg_dest,
+                                depth + 1,
+                                out,
+                            );
+                        } else {
+                            let ed = self.edition_at(k, origin.file, src_lo);
+                            if ed != Edition::LIBRARY {
+                                push_edition_run(out, seg_dest, seg_dest + (end - pos), ed);
+                            }
+                        }
+                    }
+                    pos = end;
+                }
+                next => {
+                    let end = next.map_or(limit, |o| o.lo).min(limit);
+                    if root_ed != Edition::LIBRARY && end > pos {
+                        let seg_dest = dest_lo + (pos - cur_lo);
+                        push_edition_run(out, seg_dest, seg_dest + (end - pos), root_ed);
+                    }
+                    pos = end;
+                }
+            }
         }
     }
 
@@ -279,5 +407,19 @@ impl FileInfo {
             }
             _ => self.made.push((lo..hi, edition)),
         }
+    }
+}
+
+/// Appends `(lo, hi, edition)` to `out`, coalescing touching or
+/// single-space-separated runs of the same edition.
+fn push_edition_run(out: &mut Vec<(u32, u32, Edition)>, lo: u32, hi: u32, edition: Edition) {
+    if lo >= hi {
+        return;
+    }
+    match out.last_mut() {
+        Some((_, end, e)) if (lo == *end || lo == *end + 1) && *e == edition => {
+            *end = hi;
+        }
+        _ => out.push((lo, hi, edition)),
     }
 }

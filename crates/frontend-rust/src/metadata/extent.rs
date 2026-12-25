@@ -21,11 +21,23 @@ pub const MEMBER: &str = "lib.rmeta";
 pub const OBJECT: &[u8; 6] = b"\x7fELF\x02\x01";
 pub const SECTION: &str = ".urustc";
 
+/// The container format of an artifact file on disk.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Container {
+    /// Raw metadata stub (`.rmeta`).
+    Metadata,
+    /// Static library archive (`.rlib`).
+    Archive,
+    /// Shared object (`.so` dylib or procedural-macro host).
+    Object,
+}
+
 /// An artifact's bytes in its file.
 pub struct Extent {
     pub file: File,
     pub base: u64,
     pub len: u64,
+    pub container: Container,
 }
 
 impl Extent {
@@ -33,14 +45,22 @@ impl Extent {
         let describe = |error: io::Error| error.to_string();
         let file = File::open(path).map_err(describe)?;
         let len = file.metadata().map_err(describe)?.len();
-        let mut extent = Extent { file, base: 0, len };
+        let mut extent = Extent {
+            file,
+            base: 0,
+            len,
+            container: Container::Metadata,
+        };
         let mut magic = [0; ARCHIVE.len()];
         if len >= magic.len() as u64 {
             extent.read(&mut magic, 0)?;
         }
         if &magic == ARCHIVE {
+            extent.container = Container::Archive;
             (extent.base, extent.len) = extent.member()?;
             extent.read(&mut magic, 0)?;
+        } else if magic.starts_with(OBJECT) {
+            extent.container = Container::Object;
         }
         if magic.starts_with(OBJECT) {
             let (at, len) = extent.section()?;
