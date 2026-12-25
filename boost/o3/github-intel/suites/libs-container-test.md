@@ -4,95 +4,95 @@ All original oracles passed for all three compilers. Seconds are child CPU, one 
 
 | Test | Kind | Compile cppgm | GCC | Clang | Test cppgm | GCC | Clang |
 |---|---|---:|---:|---:|---:|---:|---:|
-| vector_test.test | RUN | 6.270844 | 29.497583 | 23.767498 | 0.004121 | 0.004361 | 0.005857 |
-| vector_options_test.test | RUN | 0.273117 | 1.278025 | 0.960494 | 0.001360 | 0.001397 | 0.001266 |
-| uses_allocator_test.test | RUN | 0.041875 | 0.097896 | 0.121367 | 0.000464 | 0.000509 | 0.001126 |
-| uses_allocator_construction_test.test | RUN | 0.134245 | 0.372083 | 0.433819 | 0.001116 | 0.001360 | 0.001096 |
-| unsynchronized_pool_resource_test.test | RUN | 0.181261 | 1.185726 | 0.578195 | 0.001091 | 0.001372 | 0.001331 |
-| tree_test.test | RUN | 0.813205 | 4.382991 | 3.393409 | 0.001035 | 0.001343 | 0.001083 |
-| throw_exception_test.test | RUN | 0.094571 | 0.247157 | 0.289459 | 0.001009 | 0.001293 | 0.001194 |
-| synchronized_pool_resource_test.test | RUN | 0.179509 | 1.175830 | 0.571312 | 0.001060 | 0.001388 | 0.001293 |
-| string_view_compat_test.test | RUN | 0.312240 | 2.367511 | 1.123242 | 0.001040 | 0.001260 | 0.001177 |
-| string_test.test | RUN | 1.642182 | 9.089912 | 6.272430 | 0.013577 | 0.012668 | 0.013179 |
-| string_options_test.test | RUN | 0.253614 | 1.922579 | 0.905078 | 0.000814 | 0.001420 | 0.001269 |
-| static_vector_test.test | RUN | 1.517940 | 7.640748 | 6.207416 | 0.001616 | 0.001794 | 0.001613 |
-| static_vector_options_test.test | RUN | 0.169443 | 0.490065 | 0.537313 | 0.001215 | 0.001380 | 0.001218 |
-| stable_vector_test.test | RUN | 3.693250 | 16.253536 | 12.184564 | 0.031462 | 0.032249 | 0.033097 |
-| small_vector_test.test | RUN | 2.486164 | 11.341889 | 8.688752 | 0.002696 | 0.002587 | 0.004031 |
-| small_vector_options_test.test | RUN | 0.302712 | 1.313761 | 1.135120 | 0.001387 | 0.001458 | 0.001304 |
-| slist_test.test | RUN | 2.126499 | 10.257681 | 7.602142 | 0.021794 | 0.022842 | 0.022973 |
-| set_test.test | RUN | 3.077300 | 18.906369 | 14.233521 | 0.014585 | 0.012848 | 0.013443 |
-| segtor_test.test | RUN | 4.612219 | 20.688528 | 15.995308 | 0.756039 | 0.760349 | 0.721319 |
-| segtor_options_test.test | RUN | 0.203938 | 0.558115 | 0.671618 | 0.001349 | 0.001459 | 0.001400 |
-| scoped_allocator_usage_test.test | RUN | 0.698014 | 3.000539 | 2.597657 | 0.001329 | 0.001279 | 0.001103 |
-| scoped_allocator_adaptor_test.test | RUN | 0.334823 | 0.814204 | 1.098313 | 0.001188 | 0.001288 | 0.001269 |
-| resource_adaptor_test.test | RUN | 0.160238 | 0.482260 | 0.508927 | 0.001231 | 0.001330 | 0.001347 |
-| polymorphic_allocator_test.test | RUN | 0.132981 | 0.395569 | 0.425882 | 0.001250 | 0.001330 | 0.001114 |
-| pmr_vector_test.test | RUN | 0.072695 | 0.144365 | 0.199418 | 0.000478 | 0.000504 | 0.001181 |
-| pmr_string_test.test | RUN | 0.142835 | 0.306291 | 0.414747 | 0.000496 | 0.000488 | 0.001168 |
-| pmr_stable_vector_test.test | RUN | 0.169585 | 0.514645 | 0.572497 | 0.001189 | 0.001179 | 0.001202 |
-| pmr_small_vector_test.test | RUN | 0.085928 | 0.199547 | 0.272245 | 0.001241 | 0.001244 | 0.001121 |
-| pmr_slist_test.test | RUN | 0.127677 | 0.708494 | 0.583201 | 0.001342 | 0.001183 | 0.001064 |
-| pmr_set_test.test | RUN | 0.134560 | 0.338936 | 0.430211 | 0.001210 | 0.001206 | 0.001218 |
-| pmr_nest_test.test | RUN | 0.105158 | 0.234352 | 0.282619 | 0.001229 | 0.001308 | 0.001242 |
-| pmr_map_test.test | RUN | 0.144462 | 0.346969 | 0.418200 | 0.001138 | 0.001060 | 0.001236 |
-| pmr_list_test.test | RUN | 0.084590 | 0.217406 | 0.299417 | 0.001189 | 0.001271 | 0.001175 |
-| pmr_hub_test.test | RUN | 0.134497 | 0.300016 | 0.369046 | 0.001030 | 0.001193 | 0.001033 |
-| pmr_flat_set_test.test | RUN | 0.104646 | 0.236177 | 0.326112 | 0.001269 | 0.001346 | 0.001080 |
-| pmr_flat_map_test.test | RUN | 0.125014 | 0.272533 | 0.356865 | 0.001231 | 0.001248 | 0.001109 |
-| pmr_devector_test.test | RUN | 0.082022 | 0.239890 | 0.286385 | 0.001184 | 0.001223 | 0.001129 |
-| pmr_deque_test.test | RUN | 0.078060 | 0.196868 | 0.261605 | 0.001194 | 0.001213 | 0.001176 |
-| pair_test.test | RUN | 0.204560 | 0.467439 | 0.594307 | 0.001270 | 0.001219 | 0.001152 |
-| null_iterators_test.test | RUN | 0.318354 | 0.939536 | 0.977559 | 0.001314 | 0.001428 | 0.001110 |
-| node_handle_test.test | RUN | 0.147862 | 1.214809 | 0.422098 | 0.001170 | 0.001324 | 0.001105 |
-| node_allocator_test.test | RUN | 2.518810 | 12.678720 | 9.723857 | 0.008974 | 0.008674 | 0.009158 |
-| new_delete_resource_test.test | RUN | 0.173146 | 0.719654 | 0.564257 | 0.001704 | 0.001833 | 0.001797 |
-| nest_test.test | RUN | 0.489435 | 3.409010 | 2.053001 | 0.001309 | 0.001490 | 0.001412 |
-| nest_api_test.test | RUN | 0.881401 | 6.376223 | 4.089680 | 0.002229 | 0.002355 | 0.002210 |
-| monotonic_buffer_resource_test.test | RUN | 0.184881 | 1.300470 | 0.573528 | 0.001124 | 0.001275 | 0.001015 |
-| memory_resource_test.test | RUN | 0.103891 | 0.356091 | 0.259357 | 0.001109 | 0.001192 | 0.001007 |
-| map_test.test | RUN | 4.473259 | 21.405820 | 20.180481 | 0.010622 | 0.009978 | 0.009761 |
-| list_test.test | RUN | 2.338093 | 10.904389 | 8.337459 | 0.022642 | 0.022105 | 0.022412 |
-| is_constructible_test.test | RUN | 0.064325 | 0.116418 | 0.189135 | 0.000504 | 0.000519 | 0.001258 |
-| insert_vs_emplace_test.test | RUN | 0.227670 | 0.856608 | 1.108719 | 0.001354 | 0.001185 | 0.001250 |
-| hub_uses_allocator_test.test | RUN | 0.235993 | 0.699936 | 0.774305 | 0.001229 | 0.001235 | 0.001199 |
-| hub_stability_test.test | RUN | 0.512697 | 3.452061 | 2.844380 | 0.001604 | 0.001588 | 0.001461 |
-| hub_sort_test.test | RUN | 0.322326 | 1.540257 | 1.375172 | 0.526659 | 0.534448 | 0.503196 |
-| hub_pocxx_test.test | RUN | 0.285918 | 1.799338 | 1.009314 | 0.001129 | 0.001224 | 0.001314 |
-| hub_new_extended_alignment_test.test | RUN | 0.157038 | 0.541120 | 0.531874 | 0.001216 | 0.001156 | 0.001168 |
-| hub_exception_safety_test.test | RUN | 0.743948 | 4.350733 | 2.885317 | 0.057498 | 0.062944 | 0.065402 |
-| hub_empty_sort_test.test | RUN | 0.183634 | 0.485842 | 0.599079 | 0.001180 | 0.001323 | 0.001107 |
-| hub_api_test.test | RUN | 2.265529 | 17.304278 | 9.296236 | 0.003462 | 0.003445 | 0.003138 |
-| global_resource_test.test | RUN | 0.100103 | 0.326630 | 0.312575 | 0.001187 | 0.001291 | 0.001298 |
-| flat_tree_test.test | RUN | 4.267753 | 27.130650 | 17.559970 | 0.001204 | 0.001203 | 0.001277 |
-| flat_set_test.test | RUN | 5.197048 | 33.770127 | 22.695386 | 0.007317 | 0.006015 | 0.006794 |
-| flat_set_adaptor_test.test | RUN | 4.047301 | 30.062263 | 17.529535 | 0.007623 | 0.006843 | 0.007099 |
-| flat_map_test.test | RUN | 8.310264 | 50.996245 | 37.079714 | 0.007685 | 0.008024 | 0.007497 |
-| flat_map_adaptor_test.test | RUN | 5.638942 | 36.795421 | 26.003255 | 0.007663 | 0.007473 | 0.007526 |
-| explicit_inst_vector_test.test | RUN | 0.786179 | 4.963351 | 3.872978 | 0.001119 | 0.001313 | 0.001179 |
-| explicit_inst_string_test.test | RUN | 1.111313 | 8.987226 | 5.446474 | 0.001216 | 0.001284 | 0.001119 |
-| explicit_inst_static_vector_test.test | RUN | 0.090138 | 0.319307 | 0.361646 | 0.001129 | 0.001259 | 0.001243 |
-| explicit_inst_stable_vector_test.test | RUN | 0.641753 | 3.213327 | 2.466454 | 0.001612 | 0.001338 | 0.000986 |
-| explicit_inst_small_vector_test.test | RUN | 0.522963 | 2.873395 | 2.278337 | 0.001081 | 0.001505 | 0.001226 |
-| explicit_inst_slist_test.test | RUN | 0.394665 | 2.604402 | 1.768424 | 0.001130 | 0.001240 | 0.001323 |
-| explicit_inst_set_test.test | RUN | 0.545121 | 2.990141 | 2.037991 | 0.001122 | 0.001339 | 0.001099 |
-| explicit_inst_map_test.test | RUN | 0.604253 | 3.140134 | 2.241202 | 0.001300 | 0.001276 | 0.001112 |
-| explicit_inst_list_test.test | RUN | 0.141737 | 0.714543 | 0.557983 | 0.001119 | 0.001397 | 0.001073 |
-| explicit_inst_flat_set_test.test | RUN | 3.606305 | 22.610136 | 13.247506 | 0.001182 | 0.001298 | 0.001212 |
-| explicit_inst_flat_map_test.test | RUN | 3.925787 | 23.575681 | 14.945398 | 0.001354 | 0.001154 | 0.001235 |
-| explicit_inst_devector_test.test | RUN | 0.462364 | 2.806155 | 1.914886 | 0.001154 | 0.001202 | 0.001174 |
-| explicit_inst_deque_test.test | RUN | 0.444587 | 2.990626 | 2.065197 | 0.001075 | 0.001200 | 0.001147 |
-| devector_test.test | RUN | 6.498323 | 37.040809 | 24.878892 | 0.002986 | 0.003018 | 0.003668 |
-| devector_options_test.test | RUN | 0.281219 | 1.662357 | 1.039489 | 0.001560 | 0.001372 | 0.001272 |
-| deque_test.test | RUN | 4.963174 | 21.926699 | 17.094316 | 0.409460 | 0.363330 | 0.436597 |
-| deque_options_test.test | RUN | 0.202273 | 0.597596 | 0.721187 | 0.001149 | 0.001304 | 0.001268 |
-| copy_move_algo_test.test | RUN | 0.196487 | 0.717372 | 0.613096 | 0.001569 | 0.001385 | 0.001310 |
-| common_iterator_test.test | RUN | 0.013151 | 0.034158 | 0.036397 | 0.000450 | 0.000470 | 0.001128 |
-| boost_iterator_comp_test.test | RUN | 0.276702 | 0.857333 | 1.015054 | 0.001199 | 0.001203 | 0.001219 |
-| allocator_traits_test.test | RUN | 0.154883 | 0.372930 | 0.457283 | 0.001093 | 0.001155 | 0.001281 |
-| alloc_full_test.test | RUN | 0.175502 | 0.789964 | 0.691418 | 0.003099 | 0.003868 | 0.003886 |
-| alloc_basic_test.test | RUN | 0.150204 | 0.564518 | 0.508215 | 0.001212 | 0.001321 | 0.001237 |
-| adaptive_pool_test.test | RUN | 2.621289 | 9.091127 | 9.515633 | 0.008361 | 0.007814 | 0.012346 |
+| vector_test.test | RUN | 8.399225 | 41.317122 | 33.442199 | 0.006648 | 0.006599 | 0.009364 |
+| vector_options_test.test | RUN | 0.388928 | 1.857922 | 1.429058 | 0.001873 | 0.001920 | 0.001806 |
+| uses_allocator_test.test | RUN | 0.069548 | 0.152069 | 0.194497 | 0.000734 | 0.000928 | 0.001588 |
+| uses_allocator_construction_test.test | RUN | 0.207298 | 0.579641 | 0.649284 | 0.001588 | 0.001610 | 0.001607 |
+| unsynchronized_pool_resource_test.test | RUN | 0.268458 | 1.738994 | 0.855804 | 0.001750 | 0.001672 | 0.001658 |
+| tree_test.test | RUN | 1.126102 | 6.111218 | 4.786433 | 0.001626 | 0.001622 | 0.001564 |
+| throw_exception_test.test | RUN | 0.148945 | 0.363860 | 0.446497 | 0.001622 | 0.001425 | 0.001399 |
+| synchronized_pool_resource_test.test | RUN | 0.270822 | 1.741096 | 0.868800 | 0.001810 | 0.001746 | 0.001707 |
+| string_view_compat_test.test | RUN | 0.464873 | 3.454271 | 1.671962 | 0.001630 | 0.001695 | 0.001562 |
+| string_test.test | RUN | 2.216334 | 13.162575 | 9.142258 | 0.018896 | 0.019317 | 0.018223 |
+| string_options_test.test | RUN | 0.370785 | 2.826238 | 1.355748 | 0.001674 | 0.001724 | 0.001579 |
+| static_vector_test.test | RUN | 2.107614 | 10.823126 | 9.017495 | 0.002368 | 0.002236 | 0.002280 |
+| static_vector_options_test.test | RUN | 0.262593 | 0.735662 | 0.838687 | 0.001821 | 0.001700 | 0.001723 |
+| stable_vector_test.test | RUN | 4.966523 | 22.476303 | 17.396160 | 0.036484 | 0.037467 | 0.039866 |
+| small_vector_test.test | RUN | 3.397014 | 15.863908 | 12.615210 | 0.003942 | 0.003545 | 0.006861 |
+| small_vector_options_test.test | RUN | 0.456624 | 1.902682 | 1.652864 | 0.001790 | 0.001754 | 0.001795 |
+| slist_test.test | RUN | 2.925165 | 14.230657 | 11.099906 | 0.032831 | 0.032303 | 0.032937 |
+| set_test.test | RUN | 4.219163 | 26.537091 | 20.321232 | 0.017710 | 0.015814 | 0.016548 |
+| segtor_test.test | RUN | 6.053517 | 29.000648 | 22.248760 | 0.741738 | 0.710495 | 0.772632 |
+| segtor_options_test.test | RUN | 0.302654 | 0.818352 | 0.989811 | 0.001758 | 0.001690 | 0.001671 |
+| scoped_allocator_usage_test.test | RUN | 1.003050 | 4.291330 | 3.790903 | 0.001511 | 0.001689 | 0.001592 |
+| scoped_allocator_adaptor_test.test | RUN | 0.500406 | 1.268070 | 1.699211 | 0.001672 | 0.001506 | 0.001534 |
+| resource_adaptor_test.test | RUN | 0.241118 | 0.744494 | 0.743313 | 0.001660 | 0.001629 | 0.001610 |
+| polymorphic_allocator_test.test | RUN | 0.201543 | 0.575981 | 0.614422 | 0.001448 | 0.001609 | 0.001551 |
+| pmr_vector_test.test | RUN | 0.112801 | 0.227986 | 0.324768 | 0.000732 | 0.000749 | 0.001558 |
+| pmr_string_test.test | RUN | 0.222825 | 0.466678 | 0.621489 | 0.000733 | 0.000787 | 0.001620 |
+| pmr_stable_vector_test.test | RUN | 0.248409 | 0.752214 | 0.864957 | 0.001592 | 0.001631 | 0.001712 |
+| pmr_small_vector_test.test | RUN | 0.134838 | 0.307005 | 0.398511 | 0.001631 | 0.001366 | 0.001583 |
+| pmr_slist_test.test | RUN | 0.196902 | 0.997051 | 0.835035 | 0.001631 | 0.001448 | 0.001577 |
+| pmr_set_test.test | RUN | 0.210297 | 0.521626 | 0.677839 | 0.001658 | 0.001620 | 0.001584 |
+| pmr_nest_test.test | RUN | 0.163487 | 0.361545 | 0.405931 | 0.001597 | 0.001590 | 0.001632 |
+| pmr_map_test.test | RUN | 0.218768 | 0.532816 | 0.660663 | 0.001462 | 0.001425 | 0.001576 |
+| pmr_list_test.test | RUN | 0.148069 | 0.334486 | 0.440637 | 0.001374 | 0.001491 | 0.001540 |
+| pmr_hub_test.test | RUN | 0.198792 | 0.455183 | 0.556828 | 0.001596 | 0.001556 | 0.001590 |
+| pmr_flat_set_test.test | RUN | 0.155990 | 0.355253 | 0.481530 | 0.001631 | 0.001750 | 0.001648 |
+| pmr_flat_map_test.test | RUN | 0.188314 | 0.417917 | 0.562341 | 0.001416 | 0.001654 | 0.001554 |
+| pmr_devector_test.test | RUN | 0.127069 | 0.360544 | 0.422929 | 0.001511 | 0.001416 | 0.001549 |
+| pmr_deque_test.test | RUN | 0.126326 | 0.299412 | 0.421174 | 0.001592 | 0.001657 | 0.001651 |
+| pair_test.test | RUN | 0.312683 | 0.713956 | 0.964500 | 0.001795 | 0.001705 | 0.001684 |
+| null_iterators_test.test | RUN | 0.489475 | 1.386774 | 1.594443 | 0.001648 | 0.001710 | 0.001641 |
+| node_handle_test.test | RUN | 0.221038 | 1.773863 | 0.646268 | 0.001579 | 0.001726 | 0.001614 |
+| node_allocator_test.test | RUN | 3.440538 | 17.778200 | 14.143315 | 0.012794 | 0.012412 | 0.011665 |
+| new_delete_resource_test.test | RUN | 0.275962 | 1.069642 | 0.892297 | 0.002382 | 0.002402 | 0.002294 |
+| nest_test.test | RUN | 0.666505 | 4.897809 | 3.030165 | 0.001730 | 0.001707 | 0.001682 |
+| nest_api_test.test | RUN | 1.208321 | 9.322638 | 5.807279 | 0.003217 | 0.002858 | 0.002646 |
+| monotonic_buffer_resource_test.test | RUN | 0.272604 | 1.904668 | 0.896674 | 0.001550 | 0.001770 | 0.001642 |
+| memory_resource_test.test | RUN | 0.165853 | 0.543585 | 0.524694 | 0.001641 | 0.001579 | 0.001618 |
+| map_test.test | RUN | 5.981507 | 29.815435 | 29.556065 | 0.013059 | 0.013002 | 0.012230 |
+| list_test.test | RUN | 3.154199 | 15.324960 | 12.185376 | 0.030873 | 0.032056 | 0.031520 |
+| is_constructible_test.test | RUN | 0.099727 | 0.189546 | 0.285343 | 0.000753 | 0.000806 | 0.001382 |
+| insert_vs_emplace_test.test | RUN | 0.332225 | 1.253254 | 1.688122 | 0.001678 | 0.001632 | 0.001678 |
+| hub_uses_allocator_test.test | RUN | 0.349177 | 1.071339 | 1.126289 | 0.001427 | 0.001714 | 0.001521 |
+| hub_stability_test.test | RUN | 0.724858 | 4.893586 | 4.048950 | 0.002014 | 0.002084 | 0.001940 |
+| hub_sort_test.test | RUN | 0.458366 | 2.226564 | 1.997713 | 0.667747 | 0.664503 | 0.620903 |
+| hub_pocxx_test.test | RUN | 0.454368 | 2.658451 | 1.474715 | 0.001688 | 0.001793 | 0.001564 |
+| hub_new_extended_alignment_test.test | RUN | 0.239988 | 0.799409 | 0.790230 | 0.001605 | 0.001794 | 0.001649 |
+| hub_exception_safety_test.test | RUN | 1.025679 | 6.226865 | 4.136074 | 0.100434 | 0.100903 | 0.098280 |
+| hub_empty_sort_test.test | RUN | 0.267374 | 0.734759 | 0.909687 | 0.001562 | 0.001689 | 0.001562 |
+| hub_api_test.test | RUN | 3.126402 | 25.366331 | 13.478368 | 0.004716 | 0.004096 | 0.003972 |
+| global_resource_test.test | RUN | 0.154737 | 0.509469 | 0.473486 | 0.001737 | 0.001678 | 0.001624 |
+| flat_tree_test.test | RUN | 5.609084 | 38.337609 | 24.246190 | 0.001660 | 0.001670 | 0.001614 |
+| flat_set_test.test | RUN | 6.937173 | 48.377796 | 32.329605 | 0.009127 | 0.008523 | 0.008819 |
+| flat_set_adaptor_test.test | RUN | 5.418790 | 42.943097 | 25.559543 | 0.009343 | 0.008550 | 0.009078 |
+| flat_map_test.test | RUN | 11.012559 | 71.449336 | 52.579009 | 0.010861 | 0.010124 | 0.009903 |
+| flat_map_adaptor_test.test | RUN | 7.433099 | 52.158229 | 37.467402 | 0.010319 | 0.009488 | 0.009459 |
+| explicit_inst_vector_test.test | RUN | 1.091109 | 7.126784 | 5.533681 | 0.001632 | 0.001636 | 0.001673 |
+| explicit_inst_string_test.test | RUN | 1.522963 | 12.405280 | 7.707397 | 0.001669 | 0.001604 | 0.001594 |
+| explicit_inst_static_vector_test.test | RUN | 0.143202 | 0.464760 | 0.572490 | 0.001682 | 0.001660 | 0.001622 |
+| explicit_inst_stable_vector_test.test | RUN | 0.900589 | 4.490612 | 3.667743 | 0.001683 | 0.001627 | 0.001550 |
+| explicit_inst_small_vector_test.test | RUN | 0.757424 | 4.070490 | 3.256093 | 0.001632 | 0.001696 | 0.001171 |
+| explicit_inst_slist_test.test | RUN | 0.578547 | 3.690434 | 2.574879 | 0.001674 | 0.001683 | 0.001565 |
+| explicit_inst_set_test.test | RUN | 0.795420 | 4.268820 | 2.985255 | 0.001673 | 0.001648 | 0.001635 |
+| explicit_inst_map_test.test | RUN | 0.864389 | 4.481375 | 3.264009 | 0.001643 | 0.001731 | 0.001621 |
+| explicit_inst_list_test.test | RUN | 0.206292 | 1.027735 | 0.841248 | 0.001613 | 0.001646 | 0.001638 |
+| explicit_inst_flat_set_test.test | RUN | 4.727791 | 32.127119 | 19.449445 | 0.001680 | 0.001629 | 0.001611 |
+| explicit_inst_flat_map_test.test | RUN | 5.231195 | 33.643774 | 21.627617 | 0.001654 | 0.001610 | 0.001484 |
+| explicit_inst_devector_test.test | RUN | 0.620660 | 4.085018 | 2.709086 | 0.001647 | 0.001581 | 0.001524 |
+| explicit_inst_deque_test.test | RUN | 0.620330 | 4.442969 | 2.928592 | 0.001606 | 0.001568 | 0.001556 |
+| devector_test.test | RUN | 9.337022 | 51.988973 | 33.840306 | 0.005853 | 0.003858 | 0.005243 |
+| devector_options_test.test | RUN | 0.414982 | 2.389746 | 1.544184 | 0.002007 | 0.001872 | 0.001874 |
+| deque_test.test | RUN | 6.349193 | 25.814908 | 25.025153 | 0.360198 | 0.360230 | 0.453438 |
+| deque_options_test.test | RUN | 0.304087 | 0.882338 | 1.119867 | 0.001794 | 0.001778 | 0.001755 |
+| copy_move_algo_test.test | RUN | 0.291584 | 1.072222 | 1.052879 | 0.002159 | 0.001807 | 0.001976 |
+| common_iterator_test.test | RUN | 0.019117 | 0.054422 | 0.052830 | 0.000654 | 0.000707 | 0.001120 |
+| boost_iterator_comp_test.test | RUN | 0.408809 | 1.303071 | 1.460623 | 0.001779 | 0.001684 | 0.001635 |
+| allocator_traits_test.test | RUN | 0.244359 | 0.580989 | 0.740051 | 0.001618 | 0.001691 | 0.001565 |
+| alloc_full_test.test | RUN | 0.261334 | 1.143677 | 1.037054 | 0.005370 | 0.005769 | 0.005694 |
+| alloc_basic_test.test | RUN | 0.227751 | 0.849141 | 0.793965 | 0.001776 | 0.001742 | 0.001741 |
+| adaptive_pool_test.test | RUN | 2.353380 | 17.523812 | 14.447474 | 0.011505 | 0.010468 | 0.018425 |
 
 ## Native runtime replay
 
@@ -100,103 +100,103 @@ Child CPU of successful native tests, with process startup included; GDB and exp
 
 | Reference | CPU speedup ↑ | Paired blocks | A/A speedup |
 |---|---:|---|---:|
-| gcc | 1.012× | 1.018×, 1.005× | 1.007× |
-| clang | 1.063× | 1.075×, 1.052× | 0.997× |
+| gcc | 0.993× | 0.992×, 0.994× | 1.007× |
+| clang | 1.070× | 1.075×, 1.064× | 1.011× |
 
-† A/A drift or paired-block spread exceeds 5%; small differences are unresolved. 1375 native tests in the full cohort; 1364 have byte-identical output throughout. [Raw replay evidence in CI artifacts](https://github.com/urustc/urustc/actions/runs/51314049146).
+† A/A drift or paired-block spread exceeds 5%; small differences are unresolved. 1375 native tests in the full cohort; 1359 have byte-identical output throughout. [Raw replay evidence in CI artifacts](https://github.com/urustc/urustc/actions/runs/51842999843).
 
 | Test | Repeats | CPU cppgm | GCC | Clang | Output check |
 |---|---:|---:|---:|---:|---|
-| adaptive_pool_test.test | 3 | 0.008830s | 0.008219s | 0.009005s | byte equality observed |
-| alloc_basic_test.test | 10 | 0.000803s | 0.000799s | 0.000814s | byte equality observed |
-| alloc_full_test.test | 7 | 0.002678s | 0.002661s | 0.002811s | byte equality observed |
-| allocator_traits_test.test | 10 | 0.000767s | 0.000753s | 0.000768s | byte equality observed |
-| boost_iterator_comp_test.test | 10 | 0.000772s | 0.000778s | 0.000780s | byte equality observed |
-| common_iterator_test.test | 10 | 0.000362s | 0.000366s | 0.000760s | byte equality observed |
-| copy_move_algo_test.test | 10 | 0.001153s | 0.000885s | 0.000977s | byte equality observed |
-| deque_options_test.test | 10 | 0.000831s | 0.000840s | 0.000823s | byte equality observed |
-| deque_test.test | 1 | 0.370394s | 0.371915s | 0.444591s | byte equality observed |
-| devector_options_test.test | 10 | 0.000877s | 0.000827s | 0.000825s | byte equality observed |
-| devector_test.test | 5 | 0.002861s | 0.002774s | 0.003601s | byte equality observed |
-| explicit_inst_deque_test.test | 10 | 0.000716s | 0.000712s | 0.000701s | byte equality observed |
-| explicit_inst_devector_test.test | 10 | 0.000690s | 0.000708s | 0.000692s | byte equality observed |
-| explicit_inst_flat_map_test.test | 10 | 0.000708s | 0.000717s | 0.000705s | byte equality observed |
-| explicit_inst_flat_set_test.test | 10 | 0.000715s | 0.000702s | 0.000691s | byte equality observed |
-| explicit_inst_list_test.test | 10 | 0.000702s | 0.000711s | 0.000692s | byte equality observed |
-| explicit_inst_map_test.test | 10 | 0.000705s | 0.000718s | 0.000710s | byte equality observed |
-| explicit_inst_set_test.test | 10 | 0.000717s | 0.000698s | 0.000694s | byte equality observed |
-| explicit_inst_slist_test.test | 10 | 0.000714s | 0.000702s | 0.000705s | byte equality observed |
-| explicit_inst_small_vector_test.test | 10 | 0.000709s | 0.000706s | 0.000722s | byte equality observed |
-| explicit_inst_stable_vector_test.test | 10 | 0.000713s | 0.000704s | 0.000714s | byte equality observed |
-| explicit_inst_static_vector_test.test | 10 | 0.000697s | 0.000706s | 0.000705s | byte equality observed |
-| explicit_inst_string_test.test | 10 | 0.000710s | 0.000720s | 0.000704s | byte equality observed |
-| explicit_inst_vector_test.test | 5 | 0.000706s | 0.000723s | 0.000695s | byte equality observed |
-| flat_map_adaptor_test.test | 4 | 0.005701s | 0.005340s | 0.005389s | byte equality observed |
-| flat_map_test.test | 4 | 0.006158s | 0.005703s | 0.005504s | byte equality observed |
-| flat_set_adaptor_test.test | 4 | 0.005565s | 0.005012s | 0.005302s | byte equality observed |
-| flat_set_test.test | 4 | 0.005455s | 0.004834s | 0.005183s | byte equality observed |
-| flat_tree_test.test | 10 | 0.000707s | 0.000732s | 0.000716s | byte equality observed |
-| global_resource_test.test | 10 | 0.000741s | 0.000748s | 0.000742s | byte equality observed |
-| hub_api_test.test | 8 | 0.002375s | 0.002208s | 0.002154s | byte equality observed |
-| hub_empty_sort_test.test | 10 | 0.000721s | 0.000731s | 0.000733s | byte equality observed |
-| hub_exception_safety_test.test | 1 | 0.052966s | 0.055909s | 0.053921s | byte equality observed |
-| hub_new_extended_alignment_test.test | 10 | 0.000788s | 0.000786s | 0.000793s | byte equality observed |
-| hub_pocxx_test.test | 10 | 0.000764s | 0.000751s | 0.000761s | byte equality observed |
-| hub_sort_test.test | 1 | 0.432642s | 0.443276s | 0.413797s | byte equality observed |
-| hub_stability_test.test | 10 | 0.000950s | 0.000964s | 0.001012s | byte equality observed |
-| hub_uses_allocator_test.test | 10 | 0.000733s | 0.000730s | 0.000746s | byte equality observed |
-| insert_vs_emplace_test.test | 10 | 0.000756s | 0.000767s | 0.000764s | byte equality observed |
-| is_constructible_test.test | 10 | 0.000352s | 0.000347s | 0.000704s | byte equality observed |
-| list_test.test | 2 | 0.015383s | 0.015578s | 0.015915s | byte equality observed |
-| map_test.test | 3 | 0.007575s | 0.007289s | 0.007238s | byte equality observed |
-| memory_resource_test.test | 10 | 0.000749s | 0.000739s | 0.000764s | byte equality observed |
-| monotonic_buffer_resource_test.test | 10 | 0.000755s | 0.000765s | 0.000761s | byte equality observed |
-| nest_api_test.test | 10 | 0.001645s | 0.001642s | 0.001637s | byte equality observed |
-| nest_test.test | 10 | 0.000757s | 0.000781s | 0.000772s | byte equality observed |
-| new_delete_resource_test.test | 10 | 0.001126s | 0.001104s | 0.001112s | byte equality observed |
-| node_allocator_test.test | 3 | 0.006603s | 0.006623s | 0.006757s | byte equality observed |
-| node_handle_test.test | 10 | 0.000759s | 0.000754s | 0.000734s | byte equality observed |
-| null_iterators_test.test | 10 | 0.000726s | 0.000751s | 0.000721s | byte equality observed |
-| pair_test.test | 10 | 0.000752s | 0.000735s | 0.000735s | byte equality observed |
-| pmr_deque_test.test | 10 | 0.000723s | 0.000727s | 0.000714s | byte equality observed |
-| pmr_devector_test.test | 10 | 0.000725s | 0.000740s | 0.000716s | byte equality observed |
-| pmr_flat_map_test.test | 10 | 0.000699s | 0.000737s | 0.000714s | byte equality observed |
-| pmr_flat_set_test.test | 10 | 0.000696s | 0.000720s | 0.000742s | byte equality observed |
-| pmr_hub_test.test | 10 | 0.000698s | 0.000721s | 0.000740s | byte equality observed |
-| pmr_list_test.test | 10 | 0.000706s | 0.000724s | 0.000719s | byte equality observed |
-| pmr_map_test.test | 10 | 0.000708s | 0.000734s | 0.000722s | byte equality observed |
-| pmr_nest_test.test | 10 | 0.000733s | 0.000714s | 0.000717s | byte equality observed |
-| pmr_set_test.test | 10 | 0.000721s | 0.000709s | 0.000732s | byte equality observed |
-| pmr_slist_test.test | 10 | 0.000717s | 0.000737s | 0.000716s | byte equality observed |
-| pmr_small_vector_test.test | 10 | 0.000721s | 0.000725s | 0.000744s | byte equality observed |
-| pmr_stable_vector_test.test | 10 | 0.000714s | 0.000734s | 0.000770s | byte equality observed |
-| pmr_string_test.test | 10 | 0.000350s | 0.000346s | 0.000785s | byte equality observed |
-| pmr_vector_test.test | 10 | 0.000347s | 0.000360s | 0.000781s | byte equality observed |
-| polymorphic_allocator_test.test | 10 | 0.000744s | 0.000762s | 0.000795s | byte equality observed |
-| resource_adaptor_test.test | 10 | 0.000749s | 0.000746s | 0.000785s | byte equality observed |
-| scoped_allocator_adaptor_test.test | 10 | 0.000744s | 0.000733s | 0.000777s | byte equality observed |
-| scoped_allocator_usage_test.test | 10 | 0.000747s | 0.000731s | 0.000781s | byte equality observed |
-| segtor_options_test.test | 10 | 0.000789s | 0.000774s | 0.000785s | byte equality observed |
-| segtor_test.test | 1 | 0.457086s | 0.462234s | 0.498177s | byte equality observed |
-| set_test.test | 2 | 0.010684s | 0.009509s | 0.010238s | byte equality observed |
-| slist_test.test | 2 | 0.016169s | 0.015953s | 0.015939s | byte equality observed |
-| small_vector_options_test.test | 10 | 0.000863s | 0.000820s | 0.000799s | byte equality observed |
-| small_vector_test.test | 7 | 0.001649s | 0.001577s | 0.002704s | byte equality observed |
-| stable_vector_test.test | 1 | 0.027493s | 0.028001s | 0.028379s | byte equality observed |
-| static_vector_options_test.test | 10 | 0.000799s | 0.000754s | 0.000762s | byte equality observed |
-| static_vector_test.test | 10 | 0.001031s | 0.000975s | 0.000994s | byte equality observed |
-| string_options_test.test | 10 | 0.000762s | 0.000769s | 0.000749s | byte equality observed |
-| string_test.test | 3 | 0.009129s | 0.008914s | 0.009240s | byte equality observed |
-| string_view_compat_test.test | 10 | 0.000757s | 0.000742s | 0.000724s | byte equality observed |
-| synchronized_pool_resource_test.test | 10 | 0.000766s | 0.000771s | 0.000750s | byte equality observed |
-| throw_exception_test.test | 10 | 0.000715s | 0.000709s | 0.000700s | byte equality observed |
-| tree_test.test | 10 | 0.000723s | 0.000717s | 0.000689s | byte equality observed |
-| unsynchronized_pool_resource_test.test | 10 | 0.000764s | 0.000763s | 0.000768s | byte equality observed |
-| uses_allocator_construction_test.test | 10 | 0.000717s | 0.000727s | 0.000708s | byte equality observed |
-| uses_allocator_test.test | 10 | 0.000346s | 0.000347s | 0.000685s | byte equality observed |
-| vector_options_test.test | 10 | 0.000849s | 0.000836s | 0.000818s | byte equality observed |
-| vector_test.test | 5 | 0.002844s | 0.002954s | 0.003886s | byte equality observed |
+| adaptive_pool_test.test | 2 | 0.012102s | 0.011177s | 0.012097s | byte equality observed |
+| alloc_basic_test.test | 10 | 0.001018s | 0.000981s | 0.001018s | byte equality observed |
+| alloc_full_test.test | 6 | 0.003495s | 0.003527s | 0.003686s | byte equality observed |
+| allocator_traits_test.test | 10 | 0.000925s | 0.000937s | 0.000954s | byte equality observed |
+| boost_iterator_comp_test.test | 10 | 0.000965s | 0.000986s | 0.000980s | byte equality observed |
+| common_iterator_test.test | 10 | 0.000447s | 0.000477s | 0.000928s | byte equality observed |
+| copy_move_algo_test.test | 10 | 0.001382s | 0.001122s | 0.001172s | byte equality observed |
+| deque_options_test.test | 10 | 0.001041s | 0.001056s | 0.001022s | byte equality observed |
+| deque_test.test | 1 | 0.391579s | 0.391496s | 0.473874s | byte equality observed |
+| devector_options_test.test | 10 | 0.001172s | 0.001045s | 0.001040s | byte equality observed |
+| devector_test.test | 4 | 0.003549s | 0.003538s | 0.004900s | byte equality observed |
+| explicit_inst_deque_test.test | 10 | 0.000885s | 0.000900s | 0.000921s | byte equality observed |
+| explicit_inst_devector_test.test | 10 | 0.000884s | 0.000881s | 0.000903s | byte equality observed |
+| explicit_inst_flat_map_test.test | 10 | 0.000901s | 0.000893s | 0.000904s | byte equality observed |
+| explicit_inst_flat_set_test.test | 10 | 0.000903s | 0.000888s | 0.000902s | byte equality observed |
+| explicit_inst_list_test.test | 10 | 0.000883s | 0.000893s | 0.000915s | byte equality observed |
+| explicit_inst_map_test.test | 10 | 0.000903s | 0.000882s | 0.000900s | byte equality observed |
+| explicit_inst_set_test.test | 10 | 0.000909s | 0.000886s | 0.000893s | byte equality observed |
+| explicit_inst_slist_test.test | 10 | 0.000899s | 0.000887s | 0.000901s | byte equality observed |
+| explicit_inst_small_vector_test.test | 10 | 0.000895s | 0.000908s | 0.000904s | byte equality observed |
+| explicit_inst_stable_vector_test.test | 10 | 0.000902s | 0.000886s | 0.000921s | byte equality observed |
+| explicit_inst_static_vector_test.test | 10 | 0.000894s | 0.000888s | 0.000884s | byte equality observed |
+| explicit_inst_string_test.test | 10 | 0.000889s | 0.000929s | 0.000898s | byte equality observed |
+| explicit_inst_vector_test.test | 10 | 0.000886s | 0.000909s | 0.000900s | byte equality observed |
+| flat_map_adaptor_test.test | 3 | 0.006933s | 0.006575s | 0.006553s | byte equality observed |
+| flat_map_test.test | 3 | 0.007564s | 0.007104s | 0.006782s | byte equality observed |
+| flat_set_adaptor_test.test | 2 | 0.006736s | 0.006133s | 0.006449s | byte equality observed |
+| flat_set_test.test | 3 | 0.006704s | 0.005921s | 0.006328s | byte equality observed |
+| flat_tree_test.test | 10 | 0.000923s | 0.000932s | 0.000925s | byte equality observed |
+| global_resource_test.test | 10 | 0.000937s | 0.000948s | 0.000938s | byte equality observed |
+| hub_api_test.test | 5 | 0.002892s | 0.002543s | 0.002489s | byte equality observed |
+| hub_empty_sort_test.test | 10 | 0.000918s | 0.000922s | 0.000916s | byte equality observed |
+| hub_exception_safety_test.test | 1 | 0.072182s | 0.072875s | 0.072556s | byte equality observed |
+| hub_new_extended_alignment_test.test | 10 | 0.001006s | 0.000950s | 0.000971s | byte equality observed |
+| hub_pocxx_test.test | 10 | 0.001000s | 0.000969s | 0.000934s | byte equality observed |
+| hub_sort_test.test | 1 | 0.519897s | 0.530654s | 0.518058s | byte equality observed |
+| hub_stability_test.test | 10 | 0.001165s | 0.001153s | 0.001171s | byte equality observed |
+| hub_uses_allocator_test.test | 10 | 0.000923s | 0.000890s | 0.000879s | byte equality observed |
+| insert_vs_emplace_test.test | 10 | 0.000942s | 0.000910s | 0.000893s | byte equality observed |
+| is_constructible_test.test | 10 | 0.000435s | 0.000382s | 0.000891s | byte equality observed |
+| list_test.test | 1 | 0.019700s | 0.019910s | 0.020126s | byte equality observed |
+| map_test.test | 2 | 0.009452s | 0.009184s | 0.008978s | byte equality observed |
+| memory_resource_test.test | 10 | 0.000951s | 0.000914s | 0.000900s | byte equality observed |
+| monotonic_buffer_resource_test.test | 10 | 0.000956s | 0.000906s | 0.000887s | byte equality observed |
+| nest_api_test.test | 10 | 0.001794s | 0.001791s | 0.001741s | byte equality observed |
+| nest_test.test | 10 | 0.000972s | 0.000926s | 0.000932s | byte equality observed |
+| new_delete_resource_test.test | 10 | 0.001368s | 0.001389s | 0.001369s | byte equality observed |
+| node_allocator_test.test | 3 | 0.008509s | 0.008296s | 0.008477s | byte equality observed |
+| node_handle_test.test | 10 | 0.000949s | 0.000959s | 0.000933s | byte equality observed |
+| null_iterators_test.test | 10 | 0.000933s | 0.000918s | 0.000929s | byte equality observed |
+| pair_test.test | 10 | 0.000925s | 0.000931s | 0.000919s | byte equality observed |
+| pmr_deque_test.test | 10 | 0.000910s | 0.000930s | 0.000905s | byte equality observed |
+| pmr_devector_test.test | 10 | 0.000907s | 0.000908s | 0.000907s | byte equality observed |
+| pmr_flat_map_test.test | 10 | 0.000910s | 0.000904s | 0.000897s | byte equality observed |
+| pmr_flat_set_test.test | 10 | 0.000910s | 0.000903s | 0.000891s | byte equality observed |
+| pmr_hub_test.test | 9 | 0.000903s | 0.000928s | 0.000880s | byte equality observed |
+| pmr_list_test.test | 10 | 0.000911s | 0.000916s | 0.000915s | byte equality observed |
+| pmr_map_test.test | 10 | 0.000912s | 0.000910s | 0.000915s | byte equality observed |
+| pmr_nest_test.test | 10 | 0.000906s | 0.000936s | 0.000921s | byte equality observed |
+| pmr_set_test.test | 10 | 0.000907s | 0.000929s | 0.000893s | byte equality observed |
+| pmr_slist_test.test | 10 | 0.000912s | 0.000916s | 0.000889s | byte equality observed |
+| pmr_small_vector_test.test | 10 | 0.000903s | 0.000911s | 0.000906s | byte equality observed |
+| pmr_stable_vector_test.test | 10 | 0.000917s | 0.000932s | 0.000915s | byte equality observed |
+| pmr_string_test.test | 10 | 0.000438s | 0.000426s | 0.000908s | byte equality observed |
+| pmr_vector_test.test | 10 | 0.000432s | 0.000425s | 0.000915s | byte equality observed |
+| polymorphic_allocator_test.test | 10 | 0.000938s | 0.000950s | 0.000942s | byte equality observed |
+| resource_adaptor_test.test | 10 | 0.000923s | 0.000934s | 0.000944s | byte equality observed |
+| scoped_allocator_adaptor_test.test | 10 | 0.000935s | 0.000926s | 0.000955s | byte equality observed |
+| scoped_allocator_usage_test.test | 10 | 0.000930s | 0.000927s | 0.000947s | byte equality observed |
+| segtor_options_test.test | 10 | 0.000980s | 0.000982s | 0.000972s | byte equality observed |
+| segtor_test.test | 1 | 0.391091s | 0.373891s | 0.415501s | byte equality observed |
+| set_test.test | 2 | 0.013197s | 0.011585s | 0.012648s | byte equality observed |
+| slist_test.test | 1 | 0.020610s | 0.020543s | 0.020508s | byte equality observed |
+| small_vector_options_test.test | 10 | 0.001076s | 0.001007s | 0.001047s | byte equality observed |
+| small_vector_test.test | 5 | 0.002206s | 0.002001s | 0.004017s | byte equality observed |
+| stable_vector_test.test | 1 | 0.031268s | 0.032138s | 0.033139s | byte equality observed |
+| static_vector_options_test.test | 10 | 0.001025s | 0.000961s | 0.001017s | byte equality observed |
+| static_vector_test.test | 10 | 0.001323s | 0.001224s | 0.001322s | byte equality observed |
+| string_options_test.test | 10 | 0.000980s | 0.000937s | 0.000963s | byte equality observed |
+| string_test.test | 2 | 0.011844s | 0.012139s | 0.011593s | byte equality observed |
+| string_view_compat_test.test | 10 | 0.000941s | 0.000911s | 0.000928s | byte equality observed |
+| synchronized_pool_resource_test.test | 10 | 0.000969s | 0.000967s | 0.000980s | byte equality observed |
+| throw_exception_test.test | 10 | 0.000900s | 0.000907s | 0.000908s | byte equality observed |
+| tree_test.test | 10 | 0.000908s | 0.000909s | 0.000916s | byte equality observed |
+| unsynchronized_pool_resource_test.test | 10 | 0.000957s | 0.000966s | 0.000963s | byte equality observed |
+| uses_allocator_construction_test.test | 10 | 0.000916s | 0.000918s | 0.000914s | byte equality observed |
+| uses_allocator_test.test | 10 | 0.000426s | 0.000428s | 0.000888s | byte equality observed |
+| vector_options_test.test | 10 | 0.001064s | 0.001069s | 0.001062s | byte equality observed |
+| vector_test.test | 3 | 0.003815s | 0.004049s | 0.005683s | byte equality observed |
 
-[Raw outcomes, commands and timing observations in CI artifacts](https://github.com/urustc/urustc/actions/runs/51314049146).
+[Raw outcomes, commands and timing observations in CI artifacts](https://github.com/urustc/urustc/actions/runs/51842999843).
 
 [Comparison records](../results.json) · [Host and toolchains](../metadata.json)
