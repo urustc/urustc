@@ -87,7 +87,23 @@ impl Walk<'_, '_> {
         if !matches!(typed.types.kind(of), TyKind::Projection { .. }) {
             return None;
         }
-        let user = self.import_type(of, &mut false);
+        // Keep the body's universal lifetimes and `'static` from the bound
+        // that resolved `T::Out`, but freshen inference regions (e.g. from a
+        // higher-ranked bound `K: for<'b> ZeroMapKV<'b>` in `K::Container::f`).
+        let universals = self.rx.g.universals;
+        let g = &mut self.rx.g;
+        let user = self
+            .rx
+            .rt
+            .import(&typed.types, of, &mut |r, depth| match r.as_bound() {
+                Some((d, index)) if d == depth && index < universals => {
+                    rty::region(graph::universal(index))
+                }
+                Some((d, _)) if d >= depth => rty::region(g.var()),
+                Some(_) => r,
+                None if r == Region::STATIC => Region::STATIC,
+                None => rty::region(g.var()),
+            });
         Some(match self.rx.k.defs[def as usize].kind {
             DefKind::Const => user,
             _ => self.alias_universals(user),

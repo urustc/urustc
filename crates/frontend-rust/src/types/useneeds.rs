@@ -26,8 +26,8 @@ use super::declregions::{ALIAS_EQUATIONS, RNode};
 use super::infer::T;
 use super::regionfold::{RegionFold, fold_regions};
 use super::traits::TraitRef;
-use super::ty::{List, Region, Subst, TyId, TyKind};
-use crate::names::{Crate, DefKind, FxMap, Ns};
+use super::ty::{List, Region, Subst, TyId, TyKind, Types};
+use crate::names::{Crate, DefKind, FxMap, FxSet, NONE, Ns};
 use crate::regions::rty;
 use crate::syntax::{Kind, NodeId};
 
@@ -1215,6 +1215,7 @@ impl Body<'_, '_> {
     /// value regions by their marks
     /// ([`super::generated::ValueRegion`]).
     pub(super) fn use_needs(&mut self) -> super::TResult<()> {
+        self.scrub_closure_qdepth();
         self.cx.out.marks_values = self.cx.records_uses();
         self.cx.out.use_callables = self.cx.callable_env(self.def);
         let recorded = self.record_needs();
@@ -1557,16 +1558,16 @@ pub fn writes_argument(written: u32, at: usize) -> bool {
 /// receiver's: `C.contains(&name)` for `C: &[&'static str]` and `name:
 /// &'a str` takes `T = &'a str`). Written arguments keep them
 /// (`collect::<Result<_, &'static str>>()`), and so does one that is a
-/// closure, an object or a function item, whose signature closure
-/// typing relates through its own regions; one that only holds such a
-/// type does not (`Chain<Map<I, {closure}>, IntoIter<&'static str>>`).
+/// closure or an object, whose signature closure typing relates through
+/// its own regions; one that only holds such a type does not
+/// (`Chain<Map<I, {closure}>, IntoIter<&'static str>>`). Function items
+/// freshen their inferred arguments (e.g. `OsString::from` in
+/// `bindgen_params.iter().map(OsString::from)`), while explicit written
+/// arguments on the function item path still enforce `'static`.
 pub fn fresh_statics(types: &super::ty::Types, ty: TyId) -> bool {
     !matches!(
         types.kind(ty),
-        TyKind::Closure { .. }
-            | TyKind::FnItem { .. }
-            | TyKind::Dynamic { .. }
-            | TyKind::Pattern { .. }
+        TyKind::Closure { .. } | TyKind::Dynamic { .. } | TyKind::Pattern { .. }
     )
 }
 
@@ -1626,4 +1627,467 @@ pub fn step_key(file: u32, node: u32, k: u8) -> u64 {
 /// Whether `key` is a step's ([`step_key`]) and not a node's own.
 pub fn is_step(key: u64) -> bool {
     key >> 48 != 0
+}
+
+/// Which `QDEPTH` regions in a closure's signature belong to its own
+/// quantified callable bound rather than leaking from an open
+/// higher-ranked call (`callvalue::source_call_callee`).
+enum QDepthPolicy {
+    All,
+    None,
+    Template {
+        params: Vec<TyId>,
+        result: Option<TyId>,
+    },
+}
+
+impl Body<'_, '_> {
+    /// Replaces leaked quantified-predicate regions (`QDEPTH`) in this
+    /// body's closure signatures and expectations with `Region::AUTOREF`
+    /// before `record_needs` marks closure regions and before the region
+    /// check walks them.
+    fn scrub_closure_qdepth(&mut self) {
+        if self.cx.semantics {
+            return;
+        }
+        let recs = &self.cx.out.closures.recs;
+        let types = &self.cx.out.types;
+        let mut todo: Vec<u32> = Vec::new();
+        for (id, rec) in recs.iter().enumerate().rev() {
+            if rec.def != self.def || rec.file != self.file {
+                break;
+            }
+            let sig = types.closures[id].sig;
+            let any = (sig != NONE && has_qdepth(types, sig))
+                || (rec.written != NONE && has_qdepth(types, rec.written))
+                || (rec.expected != NONE && has_qdepth(types, rec.expected));
+            if any {
+                todo.push(id as u32);
+            }
+        }
+        for id in todo {
+            let policy = self.qdepth_policy(id);
+            if matches!(policy, QDepthPolicy::All) {
+                continue;
+            }
+            let sig = self.cx.out.types.closures[id as usize].sig;
+            if sig != NONE && has_qdepth(&self.cx.out.types, sig) {
+                let clean = scrub_sig(&mut self.cx.out.types, sig, &policy);
+                self.cx.out.types.closures[id as usize].sig = clean;
+            }
+            let written = self.cx.out.closures.recs[id as usize].written;
+            if written != NONE && has_qdepth(&self.cx.out.types, written) {
+                let clean = scrub_sig(&mut self.cx.out.types, written, &policy);
+                self.cx.out.closures.recs[id as usize].written = clean;
+            }
+            let expected = self.cx.out.closures.recs[id as usize].expected;
+            if expected != NONE && has_qdepth(&self.cx.out.types, expected) {
+                let clean = scrub_sig(&mut self.cx.out.types, expected, &policy);
+                self.cx.out.closures.recs[id as usize].expected = clean;
+            }
+        }
+    }
+
+    fn qdepth_policy(&mut self, id: u32) -> QDepthPolicy {
+        let rec = &self.cx.out.closures.recs[id as usize];
+        if rec.unexpected {
+            return QDepthPolicy::None;
+        }
+        if !(rec.bound_sig || rec.goal_sig) || rec.bound_use == NONE {
+            return QDepthPolicy::All;
+        }
+        let bound_use = NodeId::from_index(rec.bound_use);
+        let Some((params, result)) = self.bound_callable_template(id, bound_use) else {
+            return QDepthPolicy::All;
+        };
+        let types = &self.cx.out.types;
+        let has_any = params.iter().any(|&p| has_qdepth(types, p))
+            || result.is_some_and(|r| has_qdepth(types, r));
+        if !has_any {
+            QDepthPolicy::None
+        } else {
+            QDepthPolicy::Template { params, result }
+        }
+    }
+
+    /// The declared callable-bound signature template `(inputs, output)` on
+    /// `bound_use`'s callee for closure `id`, before substituting type
+    /// arguments.
+    fn bound_callable_template(
+        &mut self,
+        id: u32,
+        bound_use: NodeId,
+    ) -> Option<(Vec<TyId>, Option<TyId>)> {
+        let (def, targs) = self.bound_use_item(bound_use)?;
+        let types = &self.cx.out.types;
+        let param_idx = types.list(targs).iter().position(|&arg| {
+            let mut t = arg;
+            while let TyKind::Reference { referent, .. } = types.kind(t) {
+                t = referent;
+            }
+            matches!(types.kind(t), TyKind::Closure { id: cid, .. } if cid == id)
+        })? as u32;
+        let owner = self.cx.pred_owner(def);
+        let traits = &self.cx.out.traits;
+        let parent = traits
+            .impl_member
+            .get(&owner)
+            .map(|&i| traits.impls[i as usize].self_def)
+            .or_else(|| self.cx.out.inherent.members.get(&owner).copied())
+            .or_else(|| {
+                traits
+                    .member_of
+                    .get(&owner)
+                    .map(|&t| traits.decls[t as usize].def)
+            });
+        let preds = traits
+            .preds_of(owner)
+            .iter()
+            .chain(parent.into_iter().flat_map(|p| traits.preds_of(p)));
+        let found = preds.clone().find_map(|p| {
+            let library = self.cx.k.callable_kind(p.tref.def).is_some();
+            let source = traits
+                .lang_of(p.tref.def)
+                .is_some_and(|l| l.callable_kind().is_some() || l.async_callable_kind().is_some());
+            if !library && !source {
+                return None;
+            }
+            let &[subj, inputs] = types.list(p.tref.targs) else {
+                return None;
+            };
+            let mut s = subj;
+            while let TyKind::Reference { referent, .. } = types.kind(s) {
+                s = referent;
+            }
+            let TyKind::Param { index, .. } = types.kind(s) else {
+                return None;
+            };
+            (index == param_idx).then_some((library, subj, inputs))
+        })?;
+        if found.0 {
+            return Some((Vec::new(), None));
+        }
+        let (_, subj, inputs) = found;
+        let TyKind::Tuple(items) = types.kind(inputs) else {
+            return None;
+        };
+        let params = types.list(items).to_vec();
+        let result = preds.into_iter().find_map(|q| {
+            if !traits.is_equality(q.tref.def) {
+                return None;
+            }
+            match *types.list(q.tref.targs) {
+                [s, a, out] if s == subj && a == inputs => Some(out),
+                _ => None,
+            }
+        });
+        Some((params, result))
+    }
+
+    fn bound_use_item(&mut self, bound_use: NodeId) -> Option<(u32, List)> {
+        let target = bound_use.index();
+        let method_t = self.facts.iter().find_map(|&(node, fact)| match fact {
+            PFact::Method { callee, .. } if node == target => Some(callee),
+            _ => None,
+        });
+        if let Some(callee) = method_t
+            && let Some(ty) = self.resolve(callee)
+            && let TyKind::FnItem { def, targs, .. } = self.cx.out.types.kind(ty)
+        {
+            return Some((def, targs));
+        }
+        let node_ty = |this: &Self, node: NodeId| {
+            let ty = *this.cx.out.node_types[this.file as usize].get(node.index() as usize)?;
+            if ty == NONE {
+                return None;
+            }
+            match this.cx.out.types.kind(ty) {
+                TyKind::FnItem { def, targs, .. } | TyKind::Adt { def, targs, .. } => {
+                    Some((def, targs))
+                }
+                _ => None,
+            }
+        };
+        node_ty(self, bound_use).or_else(|| match self.ast.node(bound_use).kind {
+            Kind::Call { callee, .. } => node_ty(self, callee),
+            _ => None,
+        })
+    }
+}
+
+/// Whether `ty` contains any quantified-predicate region (`d >= QDEPTH`),
+/// visiting each shared type node at most once.
+fn has_qdepth(types: &Types, ty: TyId) -> bool {
+    if !types.has_regions(ty) {
+        return false;
+    }
+    let mut seen = FxSet::default();
+    let mut stack = vec![ty];
+    while let Some(t) = stack.pop() {
+        if !seen.insert(t) || !types.has_regions(t) {
+            continue;
+        }
+        match types.kind(t) {
+            TyKind::Reference {
+                region, referent, ..
+            } => {
+                if super::quantified::is_local(region) {
+                    return true;
+                }
+                stack.push(referent);
+            }
+            TyKind::Adt { args, targs, .. }
+            | TyKind::Projection { args, targs, .. }
+            | TyKind::Opaque { args, targs, .. }
+            | TyKind::Closure { args, targs, .. }
+            | TyKind::FnItem { args, targs, .. } => {
+                if types
+                    .list(args)
+                    .iter()
+                    .any(|&raw| super::quantified::is_local(Region::from_raw(raw)))
+                {
+                    return true;
+                }
+                stack.extend_from_slice(types.list(targs));
+            }
+            TyKind::Dynamic {
+                args,
+                targs,
+                region,
+                ..
+            } => {
+                if super::quantified::is_local(region)
+                    || types
+                        .list(args)
+                        .iter()
+                        .any(|&raw| super::quantified::is_local(Region::from_raw(raw)))
+                {
+                    return true;
+                }
+                stack.extend_from_slice(types.list(targs));
+            }
+            TyKind::Tuple(items) => stack.extend_from_slice(types.list(items)),
+            TyKind::Array { elem, .. }
+            | TyKind::ArrayN { elem, .. }
+            | TyKind::Slice(elem)
+            | TyKind::Pattern { base: elem, .. }
+            | TyKind::Pointer { pointee: elem, .. } => stack.push(elem),
+            TyKind::Function { params, result, .. } => {
+                stack.extend_from_slice(types.list(params));
+                stack.push(result);
+            }
+            TyKind::Never
+            | TyKind::Prim(_)
+            | TyKind::Foreign { .. }
+            | TyKind::Param { .. }
+            | TyKind::ConstParam { .. }
+            | TyKind::ConstValue { .. } => {}
+        }
+    }
+    false
+}
+
+struct StripQDepth;
+
+impl RegionFold for StripQDepth {
+    fn region(&mut self, r: Region, _: u32) -> Region {
+        if super::quantified::is_local(r) {
+            Region::AUTOREF
+        } else {
+            r
+        }
+    }
+}
+
+fn scrub_sig(types: &mut Types, sig: TyId, policy: &QDepthPolicy) -> TyId {
+    match policy {
+        QDepthPolicy::All => sig,
+        QDepthPolicy::None => fold_regions(types, sig, 0, &mut StripQDepth),
+        QDepthPolicy::Template { params, result } => {
+            let TyKind::Function {
+                binders,
+                is_unsafe,
+                c_abi,
+                params: sig_params,
+                result: sig_result,
+            } = types.kind(sig)
+            else {
+                return fold_regions(types, sig, 0, &mut StripQDepth);
+            };
+            let ps: Vec<TyId> = types.list(sig_params).to_vec();
+            let mut out_params = Vec::with_capacity(ps.len());
+            for (at, p) in ps.into_iter().enumerate() {
+                out_params.push(scrub_part(types, p, params.get(at).copied()));
+            }
+            let out_result = scrub_part(types, sig_result, *result);
+            types.function_abi(
+                u32::from(binders),
+                &out_params,
+                out_result,
+                is_unsafe,
+                c_abi,
+            )
+        }
+    }
+}
+
+fn scrub_region(r: Region, tmpl: Option<Region>) -> Region {
+    if !super::quantified::is_local(r) {
+        return r;
+    }
+    match tmpl.and_then(|t| {
+        t.as_bound()
+            .filter(|&(d, _)| d >= super::quantified::QDEPTH)
+    }) {
+        Some((d, i)) => Region::bound(d, i),
+        None => Region::AUTOREF,
+    }
+}
+
+fn scrub_args(types: &mut Types, args: List, tmpl_args: List) -> List {
+    let raws: Vec<u32> = types.list(args).to_vec();
+    let ta: Vec<u32> = types.list(tmpl_args).to_vec();
+    let mapped: Vec<u32> = raws
+        .into_iter()
+        .enumerate()
+        .map(|(i, raw)| {
+            let t = ta.get(i).map(|&tr| Region::from_raw(tr));
+            scrub_region(Region::from_raw(raw), t).raw()
+        })
+        .collect();
+    types.intern_list(&mapped)
+}
+
+fn scrub_list(types: &mut Types, items: List, tmpl_items: List) -> List {
+    let xs: Vec<TyId> = types.list(items).to_vec();
+    let ys: Vec<TyId> = types.list(tmpl_items).to_vec();
+    let out: Vec<TyId> = xs
+        .into_iter()
+        .enumerate()
+        .map(|(i, x)| scrub_part(types, x, ys.get(i).copied()))
+        .collect();
+    types.intern_list(&out)
+}
+
+fn scrub_part(types: &mut Types, sig: TyId, tmpl: Option<TyId>) -> TyId {
+    if !has_qdepth(types, sig) {
+        return sig;
+    }
+    let Some(tmpl) = tmpl else {
+        return fold_regions(types, sig, 0, &mut StripQDepth);
+    };
+    if matches!(
+        types.kind(tmpl),
+        TyKind::Param { .. } | TyKind::Projection { .. }
+    ) || !has_qdepth(types, tmpl)
+    {
+        return fold_regions(types, sig, 0, &mut StripQDepth);
+    }
+    match (types.kind(sig), types.kind(tmpl)) {
+        (
+            TyKind::Reference {
+                mutable,
+                region,
+                referent,
+            },
+            TyKind::Reference {
+                region: tr,
+                referent: tref,
+                ..
+            },
+        ) => {
+            let region = scrub_region(region, Some(tr));
+            let referent = scrub_part(types, referent, Some(tref));
+            types.intern(TyKind::Reference {
+                mutable,
+                region,
+                referent,
+            })
+        }
+        (TyKind::Tuple(xs), TyKind::Tuple(ys)) => {
+            let items = scrub_list(types, xs, ys);
+            let slice: Vec<TyId> = types.list(items).to_vec();
+            types.tuple(&slice)
+        }
+        (
+            TyKind::Adt { def, args, targs },
+            TyKind::Adt {
+                def: d2,
+                args: a2,
+                targs: t2,
+            },
+        ) if def == d2 => {
+            let args = scrub_args(types, args, a2);
+            let targs = scrub_list(types, targs, t2);
+            types.intern(TyKind::Adt { def, args, targs })
+        }
+        (
+            TyKind::Array {
+                elem,
+                len_lo,
+                len_hi,
+            },
+            TyKind::Array { elem: te, .. },
+        ) => {
+            let elem = scrub_part(types, elem, Some(te));
+            types.intern(TyKind::Array {
+                elem,
+                len_lo,
+                len_hi,
+            })
+        }
+        (TyKind::ArrayN { elem, len }, TyKind::ArrayN { elem: te, .. }) => {
+            let elem = scrub_part(types, elem, Some(te));
+            types.array_of(elem, len)
+        }
+        (TyKind::Slice(elem), TyKind::Slice(te)) => {
+            let elem = scrub_part(types, elem, Some(te));
+            types.intern(TyKind::Slice(elem))
+        }
+        (TyKind::Pointer { mutable, pointee }, TyKind::Pointer { pointee: tp, .. }) => {
+            let pointee = scrub_part(types, pointee, Some(tp));
+            types.intern(TyKind::Pointer { mutable, pointee })
+        }
+        (TyKind::Pattern { base, pat }, TyKind::Pattern { base: tb, .. }) => {
+            let base = scrub_part(types, base, Some(tb));
+            types.intern(TyKind::Pattern { base, pat })
+        }
+        (
+            TyKind::Opaque { id, args, targs },
+            TyKind::Opaque {
+                id: id2,
+                args: a2,
+                targs: t2,
+            },
+        ) if id == id2 => {
+            let args = scrub_args(types, args, a2);
+            let targs = scrub_list(types, targs, t2);
+            types.intern(TyKind::Opaque { id, args, targs })
+        }
+        (
+            TyKind::Dynamic {
+                shape,
+                args,
+                targs,
+                region,
+            },
+            TyKind::Dynamic {
+                args: a2,
+                targs: t2,
+                region: tr,
+                ..
+            },
+        ) => {
+            let args = scrub_args(types, args, a2);
+            let targs = scrub_list(types, targs, t2);
+            let region = scrub_region(region, Some(tr));
+            types.intern(TyKind::Dynamic {
+                shape,
+                args,
+                targs,
+                region,
+            })
+        }
+        _ => sig,
+    }
 }

@@ -1050,14 +1050,20 @@ impl<'a> Analysis<'a> {
             return;
         };
         let record = self.b.locals[self.locals + local as usize];
-        // rustc's argument local of a parameter pattern is mutable: its
-        // `ref mut` bindings borrow it (`fn f(ref mut p: P)`, core's
-        // `Iterator::partition_in_place`); a closure's environment is not.
+        // rustc's synthetic locals for destructuring patterns (parameter
+        // patterns, `async fn` held parameters, and `for`-loop `next()`
+        // scrutinees) are mutable temporaries so `ref mut` bindings may
+        // borrow them (`fn f(ref mut p: P)`, `for (a, ref mut b) in ..`);
+        // a closure's environment (`Parameter(0)`) is not.
         let closure = self.b.bodies[self.at].closure != NONE;
-        let argument =
-            matches!(record.role, Role::Parameter(i) if record.def == NONE && (i > 0 || !closure));
+        let synthetic = record.def == NONE
+            && match record.role {
+                Role::Parameter(i) => i > 0 || !closure,
+                Role::Binding => true,
+                Role::Merge | Role::View => false,
+            };
         if !record.mutable
-            && !argument
+            && !synthetic
             && record.role != Role::View
             && Self::test(&self.s.cur_written, local)
             && !self.unique_capture(source, record.def)

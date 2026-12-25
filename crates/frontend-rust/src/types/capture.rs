@@ -1240,6 +1240,12 @@ impl Walk<'_, '_> {
                     return;
                 }
             }
+            if let Some(mode) = self.raw_reborrow_mode(node) {
+                self.deref(&mut p);
+                self.index_operands(node);
+                self.record(p, mode, node);
+                return;
+            }
             if self.reborrowed_argument(node, p.ty) {
                 self.deref(&mut p);
                 self.index_operands(node);
@@ -1295,6 +1301,83 @@ impl Walk<'_, '_> {
         let inner = matches!(types.kind(target), TyKind::Reference { region, .. }
             if region.as_bound().is_some_and(|(depth, _)| depth > 0));
         inner && !types.binds_within(target, 1) && types.unshift(target, 1) == ty
+    }
+
+    /// The capture mode when `node` (under any groups) is a `&mut T` place
+    /// coerced to a raw pointer (`Fact::Adjust { kind: RawPointer, target }`),
+    /// matching [`crate::bodies`]'s raw-pointer reborrow: `*const T` reborrows
+    /// shared (`Fn`), `*mut T` reborrows mutably (`FnMut`).
+    fn raw_reborrow_mode(&self, mut node: NodeId) -> Option<CaptureMode> {
+        loop {
+            let ty = self.ty(node);
+            if ty != NONE
+                && matches!(
+                    self.cx.out.types.kind(ty),
+                    TyKind::Reference { mutable: true, .. }
+                )
+                && let Some(mode) = self.facts(node).iter().find_map(|&(_, f)| match f {
+                    Fact::Adjust {
+                        kind: super::AdjustKind::RawPointer,
+                        target,
+                    } => match self.cx.out.types.kind(target) {
+                        TyKind::Pointer { mutable, .. } => Some(if mutable {
+                            CaptureMode::Mutable
+                        } else {
+                            CaptureMode::Shared
+                        }),
+                        _ => None,
+                    },
+                    _ => None,
+                })
+            {
+                return Some(mode);
+            }
+            match self.ast.node(node).kind {
+                Kind::Group(inner) => node = inner,
+                _ => return None,
+            }
+        }
+    }
+
+    /// The capture mode when cast `node` casts a `&mut T` place operand
+    /// `value` (without its own adjustment) directly to `*const T` or
+    /// `*mut T`, matching `bodies::place::Builder::cast_reborrows_place`.
+    fn cast_reborrow_mode(&self, node: NodeId, value: NodeId) -> Option<CaptureMode> {
+        let mut inner = value;
+        loop {
+            if self
+                .facts(inner)
+                .iter()
+                .any(|&(_, f)| matches!(f, Fact::Adjust { .. }))
+            {
+                return None;
+            }
+            match self.ast.node(inner).kind {
+                Kind::Group(child) => inner = child,
+                _ => break,
+            }
+        }
+        self.facts(node).iter().find_map(|&(_, f)| match f {
+            Fact::Cast {
+                kind: super::CastKind::PointerToPointer,
+                source,
+                target,
+            } if matches!(
+                self.cx.out.types.kind(source),
+                TyKind::Reference { mutable: true, .. }
+            ) =>
+            {
+                match self.cx.out.types.kind(target) {
+                    TyKind::Pointer { mutable, .. } => Some(if mutable {
+                        CaptureMode::Mutable
+                    } else {
+                        CaptureMode::Shared
+                    }),
+                    _ => None,
+                }
+            }
+            _ => None,
+        })
     }
 
     /// The index operands inside a place expression.
@@ -1490,7 +1573,17 @@ impl Walk<'_, '_> {
                     self.consume(e);
                 }
             }
-            Kind::Cast { value, .. } => self.consume(value),
+            Kind::Cast { value, .. } => {
+                if let Some(mode) = self.cast_reborrow_mode(node, value)
+                    && let Some(mut p) = self.place(value)
+                {
+                    self.deref(&mut p);
+                    self.index_operands(value);
+                    self.record(p, mode, value);
+                } else {
+                    self.consume(value);
+                }
+            }
             Kind::Call { callee, args } => {
                 self.callee(node, callee);
                 let formals = self.formals(callee);
@@ -1816,7 +1909,7 @@ impl Walk<'_, '_> {
     /// Whether a coercion reborrows `value`.
     fn is_reborrowed(&self, value: NodeId) -> bool {
         let reborrow = |&(_, fact): &(u64, Fact)| matches!(fact, Fact::Reborrow { .. });
-        self.facts(value).iter().any(reborrow)
+        self.facts(value).iter().any(reborrow) || self.raw_reborrow_mode(value).is_some()
     }
 
     fn binding_ty(&self, pat: NodeId) -> TyId {
