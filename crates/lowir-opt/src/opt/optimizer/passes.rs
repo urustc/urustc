@@ -455,6 +455,7 @@ use super::tail_recursion_cpp::ELIMINATE_TAIL_RECURSION;
 use super::unsigned_ranges_cpp::MARK_UNSIGNED_RANGES;
 use super::value_simplify_cpp::SIMPLIFY_VALUES;
 use super::wide_integers_cpp::{EXPAND_WIDE_INTEGERS, EXPAND_WIDE_INTEGERS_O3};
+use super::word_offsets;
 
 fn count_program(program: &Program, instructions: &mut u64, blocks: &mut u64) {
     *blocks = 0;
@@ -744,6 +745,9 @@ fn run_pass(context: &mut FunctionContext, pass: Pass, name: &CStr) -> Result<bo
     let was_ordered = context.ordered_version == context.version;
     let changed = crate::compat::cpp_try!((pass.run)(context));
     context.running = None;
+    if changed {
+        word_offsets::sign_offsets(&mut context.body)?;
+    }
     crate::compat::cpp_try!(verify(context, name));
     if changed && !context.kept_body.is_some_and(|p| std::ptr::eq(p, pass)) {
         if (std::ptr::eq(pass, &PROPAGATE_CONSTANTS) || std::ptr::eq(pass, &REMOVE_DEAD_CODE))
@@ -2755,6 +2759,11 @@ fn prepare_program_optimization(
     stats: &mut OptimizerStats,
 ) -> Result<(Vec<u32>, u64), StringError> {
     super::object_aliases_cpp::canonicalize_object_aliases(program)?;
+    for function in program.functions.iter_mut() {
+        if let Some(body) = function.body.get_mut() {
+            word_offsets::sign_offsets(body)?;
+        }
+    }
     if options.merge_functions {
         super::function_merging::merge_identical_functions(program, stats)?;
         if options.verify_passes {

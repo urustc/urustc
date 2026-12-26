@@ -80,6 +80,11 @@ A helper call needs the same argument/result classification as an ordinary
 call, including hidden results; splitting a value must preserve carries,
 signed comparisons and shifts at the word boundary.
 
+Address arithmetic wraps at 32 bits, so a constant step of 4294967280 bytes
+goes 16 bytes back. The offset that a load or a store holds is added without
+wrapping, and a sum past the end of memory traps. Put a constant step into an
+access only if it goes forward (`600-steps-back`).
+
 Keep section indices, symbol identities, function indices, table entries,
 types, tags and linear-memory addresses distinct while constructing objects.
 A relocation points to an encoded field, whose reserved size and signedness

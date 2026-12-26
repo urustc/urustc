@@ -1355,7 +1355,10 @@ atomic_store <type> <value>, <ptr-value>, <order>
 In the PA8 subset, `index` computes a pointer by advancing a base pointer by `offset`
 elements of `<type>`.
 
-Plain `index` uses wrapping address arithmetic. `inbounds` additionally states
+Plain `index` uses wrapping address arithmetic. Where pointers have 32 bits, a
+step of 4294967280 bytes is therefore the step of -16 bytes, and a producer may
+write either one. A consumer that compares or adds offsets as wider numbers has
+to settle on one of the two first. `inbounds` additionally states
 the allocation promise defined under Instruction Facts below; it is independent
 of the optional projection label.
 

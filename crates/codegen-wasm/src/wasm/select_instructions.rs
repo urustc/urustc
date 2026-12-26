@@ -52,6 +52,11 @@ impl Selector<'_> {
             if bytes > u64::from(u32::MAX) - offset {
                 break;
             }
+            // The upper half steps back in 32-bit memory. An access's own
+            // offset does not wrap.
+            if bytes > i32::MAX as u64 && !self.module_.wide_addresses() {
+                break;
+            }
             if def.index_bounds() != IndexBounds::InBounds && !plain {
                 plain = true;
                 promised = operand;

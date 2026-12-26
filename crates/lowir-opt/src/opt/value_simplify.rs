@@ -16,6 +16,7 @@ use super::reader_counts_h::ReaderCounts;
 use super::scalar_fold_h::integer_bits;
 use super::scalar_fold_h::*;
 use super::vector_lanes_h::{lane_bytes_for_read, lane_read};
+use super::word_offsets;
 use crate::compat::indexed::{DenseSlice, IndexSpace};
 use crate::compat::node::Must as _;
 use crate::compat::{BadAlloc, CppDefault, sequence, vector};
@@ -1194,6 +1195,9 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             }
             Opcode::Index => {
                 if inst.ops[1].is(ValueKind::Integer) {
+                    if word_offsets::wrap(&self.c.body) {
+                        word_offsets::sign_offset(&mut self.c.body, id)?;
+                    }
                     let rewritten = crate::compat::cpp_try!(self.merge_index_candidate(id));
                     inst = Self::inst_in(&self.c.body, id);
                     rewritten
