@@ -1,0 +1,89 @@
+function @difference(%p : ptr, %q : ptr) -> f32 [no_inline=yes] {
+  block ^entry:
+    %a_low = load f32 %p
+    %b_low = load f32 %q
+    %low = binary sub f32 %a_low, %b_low
+    %t4 = index i8 %p, 4
+    %a_high = load f32 %t4
+    %t6 = index i8 %q, 4
+    %b_high = load f32 %t6
+    %high = binary sub f32 %a_high, %b_high
+    %result = binary mul f32 %low, %high
+    return f32 %result
+}
+function @both_doubles(%p : ptr) -> f64 [no_inline=yes] {
+  block ^entry:
+    %low = load f64 %p
+    %t2 = index i8 %p, 8
+    %high = load f64 %t2
+    %result = binary sub f64 %high, %low
+    return f64 %result
+}
+function @moved(%p : ptr, %to : ptr) -> f32 [no_inline=yes] {
+  block ^entry:
+    %word = load i64 %p
+    store i64 %word, %to
+    %low_bits = convert trunc u32 i64 %word
+    %low = copy f32 %low_bits
+    %shift = binary ushr i64 %word, 32
+    %high_bits = convert trunc u32 i64 %shift
+    %high = copy f32 %high_bits
+    %result = binary sub f32 %low, %high
+    return f32 %result
+}
+function @changed(%p : ptr) -> f32 [no_inline=yes] {
+  block ^entry:
+    %word = load i64 %p
+    %low_bits = convert trunc u32 i64 %word
+    %low = copy f32 %low_bits
+    store i64 0, %p
+    %shift = binary ushr i64 %word, 32
+    %high_bits = convert trunc u32 i64 %shift
+    %high = copy f32 %high_bits
+    %result = binary sub f32 %low, %high
+    return f32 %result
+}
+function @observed(%p : ptr) -> f32 [no_inline=yes] {
+  block ^entry:
+    %word = load volatile i64 %p
+    %low_bits = convert trunc u32 i64 %word
+    %low = copy f32 %low_bits
+    %shift = binary ushr i64 %word, 32
+    %high_bits = convert trunc u32 i64 %shift
+    %high = copy f32 %high_bits
+    %result = binary sub f32 %low, %high
+    return f32 %result
+}
+function @main() -> i32 [role=entry] {
+  slot $first : obj<16x16>
+  slot $second : obj<16x16>
+
+  block ^entry:
+    %p = addr $first
+    %q = addr $second
+    store i64 4611686019514761216, %p
+    store i64 4647714816515899392, %q
+    %product = call f32 @difference(%p, %q)
+    %a = cmp eq f32 %product, -10f
+    %alone = call f32 @moved(%p, %q)
+    %b = cmp eq f32 %alone, 4.5f
+    %copied = load i64 %q
+    %c = cmp eq i64 %copied, 4611686019514761216
+    %seen = call f32 @observed(%p)
+    %d = cmp eq f32 %seen, 4.5f
+    %before = call f32 @changed(%p)
+    %e = cmp eq f32 %before, 4.5f
+    %after = load i64 %p
+    %f = cmp eq i64 %after, 0
+    store i128 85112130105102894491480204147282673664, %q
+    %doubles = call f64 @both_doubles(%q)
+    %g = cmp eq f64 %doubles, 1.75
+    %ab = binary and i64 %a, %b
+    %cd = binary and i64 %c, %d
+    %ef = binary and i64 %e, %f
+    %abcd = binary and i64 %ab, %cd
+    %efg = binary and i64 %g, %ef
+    %all = binary and i64 %abcd, %efg
+    %t23 = select i32 %all, 0, 1
+    return i32 %t23
+}

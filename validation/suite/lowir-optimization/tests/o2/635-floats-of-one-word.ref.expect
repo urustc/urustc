@@ -1,0 +1,11 @@
+# explicit-outcomes
+
+# Each float has a load of its own, and no word is taken apart.
+count(load f32) == 4 in @difference
+none(/ushr|trunc/) in @difference
+count(load f64) == 2 in @both_doubles
+none(/ushr|trunc/) in @both_doubles
+# The word is read once.
+count(load) == 1 in @moved
+count(load) == 1 in @changed
+count(/load volatile i64/) == 1 in @observed

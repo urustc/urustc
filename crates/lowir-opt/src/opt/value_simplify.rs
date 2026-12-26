@@ -1337,7 +1337,7 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
         if packed_load_candidate(inst) {
             if simplify_packed_load(
                 &mut self.c.body,
-                &self.uses,
+                &mut self.uses,
                 &self.c.block_of,
                 block,
                 prev,

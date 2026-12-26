@@ -163,9 +163,87 @@ fn combine_adjacent_loads(
     true
 }
 
+/// How many instructions may stand between a word's load and its last field.
+const kFieldWindow: u32 = 32;
+
+/// Whether memory still has at `inst`'s end what an earlier load found.
+fn keeps_memory(inst: &Instruction) -> bool {
+    is_pure(inst) || (inst.op == Opcode::Load && inst.flags & IF_VOLATILE.0 == 0)
+}
+
+/// Whether `address` is in a slot of this function, as far as a few steps show.
+fn in_slot(body: &FunctionBody, mut address: Value) -> bool {
+    for _ in 0..4 {
+        if !address.is(ValueKind::Temp) {
+            break;
+        }
+        let def = body.temps[address.index as usize].def;
+        match body.instructions.get(def as usize) {
+            Some(inst) if matches!(inst.op, Opcode::Addr | Opcode::Index | Opcode::Copy) => {
+                address = inst.ops[0];
+            }
+            _ => break,
+        }
+    }
+    address.is(ValueKind::Slot)
+}
+
+/// Whether every use of the word that `load` reads takes one float out of it,
+/// before anything writes to memory. A word that something else needs too is
+/// read once, not again in parts. So is a word in a slot: the pass that splits
+/// slots packed it, and would pack the parts again. `uses` is 0 for the
+/// instructions of a float that has got its own load.
+fn only_floats_read(body: &FunctionBody, uses: &[u32], load: &Instruction) -> bool {
+    if in_slot(body, load.ops[0]) {
+        return false;
+    }
+    let word = Value::temp(load.result);
+    let mut left = uses[load.result as usize];
+    // The temporaries that hold a part of the word, and how many of these no
+    // copy has made a float of yet.
+    let mut parts = [kNoId; 8];
+    let (mut count, mut open) = (0, 0);
+    let mut next = load.next;
+    for _ in 0..kFieldWindow {
+        if left == 0 && open == 0 {
+            return true;
+        }
+        let Some(inst) = body.instructions.get(next as usize) else {
+            return false;
+        };
+        let source = inst.ops[0];
+        let of_part = source.is(ValueKind::Temp) && parts[..count].contains(&source.index);
+        let cuts = match inst.op {
+            Opcode::Convert => ConvertOp(inst.sub) == ConvertOp::Trunc,
+            Opcode::Binary => {
+                matches!(BinaryOp(inst.sub), BinaryOp::UShr | BinaryOp::Shr)
+                    && inst.ops[1].is(ValueKind::Integer)
+            }
+            _ => false,
+        };
+        if cuts && (source == word || of_part) && uses[inst.result as usize] != 0 {
+            if uses[inst.result as usize] != 1 || count == parts.len() {
+                return false;
+            }
+            parts[count] = inst.result;
+            count += 1;
+            if source == word {
+                left -= 1;
+                open += 1;
+            }
+        } else if of_part && inst.op == Opcode::Copy && inst.r#type.is_float() {
+            open -= 1;
+        } else if !keeps_memory(inst) {
+            return false;
+        }
+        next = inst.next;
+    }
+    false
+}
+
 pub fn simplify_packed_load(
     body: &mut FunctionBody,
-    uses: &[u32],
+    uses: &mut [u32],
     block_of: &[BlockId],
     block: BlockId,
     previous: &mut InstId,
@@ -185,16 +263,17 @@ pub fn simplify_packed_load(
         if !value.is(ValueKind::Temp)
             || value.index < body.parameter_count
             || value.index as usize >= uses.len()
-            || uses[value.index as usize] != 1
         {
             return None;
         }
         let def = body.temps[value.index as usize].def;
-        if def != kNoId && (def as usize) < block_of.len() && block_of[def as usize] == block {
-            Some(body.instructions[def as usize])
-        } else {
-            None
+        if def == kNoId || def as usize >= block_of.len() || block_of[def as usize] != block {
+            return None;
         }
+        let def = body.instructions[def as usize];
+        let count = uses[value.index as usize];
+        (count == 1 || (count > 1 && def.op == Opcode::Load && only_floats_read(body, uses, &def)))
+            .then_some(def)
     };
     let mut value = original.ops[0];
     if !value.is(ValueKind::Temp) {
@@ -221,6 +300,8 @@ pub fn simplify_packed_load(
         return Ok(false);
     }
     let mut offset = 0u64;
+    let bits = original.ops[0];
+    let mut shifted = None;
     if source.is_some_and(|s| {
         s.op == Opcode::Binary
             && s.r#type == carrier
@@ -235,6 +316,7 @@ pub fn simplify_packed_load(
             return Ok(false);
         }
         offset = bits.low / 8;
+        shifted = Some(value);
         value = source.unwrap().ops[0];
         source = single(body, value);
     }
@@ -250,7 +332,10 @@ pub fn simplify_packed_load(
     let mut next = load.next;
     let mut steps = 0;
     while next != id {
-        if next == kNoId || steps == 16 || !is_pure(&body.instructions[next as usize]) {
+        if next == kNoId
+            || steps == kFieldWindow
+            || !keeps_memory(&body.instructions[next as usize])
+        {
             return Ok(false);
         }
         next = body.instructions[next as usize].next;
@@ -284,5 +369,10 @@ pub fn simplify_packed_load(
     narrowed.location = original.location;
     narrowed.ops[0] = address;
     body.instructions[id as usize] = narrowed;
+    // Nothing reads the parts of the word that led here any more.
+    for part in [Some(bits), shifted].into_iter().flatten() {
+        uses[part.index as usize] = 0;
+    }
+    uses[load.result as usize] -= 1;
     Ok(true)
 }

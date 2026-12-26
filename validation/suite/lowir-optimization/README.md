@@ -537,6 +537,13 @@ in a loop looks like. Keep the copy if the slot can hold anything else: in
 `either` a second table, in `stored` a changed word, in `passed` what a
 callee writes and in `written` an older value of a global that changes.
 
+In `635-floats-of-one-word`, a structure of floats was passed by value and
+inlined, which leaves one integer load, a shift and a conversion per float.
+Load each float by itself: that saves the shifts and the moves between
+integer and float registers. Do it only when all uses of the word are such
+floats and nothing writes to memory before the last. Otherwise the word stays
+in a register anyway, and the program would read the same bytes twice.
+
 In `633-result-paths`, the short path through `make` writes two trailing
 zeros. At O3 let the native generator see those constant stores together
 by avoiding a separate phi for every field. Both branches must still
