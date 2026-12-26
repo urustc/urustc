@@ -78,6 +78,10 @@ Rust functions may call each other as you like. An `extern "C"` function follows
 - A larger result is written to the address in `x8`. That register is not the
   first argument, and the function doesn't return it. In LowIR the parameter has
   `pass=indirect_result`.
+- A slice, a string, an `Option<u64>` or a `u128` is a pair of registers. The frontend
+  hands the backend a value of two words as one `i128`, made with shifts by 64. The
+  [`aarch64` lesson](../../validation/suite/aarch64/README.md#code-quality) shows how to
+  keep both words in registers. Almost every Rust function gains from it.
 - Bits above a small integer are undefined. The function that reads one extends it.
   On x86-64 the caller did.
 
@@ -87,6 +91,8 @@ pointers and between crates. If both sides are your own, a mistake can cancel it
 Compare the assembly with that of rustc as well.
 [`variadic`](../../validation/suite/rust-aarch64/tests/spec/variadic/main.rs) passes
 integers and floats to `...` until both kinds are on the stack.
+[`pairs`](../../validation/suite/rust-aarch64/tests/spec/pairs/main.rs) lets the two words
+of a value change places, live across calls and arrive on the stack.
 
 ## NEON
 
@@ -193,7 +199,7 @@ export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER="my-emulator --option"
 
 On an Arm64 computer it needs neither. It checks that
 
-- the 16 programs of this lesson print what those of the pinned rustc print, with and
+- the 17 programs of this lesson print what those of the pinned rustc print, with and
   without optimization
 - a library for one target is refused for the other
 - the [workspace](../../validation/suite/rust-aarch64/tests/workspace/) with a build script and a
@@ -208,7 +214,7 @@ are left out, almost all because they use x86's own instructions.
 ## Milestones
 
 1. `target` compiles, and an empty `main` runs. The libraries need most of the rest.
-2. `calls`, `results`, `variadic` and `floats`.
+2. `calls`, `pairs`, `results`, `variadic` and `floats`.
 3. `atomics`, `operands`, `naked` and `refusals`.
 4. The programs of the earlier lessons.
 5. `neon-integers`, `neon-shifts`, `neon-floats` and `neon-memory`, then the extensions.

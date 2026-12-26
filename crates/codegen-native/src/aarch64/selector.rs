@@ -2,7 +2,8 @@
 use super::aarch64_abi_h::{Argument, Arguments};
 use super::aarch64_mir_h::{BitTest, BranchEstimate, Function, Op};
 use super::aarch64_shrink_wrap_h::FrameCode;
-use super::lowir_instruction_h::Value;
+use super::aarch64_words::{Word, Words};
+use super::lowir_instruction_h::{Instruction, Value};
 use super::lowir_program_h::{FunctionBody, Program, Signature};
 use super::lowir_types_h::{Type, ValueKind};
 use super::machine_exception_layout_h::ExceptionLayout;
@@ -44,6 +45,9 @@ pub struct Selector<'a> {
     pub(super) uses_: Vec<u32>,
     /// Instructions that need no code, known without optimization only.
     pub(super) unused_: Vec<bool>,
+    /// What passes through the code as one `i128` and is two words, known
+    /// with optimization only.
+    pub(super) words_: Words,
     pub(super) vectors_: Vec<u32>,
     pub(super) registers_: Vec<u32>,
     pub(super) homes_: Vec<u32>,
@@ -127,6 +131,9 @@ pub(super) struct CallLayout {
     pub(super) copies: Vec<u32>,
     pub(super) types: Vec<Type>,
     pub(super) args: Vec<Argument>,
+    /// The source of each argument where words take the place of an `i128`,
+    /// and otherwise nothing: the arguments are the operands of the call.
+    pub(super) sources: Vec<Source>,
     pub(super) size: u32,
     pub(super) parallel: bool,
     pub(super) tail: bool,
@@ -136,6 +143,32 @@ pub(super) struct CallLayout {
     pub(super) saved_simd: u32,
     /// The instruction that takes the call's place.
     pub(super) convert: Option<Op>,
+}
+
+/// What an argument of a call is loaded from.
+#[derive(Clone, Copy)]
+pub(super) enum Source {
+    Operand(Value),
+    Constant(u64),
+}
+
+impl From<Word> for Source {
+    fn from(word: Word) -> Self {
+        match word {
+            Word::Constant(bits) => Self::Constant(bits),
+            Word::Temp(temp) => Self::Operand(Value::temp(temp)),
+        }
+    }
+}
+
+impl CallLayout {
+    /// The source of argument `i` of the call `inst`.
+    pub(super) fn source(&self, body: &FunctionBody, inst: &Instruction, i: usize) -> Source {
+        match self.sources.get(i) {
+            Some(&source) => source,
+            None => Source::Operand(body.operands[inst.extra_first as usize + i]),
+        }
+    }
 }
 
 impl Selector<'_> {

@@ -1,7 +1,7 @@
 use super::*;
 pub(super) fn allocation_order<'rng, 'tmp>(
     (program, body, cfg): (&Program, &FunctionBody, &mut Cfg),
-    (aliases, aliases_raw): (&[u32], Option<DenseSlice<'tmp, '_, u32>>),
+    (aliases, aliases_raw, words): (&[u32], Option<DenseSlice<'tmp, '_, u32>>, &Words),
     block_weights: &mut Vec<u64>,
     (tmps, rngs): (IndexSpace<'tmp>, IndexSpace<'rng>),
     (temps, ranges_d, segments): (
@@ -27,7 +27,7 @@ pub(super) fn allocation_order<'rng, 'tmp>(
         Bank::General,
     )?;
     if simd_pressure != RegisterPressure::Fits || general_pressure != RegisterPressure::Fits {
-        *weight = spill_weights(program, body, cfg, aliases, block_weights)?;
+        *weight = spill_weights(program, body, cfg, (aliases, words), block_weights)?;
         let weight_d = tmps.slice(weight.as_slice());
         if let Some(zero) = rngs.get(0) {
             vector::assign(&mut order, rngs.len(), zero)?;
@@ -1270,19 +1270,10 @@ impl Selector<'_> {
                 {
                     masks_d[alias_of(tmps, aliases, op0)].allowed = 0;
                 }
-                let arg_count = layout.args.len();
-                if arg_count == 0 {
-                    continue;
-                }
-                let extra_first = inst.extra_first as usize;
-                let Some(srcs) = self
-                    .body_
-                    .operands
-                    .get(extra_first..extra_first + arg_count)
-                else {
-                    continue;
-                };
-                for ((&src, arg), &ty) in srcs.iter().zip(&layout.args).zip(&layout.types) {
+                for (i, (arg, &ty)) in layout.args.iter().zip(&layout.types).enumerate() {
+                    let Source::Operand(src) = layout.source(self.body_, inst, i) else {
+                        continue;
+                    };
                     if !src.is(ValueKind::Temp) {
                         continue;
                     }

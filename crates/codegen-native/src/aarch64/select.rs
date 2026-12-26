@@ -895,7 +895,7 @@ impl Selector<'_> {
                 elided += 1;
                 continue;
             }
-            if self.unused_.get(id as usize) == Some(&true) {
+            if self.unused_.get(id as usize) == Some(&true) || self.words_.elided(ii.usize()) {
                 continue;
             }
             if self

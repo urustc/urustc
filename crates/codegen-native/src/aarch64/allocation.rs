@@ -6,8 +6,9 @@ use super::aarch64_lifetimes_h::{
     LiveRange, PhiCopy, RangeFacts, block_frequencies, live_ranges, scalar_aliases, spill_weights,
 };
 use super::aarch64_mir_h::kLeafKept;
-use super::aarch64_selector_h::{CallLayout, CallRegisters, HeldConstant, Selector};
+use super::aarch64_selector_h::{CallLayout, CallRegisters, HeldConstant, Selector, Source};
 use super::aarch64_unused::unused_instructions;
+use super::aarch64_words::Words;
 use super::allocation_cpp::Error;
 use super::function_ir_cpp::build_cfg_light_with_no_eh;
 use super::function_ir_h::{
@@ -683,6 +684,7 @@ fn incoming_registers(
     program: &Program,
     signature: &Signature,
     body: &FunctionBody,
+    words: &Words,
     darwin: bool,
     free_x8: &mut bool,
 ) -> Result<Vec<u32>, Error> {
@@ -696,7 +698,7 @@ fn incoming_registers(
         .as_vec()
         .get(first_param..first_param + count)
     {
-        for (slot, param) in incoming.iter_mut().zip(params) {
+        for (id, param) in params.iter().enumerate() {
             if param.metadata.pass == PPM_INDIRECT_RESULT {
                 *free_x8 = false;
                 continue;
@@ -706,7 +708,16 @@ fn incoming_registers(
                 || (arg.bank == Bank::Simd
                     && (param.r#type.kind() == TypeKind::V128 || !memory_value(param.r#type)))
             {
-                *slot = arg.first;
+                incoming[id] = arg.first;
+            } else if arg.bank == Bank::General
+                && let Some(halves) = words.received(id as u32)
+            {
+                vector::resize(&mut incoming, body.temps.len(), kNoId)?;
+                for (word, reg) in halves.into_iter().zip(arg.first..) {
+                    if word != kNoId {
+                        incoming[word as usize] = reg;
+                    }
+                }
             }
         }
     }
@@ -1244,7 +1255,8 @@ impl<'tmp, 'rng> RangeAllocator<'tmp, 'rng, '_, '_> {
             (Some(r), Some(wr)) => wr[r],
             _ => kNoId,
         };
-        let parameter = range.id < self.body.parameter_count;
+        let parameter = range.id < self.body.parameter_count
+            || (self.incoming.get(id.usize())).is_some_and(|&reg| reg != kNoId);
         let mut reg = match self.active.as_mut() {
             Some(active) => active.choose(
                 tmps,
@@ -1405,14 +1417,15 @@ impl Selector<'_> {
         let mut webs = PhiWebs::default();
         let mut facts = RangeFacts::default();
         self.aliases_ = scalar_aliases(self.body_)?;
+        self.words_.add_names(&mut self.aliases_, count)?;
         let mut ranges = live_ranges(
             (self.program_, self.body_),
             self.out_.exceptions.get(),
             (&mut self.uses_, &mut calls, &mut segments),
             &mut cfg,
-            (&mut webs, &mut self.entry_regs_, &self.aliases_),
+            (&mut webs, &mut self.entry_regs_, &mut facts),
+            (&self.aliases_, &self.words_),
             self.level_ >= 3,
-            &mut facts,
         )?;
         let mut web_regs = Vec::new();
         vector::resize(&mut web_regs, if webs.empty() { 0 } else { count }, kNoId)?;
@@ -1431,6 +1444,7 @@ impl Selector<'_> {
                 self.program_,
                 self.signature_,
                 self.body_,
+                &self.words_,
                 self.named_.darwin,
                 &mut free_x8,
             )?;
@@ -1450,7 +1464,7 @@ impl Selector<'_> {
                 let aliases_raw = (!self.aliases_.is_empty()).then(|| tmps.slice(&self.aliases_));
                 allocation_order(
                     (self.program_, self.body_, &mut cfg),
-                    (&self.aliases_, aliases_raw),
+                    (&self.aliases_, aliases_raw, &self.words_),
                     &mut self.block_weights_,
                     (tmps, rngs),
                     (temps, ranges_d, &segments),

@@ -1,0 +1,52 @@
+{
+  "source": true,
+  "target": "aarch64-linux-gnu",
+  "units": [
+    "700-word-pairs.t.1"
+  ],
+  "llvm_interop": true,
+  "commands": [
+    {
+      "exit": 37,
+      "stdout": ""
+    }
+  ],
+  "quality": {
+    "levels": [2, 3],
+    "functions": {
+      "join": {
+        "instructions": 1
+      },
+      "swap": {
+        "instructions": 4
+      },
+      "both": {
+        "instructions": 2
+      },
+      "keep": {
+        "instructions": 2
+      },
+      "keep_low": {
+        "instructions": 2
+      },
+      "keep_tagged": {
+        "instructions": 3
+      },
+      "rest": {
+        "instructions": 12
+      },
+      "tail": {
+        "instructions": 2
+      },
+      "many": {
+        "instructions": 14
+      },
+      "spread": {
+        "instructions": 19
+      },
+      "around": {
+        "instructions": 22
+      }
+    }
+  }
+}

@@ -306,6 +306,14 @@ sequence and register assignments to meet those budgets.
 - For division by a constant, compare the hardware divider with a widening
   multiply and a shift. Check signed rounding and the cost of loading the
   constants. A remainder can reuse the quotient.
+- Two words often travel as one 128-bit integer. The Rust frontend passes a
+  slice, a string or an `Option<usize>` this way: it widens both words,
+  shifts one by 64 bits and joins them, and the receiver shifts and truncates
+  the value again. Find out which values are only two known words, let every
+  reader take the words from their own registers, and leave out the code
+  that joined them. A call, a return or a store takes two words; a phi still
+  needs the whole value. The result of a call may have to change places in
+  `x0` and `x1`.
 - For adjacent array accesses, see whether a value from one iteration can
   serve the next. Check the zero-trip path and an update through an aliased
   pointer before relying on a loop-carried value.

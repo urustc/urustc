@@ -104,6 +104,8 @@ pub mod aarch64_vector_forms_cpp;
 pub mod aarch64_vector_sequences;
 #[path = "aarch64/wide.rs"]
 pub mod aarch64_wide_cpp;
+#[path = "aarch64/words.rs"]
+mod aarch64_words;
 #[path = "native/select/allocation.rs"]
 pub mod allocation_cpp;
 #[path = "native/select/allocation_structures.rs"]

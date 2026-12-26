@@ -1,15 +1,62 @@
 use super::aarch64_error_h::AArch64Error;
 use super::aarch64_mir_h::Op;
 use super::aarch64_selector_h::Selector;
+use super::aarch64_words::{Word, WordPair};
 use super::allocation_cpp::Error;
 use super::lowir_instruction_h::{InstId, Instruction, TempId, Value, convert_source_type, kNoId};
 use super::lowir_types_h::{
-    BinaryOp, ConvertOp, Opcode, TypeKind, UnaryOp, ValueKind, integer_bits,
+    BinaryOp, ConvertOp, Opcode, Type, TypeKind, UnaryOp, ValueKind, integer_bits,
 };
 use crate::compat::byte_string::ByteString;
 
 impl Selector<'_> {
+    fn word(&mut self, reg: u32, word: Word) -> Result<(), Error> {
+        match word {
+            Word::Constant(bits) => Ok(self.constant(reg, bits)?),
+            Word::Temp(temp) => self.value(reg, Value::temp(temp), Type::scalar(TypeKind::I64)),
+        }
+    }
+
+    /// The register that holds `word`, if there is one.
+    pub(super) fn word_register(&self, word: Word) -> Option<u32> {
+        let Word::Temp(temp) = word else {
+            return None;
+        };
+        let reg = self.registers_[temp as usize];
+        (reg != kNoId && !self.rematerialized(temp)).then_some(reg)
+    }
+
+    /// Stores two words at the address in `base`.
+    pub(super) fn store_words(&mut self, words: WordPair, base: u32) -> Result<(), Error> {
+        let mut regs = [11, 15];
+        for (reg, word) in regs.iter_mut().zip(words) {
+            if word == Word::Constant(0) {
+                *reg = 31;
+            } else if let Some(held) = self.word_register(word) {
+                *reg = held;
+            } else {
+                self.word(*reg, word)?;
+            }
+        }
+        self.access(true, regs[0], base, 0, 8)?;
+        self.access(true, regs[1], base, 8, 8)
+    }
+
     pub(super) fn pair(&mut self, src: Value, lo: u32, hi: u32) -> Result<(), Error> {
+        if let Some(words) = self.words_.of(src) {
+            if self.word_register(words[1]) != Some(lo) {
+                self.word(lo, words[0])?;
+                return self.word(hi, words[1]);
+            }
+            // The high word is where the low word goes.
+            if self.word_register(words[0]) == Some(hi) {
+                self.r#move(9, hi)?;
+                self.r#move(hi, lo)?;
+                return Ok(self.r#move(lo, 9)?);
+            }
+            self.word(hi, words[1])?;
+            return self.word(lo, words[0]);
+        }
         if src.is(ValueKind::Integer) {
             let bits = self.body_.literals[src.index as usize];
             self.constant(lo, bits.low)?;

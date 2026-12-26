@@ -1,0 +1,65 @@
+// Defines what the pairs are passed to, and compares every result with one
+// that only uses the words.
+extern "C" {
+typedef unsigned long word;
+typedef unsigned __int128 pair;
+
+pair join(word, word);
+pair swap(pair);
+word both(pair);
+void keep(pair*, word, word);
+void keep_low(pair*, word);
+void keep_tagged(pair*, word);
+word rest(const word*, word);
+word tail(word, word);
+word spread(word, word);
+word around(pair, word);
+word turns(pair, word);
+
+pair cut(pair text, word count) {
+    return ((pair)((word)(text >> 64) - count) << 64) | ((word)text + count);
+}
+word measure(pair text) {
+    return (word)(text >> 64) * 10 + (word)text;
+}
+}
+
+static bool is(pair p, word low, word high) {
+    return (word)p == low && (word)(p >> 64) == high;
+}
+
+int main() {
+    const word a = 0x123456789abcdef1, b = 0xfedcba9876543210;
+    if (!is(join(a, b), a, b))
+        return 1;
+    if (!is(swap(join(a, b)), b, a))
+        return 2;
+    if (both(join(a, b)) != (a ^ b))
+        return 3;
+    pair out[3];
+    out[0] = 5;
+    out[2] = 5;
+    keep(&out[1], a, b);
+    if (!is(out[0], 5, 0) || !is(out[1], a, b) || !is(out[2], 5, 0))
+        return 4;
+    keep_low(&out[1], b);
+    if (!is(out[0], 5, 0) || !is(out[1], b, 0) || !is(out[2], 5, 0))
+        return 5;
+    keep_tagged(&out[1], a);
+    if (!is(out[0], 5, 0) || !is(out[1], a, 9) || !is(out[2], 5, 0))
+        return 12;
+    const word text[] = { 1000, 70 };
+    if (rest(text, 20) != 1020 * 3 + 50)
+        return 6;
+    if (tail(100, 107) != 170)
+        return 7;
+    if (spread(3, 4) != 3 + 4 * 2 + 4 * 3 + 3 * 5 + 9 * 7 + 3 * 11 + 4 * 13)
+        return 8;
+    if (around(join(6, 7), 100) != 76 + 30 + 7 + 6700)
+        return 9;
+    if (turns(join(6, 9), 0) != 9 || turns(join(6, 9), 1) != 6 + 9)
+        return 10;
+    if (turns(join(6, 9), 3) != ((6 * 31 + 7) * 31 + 9) + 9)
+        return 11;
+    return 37;
+}

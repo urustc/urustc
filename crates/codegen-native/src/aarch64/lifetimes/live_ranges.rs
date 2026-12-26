@@ -1,4 +1,5 @@
 use super::aarch64_lifetimes_h::{LiveRange, PhiCopy, RangeFacts, loose_values};
+use super::aarch64_words::Words;
 use super::function_ir_cpp::{build_cfg_light_with_no_eh, complete_cfg};
 use super::function_ir_h::{BF_REACHABLE, Cfg, InstructionWindow, for_each_operand_const};
 use super::loops_cpp::find_loops;
@@ -370,7 +371,7 @@ pub fn spill_weights(
     program: &Program,
     body: &FunctionBody,
     cfg: &mut Cfg,
-    aliases: &[u32],
+    (aliases, words): (&[u32], &Words),
     weights: &mut Vec<u64>,
 ) -> Result<Vec<u64>, BadAlloc> {
     let mut cost = Vec::<u64>::new();
@@ -395,6 +396,9 @@ pub fn spill_weights(
                 while let Some(iid) = insts.next_link(i) {
                     let inst = &insts_d[iid];
                     i = inst.next;
+                    if words.elided(iid.usize()) {
+                        continue;
+                    }
                     if let Some(res) = tmps.next_link(inst.result) {
                         if aliases_d.is_some_and(|a| a[res] != res) {
                             continue;
@@ -423,15 +427,17 @@ pub fn spill_weights(
                         }
                     } else {
                         let Ok(()) = for_each_operand_const(body, inst, |v| {
-                            if v.kind == ValueKind::Temp
-                                && let Some(vid) = tmps.get(v.index)
-                            {
-                                let rep = match aliases_d {
-                                    Some(a) => a[vid],
-                                    None => vid,
-                                };
-                                let c = &mut cost_d[rep];
-                                *c = c.wrapping_add(wb);
+                            for v in words.read(*v) {
+                                if v.kind == ValueKind::Temp
+                                    && let Some(vid) = tmps.get(v.index)
+                                {
+                                    let rep = match aliases_d {
+                                        Some(a) => a[vid],
+                                        None => vid,
+                                    };
+                                    let c = &mut cost_d[rep];
+                                    *c = c.wrapping_add(wb);
+                                }
                             }
                             Ok::<(), Infallible>(())
                         });
@@ -722,9 +728,9 @@ pub fn live_ranges(
     exceptions: Option<&ExceptionLayout>,
     (uses, calls, segments): (&mut Vec<u32>, &mut Vec<u32>, &mut Vec<(u32, u32)>),
     cfg: &mut Cfg,
-    (webs, entries, aliases): (&mut PhiWebs, &mut Vec<u32>, &[u32]),
+    (webs, entries, facts): (&mut PhiWebs, &mut Vec<u32>, &mut RangeFacts),
+    (aliases, words): (&[u32], &Words),
     separate_shared_inputs: bool,
-    facts: &mut RangeFacts,
 ) -> Result<Vec<LiveRange>, BadAlloc> {
     let mut plan = crate::compat::cpp_try!(FunctionLiveness::new(body));
     crate::compat::cpp_try!(vector::assign(uses, body.temps.len(), 0));
@@ -737,6 +743,14 @@ pub fn live_ranges(
     {
         used.definition = entry;
         include(range, 0);
+    }
+    for temp in 0..body.parameter_count {
+        for word in words.received(temp).into_iter().flatten() {
+            if word != kNoId {
+                plan.reads[word as usize].definition = entry;
+                include(&mut plan.ranges[word as usize], 0);
+            }
+        }
     }
     // Reads precede writes at an instruction. The block end includes phi transfers.
     let mut at = 2u32;
@@ -762,13 +776,14 @@ pub fn live_ranges(
                 while let Some(iid) = insts.next_link(i) {
                     let inst = &insts_d[iid];
                     let res_idx = tmps.next_link(inst.result);
-                    let keep = match res_idx {
-                        None => true,
-                        Some(r) => match aliases_d {
-                            Some(a) => a[r] == r,
+                    let keep = !words.elided(iid.usize())
+                        && match res_idx {
                             None => true,
-                        },
-                    };
+                            Some(r) => match aliases_d {
+                                Some(a) => a[r] == r,
+                                None => true,
+                            },
+                        };
                     if keep {
                         if inst.op == Opcode::Call {
                             crate::compat::cpp_try!(vector::push(calls, at));
@@ -783,6 +798,14 @@ pub fn live_ranges(
                                 at.wrapping_add(1)
                             };
                             include(&mut ranges_d[r], def.written);
+                            for word in words.received(r.raw()).into_iter().flatten() {
+                                if let Some(word) = tmps.next_link(word) {
+                                    let def = &mut reads_d[word];
+                                    def.definition = b_raw;
+                                    def.written = at.wrapping_add(1);
+                                    include(&mut ranges_d[word], def.written);
+                                }
+                            }
                         }
                         if inst.op != Opcode::Phi {
                             let is_vec_addr = !matches!(
@@ -798,28 +821,30 @@ pub fn live_ranges(
                                 inst,
                                 #[inline(always)]
                                 |v| {
-                                    if v.kind == ValueKind::Temp
-                                        && let Some(vid) = tmps.get(v.index)
-                                    {
-                                        let id = match aliases_d {
-                                            Some(a) => a[vid],
-                                            None => vid,
-                                        };
-                                        let count = &mut uses_d[vid];
-                                        *count = count.wrapping_add(1);
-                                        if id != vid {
-                                            let rcount = &mut uses_d[id];
-                                            *rcount = rcount.wrapping_add(1);
+                                    for v in words.read(*v) {
+                                        if v.kind == ValueKind::Temp
+                                            && let Some(vid) = tmps.get(v.index)
+                                        {
+                                            let id = match aliases_d {
+                                                Some(a) => a[vid],
+                                                None => vid,
+                                            };
+                                            let count = &mut uses_d[vid];
+                                            *count = count.wrapping_add(1);
+                                            if id != vid {
+                                                let rcount = &mut uses_d[id];
+                                                *rcount = rcount.wrapping_add(1);
+                                            }
+                                            let range = crate::compat::cpp_try!(read_branded(
+                                                &mut ranges_d,
+                                                &mut reads_d,
+                                                other_reads,
+                                                id,
+                                                b_raw,
+                                                at,
+                                            ));
+                                            range.vector_address |= is_vec_addr;
                                         }
-                                        let range = crate::compat::cpp_try!(read_branded(
-                                            &mut ranges_d,
-                                            &mut reads_d,
-                                            other_reads,
-                                            id,
-                                            b_raw,
-                                            at,
-                                        ));
-                                        range.vector_address |= is_vec_addr;
                                     }
                                     Ok(())
                                 }
@@ -946,6 +971,10 @@ pub fn live_ranges(
         if use_count == 0 {
             range.first = kNoId;
         }
+    }
+    // A value whose words are all in their own registers needs no place.
+    for temp in words.received_temps() {
+        plan.ranges[temp as usize].first = kNoId;
     }
     if !webs.empty() && !segments.is_empty() && exceptions.is_none() && body.code_labels.is_empty()
     {

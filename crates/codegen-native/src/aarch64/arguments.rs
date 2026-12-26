@@ -1,7 +1,7 @@
 use super::aarch64_abi_h::{Argument, Arguments, Bank, classify, memory_value};
 use super::aarch64_error_h::AArch64Error;
 use super::aarch64_mir_h::{BitTest, Fixup, FrameRule, Op};
-use super::aarch64_selector_h::{CallLayout, Selector};
+use super::aarch64_selector_h::{CallLayout, Selector, Source};
 use super::aarch64_shrink_wrap_h::Epilogue;
 use super::allocation_cpp::Error;
 
@@ -126,6 +126,9 @@ impl Selector<'_> {
             self.pair(src, 16, 17)?;
             self.access(true, 16, dst, 0, 8)?;
             return self.access(true, 17, dst, 8, 8);
+        }
+        if let Some(words) = self.words_.of(src) {
+            return self.store_words(words, dst);
         }
         let src = self.address_register(src, 11)?;
         self.copy_bytes(dst, src, storage_bytes(r#type))
@@ -271,8 +274,44 @@ impl Selector<'_> {
         Ok(())
     }
 
+    /// Puts the two words that arrive in `arg` where the temporaries `words`
+    /// live. The words that are not read are `kNoId` or have no uses.
+    fn receive(&mut self, words: [TempId; 2], arg: &Argument) -> Result<(), Error> {
+        let read = words.map(|word| word != kNoId && self.uses_[word as usize] != 0);
+        let place = [0, 1].map(|k| read[k].then(|| self.registers_[words[k] as usize]));
+        if arg.bank == Bank::Stack {
+            for k in 0..2 {
+                if let Some(reg) = place[k] {
+                    let reg = if reg == kNoId { 10 } else { reg };
+                    let offset = self.frame_.wrapping_add(arg.first + 8 * k as u32);
+                    self.access(false, reg, self.frame_base(), offset, 8)?;
+                    self.save(reg, words[k], true)?;
+                }
+            }
+            return Ok(());
+        }
+        let mut from = [arg.first, arg.first + 1];
+        let mut order = [0, 1];
+        if place[0] == Some(from[1]) && read[1] {
+            if place[1] == Some(from[0]) {
+                self.r#move(9, from[0])?;
+                from[0] = 9;
+            }
+            order = [1, 0];
+        }
+        for k in order {
+            if read[k] {
+                self.save(from[k], words[k], true)?;
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn parameter(&mut self, id: TempId, arg: &Argument) -> Result<(), Error> {
         let index = id as usize;
+        if let Some(words) = self.words_.received(id) {
+            return self.receive(words, arg);
+        }
         if arg.pieces == 0 || (self.level_ != 0 && self.uses_[index] == 0) {
             return Ok(());
         }
@@ -403,6 +442,7 @@ impl Selector<'_> {
             preserved_callers: 0,
             saved_simd: 0,
             convert: self.half_conversion(inst, signature, params),
+            sources: Vec::new(),
         };
         call_argument_types(self.body_, inst, signature, params, &mut plan.types)?;
         let mut layout = Arguments::new(self.named_.darwin);
@@ -445,6 +485,7 @@ impl Selector<'_> {
             }
         }
         plan.size = bytes as u32;
+        self.pass_words(inst, &mut plan)?;
         plan.parallel = self.level_ != 0
             && inst.ops[0].is(ValueKind::Symbol)
             && bytes == 0
@@ -453,19 +494,62 @@ impl Selector<'_> {
         let mut i = 0;
         while plan.parallel && i < plan.args.len() {
             let arg = &plan.args[i];
-            let src = self.body_.operands[inst.extra_first as usize + i];
             let r#type = plan.types[i];
             plan.parallel = arg.bank == Bank::General
                 && arg.pieces == 1
                 && !arg.indirect
                 && (r#type.is_integer() || r#type.is_pointer())
                 && !memory_value(r#type)
-                && (src.is(ValueKind::Integer)
-                    || (src.is(ValueKind::Temp)
-                        && !memory_value(self.body_.temps[src.index as usize].r#type)));
+                && match plan.source(self.body_, inst, i) {
+                    Source::Constant(_) => true,
+                    Source::Operand(src) => {
+                        src.is(ValueKind::Integer)
+                            || (src.is(ValueKind::Temp)
+                                && !memory_value(self.body_.temps[src.index as usize].r#type))
+                    }
+                };
             i += 1;
         }
         Ok(plan)
+    }
+
+    /// Passes the words of each `i128` that is known as two words as two
+    /// arguments, in the registers or the stack words that the pair occupies.
+    fn pass_words(&self, inst: &Instruction, plan: &mut CallLayout) -> Result<(), Error> {
+        let operands = &self.body_.operands[inst.extra_first as usize..][..plan.args.len()];
+        if !operands.iter().any(|&src| self.words_.of(src).is_some()) {
+            return Ok(());
+        }
+        // An `i128` is never passed by its address.
+        let count = 2 * operands.len();
+        let args = std::mem::take(&mut plan.args);
+        let types = std::mem::take(&mut plan.types);
+        let copies = std::mem::take(&mut plan.copies);
+        vector::reserve(&mut plan.args, count)?;
+        vector::reserve(&mut plan.types, count)?;
+        vector::reserve(&mut plan.copies, count)?;
+        vector::reserve(&mut plan.sources, count)?;
+        for (i, &src) in operands.iter().enumerate() {
+            let Some(words) = self.words_.of(src) else {
+                plan.args.push(args[i]);
+                plan.types.push(types[i]);
+                plan.copies.push(copies[i]);
+                plan.sources.push(Source::Operand(src));
+                continue;
+            };
+            let step = if args[i].bank == Bank::Stack { 8 } else { 1 };
+            for (word, first) in words.into_iter().zip([args[i].first, args[i].first + step]) {
+                plan.args.push(Argument {
+                    first,
+                    pieces: 1,
+                    ..args[i]
+                });
+                plan.types.push(Type::scalar(TypeKind::I64));
+                plan.copies.push(0);
+                plan.sources.push(word.into());
+            }
+        }
+        Ok(())
     }
 
     pub(super) fn pass(
@@ -532,11 +616,11 @@ impl Selector<'_> {
         }; kSmallTransfers];
         let count = layout.args.len();
         for (i, move_entry) in moves[..count].iter_mut().enumerate() {
-            let src = self.body_.operands[inst.extra_first as usize + i];
-            let reg = if src.is(ValueKind::Temp) {
-                self.registers_[src.index as usize]
-            } else {
-                kNoId
+            let reg = match layout.source(self.body_, inst, i) {
+                Source::Operand(src) if src.is(ValueKind::Temp) => {
+                    self.registers_[src.index as usize]
+                }
+                _ => kNoId,
             };
             *move_entry = ScalarTransfer {
                 destination: layout.args[i].first,
@@ -552,11 +636,10 @@ impl Selector<'_> {
             |this, i, reg| {
                 let dst = layout.args[i].first;
                 if reg == kTransferLiteral {
-                    this.value(
-                        dst,
-                        this.body_.operands[inst.extra_first as usize + i],
-                        layout.types[i],
-                    )?;
+                    match layout.source(this.body_, inst, i) {
+                        Source::Operand(src) => this.value(dst, src, layout.types[i])?,
+                        Source::Constant(bits) => this.constant(dst, bits)?,
+                    }
                 } else {
                     this.r#move(dst, if reg == kTransferSaved { 15 } else { reg })?;
                 }
@@ -582,7 +665,7 @@ impl Selector<'_> {
         if inst.next == kNoId
             || !inst.ops[0].is(ValueKind::Symbol)
             || layout.size != 0
-            || memory_value(inst.r#type)
+            || (memory_value(inst.r#type) && inst.r#type.kind() != TypeKind::I128)
             || inst.r#type != self.signature_.result
         {
             return false;
@@ -904,13 +987,17 @@ impl Selector<'_> {
         if layout.parallel {
             self.pass_parallel(inst, layout)?;
         } else {
-            for i in 0..layout.args.len() {
-                self.pass(
-                    &layout.args[i],
-                    self.body_.operands[inst.extra_first as usize + i],
-                    layout.types[i],
-                    layout.copies[i],
-                )?;
+            for (i, arg) in layout.args.iter().enumerate() {
+                match layout.source(self.body_, inst, i) {
+                    Source::Operand(src) => {
+                        self.pass(arg, src, layout.types[i], layout.copies[i])?;
+                    }
+                    Source::Constant(bits) if arg.bank == Bank::Stack => {
+                        self.constant(10, bits)?;
+                        self.access(true, 10, 31, arg.first, 8)?;
+                    }
+                    Source::Constant(bits) => self.constant(arg.first, bits)?,
+                }
             }
         }
         if layout.tail {
@@ -942,6 +1029,9 @@ impl Selector<'_> {
                 self.out_.emit(Op::Blr, 0, reg, 0, 0)?;
             }
             self.record_call(inst)?;
+        }
+        if let Some(words) = self.words_.received(inst.result) {
+            return self.receive(words, &ret);
         }
         if projected
             || inst.result == kNoId

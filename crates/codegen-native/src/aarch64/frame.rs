@@ -4,6 +4,7 @@ use super::aarch64_error_h::AArch64Error;
 use super::aarch64_logical_immediate_h::logical_immediate;
 use super::aarch64_mir_h::{Fixup, FrameRule, Function, Op};
 use super::aarch64_selector_h::Selector;
+use super::aarch64_words::Words;
 use super::allocation_cpp::Error;
 use super::function_ir_h::escaped_slots;
 use super::ir_symbol_model_h::{CAM_VARIADIC, GSM_THREAD_LOCAL, SBM_WEAK};
@@ -88,6 +89,7 @@ impl<'a> Selector<'a> {
             call_result_slots_: Vec::new(),
             uses_: Vec::new(),
             unused_: Vec::new(),
+            words_: Words::default(),
             preserved_: Vec::new(),
             preserved_fp_: Vec::new(),
             phis_: Default::default(),
@@ -176,6 +178,9 @@ impl<'a> Selector<'a> {
     }
 
     pub fn plan(&mut self) -> Result<(), Error> {
+        if self.level_ != 0 {
+            self.words_ = Words::find(self.body_)?;
+        }
         vector::resize(&mut self.out_.labels, self.body_.blocks.len(), kNoId)?;
         let mut outgoing = 0;
         let mut has_phi = false;
