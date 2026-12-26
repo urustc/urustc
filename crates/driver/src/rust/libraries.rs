@@ -87,6 +87,12 @@ impl Set {
         self.folder.join(format!("lib{name}.rlib"))
     }
 
+    /// The folder for what a link takes from the system's C library, where
+    /// that comes with the compiler: rustc has WASI's in one of this name.
+    pub fn provided(&self) -> PathBuf {
+        self.folder.with_file_name("self-contained")
+    }
+
     /// The libraries every crate can name: rustc's others than `core` and
     /// `std` need `extern crate`.
     fn externs(&self) -> Vec<metadata::Extern> {

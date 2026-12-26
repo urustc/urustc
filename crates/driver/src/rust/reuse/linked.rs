@@ -42,7 +42,8 @@ const SYSTEM: [&str; 9] = [
 ];
 
 /// Variables that a linker or the compiler that starts it reads.
-const VARIABLES: [&str; 8] = [
+const VARIABLES: [&str; 9] = [
+    super::super::module::SDK,
     "PATH",
     "LIBRARY_PATH",
     "COMPILER_PATH",
@@ -98,6 +99,7 @@ pub fn parts(
     let programs = link::programs(options);
     let programs: Vec<_> = programs.iter().map(|path| (path, state(path))).collect();
     let system = SYSTEM.map(|folder| state(Path::new(folder)));
+    let provided = state(inputs.provided);
     let folders: Vec<_> = (options.native_search.iter())
         .map(|folder| libraries(folder))
         .collect();
@@ -106,7 +108,7 @@ pub fn parts(
         ("the linker's command is another".into(), text(command)),
         (
             "the linker is another".into(),
-            text(format!("{programs:?} {system:?}")),
+            text(format!("{programs:?} {system:?} {provided:?}")),
         ),
         (
             "the native libraries are others".into(),
@@ -386,6 +388,7 @@ mod tests {
                 archives: std::slice::from_ref(&self.archive),
                 kept: &[],
                 native: &[],
+                provided: "".as_ref(),
             };
             let runs = || fs::read_to_string(self.beside("runs")).map_or(0, |text| text.len());
             let before = runs();
@@ -443,7 +446,10 @@ mod tests {
         let object = |text: &str| (text.len() as u64, hash(&[text.as_bytes()]));
         record.link.as_mut().expect("a linked unit").object = object(OBJECT);
         let options = Bench::options(&[]);
-        let stands = |key, record: &Record| bench.reuse(key).stands(&options, record).is_some();
+        let stands = |key, record: &Record| {
+            let found = bench.reuse(key).stands(&options, record, "".as_ref());
+            found.is_some()
+        };
         assert!(!stands(Some(1), &record));
         // What its crates do not settle is planned again each time.
         assert_eq!(bench.link(bench.reuse(None), OBJECT, &[]), Ok(true));

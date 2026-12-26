@@ -26,6 +26,8 @@ impl Ord for ImportName {
 
 pub struct WasmLinkOptions {
     imports: OrderedMap<ImportName, ()>,
+    /// Symbols that are linked though nothing refers to them.
+    pub kept: Vec<ByteString>,
     pub export_table: bool,
     pub export_constructors: bool,
     pub fold_functions: bool,
@@ -36,6 +38,7 @@ impl Default for WasmLinkOptions {
     fn default() -> Self {
         Self {
             imports: OrderedMap::new(),
+            kept: Vec::new(),
             export_table: false,
             export_constructors: false,
             fold_functions: false,
@@ -62,8 +65,12 @@ impl WasmLinkOptions {
         let imports = self.imports.copy_with(|name, &()| {
             Ok::<_, StringError>((ImportName(ByteString::from_bytes(name.0.as_bytes())?), ()))
         })?;
+        let kept = (self.kept.iter())
+            .map(|name| ByteString::from_bytes(name.as_bytes()))
+            .collect::<Result<_, _>>()?;
         Ok(Self {
             imports,
+            kept,
             export_table: self.export_table,
             export_constructors: self.export_constructors,
             fold_functions: self.fold_functions,

@@ -13,7 +13,7 @@ default = ["cpp", "rust"]
 # The C and C++ driver and the stage tools.
 cpp = ["dep:urc-asm", "dep:urc-lowir-opt", "dep:urc-codegen-wasm", "dep:urc-backend", "dep:urc-frontend-cpp", "dep:urc-runtime"]
 # The Rust driver.
-rust = ["dep:urc-frontend-rust", "dep:urc-runtime"]
+rust = ["dep:urc-codegen-wasm", "dep:urc-frontend-rust", "dep:urc-runtime"]
 telemetry-off = ["urc-common/telemetry-off", "urc-asm?/telemetry-off", "urc-lowir/telemetry-off", "urc-lowir-opt?/telemetry-off", "urc-codegen-native/telemetry-off", "urc-codegen-wasm?/telemetry-off", "urc-backend?/telemetry-off", "urc-frontend-cpp?/telemetry-off", "urc-frontend-rust?/telemetry-off", "urc-runtime?/telemetry-off"]
 
 [dependencies]

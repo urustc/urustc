@@ -3,6 +3,8 @@
 
 use super::files::{ANONYMOUS, Root};
 use super::options::{CrateType, Options};
+use super::report;
+use urc_frontend_rust::configuration::Platform;
 use urc_frontend_rust::root::Attributes;
 
 /// The crate's name: `--crate-name`, its attribute, or its file's.
@@ -53,4 +55,21 @@ pub fn crate_types(options: &Options, declared: &Attributes) -> Vec<CrateType> {
         [] => vec![CrateType::Bin],
         types => types.to_vec(),
     }
+}
+
+/// Leaves out the types that `platform` cannot have, with rustc's warning:
+/// a WASI host loads one module, and no library for the compiler or another.
+pub fn drop_unsupported(platform: Platform, types: &mut Vec<CrateType>) {
+    types.retain(|kind| {
+        let supported = platform != Platform::Wasm32Wasi
+            || !matches!(kind, CrateType::Dylib | CrateType::ProcMacro);
+        if !supported {
+            report::warn(&format!(
+                "dropping unsupported crate type `{}` for target `{}`",
+                kind.name(),
+                platform.name()
+            ));
+        }
+        supported
+    });
 }

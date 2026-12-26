@@ -236,7 +236,7 @@ impl Reuse {
     /// Puts the files that a linker wrote in place, if they are what a link
     /// of the unit of `record` would write now. The crates are asked for no
     /// more than their code.
-    fn stands(&self, options: &Options, record: &Record) -> Option<()> {
+    fn stands(&self, options: &Options, record: &Record, provided: &Path) -> Option<()> {
         let (link, key) = (record.link.as_ref()?, self.key?);
         let mut notes = Vec::new();
         for (output, kind) in &self.linked {
@@ -251,6 +251,7 @@ impl Reuse {
                 archives: &plan.archives,
                 kept: &plan.kept,
                 native: &plan.native,
+                provided,
             };
             let interface = match kind {
                 CrateType::ProcMacro => link.interface.1,
@@ -278,7 +279,7 @@ impl Reuse {
             checked: true,
             ..Outcome::default()
         };
-        outcome.linked = self.stands(options, record).is_some();
+        outcome.linked = self.stands(options, record, &set.provided()).is_some();
         if let Some(link) = record.link.as_ref().filter(|_| !outcome.linked) {
             let read = |name: &str, extent| state.read(name, extent).ok_or_else(|| damaged(name));
             outcome.code = read(OBJECT, link.object)?;

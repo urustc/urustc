@@ -450,6 +450,12 @@ impl<'a> Linker<'a> {
                     self.visit(reference)?;
                 }
             }
+            for name in &self.options.wasm_link.kept {
+                let reference = self.lookup(name.as_bytes())?;
+                if reference.0 != kAbsent {
+                    self.visit(reference)?;
+                }
+            }
             let (mut next_root, mut next_function, mut next_data, mut next_global) = (0, 0, 0, 0);
             while next_root < self.roots.len()
                 || next_function < self.ordered_functions.len()

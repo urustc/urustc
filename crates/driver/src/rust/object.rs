@@ -7,8 +7,12 @@
 
 use std::ops::Range;
 
-use urc_codegen_native::native_program::{Placement, SectionOptions, compile_placed_members};
+use urc_codegen_native::native_program::{
+    Placement, SectionOptions, compile_placed_members, validate,
+};
+use urc_codegen_wasm::command;
 use urc_common::compat::threads::Threads;
+use urc_common::target_model_h::Target;
 use urc_frontend_rust::configuration::Platform;
 use urc_frontend_rust::metadata::extent::{MODULE, OBJECT, SECTION, write_number};
 use urc_lowir::lowir_program_h::Program;
@@ -40,6 +44,10 @@ pub fn compile_members(
         data_sections: code.sections,
     };
     super::inspect::write_program(&program)?;
+    if program.target == Target::Wasi {
+        return module(program, code.level)
+            .map_err(|why| format!("cannot compile the program's object: {why}"));
+    }
     compile_placed_members(
         program,
         code.level,
@@ -49,6 +57,15 @@ pub fn compile_members(
         members,
     )
     .map_err(|why| format!("cannot compile the program's object: {why}"))
+}
+
+/// [`compile`] for WebAssembly, where every symbol is on its own.
+fn module(mut program: Program, level: u32) -> Result<Vec<u8>, String> {
+    match validate(&mut program) {
+        Ok(None) => command::compile(program, level),
+        Ok(Some(wrong)) => Err(String::from_utf8_lossy(wrong.as_bytes()).into_owned()),
+        Err(error) => Err(format!("{:?}", error.into_kind())),
+    }
 }
 
 const HOST: &[u8] = b"__gxx_personality_v0\0";

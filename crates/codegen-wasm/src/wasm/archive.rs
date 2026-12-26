@@ -18,14 +18,27 @@ fn archive_objects(
     path: &ByteString,
     objects: &mut Vec<Object>,
 ) -> Result<(), Error> {
+    chosen_objects(&bytes.data, path, objects, |_| true)
+}
+
+/// Adds the objects of the archive `bytes` whose members `wanted` names.
+pub(crate) fn chosen_objects(
+    bytes: &[u8],
+    path: &ByteString,
+    objects: &mut Vec<Object>,
+    wanted: impl Fn(&[u8]) -> bool,
+) -> Result<(), Error> {
     let mut archive_members = Vec::new();
     let mut error = ByteString::new();
-    if !members(&bytes.data, &mut archive_members, &mut error)? {
+    if !members(bytes, &mut archive_members, &mut error)? {
         let mut message = ByteString::concat(path.as_bytes(), b": ")?;
         message.append(error.as_bytes())?;
         return Err(WasmError::new(&message)?.into());
     }
-    for member in &archive_members {
+    for member in archive_members
+        .iter()
+        .filter(|member| wanted(member.name.as_bytes()))
+    {
         let mut object = Object::default();
         let mut member_path = ByteString::concat(path.as_bytes(), b"(")?;
         member_path.append(member.name.as_bytes())?;
@@ -35,7 +48,7 @@ fn archive_objects(
         let mut payload = Bytes::default();
         sequence::assign(
             &mut payload.data,
-            &bytes.data[member.offset..member.offset + member.size],
+            &bytes[member.offset..member.offset + member.size],
         )?;
         read_object_bytes(&payload, &mut object)?;
         vector::push(objects, object)?;

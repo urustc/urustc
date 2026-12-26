@@ -1,5 +1,6 @@
 //! The host link: the one place of the driver that runs another
-//! program, the C compiler as linker or `-C linker`'s.
+//! program, the C compiler as linker or `-C linker`'s. A WebAssembly module
+//! needs none ([`super::module`]).
 
 use std::borrow::Cow;
 use std::ffi::OsString;
@@ -8,6 +9,7 @@ use std::process::{Command, Stdio};
 
 use super::options::{NativeLibrary, Options, Strip};
 use super::platform;
+use urc_frontend_rust::configuration::Platform;
 
 /// What is linked besides the options' own libraries and arguments.
 pub struct Inputs<'i> {
@@ -27,6 +29,9 @@ pub struct Inputs<'i> {
     pub kept: &'i [String],
     /// The native libraries the crates' `#[link]` attributes name.
     pub native: &'i [NativeLibrary],
+    /// The folder of the libraries that come with the compiler
+    /// ([`super::libraries::Set::provided`]).
+    pub provided: &'i Path,
 }
 
 /// Links `inputs` as `options` say. `Err` explains a failure, with what
@@ -37,6 +42,9 @@ pub fn run(
     inputs: &Inputs<'_>,
     traced: bool,
 ) -> Result<Option<Vec<PathBuf>>, String> {
+    if links_itself(options.platform) {
+        return super::module::run(options, inputs).map(Some);
+    }
     // The linker reads the object, and what a shared object shows, from
     // files in a folder beside the output. GNU ld writes the names of objects
     // to its output, so they are the same at every link.
@@ -100,9 +108,17 @@ fn listed(text: &str, own: &Path) -> Option<Vec<PathBuf>> {
     Some(files)
 }
 
+/// Whether the compiler links for `platform` without a program.
+pub fn links_itself(platform: Platform) -> bool {
+    platform == Platform::Wasm32Wasi
+}
+
 /// The programs that a link starts, as far as they are known: `cc` or
 /// `-C linker`'s, and the linkers that it finds.
 pub fn programs(options: &Options) -> Vec<PathBuf> {
+    if links_itself(options.platform) {
+        return Vec::new();
+    }
     const LINKERS: [&str; 6] = ["ld", "ld.bfd", "ld.gold", "ld.lld", "ld.mold", "mold"];
     let own = (options.codegen.linker.as_deref()).unwrap_or(Path::new("cc"));
     let folders = std::env::var_os("PATH").unwrap_or_default();
@@ -287,6 +303,7 @@ mod tests {
             archives: &["l.rlib".into()],
             kept: &["k".into()],
             native: std::slice::from_ref(&own),
+            provided: "".as_ref(),
         };
         let shown: Vec<_> = (arguments(&options, &inputs, "p.o".as_ref()).iter())
             .map(|arg| arg.to_str().expect("text").to_owned())
@@ -311,6 +328,7 @@ mod tests {
             archives: &[],
             kept: &[],
             native: &[],
+            provided: "".as_ref(),
         };
         let shown: Vec<_> = (arguments(&options, &inputs, "dir,a/unit.o".as_ref()).iter())
             .map(|arg| arg.to_str().expect("text").to_owned())

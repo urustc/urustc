@@ -10,6 +10,8 @@ use urc_common::*;
 use urc_lowir::*;
 use urc_lowir_opt::*;
 use urc_machine::*;
+#[path = "wasm/command.rs"]
+pub mod command;
 #[path = "wasm/abi/arguments.rs"]
 pub mod wasm_abi_cpp;
 #[path = "wasm/abi.rs"]

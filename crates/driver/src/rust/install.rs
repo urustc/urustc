@@ -36,18 +36,20 @@ const LEVEL: u32 = 3;
 /// Compiles and installs every library, or those up to `last`: whether it
 /// succeeded, or why the sysroot is refused.
 pub fn all(sysroot: &Sysroot, platform: Platform, last: Option<&str>) -> Result<bool, String> {
-    if let Some(last) = last.filter(|&last| hosted::set(false).all(|library| library.name != last))
-    {
+    let known = |name| hosted::set(platform, false).any(|library| library.name == name);
+    if let Some(last) = last.filter(|last| !known(*last)) {
         return Err(format!("unknown hosted library `{last}`"));
     }
-    let sets = [false, true].map(|unwind| sysroot.set(platform, unwind));
+    let sets: Vec<Set> = (hosted::strategies(platform).iter())
+        .map(|&unwind| sysroot.set(platform, unwind))
+        .collect();
     for set in &sets {
         std::fs::create_dir_all(&set.folder)
             .map_err(|error| format!("cannot create {}: {error}", set.folder.display()))?;
     }
     if !platform::STARTS_PROGRAMS {
         for set in &sets {
-            for library in hosted::set(set.unwind) {
+            for library in hosted::set(set.platform, set.unwind) {
                 if !compile(sysroot, set, library, || {})? {
                     return Ok(false);
                 }
@@ -60,19 +62,20 @@ pub fn all(sysroot: &Sysroot, platform: Platform, last: Option<&str>) -> Result<
     }
     // The sets share nothing: one thread waits for each.
     let done = std::thread::scope(|scope| {
-        let threads = sets
-            .each_ref()
-            .map(|set| scope.spawn(|| build(sysroot, set, last)));
-        threads.map(|thread| thread.join().unwrap_or(false))
+        let threads: Vec<_> = (sets.iter())
+            .map(|set| scope.spawn(|| build(sysroot, set, last)))
+            .collect();
+        // The scope waits for those after one that failed.
+        (threads.into_iter()).all(|thread| thread.join().unwrap_or(false))
     });
-    Ok(done == [true; 2])
+    Ok(done)
 }
 
 /// Compiles the libraries of `set`, or those up to `last`.
 fn build(sysroot: &Sysroot, set: &Set, last: Option<&str>) -> bool {
     let mut running: Vec<Child> = Vec::new();
     let mut sound = true;
-    for library in hosted::set(set.unwind) {
+    for library in hosted::set(set.platform, set.unwind) {
         match start(sysroot, set, library) {
             Ok((child, published)) => {
                 running.push(child);
@@ -129,11 +132,10 @@ const PUBLISHED: &str = "published";
 /// processes to.
 pub fn one(sysroot: &Sysroot, platform: Platform, named: &str) -> Result<bool, String> {
     let found = named.split_once(':').and_then(|(set, name)| {
-        let set = [false, true]
-            .map(|unwind| sysroot.set(platform, unwind))
-            .into_iter()
+        let set = (hosted::strategies(platform).iter())
+            .map(|&unwind| sysroot.set(platform, unwind))
             .find(|known| known.name() == set)?;
-        let library = hosted::set(set.unwind).find(|library| library.name == name)?;
+        let library = hosted::set(platform, set.unwind).find(|library| library.name == name)?;
         Some((set, library))
     });
     let (set, library) = found.ok_or_else(|| format!("unknown hosted library `{named}`"))?;
@@ -148,7 +150,8 @@ fn compile(
     library: &'static Library,
     published: impl Fn(),
 ) -> Result<bool, String> {
-    let earlier = hosted::set(set.unwind).take_while(|earlier| earlier.name != library.name);
+    let earlier =
+        hosted::set(set.platform, set.unwind).take_while(|earlier| earlier.name != library.name);
     let externs = earlier.map(|earlier| Extern {
         alias: earlier.name.to_owned(),
         path: set.metadata(earlier.name),

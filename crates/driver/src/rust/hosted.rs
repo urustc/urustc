@@ -46,8 +46,22 @@ pub struct Library {
     options: &'static [&'static str],
     /// The variable that its build script sets to the architecture.
     arch: Option<&'static str>,
-    /// Whether only the unwinding set has it.
-    unwinding: bool,
+    part: Part,
+}
+
+/// Which of a platform's sets have a library.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Part {
+    /// Every set.
+    Every,
+    /// The unwinding set.
+    Unwinding,
+    /// The unwinding set, or the only one of a platform where programs abort.
+    /// (Tests are programs that unwind where they can.)
+    Whole,
+    /// Every set of Linux, or of WASI.
+    Linux,
+    Wasi,
 }
 
 const fn library(name: &'static str, edition: Edition, root: &'static str) -> Library {
@@ -58,7 +72,7 @@ const fn library(name: &'static str, edition: Edition, root: &'static str) -> Li
         features: &[],
         options: &[],
         arch: None,
-        unwinding: false,
+        part: Part::Every,
     }
 }
 
@@ -70,13 +84,33 @@ const fn own(name: &'static str, source: fn() -> String) -> Library {
 }
 
 /// Every library, `core` first.
-static LIBRARIES: [Library; 21] = {
+static LIBRARIES: [Library; 23] = {
     use Edition::{E2015, E2018, E2021, E2024};
     [
         library("core", E2024, "core/src/lib.rs"),
-        own("compiler_builtins", || {
-            urc_runtime::RUST_COMPILER_BUILTINS.to_owned()
-        }),
+        Library {
+            part: Part::Linux,
+            ..own("compiler_builtins", || {
+                urc_runtime::RUST_COMPILER_BUILTINS.to_owned()
+            })
+        },
+        // Where no libgcc has the functions that code calls for what the
+        // machine cannot do.
+        Library {
+            features: &["arch", "compiler-builtins", "core", "unmangled-names"],
+            options: &[
+                "f128_enabled",
+                "f16_enabled",
+                "intrinsics_enabled",
+                "optimizations_enabled",
+            ],
+            part: Part::Wasi,
+            ..library(
+                "compiler_builtins",
+                E2024,
+                "compiler-builtins/compiler-builtins/src/lib.rs",
+            )
+        },
         library("alloc", E2024, "alloc/src/lib.rs"),
         library(
             "rustc_std_workspace_core",
@@ -107,14 +141,19 @@ static LIBRARIES: [Library; 21] = {
             options: &["freebsd12"],
             ..library("libc", E2021, "vendor/libc-0.2.185/src/lib.rs")
         },
+        Library {
+            features: &["alloc", "core", "rustc-dep-of-std"],
+            part: Part::Wasi,
+            ..library("wasip1", E2018, "vendor/wasip1-1.0.0/src/lib.rs")
+        },
         library("unwind", E2024, "unwind/src/lib.rs"),
         Library {
-            unwinding: true,
+            part: Part::Unwinding,
             ..library("panic_unwind", E2024, "panic_unwind/src/lib.rs")
         },
         Library {
             features: &["rustc-dep-of-std"],
-            unwinding: true,
+            part: Part::Whole,
             ..library(
                 "rustc_literal_escaper",
                 E2021,
@@ -138,11 +177,11 @@ static LIBRARIES: [Library; 21] = {
         },
         Library {
             features: &["default", "rustc-dep-of-std"],
-            unwinding: true,
+            part: Part::Whole,
             ..library("proc_macro", E2024, "proc_macro/src/lib.rs")
         },
         Library {
-            unwinding: true,
+            part: Part::Whole,
             ..library(
                 "rustc_std_workspace_std",
                 E2024,
@@ -151,15 +190,15 @@ static LIBRARIES: [Library; 21] = {
         },
         Library {
             features: &["core", "rustc-dep-of-std", "std"],
-            unwinding: true,
+            part: Part::Whole,
             ..library("getopts", E2021, "vendor/getopts-0.2.24/src/lib.rs")
         },
         Library {
-            unwinding: true,
+            part: Part::Whole,
             ..library("test", E2024, "test/src/lib.rs")
         },
         Library {
-            unwinding: true,
+            part: Part::Unwinding,
             ..own(SERVER, server)
         },
         own(ALLOCATOR, || urc_runtime::rust_allocator::SOURCE.to_owned()),
@@ -173,11 +212,23 @@ fn server() -> String {
     format!("{server}\nmod wire {{\n{WIRE}\n}}\nmod reads {{\n{reads}\n}}\n")
 }
 
-/// The libraries of the unwinding set, or of the aborting one.
-pub fn set(unwind: bool) -> impl Iterator<Item = &'static Library> {
-    LIBRARIES
-        .iter()
-        .filter(move |library| unwind || !library.unwinding)
+/// Whether each of `platform`'s sets unwinds.
+pub fn strategies(platform: Platform) -> &'static [bool] {
+    match platform.unwinds() {
+        true => &[false, true],
+        false => &[false],
+    }
+}
+
+/// The libraries of `platform`'s unwinding set, or of its aborting one.
+pub fn set(platform: Platform, unwind: bool) -> impl Iterator<Item = &'static Library> {
+    LIBRARIES.iter().filter(move |library| match library.part {
+        Part::Every => true,
+        Part::Unwinding => unwind,
+        Part::Whole => unwind || !platform.unwinds(),
+        Part::Linux => platform != Platform::Wasm32Wasi,
+        Part::Wasi => platform == Platform::Wasm32Wasi,
+    })
 }
 
 impl Library {
@@ -218,11 +269,18 @@ impl Library {
 mod tests {
     use std::path::Path;
 
-    use super::{RELEASED, released, set};
+    use urc_frontend_rust::configuration::Platform;
+
+    use super::{RELEASED, released, set, strategies};
+
+    fn names(platform: Platform, unwind: bool) -> Vec<&'static str> {
+        set(platform, unwind).map(|library| library.name).collect()
+    }
 
     #[test]
     fn a_library_path_names_a_file_of_the_sources() {
-        let root = set(false).find_map(|library| library.root(Path::new("/none")).err());
+        let root = set(Platform::X86_64Linux, false)
+            .find_map(|library| library.root(Path::new("/none")).err());
         assert!(root.is_some_and(|why| why.contains("/none/library/")));
         let path = format!("{RELEASED}/library/core/src/lib.rs");
         assert_eq!(
@@ -234,17 +292,26 @@ mod tests {
 
     #[test]
     fn the_unwinding_set_extends_the_aborting_one() {
-        let [abort, unwind] =
-            [false, true].map(|unwind| set(unwind).map(|l| l.name).collect::<Vec<_>>());
+        let [abort, unwind] = [false, true].map(|unwind| names(Platform::X86_64Linux, unwind));
         assert!(abort.iter().all(|name| unwind.contains(name)));
         assert_eq!((abort[0], unwind[0]), ("core", "core"));
         for name in ["panic_unwind", "proc_macro", "test"] {
             assert!(unwind.contains(&name) && !abort.contains(&name));
         }
-        let std = set(true).find(|library| library.name == "std");
+        assert!(!unwind.contains(&"wasip1"));
+        let std = set(Platform::X86_64Linux, true).find(|library| library.name == "std");
         let options = std.map(|std| [true, false].map(|unwind| std.options(unwind)));
         let [unwind, abort] = options.expect("std");
         assert_eq!(unwind, ["feature=\"panic-unwind\"", "backtrace_in_libstd"]);
         assert_eq!(abort, ["backtrace_in_libstd"]);
+    }
+    #[test]
+    fn wasi_has_one_set_with_the_tests_and_its_own_interface() {
+        assert_eq!(strategies(Platform::Wasm32Wasi), [false]);
+        let names = names(Platform::Wasm32Wasi, false);
+        for name in ["wasip1", "std", "proc_macro", "test"] {
+            assert!(names.contains(&name), "{name}");
+        }
+        assert!(!names.contains(&"panic_unwind"));
     }
 }

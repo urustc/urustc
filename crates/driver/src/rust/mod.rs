@@ -20,6 +20,7 @@ mod libraries;
 mod link;
 #[cfg(unix)]
 mod macrohost;
+mod module;
 mod object;
 mod options;
 mod outputs;
@@ -145,6 +146,7 @@ fn run(options: &Options, empty: bool) -> Result<bool, String> {
         Ok(name) => name,
         Err(message) => return fail(message),
     };
+    root::drop_unsupported(options.platform, &mut types);
     let outputs = Outputs::new(options, &name, &types);
     let bootstrap = unstable(Some(&name));
     if !options.print.is_empty() {
@@ -183,6 +185,7 @@ fn build(
     }
     let linked = types.iter().find(|&&kind| kind != CrateType::Rlib);
     if !platform::STARTS_PROGRAMS
+        && !link::links_itself(options.platform)
         && let Some(kind) = linked.filter(|_| outputs.wants(Emit::Link))
     {
         return Err(format!(
@@ -390,6 +393,7 @@ fn link(
         archives: &plan.inputs,
         kept: &kept,
         native: &native,
+        provided: &set.provided(),
     };
     // Whether the crates alone decide what is linked: not what else a folder
     // has, nor what another shared library holds.
