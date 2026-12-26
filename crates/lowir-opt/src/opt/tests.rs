@@ -5,6 +5,9 @@ use crate::lowir_text_writer_cpp::write_program;
 use crate::optimizer_h::{OptimizerOptions, call_library_for_long_copies, optimize_program};
 use crate::target_model_h::Target;
 
+#[path = "tests/analysis_reuse.rs"]
+mod analysis_reuse;
+
 #[path = "tests/inlining.rs"]
 mod inlining;
 

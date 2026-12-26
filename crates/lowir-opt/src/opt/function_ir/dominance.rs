@@ -2617,5 +2617,5 @@ pub use propagation::{
     materialize_call_target, phi_incoming, phi_input, previous_in_block, remove_phi_incoming,
     rename_phi_incoming, rename_phi_successors, replace_all_uses, unlink_after,
 };
-pub(super) use propagation::{copy_argument_facts, with_propagation_users};
+pub(super) use propagation::{copy_argument_facts, count_uses_and_map, with_propagation_users};
 use propagation::{explicit_name_block, explicit_name_slot, explicit_name_temp};

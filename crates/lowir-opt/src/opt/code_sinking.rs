@@ -531,8 +531,7 @@ struct IntegerSchedule<'a> {
 
 impl<'a> IntegerSchedule<'a> {
     fn new(context: &'a mut FunctionContext) -> Result<Self, BadAlloc> {
-        crate::compat::cpp_try!(context.entry_uses(Some(&SCHEDULE_INTEGER_VALUES), true));
-        crate::compat::cpp_try!(context.entry_block_of(Some(&SCHEDULE_INTEGER_VALUES), true));
+        context.entry_uses_and_blocks(Some(&SCHEDULE_INTEGER_VALUES), true)?;
         let mut anchor = Vec::new();
         crate::compat::cpp_try!(vector::assign(
             &mut anchor,

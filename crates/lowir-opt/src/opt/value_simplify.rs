@@ -1656,10 +1656,8 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             self.c.body.temps.len(),
             Value::none(),
         ));
-        crate::compat::cpp_try!(sequence::assign(
-            &mut self.uses,
-            crate::compat::cpp_try!(self.c.entry_uses(Some(&SIMPLIFY_VALUES), true)),
-        ));
+        self.c.entry_uses_and_blocks(Some(&SIMPLIFY_VALUES), true)?;
+        sequence::assign(&mut self.uses, &self.c.uses)?;
         crate::compat::cpp_try!(self.c.ensure_dom());
         if self.c.cfg.rpo.is_empty() {
             return Ok(false);
@@ -1681,7 +1679,6 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
             self.c.body.blocks.len(),
             0,
         ));
-        crate::compat::cpp_try!(self.c.entry_block_of(Some(&SIMPLIFY_VALUES), true));
         self.index_openers()?;
         let entry = self.c.cfg.rpo[0];
         self.enter(entry)?;

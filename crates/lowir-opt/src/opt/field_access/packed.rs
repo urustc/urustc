@@ -48,7 +48,6 @@ struct Bytes {
 
 struct PackedFields<'a, 'ctx> {
     c: HeldFunction<'a, 'ctx>,
-    uses: Vec<u32>,
     // How many of the uses only pass on some bits of the value.
     cuts: Vec<u32>,
     // The instructions that pack, join or cut, in layout order.
@@ -67,7 +66,6 @@ impl<'a, 'ctx> PackedFields<'a, 'ctx> {
     fn new(c: &'a mut FunctionContext<'ctx>) -> Self {
         Self {
             c: HeldFunction::new(c),
-            uses: Vec::new(),
             cuts: Vec::new(),
             steps: Vec::new(),
             gathers: Vec::new(),
@@ -151,7 +149,8 @@ impl<'a, 'ctx> PackedFields<'a, 'ctx> {
     }
     fn only_cut(&self, v: Value) -> bool {
         let at = v.index as usize;
-        v.is(ValueKind::Temp) && self.uses[at] != 0 && self.uses[at] == self.cuts[at]
+        let uses = &self.c.context().uses;
+        v.is(ValueKind::Temp) && uses[at] != 0 && uses[at] == self.cuts[at]
     }
     // Counts the operands of a step whose value is only cut.
     fn pass_on(&mut self, id: InstId) {
@@ -208,14 +207,14 @@ impl<'a, 'ctx> PackedFields<'a, 'ctx> {
         if !sources || !cuts {
             return Ok(false);
         }
-        count_uses(self.c.lent_body(), &mut self.uses)?;
+        self.c.entry_uses(Some(&READ_PACKED_FIELDS), true)?;
         vector::assign(&mut self.gathers, self.steps.len(), false)?;
         // The uses of a value come after it, so its count is complete where
         // it is made. Only the phi of a loop is a use before that: a second
         // round begins with the phis the first found to be only cut.
         let mut joined = Vec::new();
         for _round in 0..if phis { 2 } else { 1 } {
-            vector::assign(&mut self.cuts, self.uses.len(), 0)?;
+            vector::assign(&mut self.cuts, self.c.context().uses.len(), 0)?;
             for &phi in &joined {
                 self.pass_on(phi);
             }

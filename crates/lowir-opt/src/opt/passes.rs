@@ -770,16 +770,45 @@ impl<'a> FunctionContext<'a> {
         self.cfg_valid = false;
     }
 
+    fn has_block_map(&self) -> bool {
+        self.block_of_version == self.version && self.block_of_size == self.body.instructions.len()
+    }
+
+    fn has_use_counts(&self) -> bool {
+        self.uses_version == self.version && self.uses_size == self.body.temps.len()
+    }
+
+    pub(super) fn entry_uses_and_blocks(
+        &mut self,
+        this_pass: Option<Pass>,
+        fresh: bool,
+    ) -> Result<(), BadAlloc> {
+        let share = fresh && same_pass(self.running, this_pass);
+        if share && (self.has_use_counts() || self.has_block_map()) {
+            self.entry_uses(this_pass, fresh)?;
+            self.entry_block_of(this_pass, fresh)?;
+        } else {
+            super::function_ir_cpp::count_uses_and_map(
+                &self.body,
+                &mut self.uses,
+                &mut self.block_of,
+            )?;
+            let version = if share { self.version } else { u32::MAX };
+            self.uses_version = version;
+            self.block_of_version = version;
+            self.uses_size = self.body.temps.len();
+            self.block_of_size = self.body.instructions.len();
+        }
+        Ok(())
+    }
+
     pub fn entry_block_of(
         &mut self,
         this_pass: Option<Pass>,
         fresh: bool,
     ) -> Result<&Vec<BlockId>, BadAlloc> {
         let share = fresh && same_pass(self.running, this_pass);
-        if !share
-            || self.block_of_version != self.version
-            || self.block_of_size != self.body.instructions.len()
-        {
+        if !share || !self.has_block_map() {
             map_instruction_blocks(&self.body, &mut self.block_of)?;
             self.block_of_version = if share { self.version } else { u32::MAX };
             self.block_of_size = self.body.instructions.len();
@@ -793,7 +822,7 @@ impl<'a> FunctionContext<'a> {
         fresh: bool,
     ) -> Result<&Vec<u32>, BadAlloc> {
         let share = fresh && same_pass(self.running, this_pass);
-        if !share || self.uses_version != self.version || self.uses_size != self.body.temps.len() {
+        if !share || !self.has_use_counts() {
             count_uses(&self.body, &mut self.uses)?;
             self.uses_version = if share { self.version } else { u32::MAX };
             self.uses_size = self.body.temps.len();

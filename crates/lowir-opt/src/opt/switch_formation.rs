@@ -1621,8 +1621,7 @@ impl<'a, 'ctx> SwitchFormer<'a, 'ctx> {
         if !self.c.cfg.rpo.iter().any(|&b| self.may_form(b)) {
             return Ok(false);
         }
-        crate::compat::cpp_try!(self.c.entry_uses(Some(&FORM_SWITCHES), true));
-        crate::compat::cpp_try!(self.c.entry_block_of(Some(&FORM_SWITCHES), true));
+        self.c.entry_uses_and_blocks(Some(&FORM_SWITCHES), true)?;
         crate::compat::cpp_try!(vector::assign(&mut self.consumed, blocks, 0,));
         vector::assign(&mut self.exit_at, blocks, 0)?;
         vector::assign(&mut self.region_at, blocks, 0)?;

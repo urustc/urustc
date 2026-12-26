@@ -2494,8 +2494,7 @@ pub fn specialize_phi_compares(context: &mut FunctionContext) -> Result<bool, Ba
     Ok(changed)
 }
 pub fn split_branch_compares(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
-    crate::compat::cpp_try!(context.entry_uses(Some(&SPLIT_BRANCH_COMPARES), true));
-    crate::compat::cpp_try!(context.entry_block_of(Some(&SPLIT_BRANCH_COMPARES), true));
+    context.entry_uses_and_blocks(Some(&SPLIT_BRANCH_COMPARES), true)?;
     let mut branch_uses = Vec::new();
     crate::compat::cpp_try!(vector::assign(
         &mut branch_uses,

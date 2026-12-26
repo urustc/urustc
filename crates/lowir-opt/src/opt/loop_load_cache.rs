@@ -945,8 +945,8 @@ impl LoopLoadCache<'_, '_> {
             for round in 0..K_REWRITES {
                 crate::compat::cpp_try!(self.c.ensure_cfg());
                 crate::compat::cpp_try!(find_loops(&self.c.body, &self.c.cfg, &mut self.forest));
-                crate::compat::cpp_try!(self.c.entry_block_of(Some(&CACHE_LOOP_LOADS), round == 0));
-                crate::compat::cpp_try!(self.c.entry_uses(Some(&CACHE_LOOP_LOADS), round == 0));
+                self.c
+                    .entry_uses_and_blocks(Some(&CACHE_LOOP_LOADS), round == 0)?;
                 let mut rewritten = false;
                 let mut l = self.forest.loops.len() as u32;
                 while l != 0 {

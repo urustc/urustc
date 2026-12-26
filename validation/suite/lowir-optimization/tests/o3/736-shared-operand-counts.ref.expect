@@ -1,0 +1,3 @@
+# explicit-outcomes
+# The unused sum disappears. Both real sums still contribute.
+count(binary add) <= 2 in @combine

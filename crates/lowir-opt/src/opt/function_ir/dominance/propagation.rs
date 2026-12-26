@@ -293,6 +293,25 @@ pub(super) fn count_uses_partial(operands: &[Value], first: u32, count: u32, cou
     }
 }
 pub fn count_uses(body: &FunctionBody, uses: &mut Vec<u32>) -> Result<(), BadAlloc> {
+    count_uses_with(body, uses, |_, _| {})
+}
+
+// Some passes need both tables on entry. Fill them in one walk of the
+// linked instructions, leaving detached instructions unmapped.
+pub(crate) fn count_uses_and_map(
+    body: &FunctionBody,
+    uses: &mut Vec<u32>,
+    block_of: &mut Vec<BlockId>,
+) -> Result<(), BadAlloc> {
+    vector::assign(block_of, body.instructions.len(), kNoId)?;
+    count_uses_with(body, uses, |id, b| block_of[id as usize] = b)
+}
+
+fn count_uses_with(
+    body: &FunctionBody,
+    uses: &mut Vec<u32>,
+    mut visit: impl FnMut(InstId, BlockId),
+) -> Result<(), BadAlloc> {
     crate::compat::cpp_try!(vector::assign(uses, body.temps.len(), 0));
     let counts = uses.as_mut_slice();
     let operands = &body.operands;
@@ -304,6 +323,7 @@ pub fn count_uses(body: &FunctionBody, uses: &mut Vec<u32>) -> Result<(), BadAll
             let mut i = blocks[b].first;
             while let Some(id) = insts.next_link(i) {
                 let inst = &instructions[id];
+                visit(id.raw(), b.raw());
                 for v in &inst.ops {
                     if v.is(ValueKind::Temp) {
                         let count = &mut counts[v.index as usize];
