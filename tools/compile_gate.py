@@ -14,6 +14,7 @@ sys.path[1:1] = [str(SOURCE / 'scripts'), str(SOURCE / 'rust-course')]
 import benchmark_timing as timing
 import installed
 import public_benchmarks as public
+import rust_linker
 import validate_perf_regression as frozen
 
 # SHA-256 of the Rust 1.98.0 rust-src library tree (relative paths and file hashes),
@@ -43,7 +44,7 @@ def inputs(suite):
     return found
 
 
-def cases(suite):
+def cases(suite, link_flags=()):
     if suite != 'cpp':
         lib = f'core/lib/rustlib/{installed.TARGET}/lib/abort/libcore'
         core = ['--sysroot', 'core', '--urustc-build-library=abort:core']
@@ -52,7 +53,7 @@ def cases(suite):
             flags = ['--edition=2024', f'-Copt-level={level}', '-Cpanic=abort', '-Ccodegen-units=1',
                      '-Coverflow-checks=no', '-Cdebug-assertions=no', '-Awarnings']
             library = [*flags, '--crate-type=lib', 'models.rs', '-o', 'libmodels.rlib']
-            client = [*flags, '--extern', 'models=libmodels.rlib', 'bench.rs', '-o', 'bench']
+            client = [*flags, *link_flags, '--extern', 'models=libmodels.rlib', 'bench.rs', '-o', 'bench']
             yield f'models-O{level}', 'urustc', library, ['libmodels.rlib']
             yield f'bench-O{level}', 'urustc', client, ['bench']
     if suite != 'rust':
@@ -137,6 +138,7 @@ def compare(args, root):
     if not timing.has_counters():
         raise ValueError('perf user counters unavailable, compile budget unverified')
     pinned = inputs(args.suite)
+    linker = rust_linker.bundled(installed.pinned_rustc()) if args.suite != 'cpp' else None
     tools = {key: prepare(path.resolve(), root / key, args.suite)
              for key, path in [('A', args.base), ('B', args.candidate)]}
     binaries = {path: timing.sha(path) for side in tools.values() for path in side.values()}
@@ -144,11 +146,12 @@ def compare(args, root):
     libraries = {key: frozen.header_closure_digest(installed.installed_files(side['urustc']))
                  for key, side in tools.items() if 'urustc' in side}
     timing.retain(report, dict(host=platform.platform(), cpu=public.cpu_model(), inputs=pinned, sysroots=libraries,
+                               linker=linker.identity if linker else None,
                                binaries={str(p.relative_to(root)): h for p, h in binaries.items()}))
     passed = len(set(libraries.values())) <= 1
     if not passed:
         print('Rust sysroots differ. Review the library changes before comparing clients.', flush=True)
-    for name, tool, flags, outputs in cases(args.suite):
+    for name, tool, flags, outputs in cases(args.suite, linker.flags if linker else ()):
         def observe(label, phase, block, position):
             row = measure(root / label, [tools[label][tool], *flags], outputs)
             row.update(workload=name, flags=flags, label=label, phase=phase, block=block, position=position)

@@ -56,6 +56,11 @@ class CompileBudget(TestCase):
         for suite, expected in [('rust', rust), ('cpp', cpp), ('both', rust + cpp)]:
             self.assertEqual([name for name, *_ in gate.cases(suite)], expected)
 
+    def test_only_the_rust_client_gets_link_flags(self):
+        flags = ['-Clink-arg=-B/toolchain', '-Clink-arg=-fuse-ld=lld']
+        for name, _, command, _ in gate.cases('both', flags):
+            self.assertEqual([f for f in command if f in flags], flags if name.startswith('bench-') else [])
+
     def test_rust_sources_are_frozen(self):
         with TemporaryDirectory() as temp, patch.object(gate.installed, 'rust_library', return_value=Path(temp)):
             empty = gate.frozen.header_closure_digest({})

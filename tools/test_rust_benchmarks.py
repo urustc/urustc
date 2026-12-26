@@ -148,10 +148,25 @@ class Reports(TestCase):
         self.assertIn('| bench | 50.0 | 25.0 | 2.00 | 0.3 | 0.2 | 1.50 |', text)
         self.assertIn('Cachegrind counted', text)
 
-    def test_means_leave_out_the_time_of_starting_a_process(self):
+    def test_changes_require_the_same_linker_even_for_instruction_counts(self):
+        old = codegen(1e6)
+        old['metadata']['revision'] = 'b' * 40
+        now = codegen(2e6)
+        now['metadata']['linker'] = dict(version='LLD 22', sha256='a' * 64, driver_sha256='b' * 64)
+        self.assertIn('LLD 22', rust.markdown(now))
+        for previous in (None, dict(now['metadata']['linker'], sha256='c' * 64)):
+            old['metadata']['linker'] = previous
+            changes = rust.changes(now, [old])
+            self.assertIn('linker', changes['incompatible'])
+            self.assertEqual(changes['rows'], [])
+        old['metadata']['linker'] = now['metadata']['linker']
+        self.assertTrue(rust.changes(now, [old])['rows'])
+
+    def test_means_include_every_compile_and_omit_short_runtime_cases(self):
         rows = codegen(2e6)['levels']['3']
         self.assertEqual(rust.cpu_ratios(rows, 'run'), [0.5])
-        self.assertEqual(rust.cpu_ratios(rows, 'compile'), [2.0])
+        rows.append(dict(kind='compile', name='minimal', values=[dict(cpu=.3), dict(cpu=.1)]))
+        self.assertEqual([round(n) for n in rust.cpu_ratios(rows, 'compile')], [2, 3])
 
     def test_a_failed_measurement_keeps_what_it_has(self):
         document = dict(self_build(), status='the -O3 build by urustc failed')
@@ -334,6 +349,39 @@ class Measurements(TestCase):
         self.addCleanup(temporary.cleanup)
         self.folder = Path(temporary.name).resolve()
 
+    def test_missing_bundled_linker_does_not_fall_back_to_path(self):
+        with self.assertRaisesRegex(ValueError, 'gcc-ld/ld.lld'):
+            rust.rust_linker.Linker(self.folder)
+
+    def test_direct_and_cargo_links_use_the_same_driver_including_spaces(self):
+        root = self.folder / 'tool chain'
+        tools = root / 'lib/rustlib/x86_64-unknown-linux-gnu/bin'
+        (tools / 'gcc-ld').mkdir(parents=True)
+        for name in ('gcc-ld/ld.lld', 'rust-lld'):
+            (tools / name).write_text('#!/bin/sh\necho LLD\n')
+            (tools / name).chmod(0o755)
+        linker = rust.rust_linker.Linker(root)
+        options = argparse.Namespace(linker=linker, level='0')
+        expected = [f'-Clink-arg=-B{tools}/gcc-ld', '-Clink-arg=-fuse-ld=lld']
+        self.assertEqual(linker.cargo()['CARGO_ENCODED_RUSTFLAGS'].split('\x1f'), expected)
+        for name in ('urustc', 'rustc'):
+            commands = rust.programs.compilations(name, ['minimal'], self.folder, options)
+            self.assertEqual([v for v in commands['minimal'] if str(v).startswith('-Clink-arg')], expected)
+            self.assertNotIn(expected[0], commands['models'])
+        with patch.object(rust.rust_linker, 'bundled', return_value=linker):
+            cmd = rust.cargo_build('cargo', 'urustc', '3', self.folder, 1)
+        self.assertIn('CARGO_ENCODED_RUSTFLAGS=' + '\x1f'.join(expected), cmd)
+        # A C compiler that would use another LLD is told once which one.
+        arm = linker.through('clang', '--target=aarch64-linux-gnu', '-fuse-ld=lld')
+        self.assertEqual(arm.flags, ['-Clinker=clang', '-Clink-arg=--target=aarch64-linux-gnu', *expected])
+        self.assertEqual((arm.identity, linker.flags), (linker.identity, expected))
+
+    def test_mismatched_measurement_is_rejected(self):
+        report = self.folder / 'rows.json'
+        report.write_text(json.dumps(dict(linker=dict(sha256='other'), rows=[])))
+        with self.assertRaisesRegex(ValueError, 'reference linker'):
+            rust.measured_rows(report, argparse.Namespace(identity=dict(sha256='selected')))
+
     def test_paired_rebuilds_share_libraries_and_require_equal_outputs(self):
         for name in ('seed.exe', 'self.exe'):
             (self.folder / name).write_text(name)
@@ -368,7 +416,7 @@ class Measurements(TestCase):
         cargo = shutil.which('cargo')
         rust.subprocess.run([cargo, 'generate-lockfile', '--offline'], cwd=package, check=True, capture_output=True)
         options = argparse.Namespace(workspace=package, level='0', check=False, cargo=[], jobs=2, measure='cpu',
-                                     top=9, worst=9)
+                                     linker=rust.rust_linker.bundled('rustc'), top=9, worst=9)
         with contextlib.redirect_stdout(io.StringIO()):
             builds = [rust.costs.build('rustc', options, self.folder / str(at)) for at in range(2)]
         found = rust.costs.compare(builds, options)
@@ -498,8 +546,9 @@ class Measurements(TestCase):
         cargo = shutil.which('cargo')
         rust.subprocess.run([cargo, 'generate-lockfile', '--offline'], cwd=package, check=True, capture_output=True)
         options = argparse.Namespace(workspace=package, level='0', check=False, cargo=[], jobs=1, measure='cpu',
-                                     top=9, worst=9)
-        with patch.dict(rust.os.environ, {'RUSTFLAGS': '--bogus-ambient-flag'}), contextlib.redirect_stdout(io.StringIO()):
+                                     linker=rust.rust_linker.bundled('rustc'), top=9, worst=9)
+        ambient = dict(RUSTFLAGS='--bogus-ambient-flag', CARGO_ENCODED_RUSTFLAGS='--bogus-ambient-flag')
+        with patch.dict(rust.os.environ, ambient), contextlib.redirect_stdout(io.StringIO()):
             done, failed = rust.costs.build('rustc', options, self.folder / 'bad-run')
         self.assertTrue(any(u[0] == rust.costs.CARGO_FAILURE_NAME for u in failed))
         self.assertTrue(rust.costs.unfinished(['rustc'], [(done, failed)]))

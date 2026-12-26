@@ -79,8 +79,10 @@ the first compiler. For each other compiler, a ratio above 1 means that the firs
 program or compilation costs more. One repeated string instruction can copy many bytes,
 so use the cycles to judge a change in copy instructions. Cycles vary with load.
 
-Compilation includes child processes and the link with the host's `cc`. The library
-row has no link. All compilers use edition 2024, one codegen unit, unwinding, the
+Compilation includes child processes and the link through the host's `cc`.
+Both compilers use the LLD bundled with the reference `rustc`. When comparing
+only urustc versions, the runner finds that toolchain through `rustc` on PATH.
+The library row has no link. All compilers use edition 2024, one codegen unit, unwinding, the
 same optimization level (default 3), and disabled debug assertions and overflow
 checks. `text` is the bytes of code and read-only data that GNU `size` reports.
 A failed command or a different output fails the comparison. `--json` writes the
@@ -93,8 +95,9 @@ instruction. It does not count compilations, because it misses some of rustc's
 processes. Without Valgrind, only CPU time is shown. `--measure` chooses the method.
 
 The hosted suite measures both `-O0` and `-O3` and compares the result with the last
-published one. Its speeds are geometric means of CPU time ratios, without `minimal`
-and `table`, which end within milliseconds. To run it, install Rust 1.98.0 with
+published one. Its speeds are geometric means of CPU time ratios. The compile
+mean covers the library and all six executables once each. Only the runtime mean
+omits `minimal` and `table`, which end within milliseconds. To run it, install Rust 1.98.0 with
 `rust-src` and build urustc:
 
 ```sh

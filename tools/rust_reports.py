@@ -64,8 +64,8 @@ def codegen(document):
     lines = ['Each compiler builds the programs of '
              '[benchmarks/rust-codegen](https://github.com/urustc/urustc/tree/main/validation/suite/benchmarks/'
              'rust-codegen), which must print the same. Times are medians of alternating runs, and speeds are their '
-             f'geometric means, without {" and ".join(f"`{name}`" for name in STARTUP)}, which end within '
-             'milliseconds. '
+             'geometric means. Compilation includes all seven builds and their links. Only the runtime mean omits '
+             f'{" and ".join(f"`{name}`" for name in STARTUP)}, which end within milliseconds. '
              + {'perf': 'Hardware counters', 'cachegrind': 'Cachegrind', 'cpu': 'Nothing'}[
                  document['metadata']['measure']] + ' counted the instructions.', '']
 

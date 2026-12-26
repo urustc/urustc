@@ -18,6 +18,12 @@ Name the compiler under test first, with its libraries installed
 run, because the builds are offline. The workspace itself is not changed, and
 the builds go to a temporary folder unless `--keep` names one.
 
+The runner selects the LLD bundled with the reference `rustc` for all
+compilers. When comparing only urustc versions it uses the `rustc` on PATH.
+The same selection applies to the crate, runtime and standard library suites
+and the workspace rebuilds. The runner records the linker in `effective.json`
+alongside the Cargo profile.
+
 Both the packages and the build scripts use one codegen unit and no debug
 information. `--level` sets the packages' optimization level. Build scripts and
 procedural macros are built at `-O0`, as Cargo's release profile does.

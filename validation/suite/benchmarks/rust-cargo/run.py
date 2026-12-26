@@ -21,6 +21,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
 import benchmark_timing as timing
+import rust_linker
 
 RECORDS = 'RUST_CARGO_COSTS'
 MEASURE = 'RUST_CARGO_MEASURE'
@@ -99,6 +100,7 @@ def run_cargo(compiler, options, folder, extra=()):
     # Strip any ambient flag overrides even if passed inadvertently; only explicit profile/wrapper vars apply.
     for forbidden in ('RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTDOCFLAGS', 'RUSTUP_TOOLCHAIN'):
         env.pop(forbidden, None)
+    env |= options.linker.cargo()
     env |= {f'CARGO_PROFILE_RELEASE_{name}': value for name, value in profile.items()}
     # LLVM recurses deeply over large functions in one codegen unit.
     env |= {'RUST_MIN_STACK': str(256 << 20), 'RUSTC': compiler, 'RUSTC_WRAPPER': str(Path(__file__).resolve()),
@@ -106,7 +108,8 @@ def run_cargo(compiler, options, folder, extra=()):
     command = ['cargo', 'check' if options.check else 'build', '--release', '--offline', '--locked', '--keep-going',
                '--target-dir', str(folder / 'target'), *(['--jobs', str(options.jobs)] if options.jobs else []),
                *options.cargo]
-    (folder / 'effective.json').write_text(json.dumps(dict(command=command, profile=profile, compiler=compiler), indent=1) + '\n')
+    effective = dict(command=command, profile=profile, compiler=compiler, linker=options.linker.identity)
+    (folder / 'effective.json').write_text(json.dumps(effective, indent=1) + '\n')
     started = time.monotonic()
     run = subprocess.run(command, cwd=options.workspace, env=env, capture_output=True, text=True)
     seconds = time.monotonic() - started
@@ -223,6 +226,7 @@ def main():
     options = parser.parse_args()
     options.measure = options.measure or ('instructions' if timing.has_counters() else 'cpu')
     compilers = [str(Path(path).resolve()) if '/' in path else path for path in options.compiler]
+    options.linker = rust_linker.for_compilers(compilers)
     with tempfile.TemporaryDirectory(prefix='rust-cargo-') as scratch:
         folder = (options.keep or Path(scratch)).resolve()
         builds = [build(compiler, options, folder / str(at)) for at, compiler in enumerate(compilers, 1)]

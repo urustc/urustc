@@ -21,6 +21,7 @@ import tempfile
 SUITE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SUITE / 'scripts'))
 import benchmark_timing as timing
+import rust_linker
 
 spec = importlib.util.spec_from_file_location('rust_cargo_costs', SUITE / 'benchmarks/rust-cargo/run.py')
 costs = importlib.util.module_from_spec(spec)
@@ -67,7 +68,7 @@ class Library:
     """The builds of the library by both compilers, in a folder of their own."""
 
     def __init__(self, args, directory):
-        self.directory, self.measure = directory, args.measure
+        self.directory, self.measure, self.linker = directory, args.measure, args.linker
         self.rustc = Path(args.rustc).resolve()
         source = Path(args.urustc).resolve()
         installed = source.parents[1] / 'lib'
@@ -100,7 +101,7 @@ class Library:
         folder = self.directory / 'rustc'
         shutil.rmtree(folder, ignore_errors=True)
         options = argparse.Namespace(
-            workspace=self.client, level='3', check=False, jobs=1, measure=self.measure,
+            workspace=self.client, level='3', check=False, jobs=1, measure=self.measure, linker=self.linker,
             cargo=[*self.vendored, '-Zbuild-std=std,test', '-Zbuild-std-features=panic-unwind', '--target', TARGET])
         done, failed = costs.build(str(self.rustc), options, folder, environment(self.directory, **self.cargo))
         try:
@@ -176,13 +177,15 @@ def main():
     parser.add_argument('--measure', choices=list(costs.MEASURES), help='default: instructions, or CPU time without `perf`')
     parser.add_argument('--json', type=Path, help='write the measurements to this file')
     args = parser.parse_args()
+    args.linker = rust_linker.bundled(args.rustc)
     args.measure = args.measure or ('instructions' if timing.has_counters() else 'cpu')
     with tempfile.TemporaryDirectory(prefix='rust-std-') as scratch:
         library = Library(args, Path(scratch).resolve())
         rows = timing.observations(library.run, 'rustc', 'urustc', args.blocks)
     found = compare(rows, args.measure)
     if args.json:
-        args.json.write_text(json.dumps(dict(measure=args.measure, **found, samples=rows), indent=1) + '\n')
+        result = dict(measure=args.measure, linker=args.linker.identity, **found, samples=rows)
+        args.json.write_text(json.dumps(result, indent=1) + '\n')
     table(found, args.measure)
     return 0
 

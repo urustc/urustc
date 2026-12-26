@@ -36,6 +36,7 @@ import library_benchmark_badges as badges
 import public_benchmarks as public
 import rust_reports as reports
 from rust_reports import STARTUP
+import rust_linker
 import rustc_perf
 
 
@@ -68,6 +69,7 @@ CACHE = ROOT / 'target/rustc-perf'
 def cargo_build(cargo, compiler, level, target, jobs):
     """The command of a clean build of this workspace in its release profile."""
     env = clean_environment(RUSTC=str(compiler), CARGO_INCREMENTAL='0', CARGO_PROFILE_RELEASE_OPT_LEVEL=level)
+    env |= rust_linker.bundled(Path(cargo).with_name('rustc')).cargo()
     return ['env', '-i', *(f'{name}={value}' for name, value in env.items()), str(cargo), 'build', '--release',
             '--offline', '--locked', *PACKAGE, '--jobs', str(jobs), '--target-dir', str(target)]
 
@@ -129,7 +131,7 @@ def clean_builds(directory, compilers, level, args, cargo):
 def unit_costs(directory, compilers, level, args):
     """What each compiler costs on every unit of the same build."""
     options = argparse.Namespace(workspace=ROOT, level=level, check=False, cargo=PACKAGE, jobs=args.jobs,
-                                 measure=args.measure, top=LARGEST, worst=FURTHEST)
+                                 measure=args.measure, linker=args.linker, top=LARGEST, worst=FURTHEST)
     builds = []
     for at, compiler in enumerate(compilers):
         with TemporaryDirectory(dir=directory) as folder:
@@ -176,6 +178,8 @@ def measured(args):
     print(f'measuring with {args.measure}', flush=True)
     try:
         with TemporaryDirectory(prefix='work-', dir=args.output) as directory:
+            args.linker = rust_linker.bundled(pinned.rustc)
+            document['metadata']['linker'] = args.linker.identity
             run(args, document, Path(directory), pinned)
     except (RuntimeError, ValueError, OSError, SystemExit) as error:
         document['status'] = str(error)
@@ -222,10 +226,17 @@ def codegen(args, document, directory, pinned):
             result = subprocess.run(command, stdout=table, stderr=subprocess.PIPE, text=True)
         if result.returncode:
             raise RuntimeError(f'-O{level}: {result.stderr[-2000:]}')
-        document['levels'][level] = json.loads(rows.read_text())['rows']
+        document['levels'][level] = measured_rows(rows, args.linker)['rows']
         for kind, name in (('compile', f'compile-O{level}'), ('run', f'runtime-O{level}')):
             document['speeds'][name] = 1 / public.geomean(cpu_ratios(document['levels'][level], kind))
     document['speeds']['runtime'] = document['speeds'].pop('runtime-O3')
+
+
+def measured_rows(path, linker):
+    data = json.loads(path.read_text())
+    if data.get('linker') != linker.identity:
+        raise ValueError('benchmark did not report the same reference linker')
+    return data
 
 
 def script(args, directory, suite, *options):
@@ -238,7 +249,7 @@ def script(args, directory, suite, *options):
         result = subprocess.run(command, stdout=output, stderr=subprocess.STDOUT, env=os.environ | {'TMPDIR': str(directory)})
     if result.returncode:
         raise RuntimeError(f'{suite} failed: {log.read_text()[-2000:]}')
-    return json.loads(found.read_text())
+    return measured_rows(found, args.linker)
 
 
 def standard_library(args, document, directory, pinned):
@@ -290,6 +301,7 @@ def time_programs(args):
     if document['suite'] != 'rust-arm' or document['status'] != 'complete':
         raise SystemExit(f'{path} is not a complete result of the suite rust-arm')
     args.output, data = args.artifact, document['metadata']
+    args.linker = argparse.Namespace(identity=data.get('linker'))
     data.update(built_on=data.get('built_on', data['cpu']), cpu=public.cpu_model(), blocks=args.blocks)
     with TemporaryDirectory(prefix='work-', dir=args.artifact) as directory:
         document['programs'] = script(args, Path(directory), 'rust-runtime', '--frozen', args.artifact / 'programs',
@@ -359,13 +371,15 @@ def absolute_costs(document):
 
 
 def _settings_compatible(before, now):
-    """Whether two runs share processor model, measurement method, job count and pinned manifest."""
+    """Whether the measured runs have comparable settings."""
     if before.get('cpu') != now.get('cpu'):
         return False, 'different processor'
     if before.get('measure') != now.get('measure'):
         return False, 'different measurement method'
     if before.get('jobs') != now.get('jobs'):
         return False, 'different job count'
+    if before.get('linker') != now.get('linker'):
+        return False, 'different linker or unrecorded linker'
     if before.get('rustc_perf_commit') != now.get('rustc_perf_commit'):
         return False, 'different rustc-perf commit'
     return True, None
@@ -425,7 +439,8 @@ def changes(document, earlier):
                  f'{speed / past["speeds"][name] - 1:+.1%}']
                 for name, speed in document.get('speeds', {}).items() if past.get('speeds', {}).get(name)]
     old, steady = absolute_costs(past), 0
-    for name, (value, local, notable) in absolute_costs(document).items():
+    costs = absolute_costs(document) if before.get('linker') == now.get('linker') else {}
+    for name, (value, local, notable) in costs.items():
         if name not in old or (local and not compatible) or (
                 not local and before.get('measure') != now.get('measure')):
             continue
@@ -446,6 +461,8 @@ def markdown(document):
     lines = [f'# {SUITES[document["suite"]][1]}', '',
              f'Measured compiler: urustc at `{data["revision"][:9]}`{" with local changes" if data["dirty"] else ""}. '
              f'Reference: {data["rustc"]}. CPU: {data["cpu"]}. Jobs: {data["jobs"]}.', '']
+    if linker := data.get('linker'):
+        lines += [f'Both compilers use `{linker["version"]}` (rust-lld SHA-256 `{linker["sha256"]}`).', '']
     if built_on := data.get('built_on'):
         lines += [f'The programs were compiled on {built_on}, which is what the cost of compiling refers to.', '']
     if document['status'] != 'complete':

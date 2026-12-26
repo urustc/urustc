@@ -51,7 +51,8 @@ Build both revisions with the same toolchain and unmodified release profile
 in separate target directories. Run the [local check](../tools/compile_gate.py)
 from the repository root on Linux x86-64 with GNU time and `perf` user counters.
 Choose `--suite rust`, `--suite cpp` or `--suite both`. Rust needs the pinned
-`rust-src` component. Use a new output directory each time.
+`rust-src` component and the toolchain’s bundled LLD. The Rust client links
+with that LLD on both sides. The sample header records its version and hashes. Use a new output directory each time.
 
 ```sh
 # In each checkout, with a separate CARGO_TARGET_DIR if needed

@@ -21,6 +21,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / 'scripts'))
 import benchmark_timing as timing
+import rust_linker
 import public_benchmarks as public
 
 # How to measure, the two costs that the table then shows, and what a column counts as one.
@@ -113,7 +114,7 @@ def compilations(compiler, programs, folder, args):
     for name in programs:
         source, flags = SOURCES.get(name, (f'{name}.rs', []))
         (folder / source).write_bytes((HERE / source).read_bytes())
-        commands[name] = [*options, *flags, '--extern', 'models=libmodels.rlib', source, '-o', name]
+        commands[name] = [*options, *args.linker.flags, *flags, '--extern', 'models=libmodels.rlib', source, '-o', name]
     return commands
 
 
@@ -165,6 +166,7 @@ def main():
     programs = list(dict.fromkeys(CASES[case][0] for case in cases))
     args.measure = args.measure or usual_method()
     args.compiler = [str(Path(path).resolve()) if '/' in path else path for path in args.compiler]
+    args.linker = rust_linker.for_compilers(args.compiler)
     # Cachegrind's count of a command never varies, and its CPU time is not the command's.
     args.once = args.measure == 'cachegrind'
     args.repeated = 'cpu' if args.once else args.measure
@@ -182,7 +184,7 @@ def main():
         table |= {('run', case): execute(case, folders, args) for case in cases}
     if args.json:
         args.json.write_text(json.dumps({
-            'level': args.level, 'measure': args.measure, 'compilers': args.compiler,
+            'level': args.level, 'measure': args.measure, 'compilers': args.compiler, 'linker': args.linker.identity,
             'rows': [{'kind': kind, 'name': name, 'values': values} for (kind, name), values in table.items()],
         }, indent=1) + '\n')
     show(table, args.compiler, args.measure)

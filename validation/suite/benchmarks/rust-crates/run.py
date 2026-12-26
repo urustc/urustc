@@ -24,6 +24,7 @@ SUITE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SUITE / 'scripts'))
 import benchmark_timing as timing
 import public_benchmarks as public
+import rust_linker
 import rustc_perf
 
 spec = importlib.util.spec_from_file_location('rust_cargo_costs', SUITE / 'benchmarks/rust-cargo/run.py')
@@ -91,7 +92,8 @@ class Crate:
 
     def options(self, jobs):
         return argparse.Namespace(workspace=self.source, level=self.level, check=False, jobs=jobs,
-                                  measure=self.args.measure, cargo=self.settings.get('cargo_opts', '').split())
+                                  measure=self.args.measure, linker=self.args.linker,
+                                  cargo=self.settings.get('cargo_opts', '').split())
 
     def cold(self, label):
         """Builds everything, and returns the cost of each unit, failed units, outputs and elapsed seconds."""
@@ -212,6 +214,7 @@ def main():
     parser.add_argument('--logs', type=Path, help='keep the output of the builds in this folder')
     parser.add_argument('--json', type=Path, help='write the measurements to this file')
     args = parser.parse_args()
+    args.linker = rust_linker.bundled(args.rustc)
     args.measure = args.measure or ('instructions' if timing.has_counters() else 'cpu')
     args.cache, args.cargo = args.cache.resolve(), Path(args.rustc).resolve().with_name('cargo')
     compilers = {'urustc': str(Path(args.urustc).resolve()), 'rustc': str(Path(args.rustc).resolve())}
@@ -226,7 +229,8 @@ def main():
             with tempfile.TemporaryDirectory(prefix='rust-crates-') as scratch:
                 rows.append(Crate(name, source, level, compilers, args, Path(scratch).resolve()).measure())
             if args.json:
-                args.json.write_text(json.dumps(dict(measure=args.measure, rows=rows), indent=1) + '\n')
+                result = dict(measure=args.measure, linker=args.linker.identity, rows=rows)
+                args.json.write_text(json.dumps(result, indent=1) + '\n')
     table(rows, args.measure)
     return 0
 

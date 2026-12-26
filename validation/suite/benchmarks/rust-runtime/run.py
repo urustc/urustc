@@ -32,6 +32,7 @@ sys.path[:0] = [str(SUITE / 'scripts'), str(SUITE / 'rust-course')]
 import benchmark_timing as timing
 import cross
 import public_benchmarks as public
+import rust_linker
 import rustc_perf
 
 spec = importlib.util.spec_from_file_location('rust_crates', SUITE / 'benchmarks/rust-crates/run.py')
@@ -62,26 +63,19 @@ def sources(cache, cargo, names, work, target=rustc_perf.TARGET):
     return folders
 
 
-def tools(target):
-    """The variables with which Cargo links programs for `target`, and build scripts compile C for it.
-
-    lodepng's build script runs `make`, which knows no variable for one target.
-    """
-    linker, *options = command = cross.tool(target, 'LINKER', cross.LINKERS[target])
-    return {f'CARGO_TARGET_{target.upper().replace("-", "_")}_RUSTFLAGS':
-            ' '.join([f'-Clinker={linker}', *(f'-Clink-arg={option}' for option in options)]),
-            'CC': ' '.join(option for option in command if not option.startswith('-fuse-ld'))}
-
-
 def build(name, folder, label, level, args, directory):
     """The executable that one compiler makes, the CPU time of each unit and that of the clock, and the errors instead."""
     cargo_args = ['--features', 'benchlib/borrowed-results'] if name in BORROWED_RESULTS else []
     env, made = rustc_perf.environment(args.cache, args.cargo), directory / 'target/release'
+    linker = args.linker
     if args.target:
         cargo_args += ['--target', args.target]
-        env |= tools(args.target)
-        made = directory / f'target/{args.target}/release'
-    options = argparse.Namespace(workspace=folder, level=level, check=False, jobs=args.jobs, measure='cpu', cargo=cargo_args)
+        command = cross.tool(args.target, 'LINKER', cross.LINKERS[args.target])
+        # lodepng's build script runs `make`, which knows no variable for one target.
+        env['CC'] = ' '.join(option for option in command if not option.startswith('-fuse-ld'))
+        linker, made = linker.through(*command), directory / f'target/{args.target}/release'
+    options = argparse.Namespace(workspace=folder, level=level, check=False, jobs=args.jobs, measure='cpu',
+                                 linker=linker, cargo=cargo_args)
     directory.mkdir(parents=True)
     started = time.monotonic()
     done, failed = crates.costs.build(args.compilers[label], options, directory, env)
@@ -293,14 +287,16 @@ def main():
         parser.error('building the programs needs both compilers and --cache')
     if args.target and not args.freeze:
         parser.error('--target needs --freeze')
+    linker = json.loads((args.frozen / FROZEN).read_text()).get('linker') if args.frozen else None
+    if not args.frozen:
+        args.linker = rust_linker.bundled(args.rustc)
+        linker = args.linker.identity
     rows = []
     with tempfile.TemporaryDirectory(prefix='rust-runtime-') as scratch:
         for row in (run_frozen if args.frozen else run)(args, Path(scratch).resolve(), known):
             rows.append(row)
-            if args.json:
-                args.json.write_text(json.dumps(dict(rows=rows), indent=1) + '\n')
-            if args.freeze:
-                (args.freeze / FROZEN).write_text(json.dumps(dict(rows=rows), indent=1) + '\n')
+            for path in filter(None, (args.json, args.freeze and args.freeze / FROZEN)):
+                path.write_text(json.dumps(dict(rows=rows, linker=linker), indent=1) + '\n')
     table(rows)
     return 0
 
