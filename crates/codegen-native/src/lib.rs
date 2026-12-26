@@ -24,8 +24,8 @@ pub mod aarch64_arguments_cpp;
 pub mod aarch64_assembler_cpp;
 #[path = "aarch64/assembler.rs"]
 pub mod aarch64_assembler_h;
-#[path = "aarch64/assembler_neon.rs"]
-pub mod aarch64_assembler_neon_cpp;
+#[path = "aarch64/simd.rs"]
+pub mod aarch64_assembler_simd;
 #[path = "aarch64/assembly.rs"]
 pub mod aarch64_assembly_cpp;
 #[path = "aarch64/atomic.rs"]

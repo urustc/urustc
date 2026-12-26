@@ -653,18 +653,24 @@ pub(super) fn assembly_extension(
         }
         b"lsui" | b"nolsui" => features.lsui = name[0] != b'n',
         b"crc" | b"nocrc" => features.crc = name[0] != b'n',
-        b"crypto" | b"nocrypto" | b"aes" | b"noaes" => {
-            features.crypto = name[0] != b'n';
-            if features.crypto {
+        _ => {
+            let (base, on) = match name.strip_prefix(b"no") {
+                Some(base) => (base, false),
+                None => (name, true),
+            };
+            let Some(extension) = Extension::named(base) else {
+                return Err(cursor.fail(&ByteString::concat(
+                    b"unsupported AArch64 assembler extension ",
+                    name,
+                )?));
+            };
+            if on {
+                features.extensions = features.extensions.with(extension);
                 features.fp = true;
                 features.neon = true;
+            } else {
+                features.extensions = features.extensions.without(extension);
             }
-        }
-        _ => {
-            return Err(cursor.fail(&ByteString::concat(
-                b"unsupported AArch64 assembler extension ",
-                name,
-            )?));
         }
     }
     Ok(())
@@ -701,6 +707,10 @@ pub fn set_assembly_features(
             )?));
         }
         features.lse = profile[4] == b'9' || (profile[4] == b'8' && profile.len() > 5);
+        // Version 9.n has what 8.n+5 has.
+        let minor = profile.get(6).map_or(0, |digit| digit - b'0');
+        let minor = if profile[4] == b'9' { minor + 5 } else { minor };
+        features.extensions = Extension::of_version(minor);
     }
     while cursor.take(b'+') {
         assembly_extension(features, cursor)?;

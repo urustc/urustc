@@ -134,9 +134,27 @@ from the labels that delimit each instruction sequence. Resolve backward
 label distances when a macro uses them for a repetition count or condition.
 Check both source input and the serialized LowIR packet.
 
+Assemble the floating-point and Advanced SIMD instructions from a table.
+Read all operands of a line first. An arrangement such as `4s` gives the
+element size and the lane count, `s0` is a scalar of that size and `v0.s[1]`
+is a lane. A row then needs a name, the relation between its operands, the
+encoding with its variable fields zero, and the element sizes it takes. Most
+instructions share a few relations: all operands alike, a result of twice or
+half the width (a name that ends in `2` takes the upper half of the narrow
+register), a lane as the last source, or a shift count. A name can have
+several rows. `sqshl` shifts by a register or a constant, and `fcvtzs` writes
+a vector register or a general one. Half precision has encodings of its own.
+Refuse a line that no row takes, and an instruction whose extension neither
+`.arch` nor `.arch_extension` names.
+
+The vector instruction control has every form with its expected word.
+Disassemble random words with an independent tool and assemble the text again
+to find what it misses.
+
 ```sh
 make -C pa39 check TEST=tests/control/300-integrated-assembly.t
 make -C pa39 check TEST=tests/control/300-integrated-inline.t
+make -C pa39 check TEST=tests/control/300-vector-instructions.t
 ```
 
 The LowIR [unwinding invocation property](../assembly/assembly.md#unwinding-invocations)

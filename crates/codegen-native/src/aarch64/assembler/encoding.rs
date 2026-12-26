@@ -1,5 +1,5 @@
 use super::{
-    aarch64_assembler_h::{AssemblyFeatures, AssemblyWord, assemble_neon, extract_neon_lane},
+    aarch64_assembler_h::{AssemblyFeatures, AssemblyWord, Extension, assemble_simd, uses_simd},
     aarch64_error_h::AArch64Error,
     aarch64_link_h::*,
     aarch64_logical_immediate_h::logical_immediate,
@@ -135,7 +135,7 @@ fn relocated(
     Ok(AssemblyWord::new(u32::from_le_bytes(field), 0, 0, 0))
 }
 
-fn condition_code(name: &[u8]) -> u32 {
+pub(super) fn condition_code(name: &[u8]) -> u32 {
     const NAMES: &[&[u8]] = &[
         b"eq", b"ne", b"cs", b"cc", b"mi", b"pl", b"vs", b"vc", b"hi", b"ls", b"ge", b"lt", b"gt",
         b"le", b"al", b"nv",
@@ -681,14 +681,6 @@ fn r#move(
             0,
         ));
     }
-    if register_spelling(cursor, b"v", true) {
-        if dest.stack {
-            return Err(cursor.fail_literal(
-                b"AArch64 SIMD lane extraction requires a general-purpose destination",
-            ));
-        }
-        return extract_neon_lane(cursor, symbols, dest.number, dest.wide);
-    }
     let source = gpr(cursor, symbols)?;
     if source.wide != dest.wide
         || ((source.stack || dest.stack)
@@ -1054,45 +1046,6 @@ fn transfer_register(
         vector: false,
         stack: reg.stack,
     })
-}
-
-fn float_move(
-    cursor: &mut ModuleCursor<'_>,
-    symbols: &dyn SymbolLookup,
-    enabled: bool,
-) -> Result<AssemblyWord, ModuleError> {
-    if !enabled {
-        return Err(cursor.fail_literal(b"AArch64 fmov requires the fp extension"));
-    }
-    let dest = transfer_register(cursor, symbols)?;
-    comma(cursor)?;
-    let source = transfer_register(cursor, symbols)?;
-    if (!dest.vector && !source.vector)
-        || dest.stack
-        || source.stack
-        || dest.scale != source.scale
-        || !matches!(dest.scale, 2 | 3)
-    {
-        return Err(cursor.fail_literal(b"invalid registers for AArch64 fmov"));
-    }
-    let wide = dest.scale == 3;
-    let transfer = match (dest.vector, wide) {
-        (true, true) => Op::FmovDX,
-        (true, false) => Op::FmovSW,
-        (false, true) => Op::FmovXD,
-        (false, false) => Op::FmovWS,
-    };
-    let op = if dest.vector && source.vector {
-        bits(Op::FmovFP) | (u32::from(wide) << 22)
-    } else {
-        bits(transfer)
-    };
-    Ok(AssemblyWord::new(
-        op | (source.number << 5) | dest.number,
-        0,
-        0,
-        0,
-    ))
 }
 
 fn load_store(
@@ -2405,31 +2358,6 @@ const kAddressTranslations: &[SystemOperation] = &[
     },
 ];
 
-fn uses_neon(mnemonic: &[u8], cursor: &mut ModuleCursor<'_>) -> bool {
-    if matches!(
-        mnemonic,
-        b"ld1"
-            | b"st1"
-            | b"movi"
-            | b"uzp1"
-            | b"uzp2"
-            | b"shl"
-            | b"sri"
-            | b"ext"
-            | b"pmull"
-            | b"pmull2"
-    ) {
-        return true;
-    }
-    if !matches!(
-        mnemonic,
-        b"mov" | b"add" | b"sub" | b"and" | b"orr" | b"eor" | b"rev32"
-    ) {
-        return false;
-    }
-    register_spelling(cursor, b"vd", true)
-}
-
 pub fn assemble_word(
     mnemonic: &[u8],
     cursor: &mut ModuleCursor<'_>,
@@ -2442,13 +2370,8 @@ pub fn assemble_word(
     if uses_sme(mnemonic, cursor) {
         return sme_instruction(mnemonic, cursor, symbols, features.sme);
     }
-    if uses_neon(mnemonic, cursor) {
-        if !features.neon {
-            return Err(
-                cursor.fail_literal(b"AArch64 SIMD instructions require the simd extension")
-            );
-        }
-        return assemble_neon(mnemonic, cursor, symbols, features);
+    if uses_simd(mnemonic, cursor) {
+        return assemble_simd(mnemonic, cursor, symbols, features);
     }
     if mnemonic == b".inst" {
         let value = immediate(cursor, symbols)?;
@@ -2689,20 +2612,6 @@ fn assemble_data_instruction(
     }
     if mnemonic == b"mov" {
         return r#move(cursor, symbols);
-    }
-    if mnemonic == b"fmov" {
-        return float_move(cursor, symbols, features.fp);
-    }
-    if mnemonic == b"umov" {
-        if !features.neon {
-            return Err(cursor.fail_literal(b"AArch64 umov requires the simd extension"));
-        }
-        let dest = gpr(cursor, symbols)?;
-        if dest.stack {
-            return Err(cursor.fail_literal(b"AArch64 umov requires a general-purpose destination"));
-        }
-        comma(cursor)?;
-        return extract_neon_lane(cursor, symbols, dest.number, dest.wide);
     }
     if matches!(mnemonic, b"movz" | b"movk" | b"movn") {
         let op = match mnemonic {
