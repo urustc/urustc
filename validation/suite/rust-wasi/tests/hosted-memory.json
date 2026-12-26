@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "wasm32-wasip1",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/memory/main.rs",
+  "source_sha256": "512322c35f1e7c8e77cc055593ddf545833d54c73bd0453d51a0ca5afbfe2a78",
+  "stdout": "true\n3\ntrue\ntrue 10485760\n(2147483647, 4294967295, 10000000000, 255, 10000000000)\n(-2147483648, 0, -10000000000, 0, -10000000000)\n(0, 0, 0, 0, 0)\n(2147483647, 4294967295, 9223372036854775807, 255, 170141183460469231731687303715884105727)\n(0, 0, 0, 0, 0)\n18446744073709551614 1\n250 4\nOk(255) Err(7)\nOk(1)\n5 1099511627776\ntrue 6\nfalse fffffffd\n[1, 2, 3] false\nonce\ntable!\n[5]\n[\"first\", \"10\"]\n"
+}

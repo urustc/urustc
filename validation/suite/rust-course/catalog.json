@@ -1155,7 +1155,7 @@
       "feature": "rust-aarch64",
       "origin": "rust-aarch64",
       "title": "Rust for Arm64 Linux",
-      "test_files": 43,
+      "test_files": 50,
       "cases": 0,
       "suite": "cross",
       "inputs": {
@@ -1170,6 +1170,30 @@
         "atomics",
         "what the target refuses",
         "Cargo builds for another target",
+        "programs of the earlier lessons"
+      ],
+      "handout": "README.md"
+    },
+    {
+      "feature": "rust-wasi",
+      "origin": "rust-wasi",
+      "title": "Rust for WASI",
+      "test_files": 31,
+      "cases": 0,
+      "suite": "cross",
+      "inputs": {
+        "tests": null
+      },
+      "mode": "--emit-lowir",
+      "scope": "A target that is not Linux: words of 32 bits, the C convention of WebAssembly, imports from the host, panics that nothing catches, core::arch::wasm32, and modules that the compiler links itself",
+      "test_families": [
+        "words and layouts",
+        "calls and imports",
+        "files, streams and clocks",
+        "vectors and memory",
+        "panics",
+        "what the target refuses",
+        "Cargo builds and a module without main",
         "programs of the earlier lessons"
       ],
       "handout": "README.md"
@@ -1886,6 +1910,18 @@
       "scope": "Everything that the frontend decides by the target, chosen with --target, over a backend for Arm64.",
       "requirements": [],
       "exit": "The programs of the earlier lessons do on Arm64 what they do on x86-64, and those of this lesson what the pinned rustc makes of them.",
+      "manifest": "tests/suite.json"
+    },
+    {
+      "id": "wasi-target",
+      "owner": "rust-wasi",
+      "title": "Rust for WASI",
+      "depends_on": [
+        "second-target"
+      ],
+      "scope": "What depends on the width of a word, on an operating system and on ELF, over a backend for WebAssembly.",
+      "requirements": [],
+      "exit": "The programs of the earlier lessons do in a module what they do on Linux, except for those that need threads, a caught panic or 64 bits, and those of this lesson what the pinned rustc makes of them.",
       "manifest": "tests/suite.json"
     },
     {

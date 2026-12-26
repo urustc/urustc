@@ -1,0 +1,12 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+counter = { path = "../counter" }
+shout = { path = "../shout" }
+
+# Cargo asks the compiler for the configuration of the target.
+[target.'cfg(all(target_os = "wasi", target_pointer_width = "32"))'.dependencies]
+table = { path = "../table" }

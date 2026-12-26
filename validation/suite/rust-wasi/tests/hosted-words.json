@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "wasm32-wasip1",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/words/main.rs",
+  "source_sha256": "cda7f30455d54153231283559233a458045f7ac72d3957bd1856fb9111ffbdf4",
+  "stdout": "4294967295 (4294967294, true) (\"constant\", [1, 2, 3]) [1, \"two\", 3.5]\n1 first 7\n2 second 4294967295\n[1, 4294967024, 4294963455, 4043309055]\n(None, 2147483650, None)\n23456789 23456789 591751049\n-1 4294967295\nErr(TryFromIntError(PosOverflow)) Ok(4294967295)\n8332500\n100\n20 80\n40\n[(\"one\", 3), (\"three\", 1), (\"two\", 2)]\n[4, 60]\ntrue\n"
+}

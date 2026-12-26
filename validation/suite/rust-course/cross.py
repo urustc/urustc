@@ -11,19 +11,24 @@ from cargo_suite import Pinned, plain, same
 from installed import (HERE, HOST, Failure, Target, clean_environment, compile_program, execute,
                        hosted, install_for, shown)
 
+# Modules for WASI are linked by the compiler itself.
 LINKERS = {'aarch64-unknown-linux-gnu': (
     ['aarch64-linux-gnu-gcc'], ['clang', '--target=aarch64-linux-gnu', '-fuse-ld=lld'])}
-RUNNERS = {'aarch64-unknown-linux-gnu': (['qemu-aarch64', '-L', '/usr/aarch64-linux-gnu'],)}
+RUNNERS = {'aarch64-unknown-linux-gnu': (['qemu-aarch64', '-L', '/usr/aarch64-linux-gnu'],),
+           # The folder that a program starts in is the only one it may open.
+           'wasm32-wasip1': (['wasmtime', 'run', '--dir=.'],)}
+# Wasmtime's status for a module that a trap ended.
+ABORTS = {'wasm32-wasip1': 134}
 
 
 def tool(target, kind, usual):
-    """The command that a variable of Cargo names, or the first of the usual ones here."""
+    """The command that a variable of Cargo names, or the first of the usual ones here, by its path:
+    a program runs without any variable, so without `PATH` too."""
     variable = f"CARGO_TARGET_{target.upper().replace('-', '_')}_{kind}"
-    if named := os.environ.get(variable):
-        return named.split()
-    for command in usual:
-        if shutil.which(command[0]):
-            return command
+    named = os.environ.get(variable)
+    for command in [named.split()] if named else usual:
+        if path := shutil.which(command[0]):
+            return [path, *command[1:]]
     names = ' or '.join(command[0] for command in usual)
     raise Failure(f'programs for {target} need {names}, or another command in {variable}')
 
@@ -32,9 +37,12 @@ def tools(name):
     """How programs for the target `name` are linked and run."""
     if name == HOST.name:
         return HOST
-    linker, *options = tool(name, 'LINKER', LINKERS[name])
-    linking = (f'-Clinker={linker}', *(f'-Clink-arg={option}' for option in options))
-    return Target(name, linking, tuple(tool(name, 'RUNNER', RUNNERS[name])))
+    linking = ()
+    if name in LINKERS:
+        linker, *options = tool(name, 'LINKER', LINKERS[name])
+        linking = (f'-Clinker={linker}', *(f'-Clink-arg={option}' for option in options))
+    runner = tuple(tool(name, 'RUNNER', RUNNERS[name]))
+    return Target(name, linking, runner, ABORTS.get(name, HOST.abort))
 
 
 def other_target(driver, target, folder):
@@ -60,6 +68,15 @@ def workspace(driver, target, source, folder):
     declared = json.loads((source / 'expected.json').read_bytes())
     for command, text in declared.items():
         verb, *rest = command.split()
+        if verb == 'invoke':
+            # A host calls a function of a module that has no `main`.
+            module, function, *numbers = rest
+            path = folder / 'target' / target.name / 'debug' / f'{module}.wasm'
+            result = execute([*target.runner, '--invoke', function, path, *numbers], folder, env)
+            if result.returncode:
+                raise Failure(f'{command} exited {result.returncode}: {shown(result.stderr)}')
+            same(command, text, result.stdout.decode())
+            continue
         result = execute([Pinned().cargo, verb, '--offline', '--locked', '--quiet',
                           '--target', target.name, *rest], folder / 'workspace', env, timeout=600)
         if result.returncode:
@@ -78,8 +95,11 @@ def cross(lesson):
     yield 'another target', lambda work: other_target(driver, target, work)
     yield 'tests/workspace', lambda work: workspace(driver, target, tests / 'workspace', work)
     left_out = {name for names in suite['left_out'].values() for name in names}
+    outputs = suite.get('outputs', {})
     rows = json.loads((HERE / 'catalog.json').read_bytes())['lessons']
     for row in rows[:[row['feature'] for row in rows].index(suite['stage'])]:
+        if row['suite'] == 'cross':
+            continue
         folder = lesson.group.parent / row.get('directory', row['feature'])
         for path in sorted((folder / 'tests').glob('hosted-*.json')):
             name = f"{row['origin']}/{path.stem.removeprefix('hosted-')}"
@@ -87,6 +107,7 @@ def cross(lesson):
                 left_out.remove(name)
                 continue
             yield (str(path.relative_to(lesson.group.parent)),
-                   lambda work, path=path: hosted(driver, path, work, target))
+                   lambda work, path=path, name=name:
+                   hosted(driver, path, work, target, outputs.get(name)))
     if left_out:
         raise Failure(f"no program has the name {', '.join(sorted(left_out))}")

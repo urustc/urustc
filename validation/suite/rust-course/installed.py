@@ -19,8 +19,8 @@ import time
 
 HERE = Path(__file__).resolve().parent
 # What programs are compiled for: the target's name, the compiler's options that choose its
-# linker, and the command that runs a program of it here.
-Target = namedtuple('Target', 'name linking runner')
+# linker, the command that runs a program of it here, and the status of one that aborts.
+Target = namedtuple('Target', 'name linking runner abort', defaults=(-signal.SIGABRT,))
 HOST = Target(f'{platform.machine()}-unknown-linux-gnu', (), ())
 # The target that the programs of most lessons declare.
 TARGET = 'x86_64-unknown-linux-gnu'
@@ -72,7 +72,7 @@ def rust_library():
 
 def clean_environment(**extra):
     """The variables a compiler or program may depend on, and no others."""
-    kept = ('PATH', 'HOME', 'RUSTUP_HOME', 'CARGO_HOME', 'RUSTUP_TOOLCHAIN', 'TMPDIR')
+    kept = ('PATH', 'HOME', 'RUSTUP_HOME', 'CARGO_HOME', 'RUSTUP_TOOLCHAIN', 'TMPDIR', 'WASI_SDK_PATH')
     env = {name: os.environ[name] for name in kept if name in os.environ}
     return env | {'LC_ALL': 'C.UTF-8'} | extra
 
@@ -178,13 +178,13 @@ def compile_program(command, cwd, env=None, status=0, message=None):
     return result
 
 
-def run_program(program, spec, stdout, repeats=1, runner=()):
+def run_program(program, spec, stdout, repeats=1, target=HOST):
     """Runs a program in an empty folder and compares what it does."""
-    expected = -signal.SIGABRT if spec.get('status') == 'abort' else spec.get('status', 0)
+    expected = target.abort if spec.get('status') == 'abort' else spec.get('status', 0)
     env = spec.get('env', {})
     for _ in range(repeats):
         with tempfile.TemporaryDirectory(prefix='run-', dir=program.parent) as folder:
-            result = execute([*runner, program, *spec.get('args', [])], folder, env,
+            result = execute([*target.runner, program, *spec.get('args', [])], folder, env,
                              spec.get('stdin', '').encode())
             left = os.listdir(folder)
         if result.returncode != expected:
@@ -255,8 +255,9 @@ def features_of_host():
     return frozenset(flags[1].split()) if flags else frozenset()
 
 
-def hosted(driver, path, folder, target=HOST):
-    """Checks one manifest of a program over the original standard library.
+def hosted(driver, path, folder, target=HOST, stdout=None):
+    """Checks one manifest of a program over the original standard library. `stdout` is what it
+    writes on `target`, if that is not what the manifest says.
 
     An emulator has every feature. A program for x86-64 without any is one for all targets.
     """
@@ -294,7 +295,7 @@ def hosted(driver, path, folder, target=HOST):
         compile_program(command(guests[-1], '-o', folder / 'main'), folder, env)
         if runs:
             run_program(folder / 'main', {'status': 'abort' if spec.get('expected_abort') else 0},
-                        spec['stdout'].encode(), runner=target.runner)
+                        (stdout or spec['stdout']).encode(), target=target)
         # They name the parameters that the calling convention of the declared target makes.
         if level and 'lowir_checks' in spec and spec['target'] == target.name:
             text = folder / 'main.ll'

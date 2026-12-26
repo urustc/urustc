@@ -1,6 +1,6 @@
 # Rust compiler course
 
-46 of the [48 handouts](#course-order) and their fixtures come from RustGM `4ded05170a5bf319fd0b878dfb882cb7cedca59a` for Rust 1.98.0 on Linux x86-64. `rust-incremental-builds` and `rust-aarch64` are urustc's own. The compiler that passes them is urustc's own [Rust frontend](../doc/rust-integration.md). The import contains no RustGM compiler, starter solution, grading scripts or backend distribution.
+46 of the [49 handouts](#course-order) and their fixtures come from RustGM `4ded05170a5bf319fd0b878dfb882cb7cedca59a` for Rust 1.98.0 on Linux x86-64. `rust-incremental-builds`, `rust-aarch64` and `rust-wasi` are urustc's own. The compiler that passes them is urustc's own [Rust frontend](../doc/rust-integration.md). The import contains no RustGM compiler, starter solution, grading scripts or backend distribution.
 
 ## Export the handouts and tests
 
@@ -10,7 +10,7 @@ python3 tools/export_assignment.py --course rustgm --preview
 python3 tools/export_assignment.py --course rustgm target/rust-course
 ~~~
 
-The export uses `01-rust-tokens` through `48-rust-frontend-acceptance`. It includes the handouts, exercises, expected results, shared runner, offline Rust Reference and license notices. Links resolve inside the export. The student supplies a compiler implementing the documented command line. The export uses the original lesson order independently of the order in which v1opus developed its features.
+The export uses `01-rust-tokens` through `49-rust-frontend-acceptance`. It includes the handouts, exercises, expected results, shared runner, offline Rust Reference and license notices. Links resolve inside the export. The student supplies a compiler implementing the documented command line. The export uses the original lesson order independently of the order in which v1opus developed its features.
 
 The [starter track](tracks/rust.toml) is a separate option for students implementing isolated components. It supplies working adapters for the UTF-8 decoder and Rust lexer. Its two exercises remain independent. Add a standalone starter as each component boundary is reviewed.
 
@@ -120,6 +120,7 @@ The rows marked "own" were added later. At import, the file column counts tracke
 | PA44 | [rust-async-ownership](rust-async-ownership/README.md) | 316 | 12 | Pinning, cancellation and borrowing across suspension |
 | PA45 | [rust-cargo-builds](rust-cargo-builds/README.md) | 141 | — | Offline Cargo workspaces with the candidate as RUSTC |
 | own | [rust-incremental-builds](rust-incremental-builds/README.md) | 20 | — | Units that an edit leaves as they were |
-| own | [rust-aarch64](rust-aarch64/README.md) | 43 | — | A second target: calls, NEON, assembly and Cargo builds for Arm64 Linux |
+| own | [rust-aarch64](rust-aarch64/README.md) | 50 | — | A second target: calls, NEON, assembly and Cargo builds for Arm64 Linux |
+| own | [rust-wasi](rust-wasi/README.md) | 31 | — | A target with 32-bit words and no operating system: calls, imports, vectors and Cargo builds for WASI |
 | PA46 | [rust-frontend-acceptance](rust-frontend-acceptance/README.md) | 52 | 10 | Cross-feature programs, hosted execution and full self-hosting |
-| **Total** | **48 groups** | **81,530** | **15,718** | 38 case manifests and 11 suite descriptors, including both for PA46 |
+| **Total** | **49 groups** | **81,568** | **15,718** | 38 case manifests and 12 suite descriptors, including both for PA46 |

@@ -1,0 +1,8 @@
+{
+  "run -- one two": "BUILT FOR wasm32-wasip1\n[0, 1, 4, 9, 16, 25]\n[\"one\", \"two\"]\n1 2\n",
+  "run --release": "BUILT FOR wasm32-wasip1\n[0, 1, 4, 9, 16, 25]\n[]\n1 2\n",
+  "test --package app --bin app": "\nrunning 2 tests\ni.\ntest result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in T\n\n",
+  "build --package counter": "",
+  "invoke counter count 5": "1\n",
+  "invoke counter scaled 5 0.5": "scaled 5 by 0.5\n2.5\n"
+}

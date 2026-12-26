@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "wasm32-wasip1",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/imports/main.rs",
+  "source_sha256": "4db4f4d1a2d85f5ccf0054f77c4ccf9229c6d2befe9b70c94d38adad5a9a9509",
+  "stdout": "the first piece\n0 16\nby the C library\n17\n0 true\n0 true\n0 0\n"
+}

@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "target": "wasm32-wasip1",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/refusals/main.rs",
+  "source_sha256": "0852632117ee48cec7190787e4c612f6ca217a5d7f219c321d3758568973a464",
+  "opponents": [
+    {
+      "cfg": "x86_module",
+      "oracle": "unresolved import"
+    },
+    {
+      "cfg": "unix_module",
+      "oracle": "unresolved import"
+    },
+    {
+      "cfg": "x86_function",
+      "oracle": "this calling convention is not supported for the current target"
+    },
+    {
+      "cfg": "x86_feature",
+      "oracle": "target feature is invalid or forbidden for this target"
+    },
+    {
+      "cfg": "atomic_feature",
+      "oracle": "target feature requires its actual crate language gate"
+    },
+    {
+      "cfg": "assembly",
+      "oracle": "inline assembly is not stable yet on this architecture"
+    },
+    {
+      "cfg": "function_item",
+      "oracle": "trait obligation requires an unambiguous matching assumption or implementation"
+    },
+    {
+      "cfg": "numeric_function",
+      "oracle": "use of unstable library API requires feature `wasm_numeric_instr`"
+    },
+    {
+      "cfg": "wide_word",
+      "oracle": "cannot transmute between types of different sizes, or dependently-sized types"
+    },
+    {
+      "cfg": "wide_literal",
+      "oracle": "integer literal is out of range for its type"
+    },
+    {
+      "cfg": "widened",
+      "oracle": "trait obligation requires an unambiguous matching assumption or implementation"
+    },
+    {
+      "cfg": "import_module",
+      "oracle": "`wasm_import_module` is incompatible with other arguments in `#[link]` attributes"
+    }
+  ],
+  "stdout": "9\n10\n3\n"
+}

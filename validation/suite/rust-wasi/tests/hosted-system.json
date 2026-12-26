@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "wasm32-wasip1",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/system/main.rs",
+  "source_sha256": "49e7b32995278390e396fd248665d9acc6ef4c9efa68b45f2bdb9bb0cf1cc9e1",
+  "stdout": "Err(AlreadyExists)\n[\"first line\", \"second line\", \"dritte Zeile é\"]\n32\n\"ile é\\n\" 39\n{\"three.txt\": 39, \"two.txt\": 39} false\nErr(NotFound)\ntrue\n1 Err(NotPresent)\ntrue\ntrue\n2\nOk(0) \"\"\nErr(true)\nErr(true)\nErr(true)\nOk(1)\nthe end, without a newline"
+}

@@ -66,6 +66,16 @@ bin/urustc --target aarch64-unknown-linux-gnu --urustc-build-sysroot
 bin/urustc --target aarch64-unknown-linux-gnu -Clinker=aarch64-linux-gnu-gcc hello.rs
 ```
 
+For WebAssembly, `urustc` links the module itself. It takes the C library from a
+[WASI SDK](https://github.com/WebAssembly/wasi-sdk):
+
+```sh
+export WASI_SDK_PATH=/path/to/wasi-sdk
+bin/urustc --target wasm32-wasip1 --urustc-build-sysroot
+bin/urustc --target wasm32-wasip1 hello.rs
+wasmtime hello.wasm
+```
+
 For Cargo, add `bin` to `PATH` and run `cargo urc build`. This also
 [skips the crates that an edit leaves as they were](incremental-builds.md). Or
 set `RUSTC` to the absolute path of `bin/urustc` and run Cargo as usual.
@@ -86,7 +96,9 @@ together.
 ABI 8 adds `CPPGM_ELEMENT_F16`, the aggregate element of a 16-bit
 floating-point value for AArch64. An object of two bytes, or a record of up to
 four, with this element crosses a call in vector registers. An older library
-rejects the element.
+rejects the element. The unary operations `CPPGM_UNARY_FLOOR`, `CPPGM_UNARY_CEIL`,
+`CPPGM_UNARY_TRUNCATE` and `CPPGM_UNARY_NEAREST` round an `f32` or `f64` to a whole number,
+on AArch64 and WebAssembly only.
 
 ABI 7 came with v0.16.0. It adds fused multiply-add for x86-64: the vector operations
 `CPPGM_VECTOR_FMADDPS` and `CPPGM_VECTOR_FMADDPD`, and the scalar operation that

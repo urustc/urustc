@@ -1,6 +1,6 @@
 # Integrating Rust into urustc
 
-The [frontend-rust](../crates/frontend-rust/) crate compiles Rust 1.98.0 for Linux on x86-64 and Arm64, and `urustc` takes the options of rustc. It began as a separate project, v1opus. This page records what was imported, where its parts live now, which decisions shape them and how the result is checked. The [course](../assignments/rustgm.md) is the contract. For Arm64 the evidence is the lesson [rust-aarch64](../assignments/rust-aarch64/README.md), which also runs the programs of all other lessons there. Other targets need their own.
+The [frontend-rust](../crates/frontend-rust/) crate compiles Rust 1.98.0 for Linux on x86-64 and Arm64 and for WASI Preview 1, and `urustc` takes the options of rustc. It began as a separate project, v1opus. This page records what was imported, where its parts live now, which decisions shape them and how the result is checked. The [course](../assignments/rustgm.md) is the contract. For the other two targets the evidence is the lessons [rust-aarch64](../assignments/rust-aarch64/README.md) and [rust-wasi](../assignments/rust-wasi/README.md), which also run the programs of all other lessons there. Other targets need their own.
 
 ## What was imported
 
@@ -90,6 +90,7 @@ Keep renames separate from changes in behavior so that a regression can be bisec
 * `-C codegen-units` and `-C lto` are accepted without effect. [`-C incremental`](incremental-builds.md) reuses whole units, not parts of one. `--emit=obj`, `--emit=asm`, `-C save-temps`, coverage and profile-guided optimization are refused.
 * A constant that a type depends on, such as an array length, cannot write through raw pointers. Other constants can.
 * The lint `unused_unsafe` is not reported.
+* A module for WASI may contain `v128` instructions whether or not the program enables `simd128`, so the host needs them. `cfg(target_feature = "simd128")` still follows the options, as in rustc. A panic always aborts, and `asm!` takes empty templates only. `-C link-arg` takes `-z stack-size=N` and `--export NAME`.
 * The WASI package's `urustc.wasm` writes libraries, metadata and LowIR for x86-64 Linux. A WASI command cannot start other programs, so it refuses to link a program, a `cdylib` or a `proc-macro` crate, and to expand a procedural macro. It can address 4 GB: initialized data beyond that is refused too. See [Compile Rust](wasm.md#compile-rust).
 
 Report a missing capability instead of weakening an expectation.

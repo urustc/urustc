@@ -102,4 +102,5 @@ rust-async-ownership = { rustgm = 44, coverage = "Async ownership" }
 rust-cargo-builds = { rustgm = 45, coverage = "Cargo builds" }
 rust-incremental-builds = { after = "rust-cargo-builds", coverage = "Incremental builds" }
 rust-aarch64 = { after = "rust-incremental-builds", coverage = "Rust for Arm64 Linux" }
+rust-wasi = { after = "rust-aarch64", coverage = "Rust for WASI" }
 rust-frontend-acceptance = { rustgm = 46, coverage = "Frontend acceptance and self-hosting" }

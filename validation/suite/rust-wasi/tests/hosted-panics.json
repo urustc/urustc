@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "target": "wasm32-wasip1",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "expected_abort": true,
+  "also_test_installed_o3": true,
+  "source": "spec/panics/main.rs",
+  "source_sha256": "ddb01628a482580155f1a8a0e6944b8c70531e8a7018008f0f45aa6241d6a0d6",
+  "stdout": "dropped inner\n\"index out of bounds: the len is 3 but the index is 3\" at line 21\n"
+}

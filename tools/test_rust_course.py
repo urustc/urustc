@@ -14,17 +14,18 @@ class RustCourse(TestCase):
     def test_inventory_and_order(self):
         catalog = course.audit()
         rows = catalog['lessons']
-        self.assertEqual(len(rows), 48)
-        self.assertEqual(sum(bool(r['suite']) for r in rows), 11)
+        self.assertEqual(len(rows), 49)
+        self.assertEqual(sum(bool(r['suite']) for r in rows), 12)
         self.assertEqual(sum(bool(r['cases']) for r in rows), 38)
-        self.assertEqual(len(catalog['units']), 45)
-        self.assertEqual(sum(len(x['depends_on']) for x in catalog['units']), 151)
+        self.assertEqual(len(catalog['units']), 46)
+        self.assertEqual(sum(len(x['depends_on']) for x in catalog['units']), 152)
         with patch.object(course, 'audit', return_value=catalog):
             index = course.export('rustgm', None)
         self.assertIn('(01-rust-tokens/README.md)', index)
         self.assertIn('(46-rust-incremental-builds/README.md)', index)
         self.assertIn('(47-rust-aarch64/README.md)', index)
-        self.assertIn('(48-rust-frontend-acceptance/README.md)', index)
+        self.assertIn('(48-rust-wasi/README.md)', index)
+        self.assertIn('(49-rust-frontend-acceptance/README.md)', index)
         self.assertIn('02-rust-literals', index)
         self.assertNotIn('pa1/', index)
 

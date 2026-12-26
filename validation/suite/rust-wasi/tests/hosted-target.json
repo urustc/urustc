@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "wasm32-wasip1",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/target/main.rs",
+  "source_sha256": "93b7ee2dcc0f17b62e416b464fe945e7bf0056ccae693f141e2845513b5cd693",
+  "stdout": "wasi wasm32 \n\"\" \".wasm\" \".wasm\"\n[(\"c_char\", 1, 1), (\"c_int\", 4, 4), (\"c_long\", 4, 4), (\"c_ulong\", 4, 4), (\"c_longlong\", 8, 8), (\"*const c_void\", 4, 4)]\n[(\"usize\", 4, 4), (\"isize\", 4, 4), (\"i64\", 8, 8), (\"i128\", 16, 16), (\"f64\", 8, 8), (\"&u8\", 4, 4), (\"&str\", 8, 4), (\"Box<dyn Fn()>\", 8, 4)]\n[(\"Vec<u8>\", 12, 4), (\"String\", 12, 4), (\"Option<Box<u8>>\", 4, 4), (\"Option<&[u8]>\", 8, 4), (\"Mixed\", 16, 8), (\"Either\", 16, 8)]\n4294967295 -2147483648 32\n-128 127\n[true, true, true, false]\n[false, true, true, true]\n"
+}
