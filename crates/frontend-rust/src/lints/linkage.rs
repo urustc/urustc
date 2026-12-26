@@ -54,6 +54,8 @@ pub const VARIADIC_ASYNC: &str = "functions cannot be both `async` and C-variadi
 pub const VARIADIC_CONST: &str = "c-variadic const function definitions are unstable";
 pub const VARIADIC_SAFE: &str = "functions with a C variable argument list must be unsafe";
 pub const VARIADIC_UNNAMED: &str = "missing pattern for `...` argument";
+pub const IMPORT_MODULE: &str =
+    "`wasm_import_module` is incompatible with other arguments in `#[link]` attributes";
 pub const LINK_CFG_GATE: &str = "conditional native links require the link_cfg crate feature";
 
 /// The exact linker names the attributes select.
@@ -546,11 +548,19 @@ pub fn native_libraries(linter: &Linter<'_>) -> LResult<Vec<NativeLibrary>> {
     for &(file, node, _) in &k.extern_blocks {
         for effect in linter.wrapper_attrs(file, node)?.iter() {
             let (mut name, mut is_static) = (None, false);
+            let (mut library, mut module) = (false, false);
             link_arguments(linter, file, &effect.attr, |key, value| match key {
-                "name" => name = Some(value),
-                "kind" => is_static = value == "static",
+                "name" => (name, library) = (Some(value), true),
+                "kind" => (is_static, library) = (value == "static", true),
+                "wasm_import_module" => module = true,
                 _ => {}
             });
+            if library && module {
+                let at = linter.k.files[file as usize]
+                    .ast
+                    .node(NodeId::from_index(node));
+                return Err(LintError::new(file, at.span.lo, IMPORT_MODULE));
+            }
             let Some(name) = name.filter(|name| !name.is_empty()) else {
                 continue;
             };

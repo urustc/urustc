@@ -3954,6 +3954,20 @@
         "overflowing.rs"
       ],
       "status": 0
+    },
+    {
+      "name": "transmute-sizes",
+      "files": [
+        "transmuted.rs"
+      ],
+      "format": "human",
+      "code": "E0512",
+      "position": "transmuted.rs:3:30",
+      "args": [
+        "--edition=2024",
+        "transmuted.rs"
+      ],
+      "status": 1
     }
   ],
   "workspaces": [

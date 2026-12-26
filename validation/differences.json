@@ -899,8 +899,8 @@
     "test": "rust-cargo-builds/tests/direct/configured_out_harness.rs",
     "path": "rust-cargo-builds/tests/outcomes.json",
     "before": "345570bf45bf4b89558ac364be78e3ef73d707ce",
-    "after": "4f89c5096a7427ba987f435790578c9d67c1c5eb",
-    "reason": "Declares the added cases `test-harness-configured-out`, `test-harness-repeated`, `test-harness-raw-names`, `macro-item-lints`, `macro-item-lints-own`, `compiled-edition2015-test`, `compiled-cross-crate-const-cell`, `compiled-cross-crate-const-cell-reject`, `compiled-extern-format-check`, `compiled-extern-format-reject`, `compiled-macro-crate-and-unused-extern`, `compiled-dylib-duplicate-std-reject`, `compiled-clashing-symbols`, `compiled-clashing-symbols-optimized` and `compiled-cdylib-shared-static`. The other cases are the same."
+    "after": "fe9ac10e1215255e2705c4d46800cab451b6c9bd",
+    "reason": "Declares the added cases `test-harness-configured-out`, `test-harness-repeated`, `test-harness-raw-names`, `macro-item-lints`, `macro-item-lints-own`, `compiled-edition2015-test`, `compiled-cross-crate-const-cell`, `compiled-cross-crate-const-cell-reject`, `compiled-extern-format-check`, `compiled-extern-format-reject`, `compiled-macro-crate-and-unused-extern`, `compiled-dylib-duplicate-std-reject`, `compiled-clashing-symbols`, `compiled-clashing-symbols-optimized`, `compiled-cdylib-shared-static` and `transmute-sizes`. The other cases are the same."
   },
   {
     "test": "rust-intrinsics-and-atomics/tests/spec/hosted-large-moves/main.rs",

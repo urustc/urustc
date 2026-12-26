@@ -57,6 +57,10 @@ use crate::lowered::{Assembly, BinOp, ConvOp, Inst, Operand, Pred, Ty, UnOp};
 use crate::names::{Crate, NONE};
 use crate::types::ty::{TyId, TyKind};
 
+/// A `transmute` of a value to a type of another size (rustc E0512).
+const TRANSMUTE_SIZES: &str =
+    "cannot transmute between types of different sizes, or dependently-sized types";
+
 /// Whether function `def` is the declared intrinsic `caller_location`.
 pub fn caller_location(k: &Crate, def: u32) -> bool {
     k.name(k.defs[def as usize].name) == "caller_location" && declared_intrinsic(k, def)
@@ -581,8 +585,11 @@ impl Lower<'_> {
     ) -> LResult<(Option<Operand>, u32)> {
         let (from, to) = (self.repr(src), self.repr(dst));
         let (a, b) = (self.typed.layouts.get(src), self.typed.layouts.get(dst));
-        if from.is_none() || to.is_none() || a.size != b.size {
+        if from.is_none() || to.is_none() {
             return Err(self.error(frame, node, UNSUPPORTED));
+        }
+        if a.size != b.size {
+            return Err(self.error(frame, node, TRANSMUTE_SIZES));
         }
         if a.size == 0 {
             return Ok((None, NONE));
