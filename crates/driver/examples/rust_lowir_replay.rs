@@ -36,7 +36,11 @@ fn main() -> io::Result<()> {
         function_sections: true,
         data_sections: true,
     };
-    let placement = Placement { pic, loaded };
+    let placement = Placement {
+        pic,
+        loaded,
+        movable: true,
+    };
     let bytes = compile_placed_object(program, level, placement, sections, Threads::exactly(1))?;
     fs::write(output, bytes)
 }

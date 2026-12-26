@@ -36,6 +36,10 @@ pub struct Placement {
     /// storage is reached by descriptors ([`emitter_h::X86CodeOptions`]), and
     /// what the object only declares through the global offset table.
     pub loaded: bool,
+    /// It may be in a program whose address the loader chooses. Not every
+    /// linker for Arm64 lets such code reach what a library defines by its
+    /// distance, so it uses the global offset table there, too.
+    pub movable: bool,
 }
 
 /// Compile a constructed graph once. Its ownership ends after object emission.
@@ -62,7 +66,10 @@ pub fn compile_object_on_threads(
     sections: SectionOptions,
     threads: Threads,
 ) -> std::io::Result<Vec<u8>> {
-    let placement = Placement { pic, loaded: false };
+    let placement = Placement {
+        pic,
+        ..Placement::default()
+    };
     compile_placed_object(program, level, placement, sections, threads)
 }
 
@@ -300,6 +307,7 @@ fn emit_with_members(
                 fixed_x18: false,
                 general_regs_only: false,
                 loaded: placement.loaded,
+                movable: placement.movable,
                 unwind_tables: true,
             },
         )?;

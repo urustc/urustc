@@ -84,6 +84,7 @@ where
                     fixed_x18: false,
                     general_regs_only: options.general_regs_only,
                     loaded: false,
+                    movable: false,
                     unwind_tables: true,
                 },
             )?;

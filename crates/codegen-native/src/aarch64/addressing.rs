@@ -190,15 +190,16 @@ struct IndexedOffset {
 impl Selector<'_> {
     /// Whether another module may hold the symbol, so that its address comes
     /// from the global offset table. In position-independent code that is any
-    /// symbol others can see. An object that may be put in a loaded library
-    /// has to expect it of the symbols that it only declares.
+    /// symbol others can see. An object that may be put in a loaded library,
+    /// or in a program that can move, has to expect it of the symbols that it
+    /// only declares.
     pub(super) fn may_be_elsewhere(&self, symbol: SymbolId) -> bool {
         let target = &self.program_.symbols[symbol as usize];
         let declared = matches!(
             target.kind,
             SymbolKind::GlobalDeclaration | SymbolKind::FunctionDeclaration
         );
-        (self.pic_ || (self.loaded_ && declared))
+        (self.pic_ || (declared && (self.loaded_ || self.movable_)))
             && target.metadata.facts.binding != SBM_INTERNAL
             && !self.program_.has_local_elf_visibility(symbol)
     }

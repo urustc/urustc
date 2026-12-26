@@ -128,7 +128,10 @@ fn run(invocation: Invocation, mut output: Output) -> Result<(), Failure> {
         let code = Code {
             level: request.level,
             sections: false,
-            placement: Placement::default(),
+            placement: Placement {
+                movable: true,
+                ..Placement::default()
+            },
             threads: super::inspect::threads(),
         };
         let object = object::compile(program, code)?;

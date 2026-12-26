@@ -176,8 +176,8 @@ fn compile(
         level: LEVEL,
         sections: true,
         placement: Placement {
-            pic: false,
             loaded: true,
+            ..Placement::default()
         },
         threads: super::inspect::threads(),
     };

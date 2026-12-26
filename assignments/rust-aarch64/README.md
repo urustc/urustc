@@ -164,6 +164,8 @@ up in a shared object. There it can't use the address computation of a program:
   replaces the first five lines, and it expects just these registers.
 - A symbol that the object only declares, such as `environ`, may be in another shared
   object. Load its address from the global offset table (`:got:` and `:got_lo12:`).
+  Do this for programs, too: `cc` makes them position-independent, and some versions of
+  GNU `ld` refuse to give them the distance to a library's data.
 
 A later pass of yours may know that `blr` ends the life of `x2` to `x18`. That is wrong for
 this one.

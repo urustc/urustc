@@ -242,6 +242,7 @@ fn build(
                 loaded: types
                     .iter()
                     .any(|kind| !matches!(kind, CrateType::Bin | CrateType::ProcMacro)),
+                movable: true,
             },
             text: outputs.wants(Emit::Ir),
             library,

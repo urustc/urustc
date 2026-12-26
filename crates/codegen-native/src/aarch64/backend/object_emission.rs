@@ -312,6 +312,7 @@ pub fn compile_object(
         fixed_x18,
         general_regs_only,
         loaded,
+        movable,
         unwind_tables,
     }: ObjectOptions,
 ) -> Result<(), Error> {
@@ -384,6 +385,7 @@ pub fn compile_object(
                 fixed_x18,
                 general_regs_only,
                 loaded,
+                movable,
             },
             (demand, index),
         )
@@ -666,5 +668,7 @@ pub struct ObjectOptions {
     pub general_regs_only: bool,
     /// Whether the object may become part of a library that a program loads.
     pub loaded: bool,
+    /// Whether the object may become part of a program that can move.
+    pub movable: bool,
     pub unwind_tables: bool,
 }

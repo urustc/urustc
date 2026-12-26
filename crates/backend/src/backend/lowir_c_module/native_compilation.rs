@@ -376,7 +376,7 @@ impl CppgmLowir {
             let threads = super::compat::threads::Threads::ONE;
             let placement = native_program::Placement {
                 pic: pic != 0,
-                loaded: false,
+                ..Default::default()
             };
             match native_program::emit_validated(
                 program, output, level, placement, sections, threads,

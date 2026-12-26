@@ -34,6 +34,7 @@ impl<'a> Selector<'a> {
             fixed_x18,
             general_regs_only,
             loaded,
+            movable,
         }: InstructionOptions,
         (assembly, assembly_identity): (Option<&'a mut AssemblyEnvironment>, u32),
     ) -> Self {
@@ -56,6 +57,7 @@ impl<'a> Selector<'a> {
             free_x18_: !fixed_x18 && !is_darwin(program.target),
             general_regs_only_: general_regs_only,
             loaded_: loaded,
+            movable_: movable,
             has_fused_multiply_add_: false,
             assembly_unavailable_: 0,
             assembly_: assembly,
@@ -1010,4 +1012,5 @@ pub struct InstructionOptions {
     pub fixed_x18: bool,
     pub general_regs_only: bool,
     pub loaded: bool,
+    pub movable: bool,
 }

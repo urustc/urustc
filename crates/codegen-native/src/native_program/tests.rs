@@ -115,9 +115,9 @@ fn arm_relocations(object: &[u8]) -> Vec<u32> {
 }
 
 #[test]
-fn a_loaded_arm_library_asks_for_what_a_program_knows() {
+fn arm_code_asks_for_what_may_be_elsewhere() {
     use crate::aarch64_link_h::*;
-    let object = |loaded, level| {
+    let object = |placement, level| {
         let mut program = parse(
             b"global @total : i64 [storage=thread_local] = 1\n\
               global @shared : i64 [binding=strong] = 1\n\
@@ -128,17 +128,31 @@ fn a_loaded_arm_library_asks_for_what_a_program_knows() {
                 %e = binary add i64 %d, %c\n    return i64 %e\n}\n",
         );
         program.target = target_h::Target::AArch64Linux;
-        let placement = Placement { pic: false, loaded };
         let sections = SectionOptions::default();
         arm_relocations(
             &compile_placed_object(program, level, placement, sections, Threads::ONE).unwrap(),
         )
     };
     let direct = [AdrPrelPage21, Ldst64Lo12];
+    let table = [GotPage, GotLo12];
+    let distance = [TlsAddHi12, TlsAddLo12];
+    let fixed = Placement::default();
+    let movable = Placement {
+        movable: true,
+        ..fixed
+    };
+    let loaded = Placement {
+        loaded: true,
+        ..movable
+    };
     for level in [2, 3] {
         assert_eq!(
-            object(false, level),
-            [&[TlsAddHi12, TlsAddLo12][..], &direct, &direct].concat()
+            object(fixed, level),
+            [&distance[..], &direct, &direct].concat()
+        );
+        assert_eq!(
+            object(movable, level),
+            [&distance[..], &table, &direct].concat()
         );
         let descriptor = [
             TlsDescriptorPage,
@@ -147,8 +161,8 @@ fn a_loaded_arm_library_asks_for_what_a_program_knows() {
             TlsDescriptorCall,
         ];
         assert_eq!(
-            object(true, level),
-            [&descriptor[..], &[GotPage, GotLo12], &direct].concat()
+            object(loaded, level),
+            [&descriptor[..], &table, &direct].concat()
         );
     }
 }

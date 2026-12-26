@@ -271,6 +271,7 @@ pub(super) fn compile_native_sources(
                         fixed_x18: invocation.fixed_x18,
                         general_regs_only: invocation.general_regs_only,
                         loaded: false,
+                        movable: false,
                         unwind_tables: native_unwind_tables(invocation, options),
                     },
                 )?;
@@ -384,6 +385,7 @@ pub fn compile_lowir_unit(
                 fixed_x18: invocation.fixed_x18,
                 general_regs_only: invocation.general_regs_only,
                 loaded: false,
+                movable: false,
                 unwind_tables: native_unwind_tables(invocation, &invocation.preprocessor),
             },
         );
