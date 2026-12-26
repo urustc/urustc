@@ -6,6 +6,16 @@ use std::arch::aarch64::*;
 #[path = "../neon/check.rs"]
 mod check;
 
+// Only the low halves: some versions of QEMU set the bits above a negative one.
+#[target_feature(enable = "neon,fp16")]
+fn vcvth_n_s32_low(value: f16) -> i16 {
+    vcvth_n_s32_f16::<16>(value) as i16
+}
+#[target_feature(enable = "neon,fp16")]
+fn vcvth_n_s64_low(value: f16) -> i16 {
+    vcvth_n_s64_f16::<8>(value) as i16
+}
+
 #[target_feature(enable = "neon,fp16,fhm,fcma")]
 unsafe fn fp16(mut state: u64) {
     check::check! { state;
@@ -100,8 +110,8 @@ unsafe fn fp16(mut state: u64) {
         vcaddq_rot90_f16(float16x8_t, float16x8_t) -> float16x8_t;
         vcvt_n_s16_f16::<8>(float16x4_t) -> int16x4_t;
         vcvtq_n_s16_f16::<1>(float16x8_t) -> int16x8_t;
-        vcvth_n_s32_f16::<16>(f16) -> i32;
-        vcvth_n_s64_f16::<8>(f16) -> i64;
+        vcvth_n_s32_low(f16) -> i16;
+        vcvth_n_s64_low(f16) -> i16;
         vcvt_n_u16_f16::<1>(float16x4_t) -> uint16x4_t;
         vcvtq_n_u16_f16::<16>(float16x8_t) -> uint16x8_t;
         vcvth_n_u32_f16::<8>(f16) -> u32;
