@@ -28,7 +28,8 @@ import tempfile
 import time
 
 SUITE = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(SUITE / 'scripts'), str(SUITE / 'rust-course')]
+sys.path.insert(0, str(SUITE / 'scripts'))
+sys.path.append(str(SUITE / 'rust-course'))
 import benchmark_timing as timing
 import cross
 import public_benchmarks as public

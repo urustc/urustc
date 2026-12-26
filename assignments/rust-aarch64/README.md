@@ -9,8 +9,8 @@ So far your compiler has had one target. Give it a second one,
 is about finding every place where your frontend took x86-64 for granted.
 
 It extends [rust-cargo-builds](../rust-cargo-builds/README.md) and needs a backend
-for Arm64, such as that of [aarch64](../aarch64.md). No other lesson needs it, so
-you can do it later or not at all.
+for Arm64, such as CPPGM's. No other lesson needs it, so you can do it later or not
+at all.
 
 ## Try it
 
@@ -80,9 +80,8 @@ Rust functions may call each other as you like. An `extern "C"` function follows
   first argument, and the function doesn't return it. In LowIR the parameter has
   `pass=indirect_result`.
 - A slice, a string, an `Option<u64>` or a `u128` is a pair of registers. The frontend
-  hands the backend a value of two words as one `i128`, made with shifts by 64. The
-  [`aarch64` lesson](../../validation/suite/aarch64/README.md#code-quality) shows how to
-  keep both words in registers. Almost every Rust function gains from it.
+  hands the backend a value of two words as one `i128`, made with shifts by 64. A
+  backend that keeps both words in registers improves almost every Rust function.
 - Bits above a small integer are undefined. The function that reads one extends it.
   On x86-64 the caller did.
 - `"efiapi"` is the same convention under another name. `"sysv64"` and `"win64"` exist

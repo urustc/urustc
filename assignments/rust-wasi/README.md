@@ -10,8 +10,7 @@ a WebAssembly module that a host such as Wasmtime runs.
 
 This lesson extends [rust-aarch64](../rust-aarch64/README.md), where you gathered in one
 type what the target decides. It needs a backend and a linker for WebAssembly, such as
-those of [wasm32](../../validation/suite/wasm32/README.md). No other lesson needs it, so
-you can do it later or not at all.
+CPPGM's. No other lesson needs it, so you can do it later or not at all.
 
 ## Try it
 
@@ -102,7 +101,7 @@ unsafe extern "C" {
 ```
 
 Two modules may use the same name, and the C library may define it too. So make the
-symbol from both names, and [state the import](../../validation/suite/lowir/lowir.md) in LowIR:
+symbol from both names, and state the import in LowIR:
 
 ```text
 import @host_random_get "wasi_snapshot_preview1" "random_get"
