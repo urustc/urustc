@@ -1,10 +1,10 @@
-<svg data-original-label="simdjson scalar-compile-gcc; INTEL(R) XEON(R) PLATINUM 8573C; revision 18b59250a409f95841f5ea0e9d02cf73e816c902" data-original-message="6.79×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="simdjson scalar-compile-gcc; INTEL(R) XEON(R) PLATINUM 8573C; revision 18b59250a409f95841f5ea0e9d02cf73e816c902; measured 18b59250a409f95841f5ea0e9d02cf73e816c902; 77 commits behind main: 6.79×*">
-  <title>simdjson scalar-compile-gcc; INTEL(R) XEON(R) PLATINUM 8573C; revision 18b59250a409f95841f5ea0e9d02cf73e816c902; measured 18b59250a409f95841f5ea0e9d02cf73e816c902; 77 commits behind main: 6.79×*</title>
+<svg data-original-label="simdjson scalar-compile-gcc; Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz; revision e37f23a84bda9bf303ca9a628720869e79cecc42" data-original-message="7.22×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="simdjson scalar-compile-gcc; Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz; revision e37f23a84bda9bf303ca9a628720869e79cecc42; measured e37f23a84bda9bf303ca9a628720869e79cecc42; 0 commits behind main: 7.22×">
+  <title>simdjson scalar-compile-gcc; Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz; revision e37f23a84bda9bf303ca9a628720869e79cecc42; measured e37f23a84bda9bf303ca9a628720869e79cecc42; 0 commits behind main: 7.22×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
     <rect x="64" width="56" height="24" fill="#14532d"/>
   </g>
   <text x="32" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" textLength="52" lengthAdjust="spacingAndGlyphs">CI Intel</text>
-  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="44" lengthAdjust="spacingAndGlyphs">6.79×*</text>
+  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="39" lengthAdjust="spacingAndGlyphs">7.22×</text>
 </svg>
