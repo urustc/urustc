@@ -841,6 +841,11 @@ For arithmetic, evaluate the operands once and use a compare-exchange
 loop with the requested success order. The failure order drops any
 release component. Integer arithmetic wraps at the object's width,
 and the builtin spelling selects the old or new value.
+The `__sync` builtins accept 128-bit integers too. They have no order
+operand: `__sync_lock_test_and_set` is an acquire, `__sync_lock_release` a
+release, and the others are `seq_cst`. An argument after the ones a `__sync`
+builtin needs names a protected variable. Check its expression, but neither
+evaluate nor store it.
 
 The weak argument's value does not change the runtime ABI. cppgm preserves
 its expression's side effects once, as Clang does; GCC 15 discards that

@@ -1,0 +1,36 @@
+using Wide = __int128;
+using Unsigned = unsigned __int128;
+
+// An argument after the ones a builtin needs has no effect.
+static int evaluated;
+static int protects() { return ++evaluated; }
+
+static Wide pair(long long high, unsigned long long low) { return Wide(Unsigned(high) << 64 | low); }
+
+int main() {
+    Wide value = pair(1, ~0ull);
+    if (__sync_fetch_and_add(&value, 1) != pair(1, ~0ull) || value != pair(2, 0)) return 1;
+    if (__sync_sub_and_fetch(&value, 1) != pair(1, ~0ull) || value != pair(1, ~0ull)) return 2;
+    if (__sync_or_and_fetch(&value, pair(8, 0)) != pair(9, ~0ull)) return 3;
+    if (__sync_fetch_and_xor(&value, pair(1, 1)) != pair(9, ~0ull) || value != pair(8, ~0ull - 1)) return 4;
+    if (__sync_nand_and_fetch(&value, pair(8, 2)) != ~pair(8, 2)) return 5;
+
+    // Values that differ in one half only.
+    value = pair(3, 4);
+    if (__sync_val_compare_and_swap(&value, pair(3, 5), 6) != pair(3, 4) || value != pair(3, 4)) return 6;
+    if (__sync_bool_compare_and_swap(&value, pair(4, 4), 6) || value != pair(3, 4)) return 7;
+    if (!__sync_bool_compare_and_swap(&value, pair(3, 4), pair(5, 6)) || value != pair(5, 6)) return 8;
+    if (__sync_val_compare_and_swap(&value, pair(5, 6), -1) != pair(5, 6) || value != -1) return 9;
+
+    Unsigned lock = 0;
+    if (__sync_lock_test_and_set(&lock, ~Unsigned(0)) != 0 || lock != ~Unsigned(0)) return 10;
+    __sync_lock_release(&lock);
+    if (lock != 0) return 11;
+
+    int narrow = 5;
+    __sync_lock_release(&narrow, protects());
+    if (narrow != 0) return 12;
+    if (__sync_fetch_and_add(&value, 2, protects()) != -1 || value != 1) return 13;
+    if (!__sync_bool_compare_and_swap(&narrow, 0, 3, protects(), value) || narrow != 3) return 14;
+    return evaluated == 0 ? 0 : 15;
+}

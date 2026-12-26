@@ -20,6 +20,12 @@ use super::symbol_lowering_cpp::SymbolFailure;
 use super::target_model_h::{is_inline_atomic_size, is_wasm};
 use crate::compat::byte_string::ByteString;
 use crate::compat::node::{Must as _, Node};
+/// The memory order that the name of an atomic builtin implies.
+fn sync_order(expr: Node<'_, CallExpr>) -> Option<MemoryOrder> {
+    let implied = (expr.get().base_.facts.get().must().value() >> 8) as u8;
+    implied.checked_sub(1).map(MemoryOrder)
+}
+
 impl ProgramLowering<'_> {
     pub fn atomic_runtime_function(&self, kind: Intrinsic) -> Result<u32, SymbolFailure> {
         let (name, parameters, result): (&[u8], &[u8], TypeKind) = match kind {
@@ -142,7 +148,10 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
                 .operand(operands[0].must(), ConversionContext::Argument)?
                 .value;
             let input = self.operand(operands[1].must(), ConversionContext::Argument)?;
-            let order = self.memory_order(operands[2].must(), None)?;
+            let order = match sync_order(expr) {
+                Some(order) => order,
+                None => self.memory_order(operands[2].must(), None)?,
+            };
             return self.atomic_update(
                 kind,
                 ty,
@@ -205,6 +214,11 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
         expr: Node<'u, CallExpr>,
         kind: Intrinsic,
     ) -> Result<RValue, EmissionFailure> {
+        if let Some(order) = sync_order(expr)
+            && !self.initializes_atomic(expr, kind)
+        {
+            return self.sync_buffered(expr, kind, order);
+        }
         let operands = expr.get().arguments.as_nodes();
         let address = |this: &Self, i: usize| {
             this.operand(operands[i].must(), ConversionContext::Argument)
@@ -246,7 +260,7 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
                 this.store(value_storage, &value, &place)
             }
         };
-        if kind == Intrinsic::AtomicStoreN && operands.len() == 2 {
+        if self.initializes_atomic(expr, kind) {
             // Clang's atomic_init initializes storage before it is shared.
             write_value(self, 1, target)?;
             self.clear_atomic_padding(target, size, width)?;
@@ -366,6 +380,73 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
         }
         self.copy_bytes(result, output, size, 1)?;
         Ok(crate::compat::zeroed::zeroed())
+    }
+
+    /// Clang's `atomic_init`: the only store of a value without an order.
+    fn initializes_atomic(&self, expr: Node<'u, CallExpr>, kind: Intrinsic) -> bool {
+        kind == Intrinsic::AtomicStoreN && expr.get().arguments.len() == 2
+    }
+
+    /// A `__sync` builtin on an object that the runtime accesses. It takes
+    /// its values by value and has one order for success and failure.
+    fn sync_buffered(
+        &self,
+        expr: Node<'u, CallExpr>,
+        kind: Intrinsic,
+        order: MemoryOrder,
+    ) -> Result<RValue, EmissionFailure> {
+        let operands = expr.get().arguments.as_nodes();
+        let target = self.operand(operands[0].must(), ConversionContext::Argument)?;
+        let pointer = operands[0].must().get().facts.get().must().r#type.get();
+        let object = pointer.must().unqualified_type().element_type().must();
+        let storage = self.lowering_.storage_type(object)?;
+        let compare =
+            kind == Intrinsic::SyncBoolCompareSwap || kind == Intrinsic::SyncValCompareSwap;
+        let staged = |slot: SlotKind, i: Option<usize>| -> Result<Place, EmissionFailure> {
+            let place = self.atomic_buffer(slot, storage)?;
+            let value = match i {
+                Some(i) => self.operand(operands[i].must(), ConversionContext::Argument)?,
+                None => self.integer(storage, 0)?,
+            };
+            self.store(storage, &value, &place)?;
+            Ok(place)
+        };
+        let expected = if compare {
+            Some(staged(SlotKind::AtomicExpected, Some(1))?)
+        } else {
+            None
+        };
+        // __sync_lock_release has no value and stores zero.
+        let input = (operands.len() > 1).then_some(if compare { 2 } else { 1 });
+        let desired = staged(SlotKind::AtomicArg, input)?;
+        let result = if kind == Intrinsic::AtomicExchangeN {
+            Some(self.atomic_buffer(SlotKind::AtomicResult, storage)?)
+        } else {
+            None
+        };
+        let address = |place: &Option<Place>| match place {
+            Some(place) => self.address_of(place),
+            None => Ok(Value::none()),
+        };
+        let access = AtomicAccess {
+            object: target.value,
+            expected: address(&expected)?,
+            desired: self.address_of(&desired)?,
+            result: address(&result)?,
+            order,
+            failure: order,
+        };
+        let none = crate::compat::zeroed::zeroed();
+        let success = self.emit_atomic_access(storage, &access, &none, expr.base_.location)?;
+        let previous = match kind {
+            Intrinsic::SyncValCompareSwap => expected,
+            _ => result,
+        };
+        let Some(previous) = previous else {
+            return Ok(success);
+        };
+        let value = self.load(storage, &previous)?;
+        self.normalize_bit_int(&value, object.unqualified_type())
     }
 
     fn emit_atomic_access(

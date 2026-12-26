@@ -1346,7 +1346,7 @@ impl<'a> Analyzer<'a> {
                         expr.base_.location,
                     ));
                     let scalar_size = is_inline_atomic_size(size);
-                    let wide_integer = size == 16 && form.implied == 0 && IsWideIntegral(obj);
+                    let wide_integer = size == 16 && IsWideIntegral(obj);
                     if !sized
                         || size == 0
                         || (!scalar_size && !generic && !wide_integer)
@@ -1390,7 +1390,7 @@ impl<'a> Analyzer<'a> {
                     }
                     if !self.atomics_enabled_.get()
                         && lowering_flags & kAtomicRuntimeCall != 0
-                        && form.implied == 0
+                        && (form.implied == 0 || form.trailing)
                     {
                         Self::substitution_error(
                             self,
@@ -1456,6 +1456,18 @@ impl<'a> Analyzer<'a> {
             } else if let Some(obj) = object {
                 crate::compat::cpp_try!(self.convert_node(argument, obj, false, false));
             }
+        }
+        if form.trailing && expr.arguments.len() > needed {
+            // A __sync builtin names the variables it protects in further
+            // arguments. They have no effect and are not evaluated.
+            let mut operands = self
+                .arena_
+                .alloc_zeroed_draft_slice::<OptChild<Expr>>(needed as usize)?;
+            for i in 0..needed {
+                operands.set_child(i as usize, Some(BuiltinArgument(expr, i)));
+            }
+            self.arena_
+                .set_ast_opt_child_list_cell(expr, |c| &c.arguments, operands.publish());
         }
         self.finish_atomic_builtin(
             expr,
