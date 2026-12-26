@@ -145,8 +145,8 @@ pub struct Codegen {
     pub opt_level: u32,
     debug_assertions: Option<bool>,
     overflow_checks: Option<bool>,
-    /// `-C panic=abort`.
-    pub abort: bool,
+    /// `-C panic`: whether a panic aborts.
+    pub abort: Option<bool>,
     /// `-C metadata`'s words, which distinguish crates of one name.
     pub metadata: Vec<String>,
     pub extra_filename: String,
@@ -320,6 +320,14 @@ pub fn rendering(args: &[OsString]) -> Rendering {
         }
     }
     rendering
+}
+
+impl Options {
+    /// Whether a panic aborts the program: as asked, and by default where it
+    /// cannot unwind.
+    pub fn aborts(&self) -> bool {
+        (self.codegen.abort).unwrap_or(!self.platform.unwinds())
+    }
 }
 
 /// Parses `args`, `@file` arguments already expanded.
@@ -608,7 +616,7 @@ impl Parser {
             "overflow-checks" => codegen.overflow_checks = Some(boolean()?),
             "panic" => {
                 one_of(&["abort", "unwind"], "either `unwind` or `abort`")?;
-                codegen.abort = given == Some("abort");
+                codegen.abort = Some(given == Some("abort"));
             }
             "metadata" => {
                 let words = string()?.split_whitespace();

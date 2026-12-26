@@ -2567,7 +2567,7 @@ impl<'r, 'a> Walk<'r, 'a> {
                 match self.constant_int(right) {
                     None | Some(0) => false,
                     Some(-1) if int.is_signed() => {
-                        let min = i128::MIN >> (128 - int.bits());
+                        let min = i128::MIN >> (128 - int.bits(typed.types.platform));
                         self.constant_int(left).is_some_and(|v| v != min)
                     }
                     Some(_) => true,

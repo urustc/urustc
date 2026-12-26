@@ -380,7 +380,7 @@ impl Lower<'_> {
         use crate::types::ty;
         let scalar = |t: TyId| -> Option<String> {
             if let Some(int) = ty::as_int(t) {
-                return Some(format!("i{}", int.bits()));
+                return Some(format!("i{}", int.bits(self.platform)));
             }
             if let Some(float) = ty::as_float(t) {
                 return Some(format!("f{}", float.bits()));
@@ -422,7 +422,7 @@ impl Lower<'_> {
         let Some(bits) = self.folded(operand) else {
             return Ok(None);
         };
-        let width = int.bits().min(64);
+        let width = int.bits(self.platform).min(64);
         let value = match int.is_signed() {
             true => (((bits as u64) << (64 - width)) as i64) >> (64 - width),
             false => (bits as u64 & (u64::MAX >> (64 - width))) as i64,

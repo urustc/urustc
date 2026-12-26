@@ -530,3 +530,42 @@ fn link_cfg_arguments() {
         CfgErrorKind::ExpectedOneString,
     );
 }
+
+/// rustc 1.98.0's `--print cfg --target wasm32-wasip1`, but for
+/// `debug_assertions`, which the driver sets.
+#[test]
+fn the_options_of_wasi() {
+    let config = Config::of(Platform::Wasm32Wasi, &[]);
+    let list = config.list(false);
+    assert_eq!(list.iter().map(String::as_str).collect::<Vec<_>>(), WASI);
+    assert_eq!(Platform::Wasm32Wasi.word(), 4);
+}
+
+const WASI: &[&str] = &[
+    r#"panic="abort""#,
+    r#"target_abi="""#,
+    r#"target_arch="wasm32""#,
+    r#"target_endian="little""#,
+    r#"target_env="p1""#,
+    r#"target_family="wasm""#,
+    r#"target_feature="bulk-memory""#,
+    r#"target_feature="crt-static""#,
+    r#"target_feature="multivalue""#,
+    r#"target_feature="mutable-globals""#,
+    r#"target_feature="nontrapping-fptoint""#,
+    r#"target_feature="reference-types""#,
+    r#"target_feature="sign-ext""#,
+    r#"target_has_atomic="16""#,
+    r#"target_has_atomic="32""#,
+    r#"target_has_atomic="64""#,
+    r#"target_has_atomic="8""#,
+    r#"target_has_atomic="ptr""#,
+    r#"target_has_atomic_primitive_alignment="16""#,
+    r#"target_has_atomic_primitive_alignment="32""#,
+    r#"target_has_atomic_primitive_alignment="64""#,
+    r#"target_has_atomic_primitive_alignment="8""#,
+    r#"target_has_atomic_primitive_alignment="ptr""#,
+    r#"target_os="wasi""#,
+    r#"target_pointer_width="32""#,
+    r#"target_vendor="unknown""#,
+];

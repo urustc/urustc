@@ -249,6 +249,7 @@ mod writtenuse;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use crate::configuration::Platform;
 use crate::expand::Expanded;
 use crate::literal::FloatTy;
 use crate::names::{Crate, DefKind, FxMap, NONE, Ns, Target, node_key};
@@ -2031,23 +2032,24 @@ fn index_refs(k: &Crate, inherent_types: bool) -> RefIndex {
 
 impl Typed {
     /// The empty typed facts of crate `k`: no type of any syntax node yet.
-    fn new(k: &Crate) -> Typed {
+    fn new(k: &Crate, platform: Platform) -> Typed {
         let node_types = k
             .files
             .iter()
             .map(|file| vec![NONE; file.ast.nodes().len()])
             .collect();
-        Typed::over(k, node_types)
+        Typed::over(k, platform, node_types)
     }
 
     /// The placeholder a context holds while its typed crate is
     /// elsewhere: no node has a type.
-    fn hollow(k: &Crate) -> Typed {
-        Typed::over(k, Vec::new())
+    fn hollow(k: &Crate, platform: Platform) -> Typed {
+        Typed::over(k, platform, Vec::new())
     }
 
-    fn over(k: &Crate, node_types: Vec<Vec<TyId>>) -> Typed {
+    fn over(k: &Crate, platform: Platform, node_types: Vec<Vec<TyId>>) -> Typed {
         let mut types = Types::new();
+        types.platform = platform;
         types.fn_traits = k.library.fn_traits;
         Typed {
             types,
@@ -2196,7 +2198,7 @@ impl<'a> Cx<'a> {
     fn new(k: &'a Crate, expansion: &'a crate::expand::State) -> Cx<'a> {
         let (features, requests) = features::Features::of(k, expansion);
         let index = index_refs(k, features.any(Feature::InherentAssociatedTypes));
-        let mut out = Typed::new(k);
+        let mut out = Typed::new(k, expansion.config.platform);
         out.requests = requests;
         out.def_ty = vec![NONE; k.defs.len()];
         Cx::over(k, expansion, features, (index, def_positions(k)), out)
@@ -2699,7 +2701,8 @@ impl Cx<'static> {
         let expansion = &origin.expanded.state;
         let (features, _) = features::Features::of(k, expansion);
         let index = (RefIndex::default(), FxMap::default());
-        let mut cx = Cx::over(k, expansion, features, index, Typed::hollow(k));
+        let out = Typed::hollow(k, expansion.config.platform);
+        let mut cx = Cx::over(k, expansion, features, index, out);
         cx.semantics = origin.semantics;
         cx.constants_view = origin.constants;
         cx.types_view = origin.types_view;

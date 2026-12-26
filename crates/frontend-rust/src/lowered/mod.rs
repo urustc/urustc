@@ -924,6 +924,9 @@ pub struct AsmUse {
     pub count: u32,
 }
 
+/// The compiler writes no assembly for WebAssembly, which has no registers.
+const NO_ASSEMBLY: &str = "assembly for WebAssembly";
+
 /// What an assembly template is written in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AsmDialect {
@@ -938,6 +941,7 @@ impl AsmDialect {
         match platform {
             Platform::X86_64Linux => AsmDialect::Intel,
             Platform::AArch64Linux => AsmDialect::AArch64,
+            Platform::Wasm32Wasi => unreachable!("{NO_ASSEMBLY}"),
         }
     }
 
@@ -1044,6 +1048,15 @@ pub enum AsmRegs {
 }
 
 impl AsmRegs {
+    /// The registers of `platform` that can hold any pointer.
+    pub fn general(platform: Platform) -> AsmRegs {
+        match platform {
+            Platform::X86_64Linux => AsmRegs::General,
+            Platform::AArch64Linux => AsmRegs::ArmGeneral,
+            Platform::Wasm32Wasi => unreachable!("{NO_ASSEMBLY}"),
+        }
+    }
+
     /// The form of the operand's uses in the template: 1 for a bare value,
     /// 3 for a label, 0 for a register.
     pub fn form(self) -> u8 {

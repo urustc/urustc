@@ -19,6 +19,7 @@ use super::infer::{T, VarKind};
 use super::traits::Lang;
 use super::ty::{self, Region, Subst, TyId, TyKind};
 use super::{Cx, TResult, UNSUPPORTED};
+use crate::configuration::Platform;
 use crate::literal::IntTy;
 use crate::names::{DefKind, NONE, Ns, node_key, walk};
 use crate::syntax::{GenericKind, Kind, LitValue, NodeId, TyFlavor, UnOp};
@@ -1032,7 +1033,7 @@ impl Cx<'_> {
                 if int.ty.is_some_and(|t| t != target) {
                     return Err(self.error(file, node, super::INCOMPATIBLE));
                 }
-                int_bits(int.magnitude, target, negated)
+                int_bits(int.magnitude, target, negated, self.platform())
                     .ok_or_else(|| self.error(file, node, INT_RANGE))?
             }
             _ => return Err(self.error(file, node, super::INCOMPATIBLE)),
@@ -1270,8 +1271,8 @@ impl Cx<'_> {
 
 /// The bits of an integer literal of type `int`, or `None` when it is out
 /// of range.
-fn int_bits(magnitude: u128, int: IntTy, negated: bool) -> Option<u128> {
-    let bits = int.bits();
+fn int_bits(magnitude: u128, int: IntTy, negated: bool, on: Platform) -> Option<u128> {
+    let bits = int.bits(on);
     if int.is_signed() {
         let limit = 1u128 << (bits - 1);
         if negated {

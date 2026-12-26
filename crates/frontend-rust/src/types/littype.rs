@@ -167,7 +167,7 @@ impl Body<'_, '_> {
         ty: IntTy,
         negated: bool,
     ) -> TResult<u128> {
-        let mask = u128::MAX >> (128 - ty.bits());
+        let mask = u128::MAX >> (128 - ty.bits(self.cx.platform()));
         let limit = match (ty.is_signed(), negated) {
             (true, false) => mask >> 1,
             (true, true) => (mask >> 1) + 1,

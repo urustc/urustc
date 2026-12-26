@@ -1295,7 +1295,9 @@ impl Body<'_, '_> {
                 return Err(self.error(node, UNSUPPORTED_TYPE));
             }
             TyKind::Prim(_) => match (ty::as_int(ty), ty::as_float(ty)) {
-                (Some(int), _) if int.bits() <= 64 => Held::Int(int.bits()),
+                (Some(int), _) if int.bits(self.cx.platform()) <= 64 => {
+                    Held::Int(int.bits(self.cx.platform()))
+                }
                 (_, Some(f)) if arm || matches!(f.bits(), 32 | 64) => Held::Float(f.bits()),
                 _ => return Err(self.error(node, UNSUPPORTED_TYPE)),
             },
@@ -1323,7 +1325,7 @@ impl Body<'_, '_> {
                     return Err(self.error(node, UNRESOLVED));
                 };
                 let lane = match (ty::as_int(elem), ty::as_float(elem)) {
-                    (Some(int), _) => u64::from(int.bits()),
+                    (Some(int), _) => u64::from(int.bits(self.cx.platform())),
                     (_, Some(f)) => u64::from(f.bits()),
                     _ => 64,
                 };
@@ -1377,7 +1379,10 @@ impl Body<'_, '_> {
         matches!(
             self.cx.out.types.kind(ty),
             TyKind::Pointer { .. } | TyKind::Function { .. }
-        ) || matches!(ty::as_int(ty).map(|i| i.bits()), Some(16 | 32 | 64))
+        ) || matches!(
+            ty::as_int(ty).map(|i| i.bits(self.cx.platform())),
+            Some(16 | 32 | 64)
+        )
     }
 
     /// The reference's initial assembly profile of block `p`: at the
@@ -1508,7 +1513,7 @@ const AVX512F: u8 = 2;
 const AVX512BW: u8 = 4;
 
 impl super::Cx<'_> {
-    fn platform(&self) -> Platform {
+    pub(super) fn platform(&self) -> Platform {
         self.expansion.config.platform
     }
 

@@ -8,6 +8,7 @@
 //! order, so a primitive's ID is its primitive index plus two.
 
 pub use super::conv::Conv;
+use crate::configuration::Platform;
 use crate::literal::{FloatTy, IntTy};
 use crate::names::FxMap;
 
@@ -47,6 +48,7 @@ pub const STR: TyId = 4;
 pub const I32: TyId = 7;
 pub const U8: TyId = 11;
 pub const U32: TyId = 13;
+pub const ISIZE: TyId = 10;
 pub const USIZE: TyId = 16;
 pub const F32: TyId = 17;
 pub const F64: TyId = 18;
@@ -566,6 +568,9 @@ impl ClosureShape {
 
 /// The canonical type table.
 pub struct Types {
+    /// What the program is compiled for, which decides the widths of
+    /// `usize`, `isize` and pointers.
+    pub platform: Platform,
     kinds: Vec<TyKind>,
     /// Per type, its [`SIZED`] and [`WELL_FORMED`] bits, derived from its
     /// children's bits when it is interned. Children are interned first, so
@@ -811,6 +816,7 @@ impl Types {
     /// The table with `never`, `()` and the primitives.
     pub fn new() -> Types {
         let mut types = Types {
+            platform: Platform::default(),
             kinds: Vec::new(),
             flags: Vec::new(),
             lists: vec![0],

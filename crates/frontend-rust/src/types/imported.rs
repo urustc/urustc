@@ -1779,7 +1779,7 @@ impl Cx<'_> {
         bytes: &mut &[u8],
         (c, open): (u32, &mut Vec<(u32, u32)>),
     ) -> Option<Value> {
-        if let Some(size) = value::scalar_size(t) {
+        if let Some(size) = value::scalar_size(t, self.platform()) {
             let (leaf, rest) = bytes.split_at_checked(size as usize)?;
             *bytes = rest;
             return scalar_value(t, leaf);
@@ -1848,7 +1848,7 @@ impl Cx<'_> {
     /// `t` value read from the front of `bytes` (version 32), as
     /// [`Self::unpack`] reads its leaves; `None` past a malformed one.
     fn pointer_targets(&self, t: TyId, bytes: &mut &[u8], out: &mut Vec<(u32, u32)>) -> Option<()> {
-        if let Some(size) = value::scalar_size(t) {
+        if let Some(size) = value::scalar_size(t, self.platform()) {
             *bytes = bytes.get(size as usize..)?;
             return Some(());
         }

@@ -106,7 +106,7 @@ impl Cx<'_> {
 
 /// Takes the records the rest of compilation reads from `cx`.
 pub(super) fn release(cx: &mut Cx<'_>) -> Typed {
-    let out = Typed::hollow(cx.k);
+    let out = Typed::hollow(cx.k, cx.platform());
     let mut out = std::mem::replace(&mut cx.out, out);
     // The records are the typed crate's from here on; the placeholder
     // they replace is the next ones under construction.

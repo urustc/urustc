@@ -15,6 +15,7 @@
 //! typer selects by), all little-endian. The provider publishes the
 //! target static too.
 
+use crate::configuration::Platform;
 use crate::literal::FloatTy;
 use crate::types::Typed;
 use crate::types::ty::{self, TyId, TyKind};
@@ -28,13 +29,13 @@ pub const VALUE_CAP: u64 = 1 << 20;
 
 /// The size of scalar `ty` (an integer, `bool`, `char`, `f32` or
 /// `f64`), if it is one.
-pub fn scalar_size(ty: TyId) -> Option<u32> {
+pub fn scalar_size(ty: TyId, on: Platform) -> Option<u32> {
     match ty {
         ty::BOOL => Some(1),
         ty::CHAR => Some(4),
         ty::F64 => Some(8),
         t if t == ty::float_ty(FloatTy::F32) => Some(4),
-        t => ty::as_int(t).map(|int| int.bits() / 8),
+        t => ty::as_int(t).map(|int| int.bits(on) / 8),
     }
 }
 
@@ -164,7 +165,7 @@ fn walk(
     pointers: bool,
     leaf: &mut impl FnMut(u64, u32, TyId),
 ) -> bool {
-    if let Some(size) = scalar_size(ty) {
+    if let Some(size) = scalar_size(ty, typed.types.platform) {
         leaf(base, size, ty);
         return true;
     }

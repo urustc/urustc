@@ -1374,7 +1374,7 @@ impl Lower<'_> {
         } else {
             adts.discrs[first as usize]
         };
-        let bytes = int.bits() / 8;
+        let bytes = int.bits(self.platform) / 8;
         Ok(if int.is_signed() {
             sign_extend(discr & mask(bytes), bytes) as u128
         } else {

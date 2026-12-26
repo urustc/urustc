@@ -1464,7 +1464,7 @@ impl Body<'_, '_> {
         if super::constval::unsized_referent(self.cx, ty) {
             return Err(self.error(pat, UNSIZED_CONSTANT));
         }
-        if super::select::ScalarClass::of(ty).is_none() {
+        if !super::select::ScalarClass::has(ty) {
             return Ok(PKind::Const(id));
         }
         let end = End::Const(id);
@@ -1596,7 +1596,7 @@ impl Body<'_, '_> {
             if super::constval::unsized_referent(self.cx, ty) {
                 return Err(self.error(pat, UNSIZED_CONSTANT));
             }
-            if super::select::ScalarClass::of(ty).is_none() {
+            if !super::select::ScalarClass::has(ty) {
                 return Ok(PKind::Const(def));
             }
             let end = End::Const(def);
@@ -2373,7 +2373,7 @@ impl Body<'_, '_> {
                 super::ANNOTATIONS_NEEDED,
             )
         })?;
-        let Some(class) = super::select::ScalarClass::of(ty) else {
+        let Some(class) = super::select::ScalarClass::of(ty, self.cx.platform()) else {
             return Err(self.error(r.node, super::INCOMPATIBLE));
         };
         let lo = self.end_rank(r.lo, ty, class)?;
@@ -2431,7 +2431,7 @@ impl Body<'_, '_> {
                 let bits = bits.get();
                 match ty::as_int(ty) {
                     Some(int) if negated => {
-                        let mask = u128::MAX >> (128 - int.bits());
+                        let mask = u128::MAX >> (128 - int.bits(self.cx.platform()));
                         bits.wrapping_neg() & mask
                     }
                     _ => bits,

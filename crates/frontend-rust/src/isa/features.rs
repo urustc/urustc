@@ -1,6 +1,6 @@
 //! `#[target_feature]` requests.
 //!
-//! [`X86`] and [`AARCH64`] are rustc 1.98's tables
+//! [`X86`], [`AARCH64`] and [`WASM`] are rustc 1.98's tables
 //! (`rustc_target::target_features`): each feature's stability (stable, unstable behind a
 //! language gate, or forbidden to toggle) and the features it implies. A
 //! function's enabled set ([`Features`]) holds its requested features
@@ -68,6 +68,26 @@ const ARM_VERSION: Stability = Unstable("aarch64_ver_target_feature");
 
 /// A feature: its name, stability and directly implied features.
 type Row = (&'static str, Stability, &'static [&'static str]);
+
+const WASM_GATE: Stability = Unstable("wasm_target_feature");
+
+/// The WebAssembly features.
+const WASM: &[Row] = &[
+    ("atomics", WASM_GATE, &[]),
+    ("bulk-memory", Stable, &[]),
+    ("exception-handling", WASM_GATE, &[]),
+    ("extended-const", Stable, &[]),
+    ("gc", WASM_GATE, &[]),
+    ("multivalue", Stable, &[]),
+    ("mutable-globals", Stable, &[]),
+    ("nontrapping-fptoint", Stable, &[]),
+    ("reference-types", Stable, &[]),
+    ("relaxed-simd", Stable, &["simd128"]),
+    ("sign-ext", Stable, &[]),
+    ("simd128", Stable, &[]),
+    ("tail-call", Stable, &[]),
+    ("wide-arithmetic", WASM_GATE, &[]),
+];
 
 /// The AArch64 features.
 const AARCH64: &[Row] = &[
@@ -311,6 +331,7 @@ impl Table {
         match self.0 {
             Platform::X86_64Linux => X86,
             Platform::AArch64Linux => AARCH64,
+            Platform::Wasm32Wasi => WASM,
         }
     }
 
@@ -510,7 +531,7 @@ mod tests {
 
     #[test]
     fn supported_names_are_unique_and_non_forbidden() {
-        for (platform, known) in [(Platform::X86_64Linux, 78), (Platform::AArch64Linux, 93)] {
+        for (platform, known) in Platform::ALL.into_iter().zip([78, 93, 15]) {
             let table = Table::of(platform);
             assert!(table.rows().len() <= 128);
             let mut names: Vec<&str> = table.supported_names().chain(["crt-static"]).collect();

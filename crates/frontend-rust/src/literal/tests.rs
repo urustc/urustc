@@ -1,5 +1,6 @@
 use super::LiteralErrorKind as E;
 use super::*;
+use crate::configuration::Platform;
 use crate::lexer::Lexer;
 
 /// Decodes the single token of `src`.
@@ -299,7 +300,7 @@ fn text_borrows_unless_escapes_change_it() {
 
 #[test]
 fn converts_integers_to_types() {
-    let bits = |magnitude, ty, negative| convert_int(magnitude, ty, negative);
+    let bits = |magnitude, ty, negative| convert_int(magnitude, ty, negative, Platform::default());
     let value = |bits, overflow| Ok(IntBits { bits, overflow });
     assert_eq!(bits(127, IntTy::I8, false), value(0x7f, false));
     assert_eq!(bits(128, IntTy::I8, false), value(0x80, true));

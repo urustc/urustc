@@ -448,7 +448,7 @@ impl Lower<'_> {
             });
             x = Operand::Temp(dst);
         }
-        let width = int.bits();
+        let width = int.bits(self.platform);
         let nonzero = name.ends_with("_nonzero");
         let name = name.trim_end_matches("_nonzero");
         if name != "ctpop" && width <= 64 {
@@ -929,7 +929,9 @@ impl Lower<'_> {
         let signed = int.is_signed();
         let (a, b) = (self.operand(frame, x, node)?, self.operand(frame, y, node)?);
         let (value, overflow) = match (op, signed) {
-            (BinOp::Mul, _) if int.bits() == 128 => self.mul_overflow_divided(ty, signed, a, b),
+            (BinOp::Mul, _) if int.bits(self.platform) == 128 => {
+                self.mul_overflow_divided(ty, signed, a, b)
+            }
             (BinOp::Mul, _) => self.product(ty, signed, a, b),
             (_, false) => {
                 let value = self.bin(op, ty, a, b);

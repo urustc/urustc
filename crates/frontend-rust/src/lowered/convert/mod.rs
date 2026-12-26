@@ -50,6 +50,7 @@ pub fn state(mut program: Program) -> Result<shared::Program, String> {
         empty.target = match program.platform {
             Platform::X86_64Linux => Target::Linux,
             Platform::AArch64Linux => Target::AArch64Linux,
+            Platform::Wasm32Wasi => Target::Wasi,
         };
         Encoder::new(&program, names, empty).program(bodies)
     })

@@ -1121,7 +1121,7 @@ impl Lower<'_> {
     ) -> LResult<Operand> {
         Ok(match scalar {
             Scalar::Integer(bits) => {
-                let width = ty::as_int(t).map_or(128, crate::literal::IntTy::bits);
+                let width = ty::as_int(t).map_or(128, |int| int.bits(self.platform));
                 let mask = if width == 128 {
                     u128::MAX
                 } else {

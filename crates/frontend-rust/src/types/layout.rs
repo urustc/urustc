@@ -49,6 +49,7 @@ use super::maydrop::{MayDrop, Sources};
 use super::niche::{NicheKind, range_niche};
 use super::ty::{self, TyId, TyKind, Types};
 use super::{TResult, TypeError};
+use crate::configuration::Platform;
 use crate::literal::IntTy;
 use crate::names::{FxMap, FxSet, NONE};
 use crate::syntax::NodeId;
@@ -665,7 +666,7 @@ fn layout_of(
                 flags: UNSIZED,
                 ..Layout::PENDING
             },
-            _ => Layout::scalar(prim_size(ty)),
+            _ => Layout::scalar(prim_size(ty, types.platform)),
         },
         TyKind::Slice(_) | TyKind::Dynamic { .. } | TyKind::Foreign { .. } => Layout {
             flags: UNSIZED,
@@ -676,7 +677,7 @@ fn layout_of(
         // reference's `Option`-shaped enum of one keeps its tag).
         TyKind::Pattern { base, .. } => out.layouts[base as usize],
         TyKind::Reference { referent, .. } => pointer(types, referent, REFERENCES),
-        TyKind::Function { .. } => Layout::scalar(8),
+        TyKind::Function { .. } => Layout::scalar(types.platform.word()),
         TyKind::FnItem { .. } => Layout::scalar(0),
         TyKind::Array {
             elem,
@@ -900,26 +901,28 @@ fn generic(types: &Types, ty: TyId) -> Layout {
     }
 }
 
-fn prim_size(ty: TyId) -> u64 {
+fn prim_size(ty: TyId, on: Platform) -> u64 {
     match ty {
+        ty::ISIZE | ty::USIZE => on.word(),
         ty::BOOL | 5 | 11 => 1,
         6 | 12 | 19 => 2,
         ty::CHAR | 7 | 13 | 17 => 4,
-        8 | 10 | 14 | 16 | 18 => 8,
+        8 | 14 | 18 => 8,
         _ => 16,
     }
 }
 
-/// A pointer: a thin 8-byte address, or for an unsized pointee the
-/// course's 16-byte, eight-aligned address/length pair (wide
+/// A pointer: a thin address of one word, or for an unsized pointee a
+/// pair of address and length, aligned as a word (wide
 /// references: the length counts elements or UTF-8 bytes: a struct
 /// whose tail parameter is a slice, the slice's length).
 fn pointer(types: &Types, pointee: TyId, references: u8) -> Layout {
+    let word = types.platform.word();
     let thin = types.is_thin(pointee);
     Layout {
         flags: INHABITED | references,
-        size: if thin { 8 } else { 16 },
-        ..Layout::scalar(8)
+        size: if thin { word } else { 2 * word },
+        ..Layout::scalar(word)
     }
 }
 
@@ -1035,7 +1038,7 @@ impl Group {
             let start = flags + u64::from(frame.flags);
             self.end = start;
             let of = |s: &Saved| match s.ty {
-                NONE => (8, 8),
+                NONE => (types.platform.word(), types.platform.word() as u32),
                 t => {
                     let l = out.layouts[t as usize];
                     let size = match out.compact {
@@ -1239,7 +1242,7 @@ fn aggregate(
     let (tag_size, tag_ty) = match tag {
         Some(int) => {
             let t = ty::int_ty(int);
-            (prim_size(t), t)
+            (prim_size(t, types.platform), t)
         }
         None => (0, NONE),
     };
@@ -1306,7 +1309,7 @@ fn null_carrier(
     if !matches!(
         types.kind(field.ty),
         TyKind::Reference { .. } | TyKind::Function { .. }
-    ) || payload.size != 8
+    ) || payload.size != types.platform.word()
     {
         return None;
     }
@@ -1321,8 +1324,8 @@ fn null_carrier(
         },
     );
     Some(Layout {
-        size: 8,
-        align: 8,
+        size: payload.size,
+        align: payload.align,
         flags: INHABITED | NULL_CARRIER | payload.flags & REFERENCES,
         tag: field.ty,
         tag_offset: 0,
@@ -1339,9 +1342,10 @@ fn niche_of(types: &Types, adts: &Adts, out: &Layouts, ty: TyId) -> Option<Niche
     if out.compact {
         return compact_niche(types, adts, out, ty);
     }
+    let word = types.platform.word();
     let pointer = |tag: TyId| Niche {
         offset: 0,
-        width: 8,
+        width: word as u8,
         kind: NicheKind::NonZero,
         used: 0,
         tag,
@@ -1358,7 +1362,7 @@ fn niche_of(types: &Types, adts: &Adts, out: &Layouts, ty: TyId) -> Option<Niche
         TyKind::Function { .. } => Some(pointer(ty)),
         // A wide `!null` pointer's niche is its data word.
         TyKind::Pattern { base, pat } if pat == ty::NOT_NULL => {
-            Some(pointer(if out.layouts[base as usize].size == 8 {
+            Some(pointer(if out.layouts[base as usize].size == word {
                 base
             } else {
                 ty::USIZE
@@ -1439,9 +1443,11 @@ fn compact_niche(types: &Types, adts: &Adts, out: &Layouts, ty: TyId) -> Option<
         })
     };
     // A wide pointer's niche is its data word.
-    let pointer = |pointer: TyId| match out.layouts[pointer as usize].size {
-        8 => scalar(8, NicheKind::NonZero, pointer),
-        _ => scalar(8, NicheKind::NonZero, ty::USIZE),
+    let word = types.platform.word();
+    let pointer = |pointer: TyId| {
+        let thin = out.layouts[pointer as usize].size == word;
+        let tag = if thin { pointer } else { ty::USIZE };
+        scalar(word as u8, NicheKind::NonZero, tag)
     };
     match types.kind(ty) {
         TyKind::Prim(_) if ty == ty::BOOL => scalar(1, NicheKind::Bool, ty::U8),
@@ -1464,7 +1470,11 @@ fn compact_niche(types: &Types, adts: &Adts, out: &Layouts, ty: TyId) -> Option<
             let a = &adts.adts[adt as usize];
             if a.is_enum {
                 let int = enum_tag(adts, adt)?;
-                return compactlayout::tag_niche(int, adts.discr_range(adt)?);
+                return compactlayout::tag_niche(
+                    int,
+                    adts.discr_range(adt, types.platform)?,
+                    types.platform,
+                );
             }
             if a.is_union || a.repr.simd || a.repr.packed != 0 || def == adts.unsafe_cell {
                 return None;
@@ -1513,8 +1523,15 @@ fn compact_enum(
         flags |= group.flags;
         variants.push(fields.iter().map(|f| part(types, out, f.ty)).collect());
     }
-    let range = adts.discr_range(adt).unwrap_or((0, i128::from(i64::MAX)));
-    let e = compactlayout::enumerate(&variants, range, u64::from(a.repr.align.max(1)));
+    let range = adts
+        .discr_range(adt, types.platform)
+        .unwrap_or((0, i128::from(i64::MAX)));
+    let e = compactlayout::enumerate(
+        &variants,
+        range,
+        u64::from(a.repr.align.max(1)),
+        types.platform,
+    );
     out.offsets.extend_from_slice(&e.offsets);
     out.set_niche(ty, e.niche);
     let (tag, tag_offset) = match e.tag {

@@ -33,6 +33,7 @@ use std::borrow::Cow;
 
 use super::declared::{Part, word};
 use super::{ExpandError, Pending, Session, syntax_context};
+use crate::configuration::Platform;
 use crate::lexer::{Punct, Span, Token, TokenKind, is_id_continue, is_id_start};
 use crate::literal::Literal;
 use crate::names::{FxMap, NONE};
@@ -899,7 +900,11 @@ fn spell(
 
 /// The text of a literal argument rustc inlines (`try_inline_lit` after
 /// `peel_parens_and_refs`): a string, or an integer within its type.
-fn inline_text(src: &str, toks: &[Tok], (mut first, mut end): (usize, usize)) -> Option<String> {
+fn inline_text(
+    (src, toks): (&str, &[Tok]),
+    (mut first, mut end): (usize, usize),
+    on: Platform,
+) -> Option<String> {
     let punct = |at: usize| match toks.get(at)?.kind? {
         TokenKind::Punct(p) => Some(p),
         _ => None,
@@ -949,8 +954,8 @@ fn inline_text(src: &str, toks: &[Tok], (mut first, mut end): (usize, usize)) ->
         Literal::Int(int) => {
             let max = match int.ty {
                 None => i32::MAX as u128,
-                Some(ty) if ty.is_signed() => (1u128 << (ty.bits() - 1)) - 1,
-                Some(ty) => u128::MAX >> (128 - ty.bits()),
+                Some(ty) if ty.is_signed() => (1u128 << (ty.bits(on) - 1)) - 1,
+                Some(ty) => u128::MAX >> (128 - ty.bits(on)),
             };
             (int.magnitude <= max).then(|| int.magnitude.to_string())
         }
@@ -1102,6 +1107,7 @@ impl Session<'_> {
         (newline, direct): (bool, bool),
     ) -> Result<(), ExpandError> {
         let file = p.ctx.file;
+        let platform = self.state().config.platform;
         if newline {
             input.template.push('\n');
         }
@@ -1133,7 +1139,9 @@ impl Session<'_> {
             let allow_const = input.args.is_empty();
             let inline: Vec<Option<String>> = (input.args.iter())
                 .map(|arg| match arg.source {
-                    Source::Tokens(first, end) => inline_text(&source.text, &toks, (first, end)),
+                    Source::Tokens(first, end) => {
+                        inline_text((&source.text, &toks), (first, end), platform)
+                    }
                     Source::Captured => None,
                 })
                 .collect();

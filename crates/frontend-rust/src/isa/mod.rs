@@ -28,10 +28,12 @@ pub fn census(
     let (target, prefix) = match platform {
         Platform::X86_64Linux => ("x86", "llvm.x86."),
         Platform::AArch64Linux => ("aarch64", "llvm.aarch64."),
+        Platform::Wasm32Wasi => ("wasm32", "llvm.wasm."),
     };
     let recognized = |name: &str| match platform {
         Platform::X86_64Linux => llvmx86::recognized(name),
         Platform::AArch64Linux => llvmarm::row(name).is_some(),
+        Platform::Wasm32Wasi => false,
     };
     let mut names: Vec<&str> = k
         .foreign

@@ -43,6 +43,7 @@ use super::drops::SelfInfo;
 use super::generics::{ParamDecl, SIZED_BOUND};
 use super::ty::{self, List, Region, TyId, TyKind};
 use super::{Cx, LifetimeParam, TResult};
+use crate::configuration::Platform;
 use crate::literal::IntTy;
 use crate::names::{NONE, PUBLIC};
 use crate::syntax::Shape;
@@ -63,15 +64,15 @@ pub const LIBRARY_PRIVATE: u32 = PUBLIC - 1;
 /// The bits of primitive type `ty`'s `MAX` (or, `min`, `MIN`), in the
 /// type's width: an integer's two's complement, a `char`'s scalar value,
 /// a float's IEEE 754 encoding (the largest finite magnitude).
-pub fn max_bits(ty: TyId, min: bool) -> Option<u128> {
+pub fn max_bits(ty: TyId, min: bool, on: Platform) -> Option<u128> {
     use crate::literal::FloatTy;
     if let Some(int) = ty::as_int(ty) {
-        let width = int.bits() - u32::from(int.is_signed());
+        let width = int.bits(on) - u32::from(int.is_signed());
         let max = u128::MAX >> (128 - width);
         return Some(match (min, int.is_signed()) {
             (false, _) => max,
             (true, false) => 0,
-            (true, true) => (max + 1) & (u128::MAX >> (128 - int.bits())),
+            (true, true) => (max + 1) & (u128::MAX >> (128 - int.bits(on))),
         });
     }
     if ty == ty::CHAR {
@@ -93,10 +94,10 @@ pub fn max_bits(ty: TyId, min: bool) -> Option<u128> {
 }
 
 /// The byte width of primitive constant type `ty`'s value.
-pub fn const_bytes(ty: TyId) -> u32 {
+pub fn const_bytes(ty: TyId, on: Platform) -> u32 {
     use crate::literal::FloatTy;
     match (ty::as_int(ty), ty::as_float(ty)) {
-        (Some(int), _) => int.bits() / 8,
+        (Some(int), _) => int.bits(on) / 8,
         (_, Some(FloatTy::F16)) => 2,
         (_, Some(FloatTy::F32)) => 4,
         (_, Some(FloatTy::F64)) => 8,
@@ -127,7 +128,7 @@ impl Cx<'_> {
         }
         let (index, min) = self.k.primitive_const_index(def)?;
         let ty = ty::prim(index as u32);
-        let bits = max_bits(ty, min)?;
+        let bits = max_bits(ty, min, self.platform())?;
         Some(match (ty::as_int(ty), ty::as_float(ty)) {
             (Some(int), _) => Value::Int(bits, int),
             (_, Some(float)) => super::discr::float_value(bits, float),

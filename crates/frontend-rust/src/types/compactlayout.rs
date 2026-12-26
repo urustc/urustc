@@ -37,6 +37,7 @@ use super::adt::Adts;
 use super::layout::Niche;
 use super::niche::{NicheKind, width_mask};
 use super::ty::{self, TyId, TyKind, Types};
+use crate::configuration::Platform;
 use crate::literal::IntTy;
 use crate::names::Crate;
 
@@ -86,8 +87,8 @@ pub fn larger(a: Option<Niche>, b: Option<Niche>) -> Option<Niche> {
 }
 
 /// Discriminant bits `bits` of type `int` as a value.
-pub fn discriminant(bits: u128, int: IntTy) -> Option<i128> {
-    let width = int.bits();
+pub fn discriminant(bits: u128, int: IntTy, on: Platform) -> Option<i128> {
+    let width = int.bits(on);
     if width >= 128 {
         let value = bits as i128;
         return (int.is_signed() || value >= 0).then_some(value);
@@ -301,14 +302,19 @@ pub struct Enum {
 
 /// The layout of a default-representation enum of at least two variants,
 /// each its fields, whose discriminants lie in `lo..=hi`.
-pub fn enumerate(variants: &[Vec<Part>], (lo, hi): (i128, i128), min_align: u64) -> Enum {
+pub fn enumerate(
+    variants: &[Vec<Part>],
+    (lo, hi): (i128, i128),
+    min_align: u64,
+    on: Platform,
+) -> Enum {
     let mut present = (0..variants.len()).filter(|&v| !absent(&variants[v]));
     match (present.next(), present.next()) {
         (Some(v), None) => return sole(variants, v, min_align),
         (None, _) => return sole(variants, 0, min_align),
         _ => {}
     }
-    let tagged = tagged(variants, (lo, hi), min_align);
+    let tagged = tagged(variants, (lo, hi), min_align, on);
     match carried(variants, min_align) {
         Some(carried) => {
             let left = |e: &Enum| e.niche.map_or(0, |n| n.kind.available(n.used));
@@ -345,11 +351,11 @@ fn sole(variants: &[Vec<Part>], v: usize, min_align: u64) -> Enum {
 }
 
 /// The smallest integer of at least `bytes` bytes that holds `lo..=hi`.
-fn tag_of((lo, hi): (i128, i128), bytes: u64) -> IntTy {
+fn tag_of((lo, hi): (i128, i128), bytes: u64, on: Platform) -> IntTy {
     let unsigned = [IntTy::U8, IntTy::U16, IntTy::U32, IntTy::U64];
     let signed = [IntTy::I8, IntTy::I16, IntTy::I32, IntTy::I64];
     let holds = |int: &&IntTy| {
-        let bits = int.bits();
+        let bits = int.bits(on);
         u64::from(bits / 8) >= bytes
             && match lo < 0 {
                 true => lo >= -(1i128 << (bits - 1)) && hi < 1i128 << (bits - 1),
@@ -362,8 +368,8 @@ fn tag_of((lo, hi): (i128, i128), bytes: u64) -> IntTy {
 }
 
 /// The invalid values of tag `int`, whose valid ones lie in `lo..=hi`.
-pub fn tag_niche(int: IntTy, (lo, hi): (i128, i128)) -> Option<Niche> {
-    let width = (int.bits() / 8) as u8;
+pub fn tag_niche(int: IntTy, (lo, hi): (i128, i128), on: Platform) -> Option<Niche> {
+    let width = (int.bits(on) / 8) as u8;
     let start = (hi + 1) as u128 & width_mask(width);
     // Up to the first negative one's bits, or the last value.
     let end = match lo < 0 {
@@ -385,9 +391,9 @@ pub fn tag_niche(int: IntTy, (lo, hi): (i128, i128)) -> Option<Niche> {
 }
 
 /// The layout with a tag first.
-fn tagged(variants: &[Vec<Part>], range: (i128, i128), min_align: u64) -> Enum {
-    let narrow = tag_of(range, 1);
-    let start = u64::from(narrow.bits() / 8);
+fn tagged(variants: &[Vec<Part>], range: (i128, i128), min_align: u64, on: Platform) -> Enum {
+    let narrow = tag_of(range, 1, on);
+    let start = u64::from(narrow.bits(on) / 8);
     let mut offsets = Vec::new();
     let (mut end, mut align) = (start, min_align.max(start));
     // The bytes before every field.
@@ -407,13 +413,13 @@ fn tagged(variants: &[Vec<Part>], range: (i128, i128), min_align: u64) -> Enum {
     while wide * 2 <= room.min(align) {
         wide *= 2;
     }
-    let int = tag_of(range, wide);
+    let int = tag_of(range, wide, on);
     Enum {
         size: round_up(end.max(wide), align),
         align,
         offsets,
         tag: Tag::Discriminant(int),
-        niche: tag_niche(int, range),
+        niche: tag_niche(int, range, on),
     }
 }
 
@@ -464,6 +470,10 @@ fn carried(variants: &[Vec<Part>], min_align: u64) -> Option<Enum> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn enumerate(variants: &[Vec<Part>], range: (i128, i128), min_align: u64) -> Enum {
+        super::enumerate(variants, range, min_align, Platform::default())
+    }
 
     fn int(size: u64) -> Part {
         Part {

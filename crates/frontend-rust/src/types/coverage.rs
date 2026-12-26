@@ -385,7 +385,7 @@ impl<'a> Graph<'a> {
     /// Whether values of `ty` are decided by one rank: scalars, raw
     /// pointers, enums, strings and the slices of a literals' type.
     fn decides_ty(&self, ty: TyId) -> bool {
-        ScalarClass::of(ty).is_some()
+        ScalarClass::has(ty)
             || self.is_address(ty)
             || ty == super::ty::STR
             || self.literals.contains_key(&ty)
@@ -466,7 +466,7 @@ impl<'a> Graph<'a> {
         if let Some(signed) = self.pointer_sized(place) {
             return u128::from(u64::MAX) + 1 + u128::from(signed);
         }
-        if let Some(class) = ScalarClass::of(ty) {
+        if let Some(class) = ScalarClass::of(ty, self.t.types.platform) {
             return class.nan_rank().unwrap_or_else(|| class.max_rank());
         }
         if let Some(hidden) = self.hidden_rank(ty) {
@@ -1207,12 +1207,12 @@ impl<'a> Graph<'a> {
                 0 if signed => format!("..{name}::MIN"),
                 _ if rank == max => format!("{name}::MAX.."),
                 _ => scalar_text(
-                    ScalarClass::of(ty).expect("an integer"),
+                    ScalarClass::of(ty, self.t.types.platform).expect("an integer"),
                     rank - u128::from(signed),
                 ),
             };
         }
-        if let Some(class) = ScalarClass::of(ty) {
+        if let Some(class) = ScalarClass::of(ty, self.t.types.platform) {
             return scalar_text(class, rank);
         }
         let Some(adt) = self.t.adts.template_of_ty(&self.t.types, ty) else {
@@ -1230,7 +1230,7 @@ impl<'a> Graph<'a> {
         if w.is_empty() {
             return "_".to_owned();
         }
-        if w.len() == 1 && w[0].0 == 0 && ScalarClass::of(self.places[0].ty).is_some() {
+        if w.len() == 1 && w[0].0 == 0 && ScalarClass::has(self.places[0].ty) {
             return self.value_text(0, w[0].1);
         }
         let mut out = String::from("{ ");
@@ -1689,7 +1689,7 @@ fn flat_match(
     }
     // An input no unguarded arm decides stays unconstrained, unless it is
     // itself a scalar (fixture `coverage/reject-reference-empty`).
-    let scalar = depth == 0 && ScalarClass::of(ty).is_some();
+    let scalar = depth == 0 && ScalarClass::has(ty);
     if !scalar && flat.covered.is_empty() {
         return Some((
             useful,

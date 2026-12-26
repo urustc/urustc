@@ -10,7 +10,7 @@ use std::ops::Range;
 use urc_codegen_native::native_program::{Placement, SectionOptions, compile_placed_members};
 use urc_common::compat::threads::Threads;
 use urc_frontend_rust::configuration::Platform;
-use urc_frontend_rust::metadata::extent::{OBJECT, SECTION};
+use urc_frontend_rust::metadata::extent::{MODULE, OBJECT, SECTION, write_number};
 use urc_lowir::lowir_program_h::Program;
 
 /// How a program's object is compiled.
@@ -84,6 +84,7 @@ pub fn around(platform: Platform, metadata: &[u8], kept: bool) -> (Vec<u8>, Vec<
     let machine: u16 = match platform {
         Platform::X86_64Linux => 62,
         Platform::AArch64Linux => 183,
+        Platform::Wasm32Wasi => return (module_before(metadata.len()), Vec::new()),
     };
     let mut names = vec![0];
     names.extend_from_slice(SECTION.as_bytes());
@@ -125,6 +126,21 @@ pub fn around(platform: Platform, metadata: &[u8], kept: bool) -> (Vec<u8>, Vec<
         }
     }
     (out, after)
+}
+
+/// What precedes `length` bytes of metadata in a relocatable WebAssembly
+/// module whose last section holds them: a linker takes a module only with a
+/// section `linking`, here one that lists nothing.
+fn module_before(length: usize) -> Vec<u8> {
+    const LINKING: &[u8] = b"linking\x02";
+    let mut out = MODULE.to_vec();
+    out.extend_from_slice(&[0, LINKING.len() as u8 + 1, LINKING.len() as u8 - 1]);
+    out.extend_from_slice(LINKING);
+    out.push(0);
+    write_number(&mut out, (1 + SECTION.len() + length) as u32);
+    out.push(SECTION.len() as u8);
+    out.extend_from_slice(SECTION.as_bytes());
+    out
 }
 
 /// The names of the symbols `object` defines for others.
@@ -187,7 +203,27 @@ impl Elf<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{HOST, RUST, bind_personality, definitions};
+    use super::{HOST, Platform, RUST, around, bind_personality, definitions};
+    use urc_frontend_rust::metadata::extent::Extent;
+
+    #[test]
+    fn metadata_is_found_in_every_platforms_object() {
+        // Long enough that its length takes several bytes.
+        let metadata: Vec<u8> = (0..70_000u32).map(|at| at as u8).collect();
+        for platform in Platform::ALL {
+            let (before, after) = around(platform, &metadata, true);
+            let name = format!("urustc-object-{}-{}", platform.name(), std::process::id());
+            let path = std::env::temp_dir().join(name);
+            std::fs::write(&path, [&before[..], &metadata, &after].concat()).unwrap();
+            let found = Extent::open(&path).and_then(|extent| extent.whole());
+            // One without its last byte is no object.
+            std::fs::write(&path, [&before[..], &metadata[1..]].concat()).unwrap();
+            let short = Extent::open(&path).map(drop);
+            std::fs::remove_file(&path).unwrap();
+            assert!(found == Ok(metadata.clone()), "{}", platform.name());
+            assert!(short.is_err(), "{}", platform.name());
+        }
+    }
 
     #[test]
     fn the_names_keep_their_length() {

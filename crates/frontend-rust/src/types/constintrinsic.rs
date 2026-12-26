@@ -67,6 +67,7 @@ use super::discr::{
     EResult, Eval, NOT_CONSTANT, SHIFT, Stop, Value, fits, int_arith, mask, signed,
 };
 use super::ty::List;
+use crate::configuration::Platform;
 use crate::literal::{FloatTy, IntTy};
 use crate::syntax::{BinOp, NodeId};
 
@@ -221,8 +222,8 @@ impl Eval<'_, '_> {
                 let Value::Int(bits, int) = v else {
                     return fault(CLOSED_INT);
                 };
-                let width = int.bits();
-                let bits = bits & mask(int);
+                let width = int.bits(self.cx.platform());
+                let bits = bits & mask(int, self.cx.platform());
                 let count = match name {
                     "ctpop" => bits.count_ones(),
                     _ if bits == 0 && name.ends_with("_nonzero") => return fault(NONZERO),
@@ -233,8 +234,8 @@ impl Eval<'_, '_> {
                 Ok(Value::Int(u128::from(count), IntTy::U32))
             }
             ("bswap" | "bitreverse", &[Value::Int(bits, int)]) => {
-                let shift = 128 - int.bits();
-                let bits = bits & mask(int);
+                let shift = 128 - int.bits(self.cx.platform());
+                let bits = bits & mask(int, self.cx.platform());
                 let out = if name == "bswap" {
                     bits.swap_bytes()
                 } else {
@@ -244,18 +245,30 @@ impl Eval<'_, '_> {
             }
             ("rotate_left" | "rotate_right", &[Value::Int(bits, int), Value::Int(shift, by)]) => {
                 Ok(Value::Int(
-                    bit_rotate(name == "rotate_left", bits, shift & mask(by), int),
+                    bit_rotate(
+                        name == "rotate_left",
+                        bits,
+                        shift & mask(by, self.cx.platform()),
+                        int,
+                        self.cx.platform(),
+                    ),
                     int,
                 ))
             }
             (
                 "unchecked_funnel_shl" | "unchecked_funnel_shr",
                 &[Value::Int(a, int), Value::Int(b, _), Value::Int(shift, by)],
-            ) => funnel_shift(name == "unchecked_funnel_shl", (a, b), (shift, by), int)
-                .map(|bits| Value::Int(bits, int))
-                .or_else(fault),
+            ) => funnel_shift(
+                name == "unchecked_funnel_shl",
+                (a, b),
+                (shift, by),
+                int,
+                self.cx.platform(),
+            )
+            .map(|bits| Value::Int(bits, int))
+            .or_else(fault),
             ("disjoint_bitor", &[Value::Int(a, int), Value::Int(b, _)]) => {
-                let m = mask(int);
+                let m = mask(int, self.cx.platform());
                 if a & b & m != 0 {
                     return fault(DISJOINT_BITOR);
                 }
@@ -265,20 +278,23 @@ impl Eval<'_, '_> {
                 "add_with_overflow" | "sub_with_overflow" | "mul_with_overflow",
                 &[Value::Int(a, int), Value::Int(b, _)],
             ) => {
-                let (bits, overflow) = overflowing(op_of(name), a, b, int);
+                let (bits, overflow) = overflowing(op_of(name), a, b, int, self.cx.platform());
                 let first = self.push_all(&[Value::Int(bits, int), Value::Bool(overflow)]);
                 Ok(Value::Tuple(first, 2))
             }
             (
                 "wrapping_add" | "wrapping_sub" | "wrapping_mul",
                 &[Value::Int(a, int), Value::Int(b, _)],
-            ) => Ok(Value::Int(overflowing(op_of(name), a, b, int).0, int)),
+            ) => Ok(Value::Int(
+                overflowing(op_of(name), a, b, int, self.cx.platform()).0,
+                int,
+            )),
             ("saturating_add" | "saturating_sub", &[Value::Int(a, int), Value::Int(b, _)]) => {
                 let op = op_of(name);
-                let (bits, overflow) = overflowing(op, a, b, int);
+                let (bits, overflow) = overflowing(op, a, b, int, self.cx.platform());
                 Ok(Value::Int(
                     if overflow {
-                        saturated(op, b, int)
+                        saturated(op, b, int, self.cx.platform())
                     } else {
                         bits
                     },
@@ -289,35 +305,35 @@ impl Eval<'_, '_> {
                 "unchecked_add" | "unchecked_sub" | "unchecked_mul" | "unchecked_div"
                 | "unchecked_rem",
                 &[Value::Int(a, int), Value::Int(b, _)],
-            ) => int_arith(op_of(name), a, b, int)
+            ) => int_arith(op_of(name), a, b, int, self.cx.platform())
                 .map(|bits| Value::Int(bits, int))
                 .or_else(fault),
             ("exact_div", &[Value::Int(a, int), Value::Int(b, _)]) => {
-                let rem =
-                    int_arith(BinOp::Rem, a, b, int).map_err(|m| self.error(file, node, m))?;
+                let rem = int_arith(BinOp::Rem, a, b, int, self.cx.platform())
+                    .map_err(|m| self.error(file, node, m))?;
                 if rem != 0 {
                     return fault(EXACT);
                 }
-                int_arith(BinOp::Div, a, b, int)
+                int_arith(BinOp::Div, a, b, int, self.cx.platform())
                     .map(|bits| Value::Int(bits, int))
                     .or_else(fault)
             }
             ("unchecked_shl" | "unchecked_shr", &[Value::Int(a, int), Value::Int(amount, by)]) => {
                 let amount = if by.is_signed() {
-                    signed(amount, by)
+                    signed(amount, by, self.cx.platform())
                 } else {
-                    (amount & mask(by)) as i128
+                    (amount & mask(by, self.cx.platform())) as i128
                 };
-                if amount < 0 || amount >= i128::from(int.bits()) {
+                if amount < 0 || amount >= i128::from(int.bits(self.cx.platform())) {
                     return fault(SHIFT);
                 }
                 let amount = amount as u32;
                 let bits = match (name, int.is_signed()) {
                     ("unchecked_shl", _) => a << amount,
-                    (_, true) => (signed(a, int) >> amount) as u128,
-                    (_, false) => (a & mask(int)) >> amount,
+                    (_, true) => (signed(a, int, self.cx.platform()) >> amount) as u128,
+                    (_, false) => (a & mask(int, self.cx.platform())) >> amount,
                 };
-                Ok(Value::Int(bits & mask(int), int))
+                Ok(Value::Int(bits & mask(int, self.cx.platform()), int))
             }
             ("ub_checks" | "overflow_checks", []) => Ok(Value::Bool(true)),
             // rustc's compile-time evaluation knows no value statically.
@@ -520,7 +536,7 @@ impl Eval<'_, '_> {
         if from > MAX_BYTES {
             return fail(LErr::Fail(NOT_CONSTANT));
         }
-        let mut image = Image::new(from);
+        let mut image = Image::new(from, self.cx.platform());
         if let Err(error) = self.encode(value, src, &mut image, 0, 0) {
             return fail(error);
         }
@@ -818,9 +834,9 @@ impl Eval<'_, '_> {
             return Err(NOT_IMPLEMENTED);
         };
         let step = if by.is_signed() {
-            signed(bits, by)
+            signed(bits, by, self.cx.platform())
         } else {
-            (bits & mask(by)) as i128
+            (bits & mask(by, self.cx.platform())) as i128
         };
         if step == 0 {
             return Ok(ptr);
@@ -875,7 +891,9 @@ impl Eval<'_, '_> {
                 return Some(at);
             }
         }
-        let val = self.decode(elem_ty, &Image::new(0), 0, 0).ok()?;
+        let val = self
+            .decode(elem_ty, &Image::new(0, self.cx.platform()), 0, 0)
+            .ok()?;
         Some(self.push(val))
     }
 
@@ -1441,18 +1459,18 @@ pub(crate) fn float_kernel(name: &str, wide: bool, args: &[u128]) -> Option<u128
 
 /// Bit rotation (`rotate_left` when `left`, else `rotate_right`) of `bits`
 /// by `shift` modulo `int`'s width.
-fn bit_rotate(left: bool, bits: u128, shift: u128, int: IntTy) -> u128 {
-    let width = u128::from(int.bits());
+fn bit_rotate(left: bool, bits: u128, shift: u128, int: IntTy, on: Platform) -> u128 {
+    let width = u128::from(int.bits(on));
     let s = if left {
         shift % width
     } else {
         (width - shift % width) % width
     };
-    let x = bits & mask(int);
+    let x = bits & mask(int, on);
     if s == 0 {
         x
     } else {
-        ((x << s) | (x >> (width - s))) & mask(int)
+        ((x << s) | (x >> (width - s))) & mask(int, on)
     }
 }
 
@@ -1462,18 +1480,19 @@ fn funnel_shift(
     (a, b): (u128, u128),
     (shift, by): (u128, IntTy),
     int: IntTy,
+    on: Platform,
 ) -> Result<u128, &'static str> {
     let amount = if by.is_signed() {
-        signed(shift, by)
+        signed(shift, by, on)
     } else {
-        (shift & mask(by)) as i128
+        (shift & mask(by, on)) as i128
     };
-    let width = u128::from(int.bits());
+    let width = u128::from(int.bits(on));
     if amount < 0 || amount >= width as i128 {
         return Err(SHIFT);
     }
     let s = amount as u128;
-    let m = mask(int);
+    let m = mask(int, on);
     let (a, b) = (a & m, b & m);
     let out = if s == 0 {
         if left { a } else { b }
@@ -1499,16 +1518,16 @@ fn op_of(name: &str) -> BinOp {
 
 /// `a op b` in `int` wrapped to its width, and whether the mathematical
 /// result overflowed it.
-fn overflowing(op: BinOp, a: u128, b: u128, int: IntTy) -> (u128, bool) {
-    let m = mask(int);
+fn overflowing(op: BinOp, a: u128, b: u128, int: IntTy, on: Platform) -> (u128, bool) {
+    let m = mask(int, on);
     if int.is_signed() {
-        let (x, y) = (signed(a, int), signed(b, int));
+        let (x, y) = (signed(a, int, on), signed(b, int, on));
         let (n, wrapped) = match op {
             BinOp::Add => x.overflowing_add(y),
             BinOp::Sub => x.overflowing_sub(y),
             _ => x.overflowing_mul(y),
         };
-        (n as u128 & m, wrapped || !fits(n, int))
+        (n as u128 & m, wrapped || !fits(n, int, on))
     } else {
         let (a, b) = (a & m, b & m);
         let (n, wrapped) = match op {
@@ -1521,13 +1540,13 @@ fn overflowing(op: BinOp, a: u128, b: u128, int: IntTy) -> (u128, bool) {
 }
 
 /// The bound a saturating `op` with right operand `b` reaches.
-fn saturated(op: BinOp, b: u128, int: IntTy) -> u128 {
-    let m = mask(int);
+fn saturated(op: BinOp, b: u128, int: IntTy, on: Platform) -> u128 {
+    let m = mask(int, on);
     if !int.is_signed() {
         return if op == BinOp::Add { m } else { 0 };
     }
-    let (min, max) = (1u128 << (int.bits() - 1), m >> 1);
-    let up = (signed(b, int) > 0) == (op == BinOp::Add);
+    let (min, max) = (1u128 << (int.bits(on) - 1), m >> 1);
+    let up = (signed(b, int, on) > 0) == (op == BinOp::Add);
     if up { max } else { min }
 }
 
@@ -1545,6 +1564,8 @@ mod tests {
 
     #[test]
     fn overflowing_arithmetic() {
+        let overflowing = |op, a, b, int| overflowing(op, a, b, int, Platform::default());
+        let saturated = |op, b, int| saturated(op, b, int, Platform::default());
         assert_eq!(overflowing(BinOp::Add, 250, 10, IntTy::U8), (4, true));
         assert_eq!(overflowing(BinOp::Sub, 1, 2, IntTy::U8), (255, true));
         assert_eq!(overflowing(BinOp::Mul, 0x80, 0xff, IntTy::I8), (0x80, true));
@@ -1557,6 +1578,18 @@ mod tests {
         assert_eq!(saturated(BinOp::Add, 0x9c, IntTy::I8), 0x80);
         assert_eq!(saturated(BinOp::Sub, 0x9c, IntTy::I8), 0x7f);
         assert_eq!(saturated(BinOp::Sub, 10, IntTy::U8), 0);
+    }
+
+    #[test]
+    fn the_target_decides_where_usize_wraps() {
+        let top = u128::from(u32::MAX);
+        for (on, sum, least) in [
+            (Platform::X86_64Linux, (top + 1, false), 1 << 63),
+            (Platform::Wasm32Wasi, (0, true), 1 << 31),
+        ] {
+            assert_eq!(overflowing(BinOp::Add, top, 1, IntTy::Usize, on), sum);
+            assert_eq!(saturated(BinOp::Sub, 1, IntTy::Isize, on), least);
+        }
     }
 
     /// rustc's interpreter rules (probes `const-float/*`).

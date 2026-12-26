@@ -36,6 +36,7 @@ use super::discr::{Eval, NOT_CONSTANT, Stop, Value};
 use super::layout::Niche;
 use super::niche::{NicheKind, range_niche, width_mask};
 use super::ty::{self, List, NOT_NULL, TyId, TyKind};
+use crate::configuration::Platform;
 use crate::literal::{FloatTy, IntTy};
 use crate::names::NONE;
 
@@ -188,14 +189,17 @@ pub(super) struct Image {
     bytes: Vec<u8>,
     state: Vec<u8>,
     pointers: Vec<(u64, Value)>,
+    /// The bytes of a pointer.
+    word: usize,
 }
 
 impl Image {
-    pub(super) fn new(size: u64) -> Image {
+    pub(super) fn new(size: u64, on: Platform) -> Image {
         Image {
             bytes: vec![0; size as usize],
             state: vec![0; size as usize],
             pointers: Vec::new(),
+            word: on.word() as usize,
         }
     }
 
@@ -230,7 +234,7 @@ impl Image {
 
     fn write_pointer(&mut self, at: u64, value: Value) {
         let at_ = at as usize;
-        self.state[at_..at_ + 8].fill(2);
+        self.state[at_..at_ + self.word].fill(2);
         self.pointers.push((at, value));
     }
 
@@ -250,7 +254,7 @@ impl Image {
 
     /// The pointer at `at`: `Ok(None)` for a number there.
     fn read_pointer(&self, at: u64) -> Result<Option<Value>, &'static str> {
-        let range = at as usize..at as usize + 8;
+        let range = at as usize..at as usize + self.word;
         if self.state[range.clone()].contains(&0) {
             return Err(UNINIT);
         }
@@ -270,6 +274,11 @@ impl Image {
 }
 
 impl Eval<'_, '_> {
+    /// The bytes of a pointer.
+    fn word(&self) -> u64 {
+        self.cx.platform().word()
+    }
+
     /// The constant layout of `m`.
     pub(super) fn layout(&self, m: MTy, depth: u32) -> LResult<Lay> {
         self.walk(|| self.layout_in(m, depth))
@@ -348,7 +357,7 @@ impl Eval<'_, '_> {
             TyKind::Never => Lay::plain(0, 1),
             TyKind::Prim(_) if m.ty == ty::STR => return Err(NOT_CONSTANT.into()),
             TyKind::Prim(_) => {
-                let size = prim_size(m.ty);
+                let size = prim_size(m.ty, self.cx.platform());
                 let niche = match m.ty {
                     ty::BOOL => Some(niche(1, NicheKind::Bool)),
                     ty::CHAR if self.compact() => Some(niche(4, compactlayout::CHAR)),
@@ -391,26 +400,29 @@ impl Eval<'_, '_> {
                 referent: pointee, ..
             }
             | TyKind::Pointer { pointee, .. } => {
+                let word = self.word();
                 let thin = self.is_thin(MTy { ty: pointee, env });
                 let reference = matches!(types.kind(m.ty), TyKind::Reference { .. });
                 Lay {
-                    size: if thin { 8 } else { 16 },
-                    align: 8,
+                    size: if thin { word } else { 2 * word },
+                    align: word,
                     niche: (reference && (thin || self.compact()))
-                        .then(|| niche(8, NicheKind::NonZero)),
+                        .then(|| niche(word as u8, NicheKind::NonZero)),
                 }
             }
             TyKind::Function { .. } => Lay {
-                size: 8,
-                align: 8,
-                niche: Some(niche(8, NicheKind::NonZero)),
+                size: self.word(),
+                align: self.word(),
+                niche: Some(niche(self.word() as u8, NicheKind::NonZero)),
             },
             TyKind::FnItem { .. } => Lay::plain(0, 1),
             TyKind::Pattern { base, pat } => {
                 let lay = self.layout_in(MTy { ty: base, env }, depth + 1)?;
                 let (width, kind) = match pat {
-                    NOT_NULL if lay.size == 8 || self.compact() => (8, Some(NicheKind::NonZero)),
-                    NOT_NULL => (8, None),
+                    NOT_NULL => {
+                        let whole = lay.size == self.word() || self.compact();
+                        (self.word() as u8, whole.then_some(NicheKind::NonZero))
+                    }
                     _ => {
                         let width = lay.size as u8;
                         (width, range_niche(types.pattern_ranges(pat), width))
@@ -626,7 +638,7 @@ impl Eval<'_, '_> {
             }
             Form::Tagged { tag, start } => {
                 let mut end = start;
-                let mut align = min_align.max(u64::from(tag.bits() / 8));
+                let mut align = min_align.max(u64::from(tag.bits(self.cx.platform()) / 8));
                 for v in adt.first..adt.first + adt.count {
                     let group =
                         self.group(&self.variant_fields(v, env), Placing::from(start), depth)?;
@@ -635,7 +647,9 @@ impl Eval<'_, '_> {
                 }
                 Lay {
                     niche: match self.compact() {
-                        true => compactlayout::tag_niche(tag, self.discr_range(a)?),
+                        true => {
+                            compactlayout::tag_niche(tag, self.discr_range(a)?, self.cx.platform())
+                        }
                         false => None,
                     },
                     ..Lay::plain(round_up(end, align), align)
@@ -659,7 +673,11 @@ impl Eval<'_, '_> {
         }
         let (mut lo, mut hi) = (i128::MAX, i128::MIN);
         for v in variants {
-            let d = compactlayout::discriminant(self.discriminant(v)?, adts.discr_ty(a));
+            let d = compactlayout::discriminant(
+                self.discriminant(v)?,
+                adts.discr_ty(a),
+                self.cx.platform(),
+            );
             let d = d.ok_or(NOT_CONSTANT)?;
             (lo, hi) = (lo.min(d), hi.max(d));
         }
@@ -678,6 +696,7 @@ impl Eval<'_, '_> {
             &variants,
             self.discr_range(a)?,
             min_align,
+            self.cx.platform(),
         ))
     }
 
@@ -881,7 +900,7 @@ impl Eval<'_, '_> {
         let tag = super::layout::enum_tag(adts, a).unwrap_or(IntTy::I64);
         Ok(Form::Tagged {
             tag,
-            start: u64::from(tag.bits() / 8),
+            start: u64::from(tag.bits(self.cx.platform()) / 8),
         })
     }
 
@@ -913,7 +932,7 @@ impl Eval<'_, '_> {
         let env = m.env;
         match (types.kind(m.ty), value) {
             (TyKind::Prim(_), Value::Int(bits, int)) => {
-                image.write(at, bits, u64::from(int.bits() / 8))
+                image.write(at, bits, u64::from(int.bits(self.cx.platform()) / 8))
             }
             (TyKind::Prim(_), Value::Bool(b)) => image.write(at, u128::from(b), 1),
             (TyKind::Prim(_), Value::Char(c)) => image.write(at, u128::from(c), 4),
@@ -1008,7 +1027,9 @@ impl Eval<'_, '_> {
                 | TyKind::Pointer { pointee, .. },
                 Value::Ref(_) | Value::Ptr | Value::Mut(_),
             ) if self.is_thin(MTy { ty: pointee, env }) => image.write_pointer(at, value),
-            (TyKind::Pointer { .. }, Value::Address(bits)) => image.write(at, u128::from(bits), 8),
+            (TyKind::Pointer { .. }, Value::Address(bits)) => {
+                image.write(at, u128::from(bits), self.word())
+            }
             (TyKind::Function { .. }, Value::Fn(_)) => image.write_pointer(at, value),
             _ => return Err(NOT_CONSTANT.into()),
         }
@@ -1082,8 +1103,9 @@ impl Eval<'_, '_> {
             Form::Compact(e) => {
                 match e.tag {
                     Tag::Discriminant(int) => {
-                        let bits = self.discriminant(v)? & super::discr::mask(int);
-                        image.write(at, bits, u64::from(int.bits() / 8));
+                        let bits =
+                            self.discriminant(v)? & super::discr::mask(int, self.cx.platform());
+                        image.write(at, bits, u64::from(int.bits(self.cx.platform()) / 8));
                     }
                     Tag::Sole(_) => {}
                     Tag::Niche(niche, carrier) => {
@@ -1136,8 +1158,8 @@ impl Eval<'_, '_> {
             Form::Tagged { tag, start } => {
                 image.write(
                     at,
-                    self.discriminant(v)? & super::discr::mask(tag),
-                    u64::from(tag.bits() / 8),
+                    self.discriminant(v)? & super::discr::mask(tag, self.cx.platform()),
+                    u64::from(tag.bits(self.cx.platform()) / 8),
                 );
                 self.encode_fields(
                     &self.variant_fields(v, env),
@@ -1169,9 +1191,11 @@ impl Eval<'_, '_> {
                 let value = self.decode_in(MTy { ty: base, env }, image, at, depth + 1)?;
                 let holds = match (pat, value) {
                     // A pointer's provenance is never null.
-                    (NOT_NULL, _) => image.read_pointer(at)?.is_some() || image.read(at, 8)? != 0,
+                    (NOT_NULL, _) => {
+                        image.read_pointer(at)?.is_some() || image.read(at, self.word())? != 0
+                    }
                     (_, Value::Int(bits, int)) => {
-                        types.pattern_has(pat, bits & super::discr::mask(int))
+                        types.pattern_has(pat, bits & super::discr::mask(int, self.cx.platform()))
                     }
                     (_, Value::Char(c)) => types.pattern_has(pat, u128::from(c)),
                     _ => return Err(NOT_CONSTANT.into()),
@@ -1236,7 +1260,7 @@ impl Eval<'_, '_> {
                 match image.read_pointer(at)? {
                     Some(value) => value,
                     None if reference => return Err(DANGLING.into()),
-                    None => Value::Address(image.read(at, 8)? as u64),
+                    None => Value::Address(image.read(at, self.word())? as u64),
                 }
             }
             _ => return Err(NOT_CONSTANT.into()),
@@ -1245,7 +1269,10 @@ impl Eval<'_, '_> {
 
     fn decode_prim(&self, t: TyId, image: &Image, at: u64) -> LResult<Value> {
         if let Some(int) = ty::as_int(t) {
-            return Ok(Value::Int(image.read(at, u64::from(int.bits() / 8))?, int));
+            return Ok(Value::Int(
+                image.read(at, u64::from(int.bits(self.cx.platform()) / 8))?,
+                int,
+            ));
         }
         Ok(match t {
             ty::BOOL => match image.read(at, 1)? {
@@ -1382,8 +1409,8 @@ impl Eval<'_, '_> {
                 Ok(self.variant_value(payload, &[inner]))
             }
             Form::Tagged { tag, start } => {
-                let bits = image.read(at, u64::from(tag.bits() / 8))?;
-                let mask = super::discr::mask(tag);
+                let bits = image.read(at, u64::from(tag.bits(self.cx.platform()) / 8))?;
+                let mask = super::discr::mask(tag, self.cx.platform());
                 let mut found = None;
                 for v in adt.first..adt.first + adt.count {
                     if self.discriminant(v)? & mask == bits {
@@ -1410,8 +1437,8 @@ impl Eval<'_, '_> {
         let adt = self.cx.out.records.adts[a as usize];
         match e.tag {
             Tag::Discriminant(int) => {
-                let bits = image.read(at, u64::from(int.bits() / 8))?;
-                let mask = super::discr::mask(int);
+                let bits = image.read(at, u64::from(int.bits(self.cx.platform()) / 8))?;
+                let mask = super::discr::mask(int, self.cx.platform());
                 for v in adt.first..adt.first + adt.count {
                     if self.discriminant(v)? & mask == bits {
                         return Ok(v);
@@ -1423,7 +1450,9 @@ impl Eval<'_, '_> {
             Tag::Niche(niche, carrier) => {
                 let at = at + u64::from(niche.offset);
                 // An address is no niche value.
-                if niche.width == 8 && image.read_pointer(at).is_ok_and(|p| p.is_some()) {
+                if u64::from(niche.width) == self.word()
+                    && image.read_pointer(at).is_ok_and(|p| p.is_some())
+                {
                     return Ok(adt.first + carrier.payload);
                 }
                 let bits = image.read(at, u64::from(niche.width))?;
@@ -1617,14 +1646,15 @@ impl Eval<'_, '_> {
         if !adt.is_enum {
             return fields_valid(adt.first);
         }
-        let width = |tag: IntTy| u64::from(tag.bits() / 8);
+        let width = |tag: IntTy| u64::from(tag.bits(self.cx.platform()) / 8);
         let pattern = |w: u64| (0..w.min(16)).fold(0u128, |acc, _| acc << 8 | u128::from(fill));
         Ok(match self.enum_form(a, env, depth)? {
             Form::Empty => false,
             Form::Compact(e) => match e.tag {
                 Tag::Discriminant(int) => {
-                    let bits = pattern(width(int)) & super::discr::mask(int);
-                    let d = compactlayout::discriminant(bits, int).ok_or(NOT_CONSTANT)?;
+                    let bits = pattern(width(int)) & super::discr::mask(int, self.cx.platform());
+                    let d = compactlayout::discriminant(bits, int, self.cx.platform())
+                        .ok_or(NOT_CONSTANT)?;
                     let (lo, hi) = self.discr_range(a)?;
                     (lo..=hi).contains(&d)
                 }
@@ -1652,8 +1682,8 @@ impl Eval<'_, '_> {
             Form::Tagged { tag, .. } => {
                 let int = tag;
                 let value = |bits: u128| match int.is_signed() {
-                    true => super::discr::signed(bits, int),
-                    false => (bits & super::discr::mask(int)) as i128,
+                    true => super::discr::signed(bits, int, self.cx.platform()),
+                    false => (bits & super::discr::mask(int, self.cx.platform())) as i128,
                 };
                 let (mut lo, mut hi) = (i128::MAX, i128::MIN);
                 for v in adt.first..adt.first + adt.count {
@@ -1674,9 +1704,9 @@ impl Eval<'_, '_> {
 }
 
 /// A primitive's size: `bool` 1, `char` 4, an integer's or float's width.
-fn prim_size(t: TyId) -> u64 {
+fn prim_size(t: TyId, on: Platform) -> u64 {
     match (ty::as_int(t), ty::as_float(t)) {
-        (Some(int), _) => u64::from(int.bits() / 8),
+        (Some(int), _) => u64::from(int.bits(on) / 8),
         (_, Some(FloatTy::F16)) => 2,
         (_, Some(FloatTy::F32)) => 4,
         (_, Some(FloatTy::F64)) => 8,

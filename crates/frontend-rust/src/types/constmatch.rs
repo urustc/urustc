@@ -322,7 +322,7 @@ impl Eval<'_, '_> {
             }
             PatKind::Range(index) => {
                 let (Some(class), Some(bits)) = (
-                    ScalarClass::of(p.input),
+                    ScalarClass::of(p.input, self.cx.platform()),
                     super::constpat::scalar_bits(value),
                 ) else {
                     return fail();

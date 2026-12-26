@@ -150,7 +150,9 @@ impl Lower<'_> {
             )),
             // An integer's bit counts over its width (`u32::BITS`).
             ("ctpop" | "ctlz" | "cttz", &[t], &[x]) => {
-                let width = crate::types::ty::as_int(t).ok_or(Stop::Unsupported)?.bits();
+                let width = crate::types::ty::as_int(t)
+                    .ok_or(Stop::Unsupported)?
+                    .bits(self.platform);
                 let x = if width == 128 {
                     x
                 } else {

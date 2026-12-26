@@ -15,6 +15,7 @@ use super::features::Feature;
 use super::ty::{self, TyId, TyKind, Types};
 use super::{Cx, TResult, TypeError, UNSUPPORTED, repr};
 use crate::attr::{AttrInput, AttrKind};
+use crate::configuration::Platform;
 use crate::lexer::{Punct, TokenKind};
 use crate::literal::IntTy;
 use crate::names::intern::Interner;
@@ -703,12 +704,12 @@ impl Adts {
     }
 
     /// The range enum `adt`'s discriminants lie in; `None` past `i128`.
-    pub fn discr_range(&self, adt: u32) -> Option<(i128, i128)> {
+    pub fn discr_range(&self, adt: u32, on: Platform) -> Option<(i128, i128)> {
         let a = &self.adts[adt as usize];
         let int = self.discr_ty(adt);
         let mut range: Option<(i128, i128)> = None;
         for v in a.first..a.first + a.count {
-            let d = super::compactlayout::discriminant(self.discrs[v as usize], int)?;
+            let d = super::compactlayout::discriminant(self.discrs[v as usize], int, on)?;
             range = Some(range.map_or((d, d), |(lo, hi)| (lo.min(d), hi.max(d))));
         }
         range

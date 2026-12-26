@@ -14,6 +14,7 @@
 //! `reserved-octal-exponent` requires.
 
 use super::{FloatLit, FloatTy, IntLit, IntTy, Literal, LiteralErrorKind as E};
+use crate::configuration::Platform;
 use crate::lexer::TokenKind;
 
 pub fn decode<'a>(
@@ -214,8 +215,9 @@ pub fn convert_int(
     magnitude: u128,
     ty: IntTy,
     negative: bool,
+    on: Platform,
 ) -> Result<IntBits, UnsignedNegation> {
-    let mask = u128::MAX >> (128 - ty.bits());
+    let mask = u128::MAX >> (128 - ty.bits(on));
     let (limit, value) = match (ty.is_signed(), negative) {
         (true, false) => (mask >> 1, magnitude),
         (true, true) => ((mask >> 1) + 1, magnitude.wrapping_neg()),

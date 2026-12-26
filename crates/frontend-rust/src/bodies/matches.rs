@@ -652,7 +652,7 @@ impl Builder<'_> {
     /// Whether a range covers its scalar input's whole domain.
     pub(super) fn full_range(&self, input: TyId, range: u32) -> bool {
         let r = self.typed.patterns.ranges[range as usize];
-        ScalarClass::of(input).is_some_and(|class| {
+        ScalarClass::of(input, self.typed.types.platform).is_some_and(|class| {
             r.lo == 0 && r.hi == class.max_rank() && class.nan_rank().is_none()
         })
     }
@@ -896,7 +896,7 @@ impl Builder<'_> {
         node: NodeId,
     ) -> u32 {
         let r = self.typed.patterns.ranges[range as usize];
-        let Some(class) = ScalarClass::of(input) else {
+        let Some(class) = ScalarClass::of(input, self.typed.types.platform) else {
             return self.address_test(input, r.lo as u64, place, node);
         };
         let v = match place {
@@ -953,7 +953,7 @@ impl Builder<'_> {
     /// (unless a capture borrows it, [`Builder::place_input`]).
     fn is_scalar_value(&self, v: u32) -> bool {
         v != NONE
-            && ScalarClass::of(self.value_ty(v)).is_some()
+            && ScalarClass::has(self.value_ty(v))
             && self
                 .out
                 .placed

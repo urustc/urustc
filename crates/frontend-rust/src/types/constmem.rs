@@ -922,7 +922,7 @@ impl Eval<'_, '_> {
         if offset.checked_add(needed).is_none_or(|end| end > size) || size > MAX_IMAGE {
             return Err(NOT_CONSTANT.into());
         }
-        let mut image = Image::new(size);
+        let mut image = Image::new(size, self.cx.platform());
         self.encode(value, storage, &mut image, 0, 0)?;
         Ok(image)
     }
@@ -981,7 +981,7 @@ impl Eval<'_, '_> {
                 self.decode(storage, &image, 0, 0).map_err(layout)?
             }
             None if count == 1 => {
-                let mut image = Image::new(size);
+                let mut image = Image::new(size, self.cx.platform());
                 image.fill(0, size, byte);
                 self.decode(access, &image, 0, 0).map_err(layout)?
             }

@@ -271,6 +271,8 @@ struct Target {
     atomic_cas: bool,
     /// Whether `#[thread_local]` statics are native storage.
     thread_local: bool,
+    /// Whether programs have the C library in them.
+    static_library: bool,
     /// ABI alignment in bits of the 8-, 16-, 32-, 64- and 128-bit integers.
     integer_align: [u32; 5],
     pointer_align: u32,
@@ -282,16 +284,22 @@ pub enum Platform {
     #[default]
     X86_64Linux,
     AArch64Linux,
+    Wasm32Wasi,
 }
 
 impl Platform {
-    pub const ALL: [Platform; 2] = [Platform::X86_64Linux, Platform::AArch64Linux];
+    pub const ALL: [Platform; 3] = [
+        Platform::X86_64Linux,
+        Platform::AArch64Linux,
+        Platform::Wasm32Wasi,
+    ];
 
     /// rustc's name of the target.
     pub fn name(self) -> &'static str {
         match self {
             Platform::X86_64Linux => "x86_64-unknown-linux-gnu",
             Platform::AArch64Linux => "aarch64-unknown-linux-gnu",
+            Platform::Wasm32Wasi => "wasm32-wasip1",
         }
     }
 
@@ -304,6 +312,7 @@ impl Platform {
         match self {
             Platform::X86_64Linux => 1,
             Platform::AArch64Linux => 2,
+            Platform::Wasm32Wasi => 3,
         }
     }
 
@@ -316,7 +325,18 @@ impl Platform {
         match self {
             Platform::X86_64Linux => &X86_64_LINUX,
             Platform::AArch64Linux => &AARCH64_LINUX,
+            Platform::Wasm32Wasi => &WASM32_WASI,
         }
+    }
+
+    /// Whether a panic can unwind the stack, as it does unless told to abort.
+    pub fn unwinds(self) -> bool {
+        self != Platform::Wasm32Wasi
+    }
+
+    /// The bytes of a pointer and of a `usize`.
+    pub fn word(self) -> u64 {
+        u64::from(self.target().pointer_width / 8)
     }
 }
 
@@ -343,8 +363,30 @@ const X86_64_LINUX: Target = Target {
     max_atomic_width: 64,
     atomic_cas: true,
     thread_local: true,
+    static_library: false,
     integer_align: [8, 16, 32, 64, 128],
     pointer_align: 64,
+};
+
+/// `wasm32-wasip1` with the features of LLVM's generic processor. It has no
+/// threads, so every access is atomic.
+const WASM32_WASI: Target = Target {
+    arch: "wasm32",
+    os: "wasi",
+    env: "p1",
+    families: &["wasm"],
+    pointer_width: 32,
+    features: &[
+        "bulk-memory",
+        "multivalue",
+        "mutable-globals",
+        "nontrapping-fptoint",
+        "reference-types",
+        "sign-ext",
+    ],
+    pointer_align: 32,
+    static_library: true,
+    ..X86_64_LINUX
 };
 
 impl Target {
@@ -366,6 +408,9 @@ impl Target {
         }
         for &feature in self.features {
             config.insert_value("target_feature", feature);
+        }
+        if self.static_library {
+            config.insert_value("target_feature", "crt-static");
         }
         if self.thread_local {
             config.insert_flag("target_thread_local");

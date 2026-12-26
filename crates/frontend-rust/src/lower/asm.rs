@@ -362,6 +362,7 @@ impl Lower<'_> {
         let classes = match self.platform {
             Platform::X86_64Linux => operand_regs(o.reg),
             Platform::AArch64Linux => arm::operand_regs(o.reg),
+            Platform::Wasm32Wasi => None,
         };
         let Some((regs, vector, clobber)) = classes else {
             return Err(self.error(frame, node, UNSUPPORTED));
@@ -559,7 +560,7 @@ impl Lower<'_> {
             Operand::Lit(at) => self.p.lits[at as usize].bits.get(),
             _ => return Err(self.error(frame, node, UNSUPPORTED)),
         };
-        let width = int.bits();
+        let width = int.bits(self.platform);
         let value = match width {
             128 => bits,
             _ if int.is_signed() => (((bits << (128 - width)) as i128) >> (128 - width)) as u128,

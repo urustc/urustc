@@ -1088,10 +1088,7 @@ impl<W: Write> Writer<'_, '_, W> {
                 self.line()?;
                 self.push("    alternative 1 0 -1 {");
                 self.line()?;
-                self.groups(match self.p.platform {
-                    Platform::X86_64Linux => AsmRegs::General,
-                    Platform::AArch64Linux => AsmRegs::ArmGeneral,
-                })?;
+                self.groups(AsmRegs::general(self.p.platform))?;
                 for close in ["    }", "  }", "}"] {
                     self.push(close);
                     self.line()?;

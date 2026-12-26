@@ -14,6 +14,7 @@
 //! patterns are consecutive identities and their edges a half-open range.
 
 use super::ty::TyId;
+use crate::configuration::Platform;
 use crate::names::FxMap;
 
 /// A capture's operation.
@@ -288,7 +289,13 @@ pub enum ScalarClass {
 }
 
 impl ScalarClass {
-    pub fn of(ty: TyId) -> Option<ScalarClass> {
+    /// Whether values of type `ty` have a class.
+    pub fn has(ty: TyId) -> bool {
+        use super::ty;
+        matches!(ty, ty::BOOL | ty::CHAR) || ty::as_int(ty).is_some() || ty::as_float(ty).is_some()
+    }
+
+    pub fn of(ty: TyId, on: Platform) -> Option<ScalarClass> {
         use crate::literal::FloatTy;
         if ty == super::ty::BOOL {
             return Some(ScalarClass::Bool);
@@ -298,9 +305,9 @@ impl ScalarClass {
         }
         if let Some(int) = super::ty::as_int(ty) {
             return Some(if int.is_signed() {
-                ScalarClass::Signed(int.bits())
+                ScalarClass::Signed(int.bits(on))
             } else {
-                ScalarClass::Unsigned(int.bits())
+                ScalarClass::Unsigned(int.bits(on))
             });
         }
         super::ty::as_float(ty).map(|float| match float {

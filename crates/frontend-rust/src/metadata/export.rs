@@ -3110,7 +3110,7 @@ impl super::template::Encode for Encoder<'_> {
         use crate::types::{Bits, Scalar};
         let (index, min) = self.k.primitive_const_index(def)?;
         let ty = crate::types::ty::prim(index as u32);
-        let bits = crate::types::library::max_bits(ty, min)?;
+        let bits = crate::types::library::max_bits(ty, min, self.typed.types.platform)?;
         Some(match crate::types::ty::as_float(ty) {
             Some(float) => Scalar::Float(float, Bits::new(bits)),
             None if crate::types::ty::as_int(ty).is_some() => Scalar::Integer(Bits::new(bits)),

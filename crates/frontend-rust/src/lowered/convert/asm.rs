@@ -308,10 +308,7 @@ impl Encoder<'_, '_, '_> {
                         values::scalar(Ty::Ptr),
                         operand,
                         (AL_REGISTER, false),
-                        &offered(match p.platform {
-                            Platform::X86_64Linux => AsmRegs::General,
-                            Platform::AArch64Linux => AsmRegs::ArmGeneral,
-                        })?,
+                        &offered(AsmRegs::general(p.platform))?,
                     );
                     own(p.platform, 1)
                 }

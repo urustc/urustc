@@ -21,6 +21,10 @@ pub const MEMBER: &str = "lib.rmeta";
 pub const OBJECT: &[u8; 6] = b"\x7fELF\x02\x01";
 pub const SECTION: &str = ".urustc";
 
+/// A WebAssembly module's first bytes: its magic number and version. The
+/// artifact is the content of its custom section [`SECTION`].
+pub const MODULE: &[u8; 8] = b"\0asm\x01\0\0\0";
+
 /// The container format of an artifact file on disk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Container {
@@ -28,7 +32,8 @@ pub enum Container {
     Metadata,
     /// Static library archive (`.rlib`).
     Archive,
-    /// Shared object (`.so` dylib or procedural-macro host).
+    /// Shared object (`.so` dylib or procedural-macro host) or a linked
+    /// WebAssembly module.
     Object,
 }
 
@@ -92,11 +97,15 @@ impl Extent {
             (extent.base, extent.len) = extent.member()?;
             extent.member_end = Some(extent.base + extent.len + extent.len % 2);
             extent.read(&mut magic, 0)?;
-        } else if magic.starts_with(OBJECT) {
+        } else if magic.starts_with(OBJECT) || &magic == MODULE {
             extent.container = Container::Object;
         }
-        if magic.starts_with(OBJECT) {
-            let (at, len) = extent.section()?;
+        let section = match &magic {
+            MODULE => Some(extent.custom_section()?),
+            magic if magic.starts_with(OBJECT) => Some(extent.section()?),
+            _ => None,
+        };
+        if let Some((at, len)) = section {
             (extent.base, extent.len) = (extent.base + at, len);
         }
         Ok(extent)
@@ -139,6 +148,37 @@ impl Extent {
         });
         let found = found.ok_or("the object has no urustc metadata")?;
         extent(found).ok_or_else(malformed)
+    }
+
+    /// Where the WebAssembly module's artifact starts, and its length. Each
+    /// section is its kind, its length and its content, a custom one's (kind
+    /// 0) beginning with the length of its name and the name.
+    fn custom_section(&self) -> Result<(u64, u64), String> {
+        let malformed = || String::from("a malformed WebAssembly module");
+        // A kind and two numbers of at most five bytes, and the name.
+        const START: usize = 1 + 2 * 5 + SECTION.len();
+        let mut at = MODULE.len() as u64;
+        while at < self.len {
+            let mut start = [0; START];
+            let readable = (self.len - at).min(START as u64) as usize;
+            self.read(&mut start[..readable], at)?;
+            let mut rest = &start[1..readable];
+            let length = number(&mut rest).ok_or_else(malformed)?;
+            let content = at + (readable - rest.len()) as u64;
+            let end = content.checked_add(length).filter(|&end| end <= self.len);
+            let end = end.ok_or_else(malformed)?;
+            let named = start[0] == 0
+                && number(&mut rest) == Some(SECTION.len() as u64)
+                && rest.starts_with(SECTION.as_bytes());
+            if named {
+                let artifact = at + (readable - rest.len() + SECTION.len()) as u64;
+                return (artifact <= end)
+                    .then(|| (artifact, end - artifact))
+                    .ok_or_else(malformed);
+            }
+            at = end;
+        }
+        Err("the WebAssembly module has no urustc metadata".into())
     }
 
     /// The artifact's first bytes, which hold its preamble.
@@ -194,6 +234,30 @@ pub fn read_at(mut file: &File, bytes: &mut [u8], at: u64) -> io::Result<()> {
     use std::io::{Read, Seek, SeekFrom};
     file.seek(SeekFrom::Start(at))?;
     file.read_exact(bytes)
+}
+
+/// Takes a number of at most 32 bits from the front of `bytes`: seven bits a
+/// byte, the lowest first, each byte but the last with its high bit set.
+pub fn number(bytes: &mut &[u8]) -> Option<u64> {
+    let mut value = 0;
+    for at in 0..5 {
+        let byte = *bytes.get(at)?;
+        value |= u64::from(byte & 0x7f) << (7 * at);
+        if byte & 0x80 == 0 {
+            *bytes = &bytes[at + 1..];
+            return u32::try_from(value).ok().map(u64::from);
+        }
+    }
+    None
+}
+
+/// Appends `value` to `out` as [`number`] reads it.
+pub fn write_number(out: &mut Vec<u8>, mut value: u32) {
+    while value >= 0x80 {
+        out.push(value as u8 | 0x80);
+        value >>= 7;
+    }
+    out.push(value as u8);
 }
 
 /// A header field: text padded with spaces.

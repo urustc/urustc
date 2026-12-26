@@ -393,7 +393,7 @@ impl Lower<'_> {
                 self.bin(op, ty, x, amount)
             }
             ("rotate_left" | "rotate_right", &[x, s]) => {
-                self.rotate(name == "rotate_left", (ty, int.bits()), x, s)
+                self.rotate(name == "rotate_left", (ty, int.bits(self.platform)), x, s)
             }
             ("three_way_compare", &[x, y]) => self.ordering(ty, signed, x, y),
             _ => return Err(unsupported(self)),

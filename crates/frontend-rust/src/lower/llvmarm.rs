@@ -389,7 +389,7 @@ impl Lower<'_> {
             None => (t, 0),
         };
         let bits = match (ty::as_int(element), ty::as_float(element)) {
-            (Some(int), _) => int.bits(),
+            (Some(int), _) => int.bits(self.platform),
             (_, Some(float)) => float.bits(),
             // A pointer, or a flag, whose instruction states its width.
             _ => 64,

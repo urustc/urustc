@@ -157,10 +157,10 @@ impl Lower<'_> {
                     return Err(unsupported(self));
                 };
                 let x = match name {
-                    "bitreverse" => self.reverse_bits(ty, int.bits(), x),
+                    "bitreverse" => self.reverse_bits(ty, int.bits(self.platform), x),
                     _ => x,
                 };
-                (Some(self.swap_bytes(ty, int.bits(), x)), NONE)
+                (Some(self.swap_bytes(ty, int.bits(self.platform), x)), NONE)
             }
             ("three_way_compare", &[t], &[x, y]) if t == ty::CHAR || t == ty::BOOL => {
                 let Some(Repr::Scalar(ty)) = self.repr(t) else {
@@ -822,7 +822,7 @@ impl Lower<'_> {
                 let (l, r) = if add { (value, x) } else { (x, y) };
                 let overflow = self.cmp(Pred::Ult, ty, l, r);
                 let bound = if add {
-                    self.p.int(int_mask(int.bits()))
+                    self.p.int(int_mask(int.bits(self.platform)))
                 } else {
                     Operand::Int(0)
                 };
@@ -838,8 +838,8 @@ impl Lower<'_> {
                 let overflow = self.cmp(Pred::Lt, ty, both, Operand::Int(0));
                 // `MAX ^ (x >> (w - 1))`: `MAX` for a non-negative `x`,
                 // `MIN` for a negative one.
-                let sign = self.bin(BinOp::Shr, ty, x, Operand::Int(int.bits() - 1));
-                let max = self.p.int(int_mask(int.bits()) >> 1);
+                let sign = self.bin(BinOp::Shr, ty, x, Operand::Int(int.bits(self.platform) - 1));
+                let max = self.p.int(int_mask(int.bits(self.platform)) >> 1);
                 (overflow, self.bin(BinOp::Xor, ty, sign, max))
             }
         };

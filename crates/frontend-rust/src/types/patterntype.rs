@@ -80,7 +80,7 @@ impl Cx<'_> {
     ) -> TResult<u32> {
         let scalar = base
             .as_canon()
-            .and_then(|ty| Some((ty, ScalarClass::of(ty)?)));
+            .and_then(|ty| Some((ty, ScalarClass::of(ty, self.platform())?)));
         let Some((
             base_ty,
             class @ (ScalarClass::Char | ScalarClass::Unsigned(_) | ScalarClass::Signed(_)),

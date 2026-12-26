@@ -319,8 +319,8 @@ impl Lower<'_> {
         }
         let (index, min) = self.k.primitive_const_index(def)?;
         let ty = crate::types::ty::prim(index as u32);
-        let bits = crate::types::library::max_bits(ty, min)?;
-        let bytes = crate::types::library::const_bytes(ty);
+        let bits = crate::types::library::max_bits(ty, min, self.platform)?;
+        let bytes = crate::types::library::const_bytes(ty, self.platform);
         Some(super::consteval::Value::scalar(bits, bytes))
     }
 

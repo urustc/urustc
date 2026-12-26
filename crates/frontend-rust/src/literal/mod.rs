@@ -20,6 +20,7 @@ mod float;
 mod number;
 pub mod softfloat;
 
+use crate::configuration::Platform;
 use crate::lexer::{Span, Token, TokenKind};
 
 #[allow(unused_imports)]
@@ -127,14 +128,15 @@ impl IntTy {
         }
     }
 
-    /// The width in bits. The course target has 64-bit `isize`/`usize`,
-    /// whatever the compiler host is.
-    pub fn bits(self) -> u32 {
+    /// The width in bits on `platform`, which decides that of `isize` and
+    /// `usize`.
+    pub fn bits(self, platform: Platform) -> u32 {
         match self {
             IntTy::I8 | IntTy::U8 => 8,
             IntTy::I16 | IntTy::U16 => 16,
             IntTy::I32 | IntTy::U32 => 32,
-            IntTy::I64 | IntTy::U64 | IntTy::Isize | IntTy::Usize => 64,
+            IntTy::I64 | IntTy::U64 => 64,
+            IntTy::Isize | IntTy::Usize => 8 * platform.word() as u32,
             IntTy::I128 | IntTy::U128 => 128,
         }
     }

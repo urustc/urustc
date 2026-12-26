@@ -137,7 +137,7 @@ impl Lower<'_> {
         match (negate, ty::as_int(t)) {
             (true, Some(int)) => {
                 if int.is_signed() && !self.wrapping {
-                    let min = self.p.int(1u128 << (int.bits() - 1));
+                    let min = self.p.int(1u128 << (int.bits(self.platform) - 1));
                     let overflow = self.cmp(Pred::Eq, ty, a, min);
                     self.guard(overflow, Check::Panic(Panic::Neg));
                 }
@@ -164,7 +164,7 @@ impl Lower<'_> {
         Ok(Some(match (negate, int) {
             (true, Some(int)) => {
                 if !literal && int.is_signed() && !self.wrapping {
-                    let min = self.p.int(1u128 << (int.bits() - 1));
+                    let min = self.p.int(1u128 << (int.bits(self.platform) - 1));
                     let overflow = self.cmp(Pred::Eq, ty, a, min);
                     self.guard(overflow, Check::Panic(Panic::Neg));
                 }
@@ -237,11 +237,11 @@ impl Lower<'_> {
                     // The amount wraps at the left width, a power of two
                     // that every amount type holds: the masked amount
                     // needs no extension of its own.
-                    let mask = self.p.int(u128::from(int.bits() - 1));
+                    let mask = self.p.int(u128::from(int.bits(self.platform) - 1));
                     let amount = self.bin(BinOp::And, rty, b, mask);
                     self.resize(rty, false, ty, amount)
                 } else {
-                    let width = self.p.int(u128::from(int.bits()));
+                    let width = self.p.int(u128::from(int.bits(self.platform)));
                     let wide = self.cmp(Pred::Uge, rty, b, width);
                     let panic = match op {
                         Op::Shl => Panic::Shl,
@@ -292,7 +292,7 @@ impl Lower<'_> {
     /// Checked integer `+ - * / %` at the operand width.
     fn checked(&mut self, op: Op, int: IntTy, ty: Ty, a: Operand, b: Operand) -> Operand {
         let signed = int.is_signed();
-        let width = int.bits();
+        let width = int.bits(self.platform);
         match op {
             Op::Add | Op::Sub => {
                 let add = op == Op::Add;
@@ -525,7 +525,7 @@ impl Lower<'_> {
     /// A saturating float-to-integer cast through a result slot: NaN is
     /// zero, values at or beyond a bound take the bound.
     pub(super) fn saturate(&mut self, a: Real, int: IntTy, to: Ty) -> Operand {
-        let width = int.bits();
+        let width = int.bits(self.platform);
         let signed = int.is_signed();
         let slot = self.slot(to);
         let [nan, number, high, below, low, convert, join] = [(); 7].map(|()| self.label());

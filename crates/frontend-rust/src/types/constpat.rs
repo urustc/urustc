@@ -435,7 +435,9 @@ impl Cx<'_> {
                 return Err(self.expand_error(e, OPAQUE_POINTER));
             }
             _ => {
-                let (Some(class), Some(bits)) = (ScalarClass::of(ty), scalar_bits(value)) else {
+                let (Some(class), Some(bits)) =
+                    (ScalarClass::of(ty, self.platform()), scalar_bits(value))
+                else {
                     return Err(self.expand_error(e, UNSUPPORTED));
                 };
                 let Some(rank) = class.rank(bits) else {

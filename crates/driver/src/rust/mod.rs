@@ -190,7 +190,7 @@ fn build(
             kind.name()
         ));
     }
-    if options.test && options.codegen.abort {
+    if options.test && options.aborts() && options.platform.unwinds() {
         return Err(
             "building tests with panic=abort is not supported without `-Zpanic_abort_tests`".into(),
         );
@@ -221,7 +221,7 @@ fn build(
         names_only: refused,
         platform: options.platform,
         // A macro's panic is an error of its caller's compilation.
-        unwind: !options.codegen.abort || hosts,
+        unwind: !options.aborts() || hosts,
         overflow_checks: options.codegen.overflow_checks(),
         opt_level: options.codegen.opt_level,
         lints: lints(options),
@@ -410,7 +410,7 @@ fn link(
 fn configuration(options: &Options, types: &[CrateType]) -> Config {
     let mut config = Config::of(options.platform, &own_configuration(options, types));
     config.edition = options.edition;
-    if !options.codegen.abort {
+    if !options.aborts() {
         config.set_unwind();
     }
     config

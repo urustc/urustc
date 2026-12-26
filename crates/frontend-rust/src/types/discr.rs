@@ -24,6 +24,7 @@ use std::cell::RefCell;
 
 use super::ty::{self, TyId, TyKind};
 use super::{CastKind, Cx, Fact, Scalar, TResult, TypeError, UNSUPPORTED};
+use crate::configuration::Platform;
 use crate::literal::{FloatTy, IntTy, softfloat};
 use crate::names::{DefKind, FxMap, NONE, Ns, node_key, walk};
 use crate::syntax::{BinOp, BlockFlavor, ItemKind, Kind, NodeId, OptSpan, Shape, UnOp};
@@ -318,22 +319,22 @@ impl Solved {
     }
 }
 
-pub(super) fn mask(int: IntTy) -> u128 {
-    u128::MAX >> (128 - int.bits())
+pub(super) fn mask(int: IntTy, on: Platform) -> u128 {
+    u128::MAX >> (128 - int.bits(on))
 }
 
 /// The signed value of `bits` in `int`.
-pub(super) fn signed(bits: u128, int: IntTy) -> i128 {
-    let shift = 128 - int.bits();
+pub(super) fn signed(bits: u128, int: IntTy, on: Platform) -> i128 {
+    let shift = 128 - int.bits(on);
     ((bits << shift) as i128) >> shift
 }
 
 /// Whether the mathematical value fits `int`.
-pub(super) fn fits(value: i128, int: IntTy) -> bool {
+pub(super) fn fits(value: i128, int: IntTy, on: Platform) -> bool {
     if int.is_signed() {
-        signed(value as u128 & mask(int), int) == value
+        signed(value as u128 & mask(int, on), int, on) == value
     } else {
-        value >= 0 && (value as u128) <= mask(int)
+        value >= 0 && (value as u128) <= mask(int, on)
     }
 }
 
@@ -451,7 +452,7 @@ impl Cx<'_> {
             match self.constant(solved, def) {
                 Ok(Value::Int(bits, int)) => {
                     let value = if int.is_signed() {
-                        Some(signed(bits, int))
+                        Some(signed(bits, int, self.platform()))
                     } else {
                         i128::try_from(bits).ok()
                     };
@@ -1301,20 +1302,22 @@ impl Cx<'_> {
                 let first = self.out.records.adts[adt as usize].first;
                 if v == first {
                     let start = self.library_first_discriminant(adt).unwrap_or(0);
-                    return Ok(Value::Int(start as u128 & mask(int), int));
+                    return Ok(Value::Int(start as u128 & mask(int, self.platform()), int));
                 }
                 let Value::Int(bits, _) = lookup(Dep::Variant(v - 1))? else {
                     unreachable!("an integer discriminant");
                 };
                 let next = if int.is_signed() {
-                    signed(bits, int).checked_add(1).filter(|&n| fits(n, int))
+                    signed(bits, int, self.platform())
+                        .checked_add(1)
+                        .filter(|&n| fits(n, int, self.platform()))
                 } else {
                     bits.checked_add(1)
-                        .filter(|&n| n <= mask(int))
+                        .filter(|&n| n <= mask(int, self.platform()))
                         .map(|n| n as i128)
                 };
                 match next {
-                    Some(n) => Ok(Value::Int(n as u128 & mask(int), int)),
+                    Some(n) => Ok(Value::Int(n as u128 & mask(int, self.platform()), int)),
                     None => Err(self.variant_error(v, IMPLICIT).into()),
                 }
             }
@@ -2011,18 +2014,23 @@ impl Eval<'_, '_> {
         Ok(match (op, v) {
             (UnOp::Negate, Value::Int(bits, int)) => {
                 if literal || !int.is_signed() {
-                    Value::Int(bits.wrapping_neg() & mask(int), int)
+                    Value::Int(bits.wrapping_neg() & mask(int, self.cx.platform()), int)
                 } else {
-                    let n = signed(bits, int);
-                    match n.checked_neg().filter(|&n| fits(n, int)) {
-                        Some(n) => Value::Int(n as u128 & mask(int), int),
+                    let n = signed(bits, int, self.cx.platform());
+                    match n
+                        .checked_neg()
+                        .filter(|&n| fits(n, int, self.cx.platform()))
+                    {
+                        Some(n) => Value::Int(n as u128 & mask(int, self.cx.platform()), int),
                         None => return Err(self.error(file, node, NEGATION)),
                     }
                 }
             }
             (UnOp::Negate, Value::Float(x, f)) => Value::Float(-x, f),
             (UnOp::Negate, Value::Quad(bits)) => Value::Quad(bits ^ 1 << 127),
-            (UnOp::Not, Value::Int(bits, int)) => Value::Int(!bits & mask(int), int),
+            (UnOp::Not, Value::Int(bits, int)) => {
+                Value::Int(!bits & mask(int, self.cx.platform()), int)
+            }
             (UnOp::Not, Value::Bool(b)) => Value::Bool(!b),
             _ => return Err(self.error(file, node, NOT_CONSTANT)),
         })
@@ -2068,23 +2076,25 @@ impl Eval<'_, '_> {
             (Value::Int(a, int), Value::Int(b, rint)) => {
                 if matches!(op, BinOp::Shl | BinOp::Shr) {
                     let amount = if rint.is_signed() {
-                        signed(b, rint)
+                        signed(b, rint, self.cx.platform())
                     } else {
                         b as i128
                     };
-                    if amount < 0 || amount >= i128::from(int.bits()) {
+                    if amount < 0 || amount >= i128::from(int.bits(self.cx.platform())) {
                         return fail(SHIFT);
                     }
                     let bits = match op {
                         BinOp::Shl => a << amount,
-                        _ if int.is_signed() => (signed(a, int) >> amount) as u128,
+                        _ if int.is_signed() => {
+                            (signed(a, int, self.cx.platform()) >> amount) as u128
+                        }
                         _ => a >> amount,
                     };
-                    return Ok(Value::Int(bits & mask(int), int));
+                    return Ok(Value::Int(bits & mask(int, self.cx.platform()), int));
                 }
                 if let Some(cmp) = compare(op) {
                     let ord = if int.is_signed() {
-                        signed(a, int).cmp(&signed(b, int))
+                        signed(a, int, self.cx.platform()).cmp(&signed(b, int, self.cx.platform()))
                     } else {
                         a.cmp(&b)
                     };
@@ -2094,7 +2104,7 @@ impl Eval<'_, '_> {
                     BinOp::BitAnd => Value::Int(a & b, int),
                     BinOp::BitOr => Value::Int(a | b, int),
                     BinOp::BitXor => Value::Int(a ^ b, int),
-                    _ => match int_arith(op, a, b, int) {
+                    _ => match int_arith(op, a, b, int, self.cx.platform()) {
                         Ok(bits) => Value::Int(bits, int),
                         Err(message) => return fail(message),
                     },
@@ -2143,7 +2153,9 @@ impl Eval<'_, '_> {
         v: Value,
         target: TyId,
     ) -> EResult<Value> {
-        let to_int = |int: IntTy, value: i128| Value::Int(value as u128 & mask(int), int);
+        let to_int = |int: IntTy, value: i128| {
+            Value::Int(value as u128 & mask(int, self.cx.platform()), int)
+        };
         Ok(match (kind, v) {
             (CastKind::IntegerToInteger | CastKind::EnumToInteger, _) => {
                 let (bits, from) = match v {
@@ -2159,7 +2171,7 @@ impl Eval<'_, '_> {
                 };
                 let int = ty::as_int(target).expect("an integer cast target");
                 let value = if from.is_signed() {
-                    signed(bits, from)
+                    signed(bits, from, self.cx.platform())
                 } else {
                     bits as i128
                 };
@@ -2186,7 +2198,10 @@ impl Eval<'_, '_> {
                 if ty::as_float(target) == Some(FloatTy::F128) =>
             {
                 let (magnitude, neg) = match from.is_signed() {
-                    true => (signed(bits, from).unsigned_abs(), signed(bits, from) < 0),
+                    true => (
+                        signed(bits, from, self.cx.platform()).unsigned_abs(),
+                        signed(bits, from, self.cx.platform()) < 0,
+                    ),
                     false => (bits, false),
                 };
                 Value::Quad(softfloat::from_int(magnitude, neg, FloatTy::F128))
@@ -2194,7 +2209,7 @@ impl Eval<'_, '_> {
             (CastKind::IntegerToFloat, Value::Int(bits, from)) => {
                 let float = ty::as_float(target).expect("a float target");
                 let x = if from.is_signed() {
-                    let n = signed(bits, from);
+                    let n = signed(bits, from, self.cx.platform());
                     if float == FloatTy::F32 {
                         f64::from(n as f32)
                     } else {
@@ -2225,11 +2240,11 @@ impl Eval<'_, '_> {
             }
             (CastKind::FloatToInteger, Value::Float(x, _)) => {
                 let int = ty::as_int(target).expect("an integer target");
-                Value::Int(float_to_int(x, int), int)
+                Value::Int(float_to_int(x, int, self.cx.platform()), int)
             }
             (CastKind::FloatToInteger, Value::Quad(bits)) => {
                 let int = ty::as_int(target).expect("an integer target");
-                Value::Int(quad_to_int(bits, int), int)
+                Value::Int(quad_to_int(bits, int, self.cx.platform()), int)
             }
             // A raw pointer from an address keeps it across thin casts;
             // one from a reference, a function or another raw pointer is
@@ -2237,7 +2252,7 @@ impl Eval<'_, '_> {
             // *const u8` in an impl).
             (CastKind::IntegerToPointer, Value::Int(bits, from)) => {
                 Value::Address(match from.is_signed() {
-                    true => signed(bits, from) as u64,
+                    true => signed(bits, from, self.cx.platform()) as u64,
                     false => bits as u64,
                 })
             }
@@ -2306,18 +2321,18 @@ fn float_holds(
 
 /// `f128` bits `bits` as integer type `int`, as Rust's `as`: truncated
 /// toward zero, saturated, a NaN zero.
-fn quad_to_int(bits: u128, int: IntTy) -> u128 {
+fn quad_to_int(bits: u128, int: IntTy, on: Platform) -> u128 {
     let Some((m, neg)) = softfloat::to_int(bits, FloatTy::F128) else {
         return 0;
     };
-    let width = int.bits();
+    let width = int.bits(on);
     let bits = match (int.is_signed(), neg) {
         (true, false) => m.min((1 << (width - 1)) - 1),
         (true, true) => m.min(1 << (width - 1)).wrapping_neg(),
         (false, true) => 0,
         (false, false) => m.min(u128::MAX >> (128 - width)),
     };
-    bits & mask(int)
+    bits & mask(int, on)
 }
 
 /// Rounds a computed value to the float type's precision (an `f16`'s
@@ -2335,7 +2350,7 @@ fn round_float(x: f64, float: FloatTy) -> f64 {
 }
 
 /// Rust's saturating float-to-integer cast; NaN is zero.
-fn float_to_int(x: f64, int: IntTy) -> u128 {
+fn float_to_int(x: f64, int: IntTy, on: Platform) -> u128 {
     let bits = match int {
         IntTy::I8 => x as i8 as u128,
         IntTy::I16 => x as i16 as u128,
@@ -2348,7 +2363,7 @@ fn float_to_int(x: f64, int: IntTy) -> u128 {
         IntTy::U64 | IntTy::Usize => u128::from(x as u64),
         IntTy::U128 => x as u128,
     };
-    bits & mask(int)
+    bits & mask(int, on)
 }
 
 fn compare(op: BinOp) -> Option<fn(std::cmp::Ordering) -> bool> {
@@ -2365,16 +2380,22 @@ fn compare(op: BinOp) -> Option<fn(std::cmp::Ordering) -> bool> {
 }
 
 /// Checked integer arithmetic at the type's width.
-pub(super) fn int_arith(op: BinOp, a: u128, b: u128, int: IntTy) -> Result<u128, &'static str> {
+pub(super) fn int_arith(
+    op: BinOp,
+    a: u128,
+    b: u128,
+    int: IntTy,
+    on: Platform,
+) -> Result<u128, &'static str> {
     if matches!(op, BinOp::Div | BinOp::Rem) && b == 0 {
         return Err(OVERFLOW);
     }
     if int.is_signed() {
-        let (x, y) = (signed(a, int), signed(b, int));
+        let (x, y) = (signed(a, int, on), signed(b, int, on));
         // `MIN % -1` has its own diagnostic; `MIN / -1` overflows
         // (fixtures pa12 `enum-division-overflow`, pa13
         // `scalar-constants/reject-reject-14`).
-        if op == BinOp::Rem && y == -1 && x == signed(1 << (int.bits() - 1), int) {
+        if op == BinOp::Rem && y == -1 && x == signed(1 << (int.bits(on) - 1), int, on) {
             return Err(DIVISION);
         }
         let n = match op {
@@ -2385,8 +2406,8 @@ pub(super) fn int_arith(op: BinOp, a: u128, b: u128, int: IntTy) -> Result<u128,
             BinOp::Rem => x.checked_rem(y),
             _ => return Err(NOT_CONSTANT),
         };
-        match n.filter(|&n| fits(n, int)) {
-            Some(n) => Ok(n as u128 & mask(int)),
+        match n.filter(|&n| fits(n, int, on)) {
+            Some(n) => Ok(n as u128 & mask(int, on)),
             None => Err(OVERFLOW),
         }
     } else {
@@ -2398,7 +2419,7 @@ pub(super) fn int_arith(op: BinOp, a: u128, b: u128, int: IntTy) -> Result<u128,
             BinOp::Rem => a.checked_rem(b),
             _ => return Err(NOT_CONSTANT),
         };
-        match n.filter(|&n| n <= mask(int)) {
+        match n.filter(|&n| n <= mask(int, on)) {
             Some(n) => Ok(n),
             None => Err(OVERFLOW),
         }
@@ -2415,7 +2436,7 @@ impl Origin {
 
 #[cfg(test)]
 mod tests {
-    use super::{BinOp, FloatTy, IntTy, Value, float_value, quad_binary, quad_to_int};
+    use super::{BinOp, FloatTy, IntTy, Platform, Value, float_value, quad_binary};
     use crate::literal::softfloat::from_int;
 
     const ONE: u128 = 0x3fff_u128 << 112;
@@ -2438,6 +2459,7 @@ mod tests {
 
     #[test]
     fn quad_casts_saturate() {
+        let quad_to_int = |bits, int| super::quad_to_int(bits, int, Platform::default());
         let big = from_int(1 << 100, false, FloatTy::F128);
         assert_eq!(quad_to_int(big, IntTy::U8), 255);
         assert_eq!(quad_to_int(big | 1 << 127, IntTy::I16), 0x8000);
