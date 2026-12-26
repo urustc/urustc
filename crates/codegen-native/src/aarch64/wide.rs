@@ -27,7 +27,7 @@ impl Selector<'_> {
         Ok(())
     }
 
-    fn save_pair(&mut self, dest: TempId, lo: u32, hi: u32) -> Result<(), Error> {
+    pub(super) fn save_pair(&mut self, dest: TempId, lo: u32, hi: u32) -> Result<(), Error> {
         self.home_address(17, dest)?;
         self.access(true, lo, 17, 0, 8)?;
         self.access(true, hi, 17, 8, 8)?;

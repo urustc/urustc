@@ -34,7 +34,7 @@ Give the student the mechanisms needed to express an answer. Withhold the code t
 
 ## What PA39 can and cannot prove
 
-The 121 top-level PA39 cases in [the urustc suite](../validation/suite/aarch64/tests/) break down as follows. Reproduce this table with `python3 tools/arm_cases.py` or list the units, flags, targets and test requirements with `--json`.
+The 122 top-level PA39 cases in [the urustc suite](../validation/suite/aarch64/tests/) break down as follows. Reproduce this table with `python3 tools/arm_cases.py` or list the units, flags, targets and test requirements with `--json`.
 
 | PA39 group | Source | LowIR |
 | --- | ---: | ---: |
@@ -43,7 +43,7 @@ The 121 top-level PA39 cases in [the urustc suite](../validation/suite/aarch64/t
 | link | 10 | 0 |
 | memory | 1 | 0 |
 | quality | 59 | 0 |
-| runtime | 21 | 2 |
+| runtime | 21 | 3 |
 | target | 2 | 0 |
 
 Only the three switch-temporary cases and the inline-unwind case already start with LowIR. All four also have hosted program expectations. None is a self-contained first lesson. Start with small, hand-written LowIR functions and explicit calling conventions.

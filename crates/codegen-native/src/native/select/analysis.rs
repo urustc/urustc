@@ -2006,7 +2006,10 @@ impl<'q> Selecting<'q> {
                     clobber = early;
                 }
             }
-            Opcode::AtomicLoad | Opcode::AtomicStore => {
+            Opcode::AtomicLoad
+            | Opcode::AtomicStore
+            | Opcode::AtomicExchange
+            | Opcode::AtomicAddFetch => {
                 if inst.r#type.kind() == TypeKind::I128 {
                     early = (1 << RAX) | (1 << RDX) | (1 << RCX);
                     clobber = early;

@@ -1540,6 +1540,10 @@ and the `u...` forms are the corresponding unsigned operations:
 `atomic_add_fetch` atomically adds `<delta>` into the pointed storage and returns the
 updated value.
 
+An atomic operation on an `i128` accesses its sixteen bytes at once, on an address with alignment
+16. Two accesses of eight bytes do not implement it. A target without such an access, as Wasm,
+refuses the operation.
+
 `atomic_exchange` atomically replaces the pointed storage with `<value>` and returns the
 previous value.
 

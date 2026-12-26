@@ -173,6 +173,8 @@ define_opcodes! {
     Ldxr = 0x085f7c00,
     Stxr = 0x08007c00,
     Clrex = 0xd5033f5f,
+    Ldxp = 0xc87f0000,
+    Stxp = 0xc8200000,
     Dmb = 0xd5033bbf,
     Rev16 = 0x5ac00400,
     Rev32 = 0x5ac00800,

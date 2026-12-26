@@ -58,13 +58,12 @@ impl<'q> Selecting<'q> {
                 mir.flags |= MF_VOLATILE.0;
                 Ok(())
             }
+            Opcode::AtomicStore | Opcode::AtomicAddFetch | Opcode::AtomicExchange
+                if kind == TypeKind::I128 =>
+            {
+                self.emit_wide_update(inst)
+            }
             Opcode::AtomicStore => {
-                if kind == TypeKind::I128 {
-                    return Err(crate::compat::cpp_try!(BackendError::from_cstr(
-                        c"atomic i128 store is not supported",
-                    ))
-                    .into());
-                }
                 let mem = crate::compat::cpp_try!(
                     self.address_operand(inst.ops[1], self.state_.select_scratch_)
                 );
@@ -186,6 +185,34 @@ impl<'q> Selecting<'q> {
             ))
             .into()),
         }
+    }
+
+    /// A 16-byte store, exchange or addition. Only `cmpxchg16b` writes sixteen
+    /// bytes at once on the baseline processor, so each is a loop around it.
+    fn emit_wide_update(&mut self, inst: &Instruction) -> Result<(), Error> {
+        let store = inst.op == Opcode::AtomicStore;
+        self.state_.needs_scratch_area_ = true;
+        let mem =
+            self.address_operand(inst.ops[usize::from(store)], self.state_.select_scratch_)?;
+        let value = self.rm_operand(
+            inst.ops[usize::from(!store)],
+            inst.r#type,
+            self.state_.emit_scratch_,
+        )?;
+        let mir = if store {
+            self.emit2(Op::Wide, TypeKind::I128, mem, value)?
+        } else {
+            let home = self.memory_result(inst)?;
+            self.emit3(Op::Wide, TypeKind::I128, home, mem, value)?
+        };
+        mir.sub = if inst.op == Opcode::AtomicAddFetch {
+            WideOp::Add.0
+        } else {
+            WideOp::Move.0
+        };
+        mir.aux = u32::from(inst.op.0);
+        mir.flags |= MF_VOLATILE.0;
+        Ok(())
     }
 
     fn emit_compare_exchange(&mut self, inst: &Instruction, kind: TypeKind) -> Result<(), Error> {

@@ -1,0 +1,65 @@
+// Atomic operations of sixteen bytes. The threads keep the two halves of a
+// value equal, so a load, or a comparison that fails, that read the halves
+// at different times would see two that differ.
+#include <pthread.h>
+
+using Wide = unsigned __int128;
+extern "C" void wide_load(Wide*, Wide*);
+extern "C" void wide_load_ordered(Wide*, Wide*);
+extern "C" void wide_store(Wide*, const Wide*);
+extern "C" void wide_exchange(Wide*, const Wide*, Wide*);
+extern "C" void wide_add(Wide*, const Wide*, Wide*);
+extern "C" int wide_compare_exchange(Wide*, Wide*, const Wide*);
+
+static Wide pair(unsigned long long high, unsigned long long low) { return Wide(high) << 64 | low; }
+static bool same_halves(Wide value) { return (unsigned long long)(value >> 64) == (unsigned long long)value; }
+
+static Wide shared, total;
+static int torn;
+
+static void* work(void*) {
+    const Wide step = pair(1, 1);
+    for (int i = 0; i < 4000; ++i) {
+        Wide seen, result;
+        wide_load(&shared, &seen);
+        if (!same_halves(seen)) __atomic_store_n(&torn, 1, __ATOMIC_RELAXED);
+        Wide next = seen + step;
+        while (!wide_compare_exchange(&shared, &seen, &next)) {
+            if (!same_halves(seen)) __atomic_store_n(&torn, 1, __ATOMIC_RELAXED);
+            next = seen + step;
+        }
+        wide_add(&total, &step, &result);
+        if (!same_halves(result)) __atomic_store_n(&torn, 1, __ATOMIC_RELAXED);
+    }
+    return nullptr;
+}
+
+int main() {
+    Wide value = pair(1, ~0ull), out = 0, operand = pair(3, 4), expected;
+    wide_load(&value, &out);
+    if (out != pair(1, ~0ull) || value != out) return 1;
+    operand = 1;
+    wide_add(&value, &operand, &out);
+    if (out != pair(2, 0) || value != out) return 2;
+    operand = pair(3, 4);
+    wide_exchange(&value, &operand, &out);
+    if (out != pair(2, 0) || value != operand) return 3;
+    // Values that differ in one half only.
+    operand = pair(5, 6);
+    expected = pair(3, 5);
+    if (wide_compare_exchange(&value, &expected, &operand) || expected != pair(3, 4) || value != expected) return 4;
+    expected = pair(4, 4);
+    if (wide_compare_exchange(&value, &expected, &operand) || expected != pair(3, 4) || value != expected) return 5;
+    if (!wide_compare_exchange(&value, &expected, &operand) || expected != pair(3, 4) || value != operand) return 6;
+    operand = pair(7, 8);
+    wide_store(&value, &operand);
+    wide_load_ordered(&value, &out);
+    if (out != operand) return 7;
+
+    pthread_t threads[4];
+    for (pthread_t& thread : threads)
+        if (pthread_create(&thread, nullptr, work, nullptr)) return 8;
+    for (pthread_t& thread : threads) pthread_join(thread, nullptr);
+    if (torn) return 9;
+    return shared == pair(16000, 16000) && total == shared ? 0 : 10;
+}

@@ -426,7 +426,11 @@ impl MirWriter<'_> {
                 crate::compat::cpp_try!(
                     self.text_.append(
                         if inst.flags & MF_VOLATILE.0 != 0 {
-                            spelling_Opcode(Opcode::AtomicLoad)
+                            spelling_Opcode(if inst.aux == 0 {
+                                Opcode::AtomicLoad
+                            } else {
+                                Opcode(inst.aux as u8)
+                            })
                         } else {
                             spelling_WideOp(WideOp(inst.sub % kWideOpCount as u8))
                         }

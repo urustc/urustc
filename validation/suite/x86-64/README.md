@@ -366,7 +366,7 @@ PA10-PA23, including:
   - `fptoui`
   - `fpext`
   - `fptrunc`
-- atomic scalar operations and fences over `i1`, `i8`, `i16`, `i32`, `i64`, and `ptr`
+- atomic scalar operations and fences over `i1`, `i8`, `i16`, `i32`, `i64`, `i128` and `ptr`
 - bulk memory operations:
   - `copyobj`
   - `zeroinit`
@@ -759,6 +759,10 @@ To complete PA24, implement these goals:
    behavior should survive through the direct native backend. An atomic load
    result that remains live across a call must also have a frame fallback when
    every preserved GPR is occupied.
+   An `i128` atomic reads or writes its sixteen bytes in one access. `xchg` and
+   `xadd` reach only eight, so lower a store, an exchange and an addition to a
+   loop around `lock cmpxchg16b`. It takes `rax`, `rdx`, `rcx` and `rbx`: keep
+   the operands out of the first three and save the last.
 
 The PA24 tests exercise the `LowIR -> machine IR -> native` path and its
 required execution and structural properties.

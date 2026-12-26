@@ -26,6 +26,12 @@ Implement the little-endian Armv8-A targets in the existing compiler after PA34 
    `cmpps` has unordered predicates, and no NEON instruction gathers the
    sign bits for `pmovmskb`. Compute into a register that no operand still
    needs: the result can have the register of either one.
+   A 16-byte atomic operation is a loop around an exclusive pair. `ldxp`
+   alone does not read sixteen bytes in one access: the read counts only when
+   the `stxp` after it succeeds. A load, and a comparison that fails,
+   therefore store back what they read. Six scratch registers do not hold the
+   address, two pairs of operands, the loaded pair and the status, so keep the
+   desired value of a comparison in vector registers.
    Use the Linux container alignment for unnamed bit-fields, including
    the natural alignment of zero-width fields in packed records. On both
    Arm targets, a nonzero unnamed integer bit-field makes an otherwise

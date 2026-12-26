@@ -1,0 +1,113 @@
+machine_ir x86_64 linux
+
+startup
+    call @main [args=()]
+    mov rdi, rax
+    exit
+
+global @g
+  storage scalar i128
+  init i128 0
+
+function @update
+  abi
+    param %p -> rdi : ptr
+    param %keep -> rsi : i64
+    return i64 -> rax
+  frame
+    stack_size 288
+    scratch_bytes 48
+    frame_pointer keep
+    epilogues shared
+    preserve rbx r12 r13 r14 r15
+    slot $expected -> [rbp-16] : i128
+    temp %wide -> [rbp-32] : i128
+    temp %shifted -> [rbp-48] : i128
+    temp %full -> [rbp-64] : i128
+    temp %sum -> [rbp-80] : i128
+    temp %carried -> [rbp-96] : i128
+    temp %old -> [rbp-112] : i128
+    temp %swapped -> [rbp-120] : i64
+    temp %seen -> [rbp-144] : i128
+    temp %bad3 -> [rbp-152] : i64
+    temp %last -> [rbp-176] : i128
+    temp %bad4 -> [rbp-184] : i64
+
+  block ^entry
+    mov rbx, rsi
+    add rbx, 1
+    mov r12, rsi
+    add r12, 2
+    mov r13, rsi
+    add r13, 3
+    mov r14, rsi
+    add r14, 4
+    mov r15, rsi
+    add r15, 5
+    mov r8, rsi
+    add r8, 6
+    sext.i128 [rbp-32], rsi
+    shl.i128 [rbp-48], [rbp-32], 64
+    add.i128 [rbp-64], [rbp-48], 0x0000000000000000ffffffffffffffff
+    atomic_store.i128 [rdi], [rbp-64]
+    atomic_add_fetch.i128 [rbp-80], [rdi], 1
+    add.i128 [rbp-96], [rbp-48], 0x00000000000000010000000000000000
+    set.ne.i128 r9, [rbp-80], [rbp-96]
+    atomic_exchange.i128 [rbp-112], [rdi], [rbp-64]
+    set.ne.i128 rsi, [rbp-112], [rbp-96]
+    mov.i128 [rbp-16], [rbp-96]
+    lock_cmpxchg16b.i128 r10, [rdi], [rbp-16], 7
+    store.i64 [rbp-120], r10
+    mov.i128 [rbp-144], [rbp-16]
+    set.ne.i128 r10, [rbp-144], [rbp-64]
+    store.i64 [rbp-152], r10
+    lock_cmpxchg16b.i128 rdi, [rdi], [rbp-16], 7
+    atomic_load.i128 [rbp-176], @g
+    set.ne.i128 r10, [rbp-176], 7
+    store.i64 [rbp-184], r10
+    atomic_store.i128 @g, 0
+    or r9, rsi
+    load.i64 r10, [rbp-152]
+    load.i64 r11, [rbp-184]
+    mov rsi, r10
+    or rsi, r11
+    or r9, rsi
+    cmp.i1 rdi, 0
+    sete rdi
+    movzx rdi, rdi
+    load.i64 r10, [rbp-120]
+    or rdi, r10
+    or r9, rdi
+    cmp.i1 r9, 0
+    jne ^wrong
+    jmp ^right
+
+  block ^wrong
+    mov rax, 0
+    ret rax
+
+  block ^right
+    add rbx, r12
+    add r13, r14
+    add r15, r8
+    add rbx, r13
+    add rbx, r15
+    ret rbx
+
+function @main
+  abi
+    return i32 -> rax
+  frame
+    stack_size 0
+    scratch_bytes 0
+    frame_pointer keep
+    epilogues shared
+
+  block ^entry
+    mov rdi, @g
+    mov rsi, 10
+    call @update [args=(rsi,rdi)]
+    cmp.i64 rax, 81
+    setne rax
+    movzx rax, rax
+    ret rax

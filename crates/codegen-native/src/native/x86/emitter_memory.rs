@@ -508,6 +508,9 @@ impl<'q> Emitting<'q> {
         let d = &inst.ops[0];
         let a = &inst.ops[1];
         let b = &inst.ops[2];
+        if inst.flags & MF_VOLATILE.0 != 0 && inst.aux != 0 {
+            return self.wide_update(inst);
+        }
         let to = crate::compat::cpp_try!(self.rm(d));
         match op {
             WideOp::Move => {
@@ -884,6 +887,54 @@ impl<'q> Emitting<'q> {
         crate::compat::cpp_try!(self.asm_.setcc(strict_high(pred), d));
         self.asm_.bind(done);
         crate::compat::cpp_try!(self.asm_.movzx_rr8(d, d));
+        Ok(())
+    }
+    /// Replace the sixteen bytes in memory by the operand, or by their sum
+    /// with it. `cmpxchg16b` compares with `rdx:rax`, writes `rcx:rbx` and
+    /// reads the current bytes again when they differ.
+    fn wide_update(&mut self, inst: &Inst) -> Result<(), Error> {
+        let store = inst.nops == 2;
+        let add = WideOp(inst.sub) == WideOp::Add;
+        let target = &inst.ops[usize::from(!store)];
+        let value = &inst.ops[if store { 1 } else { 2 }];
+        self.address_into(R11, target)?;
+        let home = self.scratch_rm()?;
+        self.asm_.mov_store(&home, RBX, 8)?;
+        if !add {
+            self.wide_half(RBX, value, 0)?;
+            self.wide_half(RCX, value, 1)?;
+        }
+        self.asm_
+            .mov_load(RAX, &RM::m(R11, 0, kNoReg, 1), 8, false)?;
+        self.asm_
+            .mov_load(RDX, &RM::m(R11, 8, kNoReg, 1), 8, false)?;
+        let retry = self.asm_.new_label()?;
+        self.asm_.bind(retry);
+        if add {
+            self.asm_.mov_rr(RBX, RAX)?;
+            self.asm_.mov_rr(RCX, RDX)?;
+            // A large immediate takes r10, and r11 holds the address.
+            self.wide_alu(0, RBX, value, 0)?;
+            self.wide_alu(2, RCX, value, 1)?;
+        }
+        self.asm_.byte(0xf0)?;
+        self.asm_.op(
+            0,
+            true,
+            (0x0fc7, 2),
+            1,
+            &RM::m(R11, 0, kNoReg, 1),
+            (false, 0),
+        )?;
+        self.asm_.jcc_short(CC_NE, retry)?;
+        if !store {
+            let to = self.rm(&inst.ops[0])?;
+            let (low, high) = if add { (RBX, RCX) } else { (RAX, RDX) };
+            self.asm_.mov_store(&to, low, 8)?;
+            self.asm_.mov_store(&to.displaced(8), high, 8)?;
+        }
+        let home = self.scratch_rm()?;
+        self.asm_.mov_load(RBX, &home, 8, false)?;
         Ok(())
     }
     pub(crate) fn cmpxchg16b(&mut self, inst: &Inst) -> Result<(), Error> {
