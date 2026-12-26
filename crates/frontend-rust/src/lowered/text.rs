@@ -843,6 +843,10 @@ impl<W: Write> Writer<'_, '_, W> {
                     UnOp::Clz => "unary clz ",
                     UnOp::Bswap => "unary bswap ",
                     UnOp::Sqrt => "unary sqrt ",
+                    UnOp::Floor => "unary floor ",
+                    UnOp::Ceil => "unary ceil ",
+                    UnOp::Truncate => "unary ftrunc ",
+                    UnOp::Nearest => "unary nearest ",
                 });
                 self.push(ty.name());
                 self.push(" ");

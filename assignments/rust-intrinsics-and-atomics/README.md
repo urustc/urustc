@@ -95,6 +95,13 @@ is `unary sqrt`. The C library's `sqrt` gives the same number, but may also
 set `errno`, so the optimizer has to leave a call of it alone. A call in a
 loop also costs the registers that it doesn't preserve.
 
+[Rounding](../../validation/suite/rust-intrinsics-and-atomics/tests/spec/hosted-rounding/main.rs) down, up, toward
+zero and to the even neighbor is one instruction on AArch64 and WebAssembly:
+`unary floor`, `ceil`, `ftrunc` and `nearest`. An x86-64 processor may lack it,
+so call the C library there. `round` sends a half away from zero, for which only
+AArch64 has an instruction. Keep the sign of a zero result: `(-0.5).ceil()` is
+`-0.0`.
+
 The [algebraic float methods](../../validation/suite/rust-intrinsics-and-atomics/tests/spec/hosted-algebraic-floats/main.rs)
 allow a compiler to regroup operations. Performing each one as written is
 always correct, at runtime and in a constant.

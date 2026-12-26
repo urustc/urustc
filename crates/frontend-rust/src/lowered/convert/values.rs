@@ -24,6 +24,10 @@ pub fn unary(op: UnOp) -> u8 {
         UnOp::Clz => UnaryOp::CountLeadingZeros,
         UnOp::Bswap => UnaryOp::ByteSwap,
         UnOp::Sqrt => UnaryOp::Sqrt,
+        UnOp::Floor => UnaryOp::Floor,
+        UnOp::Ceil => UnaryOp::Ceil,
+        UnOp::Truncate => UnaryOp::Truncate,
+        UnOp::Nearest => UnaryOp::Nearest,
     };
     op.0
 }

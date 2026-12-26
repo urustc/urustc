@@ -1,0 +1,35 @@
+{
+  "source": true,
+  "exports": ["floor", "ceil", "trunc", "rint", "floorf", "ceilf", "truncf", "rintf"],
+  "calls": [
+    {"export": "floor", "args": ["2.5"], "result": "2"},
+    {"export": "floor", "args": ["-3.5"], "result": "-4"},
+    {"export": "ceil", "args": ["2.5"], "result": "3"},
+    {"export": "ceil", "args": ["-3.5"], "result": "-3"},
+    {"export": "trunc", "args": ["2.5"], "result": "2"},
+    {"export": "trunc", "args": ["-3.5"], "result": "-3"},
+    {"export": "rint", "args": ["2.5"], "result": "2"},
+    {"export": "rint", "args": ["-3.5"], "result": "-4"},
+    {"export": "floorf", "args": ["2.5"], "result": "2"},
+    {"export": "floorf", "args": ["-3.5"], "result": "-4"},
+    {"export": "ceilf", "args": ["2.5"], "result": "3"},
+    {"export": "ceilf", "args": ["-3.5"], "result": "-3"},
+    {"export": "truncf", "args": ["2.5"], "result": "2"},
+    {"export": "truncf", "args": ["-3.5"], "result": "-3"},
+    {"export": "rintf", "args": ["2.5"], "result": "2"},
+    {"export": "rintf", "args": ["-3.5"], "result": "-4"}
+  ],
+  "quality": {
+    "levels": [1, 2, 3],
+    "functions": {
+      "floor": {"instructions": 4, "locals": 0},
+      "ceil": {"instructions": 4, "locals": 0},
+      "trunc": {"instructions": 4, "locals": 0},
+      "rint": {"instructions": 4, "locals": 0},
+      "floorf": {"instructions": 4, "locals": 0},
+      "ceilf": {"instructions": 4, "locals": 0},
+      "truncf": {"instructions": 4, "locals": 0},
+      "rintf": {"instructions": 4, "locals": 0}
+    }
+  }
+}

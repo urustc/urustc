@@ -344,6 +344,36 @@ fn fold_sqrt(r#type: Type, a: &Constant, out: &mut Constant) -> bool {
     out.bits.low = r.to_bits();
     true
 }
+// A NaN stays for the target, whose result need not be the host's.
+fn fold_rounding(op: UnaryOp, r#type: Type, a: &Constant, out: &mut Constant) -> bool {
+    macro_rules! rounded {
+        ($x:expr) => {
+            match op {
+                UnaryOp::Floor => $x.floor(),
+                UnaryOp::Ceil => $x.ceil(),
+                UnaryOp::Truncate => $x.trunc(),
+                _ => $x.round_ties_even(),
+            }
+        };
+    }
+    let bits = match r#type.kind() {
+        TypeKind::F32 => {
+            let x = f32::from_bits(a.bits.low as u32);
+            (!x.is_nan()).then(|| u64::from(rounded!(x).to_bits()))
+        }
+        TypeKind::F64 => {
+            let x = f64::from_bits(a.bits.low);
+            (!x.is_nan()).then(|| rounded!(x).to_bits())
+        }
+        _ => None,
+    };
+    let Some(low) = bits else {
+        return false;
+    };
+    *out = *a;
+    out.bits.low = low;
+    true
+}
 pub fn fold_unary(op: UnaryOp, r#type: Type, a: &Constant, out: &mut Constant) -> bool {
     if op == UnaryOp::IsConstant && r#type.is_integer() {
         *out = integer_constant(r#type, Literal { low: 1, high: 0 });
@@ -355,6 +385,9 @@ pub fn fold_unary(op: UnaryOp, r#type: Type, a: &Constant, out: &mut Constant) -
         }
         if op == UnaryOp::Sqrt {
             return fold_sqrt(r#type, a, out);
+        }
+        if op.rounds() {
+            return fold_rounding(op, r#type, a, out);
         }
         if op != UnaryOp::Neg {
             return false;

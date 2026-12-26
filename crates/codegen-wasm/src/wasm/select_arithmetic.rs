@@ -211,6 +211,16 @@ impl Selector<'_> {
                     inst.r#type,
                 )?;
             }
+            UnaryOp::Floor | UnaryOp::Ceil | UnaryOp::Truncate | UnaryOp::Nearest => {
+                let [narrow, wide] = match UnaryOp(inst.sub) {
+                    UnaryOp::Floor => [Op::F32Floor, Op::F64Floor],
+                    UnaryOp::Ceil => [Op::F32Ceil, Op::F64Ceil],
+                    UnaryOp::Truncate => [Op::F32Trunc, Op::F64Trunc],
+                    _ => [Op::F32Nearest, Op::F64Nearest],
+                };
+                let op = if ty == ValueType::F32 { narrow } else { wide };
+                self.out_.emit(op, &[])?;
+            }
             UnaryOp::Sqrt => self.out_.emit(
                 if ty == ValueType::F32 {
                     Op::F32Sqrt

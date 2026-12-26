@@ -954,6 +954,7 @@
     "pa28/tests/hosted-large-moves.json",
     "pa28/tests/hosted-memory-routines.json",
     "pa28/tests/hosted-parameter-facts.json",
+    "pa28/tests/hosted-rounding.json",
     "pa28/tests/hosted-row-sizes.json",
     "pa28/tests/hosted-square-roots.json",
     "pa28/tests/hosted-atomic-accessors.json",

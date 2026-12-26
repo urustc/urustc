@@ -1,0 +1,36 @@
+{
+  "source": true,
+  "units": [
+    "700-rounding-builtins.t.1"
+  ],
+  "llvm_interop": true,
+  "commands": [
+    {
+      "exit": 37,
+      "stdout": ""
+    }
+  ],
+  "quality": {
+    "levels": [1, 2, 3],
+    "functions": {
+      "down": {
+        "instructions": 2
+      },
+      "up": {
+        "instructions": 2
+      },
+      "inward": {
+        "instructions": 2
+      },
+      "down_single": {
+        "instructions": 2
+      },
+      "up_single": {
+        "instructions": 2
+      },
+      "inward_single": {
+        "instructions": 2
+      }
+    }
+  }
+}

@@ -602,6 +602,13 @@ pub enum UnOp {
     Bswap,
     /// The square root of a float, without the C library's `errno`.
     Sqrt,
+    /// The integral value of a float below it, above it, toward zero and
+    /// nearest (a half to the even one), where the platform has an
+    /// instruction ([`Platform::rounds`]).
+    Floor,
+    Ceil,
+    Truncate,
+    Nearest,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

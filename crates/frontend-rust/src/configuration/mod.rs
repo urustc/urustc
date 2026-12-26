@@ -334,6 +334,12 @@ impl Platform {
         self != Platform::Wasm32Wasi
     }
 
+    /// Whether every processor has instructions that give a float's integral
+    /// value. x86-64's `roundsd` came with SSE4.1.
+    pub fn rounds(self) -> bool {
+        self != Platform::X86_64Linux
+    }
+
     /// The bytes of a pointer and of a `usize`.
     pub fn word(self) -> u64 {
         u64::from(self.target().pointer_width / 8)

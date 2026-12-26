@@ -1,0 +1,1 @@
+{"calls":[{"export":"wide","args":["2.5"],"result":"2232"},{"export":"wide","args":["-3.5"],"result":"-4334"},{"export":"single","args":["2.5"],"result":"2232"},{"export":"single","args":["-3.5"],"result":"-4334"},{"export":"constant","result":"-9223372036854775808"}]}

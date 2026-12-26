@@ -1,5 +1,6 @@
-//! Every Arm64 processor multiplies and adds with one rounding, so `mul_add`
-//! needs neither a target feature nor the C library.
+//! Every Arm64 processor multiplies and adds with one rounding and gives the
+//! integral value of a float in four directions, so `mul_add` and `floor` need
+//! neither a target feature nor the C library.
 
 use std::hint::black_box;
 
@@ -13,6 +14,12 @@ fn fused(a: f64, b: f64, c: f64) -> f64 {
 #[inline(never)]
 fn fused_single(a: f32, b: f32, c: f32) -> f32 {
     a.mul_add(b, c)
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+fn rounded(x: f64) -> [f64; 4] {
+    [x.floor(), x.ceil(), x.trunc(), x.round_ties_even()]
 }
 
 /// The value of a polynomial, whose coefficients begin with the highest.
@@ -36,6 +43,7 @@ fn main() {
     println!("{:e}", fused_single(0.1, 10.0, -1.0));
     println!("{:e}", fused(1e200, 1e200, f64::NEG_INFINITY));
     println!("{}", fused(f64::INFINITY, 0.0, 1.0).is_nan());
+    println!("{:?} {:?}", rounded(2.5), rounded(-0.5));
     println!("{}", polynomial(black_box(&[1.0, -3.0, 0.1, 7.25]), 1.7));
     let mut numbers = [0.0, 1.0, 2.0, 3.0, 4.0, 5.5, f32::INFINITY];
     roots(black_box(&mut numbers));

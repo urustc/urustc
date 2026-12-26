@@ -1,0 +1,20 @@
+extern "C" {
+double down(double);
+double up(double);
+double inward(double);
+float down_single(float);
+float up_single(float);
+float inward_single(float);
+}
+
+int main() {
+    if (down(2.5) != 2.0 || down(-2.5) != -3.0) return 1;
+    if (up(2.5) != 3.0 || up(-2.5) != -2.0) return 2;
+    if (inward(2.5) != 2.0 || inward(-2.5) != -2.0) return 3;
+    if (down_single(7.75f) != 7.0f || down_single(-7.75f) != -8.0f) return 4;
+    if (up_single(7.75f) != 8.0f || up_single(-7.75f) != -7.0f) return 5;
+    if (inward_single(7.75f) != 7.0f || inward_single(-7.75f) != -7.0f) return 6;
+    // A result of zero keeps its sign, and a large value is its own result.
+    if (!__builtin_signbit(up(-0.5)) || down(1e300) != 1e300) return 7;
+    return 37;
+}

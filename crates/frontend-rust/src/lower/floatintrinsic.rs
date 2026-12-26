@@ -4,10 +4,13 @@
 //!
 //! - the square root is LowIR's: every processor has an instruction for it,
 //!   and Rust's has no `errno` to set;
+//! - so are rounding down, up, toward zero and to even where the platform
+//!   has instructions for them. On WebAssembly this is a must: the library
+//!   defines `floor` itself by this intrinsic;
 //! - so is the fused multiply-add where the function's processor has one;
-//! - the rounding, other fused multiply-add, exponential, logarithm,
-//!   power and sine/cosine kernels call their C library
-//!   function ([`crate::lowered::FLOAT_KERNELS`]: `floorf64` calls
+//! - other rounding, fused multiply-add, exponential, logarithm, power and
+//!   sine/cosine kernels call their C library function
+//!   ([`crate::lowered::FLOAT_KERNELS`]: `floorf64` calls
 //!   `floor`, `round_ties_even_f32` calls `roundevenf`), declared once
 //!   when first called under its linker name, which a compatible foreign
 //!   declaration (std's `cmath`, a program's own) shares;
@@ -117,6 +120,16 @@ impl Lower<'_> {
     ) -> Option<Operand> {
         let k = FLOAT_KERNELS.iter().position(|k| k.0 == name)?;
         let ty = FLOAT_KERNELS[k].2;
+        let rounding = match name.trim_end_matches("f32").trim_end_matches("f64") {
+            "floor" => Some(UnOp::Floor),
+            "ceil" => Some(UnOp::Ceil),
+            "trunc" => Some(UnOp::Truncate),
+            "round_ties_even_" => Some(UnOp::Nearest),
+            _ => None,
+        };
+        if let (Some(op), &[a], true) = (rounding, operands, self.platform.rounds()) {
+            return Some(self.unary_op(op, ty, a));
+        }
         match (name, operands) {
             ("sqrtf32" | "sqrtf64", &[a]) => return Some(self.unary_op(UnOp::Sqrt, ty, a)),
             ("fmaf32" | "fmaf64", &[a, b, c])

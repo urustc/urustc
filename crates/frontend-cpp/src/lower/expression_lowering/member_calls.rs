@@ -2006,14 +2006,17 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
         (mut result, mut signature): (Type, u32),
     ) -> Result<RValue, EmissionFailure> {
         let function = facts.entity.get_as::<FunctionEntity>().must();
-        if super::super::target_model_h::is_wasm(self.program_.target())
+        let target = self.program_.target();
+        if (super::super::target_model_h::is_wasm(target)
+            || super::super::target_model_h::is_aarch64(target))
             && function.gnu_builtin.get() == GnuBuiltin::Library
         {
             let mut result = RValue {
                 value: Value::none(),
                 r#type: Type::scalar(TypeKind::Void),
             };
-            if crate::compat::cpp_try!(self.wasm_float_builtin(expr, function, &mut result)) {
+            if crate::compat::cpp_try!(self.float_instruction_builtin(expr, function, &mut result))
+            {
                 return Ok(result);
             }
         }

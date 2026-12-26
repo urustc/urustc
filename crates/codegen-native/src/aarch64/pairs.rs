@@ -193,6 +193,10 @@ fn floating_effects(ins: &Instruction, e: &mut Effects) -> bool {
         Op::Fneg
         | Op::Fabs
         | Op::Fsqrt
+        | Op::Frintn
+        | Op::Frintp
+        | Op::Frintm
+        | Op::Frintz
         | Op::FcvtDS
         | Op::FcvtSD
         | Op::FcvtSH

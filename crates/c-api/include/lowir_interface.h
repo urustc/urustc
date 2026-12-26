@@ -37,6 +37,18 @@ enum
 	CPPGM_ELEMENT_F16 = 17
 };
 
+/* Since ABI 8, for AArch64 and WebAssembly targets. CPPGM_OP_UNARY takes these
+ * operations on an f32 or f64 and gives an integral value of the same type:
+ * the next one down, the next one up, the next one toward zero, or the nearest
+ * one with a half going to the even neighbor. */
+enum
+{
+	CPPGM_UNARY_FLOOR = 9,
+	CPPGM_UNARY_CEIL = 10,
+	CPPGM_UNARY_TRUNCATE = 11,
+	CPPGM_UNARY_NEAREST = 12
+};
+
 /* Since ABI 6. Same ownership, error and single-use rules as cppgm_lowir_compile.
  * With flags == 0 the two calls are equivalent on every target. Linux x86-64
  * and AArch64 accept any combination of CppgmCompileFlags. Other targets

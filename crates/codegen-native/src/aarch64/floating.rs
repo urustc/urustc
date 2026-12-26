@@ -501,24 +501,21 @@ impl Selector<'_> {
                 .emit(kFloatBinary[inst.sub as usize], dest, a, b, precision)?;
             return Ok(self.save_fp(dest, inst.result)?);
         } else if inst.op == Opcode::Unary {
-            let op = UnaryOp(inst.sub);
-            if op != UnaryOp::Neg && op != UnaryOp::Sqrt {
-                return Err(AArch64Error::new(&ByteString::from_bytes(
-                    b"unsupported floating unary operation",
-                )?)?
-                .into());
-            }
-            self.out_.emit(
-                if op == UnaryOp::Neg {
-                    Op::Fneg
-                } else {
-                    Op::Fsqrt
-                },
-                dest,
-                a,
-                0,
-                precision,
-            )?;
+            let op = match UnaryOp(inst.sub) {
+                UnaryOp::Neg => Op::Fneg,
+                UnaryOp::Sqrt => Op::Fsqrt,
+                UnaryOp::Floor => Op::Frintm,
+                UnaryOp::Ceil => Op::Frintp,
+                UnaryOp::Truncate => Op::Frintz,
+                UnaryOp::Nearest => Op::Frintn,
+                _ => {
+                    return Err(AArch64Error::new(&ByteString::from_bytes(
+                        b"unsupported floating unary operation",
+                    )?)?
+                    .into());
+                }
+            };
+            self.out_.emit(op, dest, a, 0, precision)?;
             return Ok(self.save_fp(dest, inst.result)?);
         } else {
             let op = ConvertOp(inst.sub);

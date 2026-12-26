@@ -34,8 +34,7 @@ use super::lowir_instruction_h::{Instruction, Value, kNoId};
 use super::lowir_local_kinds_h::{BlockKind, SlotKind};
 use super::lowir_program_h::{Signature, SymbolKind};
 use super::lowir_types_h::{
-    BinaryOp, ConvertOp, MemoryOrder, Opcode, UnaryOp, ValueKind, VectorOp, integer_bits,
-    storage_bytes,
+    BinaryOp, ConvertOp, MemoryOrder, Opcode, UnaryOp, ValueKind, integer_bits, storage_bytes,
 };
 use super::member_pointer_representation_cpp::AbiWordType;
 use super::program_lowering_h::ProgramLowering;
@@ -1241,8 +1240,10 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
 }
 
 impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
+    /// A float builtin that is one instruction on the target. On AArch64
+    /// only those that neither set `errno` nor read the rounding mode are.
     #[inline(never)]
-    pub fn wasm_float_builtin(
+    pub fn float_instruction_builtin(
         &self,
         expr: Node<'u, CallExpr>,
         function: &'u FunctionEntity,
@@ -1257,24 +1258,22 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
         if (ty.kind() != TypeKind::F32 && ty.kind() != TypeKind::F64) || expr.arguments.len() != 1 {
             return Ok(false);
         }
-        let name = function
+        let wasm = is_wasm(self.program_.target());
+        let operation = match function
             .base
             .name
             .borrow()
             .must()
             .spelling_suffix_cstr(10)
-            .to_bytes();
-        let root = name == b"sqrt" || name == b"sqrtf";
-        let direction = match name {
-            b"floor" | b"floorf" => 1,
-            b"ceil" | b"ceilf" => 2,
-            b"trunc" | b"truncf" => 3,
-            b"rint" | b"rintf" | b"nearbyint" | b"nearbyintf" => 0,
-            _ => -1,
+            .to_bytes()
+        {
+            b"floor" | b"floorf" => UnaryOp::Floor,
+            b"ceil" | b"ceilf" => UnaryOp::Ceil,
+            b"trunc" | b"truncf" => UnaryOp::Truncate,
+            b"rint" | b"rintf" | b"nearbyint" | b"nearbyintf" if wasm => UnaryOp::Nearest,
+            b"sqrt" | b"sqrtf" if wasm => UnaryOp::Sqrt,
+            _ => return Ok(false),
         };
-        if !root && direction < 0 {
-            return Ok(false);
-        }
         let argument = cpp_try!(self.operand(
             expr.get().arguments.get(0).must().get().must(),
             ConversionContext::Argument
@@ -1291,47 +1290,7 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
                     .param_list()[0]
             )
         );
-        if root {
-            *result = cpp_try!(self.unary(UnaryOp::Sqrt, &argument));
-            return Ok(true);
-        }
-        let wide = ty.kind() == TypeKind::F64;
-        let packed = cpp_try!(self.vector_instruction(
-            if wide {
-                VectorOp::Fromf64
-            } else {
-                VectorOp::Fromf32
-            },
-            Some(&argument),
-            None,
-            None,
-            -1,
-            Type::scalar(TypeKind::V128),
-        ));
-        let rounded = cpp_try!(self.vector_instruction(
-            if wide {
-                VectorOp::Roundpd
-            } else {
-                VectorOp::Roundps
-            },
-            Some(&packed),
-            None,
-            None,
-            direction,
-            Type::scalar(TypeKind::V128),
-        ));
-        *result = cpp_try!(self.vector_instruction(
-            if wide {
-                VectorOp::Tof64
-            } else {
-                VectorOp::Tof32
-            },
-            Some(&rounded),
-            None,
-            None,
-            -1,
-            ty,
-        ));
+        *result = cpp_try!(self.unary(operation, &argument));
         Ok(true)
     }
 

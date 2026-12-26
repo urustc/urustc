@@ -1584,6 +1584,15 @@ impl<'a, 'd> Validator<'a, 'd> {
                 {
                     return self.fail(c"invalid sqrt type", 0);
                 }
+                if UnaryOp(inst.sub).rounds() {
+                    if inst.r#type.kind() != TypeKind::F32 && inst.r#type.kind() != TypeKind::F64 {
+                        return self.fail(c"rounding requires an f32 or an f64", 0);
+                    }
+                    let on = self.program_.target;
+                    if !target::is_aarch64(on) && !target::is_wasm(on) {
+                        return self.fail(c"rounding requires an AArch64 or WebAssembly target", 0);
+                    }
+                }
                 true
             }
             Opcode::Compare => {

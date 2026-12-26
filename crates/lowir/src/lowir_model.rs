@@ -105,6 +105,17 @@ impl UnaryOp {
     pub const Sqrt: Self = Self(6);
     pub const CountOnes: Self = Self(7);
     pub const IsConstant: Self = Self(8);
+    pub const Floor: Self = Self(9);
+    pub const Ceil: Self = Self(10);
+    pub const Truncate: Self = Self(11);
+    /// To the nearest integral value, a half to the even one.
+    pub const Nearest: Self = Self(12);
+}
+impl UnaryOp {
+    /// Whether the operation gives the integral value of a float in some direction.
+    pub fn rounds(self) -> bool {
+        (Self::Floor..=Self::Nearest).contains(&self)
+    }
 }
 
 /// Fixed-underlying C++ byte enum; unnamed byte values remain representable.
@@ -333,7 +344,7 @@ pub const kTypeKindCount: u32 = TypeKind::Obj.0 as u32 + 1;
 
 pub const kOpcodeCount: u32 = Opcode::FusedMultiplyAdd.0 as u32 + 1;
 
-pub const kUnaryOpCount: u32 = UnaryOp::IsConstant.0 as u32 + 1;
+pub const kUnaryOpCount: u32 = UnaryOp::Nearest.0 as u32 + 1;
 
 pub const kBinaryOpCount: u32 = BinaryOp::UShr.0 as u32 + 1;
 
@@ -429,6 +440,10 @@ pub const fn spelling_UnaryOp(value: UnaryOp) -> &'static CStr {
         c"sqrt",
         c"popcount",
         c"isconstant",
+        c"floor",
+        c"ceil",
+        c"ftrunc",
+        c"nearest",
     ];
     kUnaryOps[value.0 as usize]
 }

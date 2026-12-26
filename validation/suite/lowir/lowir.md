@@ -1469,6 +1469,8 @@ Required PA8 unary operators:
 - `bswap` for `i16`, `u16`, `i32`, `u32`, and `i64`
 - `ctz` and `clz` for `i32`, `u32`, and `i64`
 - `sqrt` for `f32` and `f64`
+- `floor`, `ceil`, `ftrunc` and `nearest` for `f32` and `f64` on AArch64 and
+  WebAssembly targets
 
 Required PA8 binary operators:
 
@@ -1601,6 +1603,17 @@ when the operand cannot be negative, or use it on a guarded path while
 retaining the library call for negative operands and its `errno` effect.
 The operation itself also accepts negative values and NaNs with IEEE results.
 x86-64 lowers it to `sqrtss` or `sqrtsd`.
+
+`unary floor`, `ceil`, `ftrunc` and `nearest` give an integral value of the
+same floating type: the next one down, the next one up, the next one toward
+zero, and the nearest one with a half going to the even neighbor. A result of
+zero keeps the operand's sign. The last does not depend on the rounding mode.
+The name `trunc` belongs to the integer conversion. AArch64 has `frintm`,
+`frintp`, `frintz` and `frintn` for them, and WebAssembly has `f64.floor` and
+its relatives. An x86-64 processor has `roundsd` only since SSE4.1, so the
+validator refuses the operations for that target and a frontend calls the C
+library there. A C library for WebAssembly may define `floor` by the builtin,
+so lowering the builtin to a call of `floor` makes the function call itself.
 
 Array-to-pointer and function-to-pointer decay use the ordinary pointer value
 produced by `addr`, `index`, a parameter, or `copy ptr`. There is no decay-specific
