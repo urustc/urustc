@@ -295,7 +295,6 @@ impl<'a> Analyzer<'a> {
         while let Some(attr_node) = list {
             let attribute = attr_node.get();
             if attribute.kind == AttributeKind::Used
-                && self.c_source_.get()
                 && let Some(var) = entity.downcast::<VariableEntity>()
                 && (entity
                     .get()

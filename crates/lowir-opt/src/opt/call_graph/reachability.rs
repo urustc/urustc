@@ -86,29 +86,14 @@ fn mark_data_references(
             }
         }
     }
-    if let Some(assembly) = program.assembly.get() {
-        for global in &assembly.globals {
-            for &value in &global.arguments {
-                if value.kind == ValueKind::Symbol {
-                    mark(value.index)?;
-                }
-            }
-        }
-        for function in &assembly.functions {
-            let body = function.body.get().expect("assembly function owns a body");
-            for &value in &body.operands {
-                if value.kind == ValueKind::Symbol {
-                    mark(value.index)?;
-                }
-            }
-        }
-        if literal_assembly_roots
-            && (!assembly.globals.is_empty() || !assembly.functions.is_empty())
-        {
-            for &symbol in &program.order {
-                if is_definition(program, symbol) && program.literal_assembly_root(symbol) {
-                    mark(symbol)?;
-                }
+    program.for_each_assembly_symbol(&mut mark)?;
+    if let Some(assembly) = program.assembly.get()
+        && literal_assembly_roots
+        && (!assembly.globals.is_empty() || !assembly.functions.is_empty())
+    {
+        for &symbol in &program.order {
+            if is_definition(program, symbol) && program.literal_assembly_root(symbol) {
+                mark(symbol)?;
             }
         }
     }
@@ -420,22 +405,7 @@ pub fn prune_private_constant_data(program: &mut Program) -> Result<bool, BadAll
     for alias in &program.aliases {
         mark(alias.target, &mut live, &mut work)?;
     }
-    if let Some(assembly) = program.assembly.get() {
-        for global in &assembly.globals {
-            for argument in &global.arguments {
-                operand(argument, &mut live, &mut work)?;
-            }
-        }
-        for function in &assembly.functions {
-            let body = function
-                .body
-                .get()
-                .expect("an assembly function has a body");
-            for argument in &body.operands {
-                operand(argument, &mut live, &mut work)?;
-            }
-        }
-    }
+    program.for_each_assembly_symbol(|symbol| mark(symbol, &mut live, &mut work))?;
     while let Some(id) = work.pop() {
         mark_initializer(program, &program.symbols[id as usize], &mut |target| {
             mark(target, &mut live, &mut work)

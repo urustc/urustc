@@ -1851,6 +1851,7 @@ fn mark_unwritten_candidates(program: &Program, unwritten: &mut Vec<u8>) -> Resu
     for alias in &program.aliases {
         unwritten[alias.target as usize] = 0;
     }
+    clear_assembly_symbols(program, unwritten);
     for (s_idx, symbol) in program.symbols.iter().enumerate() {
         let s = s_idx as SymbolId;
         if symbol.kind != SymbolKind::GlobalDefinition {
@@ -1872,6 +1873,26 @@ fn mark_unwritten_candidates(program: &Program, unwritten: &mut Vec<u8>) -> Resu
     }
 
     Ok(())
+}
+
+/// Clears the marks of the globals that module assembly may write: its
+/// operands, and those that the object keeps for text that names them.
+fn clear_assembly_symbols(program: &Program, marks: &mut [u8]) {
+    let Some(assembly) = program.assembly.get() else {
+        return;
+    };
+    let Ok(()) = program.for_each_assembly_symbol(|symbol| {
+        marks[symbol as usize] = 0;
+        Ok::<(), std::convert::Infallible>(())
+    });
+    if assembly.globals.is_empty() && assembly.functions.is_empty() {
+        return;
+    }
+    for (symbol, mark) in program.symbols.iter().zip(marks) {
+        if symbol.metadata.facts.flags & SF_OBJECT_ROOT.0 != 0 {
+            *mark = 0;
+        }
+    }
 }
 
 #[inline(always)]
@@ -1973,6 +1994,7 @@ pub fn find_sealed_globals(program: &Program, sealed: &mut Vec<u8>) -> Result<()
             sealed[alias.target as usize] = 0;
         }
     }
+    clear_assembly_symbols(program, sealed);
     for symbol in &program.symbols {
         if symbol.kind != SymbolKind::GlobalDefinition {
             continue;

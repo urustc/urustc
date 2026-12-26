@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-assembly-written-statics/main.rs",
+  "source_sha256": "c58a682368a3adaf7e5b6ede0067201004674e41146352552dd734e1b78dac18",
+  "stdout": "[1, 2, 3, 4] [10, 20, 30, 4]\n"
+}

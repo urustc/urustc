@@ -244,6 +244,10 @@ Use all incoming paths when deciding whether a shared block is cold.
 ### Module assembly
 
 Namespace asm uses the shared `assembly_global` boundary.
+Its operands, those of an `assembly_function`, and a variable that the text may
+name because the source declares it `used` can be written at any call. A pass
+that looks for writers in function bodies alone would take their first values for
+constants. See `300-statics-written-by-assembly`.
 For a standalone native `.S` file, run the preprocessor before passing the
 source to the same integrated module assembler. The driver also accepts
 `-x assembler-with-cpp` to select that input language explicitly. An AT&T

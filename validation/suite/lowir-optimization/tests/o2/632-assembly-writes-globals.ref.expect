@@ -1,0 +1,9 @@
+# explicit-outcomes
+
+# No instruction shows what the assembly does with its operands, or with a
+# global whose name its text may contain.
+has(/load i64 @operand/) in @main
+has(/load i64 @named/) in @main
+has(/load i64 @inside/) in @main
+has(/load i64 @stored/) in @main
+none(/load i64 @untouched/) in @main

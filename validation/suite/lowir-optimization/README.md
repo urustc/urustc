@@ -1393,7 +1393,10 @@ pipeline and the `lowiropt` contract and quality checks.
 PA29's user assembly remains opaque through optimization. Preserve declared
 memory/state effects, evaluated operands, ties, early writes, live values and
 all outgoing/addressed control-flow edges. Do not reinterpret instruction
-strings as arithmetic or infer undeclared effects. PA34's normal
+strings as arithmetic or infer undeclared effects. Module assembly and
+assembly functions may write the globals that are their operands, and those
+kept for text that names them. No function body shows these writes: see
+`632-assembly-writes-globals`. PA34's normal
 `test-assembly` lane reuses the PA29 native/roundtrip controls at O3 after both
 optimizer milestones, with independent result files for parallel reports.
 

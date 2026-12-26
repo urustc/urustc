@@ -93,6 +93,29 @@ pub fn number_temps_as_defined(body: &mut FunctionBody) -> Result<(), BadAlloc> 
 }
 
 impl Program {
+    /// Calls `visit` with each symbol that is an operand of module assembly
+    /// or of an assembly function. No instruction of a function definition
+    /// tells what the text does with it.
+    pub fn for_each_assembly_symbol<E>(
+        &self,
+        mut visit: impl FnMut(SymbolId) -> Result<(), E>,
+    ) -> Result<(), E> {
+        let Some(assembly) = self.assembly.get() else {
+            return Ok(());
+        };
+        let globals = assembly.globals.iter().map(|global| &global.arguments);
+        let functions = assembly.functions.iter().map(|function| {
+            let body = function.body.get();
+            &body.expect("an assembly function has a body").operands
+        });
+        for value in globals.chain(functions).flatten() {
+            if value.kind == ValueKind::Symbol {
+                visit(value.index)?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn literal_assembly_root(&self, symbol: SymbolId) -> bool {
         let metadata = &self.symbols[symbol as usize].metadata;
         let requires_used = self.target == target_model::Target::Linux
