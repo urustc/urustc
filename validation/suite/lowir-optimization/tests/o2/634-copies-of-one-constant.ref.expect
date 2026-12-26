@@ -1,0 +1,7 @@
+# explicit-outcomes
+
+# Every write to these slots copies the same read-only table.
+none(copyobj) in @once
+none(copyobj) in @again
+none(copyobj) in @twice
+none(copyobj) in @sum

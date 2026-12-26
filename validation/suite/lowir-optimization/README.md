@@ -529,6 +529,14 @@ when the input is the smallest or largest signed integer. In `wide`
 the select tests whether the whole condition is nonzero. Even the
 value 2 must produce true.
 
+In `634-copies-of-one-constant`, a slot holds a copy of a read-only table
+and is only read. Read the table itself and drop the copy. The table's name
+can reach the copy through a temporary. Several copies may fill one slot if
+they all copy the same table, which is what each use of a Rust `const` array
+in a loop looks like. Keep the copy if the slot can hold anything else: in
+`either` a second table, in `stored` a changed word, in `passed` what a
+callee writes and in `written` an older value of a global that changes.
+
 In `633-result-paths`, the short path through `make` writes two trailing
 zeros. At O3 let the native generator see those constant stores together
 by avoiding a separate phi for every field. Both branches must still

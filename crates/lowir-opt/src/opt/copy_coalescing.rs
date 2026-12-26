@@ -64,6 +64,11 @@ fn rooted(body: &FunctionBody, mut v: Value) -> Option<Rooted> {
     }
     None
 }
+/// The symbol whose storage an object copy reads from its start.
+fn copied_symbol(body: &FunctionBody, copy: &Instruction) -> Option<Value> {
+    let from = rooted(body, copy.ops[0])?;
+    (from.root.is(ValueKind::Symbol) && from.offset == 0).then_some(from.root)
+}
 
 #[inline(always)]
 fn rooted_dense<'i, 't, 'l>(
@@ -842,6 +847,9 @@ impl<'a, 'ctx> CopyCoalescing<'a, 'ctx> {
         }
         Ok(changed)
     }
+    /// Reads from a constant global what a slot holds of it: every write to
+    /// the slot copies the whole of the same one. The global may be aligned
+    /// less than the slot, whose address only loads and copies take.
     #[inline(never)]
     fn constant_slots(&mut self) -> Result<bool, BadAlloc> {
         let b = &*self.c.body;
@@ -853,7 +861,7 @@ impl<'a, 'ctx> CopyCoalescing<'a, 'ctx> {
             return Ok(false);
         }
         let mut fill = Vec::new();
-        crate::compat::cpp_try!(vector::assign(&mut fill, slots as usize, kNoId));
+        crate::compat::cpp_try!(vector::assign(&mut fill, slots as usize, Value::none()));
         let mut bad = Vec::new();
         crate::compat::cpp_try!(vector::assign(&mut bad, slots as usize, 0u8));
         let mut derived = Vec::new();
@@ -939,14 +947,14 @@ impl<'a, 'ctx> CopyCoalescing<'a, 'ctx> {
                                 let sid = slot_sp.expect(slot);
                                 if inst.op == Opcode::CopyObject
                                     && at == 1
-                                    && fill_d[sid] == kNoId
-                                    && inst.ops[0].is(ValueKind::Symbol)
+                                    && let Some(from) = copied_symbol(b, inst)
+                                    && (fill_d[sid] == Value::none() || fill_d[sid] == from)
                                     && let Some(r) = rooted(b, *v)
                                     && r.offset == 0
                                     && inst.immediate as u64 == storage_bytes(slots_d[sid].r#type)
-                                    && constant_contents(program, inst.ops[0].index, unwritten)
+                                    && constant_contents(program, from.index, unwritten)
                                 {
-                                    fill_d[sid] = i;
+                                    fill_d[sid] = from;
                                     return Ok(());
                                 }
                                 bad_d[sid] = 1;
@@ -960,22 +968,33 @@ impl<'a, 'ctx> CopyCoalescing<'a, 'ctx> {
         );
         let mut changed = false;
         for slot in 0..slots {
-            if bad[slot as usize] != 0 || fill[slot as usize] == kNoId {
+            let global = fill[slot as usize];
+            if bad[slot as usize] != 0 || global == Value::none() {
                 continue;
             }
             let b = self.body_mut();
-            let global = b.instructions[fill[slot as usize] as usize].ops[0];
+            // The copies go first: what they write to is found through the
+            // slot, which the reads then no longer name.
             for bi in 0..b.layout.len() {
                 let block = b.layout[bi];
                 let mut prev = kNoId;
                 let mut i = b.blocks[block as usize].first;
                 while i != kNoId {
-                    let next = b.instructions[i as usize].next;
-                    if i == fill[slot as usize] {
+                    let inst = &b.instructions[i as usize];
+                    let next = inst.next;
+                    if inst.op == Opcode::CopyObject
+                        && rooted(b, inst.ops[1]).is_some_and(|to| to.root == Value::slot(slot))
+                    {
                         unlink_after(b, block, prev, i);
-                        i = next;
-                        continue;
+                    } else {
+                        prev = i;
                     }
+                    i = next;
+                }
+            }
+            for bi in 0..b.layout.len() {
+                let mut i = b.blocks[b.layout[bi] as usize].first;
+                while i != kNoId {
                     let Ok(()) = for_each_operand_mut(
                         &mut b.operands,
                         &mut b.instructions[i as usize],
@@ -987,8 +1006,7 @@ impl<'a, 'ctx> CopyCoalescing<'a, 'ctx> {
                             Ok(())
                         },
                     );
-                    prev = i;
-                    i = next;
+                    i = b.instructions[i as usize].next;
                 }
             }
             stores_removed(self.c.stats);

@@ -1,0 +1,217 @@
+global @table : obj<64x4> [storage=readonly, binding=internal] = {
+  i32 3
+  i32 1
+  i32 4
+  i32 1
+  i32 5
+  i32 9
+  i32 2
+  i32 6
+  zero 32
+}
+global @other : obj<64x4> [storage=readonly, binding=internal] = {
+  i32 2
+  i32 7
+  i32 1
+  i32 8
+  zero 48
+}
+global @changing : obj<64x4> [binding=internal] = {
+  i32 10
+  zero 60
+}
+
+function @once(%at : i64) -> i32 [no_inline=yes] {
+  block ^entry:
+    %from = addr @table
+    %low = binary and i64 %at, 7
+    %word = index inbounds i32 %from, %low
+    %value = load i32 %word
+    return i32 %value
+}
+function @again(%at : i64, %next : i64) -> i32 [no_inline=yes] {
+  block ^entry:
+    %from = addr @table
+    %low = binary and i64 %at, 7
+    %word = index inbounds i32 %from, %low
+    %left = load i32 %word
+    %high = binary and i64 %next, 7
+    %place = index inbounds i32 %from, %high
+    %right = load i32 %place
+    %both = binary mul i32 %left, %right
+    return i32 %both
+}
+function @twice(%at : i64, %next : i64) -> i32 [no_inline=yes] {
+  block ^entry:
+    %home = addr @table
+    %low = binary and i64 %at, 7
+    %word = index inbounds i32 %home, %low
+    %left = load i32 %word
+    %high = binary and i64 %next, 7
+    %place = index inbounds i32 %home, %high
+    %right = load i32 %place
+    %both = binary sub i32 %left, %right
+    return i32 %both
+}
+function @sum(%count : i64) -> i32 [no_inline=yes] {
+  block ^entry:
+    %from = addr @table
+    %t2 = binary and i64 %count, -4
+    branch %t2, ^unrolled_1, ^wide_tail_2
+
+  block ^unrolled_1:
+    %t3 = phi i32 [^unrolled_1: %t27, ^entry: 0]
+    %t4 = phi i64 [^unrolled_1: %t28, ^entry: 0]
+    %t5 = binary and i64 %t4, 7
+    %t6 = index inbounds i32 %from, %t5
+    %t7 = load i32 %t6
+    %t8 = binary mul i32 %t3, 3
+    %t9 = binary add i32 %t7, %t8
+    %t10 = binary mul i32 %t9, 3
+    %t11 = binary add i64 %t4, 1
+    %t12 = binary and i64 %t11, 7
+    %t13 = index inbounds i32 %from, %t12
+    %t14 = load i32 %t13
+    %t15 = binary add i32 %t14, %t10
+    %t16 = binary mul i32 %t15, 3
+    %t17 = binary add i64 %t4, 2
+    %t18 = binary and i64 %t17, 7
+    %t19 = index inbounds i32 %from, %t18
+    %t20 = load i32 %t19
+    %t21 = binary add i32 %t20, %t16
+    %t22 = binary mul i32 %t21, 3
+    %t23 = binary add i64 %t4, 3
+    %t24 = binary and i64 %t23, 7
+    %t25 = index inbounds i32 %from, %t24
+    %t26 = load i32 %t25
+    %t27 = binary add i32 %t26, %t22
+    %t28 = binary add i64 %t4, 4
+    %t29 = cmp ne i64 %t2, %t28
+    branch %t29, ^unrolled_1, ^wide_tail_2
+
+  block ^wide_tail_2:
+    %t30 = phi i32 [^entry: 0, ^unrolled_1: %t27]
+    %t31 = phi i64 [^entry: 0, ^unrolled_1: %t28]
+    jump ^test
+
+  block ^test:
+    %t32 = phi i32 [^wide_tail_2: %t30, ^body: %sum]
+    %at = phi i64 [^wide_tail_2: %t31, ^body: %next]
+    %more = cmp ult i64 %at, %count
+    branch %more, ^body, ^done
+
+  block ^body:
+    %low = binary and i64 %at, 7
+    %word = index inbounds i32 %from, %low
+    %value = load i32 %word
+    %tripled = binary mul i32 %t32, 3
+    %sum = binary add i32 %value, %tripled
+    %next = binary add i64 %at, 1
+    jump ^test
+
+  block ^done:
+    return i32 %t32
+}
+function @either(%at : i64, %which : i64) -> i32 [no_inline=yes] {
+  slot $home : obj<64x4>
+
+  block ^entry:
+    %home = addr $home
+    copyobj 64x4 @table, %home
+    branch %which, ^refill, ^done
+
+  block ^refill:
+    copyobj 64x4 @other, %home
+    jump ^done
+
+  block ^done:
+    %low = binary and i64 %at, 7
+    %word = index inbounds i32 %home, %low
+    %value = load i32 %word
+    return i32 %value
+}
+function @stored(%at : i64, %word : i64) -> i32 [no_inline=yes] {
+  slot $home : obj<64x4>
+
+  block ^entry:
+    %from = addr @table
+    %home = addr $home
+    copyobj 64x4 %from, %home
+    %low = binary and i64 %word, 7
+    %changed = index inbounds i32 %home, %low
+    store i32 100, %changed
+    %high = binary and i64 %at, 7
+    %place = index inbounds i32 %home, %high
+    %left = load i32 %place
+    copyobj 64x4 %from, %home
+    %right = load i32 %place
+    %both = binary sub i32 %left, %right
+    return i32 %both
+}
+function @change(%words : ptr) -> i32 [no_inline=yes] {
+  block ^entry:
+    %old = load i32 %words
+    %new = binary add i32 %old, 1
+    store i32 %new, %words
+    return i32 %new
+}
+function @passed() -> i32 [no_inline=yes] {
+  slot $home : obj<64x4>
+
+  block ^entry:
+    %from = addr @table
+    %home = addr $home
+    copyobj 64x4 %from, %home
+    %changed = call i32 @change(%home)
+    %kept = load i32 %home
+    %both = binary mul i32 %changed, %kept
+    return i32 %both
+}
+function @written(%at : i64) -> i32 [no_inline=yes] {
+  slot $home : obj<64x4>
+
+  block ^entry:
+    %from = addr @changing
+    %home = addr $home
+    copyobj 64x4 %from, %home
+    %changed = call i32 @change(%from)
+    %low = binary and i64 %at, 7
+    %word = index inbounds i32 %home, %low
+    %value = load i32 %word
+    %both = binary sub i32 %changed, %value
+    return i32 %both
+}
+function @main() -> i32 [role=entry] {
+  block ^entry:
+    %a = call i32 @once(4)
+    %b = call i32 @again(5, 7)
+    %c = call i32 @twice(5, 2)
+    %d = call i32 @twice(4, 0)
+    %e = call i32 @sum(3)
+    %f = call i32 @either(3, 0)
+    %g = call i32 @either(3, 1)
+    %h = call i32 @stored(2, 2)
+    %i = call i32 @passed()
+    %j = call i32 @written(0)
+    %t11 = cmp ne i32 %a, 5
+    %a2 = select i32 %t11, 1, 0
+    %t13 = cmp ne i32 %b, 54
+    %b2 = select i32 %t13, 2, %a2
+    %t15 = cmp ne i32 %c, 5
+    %c2 = select i32 %t15, 3, %b2
+    %t17 = cmp ne i32 %d, 2
+    %d2 = select i32 %t17, 4, %c2
+    %t19 = cmp ne i32 %e, 34
+    %e2 = select i32 %t19, 5, %d2
+    %t21 = cmp ne i32 %f, 1
+    %f2 = select i32 %t21, 6, %e2
+    %t23 = cmp ne i32 %g, 8
+    %g2 = select i32 %t23, 7, %f2
+    %t25 = cmp ne i32 %h, 96
+    %h2 = select i32 %t25, 8, %g2
+    %t27 = cmp ne i32 %i, 16
+    %i2 = select i32 %t27, 9, %h2
+    %t29 = cmp ne i32 %j, 1
+    %j2 = select i32 %t29, 10, %i2
+    return i32 %j2
+}
