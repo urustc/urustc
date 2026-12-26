@@ -1008,6 +1008,19 @@ too large to go inline. Where a call names the kind, count only the case that
 is left, and count the packing around the call as gone when both sides are in
 one body (`mix`). In `any` the kind is not known and the calls stay.
 
+In `737-wide-staging`, two halves of 32 bytes pass through one aligned slot
+that is only copied. Splitting the slot into 8-byte fields costs twice as many
+loads and stores as its bytes need. Where no access gives a field a type of its
+own, keep each full 16-byte piece in a vector, and use narrower fields for a
+tail only. Read both inputs before the overlapping write.
+
+In `738-packed-counts`, `digest` takes the address and the count of some words
+packed in one 128-bit integer. It is too large to go inline, but its calls
+state just two counts. Give each count a body that knows it, and let the calls
+that agree share that body. Do this only where every call of a private function
+states the upper word, and bound how many bodies you add. In `scan` the count
+is not known before the program runs, so it is still cut out there.
+
 In `740-address-in-each-thread` (`tests/host/o2`), a switch chooses one of
 several thread-local variables, and a global is set to the address of another.
 Each thread has its own copy of the variables, so none of these addresses is

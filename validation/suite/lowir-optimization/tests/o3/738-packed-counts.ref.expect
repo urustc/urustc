@@ -1,0 +1,5 @@
+# explicit-outcomes
+
+# A body that knows its count does not cut it out of the view.
+count(/binary ushr i128/) == 1
+count(/binary ushr i128/) == 1 in @scan
