@@ -323,6 +323,8 @@ pub(crate) struct Lower<'a> {
     platform: crate::configuration::Platform,
     /// [`Unit::unwind`].
     unwind: bool,
+    /// The imported slice length language item, if the program uses a source core.
+    slice_len: Option<u32>,
     /// Whether the unit is the core library itself.
     core: bool,
     /// Whether the unit has no overflow checks ([`Unit::overflow_checks`]).
@@ -572,6 +574,9 @@ pub fn lower_crate(
         lines: Default::default(),
         platform: unit.platform,
         unwind: unit.unwind,
+        slice_len: k
+            .imported
+            .source_role(crate::metadata::LANG_ROLE, "slice_len_fn"),
         core: k.no_core && unit.library.is_some_and(|(name, _)| name == "core"),
         unchecked: !unit.overflow_checks,
         wrapping: !unit.overflow_checks,

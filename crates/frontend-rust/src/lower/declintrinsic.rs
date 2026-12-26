@@ -139,6 +139,28 @@ impl Lower<'_> {
         let TyKind::FnItem { def, targs, .. } = self.typed.types.kind(callee) else {
             return Ok(None);
         };
+        // The slice length language item reads the metadata of its already
+        // evaluated receiver. Keep the ordinary body for indirect calls.
+        if self.slice_len == Some(def)
+            && self.whole_graph()
+            && result == crate::types::ty::USIZE
+            && self.b.args[args as usize] == 1
+        {
+            let arg = self.b.args[args as usize + 1];
+            let types = &self.typed.types;
+            if let TyKind::Reference { referent, .. } = types.kind(self.val(frame, arg).0)
+                && matches!(types.kind(referent), TyKind::Slice(_))
+            {
+                let length = if let Some(pair) = self.in_register(arg) {
+                    self.high_word(pair)
+                } else {
+                    let address = self.object_address(frame, arg, node)?;
+                    let at = self.offset_ptr(address, super::wide::LEN);
+                    self.load_ptr(Ty::I64, at)
+                };
+                return Ok(Some((Some(length), NONE)));
+            }
+        }
         // Two are selected by their role, bodied or not.
         if !declared_intrinsic(self.k, def)
             && !super::evalselect::is_eval_select(self.k, self.typed, def)
@@ -455,8 +477,12 @@ impl Lower<'_> {
     /// The low and high 64 bits of 128-bit operand `x`.
     pub(super) fn halves(&mut self, x: Operand) -> [Operand; 2] {
         let low = self.convert(ConvOp::Trunc, Ty::I64, Ty::I128, x);
+        [low, self.high_word(x)]
+    }
+
+    fn high_word(&mut self, x: Operand) -> Operand {
         let high = self.bin(BinOp::UShr, Ty::I128, x, Operand::Int(64));
-        [low, self.convert(ConvOp::Trunc, Ty::I64, Ty::I128, high)]
+        self.convert(ConvOp::Trunc, Ty::I64, Ty::I128, high)
     }
 
     /// The set bits of `x`, an unsigned operand of type `ty` and `width`
@@ -512,6 +538,11 @@ impl Lower<'_> {
         let TyKind::FnItem { def, .. } = self.typed.types.kind(callee) else {
             return None;
         };
+        // Read a slice's length directly from its place when the argument
+        // planner can prove nothing has written it since evaluation.
+        if self.slice_len == Some(def) && self.whole_graph() {
+            return Some(0);
+        }
         if !declared_intrinsic(self.k, def)
             && !super::evalselect::is_eval_select(self.k, self.typed, def)
             && !is_overflow_checks(self.k, self.typed, def)

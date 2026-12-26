@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-slice-length/main.rs",
+  "source_sha256": "f3d70477891d9831d13980b58f93f0f029acb3886f5a93b623b790af6a813df1",
+  "stdout": "6 0 5 4 17 4 1\n",
+  "lowir_checks": [
+    "@count lacks call ",
+    "@count has (index u8|binary ushr i128) %t\\d+, (8|64)"
+  ]
+}
