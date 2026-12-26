@@ -1150,6 +1150,7 @@
     "pa25/tests/hosted-const-slice-pointer-eval.json",
     "pa26/tests/hosted-downstream-index-impl.json",
     "pa41/tests/hosted-private-bounds-and-doc-hidden.json",
-    "pa42/tests/hosted-vector-mask-asm.json"
+    "pa42/tests/hosted-vector-mask-asm.json",
+    "pa24/tests/hosted-nested-constant-captures.json"
   ]
 }

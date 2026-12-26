@@ -340,6 +340,8 @@ struct Walk<'w, 'a> {
     fakes: Vec<Use>,
     /// The calls of closure values, by node key, sorted.
     call_keys: &'w [u64],
+    /// The patterns of constants that are not evaluated yet, sorted.
+    constants: &'w [u32],
     budget: u32,
     /// The call argument being consumed and its callee's declared
     /// parameter type, or [`NONE`].
@@ -444,7 +446,10 @@ impl Cx<'_> {
         // The calls of closure values, by node key (a sorted index).
         let mut call_keys: Vec<u64> = self.out.closures.calls.iter().map(|&(k, _)| k).collect();
         call_keys.sort_unstable();
-        debug_assert!(self.pattern_consts.is_sorted_by_key(|d| d.pat));
+        // A nested constant is selected before the shallower one after it,
+        // whose pattern has the lower number.
+        let mut constants: Vec<u32> = self.pattern_consts.iter().map(|d| d.pat).collect();
+        constants.sort_unstable();
         let mut trie = PathTrie::default();
         let placed = self.placed_calls();
         let mut failed: Option<((u32, u32), &str)> = None;
@@ -454,7 +459,7 @@ impl Cx<'_> {
             self.out
                 .records
                 .enter_body(self.out.closures.recs[id as usize].def);
-            self.analyze_closure(id, &call_keys, &mut trie);
+            self.analyze_closure(id, (&call_keys, &constants), &mut trie);
             self.settle_placed(id, &placed, &mut failed)?;
         }
         self.out.records.enter_body(NONE);
@@ -722,7 +727,12 @@ impl Cx<'_> {
         }
     }
 
-    fn analyze_closure(&mut self, id: u32, call_keys: &[u64], trie: &mut PathTrie) {
+    fn analyze_closure(
+        &mut self,
+        id: u32,
+        (call_keys, constants): (&[u64], &[u32]),
+        trie: &mut PathTrie,
+    ) {
         let r = &self.out.closures.recs[id as usize];
         let (file, node, body, is_move) = (r.file, r.node, r.body, r.is_move);
         // An `async fn`'s body holds its parameters, stated with it.
@@ -742,6 +752,7 @@ impl Cx<'_> {
             uses: Vec::new(),
             fakes: Vec::new(),
             call_keys,
+            constants,
             budget: 1 << 20,
             argument: (NONE, NONE),
         };
@@ -1921,11 +1932,7 @@ impl Walk<'_, '_> {
             let kind = self.cx.out.patterns.pats[pat as usize].kind;
             match kind {
                 // A constant or a string literal, until it is evaluated.
-                PatKind::Wildcard
-                    if (self.cx.pattern_consts)
-                        .binary_search_by_key(&pat, |d| d.pat)
-                        .is_ok() =>
-                {
+                PatKind::Wildcard if self.constants.binary_search(&pat).is_ok() => {
                     self.record_within(place, CaptureMode::Shared, node, cut)
                 }
                 PatKind::Wildcard => {}
