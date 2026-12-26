@@ -215,7 +215,10 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
             if !self.store_blocks.is_empty() {
                 crate::compat::cpp_try!(self.drop_overwritten_stores());
             }
-            if self.c.level >= 2 && self.body().code_labels.is_empty() {
+            if self.c.level >= 2
+                && !self.body().slots.is_empty()
+                && self.body().code_labels.is_empty()
+            {
                 crate::compat::cpp_try!(self.sink_slot_stores());
             }
             crate::compat::cpp_try!(self.phi_loads());
@@ -409,6 +412,20 @@ impl<'a, 'ctx> MemoryForwarding<'a, 'ctx> {
     }
     #[inline(never)]
     pub(super) fn phi_loads(&mut self) -> Result<(), BadAlloc> {
+        // Partial redundancy elimination and chain loads need a join.
+        // A load through an address phi can also forward directly, even
+        // before cleanup removes a phi with a single incoming edge.
+        let body = self.body();
+        if !body.layout.iter().any(|&b| {
+            self.c.cfg.pred_count(b) >= 2
+                || body
+                    .instructions
+                    .get(body.blocks[b as usize].first as usize)
+                    .is_some_and(|i| i.op == Opcode::Phi)
+        }) {
+            return Ok(());
+        }
+
         // The cache demand completes before the graph is read; copied load
         // records survive graph appends.
         crate::compat::cpp_try!(self.c.entry_block_of(Some(&FORWARD_MEMORY), !self.changed));

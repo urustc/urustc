@@ -2495,18 +2495,15 @@ pub fn specialize_phi_compares(context: &mut FunctionContext) -> Result<bool, Ba
 }
 pub fn split_branch_compares(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
     context.entry_uses_and_blocks(Some(&SPLIT_BRANCH_COMPARES), true)?;
-    let mut branch_uses = Vec::new();
+    // Only the combined count matters: the condition must have no uses
+    // other than branches or selects. Cloning a compare cannot add a select.
+    let mut condition_uses = Vec::new();
     crate::compat::cpp_try!(vector::assign(
-        &mut branch_uses,
+        &mut condition_uses,
         context.body.temps.len(),
         0u32,
     ));
-    let mut select_uses = Vec::new();
-    crate::compat::cpp_try!(vector::assign(
-        &mut select_uses,
-        context.body.temps.len(),
-        0u32,
-    ));
+    let mut has_select = false;
     let body = &mut context.body.0;
     IndexSpace::with3(
         body.blocks.len(),
@@ -2515,8 +2512,7 @@ pub fn split_branch_compares(context: &mut FunctionContext) -> Result<bool, BadA
         |blks, insts, tmps| {
             let blocks = blks.slice(&body.blocks);
             let instructions = insts.slice(&body.instructions);
-            let mut bu = tmps.slice_mut(&mut branch_uses);
-            let mut su = tmps.slice_mut(&mut select_uses);
+            let mut counts = tmps.slice_mut(&mut condition_uses);
             for &b_raw in &body.layout {
                 let Some(b) = blks.get(b_raw) else {
                     continue;
@@ -2527,7 +2523,7 @@ pub fn split_branch_compares(context: &mut FunctionContext) -> Result<bool, BadA
                         && term.ops[0].is(ValueKind::Temp)
                         && let Some(t) = tmps.get(term.ops[0].index)
                     {
-                        bu[t] = bu[t].wrapping_add(1);
+                        counts[t] = counts[t].wrapping_add(1);
                     }
                 }
                 let mut i = blocks[b].first;
@@ -2537,7 +2533,8 @@ pub fn split_branch_compares(context: &mut FunctionContext) -> Result<bool, BadA
                         && inst.ops[0].is(ValueKind::Temp)
                         && let Some(t) = tmps.get(inst.ops[0].index)
                     {
-                        su[t] = su[t].wrapping_add(1);
+                        has_select = true;
+                        counts[t] = counts[t].wrapping_add(1);
                     }
                     i = inst.next;
                 }
@@ -2551,14 +2548,13 @@ pub fn split_branch_compares(context: &mut FunctionContext) -> Result<bool, BadA
         let hit = IndexSpace::with3(
             body.blocks.len(),
             body.instructions.len(),
-            branch_uses.len(),
+            condition_uses.len(),
             |blks, insts, orig_tmps| {
                 let blocks = blks.slice(&body.blocks);
                 let instructions = insts.slice(&body.instructions);
                 let temps = orig_tmps.slice(&body.temps);
                 let uses = orig_tmps.slice(&context.uses);
-                let bu = orig_tmps.slice(&branch_uses);
-                let su = orig_tmps.slice(&select_uses);
+                let counts = orig_tmps.slice(&condition_uses);
                 let block_of = &context.block_of;
                 for (offset, &b_raw) in body.layout[l..layout_len].iter().enumerate() {
                     let Some(b) = blks.get(b_raw) else {
@@ -2578,7 +2574,7 @@ pub fn split_branch_compares(context: &mut FunctionContext) -> Result<bool, BadA
                         continue;
                     };
                     if uses[cond] < 1
-                        || bu[cond].wrapping_add(su[cond]) != uses[cond]
+                        || counts[cond] != uses[cond]
                         || block_of.get(def.usize()).copied().unwrap_or(b_raw) == b_raw
                     {
                         continue;
@@ -2612,18 +2608,17 @@ pub fn split_branch_compares(context: &mut FunctionContext) -> Result<bool, BadA
     let mut resume_prev = kNoId;
     let mut resume_i = kNoId;
     let mut resuming = false;
-    while l < layout_len {
+    while has_select && l < layout_len {
         let hit = IndexSpace::with3(
             body.blocks.len(),
             body.instructions.len(),
-            branch_uses.len(),
+            condition_uses.len(),
             |blks, insts, orig_tmps| {
                 let blocks = blks.slice(&body.blocks);
                 let instructions = insts.slice(&body.instructions);
                 let temps = orig_tmps.slice(&body.temps);
                 let uses = orig_tmps.slice(&context.uses);
-                let bu = orig_tmps.slice(&branch_uses);
-                let su = orig_tmps.slice(&select_uses);
+                let counts = orig_tmps.slice(&condition_uses);
                 for (offset, &b_raw) in body.layout[l..layout_len].iter().enumerate() {
                     let Some(b) = blks.get(b_raw) else {
                         continue;
@@ -2642,7 +2637,7 @@ pub fn split_branch_compares(context: &mut FunctionContext) -> Result<bool, BadA
                             && let Some(def) = insts.next_link(temps[cond].def)
                             && def.raw() != prev
                             && uses[cond] >= 1
-                            && bu[cond].wrapping_add(su[cond]) == uses[cond]
+                            && counts[cond] == uses[cond]
                         {
                             let cmp = instructions[def];
                             if cmp.op == Opcode::Compare
@@ -2690,13 +2685,12 @@ pub fn split_branch_compares(context: &mut FunctionContext) -> Result<bool, BadA
         IndexSpace::with3(
             body.blocks.len(),
             body.instructions.len(),
-            branch_uses.len(),
+            condition_uses.len(),
             |blks, insts, orig_tmps| {
                 let mut blocks = blks.slice_mut(&mut body.blocks);
                 let mut instructions = insts.slice_mut(&mut body.instructions);
                 let uses = orig_tmps.slice(&context.uses);
-                let bu = orig_tmps.slice(&branch_uses);
-                let su = orig_tmps.slice(&select_uses);
+                let counts = orig_tmps.slice(&condition_uses);
                 for &b_raw in &body.layout {
                     let Some(b) = blks.get(b_raw) else {
                         continue;
@@ -2709,7 +2703,7 @@ pub fn split_branch_compares(context: &mut FunctionContext) -> Result<bool, BadA
                         if inst.op == Opcode::Compare
                             && let Some(res) = orig_tmps.get(inst.result)
                             && uses[res] == 0
-                            && bu[res].wrapping_add(su[res]) != 0
+                            && counts[res] != 0
                         {
                             unlink_after_dense(&mut blocks, &mut instructions, b, prev, idx);
                         } else {

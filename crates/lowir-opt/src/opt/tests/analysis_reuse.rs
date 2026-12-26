@@ -74,3 +74,70 @@ function @choose(%x : u32, %flag : i32) -> u32 {
         assert_ne!(c.block_of_version, c.version);
     });
 }
+
+#[test]
+fn a_load_without_joins_needs_no_block_map() {
+    let mut program = parse_program(
+        "
+function @read(%p : ptr) -> i32 {
+  block ^entry:
+    %value = load i32 %p
+    return i32 %value
+}",
+    );
+    let mut stats = OptimizerStats::default();
+    with_function_context(&mut program, 0, &mut stats, 3, |c| {
+        assert!(!crate::memory_forwarding_cpp::forward_memory(c).unwrap());
+        assert!(c.block_of.is_empty());
+    });
+}
+
+#[test]
+fn forward_through_an_address_phi_with_one_incoming_edge() {
+    let mut program = parse_program(
+        "
+function @read(%p : ptr) -> i32 {
+  block ^entry:
+    store i32 41, %p
+    jump ^read
+  block ^read:
+    %address = phi ptr [^entry: %p]
+    %value = load i32 %address
+    return i32 %value
+}",
+    );
+    let mut stats = OptimizerStats::default();
+    with_function_context(&mut program, 0, &mut stats, 3, |c| {
+        assert!(crate::memory_forwarding_cpp::forward_memory(c).unwrap());
+        let value = c.body.temps[2].def;
+        assert_eq!(
+            c.body.instructions[value as usize].op,
+            crate::lowir_types_h::Opcode::Phi
+        );
+    });
+}
+
+#[test]
+fn a_shared_comparison_can_split_only_if_all_uses_are_conditions() {
+    for (last, split) in [("%answer", true), ("%cond", false)] {
+        let source = "
+function @choose(%x : i32, %y : i32) -> i32 {
+  block ^entry:
+    %cond = cmp eq i32 %x, %y
+    branch %cond, ^yes, ^no
+  block ^yes:
+    %answer = select i32 %cond, %x, %y
+    return i32 RESULT
+  block ^no:
+    return i32 %x
+}";
+        let mut program = parse_program(&source.replace("RESULT", last));
+        let mut stats = OptimizerStats::default();
+        with_function_context(&mut program, 0, &mut stats, 3, |c| {
+            assert_eq!(
+                crate::jump_threading_cpp::split_branch_compares(c).unwrap(),
+                split
+            );
+        });
+    }
+}
