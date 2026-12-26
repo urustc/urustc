@@ -1,7 +1,7 @@
 use super::asm_model_h::*;
 use super::asm_registers_h::parse_register;
 use super::assembly_module_text_h::ModuleError;
-use super::assembly_packet_h::{GnuOperand, PacketBuilder};
+use super::assembly_packet_h::{GnuOperand, PacketBuilder, fixed_bank};
 use super::target_model_h::Architecture;
 use super::x86_asm_model_h::gnu_integer_ranges;
 use crate::compat::{BadAlloc, byte_string::ByteString, vector};
@@ -145,13 +145,14 @@ fn restrict_register(
     packet: &mut PacketBuilder,
     alt: &mut Alternative,
     first_register: usize,
-    reg: u8,
+    code: u8,
 ) -> Result<(), BadAlloc> {
+    let (bank, reg) = fixed_bank(code);
     let mut allowed = alt.matching != kNoId;
     for i in 0..u32::from(alt.group_count) {
         let candidate = &packet.registers
             [packet.groups[(alt.first_group + i) as usize].first_register as usize];
-        allowed = allowed || (candidate.bank == RegisterBank::Gpr && candidate.number == reg);
+        allowed = allowed || (candidate.bank == bank && candidate.number == reg);
     }
     packet.registers.truncate(first_register);
     packet.groups.truncate(alt.first_group as usize);
@@ -160,7 +161,7 @@ fn restrict_register(
     alt.immediate_count = 0;
     alt.locations = 0;
     if allowed {
-        registers(packet, alt, RegisterBank::Gpr, 1 << reg)?;
+        registers(packet, alt, bank, 1 << reg)?;
     }
     Ok(())
 }
@@ -374,7 +375,8 @@ fn constraints(
                     continue;
                 }
                 if arm {
-                    if !aarch64_constraint(packet, &mut alternative, c, input.fixed_gpr == 31)? {
+                    if !aarch64_constraint(packet, &mut alternative, c, input.fixed_register == 31)?
+                    {
                         let mut message = ByteString::from_bytes(
                             b"AArch64 GNU assembly constraint is not implemented yet: ",
                         )?;
@@ -477,12 +479,12 @@ fn constraints(
                     b"empty assembly constraint alternative",
                 )?));
             }
-            if input.fixed_gpr != 0 {
+            if input.fixed_register != 0 {
                 restrict_register(
                     packet,
                     &mut alternative,
                     first_register,
-                    input.fixed_gpr - 1,
+                    input.fixed_register,
                 )?;
                 unavailable = unavailable || alternative.locations == 0;
                 if alternative.locations != 0 && alternative.matching == kNoId {
@@ -625,7 +627,7 @@ pub(super) fn gnu_constraints(
 ) -> Result<(), ModuleError> {
     constraints(packet, operands, architecture)?;
     for i in 1..operands.len() {
-        if operands[i - 1].fixed_gpr != 0 || operands[i].fixed_gpr != 0 {
+        if operands[i - 1].fixed_register != 0 || operands[i].fixed_register != 0 {
             packet.operands[i - 1].flags &= !AO_COMMUTATIVE;
         }
     }

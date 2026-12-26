@@ -768,6 +768,7 @@ impl<'a> Analyzer<'a> {
         if let Some(asm_label) = asm_label {
             use super::super::asm_model_h::{Register, RegisterBank};
             use super::super::asm_registers_h::{parse_aarch64_register, parse_register};
+            use super::super::assembly_packet_h::fixed_register;
             use super::super::target_model_h::{Architecture, describe};
 
             let architecture = describe(self.types_.target()).architecture;
@@ -784,11 +785,10 @@ impl<'a> Analyzer<'a> {
                     parse_register(reg_name, reg_name.len(), &mut reg)
                 };
                 if !valid
-                    || reg.bank != RegisterBank::Gpr
-                    || if arm {
-                        reg.number == 29 || reg.number > 30
-                    } else {
-                        reg.number >= 16
+                    || match reg.bank {
+                        RegisterBank::Gpr if arm => reg.number == 29 || reg.number > 30,
+                        RegisterBank::Gpr => reg.number >= 16,
+                        bank => bank != RegisterBank::Vector,
                     }
                     || reg.offset != 0
                 {
@@ -796,13 +796,13 @@ impl<'a> Analyzer<'a> {
                         self,
                         location,
                         super::super::analyzer_h::Message::new(if arm {
-                            c"invalid AArch64 general register for a local assembly operand"
+                            c"invalid AArch64 register for a local assembly operand"
                         } else {
-                            c"invalid x86-64 general register for a local assembly operand"
+                            c"invalid x86-64 register for a local assembly operand"
                         }),
                     ));
                 }
-                variable_ref.set_asm_gpr(reg.number + 1);
+                variable_ref.set_asm_register(fixed_register(&reg));
             } else {
                 crate::compat::cpp_try!(
                     self.graph_

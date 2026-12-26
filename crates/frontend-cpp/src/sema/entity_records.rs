@@ -785,8 +785,9 @@ pub struct VariableFields {
     // bit 16: c_anonymous_field
     // bit 17: c_scope_cleanup
     // bit 18: uninitialized
-    // One-based physical register for a local assembly operand, zero if absent.
-    // bit 19-23: asm_gpr
+    // The register a local variable names for assembly operands (the `asm`
+    // crate's `fixed_register`), zero if absent.
+    // bit 19-25: asm_register
     // The C++ bit-fields above share one unit (see compat::bit_field).
     pub(super) bits: Cell<u32>,
     // The alignment a member's alignment-specifiers request (7.6.2).
@@ -888,15 +889,14 @@ impl VariableFields {
         BitFlag::new(&self.bits, 18)
     }
 
-    /// C++ `uint8_t asm_gpr : 5;` (a store keeps the low five bits).
     #[inline(always)]
-    pub fn asm_gpr(&self) -> u8 {
-        BitField::new(&self.bits, 19, 5).get() as u8
+    pub fn asm_register(&self) -> u8 {
+        BitField::new(&self.bits, 19, 7).get() as u8
     }
 
     #[inline(always)]
-    pub fn set_asm_gpr(&self, value: u8) {
-        BitField::new(&self.bits, 19, 5).set(u32::from(value));
+    pub fn set_asm_register(&self, value: u8) {
+        BitField::new(&self.bits, 19, 7).set(u32::from(value));
     }
 
     /// The zeroed fields of a plain variable (`variant` zero) or of the

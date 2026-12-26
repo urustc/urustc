@@ -405,7 +405,7 @@ fn column(
     let definition = &definition.base_;
     let arm = definition.dialect == Dialect::AArch64;
     let usable = if arm {
-        kAArch64BindingRegisters
+        kAArch64FixedRegisters
     } else if body.pointer_bytes == 4 {
         (0xffu64 << XMM0) | 0xcf
     } else {
@@ -475,6 +475,9 @@ fn column(
             (&mut group.pair_low, &mut group.pair_high),
         ) & usable
             & !clobbers;
+        if arm && alt.group_count > 1 {
+            group.registers &= kAArch64BindingRegisters;
+        }
         group.access |= op.flags & (AO_READ | AO_WRITE);
         group.early |= alt.early_write;
         if matched[root] == 0 {
@@ -486,7 +489,12 @@ fn column(
             let address = (source.input_storage && source.input != kNoId && shared_storage)
                 || (op.flags & AO_READ == 0 && op.output != kNoId);
             if alt.locations & AL_MEMORY != 0 && op.flags & AO_NO_MEMORY == 0 && address {
-                group.addresses = (if arm { 0x1fffffff } else { 0xffcf }) & usable & !clobbers;
+                let addresses = if arm {
+                    0x1fffffff & kAArch64BindingRegisters
+                } else {
+                    0xffcf & usable
+                };
+                group.addresses = addresses & !clobbers;
                 if let Some(program) = kernel_memory {
                     let input = if source.input_storage {
                         source.input

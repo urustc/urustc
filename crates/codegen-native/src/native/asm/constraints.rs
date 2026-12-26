@@ -29,6 +29,8 @@ pub fn ordinary_assembly_mask(reg: Reg) -> u32 {
 }
 // Volatile AArch64 units including LR, excluding ordinary staging registers.
 pub const kAArch64BindingRegisters: u64 = 0xffff00ff4000f1ff;
+// What an operand can name as its only register: all but x29 and sp.
+pub const kAArch64FixedRegisters: u64 = 0xffffffff5fffffff;
 
 #[repr(C)]
 #[derive(Default)]

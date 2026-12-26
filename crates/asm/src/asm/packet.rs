@@ -132,12 +132,33 @@ impl Drop for PacketBuilder {
         drop(std::mem::take(&mut self.operands));
     }
 }
+const FIXED_VECTOR: u8 = 33;
+
+/// A register variable's register in one number: general register `n` is
+/// `n + 1` and vector register `n` is `n + 33`.
+pub fn fixed_register(register: &model::Register) -> u8 {
+    match register.bank {
+        model::RegisterBank::Vector => FIXED_VECTOR + register.number,
+        _ => register.number + 1,
+    }
+}
+
+/// The bank and number of [`fixed_register`]'s nonzero `code`.
+pub(super) fn fixed_bank(code: u8) -> (model::RegisterBank, u8) {
+    match code.checked_sub(FIXED_VECTOR) {
+        Some(number) => (model::RegisterBank::Vector, number),
+        None => (model::RegisterBank::Gpr, code - 1),
+    }
+}
+
 pub struct GnuOperand {
     pub name: ByteString,
     pub constraint: ByteString,
     pub bits: u32,
     pub fixed_output: u32,
-    pub fixed_gpr: u8,
+    /// The register that the operand's variable names ([`fixed_register`]),
+    /// or zero.
+    pub fixed_register: u8,
     pub output: bool,
     pub label: bool,
     pub is_volatile: bool,
@@ -149,7 +170,7 @@ impl Default for GnuOperand {
             constraint: ByteString::new(),
             bits: 0,
             fixed_output: model::kNoId,
-            fixed_gpr: 0,
+            fixed_register: 0,
             output: false,
             label: false,
             is_volatile: false,

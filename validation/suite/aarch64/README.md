@@ -156,11 +156,19 @@ and store a `_Float16` as two bytes, since a wider store overwrites what is
 next to it. An integer or a pointer comes from a general register, and a
 floating-point constant has no address to load it from.
 
+A register variable can name any register except `x29` and `sp`. Save the ones
+that a callee preserves, as you do for a clobber. When it names a register that
+your own address computations and moves use, keep the operand somewhere else
+until all inputs are ready, and take the outputs out of these registers before
+you store the first one. This includes the register in which you note the
+label that an `asm goto` leaves by.
+
 ```sh
 make -C pa39 check TEST=tests/control/300-integrated-assembly.t
 make -C pa39 check TEST=tests/control/300-integrated-inline.t
 make -C pa39 check TEST=tests/control/300-vector-instructions.t
 make -C pa39 check TEST=tests/control/300-assembly-vector-operands.t
+make -C pa39 check TEST=tests/control/300-assembly-fixed-registers.t
 ```
 
 The LowIR [unwinding invocation property](../assembly/assembly.md#unwinding-invocations)

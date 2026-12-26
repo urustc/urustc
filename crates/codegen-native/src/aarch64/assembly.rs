@@ -11,7 +11,9 @@ use super::lowir_assembly_h::{AssemblyGlobal, AssemblyModule, AssemblyTemplate};
 use super::lowir_instruction_h::{Instruction, SymbolId, Value, kNoId};
 use super::lowir_program_h::{FunctionBody, Program};
 use super::lowir_types_h::{Type, storage_bytes};
-use super::native_asm_constraints_h::{AssemblyBinding, assign_assembly_operands};
+use super::native_asm_constraints_h::{
+    AssemblyBinding, assign_assembly_operands, kAArch64BindingRegisters,
+};
 use super::native_asm_environment_h::{AssemblyEnvironment, EnvironmentError};
 use super::native_asm_inline_module_h::{InlineAssemblyModule, build_inline_module};
 use super::object_file_h::{AssemblyFragment, ObjectFile, SectionKind};
@@ -26,8 +28,10 @@ use crate::compat::{
 use std::io::{Cursor, Write};
 
 const kAssemblyAddress: u32 = 9;
-const kAssemblyTag: u32 = 17;
 const kVectorBase: u32 = 32;
+// What the selector needs to compute addresses and constants: x9-x11, x15-x17
+// and v16-v17. An operand in one of these is in another register meanwhile.
+const kScratch: u64 = 0x0003_0000_0003_8e00;
 
 // std::vector::at and the substring append have a checked, formatted
 // std::logic_error path. Use the existing logic-error transport for both.
@@ -61,15 +65,61 @@ fn clobber_mask(module: &AssemblyModule, definition: &AssemblyTemplate) -> Resul
             )?)?
             .into());
         }
-        mask |= 1u64
-            << (u32::from(reg.number)
-                + if reg.bank == RegisterBank::Vector {
-                    kVectorBase
-                } else {
-                    0
-                });
+        mask |= register_bit(reg.bank, reg.number);
     }
     Ok(mask)
+}
+
+fn register_bit(bank: RegisterBank, number: u8) -> u64 {
+    let base = if bank == RegisterBank::Vector {
+        kVectorBase
+    } else {
+        0
+    };
+    1u64 << (base + u32::from(number))
+}
+
+/// Where operands in [`kScratch`] registers are while others are staged or
+/// stored.
+struct Held {
+    free: u64,
+    moves: Vec<(u32, u32)>,
+}
+
+impl Held {
+    /// `taken` has the registers of all operands of this direction.
+    fn new(taken: u64) -> Self {
+        Self {
+            free: kAArch64BindingRegisters & !kScratch & !(1 << 30) & !taken,
+            moves: Vec::new(),
+        }
+    }
+
+    /// The register to use for `reg` meanwhile.
+    fn place(&mut self, reg: u32) -> Result<u32, Error> {
+        if kScratch & (1u64 << reg) == 0 {
+            return Ok(reg);
+        }
+        if let Some(&(_, other)) = self.moves.iter().find(|&&(of, _)| of == reg) {
+            return Ok(other);
+        }
+        let bank = if reg < kVectorBase {
+            u64::from(u32::MAX)
+        } else {
+            u64::from(u32::MAX) << kVectorBase
+        };
+        let free = self.free & bank;
+        if free == 0 {
+            return Err(AArch64Error::new(&ByteString::from_bytes(
+                b"AArch64 assembly operands leave no register to load them with",
+            )?)?
+            .into());
+        }
+        let other = free.trailing_zeros();
+        self.free &= !(1u64 << other);
+        vector::push(&mut self.moves, (reg, other))?;
+        Ok(other)
+    }
 }
 
 fn register_operand(reg: u32, bits: u16) -> Result<ByteString, StringError> {
@@ -221,6 +271,18 @@ fn expand(
     Ok(())
 }
 
+/// The register for the number of the label that the statement left by: one
+/// that no operand has.
+fn assembly_tag(binding: &AssemblyBinding) -> u32 {
+    let free = |reg: &u32| {
+        !binding
+            .registers
+            .iter()
+            .any(|&bound| u32::from(bound) == *reg)
+    };
+    [17, 16, 15, 11, 10, 9].into_iter().find(free).unwrap_or(17)
+}
+
 fn append_assembly_labels(
     source: &mut ByteString,
     binding: &AssemblyBinding,
@@ -232,8 +294,11 @@ fn append_assembly_labels(
     if !binding.locations.contains(&AL_LABEL) {
         return Ok(());
     }
+    let tag_register = register_operand(assembly_tag(binding), 32)?;
     {
-        let mut next = ByteString::concat(b"\n\tmov w17, #0\n\tb ", prefix.as_bytes())?;
+        let mut next = ByteString::concat(b"\n\tmov ", tag_register.as_bytes())?;
+        next.append(b", #0\n\tb ")?;
+        next.append(prefix.as_bytes())?;
         next.append(b"join\n")?;
         source.append(next.as_bytes())?;
     }
@@ -241,7 +306,9 @@ fn append_assembly_labels(
         if binding.locations[i] == AL_LABEL {
             let tag = decimal::unsigned(binding.constants[i].low)?;
             let mut next = ByteString::concat(prefix.as_bytes(), tag.as_bytes())?;
-            next.append(b":\n\tmov w17, #")?;
+            next.append(b":\n\tmov ")?;
+            next.append(tag_register.as_bytes())?;
+            next.append(b", #")?;
             next.append(tag.as_bytes())?;
             next.append(b"\n\tb ")?;
             next.append(prefix.as_bytes())?;
@@ -364,11 +431,8 @@ impl Selector<'_> {
                     }
                     let group = &module.groups[alt.first_group as usize];
                     let reg = &module.registers[group.first_register as usize];
-                    if group.register_count == 1
-                        && reg.bank == RegisterBank::Gpr
-                        && reg.number == 30
-                    {
-                        return Ok(mask | (1u64 << 30));
+                    if group.register_count == 1 {
+                        mask |= register_bit(reg.bank, reg.number);
                     }
                 }
             }
@@ -383,22 +447,31 @@ impl Selector<'_> {
     ) -> Result<(), Error> {
         let module = self.program_.assembly.get().unwrap();
         let definition = checked_entry(&module.templates, inst.immediate as u32)?;
-        let mut staged = 0u64;
-        for i in 0..definition.base_.operand_count {
-            let operand = &module.operands[definition.base_.first_operand.wrapping_add(i) as usize];
+        let input = |i: u32| {
             let source = &module.operands[definition
                 .base_
                 .first_operand
                 .wrapping_add(binding.sources[i as usize])
                 as usize];
             let location = binding.locations[i as usize];
-            let reg = u32::from(binding.registers[i as usize]);
-            if (location != AL_MEMORY && (location != AL_REGISTER || source.base_.input == kNoId))
-                || (staged & (1u64 << reg)) != 0
-            {
+            (location == AL_MEMORY || (location == AL_REGISTER && source.base_.input != kNoId))
+                .then_some((source, location, u32::from(binding.registers[i as usize])))
+        };
+        let taken = (0..definition.base_.operand_count)
+            .filter_map(input)
+            .fold(0, |taken, (_, _, reg)| taken | (1u64 << reg));
+        let mut held = Held::new(taken);
+        let mut staged = 0u64;
+        for i in 0..definition.base_.operand_count {
+            let operand = &module.operands[definition.base_.first_operand.wrapping_add(i) as usize];
+            let Some((source, location, reg)) = input(i) else {
+                continue;
+            };
+            if staged & (1u64 << reg) != 0 {
                 continue;
             }
             staged |= 1u64 << reg;
+            let reg = held.place(reg)?;
             let body = self.body_;
             let argument = |i| body.operands[inst.extra_first.wrapping_add(i) as usize];
             if location == AL_MEMORY {
@@ -437,6 +510,18 @@ impl Selector<'_> {
                 self.stage_vector_input(reg - kVectorBase, value, source.r#type)?;
             }
         }
+        for &(reg, from) in &held.moves {
+            self.move_operand(reg, from)?;
+        }
+        Ok(())
+    }
+
+    fn move_operand(&mut self, to: u32, from: u32) -> Result<(), Error> {
+        if to < kVectorBase {
+            self.r#move(to, from)?;
+        } else {
+            self.vector_move(to - kVectorBase, from - kVectorBase)?;
+        }
         Ok(())
     }
 
@@ -465,20 +550,42 @@ impl Selector<'_> {
     ) -> Result<(), Error> {
         let module = self.program_.assembly.get().unwrap();
         let definition = checked_entry(&module.templates, inst.immediate as u32)?;
-        for i in 0..definition.base_.operand_count {
+        let output = |i: u32| {
             let operand = &module.operands[definition.base_.first_operand.wrapping_add(i) as usize];
-            if operand.base_.output == kNoId || binding.locations[i as usize] == AL_MEMORY {
+            let reg = if operand.base_.flags & AO_EXIT_TAG != 0 {
+                assembly_tag(binding)
+            } else {
+                u32::from(binding.registers[i as usize])
+            };
+            (operand.base_.output != kNoId && binding.locations[i as usize] != AL_MEMORY)
+                .then_some((operand, reg))
+        };
+        let registers = (0..definition.base_.operand_count)
+            .filter_map(output)
+            .filter(|(operand, _)| operand.base_.flags & AO_FLAG == 0)
+            .map(|(_, reg)| reg);
+        let mut held = Held::new(
+            registers
+                .clone()
+                .fold(0, |taken, reg| taken | (1u64 << reg)),
+        );
+        for reg in registers {
+            held.place(reg)?;
+        }
+        for &(reg, to) in &held.moves {
+            self.move_operand(to, reg)?;
+        }
+        for i in 0..definition.base_.operand_count {
+            let Some((operand, mut reg)) = output(i) else {
                 continue;
-            }
+            };
             self.address(
                 kAssemblyAddress,
                 self.body_.operands[inst.extra_first.wrapping_add(operand.base_.output) as usize],
             )?;
-            let mut reg = u32::from(binding.registers[i as usize]);
-            if operand.base_.flags & AO_EXIT_TAG != 0 {
-                reg = kAssemblyTag;
-            }
-            if operand.base_.flags & AO_FLAG != 0 {
+            if operand.base_.flags & AO_FLAG == 0 {
+                reg = held.place(reg)?;
+            } else {
                 reg = 16;
                 self.out_.emit(
                     Op::CsincW,

@@ -17,7 +17,7 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
             && !variable.is_constexpr.get()
             && !variable.base.r#type.get().must().is_reference()
             && !variable.c_stack_pointer().get()
-            && variable.asm_gpr() == 0
+            && variable.asm_register() == 0
     }
 
     #[inline(never)]

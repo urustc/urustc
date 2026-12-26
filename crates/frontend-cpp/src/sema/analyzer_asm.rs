@@ -196,9 +196,9 @@ pub(super) fn asm_statement(query: &Query<'_, '_, '_>) -> Result<(), AnalyzerFai
         ));
     }
     let mut operands: Vec<GnuOperand> = Vec::new();
-    let mut register_outputs = [ptr::null::<VariableEntity>(); 32];
+    let mut register_outputs = [ptr::null::<VariableEntity>(); 64];
     // Read a slot only after the corresponding variable was recorded.
-    let mut register_output_indices = [0u32; 32];
+    let mut register_output_indices = [0u32; 64];
     let count = stmt.outputs.len().wrapping_add(stmt.inputs.len());
     for i in 0..count {
         let output = i < stmt.outputs.len();
@@ -256,10 +256,10 @@ pub(super) fn asm_statement(query: &Query<'_, '_, '_>) -> Result<(), AnalyzerFai
         };
         operand.is_volatile = facts.ty().get().cv & kVolatile != 0;
         if let Some(variable) = facts.variable() {
-            operand.fixed_gpr = variable.asm_gpr();
+            operand.fixed_register = variable.asm_register();
             let variable = ptr::from_ref(variable);
-            if operand.fixed_gpr != 0 {
-                let reg = usize::from(operand.fixed_gpr - 1);
+            if operand.fixed_register != 0 {
+                let reg = usize::from(operand.fixed_register - 1);
                 if output {
                     register_outputs[reg] = variable;
                     register_output_indices[reg] = i;
@@ -277,7 +277,7 @@ pub(super) fn asm_statement(query: &Query<'_, '_, '_>) -> Result<(), AnalyzerFai
                 constraint: ByteString::from_bytes(operand.constraint.as_bytes())?,
                 bits: operand.bits,
                 fixed_output: operand.fixed_output,
-                fixed_gpr: operand.fixed_gpr,
+                fixed_register: operand.fixed_register,
                 output: operand.output,
                 label: operand.label,
                 is_volatile: operand.is_volatile,
@@ -303,7 +303,7 @@ pub(super) fn asm_statement(query: &Query<'_, '_, '_>) -> Result<(), AnalyzerFai
                 constraint: ByteString::new(),
                 bits: label.bits,
                 fixed_output: label.fixed_output,
-                fixed_gpr: label.fixed_gpr,
+                fixed_register: label.fixed_register,
                 output: label.output,
                 label: label.label,
                 is_volatile: label.is_volatile,
