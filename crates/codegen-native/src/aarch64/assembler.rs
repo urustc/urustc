@@ -143,13 +143,18 @@ impl Extension {
             .find_map(|(known, extension)| (known.as_bytes() == name).then_some(extension))
     }
 
-    /// The name of one that is not in `have`.
+    /// The name of one that is not in `have`: of one that `have` has nothing
+    /// of, if there is such a one, as a name can bring others along.
     pub fn missing(self, have: Extension) -> Option<&'static str> {
         let missing = self.without(have);
-        let names = Extension::NAMES.iter();
-        (names.copied()).find_map(|(name, one)| {
-            (one.without(missing) == Extension::NONE && missing != Extension::NONE).then_some(name)
-        })
+        let brings = |whole: bool| {
+            (Extension::NAMES.iter()).find(|(_, one)| match whole {
+                true => one.without(missing) == Extension::NONE,
+                false => one.without(missing) != *one,
+            })
+        };
+        let named = (missing != Extension::NONE).then(|| brings(true).or_else(|| brings(false)));
+        named.flatten().map(|(name, _)| *name)
     }
 
     /// What every processor of architecture version 8.`minor` has.
@@ -188,5 +193,23 @@ impl Default for AssemblyFeatures {
             lsui: false,
             extensions: Extension::NONE,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Extension;
+
+    /// `sha3` brings `sha2` along and is missing beside it all the same.
+    #[test]
+    fn a_missing_extension_has_a_name() {
+        for &(name, all) in Extension::NAMES {
+            assert!(all.missing(Extension::NONE).is_some(), "{name}");
+            assert!(all.missing(all).is_none(), "{name}");
+        }
+        let rest = Extension::SHA3.missing(Extension::SHA2);
+        assert_eq!(rest, Some("sha3"));
+        assert_eq!(Extension::RCPC3.missing(Extension::RCPC2), Some("rcpc3"));
+        assert_eq!(Extension::FHM.missing(Extension::FP16), Some("fp16fml"));
     }
 }
