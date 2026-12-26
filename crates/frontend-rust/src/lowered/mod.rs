@@ -1033,13 +1033,23 @@ pub enum AsmRegs {
     /// A `sym` operand's symbol (alternative kind 8, a function or global
     /// symbol argument).
     Symbol,
+    /// A `label` operand's exit (alternative kind 16, its number as an
+    /// `i32` argument).
+    Label,
+    /// The output that receives the number of the exit taken, which no
+    /// register holds and the template does not name.
+    Exit,
 }
 
 impl AsmRegs {
-    /// Whether the operand is a value written into the template (form
-    /// 1 of its uses) rather than a register.
-    pub fn is_value(self) -> bool {
-        matches!(self, AsmRegs::Immediate | AsmRegs::Symbol)
+    /// The form of the operand's uses in the template: 1 for a bare value,
+    /// 3 for a label, 0 for a register.
+    pub fn form(self) -> u8 {
+        match self {
+            AsmRegs::Immediate | AsmRegs::Symbol => 1,
+            AsmRegs::Label => 3,
+            _ => 0,
+        }
     }
 }
 

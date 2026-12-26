@@ -275,7 +275,8 @@ pub enum Kind {
     /// `parse_asm_args`): its template expressions, its `AsmOperand`
     /// nodes in source order and its [`asm_option`] bits. With one of
     /// the [`asm_option::FLAGS`] bits, `flag` is the offset of the first
-    /// flagged word.
+    /// flagged word. A block with label operands is an `i32`, the number
+    /// of the exit it left by: 0 for its end, `k` for its `k`th label.
     InlineAsm {
         templates: ListId,
         operands: ListId,
@@ -285,8 +286,9 @@ pub enum Kind {
     /// An `asm!` operand, spanning its `NAME =` (if any). `reg` is the
     /// register class `Name` or explicit register `Literal` of a
     /// register operand; `value` the input, output place (`None` for
-    /// `_`), constant, symbol path or label block; `out` the output of a
-    /// `split` `IN => OUT` (`None` for `=> _`).
+    /// `_`), constant or symbol path; `out` the output of a `split`
+    /// `IN => OUT` (`None` for `=> _`). A label operand has neither: its
+    /// block is an arm of the `match` around the `InlineAsm`.
     AsmOperand {
         dir: AsmDir,
         split: bool,
@@ -670,6 +672,9 @@ pub enum BlockFlavor {
     /// `gen { .. }` and `gen move { .. }`.
     Gen,
     GenMove,
+    /// A `label` operand's block of `asm!`: a safe context, even within
+    /// an `unsafe` block, of type `()` or `!`.
+    Label,
 }
 
 impl BlockFlavor {
@@ -682,6 +687,7 @@ impl BlockFlavor {
             BlockFlavor::AsyncMove => "AsyncMove",
             BlockFlavor::Gen => "Gen",
             BlockFlavor::GenMove => "GenMove",
+            BlockFlavor::Label => "Label",
         }
     }
 

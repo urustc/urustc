@@ -33,7 +33,11 @@
 //! - a `const` operand is an `i128` immediate alternative (kind 4, its
 //!   value sign- or zero-extended), a `sym` operand a `ptr` symbol
 //!   alternative (kind 8: the function's address or the static's data),
-//!   each used with form 1; a discarded output (`out(..) _`) a written
+//!   each used with form 1; a `label` operand an `i32` with a label
+//!   alternative (kind 16), its number from 1 on, used with form 3, and
+//!   after all operands comes the output (access 2 and 64) that receives
+//!   the number of the label by which control left the block, or 0 at its
+//!   end, whose value the body's `match` reads; a discarded output (`out(..) _`) a written
 //!   operand without an argument, typed by its register; an `st(i)`,
 //!   `mmi` or `tmmi` output a `clobber` line, as are all of them under a
 //!   `clobber_abi` (rustc's SysV or Win64 list), whose general, vector
@@ -126,7 +130,24 @@ impl Lower<'_> {
         // register's, a `clobber` line), and the clobber lines' bits.
         let mut at = Vec::with_capacity(block_operands.len());
         let mut clobbers = 0u32;
+        let mut labels = 0;
         for o in &block_operands {
+            if o.dir == AsmDir::Label {
+                labels += 1;
+                at.push(operands.len() as u32);
+                operands.push(AsmOperand {
+                    bytes: 16,
+                    ty: Some(Ty::I32),
+                    input: (self.p.args.len() - a.start) as u32,
+                    output: NONE,
+                    access: 1,
+                    storage: false,
+                    early: false,
+                    regs: AsmRegs::Label,
+                });
+                self.p.args.push(Operand::Int(labels));
+                continue;
+            }
             match o.reg {
                 AsmReg::Fixed {
                     class: class @ (RegClass::X87 | RegClass::Mmx | RegClass::Tmm),
@@ -153,11 +174,17 @@ impl Lower<'_> {
             };
             operands.push(operand);
         }
-        if a.input != a.inputs || a.output != a.fields.len() {
+        // The number of the exit is the last field.
+        let exit = match labels {
+            0 => None,
+            _ => Some((a.fields.len().wrapping_sub(1), Ty::I32)),
+        };
+        if a.input != a.inputs || a.output + usize::from(exit.is_some()) != a.fields.len() {
             return Err(self.error(frame, node, UNSUPPORTED));
         }
         let has = |bit| options & bit != 0;
-        let never = has(asm_option::NORETURN) || has(asm_option::NAKED);
+        // Control goes on behind a block with labels in any case.
+        let never = has(asm_option::NORETURN) && exit.is_none() || has(asm_option::NAKED);
         if !never {
             clobbers |= match arm {
                 true => {
@@ -166,6 +193,20 @@ impl Lower<'_> {
                 }
                 false => abi_clobbers(options, &block_operands, &mut operands),
             };
+        }
+        if let Some((field, ty)) = exit {
+            let address = self.asm_field(&a, field);
+            operands.push(AsmOperand {
+                bytes: 16,
+                ty: Some(ty),
+                input: NONE,
+                output: (self.p.args.len() - a.start) as u32,
+                access: 2,
+                storage: false,
+                early: false,
+                regs: AsmRegs::Exit,
+            });
+            self.p.args.push(address);
         }
         let mut pieces = self.asm_pieces(record, &block_operands, &operands, &at);
         if arm && options & asm_option::MODULE_BLOCKS == 0 {
@@ -424,23 +465,29 @@ impl Lower<'_> {
                     operand.bytes = self.asm_bytes(frame, field, node)?;
                 }
             }
-            let offset = self.typed.layouts.offset(a.result, a.output as u32);
+            let address = self.asm_field(a, a.output);
             a.output += 1;
-            let mut address = self.slot_addr(a.out);
-            if offset != 0 {
-                let dst = self.temp();
-                let offset = self.p.int(u128::from(offset));
-                self.emit(Inst::Index {
-                    dst,
-                    base: address,
-                    offset,
-                });
-                address = Operand::Temp(dst);
-            }
             operand.output = (self.p.args.len() - a.start) as u32;
             self.p.args.push(address);
         }
         Ok(operand)
+    }
+
+    /// The address of field `field` of the block's result.
+    fn asm_field(&mut self, a: &AsmArgs, field: usize) -> Operand {
+        let offset = self.typed.layouts.offset(a.result, field as u32);
+        let address = self.slot_addr(a.out);
+        if offset == 0 {
+            return address;
+        }
+        let dst = self.temp();
+        let offset = self.p.int(u128::from(offset));
+        self.emit(Inst::Index {
+            dst,
+            base: address,
+            offset,
+        });
+        Operand::Temp(dst)
     }
 
     /// Block `record`'s template pieces over `operands`, source operand

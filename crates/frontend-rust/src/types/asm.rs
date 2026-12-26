@@ -19,8 +19,8 @@
 //! - as the block expands: an unknown or repeated ABI in one
 //!   `clobber_abi` list (at the string);
 //! - before any body is typed ([`check_static`], over the blocks name
-//!   resolution walked): a repeated or `may_unwind` option, `label`
-//!   operands, a positional operand after a named or explicit one, a
+//!   resolution walked): a repeated or `may_unwind` option, a
+//!   positional operand after a named or explicit one, a
 //!   repeated or explicit register's operand name (at the word or
 //!   operand); an ABI an earlier `clobber_abi` named (at the later word),
 //!   an output without an explicit register under `clobber_abi` (at the
@@ -60,8 +60,10 @@
 //!   explicit register narrower or wider than its integer.
 //!
 //! rustc and the target features reference accept the profile's
-//! refusals (and `label`); the student's LowIR has no form for them
-//! yet. A `const` operand's value is an inline constant (lowered to an
+//! refusals; the student's LowIR has no form for them yet. The block of
+//! a `label` operand is an arm of a `match` on the number of the exit by
+//! which control left the assembly, which is then the block's value and
+//! the last field of its result ([`Body::asm_label`]). A `const` operand's value is an inline constant (lowered to an
 //! immediate), a `sym` path a function item or a static (lowered to a
 //! symbol). Lowering emits the rest as the backend's assembly templates
 //! ([`crate::lower`]'s `asm`).
@@ -69,6 +71,7 @@
 mod arm;
 
 use super::body::{Body, Expect, PFact};
+use super::features::Feature;
 use super::infer::T;
 use super::ty::{self, TyId, TyKind};
 use super::{TResult, TypeError};
@@ -81,7 +84,8 @@ const UNSAFE: &str = "inline assembly requires an unsafe context";
 const CONST_CONTEXT: &str = "inline assembly is not permitted in constant contexts";
 const DUPLICATE_OPTION: &str = "duplicate assembly option";
 const UNSUPPORTED_OPTION: &str = "unsupported assembly option";
-const CONTROL: &str = "assembly labels and clobber ABI require their complete control contract";
+const LABEL_OUTPUTS: &str =
+    "assembly with both label and output operands requires the asm_goto_with_outputs feature";
 const ATT: &str = "the att_syntax assembly option is only supported on x86";
 const DUPLICATE_ABI: &str = "duplicate assembly clobber ABI";
 const ABI_OUTPUTS: &str = "clobber_abi requires explicit register outputs";
@@ -548,9 +552,6 @@ fn shape(platform: Platform, ast: &Ast, text: &str, node: NodeId) -> Result<Shap
         if module && !matches!(o.dir, AsmDir::Const | AsmDir::Sym) {
             return Err(Fault::At(at, MODULE_OPERANDS));
         }
-        if o.dir == AsmDir::Label {
-            return Err(Fault::At(at, CONTROL));
-        }
         let explicit = |o: &Operand| {
             o.reg
                 .is_some_and(|r| matches!(ast.node(r).kind, Kind::Literal(_)))
@@ -994,6 +995,13 @@ impl Body<'_, '_> {
             outputs.extend(output);
             typed.push((o, AsmReg::Value, input, output));
         }
+        let labels = typed.iter().any(|(o, ..)| o.dir == AsmDir::Label);
+        if labels && !outputs.is_empty() && !self.cx.feature(self.file, Feature::AsmGotoWithOutputs)
+        {
+            return Err(self.error(node, LABEL_OUTPUTS));
+        }
+        let exits = labels.then(|| T::canon(ty::I32));
+        outputs.extend(exits);
         let result = self.inf.tuple(&outputs);
         let signature = self.inf.function(0, &inputs, result, true);
         let key = crate::names::node_key(self.file, node.index());
@@ -1011,7 +1019,39 @@ impl Body<'_, '_> {
             pieces: shape.pieces,
         });
         let never = options & (asm_option::NORETURN | asm_option::NAKED) != 0;
-        Ok(T::canon(if never { ty::NEVER } else { ty::UNIT }))
+        Ok(match exits {
+            Some(tag) => tag,
+            None => T::canon(if never { ty::NEVER } else { ty::UNIT }),
+        })
+    }
+
+    /// The block of a label operand, `node`: neither its `unsafe` blocks
+    /// nor its unsafe function permit unsafe operations in it, and its value
+    /// is `()`. It is `!` if a statement diverges, not if its tail does
+    /// (rustc's `check_expr_asm`, which expects `()` of it).
+    pub(super) fn asm_label(
+        &mut self,
+        node: NodeId,
+        stmts: ListId,
+        tail: Option<NodeId>,
+    ) -> TResult<T> {
+        let depth = std::mem::take(&mut self.unsafe_depth);
+        let unsafe_fn = std::mem::take(&mut self.places.unsafe_fn);
+        let scope = self.block_scope(node);
+        self.scopes.extend(scope);
+        let unit = T::canon(ty::UNIT);
+        let before = self.div;
+        let t = self.block(stmts, tail, Expect::Has(unit));
+        if scope.is_some() {
+            self.scopes.pop();
+        }
+        self.unsafe_depth = depth;
+        self.places.unsafe_fn = unsafe_fn;
+        let t = t?;
+        let Some(tail) = tail else { return Ok(t) };
+        self.coerce(tail, t, unit)?;
+        self.div = before;
+        Ok(unit)
     }
 
     /// Input value `value` of an `in` operand or of a split `inout`'s
@@ -1209,8 +1249,8 @@ impl Body<'_, '_> {
         Ok(())
     }
 
-    /// Whether operand `o` (of input type `input`) is a `const` or `sym`
-    /// operand, checked as the body settles in operand order: a `const`
+    /// Whether operand `o` (of input type `input`) is a `const`, `sym` or
+    /// `label` operand, one of the first two checked as the body settles in operand order: a `const`
     /// operand's type is an integer (at the operand), a `sym` operand's
     /// path names a function (at the path; a static's has no input).
     fn asm_value_operand(&mut self, o: Operand, input: Option<T>) -> TResult<bool> {
@@ -1240,6 +1280,7 @@ impl Body<'_, '_> {
                     _ => Err(self.error(path, SYM_TARGET)),
                 }
             }
+            AsmDir::Label => Ok(true),
             _ => Ok(false),
         }
     }

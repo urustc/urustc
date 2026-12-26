@@ -1773,6 +1773,11 @@ impl<'c, 'a> Body<'c, 'a> {
             // root): its block, whose names the resolver kept from the
             // body's locals.
             Kind::Block {
+                flavor: BlockFlavor::Label,
+                stmts,
+                tail,
+            } => self.asm_label(node, stmts, tail),
+            Kind::Block {
                 flavor: flavor @ (BlockFlavor::Plain | BlockFlavor::Unsafe | BlockFlavor::Const),
                 stmts,
                 tail,

@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "rustc_bootstrap": true,
+  "sources": {
+    "spec/hosted-assembly-labels/counted.rs": "c91dd78a8ab1e158cba96427daa4b88a18ca49e039aab38c9cb4b0e8944831c7",
+    "spec/hosted-assembly-labels/main.rs": "ecf2d915ef5edca9f3f5949e97d5d19bef84a79e459953fefe0f1287563cfa81"
+  },
+  "guests": [
+    {
+      "name": "counted",
+      "edition": "2024",
+      "source": "spec/hosted-assembly-labels/counted.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-assembly-labels/main.rs"
+    }
+  ],
+  "stdout": "[\"positive\", \"zero\", \"negative\"]\ntrue false\n22 4\nNone Some(3)\n1 is less\ndrop inner\ndrop inner\ndrop inner\nskipped 1\ndrop outer\nSome(2)\n1 is less\ndrop inner\ndrop inner\nskipped 1\ndrop outer\nNone\n0 3\n17\n"
+}

@@ -1,5 +1,5 @@
 //! `asm!` operands on Arm64: the two register classes, the names that a modifier gives a
-//! register, registers by name, constants and symbols.
+//! register, registers by name, constants, symbols and labels.
 #![feature(f16, f128)]
 
 use std::arch::aarch64::*;
@@ -122,6 +122,19 @@ fn looped(mut count: u64) -> u64 {
     sum
 }
 
+fn branched(value: u64) -> &'static str {
+    unsafe {
+        asm!(
+            "tbnz {value}, #63, {negative}",
+            "cbz {value}, {zero}",
+            value = in(reg) value,
+            negative = label { return "negative" },
+            zero = label { return "zero" },
+        );
+    }
+    "positive"
+}
+
 /// Each of these blocks uses instructions that its function's features allow.
 #[target_feature(enable = "sha3,lse")]
 fn featured(value: u64) -> (u64, u64) {
@@ -154,6 +167,7 @@ fn main() {
         std::array::from_fn::<_, 4, _>(symbol),
         looped(10)
     );
+    println!("{:?}", [1, 0, u64::MAX].map(branched));
     println!("{:?}", unsafe { featured(3) });
     println!("{}", process() == u64::from(std::process::id()));
 }

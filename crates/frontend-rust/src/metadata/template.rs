@@ -137,7 +137,7 @@ const FLOATS: [FloatTy; 4] = [FloatTy::F16, FloatTy::F32, FloatTy::F64, FloatTy:
 /// An assembly operand's directions (version 29; `const` and `sym`
 /// since target features, a `sym` operand followed by its static or
 /// [`NO_DEF`]).
-const ASM_DIRS: [AsmDir; 7] = [
+const ASM_DIRS: [AsmDir; 8] = [
     AsmDir::In,
     AsmDir::Out,
     AsmDir::LateOut,
@@ -145,6 +145,7 @@ const ASM_DIRS: [AsmDir; 7] = [
     AsmDir::InLateOut,
     AsmDir::Const,
     AsmDir::Sym,
+    AsmDir::Label,
 ];
 
 /// A `const` or `sym` operand's register byte ([`AsmReg::Value`]).
@@ -244,7 +245,7 @@ fn asm_dir_code(dir: AsmDir) -> u8 {
         AsmDir::InLateOut => 4,
         AsmDir::Const => 5,
         AsmDir::Sym => 6,
-        _ => u8::MAX,
+        AsmDir::Label => 7,
     }
 }
 
@@ -989,7 +990,9 @@ fn read_asm(r: &mut Reader<'_>, d: &mut dyn Decode) -> WResult<AsmRecord> {
             ASM_EXPLICIT if family < 31 && matches!(bits, 8 | 16 | 32 | 64) => {
                 AsmReg::Explicit { family, bits }
             }
-            ASM_VALUE if matches!(dir, AsmDir::Const | AsmDir::Sym) => AsmReg::Value,
+            ASM_VALUE if matches!(dir, AsmDir::Const | AsmDir::Sym | AsmDir::Label) => {
+                AsmReg::Value
+            }
             ASM_FIXED => AsmReg::Fixed {
                 class: *ASM_FIXED_CLASSES.get(usize::from(family)).ok_or(BAD)?,
                 number: bits,

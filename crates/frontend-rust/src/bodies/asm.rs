@@ -11,7 +11,8 @@
 //! `next` once). The stores are the block's: an immutable local's second
 //! write or a loan conflict is reported at it. A `const` operand is an
 //! inline constant, a `sym` function its item's value; a `sym` static is
-//! no input.
+//! no input. The value of a block with labels is the result's last field,
+//! the number of its exit, else `()`.
 
 use super::Rvalue;
 use super::build::{Builder, Task};
@@ -133,18 +134,25 @@ impl Builder<'_> {
             TyKind::Tuple(list) => self.typed.types.list(list).to_vec(),
             _ => Vec::new(),
         };
-        for (k, (place, ty)) in places.into_iter().zip(fields).enumerate() {
+        let outputs = places.len();
+        let field = |this: &mut Self, k: usize, ty| {
             let p =
-                self.push_projection(ty, Place::Temporary(call), ProjKind::Field(k as u32), node);
+                this.push_projection(ty, Place::Temporary(call), ProjKind::Field(k as u32), node);
             let from = if p == NONE {
                 Place::Temporary(call)
             } else {
                 Place::Projection(p)
             };
-            let v = self.value(ty, Rvalue::Read(from), node);
+            this.value(ty, Rvalue::Read(from), node)
+        };
+        for (k, (place, &ty)) in places.into_iter().zip(&fields).enumerate() {
+            let v = field(self, k, ty);
             self.store(place, v, node);
         }
-        let v = self.unit(node);
+        let v = match fields.get(outputs) {
+            Some(&exit) => field(self, outputs, exit),
+            None => self.unit(node),
+        };
         self.finish(node, v);
     }
 }

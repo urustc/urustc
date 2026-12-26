@@ -47,6 +47,43 @@ In a function that enables `f16c`, use its instruction for four or eight
 lanes to or from `f32`. [Compute each lane](../../validation/suite/rust-target-features/tests/spec/hosted-half-arithmetic/main.rs)
 as a single `f16`, and round each step of an ordered sum or product.
 
+## Jumps out of assembly
+
+The template of `asm!` can jump to a `label` operand, whose block is code of the
+function:
+
+```rust
+unsafe {
+    asm!("test {:e}, {:e}", "jz {}", in(reg) value, in(reg) value, label { return None; });
+}
+```
+
+Control leaves the assembly at its end or at one of the labels. Compile it as a
+`match` on the number of the exit, and moves, borrows, drops and loops follow
+from what you have:
+
+```rust
+match exit_of_asm { 1 => { return None; } _ => () }
+```
+
+In LowIR a label operand is an `i32` constant with a label alternative. The
+block has one more output, which receives the constant of the label that was
+taken, or 0 at the end. Write `asm goto` in C++ and look at `cppgm --emit-lowir`.
+
+Mind these points. [Each `cfg`](../../validation/suite/rust-target-features/tests/spec/hosted-label-refusals/main.rs)
+of `hosted-label-refusals` breaks one:
+
+- The block is a safe context, although it stands within `unsafe`.
+- Its value is `()`. The assembly has the type `!` only with `noreturn` and if each
+  block ends in a *statement* that diverges. `label { return 5 }` has a tail, of type
+  `()`.
+- With `noreturn` there is no way to the end, but the labels are still taken.
+- Outputs have their values at every exit. rustc wants the feature
+  `asm_goto_with_outputs` for outputs beside labels.
+
+[`hosted-assembly-labels`](../../validation/suite/rust-target-features/tests/spec/hosted-assembly-labels/main.rs)
+runs all of this, with a generic function from another crate.
+
 ## Tool surface
 
 Compile through the typed LowIR pipeline and link against the pinned

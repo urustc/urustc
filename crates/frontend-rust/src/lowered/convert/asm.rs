@@ -7,9 +7,9 @@ use super::{Encoder, memory};
 use crate::configuration::Platform;
 use crate::lowered::{self, AsmDialect, AsmRegs, Assembly, InlineAsm, REGISTERS, Ty};
 use urc_lowir::lowir_assembly_builder_h::asm_model_h::{
-    AL_IMMEDIATE, AL_REGISTER, AL_SYMBOL, AO_READ, AP_SIDE_EFFECT, Alternative, Dialect, Format,
-    Memory, Operand, Piece, PieceKind, Register, RegisterBank, RegisterGroup, Template,
-    kNoId as NO_ID,
+    AL_IMMEDIATE, AL_LABEL, AL_REGISTER, AL_SYMBOL, AO_EXIT_TAG, AO_READ, AP_SIDE_EFFECT,
+    Alternative, Dialect, Format, Memory, Operand, Piece, PieceKind, Register, RegisterBank,
+    RegisterGroup, Template, kNoId as NO_ID,
 };
 use urc_lowir::lowir_assembly_builder_h::{PacketInput, add_assembly};
 use urc_lowir::lowir_instruction_h::DebugLocation;
@@ -87,6 +87,15 @@ impl Tables {
                 ..Register::default()
             });
         }
+    }
+
+    /// The output that receives the number of the exit taken: an operand
+    /// without a place to be in.
+    fn exit(&mut self, ty: Type, mut operand: Operand) {
+        operand.first_alternative = self.alternatives.len() as u32;
+        operand.flags |= AO_EXIT_TAG;
+        self.operands.push(operand);
+        self.types.push(ty);
     }
 
     /// A piece of the template's own text.
@@ -168,7 +177,7 @@ fn offered(regs: AsmRegs) -> Result<Vec<(RegisterBank, u8)>, String> {
             Some(fixed) => vec![fixed],
             None => return Err(format!("assembly register {name} has no number")),
         },
-        AsmRegs::Immediate | AsmRegs::Symbol => Vec::new(),
+        AsmRegs::Immediate | AsmRegs::Symbol | AsmRegs::Label | AsmRegs::Exit => Vec::new(),
     })
 }
 
@@ -212,8 +221,13 @@ fn inline(asm: &InlineAsm) -> Result<(Tables, Template), String> {
             ..Operand::default()
         };
         let alternative = match o.regs {
+            AsmRegs::Exit => {
+                tables.exit(ty, operand);
+                continue;
+            }
             AsmRegs::Immediate => (AL_IMMEDIATE, false),
             AsmRegs::Symbol => (AL_SYMBOL, false),
+            AsmRegs::Label => (AL_LABEL, false),
             _ => (AL_REGISTER, o.early),
         };
         tables.operand(ty, operand, alternative, &offered(o.regs)?);
@@ -235,13 +249,13 @@ fn inline(asm: &InlineAsm) -> Result<(Tables, Template), String> {
                 bits,
                 shift,
             } => {
-                // A value operand is used bare.
-                let value = (asm.operands.get(operand as usize)).is_some_and(|o| o.regs.is_value());
+                let used = asm.operands.get(operand as usize);
                 tables.pieces.push(Piece {
                     kind: PieceKind::Operand,
-                    format: match value {
-                        true => Format::Bare,
-                        false => Format::Default,
+                    format: match used.map_or(0, |o| o.regs.form()) {
+                        1 => Format::Bare,
+                        3 => Format::Label,
+                        _ => Format::Default,
                     },
                     bits,
                     offset: shift,

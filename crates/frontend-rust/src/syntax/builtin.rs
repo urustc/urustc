@@ -3,10 +3,12 @@
 
 use super::cursor::Tok;
 use super::error::ErrorKind;
+use super::expr::Outer;
 use super::parser::{PResult, Parser};
-use super::{AsmDir, Kind, NodeId, asm_option};
+use super::{AsmDir, BlockFlavor, Kind, ListId, LitValue, NodeId, asm_option};
 use crate::configuration::Platform;
 use crate::lexer::{Keyword, Punct, Span, TokenKind};
+use crate::literal::IntLit;
 
 impl Parser<'_> {
     /// `builtin # NAME ( .. )` (rustc's `parse_expr_builtin`):
@@ -107,7 +109,8 @@ impl Parser<'_> {
     /// calls) come first; any operand, `options` or `clobber_abi` ends
     /// them. Their attributes are applied as they expand
     /// ([`crate::expand`]'s `asmargs`). `kind` marks a `global_asm!` or
-    /// `naked_asm!` block.
+    /// `naked_asm!` block. One with label operands is the scrutinee of a
+    /// `match` over its exits ([`Self::asm_exits`]).
     fn inline_asm(&mut self, lo: u32, kind: u16) -> PResult<NodeId> {
         self.expect(Punct::OpenParen)?;
         if self.at(Punct::CloseParen)? {
@@ -120,6 +123,7 @@ impl Parser<'_> {
         let mut options = kind;
         let mut flag = 0u32;
         let mut operands: Vec<NodeId> = Vec::new();
+        let mut labels: Vec<NodeId> = Vec::new();
         let mut allow_templates = true;
         while !self.at(Punct::CloseParen)? {
             self.expect(Punct::Comma)?;
@@ -156,7 +160,7 @@ impl Parser<'_> {
                 self.bump()?;
                 allow_templates = false;
             }
-            if let Some(operand) = self.asm_operand(tok.span.lo)? {
+            if let Some(operand) = self.asm_operand(tok.span.lo, &mut labels)? {
                 operands.push(operand);
                 allow_templates = false;
             } else if allow_templates {
@@ -174,7 +178,7 @@ impl Parser<'_> {
             self.push_item(operand);
         }
         let operands = self.finish_list(mark);
-        Ok(self.node(
+        let asm = self.node(
             lo,
             Kind::InlineAsm {
                 templates,
@@ -182,7 +186,61 @@ impl Parser<'_> {
                 options,
                 flag,
             },
-        ))
+        );
+        Ok(match labels.is_empty() {
+            true => asm,
+            false => self.asm_exits(lo, asm, &labels, options & asm_option::NORETURN == 0),
+        })
+    }
+
+    /// `match asm { 1 => LABEL1, 2 => LABEL2, .., _ => () }` over the exits
+    /// of block `asm`. One that does not return has no way to its end, so
+    /// that its last label is the last arm.
+    fn asm_exits(&mut self, lo: u32, asm: NodeId, labels: &[NodeId], returns: bool) -> NodeId {
+        let mut arms = Vec::with_capacity(labels.len() + 1);
+        for (number, &label) in (1u128..).zip(labels) {
+            arms.push((Some(number), label));
+        }
+        if returns {
+            let unit = self.node(lo, Kind::Tuple(ListId::EMPTY));
+            arms.push((None, unit));
+        } else if let Some((number, _)) = arms.last_mut() {
+            *number = None;
+        }
+        let mut nodes = Vec::with_capacity(arms.len());
+        for (number, body) in arms {
+            let pat = match number {
+                Some(magnitude) => {
+                    let value = LitValue::Int(IntLit {
+                        magnitude,
+                        ty: None,
+                    });
+                    let literal = self.ast.push_literal(value);
+                    self.node(lo, Kind::Literal(literal))
+                }
+                None => self.node(lo, Kind::Wildcard),
+            };
+            nodes.push(self.node(
+                lo,
+                Kind::Arm {
+                    pat,
+                    guard: None,
+                    body,
+                },
+            ));
+        }
+        let mark = self.mark();
+        for arm in nodes {
+            self.push_item(arm);
+        }
+        let arms = self.finish_list(mark);
+        self.node(
+            lo,
+            Kind::Match {
+                scrutinee: asm,
+                arms,
+            },
+        )
     }
 
     /// A template: a string literal or a macro call expanding to one.
@@ -198,8 +256,9 @@ impl Parser<'_> {
     }
 
     /// The operand after its optional `NAME =` (rustc's
-    /// `parse_asm_operand`), or `None` before a template.
-    fn asm_operand(&mut self, lo: u32) -> PResult<Option<NodeId>> {
+    /// `parse_asm_operand`), or `None` before a template. The block of a
+    /// label operand goes to `labels`.
+    fn asm_operand(&mut self, lo: u32, labels: &mut Vec<NodeId>) -> PResult<Option<NodeId>> {
         let tok = self.tok()?;
         let dir = if tok.is_kw(Keyword::In) {
             AsmDir::In
@@ -221,16 +280,16 @@ impl Parser<'_> {
         };
         self.bump()?;
         let (reg, value, out, split) = match dir {
-            AsmDir::Const | AsmDir::Sym | AsmDir::Label => {
-                let value = if dir == AsmDir::Label {
-                    let at = self.tok()?;
-                    if !at.is(Punct::OpenBrace) {
-                        return Err(self.error_at(at, ErrorKind::ExpectedPunctuation));
-                    }
-                    self.expr()?
-                } else {
-                    self.expr()?
-                };
+            AsmDir::Label => {
+                let at = self.tok()?;
+                if !at.is(Punct::OpenBrace) {
+                    return Err(self.error_at(at, ErrorKind::ExpectedPunctuation));
+                }
+                labels.push(self.block(at.span.lo, BlockFlavor::Label, Outer::NONE)?);
+                (None, None, None, false)
+            }
+            AsmDir::Const | AsmDir::Sym => {
+                let value = self.expr()?;
                 // A `sym` operand is a path, qualified ones included
                 // (`sym <A>::m`, rustc's `parse_expr_path`).
                 if dir == AsmDir::Sym
@@ -251,8 +310,8 @@ impl Parser<'_> {
                     AsmDir::Const => self.node(
                         tok.span.lo,
                         Kind::Block {
-                            flavor: super::BlockFlavor::Const,
-                            stmts: super::ListId::EMPTY,
+                            flavor: BlockFlavor::Const,
+                            stmts: ListId::EMPTY,
                             tail: Some(value),
                         },
                     ),

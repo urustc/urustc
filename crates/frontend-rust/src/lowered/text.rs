@@ -1156,12 +1156,20 @@ impl<W: Write> Writer<'_, '_, W> {
                 }
             }
             self.push(" ");
-            self.num(u128::from(o.access));
+            // The exit's number is a write with a flag of its own.
+            let exit = matches!(o.regs, AsmRegs::Exit);
+            self.num(u128::from(o.access | if exit { 64 } else { 0 }));
             self.push(if o.storage { " 1 0 {" } else { " 0 0 {" });
             self.line()?;
+            if exit {
+                self.push("  }");
+                self.line()?;
+                continue;
+            }
             self.push(match o.regs {
                 AsmRegs::Immediate => "    alternative 4 0 -1 {",
                 AsmRegs::Symbol => "    alternative 8 0 -1 {",
+                AsmRegs::Label => "    alternative 16 0 -1 {",
                 _ if o.early => "    alternative 1 1 -1 {",
                 _ => "    alternative 1 0 -1 {",
             });
@@ -1197,11 +1205,10 @@ impl<W: Write> Writer<'_, '_, W> {
                 } => {
                     self.push("  use ");
                     self.num(u128::from(operand));
-                    let value = asm
-                        .operands
-                        .get(operand as usize)
-                        .is_some_and(|o| o.regs.is_value());
-                    self.push(if value { " 1 " } else { " 0 " });
+                    let used = asm.operands.get(operand as usize);
+                    self.push(" ");
+                    self.num(u128::from(used.map_or(0, |o| o.regs.form())));
+                    self.push(" ");
                     self.num(u128::from(bits));
                     self.push(" ");
                     self.num(u128::from(shift));
@@ -1238,7 +1245,7 @@ impl<W: Write> Writer<'_, '_, W> {
             AsmRegs::ArmGeneral => &REGISTERS[..29],
             AsmRegs::ArmVector(count) => &XMM[..usize::from(count)],
             AsmRegs::Fixed(name) => &[name],
-            AsmRegs::Immediate | AsmRegs::Symbol => &[],
+            AsmRegs::Immediate | AsmRegs::Symbol | AsmRegs::Label | AsmRegs::Exit => &[],
         };
         for reg in regs {
             self.push("      group (");
