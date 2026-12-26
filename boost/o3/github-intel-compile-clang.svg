@@ -1,5 +1,5 @@
-<svg data-original-label="Boost compile CPU vs clang" data-original-message="4.32×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Boost compile CPU vs clang; Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz; measured 673fb43de475dfdff9623a74b5c2f6f527c008c3; 16 commits behind main: 4.32×*">
-  <title>Boost compile CPU vs clang; Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz; measured 673fb43de475dfdff9623a74b5c2f6f527c008c3; 16 commits behind main: 4.32×*</title>
+<svg data-original-label="Boost compile CPU vs clang" data-original-message="4.32×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Boost compile CPU vs clang; Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz; measured 673fb43de475dfdff9623a74b5c2f6f527c008c3; 17 commits behind main: 4.32×*">
+  <title>Boost compile CPU vs clang; Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz; measured 673fb43de475dfdff9623a74b5c2f6f527c008c3; 17 commits behind main: 4.32×*</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
