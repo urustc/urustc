@@ -1,0 +1,34 @@
+// Compares the halves of each result with shifts of single words.
+extern "C" {
+typedef unsigned long word;
+typedef unsigned __int128 pair;
+pair left_12(pair);
+pair right_12(pair);
+__int128 signed_right_12(__int128);
+pair left_70(pair);
+pair right_70(pair);
+__int128 signed_right_70(__int128);
+bool counts_agree(pair);
+}
+
+static bool is(pair p, word low, word high) {
+    return (word)p == low && (word)(p >> 64) == high;
+}
+
+int main() {
+    const word low = 0x923456789abcdef1, high = 0xfedcba9876543210;
+    const pair p = (pair)high << 64 | low;
+    if (!is(left_12(p), low << 12, high << 12 | low >> 52))
+        return 1;
+    if (!is(right_12(p), low >> 12 | high << 52, high >> 12))
+        return 2;
+    if (!is(signed_right_12(p), low >> 12 | high << 52, (long)high >> 12))
+        return 3;
+    if (!is(left_70(p), 0, low << 6) || !is(right_70(p), high >> 6, 0))
+        return 4;
+    if (!is(signed_right_70(p), (long)high >> 6, ~0ul))
+        return 5;
+    if (!counts_agree(p) || !counts_agree(~p) || !counts_agree(1) || !counts_agree((pair)1 << 127))
+        return 6;
+    return 37;
+}

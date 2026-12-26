@@ -7,7 +7,7 @@ use super::lowir_instruction_h::{InstId, Instruction, TempId, Value, convert_sou
 use super::lowir_types_h::{
     BinaryOp, ConvertOp, Opcode, Type, TypeKind, UnaryOp, ValueKind, integer_bits,
 };
-use crate::compat::byte_string::ByteString;
+use crate::compat::{BadAlloc, byte_string::ByteString};
 
 impl Selector<'_> {
     fn word(&mut self, reg: u32, word: Word) -> Result<(), Error> {
@@ -81,6 +81,38 @@ impl Selector<'_> {
         Ok(())
     }
 
+    /// Shifts the pair in x9 and x10 by a constant below 128.
+    fn wide_shift_by(&mut self, op: BinaryOp, count: u32) -> Result<(), BadAlloc> {
+        let left = op == BinaryOp::Shl;
+        // Bits move from the near word to the far word.
+        let (near, far) = if left { (9, 10) } else { (10, 9) };
+        let shift = |this: &mut Self, dest, src, count: u32| {
+            if count == 0 {
+                this.r#move(dest, src)
+            } else if left {
+                let fields = ((64 - count) << 16) | ((63 - count) << 10);
+                this.out_.emit(Op::Ubfm, dest, src, 0, fields)
+            } else {
+                let signed = op == BinaryOp::Shr;
+                let op = if signed { Op::Sbfm } else { Op::Ubfm };
+                this.out_.emit(op, dest, src, 0, (count << 16) | (63 << 10))
+            }
+        };
+        if count >= 64 {
+            shift(self, far, near, count - 64)?;
+            return if op == BinaryOp::Shr {
+                shift(self, near, near, 63)
+            } else {
+                self.constant(near, 0)
+            };
+        }
+        if count != 0 {
+            let low = if left { 64 - count } else { count };
+            self.out_.emit(Op::Extr, far, 10, 9, low << 10)?;
+        }
+        shift(self, near, near, count)
+    }
+
     fn wide_shift(&mut self, op: BinaryOp) -> Result<(), Error> {
         let left = op == BinaryOp::Shl;
         let (near, far) = if left { (9, 10) } else { (10, 9) };
@@ -120,6 +152,14 @@ impl Selector<'_> {
     fn wide_binary(&mut self, inst: &Instruction) -> Result<(), Error> {
         let op = BinaryOp(inst.sub);
         self.pair(inst.ops[0], 9, 10)?;
+        if (op == BinaryOp::Shl || op == BinaryOp::Shr || op == BinaryOp::UShr)
+            && inst.ops[1].is(ValueKind::Integer)
+            && let bits = self.body_.literals[inst.ops[1].index as usize]
+            && (bits.high, bits.low / 128) == (0, 0)
+        {
+            self.wide_shift_by(op, bits.low as u32)?;
+            return self.save_pair(inst.result, 9, 10);
+        }
         self.pair(inst.ops[1], 11, 15)?;
         if op == BinaryOp::Add || op == BinaryOp::Sub {
             self.out_.emit(

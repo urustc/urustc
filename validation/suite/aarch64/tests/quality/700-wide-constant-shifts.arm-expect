@@ -1,0 +1,37 @@
+{
+  "source": true,
+  "target": "aarch64-linux-gnu",
+  "units": [
+    "700-wide-constant-shifts.t.1"
+  ],
+  "llvm_interop": true,
+  "commands": [
+    {
+      "exit": 37,
+      "stdout": ""
+    }
+  ],
+  "quality": {
+    "levels": [2, 3],
+    "functions": {
+      "left_12": {
+        "instructions": 5
+      },
+      "right_12": {
+        "instructions": 3
+      },
+      "signed_right_12": {
+        "instructions": 3
+      },
+      "left_70": {
+        "instructions": 4
+      },
+      "right_70": {
+        "instructions": 4
+      },
+      "signed_right_70": {
+        "instructions": 6
+      }
+    }
+  }
+}

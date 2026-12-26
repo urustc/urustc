@@ -314,6 +314,9 @@ sequence and register assignments to meet those budgets.
   that joined them. A call, a return or a store takes two words; a phi still
   needs the whole value. The result of a call may have to change places in
   `x0` and `x1`.
+- A shift of a 128-bit integer by a constant needs no test of the count.
+  `EXTR` moves the bits that cross from one word to the other. From 64 on,
+  one word of the operand decides both words of the result.
 - For adjacent array accesses, see whether a value from one iteration can
   serve the next. Check the zero-trip path and an update through an aliased
   pointer before relying on a loop-carried value.

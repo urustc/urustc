@@ -52,6 +52,8 @@ impl Selector<'_> {
         Ok(trunc.next)
     }
 
+    /// Joins the low bits of one word and the high bits of another: a rotation
+    /// if both are the same.
     fn rotated_operand(&mut self, first: &Instruction) -> Result<InstId, Error> {
         let bits = integer_bits(first.r#type.kind());
         let second = &self.body_.instructions[first.next as usize];
@@ -59,7 +61,7 @@ impl Selector<'_> {
         if !first.ops[0].is(ValueKind::Temp)
             || second.op != Opcode::Binary
             || second.r#type != first.r#type
-            || first.ops[0] != second.ops[0]
+            || !second.ops[0].is(ValueKind::Temp)
             || !second.ops[1].is(ValueKind::Integer)
             || self.uses_[second.result as usize] != 1
             || second.next == kNoId
@@ -93,7 +95,8 @@ impl Selector<'_> {
         let count = (if first.sub == right { a.low } else { b.low }) as u32;
         let w = bits == 32;
         let source = self.operand_register(first.ops[0], first.r#type, 10)?;
-        if join.next != kNoId && self.uses_[join.result as usize] == 1 {
+        let rotation = first.ops[0] == second.ops[0];
+        if rotation && join.next != kNoId && self.uses_[join.result as usize] == 1 {
             let consumer = &self.body_.instructions[join.next as usize];
             let logic = BinaryOp(consumer.sub);
             if consumer.op == Opcode::Binary
@@ -120,15 +123,17 @@ impl Selector<'_> {
                 return Ok(join.next);
             }
         }
+        let mut words = [source; 2];
+        if !rotation {
+            words[1] = self.operand_register(second.ops[0], second.r#type, 11)?;
+            if first.sub == right {
+                words.reverse();
+            }
+        }
         let home = self.registers_[join.result as usize];
         let dest = if home == kNoId { 9 } else { home };
-        self.out_.emit(
-            if w { Op::ExtrW } else { Op::Extr },
-            dest,
-            source,
-            source,
-            count << 10,
-        )?;
+        let op = if w { Op::ExtrW } else { Op::Extr };
+        self.out_.emit(op, dest, words[0], words[1], count << 10)?;
         self.save(dest, join.result, true)?;
         Ok(second.next)
     }
