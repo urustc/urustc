@@ -1199,7 +1199,7 @@ impl SlotAnalysis {
     // The redundant C++ SlotFacts& is selected by slot instead. Ending each
     // field borrow before hinted_filler preserves access to the live partner
     // facts without overlapping Rust mutable/shared references.
-    fn settle(&mut self, size: u64, slot: SlotId) -> Result<bool, BadAlloc> {
+    fn settle(&mut self, size: u64, slot: SlotId, wide: bool) -> Result<bool, BadAlloc> {
         let s = slot as usize;
         if self.facts[s].copied_out
             && self.facts[s].fields.len() <= kCopiedSlotAccesses
@@ -1290,10 +1290,16 @@ impl SlotAnalysis {
             mem::swap(&mut self.facts[s].fields, &mut kept);
             self.facts[s].wholes.clear();
         }
-        self.settle_slot_fields(size, slot, s)
+        self.settle_slot_fields(size, slot, s, wide)
     }
 
-    fn settle_slot_fields(&mut self, size: u64, slot: SlotId, s: usize) -> Result<bool, BadAlloc> {
+    fn settle_slot_fields(
+        &mut self,
+        size: u64,
+        slot: SlotId,
+        s: usize,
+        wide: bool,
+    ) -> Result<bool, BadAlloc> {
         for wi in 0..self.facts[s].wholes.len() {
             if self.facts[s].partial {
                 break;
@@ -1452,7 +1458,19 @@ impl SlotAnalysis {
             }
             let mut gap = at;
             while gap < span.1 {
-                let hint = self.hinted_filler(slot, gap, span.1);
+                // A copy-only slot for wide, aligned data often stages several
+                // vectors. Keep complete pieces together so a later vector
+                // read need not rebuild them from pairs of integer loads.
+                // A known field of either side still takes precedence.
+                let mut hint = self.hinted_filler(slot, gap, span.1);
+                if wide
+                    && self.facts[s].fields.is_empty()
+                    && hint.is_void()
+                    && gap.is_multiple_of(16)
+                    && span.1 - gap >= 16
+                {
+                    hint = Type::scalar(TypeKind::V128);
+                }
                 let mut bytes = if hint.is_void() {
                     8
                 } else {
@@ -2653,6 +2671,8 @@ impl<'a, 'ctx> AggregateSlots<'a, 'ctx> {
         crate::compat::cpp_try!(vector::assign(&mut settled, slots as usize, 0u8));
         // Settling only edits scratch facts. Walk the paired original slot
         // and decision columns while the source slot table is loaned.
+        let wide_copies = self.function.context().level >= 3
+            && self.function.context().program().target == super::target_model_h::Target::Linux;
         let slot_table = &self.function.body().slots[..slots as usize];
         for (si, (slot, decision)) in slot_table.iter().zip(&mut settled).enumerate() {
             let r#type = slot.r#type;
@@ -2672,7 +2692,11 @@ impl<'a, 'ctx> AggregateSlots<'a, 'ctx> {
                 facts.fills = 0;
             }
             if !facts.candidate.get()
-                || !crate::compat::cpp_try!(self.analysis.settle(storage_bytes(r#type), si as u32))
+                || !crate::compat::cpp_try!(self.analysis.settle(
+                    storage_bytes(r#type),
+                    si as u32,
+                    r#type.align_log2() >= 5 && wide_copies
+                ))
             {
                 continue;
             }
@@ -2944,4 +2968,20 @@ pub static SPLIT_AGGREGATE_SLOTS: PassFunction = PassFunction {
 pub fn split_aggregate_slots(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
     let mut pass = AggregateSlots::new(context);
     pass.run()
+}
+
+#[test]
+fn wide_copy_fills_keep_vector_pieces_but_never_widen_the_tail() {
+    for (wide, expected) in [(true, vec![16, 16, 8]), (false, vec![8; 5])] {
+        let mut analysis = SlotAnalysis::new();
+        analysis.facts.push(SlotFacts {
+            spans: vec![(0, 32), (32, 40)],
+            ..Default::default()
+        });
+        assert!(analysis.settle(64, 0, wide).unwrap());
+        let fields = &analysis.facts[0].fields;
+        let widths: Vec<_> = fields.iter().map(|f| storage_bytes(f.r#type)).collect();
+        assert_eq!(widths, expected);
+        assert_eq!(fields[0].r#type.is_vector(), wide);
+    }
 }

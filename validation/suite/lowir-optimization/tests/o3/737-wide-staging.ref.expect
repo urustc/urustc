@@ -1,0 +1,5 @@
+# explicit-outcomes
+# The staged copy snapshots its input before the overlapping write.
+count(load v128) == 4 in @stage
+count(store v128) == 4 in @stage
+none(load i64) in @stage
