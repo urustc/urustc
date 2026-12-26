@@ -11,6 +11,8 @@
 //! otherwise the call is an unsafe operation ([`features::CALL`]) and the
 //! reification keeps the `unsafe` signature. An imported function's
 //! facts travel in its metadata ([`crate::metadata::Decl::Function`]).
+//! For WebAssembly such a function is as safe as any other
+//! ([`Table::restrict_calls`]).
 
 use super::Cx;
 use super::body::Body;
@@ -74,12 +76,13 @@ impl Cx<'_> {
             // a safe function with target features, as the reference
             // treats it; `tf/p/g09`-`g12`).
             let foreign = k.foreign.contains_key(&def);
-            let safe = matches!(ast.node(NodeId::from_index(d.node)).kind,
-            Kind::Item(id) if matches!(ast.item(id).kind,
-                ItemKind::Function(sig) if match foreign {
-                    true => sig.safety == Safety::Safe,
-                    false => sig.safety != Safety::Unsafe,
-                }));
+            let safe = table.restrict_calls()
+                && matches!(ast.node(NodeId::from_index(d.node)).kind,
+                Kind::Item(id) if matches!(ast.item(id).kind,
+                    ItemKind::Function(sig) if match foreign {
+                        true => sig.safety == Safety::Safe,
+                        false => sig.safety != Safety::Unsafe,
+                    }));
             self.out.fn_features.insert(def, FnFeatures { set, safe });
         }
     }
@@ -105,6 +108,18 @@ impl Cx<'_> {
                 features.filter(|f| f.safe).map(|f| f.set)
             }
             _ => None,
+        }
+    }
+
+    /// Whether function `def` has target features of its own: its item
+    /// implements no `Fn` trait then, even where any function may call it.
+    pub(super) fn has_features(&self, def: u32) -> bool {
+        match self.k.imported.contains(def) {
+            false => self.out.fn_features.contains_key(&def),
+            true => matches!(
+                self.k.imported.decl(def),
+                Some((_, crate::metadata::Decl::Function { features, .. })) if features.is_some()
+            ),
         }
     }
 

@@ -14,6 +14,8 @@ use crate::names::{Crate, FxMap, walk};
 #[derive(Clone, Copy)]
 pub(super) enum Feature {
     AbiUnadjusted,
+    /// `asm!` for a target where its form is not settled.
+    AsmExperimentalArch,
     /// `asm!` may have both label operands and outputs.
     AsmGotoWithOutputs,
     /// `adt_const_params` or `min_adt_const_params` (aggregate const
@@ -62,6 +64,7 @@ pub(super) enum Feature {
 fn requested(word: &str) -> Option<Feature> {
     Some(match word {
         "abi_unadjusted" => Feature::AbiUnadjusted,
+        "asm_experimental_arch" => Feature::AsmExperimentalArch,
         "asm_goto_with_outputs" => Feature::AsmGotoWithOutputs,
         "adt_const_params" | "min_adt_const_params" => Feature::AdtConstParams,
         "auto_traits" => Feature::AutoTraits,

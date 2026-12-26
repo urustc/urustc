@@ -80,6 +80,7 @@ use crate::literal::Literal;
 use crate::names::Crate;
 use crate::syntax::{AsmDir, Ast, Kind, ListId, NodeId, asm_option};
 
+const EXPERIMENTAL: &str = "inline assembly is not stable yet on this architecture";
 const UNSAFE: &str = "inline assembly requires an unsafe context";
 const CONST_CONTEXT: &str = "inline assembly is not permitted in constant contexts";
 const DUPLICATE_OPTION: &str = "duplicate assembly option";
@@ -929,6 +930,11 @@ pub struct Pending {
 impl Body<'_, '_> {
     /// `builtin # asm(..)` at `node`.
     pub(super) fn inline_asm(&mut self, node: NodeId, options: u16) -> TResult<T> {
+        if self.cx.platform() == Platform::Wasm32Wasi
+            && !self.cx.feature(self.file, Feature::AsmExperimentalArch)
+        {
+            return Err(self.error(node, EXPERIMENTAL));
+        }
         // A `global_asm!` block is its module constant's initializer (its
         // expansion's only form); a `naked_asm!` block needs a naked
         // function, its body's shape checked before it is typed

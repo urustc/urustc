@@ -335,6 +335,13 @@ impl Table {
         }
     }
 
+    /// Whether a function with features is unsafe to call from one without
+    /// them. WebAssembly's belong to the whole module, which a host refuses if
+    /// it does not have them.
+    pub fn restrict_calls(self) -> bool {
+        self.0 != Platform::Wasm32Wasi
+    }
+
     /// The index of feature `name`.
     pub fn index(self, name: &str) -> Option<usize> {
         self.rows().iter().position(|&(n, ..)| n == name)

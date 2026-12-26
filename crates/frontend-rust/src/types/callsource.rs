@@ -29,10 +29,11 @@ use crate::syntax::{ItemKind, Kind, NodeId};
 
 impl Body<'_, '_> {
     /// The signature of built-in callable `subject` (a function item, a
-    /// function pointer or a closure), if it is one.
+    /// function pointer or a closure), if it is one. A function with target
+    /// features is not.
     pub(super) fn builtin_callable_sig(&mut self, subject: T) -> Option<(T, Option<u32>)> {
         match self.view(subject) {
-            View::FnItem(_, sig, _) => Some((sig, None)),
+            View::FnItem(def, sig, _) => (!self.cx.has_features(def)).then_some((sig, None)),
             View::Function { .. } => Some((subject, None)),
             View::Closure(id) if !self.is_generated(id) => {
                 let sig = self.closure_sig_of(id, subject);

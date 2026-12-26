@@ -89,7 +89,7 @@ pub fn check(linter: &mut Linter<'_>) -> LResult<()> {
                 return Err(error(p.at, features::COMMA));
             }
         }
-        if safe_trait.is_none() && safe_trait_member(linter, p.def) {
+        if table.restrict_calls() && safe_trait.is_none() && safe_trait_member(linter, p.def) {
             safe_trait = Some((p.file, p.at));
         }
         let last = pending.get(i + 1).is_none_or(|next| next.def != p.def);
