@@ -61,6 +61,17 @@ class RustCourse(TestCase):
             with self.assertRaisesRegex(ValueError, 'Inconsistent status'):
                 course.check_cases(group, row, [])
 
+    def test_a_program_that_nothing_runs_is_refused(self):
+        rows = [dict(feature=name, origin=name) for name in ('early', 'rust-std-bootstrap', 'late')]
+        with TemporaryDirectory() as tmp:
+            for name in ('early', 'late'):
+                tests = Path(tmp) / name / 'tests'
+                tests.mkdir(parents=True)
+                (tests / 'hosted-one.json').touch()
+            course.check_programs(rows, Path(tmp), ['early/tests/hosted-one.json'])
+            with self.assertRaisesRegex(ValueError, 'early/tests/hosted-one.json'):
+                course.check_programs(rows, Path(tmp), [])
+
     def test_missing_sources_and_incorrect_compiler_fail(self):
         for feature, flags, error in [
             ('rust-core-bootstrap', [], 'has no Rust 1.98.0 sources'),

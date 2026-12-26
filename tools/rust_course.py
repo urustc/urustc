@@ -103,6 +103,21 @@ def check_cases(group, row, units):
                 raise ValueError(f'Missing programs for {group.name}')
 
 
+def check_programs(rows, suite, listed):
+    """Refuses a program over std that nothing runs.
+
+    A lesson before `rust-std-bootstrap` has no std to run its own with, so the
+    Cargo lesson's list names them.
+    """
+    for row in rows:
+        if row['feature'] == 'rust-std-bootstrap':
+            break
+        for path in sorted((suite / row['feature'] / 'tests').glob('hosted-*.json')):
+            name = f"{row['origin']}/tests/{path.name}"
+            if name not in listed:
+                raise ValueError(f'hosted/regressions.json does not list {name}')
+
+
 def audit():
     catalog = read(COURSE / 'catalog.json')
     if catalog['revision'] != BASELINE['rustgm']['revision']:
@@ -123,6 +138,8 @@ def audit():
             if key not in ('tests', 'hosted', 'configuration.json') or not (group / key).exists():
                 raise ValueError(f'Unknown or missing course material {name}/{key}')
         check_cases(group, row, [u for u in catalog['units'] if u['owner'] == name])
+    check_programs(rows, SUITE,
+                   read(SUITE / 'rust-cargo-builds/hosted/regressions.json')['fixtures'])
     for item in read(COURSE / 'sources.json')['files']:
         origin, relative = item['destination'].split('/', 1)
         verify_hash(SUITE / origins[origin] / relative, item['sha256'])
