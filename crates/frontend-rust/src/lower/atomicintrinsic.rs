@@ -423,9 +423,9 @@ impl Lower<'_> {
     /// A call of function item `callee`, when it is a foreign LLVM
     /// intrinsic (declared here or imported from core): the
     /// `llvm.x86.sse2.pause` block, which no object defines; a selected
-    /// intrinsic's code ([`super::llvmx86`]). No object defines any other `llvm.`
-    /// name either, so its call is rejected here rather than at link
-    /// (`_xtest`).
+    /// intrinsic's code ([`super::llvmx86`], [`super::llvmarm`]). No object
+    /// defines any other `llvm.` name either, so its call is rejected here
+    /// rather than at link (`_xtest`).
     pub(super) fn spin_hint_call(
         &mut self,
         frame: Frame,
@@ -461,7 +461,7 @@ impl Lower<'_> {
             let name = name.to_owned();
             let lowered = match self.platform {
                 Platform::X86_64Linux => self.llvm_x86_call(frame, &name, (args, result), node)?,
-                Platform::AArch64Linux => None,
+                Platform::AArch64Linux => self.llvm_arm_call(frame, &name, (args, result), node)?,
             };
             return match lowered {
                 Some(lowered) => Ok(Some(lowered)),

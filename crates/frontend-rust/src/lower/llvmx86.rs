@@ -408,7 +408,12 @@ impl Lower<'_> {
 
     /// Constant argument `arg` (sign-extended from its integer type), or
     /// `None` for a computed value.
-    fn constant_arg(&mut self, frame: Frame, arg: u32, node: u32) -> LResult<Option<i64>> {
+    pub(super) fn constant_arg(
+        &mut self,
+        frame: Frame,
+        arg: u32,
+        node: u32,
+    ) -> LResult<Option<i64>> {
         let t = self.val(frame, arg).0;
         let Some(int) = crate::types::ty::as_int(t) else {
             return Ok(None);

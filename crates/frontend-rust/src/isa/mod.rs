@@ -8,6 +8,7 @@
 //! assembly checks, and metadata publishes it for consumers.
 
 pub mod features;
+pub mod llvmarm;
 pub mod llvmx86;
 
 use std::fmt::Write as _;
@@ -30,7 +31,7 @@ pub fn census(
     };
     let recognized = |name: &str| match platform {
         Platform::X86_64Linux => llvmx86::recognized(name),
-        Platform::AArch64Linux => false,
+        Platform::AArch64Linux => llvmarm::row(name).is_some(),
     };
     let mut names: Vec<&str> = k
         .foreign
