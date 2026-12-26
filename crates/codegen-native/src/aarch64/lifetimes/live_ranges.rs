@@ -172,6 +172,32 @@ impl FunctionLiveness {
         })
     }
 
+    /// The parameters and their halves are defined before the first instruction.
+    fn enter(&mut self, parameters: u32, words: &Words, entry: u32) {
+        for temp in 0..parameters {
+            let halves = words.received(temp).into_iter().flatten();
+            for temp in [temp].into_iter().chain(halves) {
+                if temp != kNoId {
+                    self.reads[temp as usize].definition = entry;
+                    include(&mut self.ranges[temp as usize], 0);
+                }
+            }
+        }
+    }
+
+    /// An unused parameter needs no place, nor does a value whose halves are
+    /// all in registers of their own.
+    fn leave_out(&mut self, parameter_uses: &[u32], words: &Words) {
+        for (&uses, range) in parameter_uses.iter().zip(&mut self.ranges) {
+            if uses == 0 {
+                range.first = kNoId;
+            }
+        }
+        for temp in words.received_temps() {
+            self.ranges[temp as usize].first = kNoId;
+        }
+    }
+
     fn extend(
         &mut self,
         program: &Program,
@@ -735,23 +761,7 @@ pub fn live_ranges(
     let mut plan = crate::compat::cpp_try!(FunctionLiveness::new(body));
     crate::compat::cpp_try!(vector::assign(uses, body.temps.len(), 0));
     let entry = body.layout.first().copied().unwrap_or(0);
-    for (used, range) in plan
-        .reads
-        .iter_mut()
-        .zip(&mut plan.ranges)
-        .take(body.parameter_count as usize)
-    {
-        used.definition = entry;
-        include(range, 0);
-    }
-    for temp in 0..body.parameter_count {
-        for word in words.received(temp).into_iter().flatten() {
-            if word != kNoId {
-                plan.reads[word as usize].definition = entry;
-                include(&mut plan.ranges[word as usize], 0);
-            }
-        }
-    }
+    plan.enter(body.parameter_count, words, entry);
     // Reads precede writes at an instruction. The block end includes phi transfers.
     let mut at = 2u32;
     crate::compat::cpp_try!(IndexSpace::with3(
@@ -963,19 +973,7 @@ pub fn live_ranges(
     {
         crate::compat::cpp_try!(plan.extend(program, body, exceptions, at, (uses, segments), cfg));
     }
-    for (&use_count, range) in uses
-        .iter()
-        .zip(&mut plan.ranges)
-        .take(body.parameter_count as usize)
-    {
-        if use_count == 0 {
-            range.first = kNoId;
-        }
-    }
-    // A value whose words are all in their own registers needs no place.
-    for temp in words.received_temps() {
-        plan.ranges[temp as usize].first = kNoId;
-    }
+    plan.leave_out(&uses[..body.parameter_count as usize], words);
     if !webs.empty() && !segments.is_empty() && exceptions.is_none() && body.code_labels.is_empty()
     {
         crate::compat::cpp_try!(record_entry_positions(body, &plan, entries));
