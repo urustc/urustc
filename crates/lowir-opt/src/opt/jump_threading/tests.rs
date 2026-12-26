@@ -1,4 +1,31 @@
-use super::optimize;
+use super::{optimize, parse_program};
+use crate::jump_threading_cpp::thread_jumps;
+use crate::optimizer_h::OptimizerStats;
+use crate::passes_h::with_function_context;
+
+#[test]
+fn skip_phi_threading_when_the_join_only_returns() {
+    let mut program = parse_program(
+        "
+function @choose(%x : u32) -> u32 {
+  block ^entry:
+    %empty = cmp eq u32 %x, 0
+    branch %empty, ^join, ^more
+  block ^more:
+    %other = binary xor u32 %x, 7
+    jump ^join
+  block ^join:
+    %value = phi u32 [^entry: 19, ^more: %other]
+    return u32 %value
+}",
+    );
+    let mut stats = OptimizerStats::default();
+    with_function_context(&mut program, 0, &mut stats, 3, |context| {
+        assert!(!thread_jumps(context).unwrap());
+        // Only constant-phi threading needs the instruction-to-block map.
+        assert!(context.block_of.is_empty());
+    });
+}
 
 // The control tag and the two payloads are merged in the same block.
 // Both incoming edges select a known arm, each with its own payload.

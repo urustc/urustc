@@ -1,0 +1,4 @@
+# explicit-outcomes
+# The known arm bypasses the switch. The other input still needs a test.
+none(phi) in @dispatch
+count(switch) == 1 in @dispatch

@@ -2080,6 +2080,22 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
             },
         )
     }
+    // Both constant-input paths need a phi in the block that branches.
+    // LowIR puts all phis first. Check the current layout after general
+    // threading, which can split edges and demote phis.
+    fn has_phi_test(&self) -> bool {
+        let body = self.body();
+        body.layout.iter().any(|&b| {
+            let block = &body.blocks[b as usize];
+            body.instructions
+                .get(block.first as usize)
+                .is_some_and(|i| i.op == Opcode::Phi)
+                && body
+                    .instructions
+                    .get(block.last as usize)
+                    .is_some_and(|i| matches!(i.op, Opcode::Branch | Opcode::Switch))
+        })
+    }
     fn run(&mut self) -> Result<bool, BadAlloc> {
         // Each analysis/graph method ends its temporary references before the
         // next.
@@ -2099,6 +2115,9 @@ impl<'a, 'ctx> JumpThreading<'a, 'ctx> {
             } else {
                 counted = true;
             }
+        }
+        if !self.has_phi_test() {
+            return Ok(changed);
         }
         self.touched = changed;
         self.moved = crate::compat::cpp_try!(self.constant_phis(counted));

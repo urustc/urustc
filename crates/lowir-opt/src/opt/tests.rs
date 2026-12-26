@@ -16,7 +16,7 @@ fn optimize_for_target(source: &str, split_integer_reductions: bool) -> String {
     optimize_at_level(source, split_integer_reductions, 3)
 }
 
-fn optimize_at_level(source: &str, split_integer_reductions: bool, level: i32) -> String {
+fn parse_program(source: &str) -> Program {
     let mut program = Program::new().unwrap();
     let mut error = ByteString::new();
     let text = ByteString::from_bytes(source.as_bytes()).unwrap();
@@ -29,6 +29,11 @@ fn optimize_at_level(source: &str, split_integer_reductions: bool, level: i32) -
         "{}",
         String::from_utf8_lossy(error.as_bytes())
     );
+    program
+}
+
+fn optimize_at_level(source: &str, split_integer_reductions: bool, level: i32) -> String {
+    let mut program = parse_program(source);
     let opts = OptimizerOptions {
         level,
         split_integer_reductions,
@@ -49,6 +54,44 @@ fn body_of<'a>(output: &'a str, name: &str) -> &'a str {
         .split_once("\n}\n")
         .expect("unterminated function")
         .0
+}
+
+#[test]
+fn detached_load_does_not_start_memory_forwarding() {
+    let mut program = parse_program(
+        "
+function @discard(%p : ptr, %x : i32) -> i32 {
+  block ^entry:
+    %dead = load i32 %p
+    %result = binary add i32 %x, 1
+    return i32 %result
+}",
+    );
+    let mut stats = crate::optimizer_h::OptimizerStats::default();
+    crate::passes_h::with_function_context(&mut program, 0, &mut stats, 3, |context| {
+        assert!(crate::dead_code_cpp::remove_dead_code(context).unwrap());
+        assert!(!crate::memory_forwarding_cpp::forward_memory(context).unwrap());
+        assert!(!context.cfg_valid);
+    });
+}
+
+#[test]
+fn reuse_repeatable_calls_without_loads_or_stores() {
+    let mut program = parse_program(
+        "
+declare function @peek(%p : ptr) -> i64 [effects=readonly, repeatable=yes]
+function @sum(%p : ptr) -> i64 {
+  block ^entry:
+    %a = call i64 @peek(%p)
+    %b = call i64 @peek(%p)
+    %result = binary add i64 %a, %b
+    return i64 %result
+}",
+    );
+    let mut stats = crate::optimizer_h::OptimizerStats::default();
+    crate::passes_h::with_function_context(&mut program, 1, &mut stats, 3, |context| {
+        assert!(crate::memory_forwarding_cpp::forward_memory(context).unwrap());
+    });
 }
 
 #[test]

@@ -1447,7 +1447,29 @@ pub(super) fn increment_stores(stats: &mut super::super::optimizer_h::OptimizerS
 pub(super) extern "C" fn drop_pool(_: *mut std::ffi::c_void) {
     POOL.with(|cell| drop(cell.borrow_mut().take()));
 }
+// Walk linked instructions only. Earlier passes often leave detached
+// loads and stores in the arena after promoting the last slot. Calls can
+// be reused even in a body without explicit memory operations.
+fn has_forwarding_candidate(body: &FunctionBody) -> bool {
+    for &b in &body.layout {
+        let mut i = body.blocks[b as usize].first;
+        while let Some(inst) = body.instructions.get(i as usize) {
+            if matches!(
+                inst.op,
+                Opcode::Load | Opcode::Store | Opcode::CopyObject | Opcode::ZeroInit | Opcode::Call
+            ) {
+                return true;
+            }
+            i = inst.next;
+        }
+    }
+    false
+}
+
 pub fn forward_memory(context: &mut FunctionContext) -> Result<bool, BadAlloc> {
+    if !has_forwarding_candidate(&context.body) {
+        return Ok(false);
+    }
     let changed = POOL.with(|cell| {
         let mut pool = cell.borrow_mut();
         let slot = pool.get_or_insert_with(|| {
