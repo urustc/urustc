@@ -4,86 +4,86 @@ All original oracles passed for all three compilers. Seconds are child CPU, one 
 
 | Test | Kind | Compile cppgm | GCC | Clang | Test cppgm | GCC | Clang |
 |---|---|---:|---:|---:|---:|---:|---:|
-| test_include1.test | RUN | 0.525423 | 1.207758 | 1.749023 | 0.000740 | 0.000745 | 0.001574 |
-| test_uuid.test | RUN | 0.334395 | 1.021642 | 1.226609 | 0.001645 | 0.001668 | 0.001646 |
-| test_uuid_no_simd.test | RUN | 0.325593 | 0.962255 | 1.097097 | 0.001661 | 0.001398 | 0.001403 |
-| test_uuid_2.test | RUN | 0.224433 | 0.717670 | 0.816709 | 0.001546 | 0.001534 | 0.001589 |
-| test_uuid_3.test | RUN | 0.188905 | 0.518038 | 0.669661 | 0.001706 | 0.001693 | 0.001359 |
-| test_alignment.test | RUN | 0.173409 | 0.455725 | 0.573767 | 0.001586 | 0.001454 | 0.001602 |
-| test_alignment_2.test | RUN | 0.177487 | 0.441687 | 0.592486 | 0.001462 | 0.001456 | 0.001657 |
-| test_attribute_packed.test | RUN | 0.175266 | 0.458235 | 0.591293 | 0.001624 | 0.001699 | 0.001574 |
-| test_pragma_pack.test | RUN | 0.174108 | 0.456011 | 0.579776 | 0.001730 | 0.001624 | 0.001452 |
-| test_data.test | RUN | 0.214162 | 0.839549 | 0.836563 | 0.001700 | 0.001664 | 0.001632 |
-| test_comparison.test | RUN | 0.289694 | 0.964138 | 1.153702 | 0.001687 | 0.001702 | 0.001576 |
-| test_comparison_no_simd.test | RUN | 0.299578 | 1.109000 | 1.038833 | 0.001528 | 0.001454 | 0.001617 |
-| test_io.test | RUN | 0.395773 | 1.814267 | 1.691648 | 0.001740 | 0.001786 | 0.001692 |
-| test_io_no_simd.test | RUN | 0.403662 | 1.805097 | 1.601356 | 0.001571 | 0.001783 | 0.001776 |
-| test_io_2.test | RUN | 0.306357 | 1.888064 | 1.194700 | 0.001300 | 0.001782 | 0.001538 |
-| test_io_2_no_simd.test | RUN | 0.279241 | 1.777563 | 1.085959 | 0.001722 | 0.001978 | 0.001711 |
-| test_to_chars.test | RUN | 0.272307 | 1.189433 | 1.117035 | 0.001774 | 0.001772 | 0.001746 |
-| test_to_chars_no_simd.test | RUN | 0.272222 | 1.200916 | 1.086457 | 0.001840 | 0.001711 | 0.001696 |
-| test_to_chars_2.test | RUN | 0.341471 | 2.148694 | 1.337351 | 0.001687 | 0.001707 | 0.001593 |
-| test_to_chars_2_no_simd.test | RUN | 0.356824 | 2.333006 | 1.185814 | 0.001458 | 0.001512 | 0.001676 |
-| test_to_chars_3.test | RUN | 0.220787 | 0.766094 | 0.805719 | 0.001719 | 0.001687 | 0.001522 |
-| test_from_chars.test | RUN | 0.247416 | 1.115584 | 0.919845 | 0.001655 | 0.001548 | 0.001588 |
-| test_from_chars_no_simd.test | RUN | 0.208953 | 0.896813 | 0.753670 | 0.001484 | 0.001450 | 0.001732 |
-| test_from_chars_2.test | RUN | 0.242234 | 1.053878 | 0.896376 | 0.001627 | 0.001675 | 0.001511 |
-| test_from_chars_2_no_simd.test | RUN | 0.196259 | 0.797269 | 0.721121 | 0.001530 | 0.001651 | 0.001353 |
-| test_uuid_from_string.test | RUN | 0.280034 | 1.151699 | 1.080889 | 0.001710 | 0.001728 | 0.001449 |
-| test_uuid_from_string_2.test | RUN | 0.256102 | 1.053315 | 0.911254 | 0.001878 | 0.002118 | 0.002151 |
-| test_uuid_from_string_3.test | RUN | 0.257558 | 1.045660 | 0.957492 | 0.001511 | 0.001718 | 0.001764 |
-| test_uuid_clock.test | RUN | 0.157521 | 0.428933 | 0.566249 | 0.001411 | 0.001658 | 0.001540 |
-| test_nil_generator.test | RUN | 0.193064 | 0.516132 | 0.672461 | 0.001714 | 0.001693 | 0.001619 |
-| test_string_generator.test | RUN | 0.240279 | 0.833333 | 0.918834 | 0.001608 | 0.001822 | 0.001704 |
-| test_string_generator_2.test | RUN | 0.263064 | 1.171909 | 1.015240 | 0.001555 | 0.001656 | 0.001603 |
-| test_random_generator.test | RUN | 0.408565 | 2.301687 | 1.546529 | 0.004184 | 0.004265 | 0.004189 |
-| test_random_generator_2.test | RUN | 0.289188 | 0.871477 | 1.064051 | 0.001505 | 0.001779 | 0.001418 |
-| test_name_generator.test | RUN | 0.271717 | 3.063012 | 1.130069 | 0.001486 | 0.001622 | 0.001421 |
-| test_namespaces.test | RUN | 0.210799 | 0.625055 | 0.753161 | 0.001380 | 0.001663 | 0.001690 |
-| test_name_generator_md5.test | RUN | 0.281146 | 1.383885 | 1.082704 | 0.001666 | 0.001764 | 0.001625 |
-| test_name_generator_sha1.test | RUN | 0.266197 | 4.491804 | 1.050173 | 0.001578 | 0.001759 | 0.001588 |
-| test_time_generator.test | RUN | 0.282097 | 0.879998 | 1.037552 | 0.001634 | 0.001743 | 0.001595 |
-| test_time_generator_v1.test | RUN | 0.313307 | 0.958074 | 1.154079 | 0.002121 | 0.002236 | 0.002272 |
-| test_time_generator_v1_2.test | RUN | 0.306077 | 0.908618 | 1.078764 | 0.001950 | 0.002060 | 0.001978 |
-| test_time_generator_v1_3.test | RUN | 0.335985 | 0.942499 | 1.194349 | 0.005889 | 0.005077 | 0.006705 |
-| test_time_generator_v6.test | RUN | 0.315431 | 0.976613 | 1.156222 | 0.002010 | 0.002374 | 0.002250 |
-| test_time_generator_v6_2.test | RUN | 0.309104 | 0.911291 | 1.102557 | 0.001826 | 0.002028 | 0.001998 |
-| test_time_generator_v6_3.test | RUN | 0.336558 | 0.956862 | 1.185095 | 0.005435 | 0.004562 | 0.006000 |
-| test_time_generator_v7.test | RUN | 0.303173 | 0.966737 | 1.110131 | 0.001437 | 0.002028 | 0.001713 |
-| test_time_generator_v7_2.test | RUN | 0.283003 | 0.853098 | 1.020093 | 0.001701 | 0.001754 | 0.001608 |
-| test_time_generator_v7_3.test | RUN | 0.284658 | 1.105324 | 1.023803 | 0.003070 | 0.002998 | 0.002994 |
-| test_serialization.test | RUN | 0.506262 | 1.620277 | 1.837164 | 0.001964 | 0.001521 | 0.001791 |
-| test_tagging.test | RUN | 0.293331 | 1.046715 | 1.040771 | 0.001481 | 0.001491 | 0.001481 |
-| test_uuid_class.test | RUN | 0.302522 | 0.928207 | 1.099645 | 0.001692 | 0.001665 | 0.001800 |
-| test_uuid_in_map.test | RUN | 0.334849 | 1.061625 | 1.217781 | 0.001687 | 0.001638 | 0.001658 |
-| test_hash.test | RUN | 0.315121 | 0.964157 | 1.132821 | 0.001664 | 0.001666 | 0.001628 |
-| test_hash_value.test | RUN | 0.233702 | 0.655209 | 0.821909 | 0.005662 | 0.005737 | 0.005325 |
-| test_std_unordered.test | RUN | 0.308873 | 1.072873 | 1.121515 | 0.001730 | 0.001759 | 0.001736 |
-| test_boost_unordered.test | RUN | 0.430691 | 1.395936 | 1.450761 | 0.001487 | 0.001657 | 0.001617 |
-| test_detail_md5.test | RUN | 0.206290 | 0.664823 | 0.817279 | 0.001749 | 0.001670 | 0.001515 |
-| test_detail_sha1.test | RUN | 0.193282 | 0.870687 | 0.727590 | 0.011443 | 0.010597 | 0.010010 |
-| test_detail_endian.test | RUN | 0.151520 | 0.488118 | 0.540951 | 0.001452 | 0.001676 | 0.001624 |
-| test_detail_chacha20.test | RUN | 0.164151 | 0.598996 | 0.574103 | 0.001725 | 0.001648 | 0.001609 |
-| random_provider_no_copy_ctor.test | COMPILE_FAIL | 0.144082 | 0.342872 | 0.470875 | — | — | — |
-| random_provider_no_copy_assign.test | COMPILE_FAIL | 0.143601 | 0.343103 | 0.440297 | — | — | — |
-| test_msvc_simd_bug981648.test | RUN | 0.251091 | 0.649036 | 0.813053 | 0.001644 | 0.001686 | 0.001678 |
-| test_bench_random.test | RUN | 0.276938 | 0.887074 | 1.064258 | 0.014710 | 0.014714 | 0.014681 |
-| test_entropy_error.test | RUN | 0.138874 | 0.402306 | 0.493701 | 0.001395 | 0.001661 | 0.001541 |
-| test_detail_random_provider.test | RUN | 0.273565 | 0.682514 | 0.951378 | 0.001401 | 0.001626 | 0.001576 |
-| test_constants.test | RUN | 0.215211 | 0.628819 | 0.735247 | 0.001391 | 0.001714 | 0.001368 |
-| test_uuid_cx.test | COMPILE | 0.125171 | 0.301009 | 0.379340 | — | — | — |
-| test_uuid_cx2.test | RUN | 0.227319 | 0.714347 | 0.819558 | 0.001707 | 0.001533 | 0.001684 |
-| test_uuid_cx3.test | RUN | 0.202449 | 0.558110 | 0.742628 | 0.001139 | 0.001690 | 0.001385 |
-| test_uuid_cx3_no_simd.test | RUN | 0.187581 | 0.525469 | 0.640639 | 0.001479 | 0.001541 | 0.001618 |
-| test_hash_value_cx.test | RUN | 0.185195 | 0.509513 | 0.653346 | 0.001504 | 0.001641 | 0.001486 |
-| test_string_generator_cx.test | RUN | 0.205966 | 0.625237 | 0.750990 | 0.001716 | 0.001602 | 0.001689 |
-| test_string_generator_cx2.test | RUN | 0.277451 | 0.771275 | 0.852044 | 0.001484 | 0.001706 | 0.001642 |
-| test_constants_cx.test | RUN | 0.178602 | 0.429990 | 0.607981 | 0.001546 | 0.001468 | 0.001543 |
-| test_from_chars_cx.test | RUN | 0.236893 | 0.848922 | 0.822418 | 0.001571 | 0.001674 | 0.001515 |
-| test_from_chars_cx2.test | RUN | 0.241165 | 1.046593 | 0.914219 | 0.001510 | 0.001655 | 0.001607 |
-| test_to_chars_cx.test | RUN | 0.243598 | 0.961238 | 0.952758 | 0.001700 | 0.001714 | 0.001596 |
-| test_uuid_from_string_cx.test | RUN | 0.250125 | 0.954718 | 0.880041 | 0.001101 | 0.001161 | 0.001169 |
-| quick.test | RUN | 0.256393 | 0.702107 | 0.913126 | 0.001129 | 0.001163 | 0.001174 |
+| test_include1.test | RUN | 0.343301 | 0.812633 | 1.085789 | 0.000570 | 0.000518 | 0.001374 |
+| test_uuid.test | RUN | 0.223638 | 0.665734 | 0.797451 | 0.001167 | 0.001286 | 0.001257 |
+| test_uuid_no_simd.test | RUN | 0.217562 | 0.659208 | 0.715769 | 0.001262 | 0.001313 | 0.001022 |
+| test_uuid_2.test | RUN | 0.155517 | 0.489983 | 0.526136 | 0.001288 | 0.001256 | 0.001009 |
+| test_uuid_3.test | RUN | 0.126721 | 0.335726 | 0.420281 | 0.001278 | 0.001278 | 0.001200 |
+| test_alignment.test | RUN | 0.120003 | 0.308476 | 0.379384 | 0.001251 | 0.001213 | 0.001292 |
+| test_alignment_2.test | RUN | 0.117125 | 0.292008 | 0.380533 | 0.001226 | 0.001202 | 0.001206 |
+| test_attribute_packed.test | RUN | 0.117417 | 0.307959 | 0.374906 | 0.001316 | 0.001284 | 0.001542 |
+| test_pragma_pack.test | RUN | 0.119962 | 0.307612 | 0.382522 | 0.001326 | 0.001280 | 0.001134 |
+| test_data.test | RUN | 0.141260 | 0.557014 | 0.549934 | 0.001236 | 0.000955 | 0.001196 |
+| test_comparison.test | RUN | 0.188823 | 0.647816 | 0.728512 | 0.001355 | 0.001470 | 0.001165 |
+| test_comparison_no_simd.test | RUN | 0.199127 | 0.743914 | 0.678912 | 0.001262 | 0.001413 | 0.001422 |
+| test_io.test | RUN | 0.275499 | 1.272313 | 1.125235 | 0.001455 | 0.001274 | 0.001343 |
+| test_io_no_simd.test | RUN | 0.277984 | 1.264233 | 1.055880 | 0.001207 | 0.001300 | 0.001372 |
+| test_io_2.test | RUN | 0.207183 | 1.305859 | 0.783764 | 0.001322 | 0.001384 | 0.001287 |
+| test_io_2_no_simd.test | RUN | 0.191688 | 1.234883 | 0.713817 | 0.001344 | 0.001321 | 0.001364 |
+| test_to_chars.test | RUN | 0.190395 | 0.815760 | 0.732797 | 0.001392 | 0.001475 | 0.001371 |
+| test_to_chars_no_simd.test | RUN | 0.186328 | 0.833128 | 0.704801 | 0.001262 | 0.001311 | 0.001244 |
+| test_to_chars_2.test | RUN | 0.241685 | 1.517322 | 0.867021 | 0.001413 | 0.001199 | 0.001111 |
+| test_to_chars_2_no_simd.test | RUN | 0.254130 | 1.607384 | 0.791278 | 0.001189 | 0.001324 | 0.001083 |
+| test_to_chars_3.test | RUN | 0.154061 | 0.522199 | 0.514239 | 0.001131 | 0.001268 | 0.001098 |
+| test_from_chars.test | RUN | 0.173827 | 0.750211 | 0.596558 | 0.001194 | 0.001144 | 0.001125 |
+| test_from_chars_no_simd.test | RUN | 0.136305 | 0.608242 | 0.492864 | 0.001243 | 0.001154 | 0.001401 |
+| test_from_chars_2.test | RUN | 0.163629 | 0.712691 | 0.575658 | 0.001261 | 0.001154 | 0.001141 |
+| test_from_chars_2_no_simd.test | RUN | 0.134385 | 0.540336 | 0.474175 | 0.001193 | 0.001213 | 0.001068 |
+| test_uuid_from_string.test | RUN | 0.196355 | 0.784109 | 0.703603 | 0.001209 | 0.001394 | 0.001100 |
+| test_uuid_from_string_2.test | RUN | 0.178538 | 0.711315 | 0.598137 | 0.001338 | 0.001640 | 0.001296 |
+| test_uuid_from_string_3.test | RUN | 0.178737 | 0.712909 | 0.618135 | 0.001236 | 0.001284 | 0.001282 |
+| test_uuid_clock.test | RUN | 0.105806 | 0.288974 | 0.362756 | 0.001138 | 0.001417 | 0.001174 |
+| test_nil_generator.test | RUN | 0.127261 | 0.350755 | 0.431799 | 0.001268 | 0.001200 | 0.001258 |
+| test_string_generator.test | RUN | 0.162444 | 0.573214 | 0.594864 | 0.001306 | 0.001318 | 0.001257 |
+| test_string_generator_2.test | RUN | 0.176589 | 0.806846 | 0.668337 | 0.001257 | 0.001323 | 0.001125 |
+| test_random_generator.test | RUN | 0.286937 | 1.547635 | 1.009448 | 0.004197 | 0.004420 | 0.004160 |
+| test_random_generator_2.test | RUN | 0.196017 | 0.593597 | 0.673323 | 0.001246 | 0.001321 | 0.001389 |
+| test_name_generator.test | RUN | 0.186215 | 2.038369 | 0.727394 | 0.001145 | 0.001509 | 0.001126 |
+| test_namespaces.test | RUN | 0.143227 | 0.424071 | 0.475614 | 0.001262 | 0.001197 | 0.001132 |
+| test_name_generator_md5.test | RUN | 0.199013 | 0.954446 | 0.716765 | 0.001355 | 0.001459 | 0.001179 |
+| test_name_generator_sha1.test | RUN | 0.185143 | 2.990841 | 0.702106 | 0.001356 | 0.001296 | 0.001234 |
+| test_time_generator.test | RUN | 0.186857 | 0.587535 | 0.652370 | 0.001065 | 0.001369 | 0.001292 |
+| test_time_generator_v1.test | RUN | 0.212790 | 0.648373 | 0.743294 | 0.001626 | 0.001849 | 0.001742 |
+| test_time_generator_v1_2.test | RUN | 0.208165 | 0.614336 | 0.694276 | 0.001594 | 0.001603 | 0.001546 |
+| test_time_generator_v1_3.test | RUN | 0.226887 | 0.634610 | 0.763880 | 0.004544 | 0.003312 | 0.003921 |
+| test_time_generator_v6.test | RUN | 0.213639 | 0.651900 | 0.731996 | 0.001834 | 0.001681 | 0.001316 |
+| test_time_generator_v6_2.test | RUN | 0.209364 | 0.617134 | 0.704476 | 0.001452 | 0.001626 | 0.001478 |
+| test_time_generator_v6_3.test | RUN | 0.229864 | 0.642571 | 0.777219 | 0.005344 | 0.003879 | 0.003404 |
+| test_time_generator_v7.test | RUN | 0.205946 | 0.649181 | 0.714680 | 0.001396 | 0.001556 | 0.001377 |
+| test_time_generator_v7_2.test | RUN | 0.189104 | 0.567748 | 0.659429 | 0.001304 | 0.001491 | 0.001365 |
+| test_time_generator_v7_3.test | RUN | 0.190372 | 0.728768 | 0.667958 | 0.003297 | 0.002781 | 0.002675 |
+| test_serialization.test | RUN | 0.344561 | 1.110959 | 1.238821 | 0.001445 | 0.001652 | 0.001527 |
+| test_tagging.test | RUN | 0.193370 | 0.692258 | 0.674544 | 0.001434 | 0.001483 | 0.001418 |
+| test_uuid_class.test | RUN | 0.197970 | 0.615389 | 0.708007 | 0.001105 | 0.001272 | 0.001353 |
+| test_uuid_in_map.test | RUN | 0.223862 | 0.713089 | 0.782325 | 0.001200 | 0.001214 | 0.001172 |
+| test_hash.test | RUN | 0.220361 | 0.637116 | 0.719649 | 0.001301 | 0.001476 | 0.001266 |
+| test_hash_value.test | RUN | 0.158331 | 0.443073 | 0.525273 | 0.003914 | 0.004262 | 0.004128 |
+| test_std_unordered.test | RUN | 0.209377 | 0.724693 | 0.732216 | 0.001254 | 0.001528 | 0.001341 |
+| test_boost_unordered.test | RUN | 0.291656 | 0.933250 | 0.951298 | 0.001394 | 0.001549 | 0.001134 |
+| test_detail_md5.test | RUN | 0.136916 | 0.443977 | 0.517259 | 0.001231 | 0.001252 | 0.001362 |
+| test_detail_sha1.test | RUN | 0.131090 | 0.573304 | 0.489205 | 0.008264 | 0.008050 | 0.007101 |
+| test_detail_endian.test | RUN | 0.103371 | 0.325975 | 0.342585 | 0.001163 | 0.001328 | 0.001181 |
+| test_detail_chacha20.test | RUN | 0.113719 | 0.402674 | 0.356806 | 0.001261 | 0.001211 | 0.001226 |
+| random_provider_no_copy_ctor.test | COMPILE_FAIL | 0.093625 | 0.223462 | 0.285000 | — | — | — |
+| random_provider_no_copy_assign.test | COMPILE_FAIL | 0.095423 | 0.223921 | 0.284942 | — | — | — |
+| test_msvc_simd_bug981648.test | RUN | 0.167095 | 0.438418 | 0.513971 | 0.001259 | 0.001345 | 0.001171 |
+| test_bench_random.test | RUN | 0.190175 | 0.587519 | 0.701234 | 0.016566 | 0.016680 | 0.016455 |
+| test_entropy_error.test | RUN | 0.092588 | 0.267683 | 0.318151 | 0.001202 | 0.001460 | 0.001346 |
+| test_detail_random_provider.test | RUN | 0.182705 | 0.458897 | 0.592293 | 0.001312 | 0.001344 | 0.001388 |
+| test_constants.test | RUN | 0.143349 | 0.429305 | 0.481738 | 0.001108 | 0.001370 | 0.001189 |
+| test_uuid_cx.test | COMPILE | 0.079553 | 0.192833 | 0.235876 | — | — | — |
+| test_uuid_cx2.test | RUN | 0.154294 | 0.491417 | 0.525378 | 0.001096 | 0.001348 | 0.001191 |
+| test_uuid_cx3.test | RUN | 0.135358 | 0.375197 | 0.472533 | 0.001124 | 0.001439 | 0.001194 |
+| test_uuid_cx3_no_simd.test | RUN | 0.125586 | 0.356760 | 0.412219 | 0.001161 | 0.001214 | 0.001243 |
+| test_hash_value_cx.test | RUN | 0.126643 | 0.341634 | 0.420386 | 0.001149 | 0.001361 | 0.001090 |
+| test_string_generator_cx.test | RUN | 0.143054 | 0.430780 | 0.488510 | 0.001313 | 0.001272 | 0.001280 |
+| test_string_generator_cx2.test | RUN | 0.190386 | 0.526126 | 0.565784 | 0.001179 | 0.001380 | 0.001178 |
+| test_constants_cx.test | RUN | 0.118222 | 0.289448 | 0.392646 | 0.001135 | 0.001110 | 0.001140 |
+| test_from_chars_cx.test | RUN | 0.161813 | 0.563686 | 0.521408 | 0.001263 | 0.001226 | 0.001124 |
+| test_from_chars_cx2.test | RUN | 0.164947 | 0.701202 | 0.577036 | 0.001428 | 0.001192 | 0.001205 |
+| test_to_chars_cx.test | RUN | 0.164582 | 0.657718 | 0.621008 | 0.000854 | 0.000921 | 0.001179 |
+| test_uuid_from_string_cx.test | RUN | 0.172142 | 0.659395 | 0.603014 | 0.000865 | 0.000906 | 0.000848 |
+| quick.test | RUN | 0.183971 | 0.494808 | 0.556204 | 0.000840 | 0.000872 | 0.000832 |
 
 ## Native runtime replay
 
@@ -91,91 +91,91 @@ Child CPU of successful native tests, with process startup included; GDB and exp
 
 | Reference | CPU speedup ↑ | Paired blocks | A/A speedup |
 |---|---:|---|---:|
-| gcc | 0.992× | 1.001×, 0.983× | 1.010× |
-| clang | 0.997× | 1.002×, 0.993× | 1.003× |
+| gcc | 1.008× | 1.008×, 1.007× | 1.008× |
+| clang | 1.006× | 1.009×, 1.003× | 1.008× |
 
-† A/A drift or paired-block spread exceeds 5%; small differences are unresolved. 1375 native tests in the full cohort; 1359 have byte-identical output throughout. [Raw replay evidence in CI artifacts](https://github.com/urustc/urustc/actions/runs/51842999843).
+† A/A drift or paired-block spread exceeds 5%; small differences are unresolved. 1375 native tests in the full cohort; 1364 have byte-identical output throughout. [Raw replay evidence in CI artifacts](https://github.com/urustc/urustc/actions/runs/51878710923).
 
 | Test | Repeats | CPU cppgm | GCC | Clang | Output check |
 |---|---:|---:|---:|---:|---|
-| quick.test | 10 | 0.001135s | 0.001122s | 0.001131s | byte equality observed |
-| test_alignment.test | 10 | 0.001131s | 0.001147s | 0.001111s | byte equality observed |
-| test_alignment_2.test | 10 | 0.001116s | 0.001126s | 0.001091s | byte equality observed |
-| test_attribute_packed.test | 10 | 0.001104s | 0.001103s | 0.001129s | byte equality observed |
-| test_bench_random.test | 2 | 0.014313s | 0.014292s | 0.014289s | native test oracle; output varies |
-| test_boost_unordered.test | 10 | 0.001167s | 0.001149s | 0.001153s | byte equality observed |
-| test_comparison.test | 10 | 0.001167s | 0.001163s | 0.001151s | byte equality observed |
-| test_comparison_no_simd.test | 10 | 0.001186s | 0.001170s | 0.001184s | byte equality observed |
-| test_constants.test | 10 | 0.001134s | 0.001148s | 0.001141s | byte equality observed |
-| test_constants_cx.test | 10 | 0.001134s | 0.001148s | 0.001131s | byte equality observed |
-| test_data.test | 10 | 0.001159s | 0.001171s | 0.001142s | byte equality observed |
-| test_detail_chacha20.test | 10 | 0.001126s | 0.001148s | 0.001153s | byte equality observed |
-| test_detail_endian.test | 10 | 0.001141s | 0.001151s | 0.001137s | byte equality observed |
-| test_detail_md5.test | 10 | 0.001199s | 0.001186s | 0.001163s | byte equality observed |
-| test_detail_random_provider.test | 10 | 0.001182s | 0.001177s | 0.001205s | byte equality observed |
-| test_detail_sha1.test | 3 | 0.010436s | 0.009806s | 0.009188s | byte equality observed |
-| test_entropy_error.test | 10 | 0.001161s | 0.001139s | 0.001168s | byte equality observed |
-| test_from_chars.test | 10 | 0.001149s | 0.001171s | 0.001169s | byte equality observed |
-| test_from_chars_2.test | 10 | 0.001155s | 0.001139s | 0.001170s | byte equality observed |
-| test_from_chars_2_no_simd.test | 10 | 0.001148s | 0.001152s | 0.001165s | byte equality observed |
-| test_from_chars_cx.test | 10 | 0.001135s | 0.001148s | 0.001125s | byte equality observed |
-| test_from_chars_cx2.test | 10 | 0.001171s | 0.001155s | 0.001170s | byte equality observed |
-| test_from_chars_no_simd.test | 10 | 0.001154s | 0.001158s | 0.001177s | byte equality observed |
-| test_hash.test | 10 | 0.001172s | 0.001166s | 0.001163s | byte equality observed |
-| test_hash_value.test | 5 | 0.004937s | 0.004738s | 0.004713s | byte equality observed |
-| test_hash_value_cx.test | 10 | 0.001144s | 0.001155s | 0.001156s | byte equality observed |
-| test_include1.test | 10 | 0.000493s | 0.000504s | 0.001113s | byte equality observed |
-| test_io.test | 10 | 0.001239s | 0.001235s | 0.001235s | byte equality observed |
-| test_io_2.test | 10 | 0.001295s | 0.001323s | 0.001346s | byte equality observed |
-| test_io_2_no_simd.test | 10 | 0.001333s | 0.001328s | 0.001278s | byte equality observed |
-| test_io_no_simd.test | 10 | 0.001237s | 0.001281s | 0.001243s | byte equality observed |
-| test_msvc_simd_bug981648.test | 10 | 0.001159s | 0.001138s | 0.001161s | native test oracle; output varies |
-| test_name_generator.test | 10 | 0.001193s | 0.001175s | 0.001179s | byte equality observed |
-| test_name_generator_md5.test | 10 | 0.001186s | 0.001185s | 0.001178s | byte equality observed |
-| test_name_generator_sha1.test | 10 | 0.001186s | 0.001229s | 0.001189s | byte equality observed |
-| test_namespaces.test | 10 | 0.001150s | 0.001148s | 0.001136s | byte equality observed |
-| test_nil_generator.test | 10 | 0.001111s | 0.001117s | 0.001133s | byte equality observed |
-| test_pragma_pack.test | 10 | 0.001125s | 0.001103s | 0.001141s | byte equality observed |
-| test_random_generator.test | 5 | 0.003747s | 0.003717s | 0.003695s | native test oracle; output varies |
-| test_random_generator_2.test | 10 | 0.001152s | 0.001146s | 0.001130s | byte equality observed |
-| test_serialization.test | 10 | 0.001260s | 0.001264s | 0.001242s | byte equality observed |
-| test_std_unordered.test | 10 | 0.001235s | 0.001260s | 0.001237s | byte equality observed |
-| test_string_generator.test | 10 | 0.001294s | 0.001282s | 0.001293s | byte equality observed |
-| test_string_generator_2.test | 10 | 0.001188s | 0.001204s | 0.001166s | byte equality observed |
-| test_string_generator_cx.test | 10 | 0.001159s | 0.001157s | 0.001153s | byte equality observed |
-| test_string_generator_cx2.test | 10 | 0.001166s | 0.001169s | 0.001148s | byte equality observed |
-| test_tagging.test | 10 | 0.001167s | 0.001163s | 0.001172s | byte equality observed |
-| test_time_generator.test | 10 | 0.001181s | 0.001167s | 0.001169s | byte equality observed |
-| test_time_generator_v1.test | 10 | 0.001703s | 0.001751s | 0.001797s | byte equality observed |
-| test_time_generator_v1_2.test | 10 | 0.001496s | 0.001498s | 0.001537s | byte equality observed |
-| test_time_generator_v1_3.test | 5 | 0.004349s | 0.004153s | 0.004565s | byte equality observed |
-| test_time_generator_v6.test | 10 | 0.001717s | 0.001779s | 0.001777s | byte equality observed |
-| test_time_generator_v6_2.test | 10 | 0.001502s | 0.001492s | 0.001480s | byte equality observed |
-| test_time_generator_v6_3.test | 4 | 0.004268s | 0.004452s | 0.004354s | byte equality observed |
-| test_time_generator_v7.test | 10 | 0.001483s | 0.001477s | 0.001510s | byte equality observed |
-| test_time_generator_v7_2.test | 10 | 0.001243s | 0.001226s | 0.001201s | byte equality observed |
-| test_time_generator_v7_3.test | 8 | 0.002465s | 0.002475s | 0.002450s | byte equality observed |
-| test_to_chars.test | 10 | 0.001205s | 0.001214s | 0.001248s | byte equality observed |
-| test_to_chars_2.test | 10 | 0.001165s | 0.001170s | 0.001184s | byte equality observed |
-| test_to_chars_2_no_simd.test | 10 | 0.001170s | 0.001183s | 0.001181s | byte equality observed |
-| test_to_chars_3.test | 10 | 0.001190s | 0.001149s | 0.001160s | byte equality observed |
-| test_to_chars_cx.test | 10 | 0.001161s | 0.001156s | 0.001155s | byte equality observed |
-| test_to_chars_no_simd.test | 10 | 0.001240s | 0.001242s | 0.001246s | byte equality observed |
-| test_uuid.test | 10 | 0.001154s | 0.001153s | 0.001140s | byte equality observed |
-| test_uuid_2.test | 10 | 0.001151s | 0.001136s | 0.001160s | byte equality observed |
-| test_uuid_3.test | 10 | 0.001154s | 0.001153s | 0.001121s | byte equality observed |
-| test_uuid_class.test | 10 | 0.001177s | 0.001173s | 0.001168s | byte equality observed |
-| test_uuid_clock.test | 10 | 0.001146s | 0.001141s | 0.001152s | byte equality observed |
-| test_uuid_cx2.test | 10 | 0.001149s | 0.001179s | 0.001154s | byte equality observed |
-| test_uuid_cx3.test | 10 | 0.001158s | 0.001137s | 0.001137s | byte equality observed |
-| test_uuid_cx3_no_simd.test | 10 | 0.001151s | 0.001145s | 0.001147s | byte equality observed |
-| test_uuid_from_string.test | 10 | 0.001182s | 0.001184s | 0.001171s | byte equality observed |
-| test_uuid_from_string_2.test | 10 | 0.001512s | 0.001500s | 0.001519s | byte equality observed |
-| test_uuid_from_string_3.test | 10 | 0.001257s | 0.001281s | 0.001274s | byte equality observed |
-| test_uuid_from_string_cx.test | 10 | 0.001177s | 0.001158s | 0.001137s | byte equality observed |
-| test_uuid_in_map.test | 10 | 0.001161s | 0.001180s | 0.001168s | byte equality observed |
-| test_uuid_no_simd.test | 10 | 0.001160s | 0.001149s | 0.001167s | byte equality observed |
+| quick.test | 10 | 0.000827s | 0.000803s | 0.000794s | byte equality observed |
+| test_alignment.test | 10 | 0.000813s | 0.000805s | 0.000827s | byte equality observed |
+| test_alignment_2.test | 10 | 0.000810s | 0.000803s | 0.000859s | byte equality observed |
+| test_attribute_packed.test | 10 | 0.000746s | 0.000764s | 0.000754s | byte equality observed |
+| test_bench_random.test | 2 | 0.016059s | 0.016099s | 0.016058s | native test oracle; output varies |
+| test_boost_unordered.test | 10 | 0.000803s | 0.000808s | 0.000782s | byte equality observed |
+| test_comparison.test | 10 | 0.000758s | 0.000767s | 0.000757s | byte equality observed |
+| test_comparison_no_simd.test | 10 | 0.000805s | 0.000849s | 0.000802s | byte equality observed |
+| test_constants.test | 10 | 0.000827s | 0.000845s | 0.000810s | byte equality observed |
+| test_constants_cx.test | 10 | 0.000794s | 0.000794s | 0.000778s | byte equality observed |
+| test_data.test | 10 | 0.000788s | 0.000816s | 0.000786s | byte equality observed |
+| test_detail_chacha20.test | 10 | 0.000813s | 0.000823s | 0.000795s | byte equality observed |
+| test_detail_endian.test | 10 | 0.000830s | 0.000798s | 0.000809s | byte equality observed |
+| test_detail_md5.test | 10 | 0.000831s | 0.000825s | 0.000848s | byte equality observed |
+| test_detail_random_provider.test | 10 | 0.000820s | 0.000811s | 0.000813s | byte equality observed |
+| test_detail_sha1.test | 4 | 0.005619s | 0.006419s | 0.005697s | byte equality observed |
+| test_entropy_error.test | 10 | 0.000755s | 0.000748s | 0.000744s | byte equality observed |
+| test_from_chars.test | 10 | 0.000758s | 0.000762s | 0.000746s | byte equality observed |
+| test_from_chars_2.test | 10 | 0.000808s | 0.000802s | 0.000824s | byte equality observed |
+| test_from_chars_2_no_simd.test | 10 | 0.000822s | 0.000841s | 0.000843s | byte equality observed |
+| test_from_chars_cx.test | 10 | 0.000844s | 0.000826s | 0.000829s | byte equality observed |
+| test_from_chars_cx2.test | 10 | 0.000843s | 0.000838s | 0.000826s | byte equality observed |
+| test_from_chars_no_simd.test | 10 | 0.000835s | 0.000852s | 0.000814s | byte equality observed |
+| test_hash.test | 10 | 0.000839s | 0.000815s | 0.000812s | byte equality observed |
+| test_hash_value.test | 6 | 0.003228s | 0.003215s | 0.003123s | byte equality observed |
+| test_hash_value_cx.test | 10 | 0.000760s | 0.000750s | 0.000760s | byte equality observed |
+| test_include1.test | 10 | 0.000354s | 0.000367s | 0.000763s | byte equality observed |
+| test_io.test | 10 | 0.000880s | 0.000882s | 0.000850s | byte equality observed |
+| test_io_2.test | 10 | 0.000905s | 0.000925s | 0.000919s | byte equality observed |
+| test_io_2_no_simd.test | 10 | 0.000897s | 0.000898s | 0.000866s | byte equality observed |
+| test_io_no_simd.test | 10 | 0.000865s | 0.000875s | 0.000870s | byte equality observed |
+| test_msvc_simd_bug981648.test | 10 | 0.000800s | 0.000843s | 0.000770s | native test oracle; output varies |
+| test_name_generator.test | 10 | 0.000827s | 0.000838s | 0.000805s | byte equality observed |
+| test_name_generator_md5.test | 10 | 0.000808s | 0.000861s | 0.000840s | byte equality observed |
+| test_name_generator_sha1.test | 10 | 0.000834s | 0.000883s | 0.000868s | byte equality observed |
+| test_namespaces.test | 10 | 0.000813s | 0.000833s | 0.000817s | byte equality observed |
+| test_nil_generator.test | 10 | 0.000819s | 0.000847s | 0.000838s | byte equality observed |
+| test_pragma_pack.test | 10 | 0.000771s | 0.000757s | 0.000763s | byte equality observed |
+| test_random_generator.test | 5 | 0.003812s | 0.003782s | 0.003769s | native test oracle; output varies |
+| test_random_generator_2.test | 10 | 0.000777s | 0.000772s | 0.000758s | byte equality observed |
+| test_serialization.test | 10 | 0.000870s | 0.000900s | 0.000871s | byte equality observed |
+| test_std_unordered.test | 10 | 0.000874s | 0.000844s | 0.000887s | byte equality observed |
+| test_string_generator.test | 10 | 0.000869s | 0.000865s | 0.000892s | byte equality observed |
+| test_string_generator_2.test | 10 | 0.000818s | 0.000829s | 0.000810s | byte equality observed |
+| test_string_generator_cx.test | 10 | 0.000837s | 0.000826s | 0.000776s | byte equality observed |
+| test_string_generator_cx2.test | 10 | 0.000853s | 0.000860s | 0.000794s | byte equality observed |
+| test_tagging.test | 10 | 0.000852s | 0.000810s | 0.000838s | byte equality observed |
+| test_time_generator.test | 10 | 0.000865s | 0.000838s | 0.000813s | byte equality observed |
+| test_time_generator_v1.test | 10 | 0.001138s | 0.001249s | 0.001271s | byte equality observed |
+| test_time_generator_v1_2.test | 10 | 0.000988s | 0.001043s | 0.001007s | byte equality observed |
+| test_time_generator_v1_3.test | 4 | 0.004754s | 0.004582s | 0.004847s | byte equality observed |
+| test_time_generator_v6.test | 10 | 0.001154s | 0.001218s | 0.001266s | byte equality observed |
+| test_time_generator_v6_2.test | 10 | 0.001009s | 0.001046s | 0.001057s | byte equality observed |
+| test_time_generator_v6_3.test | 5 | 0.004643s | 0.004712s | 0.004684s | byte equality observed |
+| test_time_generator_v7.test | 10 | 0.001008s | 0.001040s | 0.001037s | byte equality observed |
+| test_time_generator_v7_2.test | 10 | 0.000857s | 0.000862s | 0.000841s | byte equality observed |
+| test_time_generator_v7_3.test | 7 | 0.002329s | 0.002360s | 0.002347s | byte equality observed |
+| test_to_chars.test | 10 | 0.000819s | 0.000811s | 0.000818s | byte equality observed |
+| test_to_chars_2.test | 10 | 0.000825s | 0.000843s | 0.000809s | byte equality observed |
+| test_to_chars_2_no_simd.test | 10 | 0.000853s | 0.000855s | 0.000843s | byte equality observed |
+| test_to_chars_3.test | 10 | 0.000844s | 0.000798s | 0.000836s | byte equality observed |
+| test_to_chars_cx.test | 10 | 0.000824s | 0.000824s | 0.000840s | byte equality observed |
+| test_to_chars_no_simd.test | 10 | 0.000873s | 0.000858s | 0.000849s | byte equality observed |
+| test_uuid.test | 10 | 0.000830s | 0.000798s | 0.000818s | byte equality observed |
+| test_uuid_2.test | 10 | 0.000839s | 0.000793s | 0.000793s | byte equality observed |
+| test_uuid_3.test | 10 | 0.000808s | 0.000786s | 0.000826s | byte equality observed |
+| test_uuid_class.test | 10 | 0.000830s | 0.000847s | 0.000802s | byte equality observed |
+| test_uuid_clock.test | 10 | 0.000789s | 0.000809s | 0.000777s | byte equality observed |
+| test_uuid_cx2.test | 10 | 0.000825s | 0.000827s | 0.000791s | byte equality observed |
+| test_uuid_cx3.test | 10 | 0.000806s | 0.000818s | 0.000788s | byte equality observed |
+| test_uuid_cx3_no_simd.test | 10 | 0.000821s | 0.000819s | 0.000833s | byte equality observed |
+| test_uuid_from_string.test | 10 | 0.000846s | 0.000816s | 0.000811s | byte equality observed |
+| test_uuid_from_string_2.test | 10 | 0.000984s | 0.000980s | 0.000969s | byte equality observed |
+| test_uuid_from_string_3.test | 10 | 0.000869s | 0.000858s | 0.000868s | byte equality observed |
+| test_uuid_from_string_cx.test | 10 | 0.000846s | 0.000845s | 0.000812s | byte equality observed |
+| test_uuid_in_map.test | 10 | 0.000850s | 0.000856s | 0.000831s | byte equality observed |
+| test_uuid_no_simd.test | 10 | 0.000825s | 0.000848s | 0.000790s | byte equality observed |
 
-[Raw outcomes, commands and timing observations in CI artifacts](https://github.com/urustc/urustc/actions/runs/51842999843).
+[Raw outcomes, commands and timing observations in CI artifacts](https://github.com/urustc/urustc/actions/runs/51878710923).
 
 [Comparison records](../results.json) · [Host and toolchains](../metadata.json)
