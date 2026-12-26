@@ -36,6 +36,11 @@ pub enum Fixup {
     TlsGotLoad = relocation::TlsGotLo12 as u16,
     TlsHi = relocation::TlsAddHi12 as u16,
     TlsLo = relocation::TlsAddLo12 as u16,
+    TlsDescriptorPage = relocation::TlsDescriptorPage as u16,
+    TlsDescriptorLoad = relocation::TlsDescriptorLoad as u16,
+    TlsDescriptorOffset = relocation::TlsDescriptorLo12 as u16,
+    /// A call that keeps every register but x0 and x30. It reads x0 and x1.
+    TlsDescriptorCall = relocation::TlsDescriptorCall as u16,
     TlvPage = relocation::DarwinTlvPage as u16,
     TlvLoad = relocation::DarwinTlvLo12 as u16,
     ByteOffset = relocation::Ldst8Lo12 as u16,

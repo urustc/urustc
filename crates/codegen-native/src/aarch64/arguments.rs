@@ -54,6 +54,51 @@ impl Selector<'_> {
         Ok(())
     }
 
+    /// Asks a thread-local's descriptor for its offset from the thread pointer.
+    /// This holds in a library that a running program loads, and a linker that
+    /// makes a program replaces the four instructions of the call. They have to
+    /// use x0 and x1 for that.
+    pub(super) fn tls_descriptor_address(
+        &mut self,
+        reg: u32,
+        symbol: SymbolId,
+    ) -> Result<(), Error> {
+        let below = if self.dynamic_stack_ {
+            None
+        } else {
+            Some(self.frame_)
+        };
+        self.out_.emit(Op::SubI, 31, 31, 0, 32 << 10)?;
+        if let Some(frame) = below {
+            self.out_
+                .frame_rule(FrameRule::Offset, 31, frame.wrapping_add(32))?;
+        }
+        self.out_.emit(Op::StpX, 0, 31, 0, 1 << 10)?;
+        self.access(true, 30, 31, 16, 8)?;
+        self.out_
+            .reference(Op::Adrp, Fixup::TlsDescriptorPage, symbol, 0, 0)?;
+        self.out_
+            .reference(Op::LdrX, Fixup::TlsDescriptorLoad, symbol, 1, 0)?;
+        self.out_
+            .reference(Op::AddI, Fixup::TlsDescriptorOffset, symbol, 0, 0)?;
+        self.out_
+            .reference(Op::Blr, Fixup::TlsDescriptorCall, symbol, 0, 1)?;
+        self.out_.emit(Op::ReadThreadPointer, 1, 0, 0, 0)?;
+        self.out_.emit(Op::Add, reg, 1, 0, 0)?;
+        self.access(false, 30, 31, 16, 8)?;
+        if reg != 0 {
+            self.access(false, 0, 31, 0, 8)?;
+        }
+        if reg != 1 {
+            self.access(false, 1, 31, 8, 8)?;
+        }
+        self.out_.emit(Op::AddI, 31, 31, 0, 32 << 10)?;
+        if let Some(frame) = below {
+            self.out_.frame_rule(FrameRule::Offset, 31, frame)?;
+        }
+        Ok(())
+    }
+
     pub(super) fn fp_move(
         &mut self,
         to_fp: bool,

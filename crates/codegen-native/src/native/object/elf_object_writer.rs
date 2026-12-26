@@ -735,6 +735,10 @@ fn aarch64_assembly_relocation(r#type: u32) -> Option<&'static [u8]> {
         TlsGotLo12 => b"R_AARCH64_TLSIE_LD64_GOTTPREL_LO12_NC",
         TlsAddHi12 => b"R_AARCH64_TLSLE_ADD_TPREL_HI12",
         TlsAddLo12 => b"R_AARCH64_TLSLE_ADD_TPREL_LO12_NC",
+        TlsDescriptorPage => b"R_AARCH64_TLSDESC_ADR_PAGE21",
+        TlsDescriptorLoad => b"R_AARCH64_TLSDESC_LD64_LO12",
+        TlsDescriptorLo12 => b"R_AARCH64_TLSDESC_ADD_LO12",
+        TlsDescriptorCall => b"R_AARCH64_TLSDESC_CALL",
         _ => return None,
     })
 }

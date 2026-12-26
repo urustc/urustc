@@ -6,7 +6,7 @@ use super::aarch64_mir_h::{Fixup, FrameRule, Function, Op};
 use super::aarch64_selector_h::Selector;
 use super::allocation_cpp::Error;
 use super::function_ir_h::escaped_slots;
-use super::ir_symbol_model_h::{CAM_VARIADIC, GSM_THREAD_LOCAL, SBM_INTERNAL, SBM_WEAK};
+use super::ir_symbol_model_h::{CAM_VARIADIC, GSM_THREAD_LOCAL, SBM_WEAK};
 use super::lowir_instruction_h::{SymbolId, TempId, Value, kNoId, kTailCall};
 use super::lowir_literals_h::integer_as_float;
 use super::lowir_program_h::{Program, SymbolKind};
@@ -32,6 +32,7 @@ impl<'a> Selector<'a> {
             contract_float,
             fixed_x18,
             general_regs_only,
+            loaded,
         }: InstructionOptions,
         (assembly, assembly_identity): (Option<&'a mut AssemblyEnvironment>, u32),
     ) -> Self {
@@ -53,6 +54,7 @@ impl<'a> Selector<'a> {
             contract_float_: contract_float,
             free_x18_: !fixed_x18 && !is_darwin(program.target),
             general_regs_only_: general_regs_only,
+            loaded_: loaded,
             has_fused_multiply_add_: false,
             assembly_unavailable_: 0,
             assembly_: assembly,
@@ -818,6 +820,8 @@ impl<'a> Selector<'a> {
             if symbol.metadata.facts.storage == GSM_THREAD_LOCAL {
                 if self.named_.darwin {
                     self.darwin_tls_address(reg, operand.index)?;
+                } else if self.loaded_ {
+                    self.tls_descriptor_address(reg, operand.index)?;
                 } else if self.pic_ || symbol.kind != SymbolKind::GlobalDefinition {
                     let tp = if reg == 16 { 17 } else { 16 };
                     self.out_
@@ -840,10 +844,7 @@ impl<'a> Selector<'a> {
                 && symbol.metadata.facts.binding == SBM_WEAK
                 && (symbol.kind == SymbolKind::FunctionDeclaration
                     || symbol.kind == SymbolKind::GlobalDeclaration);
-            let got = weak_import
-                || (self.pic_
-                    && symbol.metadata.facts.binding != SBM_INTERNAL
-                    && !self.program_.has_local_elf_visibility(operand.index));
+            let got = weak_import || self.may_be_elsewhere(operand.index);
             self.out_.reference(
                 Op::Adrp,
                 if got { Fixup::GotPage } else { Fixup::Page },
@@ -1003,4 +1004,5 @@ pub struct InstructionOptions {
     pub contract_float: bool,
     pub fixed_x18: bool,
     pub general_regs_only: bool,
+    pub loaded: bool,
 }

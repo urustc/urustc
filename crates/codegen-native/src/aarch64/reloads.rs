@@ -324,6 +324,13 @@ impl<'a> ReloadForwarding<'a> {
             if ins.fixup == Fixup::Call || ins.fixup == Fixup::Resume {
                 return bit & kCallDefs & !kCallUses & !kLeafKept != 0;
             }
+            if ins.fixup == Fixup::TlsDescriptorCall {
+                match reg {
+                    0 | 1 => return false,
+                    30 => return true,
+                    _ => continue,
+                }
+            }
             if ins.op == Op::Blr {
                 return !self.thunks_ && ins.rn != reg && bit & kCallDefs & !kCallUses != 0;
             }
@@ -411,4 +418,32 @@ pub fn forward_reloads(
         ReloadForwarding::new(f, first, base, homes, thunks).run(tests)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A slot is read into x12 while x9 still has its value, then `call`
+    /// happens, and x12 is read.
+    fn reload_before(call: Fixup) -> Vec<(Op, u32, u32)> {
+        let mut f = Function::default();
+        f.emit(Op::StrX, 9, 31, 0, 1 << 10).unwrap();
+        f.emit(Op::LdrX, 12, 31, 0, 1 << 10).unwrap();
+        f.emit(Op::Blr, 0, 1, 0, 0).unwrap();
+        f.code[2].fixup = call;
+        f.emit(Op::Add, 0, 12, 0, 0).unwrap();
+        f.emit(Op::Ret, 0, 30, 0, 0).unwrap();
+        forward_reloads(&mut f, 0, 31, &[0, 1], &mut [], false).unwrap();
+        f.code.iter().map(|ins| (ins.op, ins.rd, ins.rm)).collect()
+    }
+
+    #[test]
+    fn a_thread_local_address_keeps_the_registers_of_temporaries() {
+        let kept = reload_before(Fixup::TlsDescriptorCall);
+        assert_eq!(kept[1], (Op::Orr, 12, 9));
+        // After an ordinary call x12 has no value that anything may read.
+        let dropped = reload_before(Fixup::None);
+        assert_eq!(dropped[1].0, Op::Blr);
+    }
 }

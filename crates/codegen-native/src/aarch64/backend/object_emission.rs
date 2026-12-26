@@ -311,6 +311,7 @@ pub fn compile_object(
         contract_float,
         fixed_x18,
         general_regs_only,
+        loaded,
         unwind_tables,
     }: ObjectOptions,
 ) -> Result<(), Error> {
@@ -382,6 +383,7 @@ pub fn compile_object(
                 contract_float,
                 fixed_x18,
                 general_regs_only,
+                loaded,
             },
             (demand, index),
         )
@@ -662,5 +664,7 @@ pub struct ObjectOptions {
     pub contract_float: bool,
     pub fixed_x18: bool,
     pub general_regs_only: bool,
+    /// Whether the object may become part of a library that a program loads.
+    pub loaded: bool,
     pub unwind_tables: bool,
 }

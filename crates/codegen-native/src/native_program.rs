@@ -33,7 +33,8 @@ pub struct Placement {
     /// It is in a shared object, which another may replace symbols of.
     pub pic: bool,
     /// It may be in a library loaded while the program runs: thread-local
-    /// storage is reached by descriptors ([`emitter_h::X86CodeOptions`]).
+    /// storage is reached by descriptors ([`emitter_h::X86CodeOptions`]), and
+    /// what the object only declares through the global offset table.
     pub loaded: bool,
 }
 
@@ -271,6 +272,7 @@ pub fn emit_validated(
                 contract_float: false,
                 fixed_x18: false,
                 general_regs_only: false,
+                loaded: placement.loaded,
                 unwind_tables: true,
             },
         )?;

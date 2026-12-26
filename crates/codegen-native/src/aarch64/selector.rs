@@ -58,6 +58,7 @@ pub struct Selector<'a> {
     pub(super) assembly_unavailable_: u64,
     pub(super) has_fused_multiply_add_: bool,
     pub(super) general_regs_only_: bool,
+    pub(super) loaded_: bool,
     pub(super) free_x18_: bool,
     pub(super) contract_float_: bool,
     pub(super) minimize_size_: bool,

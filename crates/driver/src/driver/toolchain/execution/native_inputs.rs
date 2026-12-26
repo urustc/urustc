@@ -270,6 +270,7 @@ pub(super) fn compile_native_sources(
                         contract_float: invocation.float_contract == FloatContract::Fast,
                         fixed_x18: invocation.fixed_x18,
                         general_regs_only: invocation.general_regs_only,
+                        loaded: false,
                         unwind_tables: native_unwind_tables(invocation, options),
                     },
                 )?;
@@ -382,6 +383,7 @@ pub fn compile_lowir_unit(
                 contract_float: invocation.float_contract == FloatContract::Fast,
                 fixed_x18: invocation.fixed_x18,
                 general_regs_only: invocation.general_regs_only,
+                loaded: false,
                 unwind_tables: native_unwind_tables(invocation, &invocation.preprocessor),
             },
         );

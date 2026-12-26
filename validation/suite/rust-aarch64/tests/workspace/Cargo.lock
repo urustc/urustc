@@ -6,9 +6,14 @@ version = 4
 name = "app"
 version = "0.1.0"
 dependencies = [
+ "plugin",
  "shout",
  "table",
 ]
+
+[[package]]
+name = "plugin"
+version = "0.1.0"
 
 [[package]]
 name = "shout"

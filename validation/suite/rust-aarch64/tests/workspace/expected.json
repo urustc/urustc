@@ -1,4 +1,6 @@
 {
   "run -- one two": "BUILT FOR aarch64-unknown-linux-gnu\n[0, 1, 4, 9, 16, 25]\n[\"one\", \"two\"]\n",
-  "test --package app": "\nrunning 2 tests\n..\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in T\n\n"
+  "test --package app --bin app": "\nrunning 2 tests\n..\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in T\n\n",
+  "run --bin loader": "16 50 115\n9425\n7 10\n[4796359213166139184, 13019957742761215955, 9132673342671120600, 6822382787642964672, 15186342823625771598]\n51 150\ntrue\n",
+  "run --release --bin loader": "16 50 115\n9425\n7 10\n[4796359213166139184, 13019957742761215955, 9132673342671120600, 6822382787642964672, 15186342823625771598]\n51 150\ntrue\n"
 }

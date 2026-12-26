@@ -83,6 +83,7 @@ where
                     contract_float: false,
                     fixed_x18: false,
                     general_regs_only: options.general_regs_only,
+                    loaded: false,
                     unwind_tables: true,
                 },
             )?;

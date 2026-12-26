@@ -2,8 +2,10 @@
 name = "app"
 version = "0.1.0"
 edition = "2024"
+default-run = "app"
 
 [dependencies]
+plugin = { path = "../plugin" }
 shout = { path = "../shout" }
 
 # Cargo asks the compiler for the configuration of the target.

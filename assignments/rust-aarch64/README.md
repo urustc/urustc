@@ -132,6 +132,32 @@ A naked function has no `ret` of its own.
 through one, which takes the right `.cfi` lines. In `global_asm!`, `.word` has four bytes on
 Arm64 and two on x86-64.
 
+## Libraries that a program loads
+
+A `cdylib` contains the parts of `std` that it uses, so the code of any library can end
+up in a shared object. There it can't use the address computation of a program:
+
+- A thread-local static has no fixed distance from the thread's pointer. Its *descriptor*
+  gives the distance:
+
+  ```asm
+  adrp x0, :tlsdesc:TOTAL
+  ldr  x1, [x0, :tlsdesc_lo12:TOTAL]
+  add  x0, x0, :tlsdesc_lo12:TOTAL
+  .tlsdesccall TOTAL
+  blr  x1
+  mrs  x1, tpidr_el0
+  add  x0, x1, x0
+  ```
+
+  The function in `x1` keeps every register but `x0` and `x30`. For a program the linker
+  replaces the first five lines, and it expects just these registers.
+- A symbol that the object only declares, such as `environ`, may be in another shared
+  object. Load its address from the global offset table (`:got:` and `:got_lo12:`).
+
+A later pass of yours may know that `blr` ends the life of `x2` to `x18`. That is wrong for
+this one.
+
 ## Required implementation
 
 - **Option.** `--target` takes both names. `--print cfg` and `--print target-features`
@@ -170,7 +196,9 @@ On an Arm64 computer it needs neither. It checks that
   without optimization
 - a library for one target is refused for the other
 - the [workspace](../../validation/suite/rust-aarch64/tests/workspace/) with a build script and a
-  macro runs and passes its tests under Cargo
+  macro runs and passes its tests under Cargo, and its program
+  [`loader`](../../validation/suite/rust-aarch64/tests/workspace/app/src/bin/loader.rs) loads a
+  library while a thread is running
 - the programs over `std` of all earlier lessons do the same on Arm64 as on x86-64
 
 [`suite.json`](../../validation/suite/rust-aarch64/tests/suite.json) lists the 81 programs that

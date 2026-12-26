@@ -188,6 +188,21 @@ struct IndexedOffset {
 }
 
 impl Selector<'_> {
+    /// Whether another module may hold the symbol, so that its address comes
+    /// from the global offset table. In position-independent code that is any
+    /// symbol others can see. An object that may be put in a loaded library
+    /// has to expect it of the symbols that it only declares.
+    pub(super) fn may_be_elsewhere(&self, symbol: SymbolId) -> bool {
+        let target = &self.program_.symbols[symbol as usize];
+        let declared = matches!(
+            target.kind,
+            SymbolKind::GlobalDeclaration | SymbolKind::FunctionDeclaration
+        );
+        (self.pic_ || (self.loaded_ && declared))
+            && target.metadata.facts.binding != SBM_INTERNAL
+            && !self.program_.has_local_elf_visibility(symbol)
+    }
+
     // ADRP and the scaled :lo12: fixup require a local, aligned address.
     pub(super) fn page_offset(&self, pointer: Value, displacement: i64, bytes: u32) -> bool {
         if self.level_ == 0
@@ -205,9 +220,7 @@ impl Selector<'_> {
         if (!declared && symbol.kind != SymbolKind::GlobalDefinition)
             || symbol.metadata.facts.storage == GSM_THREAD_LOCAL
             || symbol.metadata.facts.binding == SBM_WEAK
-            || (self.pic_
-                && symbol.metadata.facts.binding != SBM_INTERNAL
-                && !self.program_.has_local_elf_visibility(pointer.index))
+            || self.may_be_elsewhere(pointer.index)
         {
             return false;
         }
