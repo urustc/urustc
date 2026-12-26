@@ -4,8 +4,9 @@
 Both urustc commands build the installed libraries, core and std among them, and
 two hosted programs of every Rust lesson that has some, which the native one
 compiles on several threads. Both reuse a unit that has not changed. Both urc commands compile sizes that need more than
-32 bits, as urustc does too. Files, exit codes and diagnostics must agree.
-Wasmtime must be on the PATH.
+32 bits, as urustc does too. Files, exit codes and diagnostics must agree. Both
+urustc commands also link the programs of the lesson rust-wasi into modules.
+Wasmtime must be on the PATH, and WASI_SDK_PATH must name a WASI SDK.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -19,6 +20,7 @@ from tempfile import TemporaryDirectory
 from check_release import require, rust_sources
 
 ROOT = Path(__file__).resolve().parents[1]
+WASI = 'wasm32-wasip1'
 LEVELS = (0, 3)
 # The deepest course programs need more than wasmtime's default of 512 KiB.
 STACK = 'max-wasm-stack=16777216'
@@ -90,17 +92,18 @@ def same(name, native, wasm):
     raise ValueError(f'{name}: native {native}\nWASI {wasm}')
 
 
-def compare(compilers, work, name, commands, source, inputs, env=None):
+def compare(compilers, work, name, commands, source, inputs, env=None, others=()):
     """Runs the commands with each compiler in a folder of its own, which has the
-    `inputs` of the folder `source`. Returns the exit codes, which agree."""
+    `inputs` of the folder `source`, and `others` by a link. Returns the exit codes,
+    which agree."""
     results = []
     for compiler in compilers:
         folder = work / f'{name.replace("/", "-")}-{compiler.name}'
         (folder / 'out').mkdir(parents=True)
         for path in inputs:
             shutil.copytree(source / path, folder / path)
-        sysroot = [(compiler.sysroot, 'sysroot')]
-        runs = [compiler.run(folder, *command, folders=sysroot, env=env) for command in commands]
+        folders = [(compiler.sysroot, 'sysroot'), *others]
+        runs = [compiler.run(folder, *command, folders=folders, env=env) for command in commands]
         results.append((runs, files(folder / 'out')))
         shutil.rmtree(folder)
     (native_runs, native_files), (wasm_runs, wasm_files) = results
@@ -114,11 +117,12 @@ def libraries(compilers, sources):
     """Builds the installed libraries as the packages' README files say."""
     for compiler in compilers:
         (compiler.sysroot / 'lib/rustlib/src').mkdir(parents=True)
-        status, out, err = compiler.run(compiler.sysroot, '--sysroot', '.', '--urustc-build-sysroot',
-                                        folders=[(sources, 'lib/rustlib/src/rust')])
-        require(status == 0, f'{compiler.name} libraries: {(out + err).decode()}')
+        for target in ((), ('--target', WASI)):
+            status, out, err = compiler.run(compiler.sysroot, '--sysroot', '.', *target, '--urustc-build-sysroot',
+                                            folders=[(sources, 'lib/rustlib/src/rust')])
+            require(status == 0, f'{compiler.name} libraries: {(out + err).decode()}')
     native, wasm = [files(compiler.sysroot) for compiler in compilers]
-    require(any(path.endswith('libstd.rlib') for path in native), 'No standard library')
+    require(sum(path.endswith('libstd.rlib') for path in native) > 1, 'No standard library for one of the targets')
     same('libraries', native, wasm)
     return len(native)
 
@@ -147,6 +151,17 @@ def program(compilers, work, path, level):
     inputs = {Path(crate['source']).parent for crate in crates}
     codes = compare(compilers, work, name, commands, path.parent, inputs, env)
     return not any(codes)
+
+
+def linked(compilers, work, sdk, path, level):
+    """A program that the compiler links itself, with the C library of the SDK."""
+    spec = json.loads(path.read_text())
+    name = f'module-{path.stem}-O{level}'
+    command = ['--sysroot', 'sysroot', '--target', WASI, f'--edition={spec["edition"]}', '-Cpanic=abort',
+               f'-Copt-level={level}', spec['source'], '-o', 'out/program.wasm']
+    codes = compare(compilers, work, name, [command], path.parent, [Path(spec['source']).parent],
+                    {**THREADS, 'WASI_SDK_PATH': 'sdk'}, [(sdk, 'sdk')])
+    require(codes == [0], f'{name} failed')
 
 
 def wide(compilers, work, level):
@@ -196,7 +211,8 @@ def main():
     parser.add_argument('--jobs', type=int, default=os.cpu_count())
     parser.add_argument('--work-dir', type=Path, help='where to put the temporary folder')
     args = parser.parse_args()
-    sources = rust_sources()
+    require(os.environ.get('WASI_SDK_PATH'), 'Set WASI_SDK_PATH to a WASI SDK')
+    sources, sdk = rust_sources(), Path(os.environ['WASI_SDK_PATH']).resolve()
     with TemporaryDirectory(dir=args.work_dir) as temp:
         work = Path(temp).resolve()
         pairs = []
@@ -214,11 +230,15 @@ def main():
             sizes = [pool.submit(wide, compilers, work, level) for level in LEVELS]
             runs = [pool.submit(program, compilers, work, path, level)
                     for path in programs() for level in LEVELS]
-            for future in sizes:
+            modules = [pool.submit(linked, compilers, work, sdk, path, level)
+                       for path in sorted((ROOT / 'validation/suite/rust-wasi/tests').glob('hosted-*.json'))
+                       if not json.loads(path.read_text()).get('compile_error') for level in LEVELS]
+            for future in [*sizes, *modules]:
                 future.result()
             accepted = sum(future.result() for future in runs)
         require(accepted > len(runs) // 2, f'Only {accepted} of {len(runs)} programs compile')
-    print(f'{installed} library files and {len(runs)} compilations agree, {accepted} of them accepted')
+    print(f'{installed} library files, {len(modules)} modules and {len(runs)} compilations agree, '
+          f'{accepted} of them accepted')
 
 
 if __name__ == '__main__':

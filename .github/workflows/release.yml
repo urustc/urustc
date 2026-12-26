@@ -165,7 +165,7 @@ jobs:
         run: |
           rustup component add rust-src
           perl validation/suite/scripts/install_wasm_tools.pl --prefix "$RUNNER_TEMP/wasm-tools"
-          export PATH="$RUNNER_TEMP/wasm-tools/bin:$PATH"
+          export PATH="$RUNNER_TEMP/wasm-tools/bin:$PATH" WASI_SDK_PATH="$RUNNER_TEMP/wasm-tools/wasi-sdk"
           for platform in linux-x86_64 wasm32-wasip1; do
             tar -xzf "$RUNNER_TEMP/assets/urustc-$TAG-$platform.tar.gz" -C "$RUNNER_TEMP"
           done
@@ -195,7 +195,7 @@ jobs:
           cat > notes.md <<'NOTES'
           This development release compiles C and C++. On Linux it also compiles Rust 1.98.0 for Linux on x86-64 and Arm64 and for WASI Preview 1, with the standard library built from its original sources.
 
-          Native downloads include urc, its cppgm alias, the urustc command for the Rust frontend, the eight stage tools, the runtime header installer, and static and shared LowIR libraries. Choose Linux x86-64 or AArch64, or macOS on Intel or Apple Silicon. The WASI download includes ten Preview 1 commands, among them the Rust compiler without linking and procedural macros.
+          Native downloads include urc, its cppgm alias, the urustc command for the Rust frontend, the eight stage tools, the runtime header installer, and static and shared LowIR libraries. Choose Linux x86-64 or AArch64, or macOS on Intel or Apple Silicon. The WASI download includes ten Preview 1 commands, among them the Rust compiler, which links WebAssembly modules but starts no procedural macros and no linker for Linux.
 
           Choose the source archive for a standalone build or source-with-tests for the active compliance suite, benchmarks and lesson exports. SHA256SUMS covers all seven archives and their provenance files.
           NOTES

@@ -115,25 +115,29 @@ def pack(root, archive, epoch):
 
 def rust_usage(name):
     if name.startswith('macos'):
-        return ['The urustc command compiles Rust for x86-64 and Arm64 Linux, not for macOS.']
+        return ['The urustc command compiles Rust for x86-64 and Arm64 Linux and for WASI, not for macOS.']
     return ['The urustc command takes the options of rustc 1.98.0. Build its libraries once, from',
             'the rust-src component of that toolchain, in the folder with this file:',
             '  mkdir -p lib/rustlib/src',
             '  ln -s "$(rustc +1.98.0 --print sysroot)/lib/rustlib/src/rust" lib/rustlib/src/rust',
             '  bin/urustc --urustc-build-sysroot',
-            'Then run bin/urustc --edition=2024 example.rs, or set RUSTC to its path for Cargo.']
+            'Then run bin/urustc --edition=2024 example.rs, or set RUSTC to its path for Cargo.',
+            'For modules, set WASI_SDK_PATH to a WASI SDK and pass --target wasm32-wasip1 to both.']
 
 
 def wasm_rust_usage():
-    return ['The urustc command takes the options of rustc 1.98.0 and writes libraries for x86-64',
-            'Linux. A WASI command cannot start a linker or a procedural macro. Build its standard',
-            'library once, from the rust-src component of that toolchain, in the folder with this',
-            'file:',
+    return ['The urustc command takes the options of rustc 1.98.0. It links programs for WASI, and',
+            'writes libraries for x86-64 Linux. A WASI command cannot start another linker or a',
+            'procedural macro. Build its standard library once, from the rust-src component of that',
+            'toolchain, in the folder with this file:',
             '  mkdir -p lib/rustlib/src',
             '  sources="$(rustc +1.98.0 --print sysroot)/lib/rustlib/src/rust"',
             '  wasmtime --dir . --dir "$sources::lib/rustlib/src/rust" bin/urustc.wasm \\',
-            '    --urustc-build-sysroot',
-            'Then run wasmtime --dir . bin/urustc.wasm --edition=2024 --crate-type=lib example.rs',
+            '    --target wasm32-wasip1 --urustc-build-sysroot',
+            'Then build a program with the C library of a WASI SDK, which WASI_SDK_PATH names:',
+            '  wasmtime --dir . --dir "$WASI_SDK_PATH::/sdk" --env WASI_SDK_PATH=/sdk \\',
+            '    bin/urustc.wasm --target wasm32-wasip1 --edition=2024 example.rs',
+            'Without --target, both commands are for x86-64 Linux, where it compiles libraries only.',
             'A program that nests deeply can need wasmtime -W max-wasm-stack=16777216.']
 
 

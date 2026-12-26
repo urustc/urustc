@@ -26,8 +26,11 @@ local to this build. It needs no PGO data.
 
 ## Compile Rust
 
+This part is about the compiler as a module. For Rust programs as modules, see
+[Compile Rust on Linux](releases.md#compile-rust-on-linux).
+
 `urustc.wasm` takes the options of the native `urustc`, compiles for x86-64
-Linux and writes the same files. Its sysroot is the working folder, unless
+Linux by default and writes the same files. Its sysroot is the working folder, unless
 `--sysroot` names another. Build the standard library there once. The Rust
 sources need a `--dir` option of their own, because Wasmtime does not follow a
 symbolic link out of a folder that it was given. The folders above that name have
@@ -43,8 +46,18 @@ wasmtime --dir . urustc.wasm --edition=2024 --crate-type=lib -O example.rs
 The first command compiles one library after the other. Libraries that a native
 `urustc` installed serve as well.
 
+It links modules without another program, so it compiles programs for WASI from
+start to end. It takes the C library from a WASI SDK, in a folder of its own:
+
+```sh
+wasmtime --dir . --dir "$sources::lib/rustlib/src/rust" urustc.wasm --target wasm32-wasip1 --urustc-build-sysroot
+wasmtime --dir . --dir "$WASI_SDK_PATH::/sdk" --env WASI_SDK_PATH=/sdk \
+  urustc.wasm --target wasm32-wasip1 --edition=2024 -O hello.rs
+wasmtime hello.wasm
+```
+
 A WASI command cannot start other programs. `urustc.wasm` therefore refuses to
-link a program, a `cdylib` or a `proc-macro` crate, and to expand a procedural
+link a program, a `cdylib` or a `proc-macro` crate for Linux, and to expand a procedural
 macro. `--emit=metadata` and `--emit=llvm-ir` work for those crate types too. A
 module has at most 4 GB of memory, so a crate with more initialized data is refused.
 
@@ -54,8 +67,9 @@ function that calls itself hundreds of times, needs more, for example
 `-W max-wasm-stack=16777216`.
 
 `python3 tools/check_wasm_rust.py native/bin wasm/bin` compares the modules with native
-commands of the same revision. Both `urustc` commands build the standard library, and
-at `-O0` and `-O3` programs of every Rust lesson that has hosted ones. The `urc`
+commands of the same revision. Both `urustc` commands build the standard library for
+x86-64 Linux and for WASI, and at `-O0` and `-O3` programs of every Rust lesson that has
+hosted ones. Those of `rust-wasi` they link into modules. The `urc`
 commands compile sizes that need more than 32 bits. The release workflow runs it on
 the finished downloads.
 
