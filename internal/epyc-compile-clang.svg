@@ -1,5 +1,5 @@
-<svg data-original-label="Internal C++ O3 compile vs clang; AMD EPYC 7763 64-Core Processor; revision 86c82ad8d7b26c118e57cb88064a9fee371e9a58" data-original-message="5.87×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Internal C++ O3 compile vs clang; AMD EPYC 7763 64-Core Processor; revision 86c82ad8d7b26c118e57cb88064a9fee371e9a58; measured 86c82ad8d7b26c118e57cb88064a9fee371e9a58; 3 commits behind main: 5.87×">
-  <title>Internal C++ O3 compile vs clang; AMD EPYC 7763 64-Core Processor; revision 86c82ad8d7b26c118e57cb88064a9fee371e9a58; measured 86c82ad8d7b26c118e57cb88064a9fee371e9a58; 3 commits behind main: 5.87×</title>
+<svg data-original-label="Internal C++ O3 compile vs clang; AMD EPYC 7763 64-Core Processor; revision e37f23a84bda9bf303ca9a628720869e79cecc42" data-original-message="5.87×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="Internal C++ O3 compile vs clang; AMD EPYC 7763 64-Core Processor; revision e37f23a84bda9bf303ca9a628720869e79cecc42; measured e37f23a84bda9bf303ca9a628720869e79cecc42; 0 commits behind main: 5.87×">
+  <title>Internal C++ O3 compile vs clang; AMD EPYC 7763 64-Core Processor; revision e37f23a84bda9bf303ca9a628720869e79cecc42; measured e37f23a84bda9bf303ca9a628720869e79cecc42; 0 commits behind main: 5.87×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
