@@ -148,7 +148,7 @@ impl Lower<'_> {
         else {
             return Ok(());
         };
-        if c_abi.is_foreign_to_target() {
+        if c_abi.is_microsoft(self.platform) {
             return Err(MICROSOFT_CONVENTION);
         }
         for &param in self.typed.types.list(params) {

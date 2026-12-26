@@ -5,7 +5,7 @@
   "panic_strategy": "abort",
   "also_test_installed_o3": true,
   "source": "spec/refusals/main.rs",
-  "source_sha256": "aa6bad3a036cb18e5add0ac892b375c03f231d3e2f8b0f188f316af46904eee5",
+  "source_sha256": "e32dbe77d7c8c31b075805653b714835a05d60840e8b381cb3c20bef7da0ae6a",
   "opponents": [
     {
       "cfg": "x86_module",
@@ -18,6 +18,22 @@
     {
       "cfg": "unknown_extension",
       "oracle": "target feature is invalid or forbidden for this target"
+    },
+    {
+      "cfg": "x86_function",
+      "oracle": "this calling convention is not supported for the current target"
+    },
+    {
+      "cfg": "x86_pointer",
+      "oracle": "this calling convention is not supported for the current target"
+    },
+    {
+      "cfg": "x86_block",
+      "oracle": "this calling convention is not supported for the current target"
+    },
+    {
+      "cfg": "arm32_function",
+      "oracle": "this calling convention is not supported for the current target"
     },
     {
       "cfg": "frame_register",

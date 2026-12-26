@@ -84,6 +84,8 @@ Rust functions may call each other as you like. An `extern "C"` function follows
   keep both words in registers. Almost every Rust function gains from it.
 - Bits above a small integer are undefined. The function that reads one extends it.
   On x86-64 the caller did.
+- `"efiapi"` is the same convention under another name. `"sysv64"` and `"win64"` exist
+  on x86-64 only: refuse them here (E0570).
 
 [`calls`](../../validation/suite/rust-aarch64/tests/spec/calls/main.rs) and
 [`results`](../../validation/suite/rust-aarch64/tests/spec/results/main.rs) call through
@@ -175,7 +177,7 @@ this one.
 - **Linker.** Use the one in `-Clinker`, with the words of `-Clink-arg`.
 - **Assembly.** `asm!`, `naked_asm!` and `global_asm!` follow the table above.
   [`refusals`](../../validation/suite/rust-aarch64/tests/spec/refusals/main.rs) has one
-  `cfg` for each mistake.
+  `cfg` for each mistake, and for each convention of another target.
 - **Atomics.** All widths up to 128 bits and all orderings work on every Arm64 processor. In
   a function with `lse` they may use its instructions.
 - **Cargo.** `cargo run --target` compiles build scripts and macros for the host and the

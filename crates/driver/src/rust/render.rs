@@ -112,6 +112,7 @@ impl Diagnostic {
 pub fn code(message: &str, span: Option<&Span>) -> Option<&'static str> {
     match message {
         "an executable requires a root main function" => Some("E0601"),
+        "this calling convention is not supported for the current target" => Some("E0570"),
         // A path's own codes depend on what its prefix names.
         "unresolved value name" if span.is_some_and(|span| !span.in_path) => Some("E0425"),
         _ if message.starts_with("couldn't find crate `") => Some("E0461"),

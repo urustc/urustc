@@ -14,6 +14,20 @@ fn wide() {}
 #[target_feature(enable = "neon,armv7")]
 fn older() {}
 
+#[cfg(x86_function)]
+extern "sysv64" fn other() {}
+
+#[cfg(x86_pointer)]
+type Other = extern "win64" fn();
+
+#[cfg(x86_block)]
+unsafe extern "sysv64-unwind" {
+    fn other();
+}
+
+#[cfg(arm32_function)]
+extern "aapcs" fn other() {}
+
 fn assembly(value: u64) -> u64 {
     let result;
     unsafe {

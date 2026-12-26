@@ -36,7 +36,10 @@ pub const RAW_STRENGTHEN: &str = "raw pointer coercion cannot strengthen mutabil
 pub const STATIC_SAFETY: &str = "static safety qualifier requires a foreign declaration";
 pub const CONVENTION: &str = "incompatible callable convention or safety";
 pub const MUT_STATIC: &str = "mutable static access requires an unsafe context";
-pub const UNSUPPORTED_ABI: &str = "unsupported callable ABI";
+/// A convention that no target of this compiler has, or no stable program.
+const UNSUPPORTED_ABI: &str = "unsupported callable ABI";
+/// One of another target (rustc E0570).
+const ABI_OF_OTHER_TARGET: &str = "this calling convention is not supported for the current target";
 pub const UNION_FIELD: &str = "union field access requires an unsafe context";
 pub const UNION_PATTERN: &str = "union pattern access requires an unsafe context";
 pub const FOREIGN_STATIC: &str = "foreign static access requires an unsafe context";
@@ -397,7 +400,7 @@ impl Cx<'_> {
     /// The convention an item's or block's ABI string selects: none is
     /// C's, `"Rust"` Rust's, and another its own ([`ty::Conv`]), of the C
     /// family where it is C's on this target; one the target has not is
-    /// the reference's "unsupported callable ABI" at the string.
+    /// an error at the string.
     pub(super) fn selects_conv(
         &self,
         def: u32,
@@ -416,9 +419,7 @@ impl Cx<'_> {
             {
                 Ok(ty::Conv::Rust)
             }
-            Some(abi) => self
-                .c_family(file, abi)
-                .ok_or_else(|| self.error(file, abi, UNSUPPORTED_ABI)),
+            Some(abi) => self.c_family(file, abi),
         }
     }
 
@@ -497,15 +498,34 @@ impl Cx<'_> {
         matches!(source.ast.node(abi).kind, Kind::Literal(lit) if source.ast.literal_value(&source.text, lit) == Literal::Str(name))
     }
 
-    /// The C-family convention an ABI string names ([`ty::Conv::of_c_family`]).
-    pub(super) fn c_family(&self, file: u32, abi: NodeId) -> Option<ty::Conv> {
+    /// The C-family convention that an ABI string names, if the target has it.
+    pub(super) fn c_family(&self, file: u32, abi: NodeId) -> TResult<ty::Conv> {
         let source = &self.k.files[file as usize];
-        match source.ast.node(abi).kind {
+        let name = match source.ast.node(abi).kind {
             Kind::Literal(lit) => match source.ast.literal_value(&source.text, lit) {
-                Literal::Str(name) => ty::Conv::of_c_family(name),
-                _ => None,
+                Literal::Str(name) => name,
+                _ => "",
             },
-            _ => None,
+            _ => "",
+        };
+        let platform = self.expansion.config.platform;
+        match ty::Conv::of_c_family(name) {
+            Some(conv) if conv.is_of(platform) => Ok(conv),
+            Some(_) => Err(self.error(file, abi, ABI_OF_OTHER_TARGET)),
+            None => {
+                let other = matches!(
+                    name.strip_suffix("-unwind").unwrap_or(name),
+                    "aapcs" | "fastcall" | "stdcall" | "thiscall"
+                );
+                Err(self.error(
+                    file,
+                    abi,
+                    match other {
+                        true => ABI_OF_OTHER_TARGET,
+                        false => UNSUPPORTED_ABI,
+                    },
+                ))
+            }
         }
     }
 }

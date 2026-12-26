@@ -224,7 +224,7 @@ impl Lower<'_> {
         self.f.c_abi = c_abi;
         let tail = Role::Parameter(self.typed.types.list(list).len() as u32);
         self.f.variadic = conv.is_variadic().then_some(tail);
-        if conv.is_foreign_to_target() {
+        if conv.is_microsoft(self.platform) {
             self.c_signature(signature)
                 .map_err(|message| LowerError::new(record.source.0, 0, message))?;
         }

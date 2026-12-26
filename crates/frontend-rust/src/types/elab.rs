@@ -2180,15 +2180,11 @@ impl Cx<'_> {
         // The Rust ABI, written or not, C's, `extern` alone or `extern
         // "C"` (the convention, checked at coercions as the reference
         // does; `clone-foreign-pointer-reject`), or another the target
-        // has ([`ty::Conv`]). Another is the reference's "unsupported
-        // callable ABI" at its string.
+        // has ([`ty::Conv`]).
         let conv = match fn_ty.abi {
             Some(abi) if self.is_rust_abi(file, abi) => ty::Conv::Rust,
             Some(abi) if self.rust_call_pointer(file, abi) => ty::Conv::RustCall,
-            Some(abi) => match self.c_family(file, abi) {
-                Some(conv) => conv,
-                None => return Err(self.error(file, abi, super::foreign::UNSUPPORTED_ABI)),
-            },
+            Some(abi) => self.c_family(file, abi)?,
             None => ty::Conv::of(fn_ty.is_extern),
         };
         let ast = &self.k.files[file as usize].ast;

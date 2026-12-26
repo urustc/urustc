@@ -140,6 +140,21 @@ unsafe extern "C" {
     safe fn count(first: u64) -> Three;
 }
 
+// UEFI has Microsoft's convention on x86-64, and the usual one here.
+#[allow(clashing_extern_declarations)]
+unsafe extern "efiapi" {
+    #[link_name = "keep"]
+    safe fn firmware(point: Point, pair: Pair, last: u16) -> Point;
+}
+
+extern "efiapi" fn sums(three: Three, pair: Pair, point: Point) -> Three {
+    Three(
+        three.0 + pair.0,
+        three.1 + pair.1 as u64,
+        three.2 + point.2 as u64,
+    )
+}
+
 /// The same from the other side: assembly calls this with `x0` to `x7`, `d0` to `d7` and the
 /// stack filled in.
 extern "C" fn callee(
@@ -273,4 +288,14 @@ fn main() {
         counted.1 != 41 && !own.is_null()
     );
     println!("{}", call());
+    let point = Point(1.0, 2.0, 3.0);
+    assert_eq!(firmware(point, Pair(4, 5), 6), point);
+    println!(
+        "UEFI: {:?} {} {}",
+        single(3),
+        general(1)[0],
+        general(3)[2] as u16
+    );
+    let sums: extern "efiapi" fn(Three, Pair, Point) -> Three = std::hint::black_box(sums);
+    println!("{:?}", sums(Three(1, 2, 3), Pair(10, 20), point));
 }

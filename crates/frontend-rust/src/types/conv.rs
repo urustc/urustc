@@ -1,13 +1,15 @@
 //! Callable conventions: the ABI a signature selects.
 
+use crate::configuration::Platform;
+
 /// A signature's calling convention: Rust's, or one of the C family, each
 /// also with a variadic tail after its fixed parameters (only a foreign
 /// declaration or a pointer type has one). `"C-unwind"`, `"sysv64"`,
 /// `"system"` and `"cdecl"` and their unwinding forms are distinct type
-/// identities that lower as C's on x86-64 Linux: panics abort. `"win64"`
-/// and `"efiapi"` are types as well, whose functions the backend has no
-/// convention for ([`Conv::is_foreign_to_target`]). The discriminant is
-/// the metadata byte.
+/// identities that lower as C's on Linux: panics abort. `"win64"` is a
+/// type as well, whose functions the backend has no convention for, and
+/// on x86-64 so is `"efiapi"` ([`Conv::is_microsoft`]). The discriminant
+/// is the metadata byte.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Conv {
     #[default]
@@ -83,8 +85,24 @@ impl Conv {
 
     /// Whether functions of this convention pass their arguments as
     /// Microsoft's x64 convention does.
-    pub fn is_foreign_to_target(self) -> bool {
-        matches!(self, Conv::Win64 | Conv::Win64Unwind | Conv::Efiapi)
+    pub fn is_microsoft(self, platform: Platform) -> bool {
+        platform == Platform::X86_64Linux
+            && matches!(self, Conv::Win64 | Conv::Win64Unwind | Conv::Efiapi)
+    }
+
+    /// Whether `platform` has this convention: those named after x86-64
+    /// are only there.
+    pub fn is_of(self, platform: Platform) -> bool {
+        platform == Platform::X86_64Linux
+            || !matches!(
+                self,
+                Conv::Sysv64
+                    | Conv::Sysv64Variadic
+                    | Conv::Sysv64Unwind
+                    | Conv::Sysv64UnwindVariadic
+                    | Conv::Win64
+                    | Conv::Win64Unwind
+            )
     }
 
     /// Whether an unwind may cross this C-family convention (rustc's
