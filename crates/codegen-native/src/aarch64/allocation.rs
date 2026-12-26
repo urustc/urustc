@@ -7,6 +7,7 @@ use super::aarch64_lifetimes_h::{
 };
 use super::aarch64_mir_h::kLeafKept;
 use super::aarch64_selector_h::{CallLayout, CallRegisters, HeldConstant, Selector};
+use super::aarch64_unused::unused_instructions;
 use super::allocation_cpp::Error;
 use super::function_ir_cpp::build_cfg_light_with_no_eh;
 use super::function_ir_h::{
@@ -1379,12 +1380,16 @@ impl Selector<'_> {
         vector::assign(&mut self.vectors_, count, kNoId)?;
         vector::assign(&mut self.homes_, count, kNoId)?;
         if self.level_ == 0 {
+            self.unused_ = unused_instructions(self.body_)?;
             self.plan_slots()?;
             if self.dynamic_stack_ {
                 let offset = self.reserve(8, 8)?;
                 vector::push(&mut self.preserved_, (28, offset))?;
             }
             for (slot, temp) in self.homes_.iter_mut().zip(&self.body_.temps) {
+                if self.unused_.get(temp.def as usize) == Some(&true) {
+                    continue;
+                }
                 let ty = temp.r#type;
                 *slot = reserve_frame(
                     &mut self.frame_,

@@ -85,6 +85,7 @@ impl<'a> Selector<'a> {
             vectors_: Vec::new(),
             call_result_slots_: Vec::new(),
             uses_: Vec::new(),
+            unused_: Vec::new(),
             preserved_: Vec::new(),
             preserved_fp_: Vec::new(),
             phis_: Default::default(),

@@ -90,6 +90,8 @@ pub mod aarch64_selector_h;
 pub mod aarch64_shrink_wrap_cpp;
 #[path = "aarch64/shrink_wrap.rs"]
 pub mod aarch64_shrink_wrap_h;
+#[path = "aarch64/unused.rs"]
+mod aarch64_unused;
 #[path = "aarch64/unwind.rs"]
 pub mod aarch64_unwind_cpp;
 #[path = "aarch64/variadic.rs"]

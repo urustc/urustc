@@ -285,6 +285,11 @@ next eight-byte-aligned slot. A true `__int128` keeps its 16-byte
 alignment. The member-function-pointer ABI fixture checks fixed,
 stacked and variadic arguments across both compilers.
 
+Without optimization, still leave out a calculation whose result nothing
+reads, and in turn what only it used. Rust programs name constants and
+foreign statics that they never use, and a reference to an undefined symbol
+would keep them from linking. Keep volatile loads.
+
 ### Code quality
 
 Use the Arm quality lane as you used PA34's native backend quality tests.

@@ -42,6 +42,8 @@ pub struct Selector<'a> {
     pub(super) preserved_: Vec<(u32, u32)>,
     pub(super) call_result_slots_: Vec<u32>,
     pub(super) uses_: Vec<u32>,
+    /// Instructions that need no code, known without optimization only.
+    pub(super) unused_: Vec<bool>,
     pub(super) vectors_: Vec<u32>,
     pub(super) registers_: Vec<u32>,
     pub(super) homes_: Vec<u32>,

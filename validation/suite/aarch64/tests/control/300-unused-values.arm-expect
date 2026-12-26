@@ -1,0 +1,15 @@
+{
+  "lowir": true,
+  "hosted": true,
+  "units": [
+    "300-unused-values.t.1"
+  ],
+  "commands": [
+    {
+      "exit": 0,
+      "stdout": ""
+    }
+  ],
+  "target": "aarch64-linux-gnu",
+  "apple_replay": true
+}
