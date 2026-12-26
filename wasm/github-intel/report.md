@@ -1,3 +1,3 @@
 # Wasm32 benchmark details
 
-[Standard comparison](standard/summary.md) · [Every kernel and metric](standard/wasm.md) · [Raw CI observations](https://github.com/urustc/urustc/actions/runs/51958269902)
+[Standard comparison](standard/summary.md) · [Every kernel and metric](standard/wasm.md) · [Raw CI observations](https://github.com/urustc/urustc/actions/runs/51965126388)
