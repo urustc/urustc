@@ -1049,6 +1049,7 @@
     "pa32/tests/hosted-nested-niches.json",
     "pa32/tests/hosted-nonzero-char.json",
     "pa32/tests/hosted-offset-niches.json",
+    "pa32/tests/hosted-slice-length.json",
     "pa32/tests/hosted-record-niches.json",
     "pa32/tests/hosted-shared-payload.json",
     "pa33/tests/hosted-allocator-attribute-lints.json",
