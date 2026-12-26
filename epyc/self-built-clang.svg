@@ -1,5 +1,5 @@
-<svg data-original-label="codegen speed vs clang" data-original-message="1.04×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="codegen speed vs clang; AMD EPYC 7763 64-Core Processor; measured 673fb43de475dfdff9623a74b5c2f6f527c008c3; 16 commits behind main: 1.04×*">
-  <title>codegen speed vs clang; AMD EPYC 7763 64-Core Processor; measured 673fb43de475dfdff9623a74b5c2f6f527c008c3; 16 commits behind main: 1.04×*</title>
+<svg data-original-label="codegen speed vs clang" data-original-message="1.04×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="codegen speed vs clang; AMD EPYC 7763 64-Core Processor; measured 18b59250a409f95841f5ea0e9d02cf73e816c902; 14 commits behind main: 1.04×*">
+  <title>codegen speed vs clang; AMD EPYC 7763 64-Core Processor; measured 18b59250a409f95841f5ea0e9d02cf73e816c902; 14 commits behind main: 1.04×*</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
