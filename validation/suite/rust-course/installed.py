@@ -3,6 +3,7 @@
 The suites of whole programs give the compiler the command line that people and
 Cargo give rustc. The compiler first builds its own sysroot from the Rust sources.
 """
+import contextlib
 import hashlib
 import json
 import os
@@ -89,10 +90,14 @@ def shown(data):
 
 def prune(folder):
     """Removes all but the installations used last."""
-    found = sorted(folder.glob('*/used'), key=lambda path: path.stat().st_mtime, reverse=True)
-    for used in found[KEPT:]:
-        if time.time() - used.stat().st_mtime > IDLE:
-            shutil.rmtree(used.parent)
+    found = []
+    for used in folder.glob('*/used'):
+        # Another suite may be removing the same ones.
+        with contextlib.suppress(FileNotFoundError):
+            found.append((used.stat().st_mtime, used.parent))
+    for last, root in sorted(found, reverse=True)[KEPT:]:
+        if time.time() - last > IDLE:
+            shutil.rmtree(root, ignore_errors=True)
 
 
 def install(compiler, last=None, folder=None):
