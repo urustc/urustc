@@ -59,40 +59,32 @@ fn symbols(input: &mut Cursor<'_>, object: &mut Object) -> Result<(), Error> {
     Ok(())
 }
 
+/// The last of `items`, in the order of their section, whose chunk starts at
+/// `offset` or before. An imported function has an empty chunk at the start.
+fn last_before<T>(items: &[T], offset: u32, chunk: fn(&T) -> &ObjectChunk) -> Option<usize> {
+    let after = items.partition_point(|item| chunk(item).section_offset <= offset);
+    after.checked_sub(1)
+}
+
 fn find_chunk(object: &mut Object, section: u8, offset: u32) -> Option<&mut ObjectChunk> {
-    if section == 10 {
-        for function in &mut object.functions {
-            if !function.imported
-                && offset >= function.code.section_offset
-                && u64::from(offset)
-                    < u64::from(function.code.section_offset)
-                        + function.code.bytes.data.len() as u64
-            {
-                return Some(&mut function.code);
-            }
+    let chunk = match section {
+        10 => {
+            let at = last_before(&object.functions, offset, |function| &function.code)?;
+            &mut object.functions[at].code
         }
-    } else if section == 11 {
-        for data in &mut object.data {
-            if offset >= data.contents.section_offset
-                && u64::from(offset)
-                    < u64::from(data.contents.section_offset)
-                        + data.contents.bytes.data.len() as u64
-            {
-                return Some(&mut data.contents);
-            }
+        11 => {
+            let at = last_before(&object.data, offset, |data| &data.contents)?;
+            &mut object.data[at].contents
         }
-    } else if section == 6 {
-        for global in &mut object.global_definitions {
-            if offset >= global.initializer.section_offset
-                && u64::from(offset)
-                    < u64::from(global.initializer.section_offset)
-                        + global.initializer.bytes.data.len() as u64
-            {
-                return Some(&mut global.initializer);
-            }
+        6 => {
+            let globals = &object.global_definitions;
+            let at = last_before(globals, offset, |global| &global.initializer)?;
+            &mut object.global_definitions[at].initializer
         }
-    }
-    None
+        _ => return None,
+    };
+    let end = u64::from(chunk.section_offset) + chunk.bytes.data.len() as u64;
+    (u64::from(offset) < end).then_some(chunk)
 }
 
 pub fn read_linking(input: &mut Cursor<'_>, object: &mut Object) -> Result<(), Error> {
