@@ -279,7 +279,7 @@ FILES
     rust_report obj/rust-codegen
     exit "$status"
     ;;
-  rust-std|rust-crates|rust-runtime)
+  rust-std|rust-crates|rust-runtime|rust-wasm)
     evidence <<FILES
 obj/$1/*.json
 obj/$1/*.md
@@ -290,6 +290,11 @@ FILES
     jobs=(--jobs "$(nproc)")
     if [[ $1 == rust-std ]]; then
       jobs=()
+    elif [[ $1 == rust-wasm ]]; then
+      apt-get install -y --no-install-recommends xz-utils
+      perl scripts/install_wasm_tools.pl --prefix obj/wasm-tools
+      export PATH="$PWD/obj/wasm-tools/bin:$PATH" WASI_SDK_PATH="$PWD/obj/wasm-tools/wasi-sdk"
+      rustup target add wasm32-wasip1
     fi
     status=0
     python3 ../../tools/rust_benchmarks.py "${1#rust-}" --compiler dev/urustc \

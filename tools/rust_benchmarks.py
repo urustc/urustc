@@ -5,6 +5,7 @@ codegen     Compile and run the programs of benchmarks/rust-codegen.
 std         Build the standard library with rustc and with urustc.
 crates      Compile the well-known crates of rustc-perf.
 runtime     Compile and run the runtime benchmarks of rustc-perf.
+wasm        Compile the same benchmarks for WASI, and run them in Wasmtime.
 arm         Compile the same benchmarks for Arm64, without running them.
 time        Run the programs that `arm` left, on Arm64, and complete its result.
 report      Write a result's report, with the change since the last published result.
@@ -30,6 +31,7 @@ sys.path[1:1] = [str(SOURCE / 'scripts'), str(SOURCE / 'rust-course')]
 import benchmark_hosts as hosts
 import benchmark_timing as timing
 from cargo_suite import Pinned
+import cross
 from godot_results import git_history
 from installed import Target, clean_environment, install, install_for
 import library_benchmark_badges as badges
@@ -61,7 +63,7 @@ BUILD_TIMEOUT = 3600
 LARGEST, FURTHEST = 12, 8
 # A change below this is not listed: of a count, and of the CPU time of a single crate.
 NOTABLE, NOTABLE_TIME = 0.02, 0.1
-ARM = 'aarch64-unknown-linux-gnu'
+ARM, WASI = 'aarch64-unknown-linux-gnu', 'wasm32-wasip1'
 # Where the sources from rustc-perf stay between runs.
 CACHE = ROOT / 'target/rustc-perf'
 
@@ -171,7 +173,7 @@ def measured(args):
     extra_meta = dict(measure=args.measure, jobs=args.jobs)
     if hasattr(args, 'blocks'):
         extra_meta['blocks'] = args.blocks
-    if args.suite in ('rust-crates', 'rust-runtime', 'rust-arm'):
+    if args.suite in ('rust-crates', 'rust-runtime', 'rust-wasm', 'rust-arm'):
         extra_meta['rustc_perf_commit'] = rustc_perf.manifest()['source']['commit']
     document = dict(schema=1, suite=args.suite, status='complete',
                     metadata=metadata(args.compiler, pinned, **extra_meta))
@@ -277,12 +279,22 @@ def crates(args, document, directory, pinned):
     judged(document, document['crates'], {level: f'compile-O{level}' for level in LEVELS}, lambda row: row['cpu']['ratio'])
 
 
-def runtime(args, document, directory, pinned):
+def runtime(args, document, directory, pinned, *options):
     driver, document['sysroot'] = installed(args, directory)
     document['programs'] = script(args, directory, 'rust-runtime', driver, pinned.rustc, '--cache', args.cache, '--logs',
                                   args.output / 'logs', '--jobs', str(args.jobs), '--blocks', str(args.blocks),
-                                  '--build-level', '0')['rows']
+                                  '--build-level', '0', *options)['rows']
     judge_programs(document)
+
+
+def wasm(args, document, directory, pinned):
+    """The same for modules, which Wasmtime compiles before their clock starts."""
+    if not os.environ.get('WASI_SDK_PATH'):
+        raise ValueError('modules need the C library of a WASI SDK, which WASI_SDK_PATH names')
+    runner, *_ = cross.tool(WASI, 'RUNNER', cross.RUNNERS[WASI])
+    document['metadata']['host'] = subprocess.check_output([runner, '--version'], text=True).strip()
+    install_for(args.compiler.resolve(), Target(WASI, (), ()), directory / 'toolchains')
+    runtime(args, document, directory, pinned, '--target', WASI, f'--runner={runner} run')
 
 
 def arm(args, document, directory, pinned):
@@ -340,6 +352,7 @@ SUITES = {
     'rust-std': (standard_library, 'Building Rust’s standard library', unit_measure, reports.standard_library),
     'rust-crates': (crates, 'Compiling well-known crates', unit_measure, reports.crates),
     'rust-runtime': (runtime, 'Compiling and running programs of well-known crates', unit_measure, reports.runtime),
+    'rust-wasm': (wasm, 'Compiling and running programs of well-known crates for WASI', lambda: 'cpu', reports.runtime),
     'rust-arm': (arm, 'Running programs of well-known crates on Arm64', lambda: 'cpu', reports.runtime)}
 
 
@@ -394,7 +407,7 @@ def _workload_ratios(document):
             key = f'compile-O{row["level"]}'
             by_level.setdefault(key, {})[row['name']] = row['cpu']['ratio'] if row.get('status') == 'ok' else None
         return by_level
-    if suite == 'rust-runtime':
+    if suite in ('rust-runtime', 'rust-wasm'):
         by_level = {}
         for row in document.get('programs', []):
             costs = row.get('compile') or {}
@@ -462,7 +475,8 @@ def markdown(document):
              f'Measured compiler: urustc at `{data["revision"][:9]}`{" with local changes" if data["dirty"] else ""}. '
              f'Reference: {data["rustc"]}. CPU: {data["cpu"]}. Jobs: {data["jobs"]}.', '']
     if linker := data.get('linker'):
-        lines += [f'Both compilers use `{linker["version"]}` (rust-lld SHA-256 `{linker["sha256"]}`).', '']
+        who = 'Both compilers use' if document['suite'] != 'rust-wasm' else 'urustc links modules itself. rustc uses'
+        lines += [f'{who} `{linker["version"]}` (rust-lld SHA-256 `{linker["sha256"]}`).', '']
     if built_on := data.get('built_on'):
         lines += [f'The programs were compiled on {built_on}, which is what the cost of compiling refers to.', '']
     if document['status'] != 'complete':
@@ -541,7 +555,7 @@ def main():
         elif name == 'rust-std':
             command.add_argument('--blocks', type=int, default=1, help='blocks of four builds of the library')
             command.set_defaults(jobs=1)
-        elif name in ('rust-crates', 'rust-runtime', 'rust-arm'):
+        elif name in ('rust-crates', 'rust-runtime', 'rust-wasm', 'rust-arm'):
             command.add_argument('--jobs', type=int, required=True, help='compilations at once in the cold builds')
             command.add_argument('--cache', type=Path, default=CACHE, help='a folder for the fetched sources')
             if name == 'rust-arm':

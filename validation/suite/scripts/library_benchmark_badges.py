@@ -16,7 +16,8 @@ RUST = {'rust-self-build': ('Building urustc with rustc and with urustc', RUST_S
         'rust-codegen': ('Rust code generation', RUST_SPEEDS),
         'rust-std': ('Building Rust’s standard library', ('compile-O3',)),
         'rust-crates': ('Compiling well-known crates', ('compile-O0', 'compile-O3')),
-        'rust-runtime': ('Compiling and running programs of well-known crates', RUST_SPEEDS)}
+        'rust-runtime': ('Compiling and running programs of well-known crates', RUST_SPEEDS),
+        'rust-wasm': ('Compiling and running programs of well-known crates for WASI', RUST_SPEEDS)}
 MOVED_MARK = '†'
 NEUTRAL = '475569'
 
@@ -54,13 +55,13 @@ def _validate_rust_inventory(workload, document):
         levels = ('0', '3')
         passed, ratio = (lambda row: row.get('status') == 'ok'), (lambda row: row['cpu']['ratio'])
         speeds = {f'compile-O{level}': (level, passed, ratio) for level in levels}
-    elif workload == 'rust-runtime':
+    elif workload in ('rust-runtime', 'rust-wasm'):
         rows = document.get('programs')
         if not isinstance(rows, list):
-            raise ValueError('rust-runtime result missing programs list')
+            raise ValueError(f'{workload} result missing programs list')
         declared = list(manifest['programs'])
         if any(row.get('status') == 'ok' and row.get('level') == '3' and not row.get('benchmarks') for row in rows):
-            raise ValueError('rust-runtime ok program missing benchmarks')
+            raise ValueError(f'{workload} ok program missing benchmarks')
         speeds = {'runtime': ('3', lambda row: row.get('status') == 'ok', _run_ratio)}
         # Results up to v0.16.2 have no speeds of compiling, and a host may keep one for long.
         if document.get('failures', {}).keys() != {'runtime'}:

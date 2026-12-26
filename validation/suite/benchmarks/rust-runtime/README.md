@@ -49,6 +49,25 @@ python3 tools/rust_benchmarks.py time target/rust-arm --iterations 1 \
 The job fails if one of the programs does. Its report is in the summary of the job and in
 the artifact `rust-arm64-timings`. Like the other native Arm results it has no badge.
 
+## On WASI
+
+The suite `rust-wasm` builds the programs for `wasm32-wasip1` and runs them in Wasmtime on
+the same machine. The C library comes from a WASI SDK. The
+[test tools](../../scripts/install_wasm_tools.pl) have one:
+
+```sh
+perl validation/suite/scripts/install_wasm_tools.pl --prefix target/wasm-tools
+export PATH="$PWD/target/wasm-tools/bin:$PATH" WASI_SDK_PATH="$PWD/target/wasm-tools/wasi-sdk"
+rustup target add wasm32-wasip1
+python3 tools/rust_benchmarks.py wasm --compiler target/release/urustc \
+  --output target/rust-wasm --jobs 4
+```
+
+A module sees neither a CPU clock nor a counter of instructions. It reports the time that
+passes, so nothing else may run on the machine. The host compiles a module before the
+module's clock starts. How fast the code is depends on that second compiler too: it undoes
+some of the differences between two modules and adds others.
+
 ## The programs
 
 | Program | Work |

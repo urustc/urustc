@@ -313,6 +313,17 @@ class Publication(TestCase):
         self.assertIn('4.00×', (self.target / 'rust-runtime/epyc-compile-O0-rustc.svg').read_text())
         self.assertIn('4.00×', (self.target / 'rust-runtime/epyc-compile-O3-rustc.svg').read_text())
 
+    def test_modules_are_a_suite_of_their_own(self):
+        document = dict(rust_runtime(failed=False), suite='rust-wasm')
+        document['metadata'] = dict(document['metadata'], host='wasmtime 1.2.3')
+        text = rust.markdown(document)
+        self.assertIn('wasmtime 1.2.3 runs them', text)
+        self.assertNotIn('Both compilers use', text)
+        self.publish(document)
+        self.assertIn('1.25×', (self.target / 'rust-wasm/epyc-runtime-rustc.svg').read_text())
+        past = rust.changes(document, [dict(document)])
+        self.assertIn(['Generated code at `-O3`', '1.250×', '1.250×', '+0.0%'], past['rows'])
+
     def test_a_program_that_compiles_and_then_fails_counts_as_compiled(self):
         document = rust_runtime(failed=False)
         svg = next(row for row in document['programs'] if row['name'] == 'svg' and row['level'] == '3')
@@ -375,6 +386,8 @@ class Measurements(TestCase):
         arm = linker.through('clang', '--target=aarch64-linux-gnu', '-fuse-ld=lld')
         self.assertEqual(arm.flags, ['-Clinker=clang', '-Clink-arg=--target=aarch64-linux-gnu', *expected])
         self.assertEqual((arm.identity, linker.flags), (linker.identity, expected))
+        # A module takes none of them: urustc has its own linker, and refuses options for another.
+        self.assertEqual((linker.unused().flags, linker.unused().identity), ([], linker.identity))
 
     def test_mismatched_measurement_is_rejected(self):
         report = self.folder / 'rows.json'

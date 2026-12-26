@@ -12,7 +12,7 @@ The programs come from rustc-perf at the commit of benchmarks/rustc-perf.json. T
 built unchanged, over the `benchlib` of this folder in the place of the original one.
 
 For another computer, `--target` and `--freeze` build the programs and keep them in a folder with their hashes. There
-`--frozen` runs those files, without any compiler.
+`--frozen` runs those files, without any compiler. With `--runner`, `--target` runs them here instead.
 """
 import argparse
 import importlib.util
@@ -70,10 +70,17 @@ def build(name, folder, label, level, args, directory):
     linker = args.linker
     if args.target:
         cargo_args += ['--target', args.target]
-        command = cross.tool(args.target, 'LINKER', cross.LINKERS[args.target])
+        made = directory / f'target/{args.target}/release'
         # lodepng's build script runs `make`, which knows no variable for one target.
-        env['CC'] = ' '.join(option for option in command if not option.startswith('-fuse-ld'))
-        linker, made = linker.through(*command), directory / f'target/{args.target}/release'
+        if args.target in cross.LINKERS:
+            command = cross.tool(args.target, 'LINKER', cross.LINKERS[args.target])
+            env['CC'] = ' '.join(option for option in command if not option.startswith('-fuse-ld'))
+            linker = linker.through(*command)
+        else:
+            # Each compiler links a module itself, and needs no C compiler for that.
+            sdk = os.environ['WASI_SDK_PATH']
+            env |= dict(WASI_SDK_PATH=sdk, CC=f'{sdk}/bin/clang --target={args.target}', AR=f'{sdk}/bin/llvm-ar')
+            linker = linker.unused()
     options = argparse.Namespace(workspace=folder, level=level, check=False, jobs=args.jobs, measure='cpu',
                                  linker=linker, cargo=cargo_args)
     directory.mkdir(parents=True)
@@ -84,7 +91,8 @@ def build(name, folder, label, level, args, directory):
     if args.logs:
         args.logs.mkdir(parents=True, exist_ok=True)
         (args.logs / f'{name}-O{level}-{label}-build.log').write_text(log)
-    program, kept = made / f'{name}-bench', directory / name
+    suffix = '.wasm' if (args.target or '').startswith('wasm32-') else ''
+    program, kept = made / f'{name}-bench{suffix}', directory / name
     cargo_failed = any(unit[0] == crates.costs.CARGO_FAILURE_NAME for unit in failed)
     if cargo_failed or not program.is_file():
         errs = crates.errors(log, folder)
@@ -269,11 +277,12 @@ def main():
     parser.add_argument('urustc', nargs='?', help='urustc with its libraries')
     parser.add_argument('rustc', nargs='?', help='the rustc of the pinned toolchain, with Cargo beside it')
     parser.add_argument('--cache', type=Path, help='a folder for the sources, which a later run uses again')
-    parser.add_argument('--target', choices=list(cross.LINKERS), help='build for this target; needs `--freeze`')
+    parser.add_argument('--target', choices=list(cross.RUNNERS),
+                        help='build for this target; needs `--freeze` or `--runner`')
     parser.add_argument('--freeze', type=Path, help='keep the built programs in this new folder and run none')
     parser.add_argument('--frozen', type=Path, help='run the programs of this folder; no compiler is needed')
     parser.add_argument('--runner', type=str.split, default=[],
-                        help='a command that runs the programs, such as an emulator; it checks answers, not speed')
+                        help='a command that runs the programs, such as an emulator, whose speed says little about a processor')
     parser.add_argument('--program', action='append', choices=known, help='default: every program')
     parser.add_argument('--level', action='append', help='an optimization level; default: 3')
     parser.add_argument('--build-level', action='append', default=[], help='a level at which the programs are compiled only')
@@ -285,8 +294,8 @@ def main():
     args = parser.parse_args()
     if not args.frozen and not (args.urustc and args.rustc and args.cache):
         parser.error('building the programs needs both compilers and --cache')
-    if args.target and not args.freeze:
-        parser.error('--target needs --freeze')
+    if args.target and not args.freeze and not args.runner:
+        parser.error('--target needs --freeze or --runner')
     linker = json.loads((args.frozen / FROZEN).read_text()).get('linker') if args.frozen else None
     if not args.frozen:
         args.linker = rust_linker.bundled(args.rustc)

@@ -31,6 +31,12 @@ class Linker:
         other.flags = [f'-Clinker={driver}', *options, *self.flags]
         return other
 
+    def unused(self):
+        """For a target whose programs the compilers link themselves."""
+        other = copy.copy(self)
+        other.flags = []
+        return other
+
     def cargo(self):
         """Keep a sysroot path with spaces in one argument."""
         return {'CARGO_ENCODED_RUSTFLAGS': '\x1f'.join(self.flags)}

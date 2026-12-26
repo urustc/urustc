@@ -201,6 +201,9 @@ def runtime(document):
              'numeric results are checksummed safely and must match; opaque or borrowed results are explicitly marked '
              f'unverified ({verified_total} verified, {unverified_total} unverified). A speed is the geometric mean '
              'over the programs, in which each program counts once.', '', *failures(rows, 'Programs')]
+    if host := document['metadata'].get('host'):
+        lines += [f'The programs are WebAssembly modules, and {host} runs them. A module sees no CPU clock, so the costs '
+                  'of running are the time that passes. The time in which the host compiles the module is not in them.', '']
     # Results up to v0.16.2 do not say how many units a build has.
     if any('units' in row for row in rows):
         lines += compilation(rows)
