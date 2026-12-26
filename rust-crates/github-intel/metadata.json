@@ -1,0 +1,1 @@
+{"revision":"673fb43de475dfdff9623a74b5c2f6f527c008c3","dirty":false,"cpu":"Intel(R) Xeon(R) 6975P-C","rustc":"rustc 1.98.0 (88d9e12ae 2026-08-18)","urustc_sha256":"722e1ca9ca4fa72e0cc69852def050f26172372cc20a845fa15e3a18a12a599c","measured_at":"2026-12-26T00:13:13+00:00","measure":"cpu","jobs":4,"blocks":1,"rustc_perf_commit":"f6508abb73c2cde84fc1aa5c27e8e6356a2cd823"}
