@@ -116,12 +116,14 @@ translation units use the regular AArch64 profile.
 
 ### Integrated AArch64 Linux assembly
 
-Compile the supplied `.S` input directly to ELF with the integrated
-assembler. Reuse PA29's macro, symbol and section rules. Preserve
-`#` as an immediate prefix and emit four bytes for `.word`. Support
-the register aliases, scalar and SIMD instructions, local branches,
-external calls and address relocations in the control. Any assembler that observes
-those rules can supply the separately compiled caller or callee.
+Compile the supplied `.S` input directly to ELF with the integrated assembler.
+Reuse PA29's macro, symbol and section rules. Preserve `#` as an immediate
+prefix and emit four bytes for `.word`, two for `.hword` and eight for `.xword`
+and `.dword`. `.inst` writes an instruction by its number.
+`300-data-directives` has all of them. Support the register aliases, scalar and
+SIMD instructions, local branches, external calls and address relocations in
+the control. Any assembler that observes those rules can supply the separately
+compiled caller or callee.
 
 Use the same assembler for file-scope and inline instructions in `-c` output. Keep macros
 defined by an earlier file-scope declaration available to the inline

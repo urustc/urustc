@@ -1273,19 +1273,19 @@ impl ExpressionSymbols for ModuleAssembler<'_> {
     }
 }
 
+/// The size of each value that the directive `name` writes, or zero for
+/// another directive. A word is four bytes on Arm, and `.inst` writes an
+/// instruction by its number.
 fn scalar_data_width(name: &[u8], target: Target) -> u32 {
-    if matches!(name, b".quad" | b".8byte") {
-        return 8;
+    match name {
+        b".xword" | b".dword" if is_aarch64(target) => 8,
+        b".word" | b".inst" if is_aarch64(target) => 4,
+        b".hword" if is_aarch64(target) => 2,
+        b".quad" | b".8byte" => 8,
+        b".long" | b".int" | b".4byte" => 4,
+        b".short" | b".word" | b".value" | b".2byte" => 2,
+        _ => u32::from(name == b".byte"),
     }
-    if matches!(name, b".long" | b".int" | b".4byte") || (name == b".word" && is_aarch64(target)) {
-        return 4;
-    }
-    if matches!(name, b".short" | b".word" | b".value" | b".2byte")
-        || (name == b".hword" && is_aarch64(target))
-    {
-        return 2;
-    }
-    u32::from(name == b".byte")
 }
 
 fn data_relocation_type(bytes: u32, relative: bool, target: Target) -> Result<u32, Error> {
