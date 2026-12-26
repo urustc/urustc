@@ -10,8 +10,6 @@ use super::data::{Target, Write};
 use crate::types::discr::panicked;
 use crate::types::ty::{self, TyId, TyKind};
 
-const WORD: u64 = 8;
-
 impl Lower<'_> {
     /// The fault of a call that starts a panic with argument list `args`
     /// in evaluation `e`.
@@ -31,7 +29,8 @@ impl Lower<'_> {
         match types.kind(t) {
             TyKind::Reference { referent, .. } if referent == ty::STR => {
                 let text = value.iter().find(|w| w.offset == 0)?;
-                let len = value.iter().find(|w| w.offset == WORD)?;
+                let word = self.word_size();
+                let len = value.iter().find(|w| w.offset == word)?;
                 self.text_at(text, len.bits as u64)
             }
             TyKind::Reference { referent, .. } => {

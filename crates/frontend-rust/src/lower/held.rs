@@ -40,7 +40,7 @@ impl Lower<'_> {
     fn scalar_of(&self, t: TyId) -> Option<(Ty, bool)> {
         match self.repr(t) {
             Some(Repr::Obj { abi: Some(ty), .. }) => {
-                Some((ty, ty.size() == self.typed.layouts.get(t).size))
+                Some((ty, ty.size(self.platform) == self.typed.layouts.get(t).size))
             }
             _ => None,
         }

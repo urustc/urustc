@@ -136,7 +136,7 @@ impl Lower<'_> {
             _ => None,
         };
         whole.map(|whole| match self.leaf(t) {
-            Leaf::One(ty) if ty.size() == size => ty,
+            Leaf::One(ty) if ty.size(self.platform) == size => ty,
             _ => whole,
         })
     }
@@ -153,7 +153,7 @@ impl Lower<'_> {
     /// crosses a call as.
     pub(super) fn load_whole(&mut self, t: TyId, ty: Ty, ptr: Operand) -> Operand {
         let layout = *self.typed.layouts.get(t);
-        match ty.size() > layout.size {
+        match ty.size(self.platform) > layout.size {
             true => self.load_odd(layout.size, ty, ptr),
             false => self.load_ptr(ty, ptr),
         }
@@ -185,9 +185,9 @@ impl Lower<'_> {
             return self.bin(BinOp::Or, Ty::I128, low, high);
         }
         let first = if size > 4 { Ty::U32 } else { Ty::U16 };
-        let (part, at) = match integer(size - first.size()) {
-            Some(part) => (part, first.size()),
-            None => (first, size - first.size()),
+        let (part, at) = match integer(size - first.size(self.platform)) {
+            Some(part) => (part, first.size(self.platform)),
+            None => (first, size - first.size(self.platform)),
         };
         let low = self.load_ptr(first, ptr);
         let low = self.resize(first, false, ty, low);
@@ -202,7 +202,7 @@ impl Lower<'_> {
     /// call as, at address `ptr`.
     pub(super) fn store_whole(&mut self, t: TyId, ty: Ty, value: Operand, ptr: Operand) {
         let layout = *self.typed.layouts.get(t);
-        if ty.size() <= layout.size {
+        if ty.size(self.platform) <= layout.size {
             return self.emit(Inst::StorePtr { ty, value, ptr });
         }
         let (mut ty, mut value, mut ptr) = (ty, value, ptr);
@@ -219,7 +219,7 @@ impl Lower<'_> {
         }
         // The largest integers first, each the low bytes of what is left.
         for part in [Ty::U32, Ty::U16, Ty::U8] {
-            let size = part.size();
+            let size = part.size(self.platform);
             if left < size {
                 continue;
             }

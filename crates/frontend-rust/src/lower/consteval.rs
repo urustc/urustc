@@ -31,6 +31,7 @@ use super::func::Frame;
 use super::machine::Slot;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::bodies::{Place, ProjKind, Role, Rvalue};
+use crate::configuration::Platform;
 use crate::literal::{FloatTy, softfloat};
 use crate::names::{FxMap, NONE};
 use crate::syntax::{BinOp, LitId, LitValue};
@@ -381,17 +382,18 @@ impl Lower<'_> {
         (from, to): (TyId, TyId),
         inner: &[Write],
     ) -> EResult<Option<Vec<Write>>> {
-        let meta = inner.iter().find(|w| w.offset == 8);
+        let word = self.word_size();
+        let meta = inner.iter().find(|w| w.offset == word);
         let meta = meta.map_or(NO_LEN, Write::meta);
         if let Some(table) = self.ev_table(e, v, to, meta)? {
             let mut out = inner.to_vec();
-            out.retain(|w| w.offset < 8);
-            out.push(Write::reloc(8, table, 0));
+            out.retain(|w| w.offset < word);
+            out.push(Write::reloc(word, table, 0, self.platform));
             return Ok(Some(out));
         }
         Ok(self.unsized_len(from, to)?.map(|len| {
             let mut out = inner.to_vec();
-            push_len(&mut out, len);
+            push_len(&mut out, len, self.platform);
             out
         }))
     }
@@ -481,9 +483,9 @@ impl Lower<'_> {
                     };
                     let len = get(receiver)?
                         .iter()
-                        .find(|w| w.offset == 8)
+                        .find(|w| w.offset == self.word_size())
                         .map_or(0, |w| w.bits);
-                    return Ok(Value::scalar(len, 8));
+                    return Ok(self.word_value(len as u64));
                 }
                 // A promotable `const fn`'s call runs its body.
                 if !self.is_ctor(def) && self.typed.is_promotable(self.k, def) {
@@ -584,7 +586,7 @@ impl Lower<'_> {
                 match self.ev_table(e, v, value.ty, p.len)? {
                     Some(table) => {
                         let mut out = self.ev_address(e, p, value.ty, place_ty)?;
-                        out.push(Write::reloc(8, table, 0));
+                        out.push(Write::reloc(self.word_size(), table, 0, self.platform));
                         out
                     }
                     None => self.ev_borrow(e, p, value.ty, place_ty)?,
@@ -603,7 +605,7 @@ impl Lower<'_> {
             }
             Rvalue::Len(place) => match self.ev_place(e, place)?.len {
                 NO_LEN => return Err(Stop::Unsupported),
-                len => return Ok(Value::scalar(u128::from(len), 8)),
+                len => return Ok(self.word_value(len)),
             },
             Rvalue::Validate(_) => Vec::new(),
             Rvalue::TextEq { .. } => return Err(Stop::Fault(TEXT_PATTERN)),
@@ -613,8 +615,18 @@ impl Lower<'_> {
                     // A whole graph's tracked procedure is named through
                     // its reification shim (std's `EMPTY_PANIC`).
                     Some(sym) => match self.reified_shim(sym, ty_of(item)) {
-                        Some(shim) => vec![Write::reloc(0, self.target(Target::Function(shim)), 0)],
-                        None => vec![Write::reloc(0, self.function_target(sym)?, 0)],
+                        Some(shim) => vec![Write::reloc(
+                            0,
+                            self.target(Target::Function(shim)),
+                            0,
+                            self.platform,
+                        )],
+                        None => vec![Write::reloc(
+                            0,
+                            self.function_target(sym)?,
+                            0,
+                            self.platform,
+                        )],
                     },
                     None => return Err(Stop::Unsupported),
                 }
@@ -728,13 +740,14 @@ impl Lower<'_> {
                 let view = matches!(proj.base, Place::Local(l)
                     if self.b.locals[e.frame.locals + l as usize].role == Role::View);
                 let wide = self.is_wide(base_ty) && !view;
-                let size = if wide { 16 } else { 8 };
+                let word = self.word_size();
+                let size = if wide { 2 * word } else { word };
                 if base.raw != Raw::No {
                     self.check_raw_access(base, size, false)?;
                 }
                 let r = self.ev_read(e, base, size)?;
                 let len = if wide {
-                    r.iter().find(|w| w.offset == 8).map_or(0, Write::meta)
+                    r.iter().find(|w| w.offset == word).map_or(0, Write::meta)
                 } else {
                     NO_LEN
                 };
@@ -966,7 +979,7 @@ impl Lower<'_> {
     fn ev_borrow(&mut self, e: &Eval, p: CPlace, t: TyId, place_ty: TyId) -> EResult<Vec<Write>> {
         let mut out = self.ev_address(e, p, t, place_ty)?;
         if self.is_wide(t) {
-            push_len(&mut out, self.borrow_len(p, place_ty)?);
+            push_len(&mut out, self.borrow_len(p, place_ty)?, self.platform);
         }
         Ok(out)
     }
@@ -993,7 +1006,7 @@ impl Lower<'_> {
             Base::Address => {
                 return Ok(vec![Write {
                     offset: 0,
-                    bytes: 8,
+                    bytes: self.word_align() as u8,
                     bits: u128::from(p.offset),
                 }]);
             }
@@ -1024,7 +1037,9 @@ impl Lower<'_> {
             true => self.shared_permit(p, place_ty),
             false => p.permit,
         };
-        Ok(vec![Write::reloc(0, target, addend).permitted(permit)])
+        Ok(vec![
+            Write::reloc(0, target, addend, self.platform).permitted(permit),
+        ])
     }
 
     /// The length a wide borrow of place `p` of type `place_ty` records:
@@ -1045,9 +1060,14 @@ impl Lower<'_> {
         if file >= crate::bodies::IMPORTED_FILE {
             let bytes: Box<[u8]> = self.typed.patterns.text(lit).into();
             let len = bytes.len() as u64;
-            let mut out = vec![Write::reloc(0, self.target(Target::Text(bytes)), 0)];
+            let mut out = vec![Write::reloc(
+                0,
+                self.target(Target::Text(bytes)),
+                0,
+                self.platform,
+            )];
             if self.is_wide(t) {
-                push_len(&mut out, len);
+                push_len(&mut out, len, self.platform);
             }
             return Ok(out);
         }
@@ -1064,9 +1084,14 @@ impl Lower<'_> {
         }
         let bytes: Box<[u8]> = bytes.into();
         let len = bytes.len() as u64;
-        let mut out = vec![Write::reloc(0, self.target(Target::Text(bytes)), 0)];
+        let mut out = vec![Write::reloc(
+            0,
+            self.target(Target::Text(bytes)),
+            0,
+            self.platform,
+        )];
         if self.is_wide(t) {
-            push_len(&mut out, len);
+            push_len(&mut out, len, self.platform);
         }
         Ok(out)
     }
@@ -1299,7 +1324,12 @@ impl Lower<'_> {
             }
             CastKind::FunctionPointer => match self.data_item_sym(at, from) {
                 Some(sym) => {
-                    return Ok(Value::one(Write::reloc(0, self.function_target(sym)?, 0)));
+                    return Ok(Value::one(Write::reloc(
+                        0,
+                        self.function_target(sym)?,
+                        0,
+                        self.platform,
+                    )));
                 }
                 None => return Ok(x.clone()),
             },
@@ -1312,7 +1342,12 @@ impl Lower<'_> {
                 if matches!(self.typed.types.kind(from), TyKind::FnItem { .. }) =>
             {
                 let sym = self.data_item_sym(at, from).ok_or(Stop::Unsupported)?;
-                return Ok(Value::one(Write::reloc(0, self.function_target(sym)?, 0)));
+                return Ok(Value::one(Write::reloc(
+                    0,
+                    self.function_target(sym)?,
+                    0,
+                    self.platform,
+                )));
             }
             // The same address (an unsizing one adds the length below);
             // a reference cast is its operand's coercion and is never a
@@ -1330,7 +1365,7 @@ impl Lower<'_> {
             }
             // The address alone.
             CastKind::PointerToThin => {
-                let address = x.iter().filter(|w| w.offset < 8).copied();
+                let address = x.iter().filter(|w| w.offset < self.word_size()).copied();
                 return Ok(Value::new(address.collect()));
             }
             // The const checker rejects exposing an address; a constant
@@ -1452,12 +1487,12 @@ fn array_len(l: &Lower<'_>, t: TyId) -> Option<u64> {
     }
 }
 
-/// Appends a wide reference's length at byte 8.
-pub(super) fn push_len(out: &mut Vec<Write>, len: u64) {
+/// Appends a wide reference's length, its second word.
+pub(super) fn push_len(out: &mut Vec<Write>, len: u64, on: Platform) {
     if len != 0 {
         out.push(Write {
-            offset: 8,
-            bytes: 8,
+            offset: on.word(),
+            bytes: on.word() as u8,
             bits: u128::from(len),
         });
     }

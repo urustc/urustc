@@ -155,7 +155,7 @@ impl Lower<'_> {
                         return Err(self.error(frame, node, UNSUPPORTED));
                     };
                     let bits = self.typed.adts.discrs[variant as usize]
-                        & (u128::MAX >> (128 - tag.bits()));
+                        & (u128::MAX >> (128 - tag.bits(self.platform)));
                     let value = self.p.int(bits);
                     let at = self.slot_field(out, align, u64::from(layout.tag_offset));
                     self.store_scalar_at(frame, tag, value, at);

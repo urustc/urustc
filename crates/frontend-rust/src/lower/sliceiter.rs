@@ -11,9 +11,6 @@ use crate::names::NONE;
 use crate::types::CmpBody;
 use crate::types::ty::{TyId, TyKind};
 
-/// An iterator's (a wide reference's) size and alignment.
-const WIDE: (u64, u32) = (16, 8);
-
 impl Lower<'_> {
     /// Lowers slice iterator instance `i` of body `body`.
     pub(super) fn slice_iter_instance(&mut self, i: u32, body: CmpBody) -> LResult<()> {
@@ -52,7 +49,7 @@ impl Lower<'_> {
     /// `into_iter` for `&[T]` or `iter`: the wide reference copied in,
     /// moved through two slots and copied out.
     fn slice_into(&mut self, i: u32) -> LResult<()> {
-        let (size, align) = WIDE;
+        let (size, align) = self.wide_shape();
         self.begin();
         let first = self.p.types.len() as u32;
         self.p.types.extend([Ty::Ptr, Ty::Ptr]);
@@ -85,7 +82,7 @@ impl Lower<'_> {
     /// `into_iter` for `&[T; N]`: the address spilled and read back,
     /// stored with the length `len`, then copied out through a slot.
     fn array_into(&mut self, i: u32, len: u64) {
-        let (size, align) = WIDE;
+        let (size, align) = self.wide_shape();
         self.begin();
         let first = self.p.types.len() as u32;
         self.p.types.extend([Ty::Ptr, Ty::Ptr]);
@@ -95,7 +92,7 @@ impl Lower<'_> {
         let wide = self.obj_slot(size, align);
         self.store(Ty::Ptr, at, wide);
         let len = self.p.int(u128::from(len));
-        self.store_at(wide, 8, Ty::I64, len);
+        self.store_at(wide, self.word_align(), self.word, len);
         let copy = self.obj_slot(size, align);
         let src = self.slot_addr(wide);
         let dst = self.slot_addr(copy);
@@ -116,7 +113,7 @@ impl Lower<'_> {
     /// `Iter`'s `clone`: the receiver spilled and read back, the
     /// iterator copied through two slots to the result.
     fn iter_clone(&mut self, i: u32) {
-        let (size, align) = WIDE;
+        let (size, align) = self.wide_shape();
         self.begin();
         let first = self.p.types.len() as u32;
         self.p.types.extend([Ty::Ptr, Ty::Ptr]);
@@ -210,7 +207,7 @@ impl Lower<'_> {
     /// Fills object slot `copy` by `fill` (given its address), then copies
     /// it to slot `state`.
     fn copy_through(&mut self, copy: u32, state: u32, fill: impl FnOnce(&mut Self, Operand)) {
-        let (size, align) = WIDE;
+        let (size, align) = self.wide_shape();
         let dst = self.slot_addr(copy);
         fill(self, dst);
         let src = self.slot_addr(copy);
@@ -218,18 +215,18 @@ impl Lower<'_> {
         self.copy_obj(size, align, src, dst);
     }
 
-    /// A wide reference's length at `base` (its byte 8).
+    /// A wide reference's length at `base` (its second word).
     fn length_at(&mut self, base: Operand) -> Operand {
         let len_at = self.temp();
         self.emit(Inst::Index {
             dst: len_at,
             base,
-            offset: Operand::Int(8),
+            offset: Operand::Int(self.word_align()),
         });
         let len = self.temp();
         self.emit(Inst::LoadPtr {
             dst: len,
-            ty: Ty::I64,
+            ty: self.word,
             ptr: Operand::Temp(len_at),
         });
         Operand::Temp(len)
@@ -267,7 +264,7 @@ impl Lower<'_> {
         let Held::Abi(ret, rsize, ralign) = self.held(result)? else {
             return Err(unsupported());
         };
-        let (size, align) = WIDE;
+        let (size, align) = self.wide_shape();
         self.begin();
         let first = self.p.types.len() as u32;
         self.p.types.push(Ty::Ptr);
@@ -298,7 +295,7 @@ impl Lower<'_> {
         };
         let len = self.length_at(base);
         let zero = self.p.int(0);
-        let empty = self.cmp(Pred::Eq, Ty::I64, len, zero);
+        let empty = self.cmp(Pred::Eq, self.word, len, zero);
         let empty = self.convert(ConvOp::Trunc, Ty::I1, Ty::I64, empty);
         let (none, some) = (self.label(), self.label());
         self.terminate(Term::Branch {
@@ -319,7 +316,7 @@ impl Lower<'_> {
             }
         };
         let one = self.p.int(1);
-        let rest_len = self.bin(BinOp::Sub, Ty::I64, len, one);
+        let rest_len = self.bin(BinOp::Sub, self.word, len, one);
         let rest = match stride {
             0 => head,
             _ => {
@@ -334,7 +331,7 @@ impl Lower<'_> {
         };
         let rest_slot = self.obj_slot(size, align);
         self.store(Ty::Ptr, rest, rest_slot);
-        self.store_at(rest_slot, 8, Ty::I64, rest_len);
+        self.store_at(rest_slot, self.word_align(), self.word, rest_len);
         let src = self.slot_addr(rest_slot);
         self.copy_obj(size, align, src, at);
         let some_slot = self.obj_slot(rsize, ralign);

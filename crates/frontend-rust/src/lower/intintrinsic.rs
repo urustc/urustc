@@ -233,7 +233,7 @@ impl Lower<'_> {
             let (unit, payload) = (first + (1 - carrier.payload), first + carrier.payload);
             let discrs = &self.typed.adts.discrs;
             let (u, d) = (discrs[unit as usize], discrs[payload as usize]);
-            let mask = u128::MAX >> (128 - discr.bits());
+            let mask = u128::MAX >> (128 - discr.bits(self.platform));
             let diff = self.p.int(u.wrapping_sub(d) & mask);
             let base = self.p.int(d & mask);
             let flag = self.resize(Ty::I64, false, discr, is_unit);
@@ -336,17 +336,17 @@ impl Lower<'_> {
                         size => (BinOp::DivExact, size),
                     };
                     let by = self.p.int(u128::from(by));
-                    return Ok(Some(Some(self.bin(op, Ty::I64, bytes, by))));
+                    return Ok(Some(Some(self.bin(op, self.word, bytes, by))));
                 }
-                let (a, b) = (self.copy(Ty::I64, a), self.copy(Ty::I64, b));
-                let bytes = self.bin(BinOp::Sub, Ty::I64, a, b);
+                let (a, b) = (self.copy(self.word, a), self.copy(self.word, b));
+                let bytes = self.bin(BinOp::Sub, self.word, a, b);
                 let op = if name == "ptr_offset_from" {
                     BinOp::Div
                 } else {
                     BinOp::UDiv
                 };
                 let size = self.p.int(u128::from(layout.size.max(1)));
-                return Ok(Some(Some(self.bin(op, Ty::I64, bytes, size))));
+                return Ok(Some(Some(self.bin(op, self.word, bytes, size))));
             }
             _ => {}
         }
@@ -440,7 +440,7 @@ impl Lower<'_> {
             (true, true) => BinOp::Mod,
             (true, false) => BinOp::UMod,
         };
-        if !signed || ty.bits() >= 64 {
+        if !signed || ty.bits(self.platform) >= 64 {
             return self.bin(op, ty, x, y);
         }
         let x = self.convert(ConvOp::Sext, Ty::I64, ty, x);

@@ -80,8 +80,9 @@ impl Lower<'_> {
         }
         // An address: the integer in the pointer's first word.
         let mut address = 0u64;
-        for w in pointer.iter().filter(|w| w.offset < 8) {
-            if w.is_uninit() || w.bytes == FRAGMENT || w.offset + w.width() > 8 {
+        let word = self.word_size();
+        for w in pointer.iter().filter(|w| w.offset < word) {
+            if w.is_uninit() || w.bytes == FRAGMENT || w.offset + w.width() > word {
                 return None;
             }
             address |= (w.bits as u64) << (8 * w.offset);
@@ -410,7 +411,13 @@ impl Lower<'_> {
         else {
             return Ok(());
         };
-        let len = || value.iter().find(|w| w.offset == 8).map_or(0, Write::meta);
+        let word = self.word_size();
+        let len = || {
+            value
+                .iter()
+                .find(|w| w.offset == word)
+                .map_or(0, Write::meta)
+        };
         let Some(w) = value.iter().find(|w| w.offset == 0 && w.target().is_some()) else {
             // An address (zero bytes are no write).
             let shape = self.referent_shape(referent, len());

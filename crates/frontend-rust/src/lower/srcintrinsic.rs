@@ -112,7 +112,7 @@ impl Lower<'_> {
                 let p = e.vals.get(p).ok_or(Stop::Unsupported)?;
                 let (size, align) = self.ev_value_shape(t.ok_or(Stop::Unsupported)?, p)?;
                 let value = if name == "size_of_val" { size } else { align };
-                return Ok(Value::scalar(u128::from(value), 8));
+                return Ok(self.word_value(value));
             }
             // The lane kernels ([`super::constsimd`]).
             (n, _) if n.starts_with("simd_") => {
@@ -144,10 +144,9 @@ impl Lower<'_> {
         }
         match (name, targs.as_slice(), args.as_slice()) {
             ("overflow_checks", [], []) => Ok(Value::scalar(1, 1)),
-            ("offset_of", &[t], &[variant, field]) => Ok(Value::scalar(
-                u128::from(self.field_offset(t, variant, field)?),
-                8,
-            )),
+            ("offset_of", &[t], &[variant, field]) => {
+                Ok(self.word_value(self.field_offset(t, variant, field)?))
+            }
             // An integer's bit counts over its width (`u32::BITS`).
             ("ctpop" | "ctlz" | "cttz", &[t], &[x]) => {
                 let width = crate::types::ty::as_int(t)
@@ -199,8 +198,8 @@ impl Lower<'_> {
                 let name = self.type_name(t).into_bytes();
                 let len = name.len() as u64;
                 let text = self.target(Target::Text(name.into()));
-                let mut out = vec![Write::reloc(0, text, 0)];
-                push_len(&mut out, len);
+                let mut out = vec![Write::reloc(0, text, 0, self.platform)];
+                push_len(&mut out, len, self.platform);
                 Ok(Value::new(out))
             }
             // A type's identity as `TypeId`'s two words
@@ -242,7 +241,7 @@ impl Lower<'_> {
                 } else {
                     u64::from(layout.align)
                 };
-                Ok(Value::scalar(u128::from(value), 8))
+                Ok(self.word_value(value))
             }
             _ => Err(Stop::Unsupported),
         }
@@ -322,7 +321,7 @@ impl Lower<'_> {
         }
         let value = e.vals.get(ptr).ok_or(Stop::Unsupported)?;
         // (An empty slice's length may be unwritten.)
-        let word = value.iter().find(|w| w.offset == 8);
+        let word = value.iter().find(|w| w.offset == self.word_size());
         Ok(word.map_or_else(Value::default, |&w| Value::one(Write { offset: 0, ..w })))
     }
 
@@ -330,9 +329,17 @@ impl Lower<'_> {
     /// addresses: an unsized one's from its metadata
     /// (`Lower::dst_size_align` at compile time).
     fn ev_value_shape(&self, t: TyId, ptr: &[Write]) -> EResult<(u64, u64)> {
-        let meta = ptr.iter().find(|w| w.offset == 8);
+        let meta = ptr.iter().find(|w| w.offset == self.word_size());
         self.referent_shape(t, meta.map_or(0, Write::meta))
             .ok_or(Stop::Unsupported)
+    }
+
+    /// Whether `distance` is an `isize`.
+    fn is_distance(&self, distance: i128) -> bool {
+        match self.word_size() {
+            4 => i32::try_from(distance).is_ok(),
+            _ => i64::try_from(distance).is_ok(),
+        }
     }
 
     /// Checked in-bounds thin pointer offset (`intrinsics::offset`): checks
@@ -346,14 +353,14 @@ impl Lower<'_> {
         count: u64,
     ) -> EResult<Value> {
         let layout = self.typed.layouts.get(pointee);
-        if !layout.is_sized() || ptr.iter().any(|w| w.offset >= 8) {
+        if !layout.is_sized() || ptr.iter().any(|w| w.offset >= self.word_size()) {
             return Err(Stop::Unsupported);
         }
         let signed = delta_ty
             .and_then(crate::types::ty::as_int)
             .is_none_or(crate::literal::IntTy::is_signed);
         let step = if signed {
-            i128::from(count as i64)
+            i128::from(self.signed_word(count) as i64)
         } else {
             i128::from(count)
         };
@@ -361,21 +368,21 @@ impl Lower<'_> {
             return Ok(ptr.clone());
         }
         if layout.size == 0 {
-            if i64::try_from(step).is_err() {
+            if !self.is_distance(step) {
                 return Err(Stop::Fault(super::constplace::ADDRESS_BOUNDS));
             }
             return Ok(ptr.clone());
         }
         let byte_delta = step
             .checked_mul(i128::from(layout.size))
-            .and_then(|d| i64::try_from(d).ok())
+            .filter(|&d| self.is_distance(d))
             .ok_or(Stop::Fault(super::constplace::ADDRESS_BOUNDS))?;
         if let Some(w) = ptr.iter().find(|w| w.offset == 0)
             && let Some((target, addend)) = w.target()
         {
             let size = self.object_shape(target)?.0;
             let next = i128::from(addend)
-                .checked_add(i128::from(byte_delta))
+                .checked_add(byte_delta)
                 .ok_or(Stop::Fault(super::constplace::ADDRESS_BOUNDS))?;
             if next < 0 || next > i128::from(size) {
                 return Err(Stop::Fault(super::constplace::ADDRESS_BOUNDS));
@@ -388,19 +395,20 @@ impl Lower<'_> {
     /// `pointee`: a relocation's addend, or an address.
     pub(super) fn ev_offset(&self, pointee: TyId, ptr: &Value, count: u64) -> EResult<Value> {
         let layout = self.typed.layouts.get(pointee);
-        if !layout.is_sized() || ptr.iter().any(|w| w.offset >= 8) {
+        if !layout.is_sized() || ptr.iter().any(|w| w.offset >= self.word_size()) {
             return Err(Stop::Unsupported);
         }
         let delta = count.wrapping_mul(layout.size);
+        let word = self.word_align() as u8;
         let moved = match ptr.iter().find(|w| w.offset == 0) {
             Some(w) => match w.target() {
                 Some((_, addend)) => Write {
                     bits: w.bits & u128::from(u64::MAX)
-                        | u128::from(addend.wrapping_add(delta)) << 64,
+                        | u128::from(self.signed_word(addend.wrapping_add(delta))) << 64,
                     ..*w
                 },
-                None if w.bytes == 8 => Write {
-                    bits: u128::from((w.bits as u64).wrapping_add(delta)),
+                None if w.bytes == word => Write {
+                    bits: u128::from(self.wrapped_word((w.bits as u64).wrapping_add(delta))),
                     ..*w
                 },
                 None => return Err(Stop::Unsupported),
@@ -408,12 +416,12 @@ impl Lower<'_> {
             None if delta == 0 => return Ok(ptr.clone()),
             None => Write {
                 offset: 0,
-                bytes: 8,
-                bits: u128::from(delta),
+                bytes: word,
+                bits: u128::from(self.wrapped_word(delta)),
             },
         };
         Ok(Value::new(match moved.bits {
-            0 if moved.bytes == 8 => Vec::new(),
+            0 if moved.bytes == word => Vec::new(),
             _ => vec![moved],
         }))
     }
@@ -436,14 +444,15 @@ impl Lower<'_> {
             e.vals.get(data).ok_or(Stop::Unsupported)?,
             e.vals.get(meta).ok_or(Stop::Unsupported)?,
         );
+        let word = self.word_size();
         match self.typed.layouts.get(pointer).size {
-            8 => Ok(data.clone()),
-            16 => {
-                let words = data.iter().filter(|w| w.offset < 8).copied();
+            size if size == word => Ok(data.clone()),
+            size if size == 2 * word => {
+                let words = data.iter().filter(|w| w.offset < word).copied();
                 Ok(Value::new(
                     words
                         .chain(meta.iter().map(|w| Write {
-                            offset: w.offset + 8,
+                            offset: w.offset + word,
                             ..*w
                         }))
                         .collect(),

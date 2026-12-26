@@ -413,7 +413,7 @@ impl Lower<'_> {
                 // loaded as the reference does (`pw/w7`).
                 Some(ty @ (Ty::F32 | Ty::F64)) if !vector => {
                     let float = self.operand(frame, arg, node)?;
-                    let bytes = u64::from(ty.bits() / 8);
+                    let bytes = u64::from(ty.bits(self.platform) / 8);
                     let slot = self.obj_slot(bytes, bytes as u32);
                     self.emit(Inst::Store {
                         ty,

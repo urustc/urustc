@@ -120,7 +120,7 @@ impl Lower<'_> {
                     ty: bits_ty(lanes.ty),
                     ..lanes
                 };
-                let magnitude = self.p.int((1u128 << (bits.ty.bits() - 1)) - 1);
+                let magnitude = self.p.int((1u128 << (bits.ty.bits(self.platform) - 1)) - 1);
                 let inputs = [(args[0], bits)];
                 self.lane_map(at, (bits, t), &inputs, |this, l| {
                     Some(this.bin(BinOp::And, bits.ty, l[0], magnitude))
@@ -137,7 +137,7 @@ impl Lower<'_> {
                 })?
             }
             "simd_bswap" | "simd_bitreverse" if !float => {
-                let width = lanes.ty.bits();
+                let width = lanes.ty.bits(self.platform);
                 self.lane_map(at, (lanes, t), &inputs, |this, l| {
                     let x = match name {
                         "simd_bitreverse" => this.reverse_bits(lanes.ty, width, l[0]),
@@ -520,7 +520,7 @@ impl Lower<'_> {
     /// or intersection for equal lanes, else the lesser (greater).
     fn float_extremum(&mut self, min: bool, ty: Ty, x: Operand, y: Operand) -> Operand {
         let bits = bits_ty(ty);
-        let bytes = ty.bits() / 8;
+        let bytes = ty.bits(self.platform) / 8;
         let (out, other) = (
             self.obj_slot(u64::from(bytes), bytes),
             self.obj_slot(u64::from(bytes), bytes),
@@ -596,7 +596,12 @@ impl Lower<'_> {
     /// lo >> c`, the complementary shift dropped for a zero count.
     fn funnel(&mut self, left: bool, ty: Ty, [hi, lo, c]: [Operand; 3]) -> Operand {
         let negated = self.unary_op(UnOp::Neg, ty, c);
-        let inverse = self.bin(BinOp::And, ty, negated, Operand::Int(ty.bits() - 1));
+        let inverse = self.bin(
+            BinOp::And,
+            ty,
+            negated,
+            Operand::Int(ty.bits(self.platform) - 1),
+        );
         let nonzero = self.cmp(Pred::Ne, ty, c, Operand::Int(0));
         let keep = self.all_ones(ty, nonzero);
         let (a, b) = match left {

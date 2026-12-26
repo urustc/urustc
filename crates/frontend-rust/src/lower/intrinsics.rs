@@ -184,7 +184,7 @@ impl Lower<'_> {
                 size,
                 abi: Some(ty),
                 ..
-            } if ty.size() == size => Elem::Scalar(ty),
+            } if ty.size(self.platform) == size => Elem::Scalar(ty),
             Repr::Obj { abi: Some(_), .. } => return None,
             Repr::Obj {
                 size,
@@ -289,13 +289,13 @@ impl Lower<'_> {
             _ => Ty::I64,
         };
         let count = self.p.int(u128::from(size / u64::from(align.min(8))));
-        let counter = self.slot(Ty::I64);
+        let counter = self.slot(self.word);
         let (head, body, exit) = (self.label(), self.label(), self.label());
-        self.store(Ty::I64, Operand::Int(0), counter);
+        self.store(self.word, Operand::Int(0), counter);
         self.terminate(Term::Jump(head));
         self.start(head);
-        let i = self.load(Ty::I64, counter);
-        let more = self.cmp(Pred::Ult, Ty::I64, i, count);
+        let i = self.load(self.word, counter);
+        let more = self.cmp(Pred::Ult, self.word, i, count);
         self.terminate(Term::Branch {
             cond: more,
             then: body,
@@ -338,8 +338,8 @@ impl Lower<'_> {
                 ptr: dst,
             },
         });
-        let next = self.bin(BinOp::Add, Ty::I64, i, Operand::Int(1));
-        self.store(Ty::I64, next, counter);
+        let next = self.bin(BinOp::Add, self.word, i, Operand::Int(1));
+        self.store(self.word, next, counter);
         self.terminate(Term::Jump(head));
         self.start(exit);
     }
@@ -353,7 +353,7 @@ impl Lower<'_> {
         } else {
             Ty::Ptr
         };
-        self.p.types.extend([Ty::Ptr, fill, Ty::I64]);
+        self.p.types.extend([Ty::Ptr, fill, self.word]);
         match elem {
             Elem::Zero => self.terminate(Term::ReturnVoid),
             _ if k == PTR_COPY_NONOVERLAPPING => self.copy_elements(elem, size),
@@ -365,13 +365,13 @@ impl Lower<'_> {
 
     /// `copy_nonoverlapping`'s loop: element `i` of `%p2` at `i * size`.
     fn copy_elements(&mut self, elem: Elem, size: u64) {
-        let counter = self.slot(Ty::I64);
+        let counter = self.slot(self.word);
         let (head, body, exit) = (self.label(), self.label(), self.label());
-        self.store(Ty::I64, Operand::Int(0), counter);
+        self.store(self.word, Operand::Int(0), counter);
         self.terminate(Term::Jump(head));
         self.start(head);
-        let i = self.load(Ty::I64, counter);
-        let more = self.cmp(Pred::Ult, Ty::I64, i, Operand::Param(2));
+        let i = self.load(self.word, counter);
+        let more = self.cmp(Pred::Ult, self.word, i, Operand::Param(2));
         self.terminate(Term::Branch {
             cond: more,
             then: body,
@@ -379,7 +379,7 @@ impl Lower<'_> {
         });
         self.start(body);
         let size = self.p.int(u128::from(size));
-        let offset = self.bin(BinOp::Mul, Ty::I64, i, size);
+        let offset = self.bin(BinOp::Mul, self.word, i, size);
         let src = self.index(Operand::Param(0), offset);
         let dst = self.index(Operand::Param(1), offset);
         match elem {
@@ -398,8 +398,8 @@ impl Lower<'_> {
             Elem::Obj(size, align) => self.copy_obj(size, align, src, dst),
             Elem::Zero => {}
         }
-        let next = self.bin(BinOp::Add, Ty::I64, i, Operand::Int(1));
-        self.store(Ty::I64, next, counter);
+        let next = self.bin(BinOp::Add, self.word, i, Operand::Int(1));
+        self.store(self.word, next, counter);
         self.terminate(Term::Jump(head));
         self.start(exit);
         self.terminate(Term::ReturnVoid);
@@ -408,7 +408,7 @@ impl Lower<'_> {
     /// `copy`'s byte loops: forward, or backward when the destination
     /// follows the source.
     fn copy_bytes(&mut self, size: u64) {
-        let counter = self.slot(Ty::I64);
+        let counter = self.slot(self.word);
         let [
             exit,
             some,
@@ -420,8 +420,8 @@ impl Lower<'_> {
             b_body,
         ] = [(); 8].map(|()| self.label());
         let size = self.p.int(u128::from(size));
-        let bytes = self.bin(BinOp::Mul, Ty::I64, Operand::Param(2), size);
-        let none = self.cmp(Pred::Eq, Ty::I64, bytes, Operand::Int(0));
+        let bytes = self.bin(BinOp::Mul, self.word, Operand::Param(2), size);
+        let none = self.cmp(Pred::Eq, self.word, bytes, Operand::Int(0));
         self.terminate(Term::Branch {
             cond: none,
             then: exit,
@@ -435,11 +435,11 @@ impl Lower<'_> {
             els: forward,
         });
         self.start(forward);
-        self.store(Ty::I64, Operand::Int(0), counter);
+        self.store(self.word, Operand::Int(0), counter);
         self.terminate(Term::Jump(f_head));
         self.start(f_head);
-        let i = self.load(Ty::I64, counter);
-        let more = self.cmp(Pred::Ult, Ty::I64, i, bytes);
+        let i = self.load(self.word, counter);
+        let more = self.cmp(Pred::Ult, self.word, i, bytes);
         self.terminate(Term::Branch {
             cond: more,
             then: f_body,
@@ -447,24 +447,24 @@ impl Lower<'_> {
         });
         self.start(f_body);
         self.copy_byte(i);
-        let next = self.bin(BinOp::Add, Ty::I64, i, Operand::Int(1));
-        self.store(Ty::I64, next, counter);
+        let next = self.bin(BinOp::Add, self.word, i, Operand::Int(1));
+        self.store(self.word, next, counter);
         self.terminate(Term::Jump(f_head));
         self.start(backward);
-        self.store(Ty::I64, bytes, counter);
+        self.store(self.word, bytes, counter);
         self.terminate(Term::Jump(b_head));
         self.start(b_head);
-        let left = self.load(Ty::I64, counter);
-        let more = self.cmp(Pred::Ne, Ty::I64, left, Operand::Int(0));
+        let left = self.load(self.word, counter);
+        let more = self.cmp(Pred::Ne, self.word, left, Operand::Int(0));
         self.terminate(Term::Branch {
             cond: more,
             then: b_body,
             els: exit,
         });
         self.start(b_body);
-        let i = self.bin(BinOp::Sub, Ty::I64, left, Operand::Int(1));
+        let i = self.bin(BinOp::Sub, self.word, left, Operand::Int(1));
         self.copy_byte(i);
-        self.store(Ty::I64, i, counter);
+        self.store(self.word, i, counter);
         self.terminate(Term::Jump(b_head));
         self.start(exit);
         self.terminate(Term::ReturnVoid);
@@ -484,10 +484,10 @@ impl Lower<'_> {
 
     /// `write_bytes`'s byte loop after the count's overflow check.
     fn fill_bytes(&mut self, size: u64) {
-        let counter = self.slot(Ty::I64);
+        let counter = self.slot(self.word);
         let [overflow, fits, head, body, exit] = [(); 5].map(|()| self.label());
         let limit = self.p.int(u128::from(i64::MAX as u64 / size));
-        let over = self.cmp(Pred::Ugt, Ty::I64, Operand::Param(2), limit);
+        let over = self.cmp(Pred::Ugt, self.word, Operand::Param(2), limit);
         self.terminate(Term::Branch {
             cond: over,
             then: overflow,
@@ -497,12 +497,12 @@ impl Lower<'_> {
         self.terminate(Term::Unreachable);
         self.start(fits);
         let size = self.p.int(u128::from(size));
-        let bytes = self.bin(BinOp::Mul, Ty::I64, Operand::Param(2), size);
-        self.store(Ty::I64, Operand::Int(0), counter);
+        let bytes = self.bin(BinOp::Mul, self.word, Operand::Param(2), size);
+        self.store(self.word, Operand::Int(0), counter);
         self.terminate(Term::Jump(head));
         self.start(head);
-        let i = self.load(Ty::I64, counter);
-        let more = self.cmp(Pred::Ult, Ty::I64, i, bytes);
+        let i = self.load(self.word, counter);
+        let more = self.cmp(Pred::Ult, self.word, i, bytes);
         self.terminate(Term::Branch {
             cond: more,
             then: body,
@@ -515,8 +515,8 @@ impl Lower<'_> {
             value: Operand::Param(1),
             ptr: dst,
         });
-        let next = self.bin(BinOp::Add, Ty::I64, i, Operand::Int(1));
-        self.store(Ty::I64, next, counter);
+        let next = self.bin(BinOp::Add, self.word, i, Operand::Int(1));
+        self.store(self.word, next, counter);
         self.terminate(Term::Jump(head));
         self.start(exit);
         self.terminate(Term::ReturnVoid);

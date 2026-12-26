@@ -297,7 +297,7 @@ impl Lower<'_> {
                 let target = self.k.imported.def_in(c, krate, ordinal);
                 let t = self.target(super::data::Target::Static(target));
                 writes.push(
-                    super::data::Write::reloc(offset, t, addend)
+                    super::data::Write::reloc(offset, t, addend, self.platform)
                         .permitted(super::data::Permit::NONE),
                 );
             }
@@ -366,7 +366,7 @@ impl Lower<'_> {
         // The place `*self`: its base pointer is read, its length is the
         // reference's metadata.
         let _ = self.load(Ty::Ptr, slot);
-        let at = self.slot_field(slot, align, 8);
+        let at = self.slot_field(slot, align, self.word_size());
         let ptr = match at.addr {
             super::aggr::Addr::Ptr(p) => p,
             _ => return Err(unsupported()),
@@ -374,18 +374,18 @@ impl Lower<'_> {
         let value = self.temp();
         self.emit(Inst::LoadPtr {
             dst: value,
-            ty: Ty::I64,
+            ty: self.word,
             ptr,
         });
         self.terminate(Term::Return {
-            ty: Ty::I64,
+            ty: self.word,
             value: Operand::Temp(value),
         });
         self.finish(
             crate::lowered::SYM_INST + i,
             first,
             1,
-            Ty::I64,
+            self.word,
             false,
             false,
         );

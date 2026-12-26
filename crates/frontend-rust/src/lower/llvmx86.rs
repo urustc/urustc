@@ -16,6 +16,7 @@
 use super::aggr::Repr;
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
+use crate::configuration::Platform;
 use crate::isa::llvmx86::{self, Bind, WHOLE};
 use crate::lowered::{
     AsmDialect, AsmOperand, AsmPiece, AsmRegs, Assembly, BinOp, ConvOp, InlineAsm, Inst, Operand,
@@ -188,7 +189,7 @@ impl Lower<'_> {
                             if bytes == operand.bytes
                                 && narrow(from)
                                 && narrow(to)
-                                && from.bits() == to.bits() =>
+                                && from.bits(self.platform) == to.bits(self.platform) =>
                         {
                             let at = start + operand.input as usize;
                             self.p.args[at] = self.resize(from, false, to, self.p.args[at]);
@@ -496,7 +497,7 @@ impl Lower<'_> {
                 match op {
                     ConvOp::Zext | ConvOp::Trunc | ConvOp::TruncExact => value & mask(to),
                     ConvOp::Sext => {
-                        let shift = 128 - from.bits();
+                        let shift = 128 - from.bits(self.platform);
                         (((value << shift) as i128) >> shift) as u128 & mask(to)
                     }
                     _ => return None,
@@ -510,10 +511,10 @@ impl Lower<'_> {
                     BinOp::Xor => a ^ b,
                     BinOp::Add => a.wrapping_add(b),
                     BinOp::Sub => a.wrapping_sub(b),
-                    BinOp::Shl if b < u128::from(ty.bits()) => a << b,
-                    BinOp::UShr if b < u128::from(ty.bits()) => a >> b,
-                    BinOp::Shr if b < u128::from(ty.bits()) => {
-                        let shift = 128 - ty.bits();
+                    BinOp::Shl if b < u128::from(ty.bits(self.platform)) => a << b,
+                    BinOp::UShr if b < u128::from(ty.bits(self.platform)) => a >> b,
+                    BinOp::Shr if b < u128::from(ty.bits(self.platform)) => {
+                        let shift = 128 - ty.bits(self.platform);
                         ((((a << shift) as i128) >> shift) >> b) as u128
                     }
                     _ => return None,
@@ -589,7 +590,7 @@ fn may_write(block: &[Inst], inst: &Inst, slot: u32) -> bool {
 
 /// The value mask of scalar type `ty`.
 fn mask(ty: Ty) -> u128 {
-    match ty.bits() {
+    match ty.bits(Platform::X86_64Linux) {
         128.. => u128::MAX,
         w => (1u128 << w) - 1,
     }

@@ -86,13 +86,13 @@ impl Lower<'_> {
                 }
                 // An `Alignment` passes by its object's address.
                 Some(Repr::Obj {
-                    size: 8, abi: None, ..
-                }) => {
+                    size, abi: None, ..
+                }) if size == self.word_size() => {
                     self.p.types.push(Ty::Ptr);
                     let dst = self.temp();
                     self.emit(Inst::LoadPtr {
                         dst,
-                        ty: Ty::I64,
+                        ty: self.word,
                         ptr: Operand::Param(at),
                     });
                     args.push(Operand::Temp(dst));

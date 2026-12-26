@@ -133,14 +133,14 @@ impl Lower<'_> {
             TyKind::Prim(_) if super::wide_float_ty(t).is_some() => {}
             // A closure's environment.
             TyKind::Closure { .. } => {}
-            // A slice or `str` reference (or raw pointer): the 16-byte
+            // A slice or `str` reference (or raw pointer): the
             // pointer/length object (thin ones are scalars above).
             TyKind::Reference { .. } | TyKind::Pointer { .. } => {}
             _ => return None,
         }
         // A pointer niche at offset zero passes as that pointer.
         if layout.flags & NULL_CARRIER != 0 {
-            let pointer = layout.size == 8
+            let pointer = layout.size == self.word_size()
                 && layout.tag_offset == 0
                 && super::native(&self.typed.types, layout.tag) == Native::Scalar(Ty::Ptr);
             return Some(Repr::Obj {
@@ -265,7 +265,7 @@ impl Lower<'_> {
             }
             Addr::Element(at) => {
                 let (base, index) = self.f.elements[at as usize];
-                let offset = self.bin(BinOp::Mul, Ty::I64, index, Operand::Int(0));
+                let offset = self.bin(BinOp::Mul, self.word, index, Operand::Int(0));
                 let base = self.ptr(frame, base);
                 let dst = self.temp();
                 self.emit(Inst::Index { dst, base, offset });
@@ -372,7 +372,7 @@ impl Lower<'_> {
         let size = self.typed.layouts.get(elem).size;
         let len = self.p.int(u128::from(len));
         let cut = self.p.int(u128::from(prefix) + u128::from(suffix));
-        let rest = self.bin(BinOp::Sub, Ty::I64, len, cut);
+        let rest = self.bin(BinOp::Sub, self.word, len, cut);
         self.f.proj_meta[id as usize] = super::wide::Meta::Len(rest);
         let base = self.loaded(frame, base);
         let offset = u64::from(prefix) * size;
@@ -606,7 +606,7 @@ impl Lower<'_> {
                     TyKind::Slice(_) => self.place_len(frame, proj.base, node)?,
                     _ => return Err(self.error(frame, node, UNSUPPORTED)),
                 };
-                let out = self.cmp(Pred::Uge, Ty::I64, index, bound);
+                let out = self.cmp(Pred::Uge, self.word, index, bound);
                 self.guard(out, super::runtime::Check::Bounds(index, bound));
                 let elem = self.typed.layouts.get(proj.ty);
                 // A zero-sized element sits at its array's or slice's own
@@ -912,7 +912,8 @@ impl Lower<'_> {
                 let Native::Scalar(tag) = super::native(&self.typed.types, layout.tag) else {
                     return Err(self.error(frame, node, UNSUPPORTED));
                 };
-                let bits = adts.discrs[variant as usize] & (u128::MAX >> (128 - tag.bits()));
+                let bits =
+                    adts.discrs[variant as usize] & (u128::MAX >> (128 - tag.bits(self.platform)));
                 let value = self.p.int(bits);
                 let at = self.offset_at(frame, to, u64::from(layout.tag_offset));
                 self.store_scalar_at(frame, tag, value, at);
@@ -998,18 +999,18 @@ impl Lower<'_> {
             NONE => self.obj_slot(size, align),
             home => home,
         };
-        let counter = self.slot(Ty::I64);
+        let counter = self.slot(self.word);
         self.emit(Inst::Store {
-            ty: Ty::I64,
+            ty: self.word,
             value: Operand::Int(0),
             slot: counter,
         });
         let (header, body, exit) = (self.label(), self.label(), self.label());
         self.terminate(crate::lowered::Term::Jump(header));
         self.start(header);
-        let c = self.load(Ty::I64, counter);
+        let c = self.load(self.word, counter);
         let bound = self.p.int(u128::from(len));
-        let more = self.cmp(Pred::Ult, Ty::I64, c, bound);
+        let more = self.cmp(Pred::Ult, self.word, c, bound);
         self.terminate(crate::lowered::Term::Branch {
             cond: more,
             then: body,
@@ -1017,7 +1018,7 @@ impl Lower<'_> {
         });
         self.start(body);
         let step = self.p.int(u128::from(stride));
-        let offset = self.bin(BinOp::Mul, Ty::I64, c, step);
+        let offset = self.bin(BinOp::Mul, self.word, c, step);
         let base = self.slot_addr(slot);
         let dst = self.temp();
         self.emit(Inst::Index { dst, base, offset });
@@ -1026,9 +1027,9 @@ impl Lower<'_> {
             align: align_at(align, stride),
         };
         self.store_value(frame, elem, value, at, node)?;
-        let next = self.bin(BinOp::Add, Ty::I64, c, Operand::Int(1));
+        let next = self.bin(BinOp::Add, self.word, c, Operand::Int(1));
         self.emit(Inst::Store {
-            ty: Ty::I64,
+            ty: self.word,
             value: next,
             slot: counter,
         });
@@ -1093,7 +1094,8 @@ impl Lower<'_> {
             let value = self.niche_operand(tag, value);
             return self.cmp(pred, tag, raw, value);
         }
-        let bits = self.typed.adts.discrs[variant as usize] & (u128::MAX >> (128 - tag.bits()));
+        let bits = self.typed.adts.discrs[variant as usize]
+            & (u128::MAX >> (128 - tag.bits(self.platform)));
         let expected = self.p.int(bits);
         self.cmp(Pred::Eq, tag, raw, expected)
     }

@@ -61,7 +61,7 @@ impl Lower<'_> {
         }
         let out = u32::from(bit == CMP_PARTIAL_ORD);
         let (first, spilled) = self.begin_params(out, params)?;
-        let index = self.slot(Ty::I64);
+        let index = self.slot(self.word);
         // The result read back from each element pair's call.
         let scrutinee = match self.held(result)? {
             Held::Obj(size, align) | Held::Abi(_, size, align) if bit != CMP_PARTIAL_EQ => {
@@ -69,7 +69,7 @@ impl Lower<'_> {
             }
             _ => None,
         };
-        self.store(Ty::I64, Operand::Int(0), index);
+        self.store(self.word, Operand::Int(0), index);
         let mut elements = Vec::with_capacity(2);
         for (&(side, size), &(slot, _)) in sides.iter().zip(&spilled) {
             let (data, len) = self.sequence_read(side, slot);
@@ -154,12 +154,12 @@ impl Lower<'_> {
         self.emit(Inst::Index {
             dst: at,
             base,
-            offset: Operand::Int(8),
+            offset: Operand::Int(self.word_align()),
         });
         let dst = self.temp();
         self.emit(Inst::LoadPtr {
             dst,
-            ty: Ty::I64,
+            ty: self.word,
             ptr: Operand::Temp(at),
         });
         Operand::Temp(dst)
@@ -173,7 +173,7 @@ impl Lower<'_> {
         index: Operand,
         abort: &mut Option<u32>,
     ) -> Operand {
-        let out = self.cmp(Pred::Uge, Ty::I64, index, of.len);
+        let out = self.cmp(Pred::Uge, self.word, index, of.len);
         let fail = *abort.get_or_insert_with(|| self.label());
         let ok = self.label();
         self.terminate(Term::Branch {
@@ -183,7 +183,7 @@ impl Lower<'_> {
         });
         self.start(ok);
         let size = self.p.int(u128::from(of.size));
-        let offset = self.bin(BinOp::Mul, Ty::I64, index, size);
+        let offset = self.bin(BinOp::Mul, self.word, index, size);
         let dst = self.temp();
         self.emit(Inst::Index {
             dst,
@@ -197,8 +197,8 @@ impl Lower<'_> {
     /// for overflow (failing to `abort`); the abort block follows when
     /// `emit_abort`.
     fn sequence_step(&mut self, (slot, index): (u32, Operand), head: u32, abort: u32) {
-        let next = self.bin(BinOp::Add, Ty::I64, index, Operand::Int(1));
-        let wrapped = self.cmp(Pred::Ult, Ty::I64, next, index);
+        let next = self.bin(BinOp::Add, self.word, index, Operand::Int(1));
+        let wrapped = self.cmp(Pred::Ult, self.word, next, index);
         let ok = self.label();
         self.terminate(Term::Branch {
             cond: wrapped,
@@ -206,7 +206,7 @@ impl Lower<'_> {
             els: ok,
         });
         self.start(ok);
-        self.store(Ty::I64, next, slot);
+        self.store(self.word, next, slot);
         self.terminate(Term::Jump(head));
     }
 
@@ -229,8 +229,8 @@ impl Lower<'_> {
         let same = self
             .scalar_op(
                 crate::syntax::BinOp::Eq,
-                (USIZE, Ty::I64, left.len),
-                (USIZE, Ty::I64, right.len),
+                (USIZE, self.word, left.len),
+                (USIZE, self.word, right.len),
             )
             .ok_or_else(unsupported)?;
         let [head, body, next, done, differ, abort] = [(); 6].map(|_| self.label());
@@ -240,12 +240,12 @@ impl Lower<'_> {
             els: differ,
         });
         self.start(head);
-        let index = self.load(Ty::I64, slot);
+        let index = self.load(self.word, slot);
         let more = self
             .scalar_op(
                 crate::syntax::BinOp::Lt,
-                (USIZE, Ty::I64, index),
-                (USIZE, Ty::I64, left.len),
+                (USIZE, self.word, index),
+                (USIZE, self.word, left.len),
             )
             .ok_or_else(unsupported)?;
         self.terminate(Term::Branch {
@@ -294,13 +294,13 @@ impl Lower<'_> {
         let [head, body, test, next, give, end] = [(); 6].map(|_| self.label());
         self.terminate(Term::Jump(head));
         self.start(head);
-        let index = self.load(Ty::I64, slot);
+        let index = self.load(self.word, slot);
         let lt = crate::syntax::BinOp::Lt;
         let a_more = self
-            .scalar_op(lt, (USIZE, Ty::I64, index), (USIZE, Ty::I64, left.len))
+            .scalar_op(lt, (USIZE, self.word, index), (USIZE, self.word, left.len))
             .ok_or_else(unsupported)?;
         let b_more = self
-            .scalar_op(lt, (USIZE, Ty::I64, index), (USIZE, Ty::I64, right.len))
+            .scalar_op(lt, (USIZE, self.word, index), (USIZE, self.word, right.len))
             .ok_or_else(unsupported)?;
         let both = self.bin(BinOp::And, Ty::I1, a_more, b_more);
         self.terminate(Term::Branch {
@@ -309,7 +309,7 @@ impl Lower<'_> {
             els: end,
         });
         self.start(end);
-        let lengths = (USIZE, Ty::I64, left.len, right.len);
+        let lengths = (USIZE, self.word, left.len, right.len);
         match held {
             Held::Obj(size, align) => self.partial_cmp_tail(lengths, (size, align))?,
             _ => self.cmp_tail(lengths)?,

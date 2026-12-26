@@ -43,13 +43,14 @@ pub enum Ty {
 
 impl Ty {
     /// The bytes of a scalar in memory; none of an object or nothing.
-    pub fn size(self) -> u64 {
+    pub fn size(self, on: Platform) -> u64 {
         match self {
             Ty::Void | Ty::Obj => 0,
             Ty::I1 | Ty::I8 | Ty::U8 => 1,
             Ty::I16 | Ty::U16 => 2,
             Ty::I32 | Ty::U32 | Ty::F32 => 4,
-            Ty::I64 | Ty::F64 | Ty::Ptr => 8,
+            Ty::Ptr => on.word(),
+            Ty::I64 | Ty::F64 => 8,
             Ty::I128 | Ty::V128 => 16,
         }
     }
@@ -75,13 +76,14 @@ impl Ty {
     }
 
     /// The storage width in bits; a bool occupies a byte.
-    pub fn bits(self) -> u32 {
+    pub fn bits(self, on: Platform) -> u32 {
         match self {
             Ty::Void => 0,
             Ty::I1 | Ty::I8 | Ty::U8 => 8,
             Ty::I16 | Ty::U16 => 16,
             Ty::I32 | Ty::U32 | Ty::F32 => 32,
-            Ty::I64 | Ty::F64 | Ty::Ptr => 64,
+            Ty::Ptr => 8 * on.word() as u32,
+            Ty::I64 | Ty::F64 => 64,
             Ty::I128 | Ty::V128 => 128,
             Ty::Obj => 0,
         }

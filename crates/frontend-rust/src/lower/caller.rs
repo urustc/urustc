@@ -399,7 +399,9 @@ impl Lower<'_> {
                 target
             }
         };
-        Ok(vec![Write::reloc(0, target, 0).permitted(Permit::NONE)])
+        Ok(vec![
+            Write::reloc(0, target, 0, self.platform).permitted(Permit::NONE),
+        ])
     }
 
     /// The `Location` value of the call at `node` of `file`: its path
@@ -422,12 +424,13 @@ impl Lower<'_> {
     ) -> Result<Vec<Write>, &'static str> {
         let t = self.typed.callers.location;
         let offsets = self.location_offsets(t).ok_or(NO_LOCATION)?;
+        let word = self.word_size();
         let (path, line, column) = at.ok_or(NO_LOCATION)?;
         let mut text = path.into_bytes();
         let len = text.len() as u128;
         text.push(0);
         let target = self.target(Target::Text(text.into_boxed_slice()));
-        let mut writes = vec![Write::reloc(offsets[0], target, 0)];
+        let mut writes = vec![Write::reloc(offsets[0], target, 0, self.platform)];
         let scalar = |offset, bytes, bits| Write {
             offset,
             bytes,
@@ -435,7 +438,7 @@ impl Lower<'_> {
         };
         writes.extend(
             [
-                scalar(offsets[0] + 8, 8, len),
+                scalar(offsets[0] + word, word as u8, len),
                 scalar(offsets[1], 4, u128::from(line)),
                 scalar(offsets[2], 4, u128::from(column)),
             ]

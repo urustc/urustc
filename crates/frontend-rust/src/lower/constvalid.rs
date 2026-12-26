@@ -503,7 +503,7 @@ impl Lower<'_> {
             TyKind::Prim(_) => self.check_scalar_value(image, t, at),
             TyKind::Pattern { base, pat } => {
                 if pat == ty::NOT_NULL {
-                    if image.full && image.range(at, at + 8).is_empty() {
+                    if image.full && image.range(at, at + self.word_size()).is_empty() {
                         return Err(INVALID_RANGE);
                     }
                     return self.check(image, base, (at, meta), found);
@@ -538,7 +538,7 @@ impl Lower<'_> {
                 Ok(())
             }
             TyKind::Function { .. } => {
-                let word = image.range(at, at + 8);
+                let word = image.range(at, at + self.word_size());
                 let target = word
                     .first()
                     .filter(|w| w.offset == at)
@@ -717,17 +717,20 @@ impl Lower<'_> {
     /// Checks the words of a pointer to `pointee` at `at`: its metadata.
     fn check_pointer(&self, image: &Image, pointee: TyId, at: u64) -> Checked<u64> {
         let wide = !self.typed.types.is_thin(pointee);
-        let size = if wide { 16 } else { 8 };
+        let word_size = self.word_size();
+        let size = if wide { 2 * word_size } else { word_size };
         if image.full {
             self.check_initialized(image, at, at + size)?;
         }
         if !wide {
             return Ok(NO_LEN);
         }
-        let word = image.range(at + 8, at + 16);
+        let word = image.range(at + word_size, at + size);
         let meta = match word.first() {
-            Some(w) if word.len() == 1 && w.offset == at + 8 && w.width() == 8 => w.meta(),
-            _ => bits_of(&image.window(at + 8, 8)) as u64,
+            Some(w) if word.len() == 1 && w.offset == at + word_size && w.width() == word_size => {
+                w.meta()
+            }
+            _ => bits_of(&image.window(at + word_size, word_size)) as u64,
         };
         let object = self.meta_ty(pointee) == crate::lowered::Ty::Ptr;
         match object == self.table_type(meta).is_some() {

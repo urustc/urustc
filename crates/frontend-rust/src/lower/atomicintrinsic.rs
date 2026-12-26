@@ -112,7 +112,7 @@ impl Lower<'_> {
         // The updates that compute do so on a pointer's address.
         let computes = !matches!(op, "load" | "store" | "xchg" | "cxchg" | "cxchgweak");
         let pointer = ty == Ty::Ptr && computes;
-        let ty = if pointer { Ty::I64 } else { ty };
+        let ty = if pointer { self.word } else { ty };
         let operands: Vec<Operand> = args
             .iter()
             .map(|&a| self.operand(frame, a, node))
@@ -361,12 +361,12 @@ impl Lower<'_> {
             Update::Bin(op) => self.bin(op, ty, old, value),
             Update::Nand => {
                 let both = self.bin(BinOp::And, ty, old, value);
-                let ones = self.p.int(u128::MAX >> (128 - ty.bits()));
+                let ones = self.p.int(u128::MAX >> (128 - ty.bits(self.platform)));
                 self.bin(BinOp::Xor, ty, both, ones)
             }
             Update::Select(pred) => {
                 let take = self.cmp(pred, ty, old, value);
-                let take = match ty.bits() {
+                let take = match ty.bits(self.platform) {
                     64 => take,
                     128 => self.convert(ConvOp::Zext, ty, Ty::I64, take),
                     _ => self.convert(ConvOp::TruncExact, ty, Ty::I64, take),

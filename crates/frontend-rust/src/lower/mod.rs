@@ -111,6 +111,7 @@ pub use unit::{
 use std::collections::VecDeque;
 
 use crate::bodies::{Bodies, BodyKind};
+use crate::configuration::Platform;
 use crate::lowered::{
     Block, CallSite, Function, Inst, Operand, Program, SYM_ABORT, SYM_MAIN, SYM_REM_F32,
     SYM_REM_F64, Sym, Term, Ty,
@@ -188,6 +189,14 @@ pub(super) fn wide_float_ty(t: ty::TyId) -> Option<crate::literal::FloatTy> {
     ty::as_float(t).filter(|f| matches!(f, FloatTy::F16 | FloatTy::F128))
 }
 
+/// The type of `usize` on `platform`. LowIR's 64-bit integers have no sign.
+fn word(platform: Platform) -> Ty {
+    match platform.word() {
+        4 => Ty::U32,
+        _ => Ty::I64,
+    }
+}
+
 pub fn native(types: &ty::Types, t: ty::TyId) -> Native {
     let ty = match t {
         ty::NEVER | ty::UNIT => return Native::Zero,
@@ -196,7 +205,9 @@ pub fn native(types: &ty::Types, t: ty::TyId) -> Native {
         5 => Ty::I8,
         6 => Ty::I16,
         7 => Ty::I32,
-        8 | 10 | 14 | 16 => Ty::I64,
+        ty::ISIZE if types.platform.word() == 4 => Ty::I32,
+        ty::USIZE if types.platform.word() == 4 => Ty::U32,
+        8 | ty::ISIZE | 14 | ty::USIZE => Ty::I64,
         9 | 15 => Ty::I128,
         11 => Ty::U8,
         12 => Ty::U16,
@@ -320,7 +331,10 @@ pub(crate) struct Lower<'a> {
     /// starts located so far.
     sites: Option<&'a Sites<'a>>,
     lines: crate::expand::location::Lines,
-    platform: crate::configuration::Platform,
+    platform: Platform,
+    /// The integer of a pointer's size: `usize`, a wide pointer's length,
+    /// the size and the alignment in a table.
+    word: Ty,
     /// [`Unit::unwind`].
     unwind: bool,
     /// The imported slice length language item, if the program uses a source core.
@@ -573,6 +587,7 @@ pub fn lower_crate(
         sites: unit.sites,
         lines: Default::default(),
         platform: unit.platform,
+        word: word(unit.platform),
         unwind: unit.unwind,
         slice_len: k
             .imported
@@ -1086,39 +1101,26 @@ impl Lower<'_> {
         self.runtime_relocs();
         let main = self.temp();
         self.emit(Inst::Addr { dst: main, sym });
-        let argc = self.temp();
-        self.emit(Inst::Convert {
-            dst: argc,
-            op: crate::lowered::ConvOp::Sext,
-            to: Ty::I64,
-            from: Ty::I32,
-            a: Operand::Param(0),
-        });
+        let isize = match self.word {
+            Ty::U32 => Ty::I32,
+            word => word,
+        };
+        let argc = self.resize(Ty::I32, true, isize, Operand::Param(0));
         let sigpipe = self.p.int(0);
-        self.p.args.extend([
-            Operand::Temp(main),
-            Operand::Temp(argc),
-            Operand::Param(1),
-            sigpipe,
-        ]);
+        self.p
+            .args
+            .extend([Operand::Temp(main), argc, Operand::Param(1), sigpipe]);
         let call = self.call_site(Operand::Sym(start), 4, u32::MAX, false);
         let status = self.temp();
         self.emit(Inst::Call {
             dst: status,
-            ret: Ty::I64,
+            ret: isize,
             call,
         });
-        let code = self.temp();
-        self.emit(Inst::Convert {
-            dst: code,
-            op: crate::lowered::ConvOp::Trunc,
-            to: Ty::I32,
-            from: Ty::I64,
-            a: Operand::Temp(status),
-        });
+        let code = self.resize(isize, true, Ty::I32, Operand::Temp(status));
         self.terminate(Term::Return {
             ty: Ty::I32,
-            value: Operand::Temp(code),
+            value: code,
         });
         let at = self.p.types.len() as u32;
         self.p.types.extend([Ty::I32, Ty::Ptr]);

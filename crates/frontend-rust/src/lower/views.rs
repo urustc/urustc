@@ -22,7 +22,7 @@ impl Lower<'_> {
             return table;
         };
         let at = self.temp();
-        let offset = self.p.int(u128::from(HEADER + 8 * entry));
+        let offset = self.p.int(u128::from(self.word_size() * (HEADER + entry)));
         self.emit(Inst::Index {
             dst: at,
             base: table,

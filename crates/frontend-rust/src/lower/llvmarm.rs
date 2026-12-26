@@ -73,7 +73,7 @@ impl Lower<'_> {
         let out = match whole {
             Repr::Obj { size, align, .. } => self.obj_slot(size, align),
             Repr::Scalar(ty) => {
-                let bytes = ty.bits() / 8;
+                let bytes = ty.bits(self.platform) / 8;
                 self.obj_slot(u64::from(bytes), bytes)
             }
             Repr::Zero => NONE,

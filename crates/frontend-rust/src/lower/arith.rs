@@ -35,10 +35,10 @@ fn ones(width: u32) -> u128 {
 
 /// The double-width type a narrow checked multiplication widens to.
 fn wide(ty: Ty) -> Ty {
-    match ty.bits() {
-        8 => Ty::I16,
-        16 => Ty::I32,
-        32 => Ty::I64,
+    match ty {
+        Ty::I1 | Ty::I8 | Ty::U8 => Ty::I16,
+        Ty::I16 | Ty::U16 => Ty::I32,
+        Ty::I32 | Ty::U32 => Ty::I64,
         _ => Ty::I128,
     }
 }
@@ -72,7 +72,7 @@ impl Lower<'_> {
             true => BinOp::MulNoWrap,
             false => BinOp::Mul,
         };
-        self.bin(op, Ty::I64, index, size)
+        self.bin(op, self.word, index, size)
     }
 
     /// The address `offset` bytes from `base`, which the program promises is
@@ -428,9 +428,9 @@ impl Lower<'_> {
     pub(super) fn resize(&mut self, from: Ty, signed: bool, to: Ty, a: Operand) -> Operand {
         if from == to {
             a
-        } else if from.bits() == to.bits() {
+        } else if from.bits(self.platform) == to.bits(self.platform) {
             self.copy(to, a)
-        } else if to.bits() > from.bits() {
+        } else if to.bits(self.platform) > from.bits(self.platform) {
             let op = if signed { ConvOp::Sext } else { ConvOp::Zext };
             self.convert(op, to, from, a)
         } else {

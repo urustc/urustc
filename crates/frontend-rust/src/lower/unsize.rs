@@ -120,12 +120,12 @@ impl Lower<'_> {
                 let (meta, ty) = match self.object_meta(frame, value) {
                     Some(table) => (table, Ty::Ptr),
                     None => match self.tail_len(x) {
-                        Some(len) => (len, Ty::I64),
+                        Some(len) => (len, self.word),
                         None => return Err(self.error(frame, node, UNSUPPORTED)),
                     },
                 };
                 self.store_scalar_at(frame, Ty::Ptr, data, dst);
-                let at = self.offset_at(frame, dst, 8);
+                let at = self.offset_at(frame, dst, self.word_size());
                 self.store_scalar_at(frame, ty, meta, at);
                 Ok(())
             }
@@ -138,11 +138,11 @@ impl Lower<'_> {
                 TyKind::Reference { .. } | TyKind::Pointer { .. },
             ) if self.meta_ty(x) == Ty::Ptr => {
                 let data = self.load_at(frame, Ty::Ptr, src);
-                let at = self.offset_at(frame, src, 8);
+                let at = self.offset_at(frame, src, self.word_size());
                 let table = self.load_at(frame, Ty::Ptr, at);
                 let table = self.struct_upcast_table(frame, value, table);
                 self.store_scalar_at(frame, Ty::Ptr, data, dst);
-                let at = self.offset_at(frame, dst, 8);
+                let at = self.offset_at(frame, dst, self.word_size());
                 self.store_scalar_at(frame, Ty::Ptr, table, at);
                 Ok(())
             }

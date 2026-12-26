@@ -60,7 +60,7 @@ impl Lower<'_> {
             els: differ,
         });
         self.start(next);
-        let mask = u128::MAX >> (128 - discr.bits());
+        let mask = u128::MAX >> (128 - discr.bits(self.platform));
         for group in groups.iter().filter(|g| !g.fields.is_empty()) {
             let value = self.p.int(group.discr.unwrap_or(0) & mask);
             let is = self.cmp(Pred::Eq, discr, da, value);

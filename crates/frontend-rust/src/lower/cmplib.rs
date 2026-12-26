@@ -673,17 +673,17 @@ impl Lower<'_> {
             .map(|(data, len)| match len {
                 None => Ok(data),
                 Some(len) => {
-                    let slot = self.obj_slot(16, 8);
+                    let slot = self.wide_slot();
                     self.store(Ty::Ptr, data, slot);
                     let base = self.slot_addr(slot);
                     let at = self.temp();
                     self.emit(Inst::Index {
                         dst: at,
                         base,
-                        offset: Operand::Int(8),
+                        offset: Operand::Int(self.word_align()),
                     });
                     self.emit(Inst::StorePtr {
-                        ty: Ty::I64,
+                        ty: self.word,
                         value: len,
                         ptr: Operand::Temp(at),
                     });

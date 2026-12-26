@@ -43,10 +43,9 @@ impl Lower<'_> {
                 let size = self.pointee_size(t).ok_or_else(|| unsupported(self))?;
                 let inputs = [(p, pointers), (o, offsets)];
                 self.lane_map(at, (pointers, t), &inputs, |this, l| {
-                    let count =
-                        this.resize(offsets.ty, offsets.signed, crate::lowered::Ty::I64, l[1]);
+                    let count = this.resize(offsets.ty, offsets.signed, this.word, l[1]);
                     let step = this.p.int(u128::from(size));
-                    let offset = this.bin(BinOp::Mul, crate::lowered::Ty::I64, count, step);
+                    let offset = this.bin(BinOp::Mul, this.word, count, step);
                     let dst = this.temp();
                     this.emit(Inst::Index {
                         dst,

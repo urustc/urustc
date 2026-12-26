@@ -41,6 +41,7 @@ use super::{LResult, Lower, LowerError, UNSUPPORTED};
 pub(super) const IMPORTED_VALUE: &str =
     "constant reads of imported statics without exported values are not implemented";
 use crate::bodies::{Block, Rvalue, StmtKind};
+use crate::configuration::Platform;
 use crate::lints::longeval;
 use crate::lowered::{DataItem, Global, Inst, Operand, Ty};
 use crate::names::{DefKind, FxMap, NONE};
@@ -59,9 +60,10 @@ pub(super) const MAX_WRITES: u64 = 1 << 22;
 const WORDS: u64 = 32;
 
 /// A nonzero scalar of a constant value: its byte offset, width in bytes
-/// and bits; or (width 0) an eight-byte pointer relocation whose bits
+/// and bits; or (width 0) a pointer relocation whose bits
 /// hold the target in the low 32 bits, what the pointer may write
-/// ([`Permit`]) above them and the addend in the high 64; or
+/// ([`Permit`]) above them and the addend in the high 64, and whether it is
+/// one of four bytes ([`NARROW`]); or
 /// (width [`UNINIT`]) a run of uninitialized bytes whose bits hold its
 /// length (an inactive union tail: [`super::image`]); or (width
 /// [`FRAGMENT`]) some bytes of a relocation, which hold its target and
@@ -74,12 +76,18 @@ pub(super) struct Write {
 }
 
 impl Write {
-    pub(super) fn reloc(offset: u64, target: u32, addend: u64) -> Write {
+    pub(super) fn reloc(offset: u64, target: u32, addend: u64, on: Platform) -> Write {
+        let narrow = if on.word() == 4 { NARROW } else { 0 };
         Write {
             offset,
             bytes: 0,
-            bits: u128::from(target) | u128::from(addend) << 64,
+            bits: u128::from(target) | u128::from(addend) << 64 | narrow,
         }
+    }
+
+    /// The bytes of the pointer that `self` is or has a part of.
+    fn whole(&self) -> u64 {
+        if self.bits & NARROW == 0 { 8 } else { 4 }
     }
 
     /// A relocation's target and addend.
@@ -125,7 +133,7 @@ impl Write {
     /// The bytes the write covers.
     pub(super) fn width(&self) -> u64 {
         match self.bytes {
-            0 => 8,
+            0 => self.whole(),
             UNINIT => self.bits as u64,
             FRAGMENT => (self.bits >> FRAGMENT_LEN) as u64 & 0xf,
             bytes => u64::from(bytes),
@@ -135,8 +143,8 @@ impl Write {
     /// A relocation's or fragment's first pointer byte and byte count.
     pub(super) fn pointer_bytes(&self) -> Option<(u64, u64)> {
         match self.bytes {
-            0 => Some((0, 8)),
-            FRAGMENT => Some(((self.bits >> FRAGMENT_START) as u64 & 0xf, self.width())),
+            0 => Some((0, self.whole())),
+            FRAGMENT => Some(((self.bits >> FRAGMENT_START) as u64 & 7, self.width())),
             _ => None,
         }
     }
@@ -164,7 +172,7 @@ impl Write {
         if !consecutive || self.bytes == 0 || next.bytes == 0 {
             return None;
         }
-        if a == 0 && n + m == 8 {
+        if a == 0 && n + m == self.whole() {
             return Some(Write {
                 offset: self.offset,
                 bytes: 0,
@@ -187,8 +195,11 @@ const PERMIT_MASK: u128 = 0xff_ffff;
 pub(super) const FRAGMENT: u8 = u8::MAX - 1;
 const FRAGMENT_START: u32 = 56;
 const FRAGMENT_LEN: u32 = 60;
-/// A relocation's or fragment's pointer bits: target, permit, addend.
-const POINTER: u128 = !(0xff << FRAGMENT_START);
+/// Whether a relocation or fragment is of a pointer of four bytes and not of
+/// eight. (A first byte is at most seven.)
+const NARROW: u128 = 8 << FRAGMENT_START;
+/// A relocation's or fragment's pointer bits: target, permit, addend, width.
+const POINTER: u128 = !(0xf7 << FRAGMENT_START);
 
 /// What a pointer may write of its object ([`super::constcells`]): any
 /// byte, unless a shared reference is among those it is derived from.
@@ -716,7 +727,8 @@ impl Lower<'_> {
         match types.kind(t) {
             TyKind::Function { .. } => Some(t),
             TyKind::Adt { targs, .. }
-                if types.list(targs).len() == 1 && self.typed.layouts.get(t).size == 8 =>
+                if types.list(targs).len() == 1
+                    && self.typed.layouts.get(t).size == self.word_size() =>
             {
                 let inner = types.list(targs)[0];
                 matches!(types.kind(inner), TyKind::Function { .. }).then_some(inner)
@@ -1086,8 +1098,8 @@ impl Lower<'_> {
         };
         Write {
             offset: w.offset,
-            bytes: 8,
-            bits: u128::from(u64::from(align).wrapping_add(addend)),
+            bytes: self.word_align() as u8,
+            bits: u128::from(self.wrapped_word(u64::from(align).wrapping_add(addend))),
         }
     }
 
@@ -1127,16 +1139,16 @@ impl Lower<'_> {
             next += 1;
             self.zero(items, w.offset - at);
             if let Some((target, addend)) = w.target() {
-                if w.offset.is_multiple_of(8) {
+                if w.offset.is_multiple_of(w.width()) {
                     let item = self.reloc_item(target, addend);
                     self.p.data.push(item);
                 } else {
                     self.runtime_reloc(target);
                     self.data.runtime.push((id, w.offset, target, addend));
-                    self.zero(items, 8);
+                    self.zero(items, w.width());
                     writable = true;
                 }
-                at = w.offset + 8;
+                at = w.offset + w.width();
                 continue;
             }
             if !w.offset.is_multiple_of(u64::from(w.bytes)) {

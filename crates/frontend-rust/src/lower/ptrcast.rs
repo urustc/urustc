@@ -32,7 +32,7 @@ impl Lower<'_> {
             let slot = self.f.val_slots[operand as usize];
             let at = At {
                 addr: Addr::Slot(slot),
-                align: 8,
+                align: self.word_align(),
             };
             return Ok(Some(self.load_at(frame, Ty::Ptr, at)));
         }
@@ -45,15 +45,15 @@ impl Lower<'_> {
                 let Some(to) = self.scalar_ty(frame, t, node)? else {
                     return Err(self.error(frame, node, UNSUPPORTED));
                 };
-                let bits = self.copy(Ty::I64, a);
-                self.resize(Ty::I64, false, to, bits)
+                let bits = self.copy(self.word, a);
+                self.resize(self.word, false, to, bits)
             }
             CastKind::IntegerToPointer => {
                 let Some(from) = self.scalar_ty(frame, source, node)? else {
                     return Err(self.error(frame, node, UNSUPPORTED));
                 };
                 let signed = ty::as_int(source).is_some_and(IntTy::is_signed);
-                let bits = self.resize(from, signed, Ty::I64, a);
+                let bits = self.resize(from, signed, self.word, a);
                 self.copy(Ty::Ptr, bits)
             }
             _ => a,

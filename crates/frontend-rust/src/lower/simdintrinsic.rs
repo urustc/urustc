@@ -147,9 +147,9 @@ impl Lower<'_> {
             let out = self.slot_addr(slot);
             for k in 0..out_lanes.count {
                 let i = self.lane(idx, index, k);
-                let i = self.resize(index.ty, false, Ty::I64, i);
+                let i = self.resize(index.ty, false, self.word, i);
                 let step = self.p.int(u128::from(lanes.size));
-                let offset = self.bin(BinOp::Mul, Ty::I64, i, step);
+                let offset = self.bin(BinOp::Mul, self.word, i, step);
                 let dst = self.temp();
                 self.emit(Inst::Index { dst, base, offset });
                 let value = self.temp();
@@ -532,9 +532,9 @@ impl Lower<'_> {
 
     /// The address of lane `idx` (a `u32` operand) of the vector at `base`.
     fn lane_at(&mut self, base: Operand, lanes: Lanes, idx: Operand) -> Operand {
-        let i = self.resize(Ty::U32, false, Ty::I64, idx);
+        let i = self.resize(Ty::U32, false, self.word, idx);
         let step = self.p.int(u128::from(lanes.size));
-        let offset = self.bin(BinOp::Mul, Ty::I64, i, step);
+        let offset = self.bin(BinOp::Mul, self.word, i, step);
         let dst = self.temp();
         self.emit(Inst::Index { dst, base, offset });
         Operand::Temp(dst)

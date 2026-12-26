@@ -152,11 +152,11 @@ impl Lower<'_> {
                 && matches!(types.kind(referent), TyKind::Slice(_))
             {
                 let length = if let Some(pair) = self.in_register(arg) {
-                    self.high_word(pair)
+                    self.pair_length(pair)
                 } else {
                     let address = self.object_address(frame, arg, node)?;
-                    let at = self.offset_ptr(address, super::wide::LEN);
-                    self.load_ptr(Ty::I64, at)
+                    let at = self.offset_ptr(address, self.word_size());
+                    self.load_ptr(self.word, at)
                 };
                 return Ok(Some((Some(length), NONE)));
             }
@@ -271,9 +271,9 @@ impl Lower<'_> {
             // An object table's second and third words.
             ("vtable_size" | "vtable_align", &[], 1) => {
                 let table = self.operand(frame, arg(0), node)?;
-                let at = if name == "vtable_size" { 8 } else { 16 };
-                let ptr = self.offset_ptr(table, at);
-                (Some(self.load_ptr(Ty::I64, ptr)), NONE)
+                let at = if name == "vtable_size" { 1 } else { 2 };
+                let ptr = self.offset_ptr(table, at * self.word_size());
+                (Some(self.load_ptr(self.word, ptr)), NONE)
             }
             // The cast without its bounds: a value outside them, or a
             // NaN, is undefined.
@@ -480,6 +480,15 @@ impl Lower<'_> {
         [low, self.high_word(x)]
     }
 
+    /// The length in a slice reference `pair` that one integer holds.
+    fn pair_length(&mut self, pair: Operand) -> Operand {
+        if self.word == Ty::I64 {
+            return self.high_word(pair);
+        }
+        let high = self.bin(BinOp::UShr, Ty::I64, pair, Operand::Int(32));
+        self.convert(ConvOp::Trunc, self.word, Ty::I64, high)
+    }
+
     fn high_word(&mut self, x: Operand) -> Operand {
         let high = self.bin(BinOp::UShr, Ty::I128, x, Operand::Int(64));
         self.convert(ConvOp::Trunc, Ty::I64, Ty::I128, high)
@@ -506,7 +515,7 @@ impl Lower<'_> {
 
     /// Each byte of `x`, a `u32` or `i64` (`ty`), its set bits' count.
     fn byte_counts(&mut self, ty: Ty, x: Operand) -> Operand {
-        let ones = u128::from(u64::MAX >> (64 - ty.bits()));
+        let ones = u128::from(u64::MAX >> (64 - ty.bits(self.platform)));
         let [pairs, nibbles, bytes] = [3, 5, 17].map(|parts| self.p.int(ones / parts));
         // Each pair holds `2a + b` and takes `a`.
         let high = self.bin(BinOp::UShr, ty, x, Operand::Int(1));
@@ -524,10 +533,15 @@ impl Lower<'_> {
     /// The sum, below 256, of the bytes of `x`, a `u32` or `i64` (`ty`),
     /// as `u32`.
     fn byte_sum(&mut self, ty: Ty, x: Operand) -> Operand {
-        let ones = u128::from(u64::MAX >> (64 - ty.bits())) / 255;
+        let ones = u128::from(u64::MAX >> (64 - ty.bits(self.platform))) / 255;
         let ones = self.p.int(ones);
         let product = self.bin(BinOp::Mul, ty, x, ones);
-        let sum = self.bin(BinOp::UShr, ty, product, Operand::Int(ty.bits() - 8));
+        let sum = self.bin(
+            BinOp::UShr,
+            ty,
+            product,
+            Operand::Int(ty.bits(self.platform) - 8),
+        );
         self.resize(ty, false, Ty::U32, sum)
     }
 
@@ -707,7 +721,7 @@ impl Lower<'_> {
         }
         let source = self.f.val_slots[arg as usize];
         let base = self.slot_addr(source);
-        let at = self.offset_ptr(base, super::wide::LEN);
+        let at = self.offset_ptr(base, self.word_size());
         let ty = self.meta_ty(pointee);
         let word = self.load_ptr(ty, at);
         // An object's is a structure over its table's address.
@@ -785,7 +799,7 @@ impl Lower<'_> {
             slot,
         });
         let base = self.slot_addr(slot);
-        let ptr = self.offset_ptr(base, super::wide::LEN);
+        let ptr = self.offset_ptr(base, self.word_size());
         self.emit(Inst::StorePtr {
             ty,
             value: word,
@@ -855,7 +869,7 @@ impl Lower<'_> {
             return Ok((Some(self.inside(base, offset)), NONE));
         }
         let step = self.p.int(u128::from(layout.size));
-        let offset = self.bin(BinOp::Mul, Ty::I64, n, step);
+        let offset = self.bin(BinOp::Mul, self.word, n, step);
         let dst = self.temp();
         self.emit(Inst::Index { dst, base, offset });
         Ok((Some(Operand::Temp(dst)), NONE))

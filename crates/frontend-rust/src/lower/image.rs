@@ -160,6 +160,7 @@ pub(super) fn scalar_bits(writes: &[Write]) -> Option<u128> {
 #[cfg(test)]
 mod tests {
     use super::{Write, scalar_bits, splice, window};
+    use crate::configuration::Platform;
 
     fn scalar(offset: u64, bytes: u8, bits: u128) -> Write {
         Write {
@@ -187,7 +188,7 @@ mod tests {
 
     #[test]
     fn a_pointers_halves_rejoin_in_order() {
-        let pointer = Write::reloc(0, 3, 16);
+        let pointer = Write::reloc(0, 3, 16, Platform::X86_64Linux);
         let mut writes = vec![pointer];
         splice(&mut writes, 0, 4, &[]).expect("a fragment");
         assert_eq!(writes.len(), 1);
@@ -199,8 +200,20 @@ mod tests {
     }
 
     #[test]
+    fn a_pointer_of_four_bytes_leaves_the_next_word_alone() {
+        let pointer = Write::reloc(0, 3, 16, Platform::Wasm32Wasi);
+        let mut writes = vec![pointer, scalar(4, 4, 9)];
+        assert_eq!(pointer.width(), 4);
+        splice(&mut writes, 0, 2, &[]).expect("a fragment");
+        assert_eq!(writes[0].pointer_bytes(), Some((2, 2)));
+        let low = window(&[pointer], 0, 2).expect("a fragment");
+        splice(&mut writes, 0, 2, &low).expect("joined");
+        assert_eq!(writes, vec![pointer, scalar(4, 4, 9)]);
+    }
+
+    #[test]
     fn swapped_halves_stay_fragments() {
-        let pointer = Write::reloc(0, 3, 16);
+        let pointer = Write::reloc(0, 3, 16, Platform::X86_64Linux);
         let (low, high) = (
             window(&[pointer], 0, 4).expect("low"),
             window(&[pointer], 4, 4).expect("high"),

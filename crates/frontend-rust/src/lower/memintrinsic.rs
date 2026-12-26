@@ -301,7 +301,7 @@ impl Lower<'_> {
             1 => index,
             _ => {
                 let size = self.p.int(u128::from(size));
-                self.bin(BinOp::Mul, Ty::I64, index, size)
+                self.bin(BinOp::Mul, self.word, index, size)
             }
         };
         let dst = self.temp();
@@ -530,7 +530,7 @@ impl Lower<'_> {
             (_, Operand::Int(n)) => self.p.int(u128::from(n) * u128::from(per)),
             _ => {
                 let per = self.p.int(u128::from(per));
-                self.bin(BinOp::Mul, Ty::I64, count, per)
+                self.bin(BinOp::Mul, self.word, count, per)
             }
         }
     }
@@ -538,13 +538,13 @@ impl Lower<'_> {
     /// Emits `body(k)` for each `k` in `0..n` (`i64`), the last first when
     /// `backward`; continues after the loop.
     fn counted_loop(&mut self, n: Operand, backward: bool, body: &dyn Fn(&mut Self, Operand)) {
-        let slot = self.slot(Ty::I64);
-        self.store(Ty::I64, Operand::Int(0), slot);
+        let slot = self.slot(self.word);
+        self.store(self.word, Operand::Int(0), slot);
         let (head, step, done) = (self.label(), self.label(), self.label());
         self.terminate(Term::Jump(head));
         self.start(head);
-        let i = self.load(Ty::I64, slot);
-        let more = self.cmp(Pred::Ult, Ty::I64, i, n);
+        let i = self.load(self.word, slot);
+        let more = self.cmp(Pred::Ult, self.word, i, n);
         self.terminate(Term::Branch {
             cond: more,
             then: step,
@@ -553,14 +553,14 @@ impl Lower<'_> {
         self.start(step);
         let k = match backward {
             true => {
-                let last = self.bin(BinOp::Sub, Ty::I64, n, Operand::Int(1));
-                self.bin(BinOp::Sub, Ty::I64, last, i)
+                let last = self.bin(BinOp::Sub, self.word, n, Operand::Int(1));
+                self.bin(BinOp::Sub, self.word, last, i)
             }
             false => i,
         };
         body(self, k);
-        let next = self.bin(BinOp::Add, Ty::I64, i, Operand::Int(1));
-        self.store(Ty::I64, next, slot);
+        let next = self.bin(BinOp::Add, self.word, i, Operand::Int(1));
+        self.store(self.word, next, slot);
         self.terminate(Term::Jump(head));
         self.start(done);
     }
@@ -571,9 +571,9 @@ impl Lower<'_> {
         if let Some(order) = self.memory_kernel_call(MEMCMP, [a, b, n]) {
             return order;
         }
-        let (result, index) = (self.slot(Ty::I32), self.slot(Ty::I64));
+        let (result, index) = (self.slot(Ty::I32), self.slot(self.word));
         self.store(Ty::I32, Operand::Int(0), result);
-        self.store(Ty::I64, Operand::Int(0), index);
+        self.store(self.word, Operand::Int(0), index);
         let (head, body, differ, step, done) = (
             self.label(),
             self.label(),
@@ -583,8 +583,8 @@ impl Lower<'_> {
         );
         self.terminate(Term::Jump(head));
         self.start(head);
-        let i = self.load(Ty::I64, index);
-        let more = self.cmp(Pred::Ult, Ty::I64, i, n);
+        let i = self.load(self.word, index);
+        let more = self.cmp(Pred::Ult, self.word, i, n);
         self.terminate(Term::Branch {
             cond: more,
             then: body,
@@ -618,8 +618,8 @@ impl Lower<'_> {
         self.store(Ty::I32, order, result);
         self.terminate(Term::Jump(done));
         self.start(step);
-        let next = self.bin(BinOp::Add, Ty::I64, i, Operand::Int(1));
-        self.store(Ty::I64, next, index);
+        let next = self.bin(BinOp::Add, self.word, i, Operand::Int(1));
+        self.store(self.word, next, index);
         self.terminate(Term::Jump(head));
         self.start(done);
         self.load(Ty::I32, result)
@@ -696,7 +696,7 @@ impl Lower<'_> {
             return Err(self.error(frame, node, UNSUPPORTED));
         }
         let base = self.slot_addr(source);
-        let meta = self.addr_at(base, 8);
+        let meta = self.addr_at(base, self.word_size());
         let (bytes, align) = self.dst_size_align(frame, t, meta, node)?;
         Ok(if size { bytes } else { align })
     }
@@ -727,12 +727,12 @@ impl Lower<'_> {
                 let len = self.temp();
                 self.emit(Inst::LoadPtr {
                     dst: len,
-                    ty: Ty::I64,
+                    ty: self.word,
                     ptr: meta,
                 });
                 let size = self.p.int(u128::from(e.size));
                 (
-                    self.bin(BinOp::Mul, Ty::I64, Operand::Temp(len), size),
+                    self.bin(BinOp::Mul, self.word, Operand::Temp(len), size),
                     self.p.int(u128::from(e.align.max(1))),
                 )
             }
@@ -748,12 +748,15 @@ impl Lower<'_> {
                     let dst = this.temp();
                     this.emit(Inst::LoadPtr {
                         dst,
-                        ty: Ty::I64,
+                        ty: this.word,
                         ptr,
                     });
                     Operand::Temp(dst)
                 };
-                (entry(self, 8), entry(self, 16))
+                (
+                    entry(self, self.word_size()),
+                    entry(self, 2 * self.word_size()),
+                )
             }
         };
         // The tail's size is a multiple of its alignment, so the
@@ -761,12 +764,12 @@ impl Lower<'_> {
         for l in layers.into_iter().rev() {
             align = self.layer_align(align, l.packed, l.align);
             let offset = self.p.int(u128::from(l.offset));
-            let end = self.bin(BinOp::Add, Ty::I64, offset, bytes);
+            let end = self.bin(BinOp::Add, self.word, offset, bytes);
             let one = self.p.int(1);
-            let less = self.bin(BinOp::Sub, Ty::I64, align, one);
-            let up = self.bin(BinOp::Add, Ty::I64, end, less);
-            let mask = self.unary_op(UnOp::Neg, Ty::I64, align);
-            bytes = self.bin(BinOp::And, Ty::I64, up, mask);
+            let less = self.bin(BinOp::Sub, self.word, align, one);
+            let up = self.bin(BinOp::Add, self.word, end, less);
+            let mask = self.unary_op(UnOp::Neg, self.word, align);
+            bytes = self.bin(BinOp::And, self.word, up, mask);
         }
         Ok((bytes, align))
     }
@@ -792,13 +795,13 @@ impl Lower<'_> {
             });
         }
         let bound = self.p.int(u128::from(bound));
-        let past = self.cmp(past, Ty::I64, align, bound);
-        let flag = self.resize(Ty::I1, false, Ty::I64, past);
-        let mask = self.unary_op(UnOp::Neg, Ty::I64, flag);
-        let keep = self.unary_op(UnOp::BitNot, Ty::I64, mask);
-        let a = self.bin(BinOp::And, Ty::I64, bound, mask);
-        let b = self.bin(BinOp::And, Ty::I64, align, keep);
-        self.bin(BinOp::Or, Ty::I64, a, b)
+        let past = self.cmp(past, self.word, align, bound);
+        let flag = self.resize(Ty::I1, false, self.word, past);
+        let mask = self.unary_op(UnOp::Neg, self.word, flag);
+        let keep = self.unary_op(UnOp::BitNot, self.word, mask);
+        let a = self.bin(BinOp::And, self.word, bound, mask);
+        let b = self.bin(BinOp::And, self.word, align, keep);
+        self.bin(BinOp::Or, self.word, a, b)
     }
 
     /// `saturating_add` (`add`) or `saturating_sub` of integer type `t`:

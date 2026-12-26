@@ -17,6 +17,7 @@ use super::Lower;
 use super::consteval::{Base, CPlace, EResult, Eval, NO_LEN, Raw, Stop, Value, push_len};
 use super::data::{Permit, Target, Write};
 use crate::bodies::Place;
+use crate::configuration::Platform;
 use crate::drops::{Op, RecipeKind};
 use crate::lowered::is_instance;
 use crate::names::NONE;
@@ -180,7 +181,9 @@ impl Lower<'_> {
             }
             return Ok(());
         };
-        let len = value.part(8, 8).ok_or(Stop::Unsupported)?;
+        let len = value
+            .part(self.word_size(), self.word_size())
+            .ok_or(Stop::Unsupported)?;
         let len = super::consteval::bits_of(&len) as u64;
         drops
             .queue
@@ -242,7 +245,7 @@ impl Lower<'_> {
                     if body == NONE {
                         return Err(Stop::Fault(crate::metadata::IMPORTED_BODY));
                     }
-                    return Ok(Destroyed::Call(body as usize, address(p)));
+                    return Ok(Destroyed::Call(body as usize, address(p, self.platform)));
                 }
             }
         }
@@ -385,21 +388,21 @@ fn referent(value: &[Write]) -> CPlace {
 }
 
 /// A `&mut` to place `p`, with its length when it has one.
-fn address(p: CPlace) -> Value {
+fn address(p: CPlace, on: Platform) -> Value {
     let mut out = Vec::new();
     match p.base {
         Base::Target(target) => {
-            out.push(Write::reloc(0, target, p.offset).permitted(p.permit));
+            out.push(Write::reloc(0, target, p.offset, on).permitted(p.permit));
         }
         _ if p.offset != 0 => out.push(Write {
             offset: 0,
-            bytes: 8,
+            bytes: on.word() as u8,
             bits: u128::from(p.offset),
         }),
         _ => {}
     }
     if p.len != NO_LEN {
-        push_len(&mut out, p.len);
+        push_len(&mut out, p.len, on);
     }
     Value::new(out)
 }

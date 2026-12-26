@@ -36,10 +36,65 @@ pub enum Meta {
     Len(Operand),
 }
 
-/// The byte offset of a wide reference's length.
-pub(super) const LEN: u64 = 8;
-
 impl Lower<'_> {
+    /// The bytes of a pointer, and where a wide one's metadata starts.
+    pub(super) fn word_size(&self) -> u64 {
+        self.platform.word()
+    }
+
+    pub(super) fn word_align(&self) -> u32 {
+        self.platform.word() as u32
+    }
+
+    /// The word `offset` as a distance between addresses, which has a sign.
+    pub(super) fn signed_word(&self, offset: u64) -> u64 {
+        match self.word_size() {
+            4 => i64::from(offset as i32) as u64,
+            _ => offset,
+        }
+    }
+
+    /// `address` within the address space.
+    pub(super) fn wrapped_word(&self, address: u64) -> u64 {
+        match self.word_size() {
+            4 => u64::from(address as u32),
+            _ => address,
+        }
+    }
+
+    /// The value `word`, of type `usize`.
+    pub(super) fn word_value(&self, word: u64) -> super::consteval::Value {
+        super::consteval::Value::scalar(u128::from(word), self.word_align())
+    }
+
+    /// The size and the alignment of a wide pointer.
+    pub(super) fn wide_shape(&self) -> (u64, u32) {
+        (2 * self.word_size(), self.word_align())
+    }
+
+    /// A slot for a wide pointer.
+    pub(super) fn wide_slot(&mut self) -> u32 {
+        let (size, align) = self.wide_shape();
+        self.obj_slot(size, align)
+    }
+
+    /// What a wide pointer that passes whole is ([`super::compact`]).
+    pub(super) fn wide_scalar(&self) -> Ty {
+        match self.word {
+            Ty::I64 => Ty::I128,
+            _ => Ty::I64,
+        }
+    }
+
+    /// The result of a comparison, which LowIR says is an `i64`, as a word.
+    pub(super) fn truth_word(&mut self, truth: Operand) -> Operand {
+        let op = match self.word {
+            Ty::I64 => ConvOp::Zext,
+            _ => ConvOp::Trunc,
+        };
+        self.convert(op, self.word, Ty::I64, truth)
+    }
+
     /// Whether `t` is a reference to an unsized referent: a slice or
     /// `str`, or a struct whose tail parameter is such
     /// (`factory-slice-context`). The pointee of alloc's `Box` type
@@ -81,7 +136,7 @@ impl Lower<'_> {
     /// unsized place projection `id` (of type `referent`) dereferences:
     /// a slice's length, an object's vtable address.
     pub(super) fn deref_len(&mut self, frame: Frame, id: u32, wide: At, referent: TyId) {
-        let at = self.offset_at(frame, wide, LEN);
+        let at = self.offset_at(frame, wide, self.word_size());
         let len = self.load_at(frame, self.meta_ty(referent), at);
         self.f.proj_meta[id as usize] = Meta::Len(len);
     }
@@ -97,10 +152,10 @@ impl Lower<'_> {
     ) -> LResult<(Operand, Operand)> {
         let at = At {
             addr: Addr::Ptr(self.object_address(frame, v, node)?),
-            align: 8,
+            align: self.word_align(),
         };
         let data = self.load_at(frame, Ty::Ptr, at);
-        let at = self.offset_at(frame, at, LEN);
+        let at = self.offset_at(frame, at, self.word_size());
         Ok((data, self.load_at(frame, meta, at)))
     }
 
@@ -114,7 +169,7 @@ impl Lower<'_> {
         };
         match types.kind(tail) {
             TyKind::Dynamic { .. } => Ty::Ptr,
-            _ => Ty::I64,
+            _ => self.word,
         }
     }
 
@@ -139,9 +194,9 @@ impl Lower<'_> {
             ProjKind::FromEnd { offset, .. } => {
                 let len = self.place_len(frame, place, node)?;
                 let back = self.p.int(u128::from(offset));
-                let index = self.bin(BinOp::Sub, Ty::I64, len, back);
+                let index = self.bin(BinOp::Sub, self.word, len, back);
                 let stride = self.p.int(u128::from(elem.size));
-                let bytes = self.bin(BinOp::Mul, Ty::I64, index, stride);
+                let bytes = self.bin(BinOp::Mul, self.word, index, stride);
                 let p = self.ptr(frame, base);
                 let dst = self.temp();
                 self.emit(Inst::Index {
@@ -157,7 +212,7 @@ impl Lower<'_> {
             ProjKind::Subslice { prefix, suffix } => {
                 let len = self.place_len(frame, place, node)?;
                 let cut = self.p.int(u128::from(prefix) + u128::from(suffix));
-                let rest = self.bin(BinOp::Sub, Ty::I64, len, cut);
+                let rest = self.bin(BinOp::Sub, self.word, len, cut);
                 self.f.proj_meta[id as usize] = Meta::Len(rest);
                 Some(u64::from(prefix) * elem.size)
             }
@@ -214,7 +269,7 @@ impl Lower<'_> {
                 let [start, end] = [0, 1].map(|field| {
                     let offset = self.typed.layouts.offset(ty, field);
                     let at = self.offset_at(frame, range, offset);
-                    self.load_at(frame, Ty::I64, at)
+                    self.load_at(frame, self.word, at)
                 });
                 (start, end)
             }
@@ -223,15 +278,15 @@ impl Lower<'_> {
                 (start, self.operand(frame, end, node)?)
             }
         };
-        let reversed = self.cmp(Pred::Ugt, Ty::I64, start, end);
-        let past = self.cmp(Pred::Ugt, Ty::I64, end, len);
+        let reversed = self.cmp(Pred::Ugt, self.word, start, end);
+        let past = self.cmp(Pred::Ugt, self.word, end, len);
         let out = self.bin(BinOp::Or, Ty::I1, reversed, past);
         self.guard(out, super::runtime::Check::Bounds(end, len));
-        let rest = self.bin(BinOp::Sub, Ty::I64, end, start);
+        let rest = self.bin(BinOp::Sub, self.word, end, start);
         self.f.proj_meta[id as usize] = Meta::Len(rest);
         let elem = self.typed.layouts.get(elem);
         let stride = self.p.int(u128::from(elem.size));
-        let offset = self.bin(BinOp::Mul, Ty::I64, start, stride);
+        let offset = self.bin(BinOp::Mul, self.word, start, stride);
         let p = self.ptr(frame, base);
         let dst = self.temp();
         self.emit(Inst::Index {
@@ -246,24 +301,24 @@ impl Lower<'_> {
     }
 
     /// A fresh wide reference of `data` and `len`: the pointer, then the
-    /// length at byte 8.
+    /// length.
     pub(super) fn wide(&mut self, frame: Frame, data: Operand, len: Operand) -> u32 {
-        self.wide_with(frame, data, len, Ty::I64)
+        self.wide_with(frame, data, len, self.word)
     }
 
     /// A fresh wide reference of `data` and metadata `meta` of type `ty`.
     pub(super) fn wide_with(&mut self, frame: Frame, data: Operand, meta: Operand, ty: Ty) -> u32 {
-        let slot = self.obj_slot(16, 8);
+        let slot = self.wide_slot();
         self.store_scalar_at(
             frame,
             Ty::Ptr,
             data,
             At {
                 addr: Addr::Slot(slot),
-                align: 8,
+                align: self.word_align(),
             },
         );
-        let at = self.slot_field(slot, 8, LEN);
+        let at = self.slot_field(slot, self.word_align(), self.word_size());
         self.store_scalar_at(frame, ty, meta, at);
         slot
     }
@@ -348,8 +403,8 @@ impl Lower<'_> {
                 return Err(self.error(frame, node, UNSUPPORTED));
             }
             let data = self.load(Ty::Ptr, slot);
-            let at = self.slot_field(slot, 8, LEN);
-            *part = (data, self.load_at(frame, Ty::I64, at));
+            let at = self.slot_field(slot, self.word_align(), self.word_size());
+            *part = (data, self.load_at(frame, self.word, at));
         }
         let [(a, m), (b, n)] = parts;
         let (len_pred, strict) = match op {
@@ -360,7 +415,7 @@ impl Lower<'_> {
             Op::Gt => (Pred::Ugt, Some(Pred::Ugt)),
             _ => (Pred::Uge, Some(Pred::Ugt)),
         };
-        let lens = self.cmp(len_pred, Ty::I64, m, n);
+        let lens = self.cmp(len_pred, self.word, m, n);
         let truth = match strict {
             None if op == Op::Ne => {
                 let addrs = self.cmp(Pred::Ne, Ty::Ptr, a, b);
@@ -432,23 +487,23 @@ impl Lower<'_> {
         let n = bytes.len() as u64;
         if n == 0 {
             let zero = self.p.int(0);
-            let same = self.cmp(Pred::Eq, Ty::I64, len, zero);
+            let same = self.cmp(Pred::Eq, self.word, len, zero);
             return Ok(self.convert(ConvOp::Trunc, Ty::I1, Ty::I64, same));
         }
         let at = self.place_at(frame, place, node)?;
         let data = self.ptr(frame, at);
         let count = self.p.int(u128::from(n));
-        let same_len = self.cmp(Pred::Eq, Ty::I64, len, count);
+        let same_len = self.cmp(Pred::Eq, self.word, len, count);
         let global = self.text_global(self.typed.patterns.text(text));
         let expected = self.temp();
         self.emit(Inst::DataAddr {
             dst: expected,
             data: global,
         });
-        let (index, result) = (self.slot(Ty::I64), self.slot(Ty::I1));
+        let (index, result) = (self.slot(self.word), self.slot(Ty::I1));
         let zero = self.p.int(0);
         self.emit(Inst::Store {
-            ty: Ty::I64,
+            ty: self.word,
             value: zero,
             slot: index,
         });
@@ -466,7 +521,7 @@ impl Lower<'_> {
             els: done,
         });
         self.start(bytes_block);
-        let k = self.load(Ty::I64, index);
+        let k = self.load(self.word, index);
         let left = self.byte_at(data, k);
         let right = self.byte_at(Operand::Temp(expected), k);
         let x = self.load_byte(left);
@@ -479,13 +534,13 @@ impl Lower<'_> {
         });
         self.start(next);
         let one = self.p.int(1);
-        let k1 = self.bin(BinOp::Add, Ty::I64, k, one);
+        let k1 = self.bin(BinOp::Add, self.word, k, one);
         self.emit(Inst::Store {
-            ty: Ty::I64,
+            ty: self.word,
             value: k1,
             slot: index,
         });
-        let last = self.cmp(Pred::Eq, Ty::I64, k1, count);
+        let last = self.cmp(Pred::Eq, self.word, k1, count);
         self.terminate(Term::Branch {
             cond: last,
             then: yes,

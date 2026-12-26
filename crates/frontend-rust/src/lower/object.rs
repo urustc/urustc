@@ -44,8 +44,7 @@ use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::bodies::Place;
 use crate::lowered::{
-    BinOp, ConvOp, DataItem, Global, Inst, Operand, Pred, SYM_INST, SYM_VIRTUAL, Sym, TABLE, Term,
-    Ty, UnOp,
+    BinOp, DataItem, Global, Inst, Operand, Pred, SYM_INST, SYM_VIRTUAL, Sym, TABLE, Term, Ty, UnOp,
 };
 use crate::monomorphization::ObjectUse;
 use crate::names::{FxMap, NONE};
@@ -53,7 +52,7 @@ use crate::types::Bits;
 use crate::types::ty::{TyId, TyKind};
 
 /// The vtable entries before the method slots: destructor, size, align.
-pub(super) const HEADER: u64 = 24;
+pub(super) const HEADER: u64 = 3;
 
 /// One reserved vtable.
 #[derive(Clone, Copy, Debug)]
@@ -198,7 +197,7 @@ impl Lower<'_> {
     /// the upcast table its vtable holds for `from` to `to`.
     fn upcast_pair(&mut self, frame: Frame, pair: u32, (from, to): (TyId, TyId)) -> u32 {
         let data = self.load(Ty::Ptr, pair);
-        let at = self.slot_field(pair, 8, 8);
+        let at = self.slot_field(pair, self.word_align(), self.word_size());
         let table = self.load_at(frame, Ty::Ptr, at);
         let table = self.upcast_table(table, (from, to));
         self.wide_with(frame, data, table, Ty::Ptr)
@@ -306,7 +305,7 @@ impl Lower<'_> {
         (base_ty, tail): (TyId, TyId),
     ) -> Operand {
         let slot = self.temp();
-        let header = self.p.int(16);
+        let header = self.p.int(u128::from(2 * self.word_size()));
         self.emit(Inst::Index {
             dst: slot,
             base: table,
@@ -315,7 +314,7 @@ impl Lower<'_> {
         let dst = self.temp();
         self.emit(Inst::LoadPtr {
             dst,
-            ty: Ty::I64,
+            ty: self.word,
             ptr: Operand::Temp(slot),
         });
         let mut align = Operand::Temp(dst);
@@ -328,14 +327,14 @@ impl Lower<'_> {
         } else if static_align > 1 {
             // The larger alignment, branch-free: `a ^ ((a ^ s) & -(a < s))`.
             let s = self.p.int(u128::from(static_align));
-            let below = self.cmp(Pred::Ult, Ty::I64, align, s);
-            let below = self.convert(ConvOp::Zext, Ty::I64, Ty::I64, below);
+            let below = self.cmp(Pred::Ult, self.word, align, s);
+            let below = self.truth_word(below);
             let zero = self.p.int(0);
-            let mask = self.bin(BinOp::Sub, Ty::I64, zero, below);
+            let mask = self.bin(BinOp::Sub, self.word, zero, below);
             let s = self.p.int(u128::from(static_align));
-            let differ = self.bin(BinOp::Xor, Ty::I64, align, s);
-            let pick = self.bin(BinOp::And, Ty::I64, differ, mask);
-            align = self.bin(BinOp::Xor, Ty::I64, align, pick);
+            let differ = self.bin(BinOp::Xor, self.word, align, s);
+            let pick = self.bin(BinOp::And, self.word, differ, mask);
+            align = self.bin(BinOp::Xor, self.word, align, pick);
         }
         let adts = &self.typed.adts;
         let base = adts.of_ty(&self.typed.types, base_ty);
@@ -343,11 +342,11 @@ impl Lower<'_> {
             align = self.layer_align(align, packed, 0);
         }
         let one = self.p.int(1);
-        let less = self.bin(BinOp::Sub, Ty::I64, align, one);
+        let less = self.bin(BinOp::Sub, self.word, align, one);
         let end = self.p.int(u128::from(end));
-        let up = self.bin(BinOp::Add, Ty::I64, end, less);
-        let mask = self.unary_op(UnOp::BitNot, Ty::I64, less);
-        self.bin(BinOp::And, Ty::I64, up, mask)
+        let up = self.bin(BinOp::Add, self.word, end, less);
+        let mask = self.unary_op(UnOp::BitNot, self.word, less);
+        self.bin(BinOp::And, self.word, up, mask)
     }
 
     /// The structs and tuples around the unsized end of `ty`, outermost
@@ -470,12 +469,13 @@ impl Lower<'_> {
             true => self.view_table(source, self.view_for(source, object)),
             false => self.reserve_table((concrete, object), source, true),
         };
+        let align = self.word_align();
         let t = &mut self.objects.tables[id as usize];
         if t.global == NONE {
             t.global = self.p.globals.len() as u32;
             self.p.globals.push(Global {
                 size: 0,
-                align: 8,
+                align,
                 items: 0,
                 items_end: 0,
                 writable: false,
@@ -602,7 +602,7 @@ impl Lower<'_> {
                 targets.len() - 1
             }
         };
-        HEADER + 8 * (slots + at as u64)
+        self.word_size() * (HEADER + slots + at as u64)
     }
 
     /// Ends a function's table reservations: each upcast it first
@@ -783,7 +783,7 @@ impl Lower<'_> {
                 None => Vec::new(),
             };
             match drop {
-                NONE => self.p.data.push(DataItem::Zero(8)),
+                NONE => self.p.data.push(DataItem::Zero(self.word_size())),
                 n => {
                     self.demand_glue(n, false);
                     self.p
@@ -794,11 +794,12 @@ impl Lower<'_> {
             let layout = self.typed.layouts.get(t.concrete);
             for v in [layout.size, u64::from(layout.align)] {
                 let bits = Bits::new(u128::from(v));
-                self.p.data.push(DataItem::Scalar { ty: Ty::I64, bits });
+                let ty = self.word;
+                self.p.data.push(DataItem::Scalar { ty, bits });
             }
             for (at, (method, sym)) in callables.into_iter().enumerate() {
                 if sym == NONE {
-                    self.p.data.push(DataItem::Zero(8));
+                    self.p.data.push(DataItem::Zero(self.word_size()));
                     continue;
                 }
                 // A callable object's target.
@@ -811,7 +812,7 @@ impl Lower<'_> {
                         match self.callable_entry(t.concrete, (t.object, at)) {
                             Ok(sym) => sym,
                             Err(_) => {
-                                self.p.data.push(DataItem::Zero(8));
+                                self.p.data.push(DataItem::Zero(self.word_size()));
                                 continue;
                             }
                         }
@@ -854,8 +855,8 @@ impl Lower<'_> {
             }
             let items_end = self.p.data.len() as u32;
             let global = Global {
-                size: 8 * u64::from(items_end - items),
-                align: 8,
+                size: self.word_size() * u64::from(items_end - items),
+                align: self.word_align(),
                 items,
                 items_end,
                 writable: false,
@@ -931,8 +932,10 @@ impl Lower<'_> {
         let mut receiver = Operand::Param(u32::from(out));
         // A wide receiver that passes whole ([`super::compact`]) is read
         // through a slot of its own.
-        if let Some(Some(ty @ Ty::I128)) = kinds.first().copied() {
-            let slot = self.obj_slot(16, 8);
+        if let Some(Some(ty)) = kinds.first().copied()
+            && ty == self.wide_scalar()
+        {
+            let slot = self.wide_slot();
             self.emit(Inst::Store {
                 ty,
                 value: receiver,
@@ -956,11 +959,11 @@ impl Lower<'_> {
             ptr: receiver,
         });
         let meta = self.temp();
-        let eight = self.p.int(8);
+        let word = self.p.int(u128::from(self.word_size()));
         self.emit(Inst::Index {
             dst: meta,
             base: receiver,
-            offset: eight,
+            offset: word,
         });
         let table = self.temp();
         self.emit(Inst::LoadPtr {
@@ -969,7 +972,9 @@ impl Lower<'_> {
             ptr: Operand::Temp(meta),
         });
         let entry = self.temp();
-        let offset = self.p.int(u128::from(HEADER + 8 * u64::from(slot)));
+        let offset = self
+            .p
+            .int(u128::from(self.word_size() * (HEADER + u64::from(slot))));
         self.emit(Inst::Index {
             dst: entry,
             base: Operand::Temp(table),

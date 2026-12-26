@@ -170,7 +170,7 @@ impl Lower<'_> {
                             && !self.typed.layouts.get(content).is_sized() =>
                     {
                         let join = self.flag_test(flag);
-                        let meta = self.offset_ptr(ptr, 8);
+                        let meta = self.offset_ptr(ptr, self.word_size());
                         let meta = self.load_ptr(self.meta_ty(content), meta);
                         self.unsized_drop(recipe, data, meta);
                         self.flag_join(join);
@@ -269,9 +269,9 @@ impl Lower<'_> {
         recipe: u32,
         base: impl Fn(&mut Self) -> LResult<Operand>,
     ) -> LResult<()> {
-        let counter = self.slot(Ty::I64);
+        let counter = self.slot(self.word);
         let value = self.p.int(u128::from(lo));
-        self.store(Ty::I64, value, counter);
+        self.store(self.word, value, counter);
         self.elements_from(counter, (hi, stride), recipe, base)
     }
 
@@ -286,8 +286,8 @@ impl Lower<'_> {
         let (header, body, exit) = (self.label(), self.label(), self.label());
         self.terminate(Term::Jump(header));
         self.start(header);
-        let index = self.load(Ty::I64, counter);
-        let more = self.cmp(Pred::Ult, Ty::I64, index, hi);
+        let index = self.load(self.word, counter);
+        let more = self.cmp(Pred::Ult, self.word, index, hi);
         self.terminate(Term::Branch {
             cond: more,
             then: body,
@@ -295,7 +295,7 @@ impl Lower<'_> {
         });
         self.start(body);
         let size = self.p.int(u128::from(stride));
-        let offset = self.bin(BinOp::Mul, Ty::I64, index, size);
+        let offset = self.bin(BinOp::Mul, self.word, index, size);
         let base = base(self)?;
         let dst = self.temp();
         self.emit(Inst::Index { dst, base, offset });
@@ -322,8 +322,8 @@ impl Lower<'_> {
     }
 
     fn count_element(&mut self, counter: u32, index: Operand) {
-        let next = self.bin(BinOp::Add, Ty::I64, index, Operand::Int(1));
-        self.store(Ty::I64, next, counter);
+        let next = self.bin(BinOp::Add, self.word, index, Operand::Int(1));
+        self.store(self.word, next, counter);
     }
 
     /// The elements `elements` has left once one of its destructors
@@ -440,7 +440,7 @@ impl Lower<'_> {
             let meta_ty = if tailed {
                 self.meta_ty(recipe.ty)
             } else {
-                Ty::I64
+                self.word
             };
             let (data, meta) = self.wide_words(frame, arg, meta_ty, node)?;
             if tailed || recipe.kind == RecipeKind::Slice {
@@ -517,7 +517,7 @@ impl Lower<'_> {
             return;
         }
         let data = self.load_ptr(Ty::Ptr, base);
-        let meta = self.offset_ptr(base, 8);
+        let meta = self.offset_ptr(base, self.word_size());
         if tailed {
             let table = self.load_ptr(Ty::Ptr, meta);
             self.tail_drop(pointee, data, table, parts);
@@ -527,7 +527,7 @@ impl Lower<'_> {
             Some((elem, Pointee::Elements)) => {
                 let recipe = *parts.next().expect("a constructed element recipe");
                 let stride = self.typed.layouts.get(elem).size;
-                let len = self.load_ptr(Ty::I64, meta);
+                let len = self.load_ptr(self.word, meta);
                 let looped = self.element_loop(0, len, stride, recipe, |_| Ok(data));
                 debug_assert!(looped.is_ok());
             }
@@ -583,7 +583,7 @@ impl Lower<'_> {
                 let end = typed.layouts.prefix_end(ty, fields.map(|f| erased(f.ty)));
                 let offset = self.object_tail_offset(table, end, (ty, tail));
                 dynamic = Some(match dynamic {
-                    Some(d) => self.bin(BinOp::Add, Ty::I64, d, offset),
+                    Some(d) => self.bin(BinOp::Add, self.word, d, offset),
                     None => offset,
                 });
             }
@@ -602,7 +602,7 @@ impl Lower<'_> {
             0 => d,
             _ => {
                 let c = self.p.int(u128::from(offset));
-                self.bin(BinOp::Add, Ty::I64, d, c)
+                self.bin(BinOp::Add, self.word, d, c)
             }
         };
         let dst = self.temp();
@@ -1077,14 +1077,14 @@ impl Lower<'_> {
         let (base, meta) = (Operand::Param(0), Operand::Param(1));
         let a = typed.adts.adts[adt as usize];
         if a.drop != NONE {
-            let pair = self.obj_slot(16, 8);
+            let pair = self.wide_slot();
             let at = self.slot_addr(pair);
             self.emit(Inst::StorePtr {
                 ty: Ty::Ptr,
                 value: base,
                 ptr: at,
             });
-            let at = self.offset_ptr(at, super::wide::LEN);
+            let at = self.offset_ptr(at, self.word_size());
             self.emit(Inst::StorePtr {
                 ty: self.meta_ty(ty),
                 value: meta,
@@ -1093,7 +1093,7 @@ impl Lower<'_> {
             // The hosted toolchain's functions take the pair itself.
             let at = self.slot_addr(pair);
             let receiver = match self.whole_graph() {
-                true => self.load_ptr(Ty::I128, at),
+                true => self.load_ptr(self.wide_scalar(), at),
                 false => at,
             };
             self.call_proc(self.destructor_of(n, a.drop), receiver);

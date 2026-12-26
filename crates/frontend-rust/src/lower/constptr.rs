@@ -34,6 +34,7 @@ use super::Lower;
 use super::consteval::{Base, CPlace, EResult, Eval, Stop, Value, bits_of};
 use super::data::{MAX_WRITES, Permit, Target, Write};
 use crate::bodies::Rvalue;
+use crate::configuration::Platform;
 use crate::names::library::{
     PTR_COPY, PTR_COPY_NONOVERLAPPING, PTR_READ, PTR_READ_UNALIGNED, PTR_WRITE, PTR_WRITE_BYTES,
     PTR_WRITE_UNALIGNED,
@@ -111,7 +112,7 @@ impl Lower<'_> {
             }
             PTR_COPY | PTR_COPY_NONOVERLAPPING => {
                 let (dst, count) = (pointer(&get(1)?), bits_of(&get(2)?));
-                let bytes = byte_count(count, size).ok_or(Stop::Fault(COPY_SIZE))?;
+                let bytes = byte_count(count, size, self.platform).ok_or(Stop::Fault(COPY_SIZE))?;
                 self.check_align(first, align, COUNTED_UNALIGNED)?;
                 self.check_align(dst, align, COUNTED_UNALIGNED)?;
                 if bytes == 0 {
@@ -143,7 +144,7 @@ impl Lower<'_> {
             PTR_WRITE_BYTES => {
                 let (byte, count) = (bits_of(&get(1)?) as u8, bits_of(&get(2)?));
                 // rustc's `write_bytes_intrinsic` checks no alignment.
-                let bytes = byte_count(count, size).ok_or(Stop::Fault(FILL_SIZE))?;
+                let bytes = byte_count(count, size, self.platform).ok_or(Stop::Fault(FILL_SIZE))?;
                 if bytes == 0 {
                     return Ok(unit);
                 }
@@ -308,7 +309,7 @@ impl Lower<'_> {
     fn address_shape(&self, t: u32) -> EResult<(u64, u64)> {
         match &self.data.targets[t as usize] {
             Target::Function(_) => Ok((0, 1)),
-            Target::Table(..) => Ok((24, 8)),
+            Target::Table(..) => Ok((super::object::HEADER * self.word_size(), self.word_size())),
             _ => self.object_shape(t),
         }
     }
@@ -459,9 +460,9 @@ fn pointer(value: &[Write]) -> Ptr {
 
 /// The bytes `count` elements of `size` bytes span, unless they exceed
 /// an allocation's largest size (the target's `isize::MAX`).
-fn byte_count(count: u128, size: u64) -> Option<u64> {
+fn byte_count(count: u128, size: u64, on: Platform) -> Option<u64> {
     let bytes = count.checked_mul(u128::from(size))?;
-    (bytes <= i64::MAX as u128).then_some(bytes as u64)
+    (bytes < 1 << (8 * on.word() - 1)).then_some(bytes as u64)
 }
 
 impl Lower<'_> {
@@ -533,7 +534,7 @@ impl Lower<'_> {
                     _ => return None,
                 },
                 TyKind::Pointer { .. } | TyKind::Reference { .. } if !self.is_wide(t) => {
-                    out.push((at, 8));
+                    out.push((at, self.word_size()));
                     continue;
                 }
                 // A primitive but `str`.
