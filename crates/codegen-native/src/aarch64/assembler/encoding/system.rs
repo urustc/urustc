@@ -1,35 +1,43 @@
-use super::*;
+use super::{
+    names::{NUMBERED, OPERATIONS, REGISTERS},
+    *,
+};
+/// `dc zva, x0` and the like, if `mnemonic` takes the name of an operation.
 pub(super) fn system_operation(
-    operations: &[SystemOperation],
+    mnemonic: &[u8],
     cursor: &mut ModuleCursor<'_>,
     symbols: &dyn SymbolLookup,
-) -> Result<AssemblyWord, ModuleError> {
-    let name = module_macro_name(cursor.word()?);
-    for operation in operations {
-        if name.as_bytes() == operation.name {
-            let mut operand = 31;
-            if operation.register_operand {
-                comma(cursor)?;
-                let reg = gpr(cursor, symbols)?;
-                if !reg.wide || reg.stack {
-                    return Err(
-                        cursor.fail_literal(b"AArch64 system operation requires an x register")
-                    );
-                }
-                operand = reg.number;
-            }
-            return Ok(AssemblyWord::new(
-                0xd5080000 | (u32::from(operation.fields) << 5) | operand,
-                0,
-                0,
-                0,
-            ));
-        }
+) -> Result<Option<AssemblyWord>, ModuleError> {
+    let start = OPERATIONS.partition_point(|row| row.0.as_bytes() < mnemonic);
+    let end = OPERATIONS.partition_point(|row| row.0.as_bytes() <= mnemonic);
+    let operations = &OPERATIONS[start..end];
+    if operations.is_empty() {
+        return Ok(None);
     }
-    Err(cursor.fail(&ByteString::concat(
-        b"unknown AArch64 system operation ",
-        name.as_bytes(),
-    )?))
+    let name = module_macro_name(cursor.word()?);
+    let named = |name: &[u8]| (operations.iter()).find(|row| row.1.as_bytes() == name);
+    let base = (name.as_bytes().strip_suffix(b"nxs")).filter(|_| mnemonic == b"tlbi");
+    let found = match base {
+        Some(base) => named(base).map(|row| (row.2 | 1 << 7, row.3)),
+        None => named(name.as_bytes()).map(|row| (row.2, row.3)),
+    };
+    let Some((fields, takes_register)) = found else {
+        return Err(cursor.fail(&ByteString::concat(
+            b"unknown AArch64 system operation ",
+            name.as_bytes(),
+        )?));
+    };
+    let mut operand = 31;
+    if takes_register {
+        comma(cursor)?;
+        let reg = gpr(cursor, symbols)?;
+        if !reg.wide || reg.stack {
+            return Err(cursor.fail_literal(b"AArch64 system operation requires an x register"));
+        }
+        operand = reg.number;
+    }
+    let bits = 0xd5080000 | u32::from(fields) << 5 | operand;
+    Ok(Some(AssemblyWord::new(bits, 0, 0, 0)))
 }
 pub(super) fn system_instruction(
     read: bool,
@@ -76,438 +84,21 @@ pub(super) fn system_instruction(
         0,
     ))
 }
-struct NamedRegister {
-    name: &'static [u8],
-    fields: u16,
-}
-// op0, op1, CRn, CRm and op2 as one instruction field.
-const NAMED_REGISTERS: &[NamedRegister] = &[
-    NamedRegister {
-        name: b"actlr_el1",
-        fields: 0xc081,
-    },
-    NamedRegister {
-        name: b"aidr_el1",
-        fields: 0xc807,
-    },
-    NamedRegister {
-        name: b"amair_el1",
-        fields: 0xc518,
-    },
-    NamedRegister {
-        name: b"clidr_el1",
-        fields: 0xc801,
-    },
-    NamedRegister {
-        name: b"cntfrq_el0",
-        fields: 0xdf00,
-    },
-    NamedRegister {
-        name: b"cnthctl_el2",
-        fields: 0xe708,
-    },
-    NamedRegister {
-        name: b"cntkctl_el1",
-        fields: 0xc708,
-    },
-    NamedRegister {
-        name: b"cntp_ctl_el0",
-        fields: 0xdf11,
-    },
-    NamedRegister {
-        name: b"cntp_cval_el0",
-        fields: 0xdf12,
-    },
-    NamedRegister {
-        name: b"cntp_tval_el0",
-        fields: 0xdf10,
-    },
-    NamedRegister {
-        name: b"cntpct_el0",
-        fields: 0xdf01,
-    },
-    NamedRegister {
-        name: b"cntv_ctl_el0",
-        fields: 0xdf19,
-    },
-    NamedRegister {
-        name: b"cntv_cval_el0",
-        fields: 0xdf1a,
-    },
-    NamedRegister {
-        name: b"cntv_tval_el0",
-        fields: 0xdf18,
-    },
-    NamedRegister {
-        name: b"cntvct_el0",
-        fields: 0xdf02,
-    },
-    NamedRegister {
-        name: b"cntvoff_el2",
-        fields: 0xe703,
-    },
-    NamedRegister {
-        name: b"contextidr_el1",
-        fields: 0xc681,
-    },
-    NamedRegister {
-        name: b"cpacr_el1",
-        fields: 0xc082,
-    },
-    NamedRegister {
-        name: b"cptr_el2",
-        fields: 0xe08a,
-    },
-    NamedRegister {
-        name: b"ctr_el0",
-        fields: 0xd801,
-    },
-    NamedRegister {
-        name: b"currentel",
-        fields: 0xc212,
-    },
-    NamedRegister {
-        name: b"dacr32_el2",
-        fields: 0xe180,
-    },
-    NamedRegister {
-        name: b"daif",
-        fields: 0xda11,
-    },
-    NamedRegister {
-        name: b"dbgauthstatus_el1",
-        fields: 0x83f6,
-    },
-    NamedRegister {
-        name: b"dbgvcr32_el2",
-        fields: 0xa038,
-    },
-    NamedRegister {
-        name: b"dczid_el0",
-        fields: 0xd807,
-    },
-    NamedRegister {
-        name: b"elr_el1",
-        fields: 0xc201,
-    },
-    NamedRegister {
-        name: b"elr_el2",
-        fields: 0xe201,
-    },
-    NamedRegister {
-        name: b"esr_el1",
-        fields: 0xc290,
-    },
-    NamedRegister {
-        name: b"esr_el2",
-        fields: 0xe290,
-    },
-    NamedRegister {
-        name: b"far_el1",
-        fields: 0xc300,
-    },
-    NamedRegister {
-        name: b"far_el2",
-        fields: 0xe300,
-    },
-    NamedRegister {
-        name: b"fpcr",
-        fields: 0xda20,
-    },
-    NamedRegister {
-        name: b"fpexc32_el2",
-        fields: 0xe298,
-    },
-    NamedRegister {
-        name: b"fpsr",
-        fields: 0xda21,
-    },
-    NamedRegister {
-        name: b"hcr_el2",
-        fields: 0xe088,
-    },
-    NamedRegister {
-        name: b"hpfar_el2",
-        fields: 0xe304,
-    },
-    NamedRegister {
-        name: b"hstr_el2",
-        fields: 0xe08b,
-    },
-    NamedRegister {
-        name: b"id_aa64dfr0_el1",
-        fields: 0xc028,
-    },
-    NamedRegister {
-        name: b"id_aa64mmfr0_el1",
-        fields: 0xc038,
-    },
-    NamedRegister {
-        name: b"id_aa64mmfr1_el1",
-        fields: 0xc039,
-    },
-    NamedRegister {
-        name: b"id_aa64pfr0_el1",
-        fields: 0xc020,
-    },
-    NamedRegister {
-        name: b"id_aa64pfr1_el1",
-        fields: 0xc021,
-    },
-    NamedRegister {
-        name: b"ifsr32_el2",
-        fields: 0xe281,
-    },
-    NamedRegister {
-        name: b"isr_el1",
-        fields: 0xc608,
-    },
-    NamedRegister {
-        name: b"mair_el1",
-        fields: 0xc510,
-    },
-    NamedRegister {
-        name: b"mdccint_el1",
-        fields: 0x8010,
-    },
-    NamedRegister {
-        name: b"mdcr_el2",
-        fields: 0xe089,
-    },
-    NamedRegister {
-        name: b"mdscr_el1",
-        fields: 0x8012,
-    },
-    NamedRegister {
-        name: b"midr_el1",
-        fields: 0xc000,
-    },
-    NamedRegister {
-        name: b"mpidr_el1",
-        fields: 0xc005,
-    },
-    NamedRegister {
-        name: b"nzcv",
-        fields: 0xda10,
-    },
-    NamedRegister {
-        name: b"osdlr_el1",
-        fields: 0x809c,
-    },
-    NamedRegister {
-        name: b"oslar_el1",
-        fields: 0x8084,
-    },
-    NamedRegister {
-        name: b"oslsr_el1",
-        fields: 0x808c,
-    },
-    NamedRegister {
-        name: b"par_el1",
-        fields: 0xc3a0,
-    },
-    NamedRegister {
-        name: b"pmccfiltr_el0",
-        fields: 0xdf7f,
-    },
-    NamedRegister {
-        name: b"pmccntr_el0",
-        fields: 0xdce8,
-    },
-    NamedRegister {
-        name: b"pmcntenclr_el0",
-        fields: 0xdce2,
-    },
-    NamedRegister {
-        name: b"pmcntenset_el0",
-        fields: 0xdce1,
-    },
-    NamedRegister {
-        name: b"pmcr_el0",
-        fields: 0xdce0,
-    },
-    NamedRegister {
-        name: b"pmevtyper0_el0",
-        fields: 0xdf60,
-    },
-    NamedRegister {
-        name: b"pmselr_el0",
-        fields: 0xdce5,
-    },
-    NamedRegister {
-        name: b"pmuserenr_el0",
-        fields: 0xdcf0,
-    },
-    NamedRegister {
-        name: b"revidr_el1",
-        fields: 0xc006,
-    },
-    NamedRegister {
-        name: b"sctlr_el1",
-        fields: 0xc080,
-    },
-    NamedRegister {
-        name: b"sctlr_el2",
-        fields: 0xe080,
-    },
-    NamedRegister {
-        name: b"sp_el0",
-        fields: 0xc208,
-    },
-    NamedRegister {
-        name: b"sp_el1",
-        fields: 0xe208,
-    },
-    NamedRegister {
-        name: b"spsel",
-        fields: 0xc210,
-    },
-    NamedRegister {
-        name: b"spsr_abt",
-        fields: 0xe219,
-    },
-    NamedRegister {
-        name: b"spsr_el1",
-        fields: 0xc200,
-    },
-    NamedRegister {
-        name: b"spsr_el2",
-        fields: 0xe200,
-    },
-    NamedRegister {
-        name: b"spsr_fiq",
-        fields: 0xe21b,
-    },
-    NamedRegister {
-        name: b"spsr_irq",
-        fields: 0xe218,
-    },
-    NamedRegister {
-        name: b"spsr_und",
-        fields: 0xe21a,
-    },
-    NamedRegister {
-        name: b"tcr_el1",
-        fields: 0xc102,
-    },
-    NamedRegister {
-        name: b"tpidr_el0",
-        fields: 0xde82,
-    },
-    NamedRegister {
-        name: b"tpidr_el1",
-        fields: 0xc684,
-    },
-    NamedRegister {
-        name: b"tpidr_el2",
-        fields: 0xe682,
-    },
-    NamedRegister {
-        name: b"tpidrro_el0",
-        fields: 0xde83,
-    },
-    NamedRegister {
-        name: b"ttbr0_el1",
-        fields: 0xc100,
-    },
-    NamedRegister {
-        name: b"ttbr1_el1",
-        fields: 0xc101,
-    },
-    NamedRegister {
-        name: b"vbar_el1",
-        fields: 0xc600,
-    },
-    NamedRegister {
-        name: b"vbar_el2",
-        fields: 0xe600,
-    },
-    NamedRegister {
-        name: b"vmpidr_el2",
-        fields: 0xe005,
-    },
-    NamedRegister {
-        name: b"vpidr_el2",
-        fields: 0xe000,
-    },
-    NamedRegister {
-        name: b"vtcr_el2",
-        fields: 0xe10a,
-    },
-    NamedRegister {
-        name: b"vttbr_el2",
-        fields: 0xe108,
-    },
-];
-struct IndexedRegister {
-    prefix: &'static [u8],
-    suffix: &'static [u8],
-    base: u16,
-    maximum: u32,
-}
-const INDEXED_REGISTERS: &[IndexedRegister] = &[
-    IndexedRegister {
-        prefix: b"dbgbvr",
-        suffix: b"_el1",
-        base: 0x8004,
-        maximum: 15,
-    },
-    IndexedRegister {
-        prefix: b"dbgbcr",
-        suffix: b"_el1",
-        base: 0x8005,
-        maximum: 15,
-    },
-    IndexedRegister {
-        prefix: b"dbgwvr",
-        suffix: b"_el1",
-        base: 0x8006,
-        maximum: 15,
-    },
-    IndexedRegister {
-        prefix: b"dbgwcr",
-        suffix: b"_el1",
-        base: 0x8007,
-        maximum: 15,
-    },
-    IndexedRegister {
-        prefix: b"pmevcntr",
-        suffix: b"_el0",
-        base: 0xdf40,
-        maximum: 30,
-    },
-    IndexedRegister {
-        prefix: b"pmevtyper",
-        suffix: b"_el0",
-        base: 0xdf60,
-        maximum: 30,
-    },
-];
 
 pub(super) fn system_register(cursor: &ModuleCursor<'_>, name: &[u8]) -> Result<u32, ModuleError> {
-    for reg in NAMED_REGISTERS {
-        if name == reg.name {
-            return Ok(u32::from(reg.fields));
-        }
+    if let Ok(at) = REGISTERS.binary_search_by(|row| row.0.as_bytes().cmp(name)) {
+        return Ok(u32::from(REGISTERS[at].1));
     }
-    for family in INDEXED_REGISTERS {
-        let first = family.prefix.len();
-        let last = name.len().saturating_sub(4);
-        if first >= last || !name.starts_with(family.prefix) || &name[last..] != family.suffix {
-            continue;
+    for &(prefix, suffix, base, step, first, last) in NUMBERED {
+        let digits = (name.strip_prefix(prefix.as_bytes()))
+            .and_then(|rest| rest.strip_suffix(suffix.as_bytes()))
+            .and_then(|digits| std::str::from_utf8(digits).ok())
+            .filter(|digits| !digits.starts_with(['+', '0']) || *digits == "0");
+        if let Some(number) = digits.and_then(|digits| digits.parse().ok())
+            && (first..=last).contains(&number)
+        {
+            return Ok(u32::from(base + step * number));
         }
-        let mut fields =
-            ModuleCursor::from_source(name, first as u32, cursor.line(), cursor.column(), None);
-        let index = fit(cursor, fields.number()?, family.maximum)?;
-        if fields.position() as usize != last {
-            return Err(cursor.fail_literal(b"invalid AArch64 indexed system register number"));
-        }
-        return Ok(u32::from(family.base)
-            + if family.maximum == 15 {
-                index << 3
-            } else {
-                index
-            });
     }
     if name.len() > 2 && name[0] == b's' && matches!(name[1], b'0'..=b'3') && name[2] == b'_' {
         let encoded = ModuleCursor::from_source(name, 1, cursor.line(), cursor.column(), None);
@@ -568,6 +159,11 @@ pub(super) fn system_move(
             b"spsel" => 5 << 5,
             b"pan" => 4 << 5,
             b"uao" => 3 << 5,
+            b"dit" => (3 << 16) | (2 << 5),
+            b"ssbs" => (3 << 16) | (1 << 5),
+            b"tco" => (3 << 16) | (4 << 5),
+            b"allint" => 1 << 16,
+            b"pm" => 1 << 16 | 1 << 9,
             name => {
                 return Err(cursor.fail(&ByteString::concat(
                     b"unknown AArch64 immediate PSTATE field ",
@@ -620,6 +216,31 @@ pub(super) fn barrier_option(
         name.as_bytes(),
     )?))
 }
+
+/// `dsb ishnxs` and the like, or their numbers from 16. They do not wait
+/// for accesses with the XS attribute.
+pub(super) fn barrier_without_xs(
+    cursor: &mut ModuleCursor<'_>,
+    expressions: &mut dyn ExpressionSymbols,
+) -> Result<Option<AssemblyWord>, ModuleError> {
+    const DOMAINS: [&[u8]; 4] = [b"oshnxs", b"nshnxs", b"ishnxs", b"synxs"];
+    let start = *cursor;
+    let domain = if cursor.end() {
+        None
+    } else if immediate_start(cursor) {
+        let value = immediate(cursor, expressions)?;
+        (matches!(value, 16 | 20 | 24 | 28)).then(|| (value as u32 - 16) / 4)
+    } else {
+        let name = cursor.word()?;
+        (DOMAINS.iter().position(|&of| of == name.as_bytes())).map(|at| at as u32)
+    };
+    let Some(domain) = domain else {
+        *cursor = start;
+        return Ok(None);
+    };
+    let bits = 0xd503_323f | domain << 10;
+    Ok(Some(AssemblyWord::new(bits, 0, 0, 0)))
+}
 pub(super) fn assembly_extension(
     features: &mut AssemblyFeatures,
     cursor: &mut ModuleCursor<'_>,
@@ -666,8 +287,8 @@ pub(super) fn assembly_extension(
             };
             if on {
                 features.extensions = features.extensions.with(extension);
-                features.fp = true;
-                features.neon = true;
+                features.fp |= extension.uses_vectors();
+                features.neon |= extension.uses_vectors();
             } else {
                 features.extensions = features.extensions.without(extension);
             }
@@ -707,6 +328,7 @@ pub fn set_assembly_features(
             )?));
         }
         features.lse = profile[4] == b'9' || (profile[4] == b'8' && profile.len() > 5);
+        features.crc = features.lse;
         // Version 9.n has what 8.n+5 has.
         let minor = profile.get(6).map_or(0, |digit| digit - b'0');
         let minor = if profile[4] == b'9' { minor + 5 } else { minor };

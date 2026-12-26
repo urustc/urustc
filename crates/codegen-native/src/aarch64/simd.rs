@@ -174,13 +174,17 @@ impl Row {
     /// which half precision is an extension.
     fn calculates(&self) -> bool {
         use Form::*;
-        match self.form {
-            Float | FloatSwapped | FloatUnary | FloatZero | FloatLane | FloatAcross(_) => true,
-            FloatImmediate | FixedPoint | Rotated(..) | RotatedLane => true,
-            FloatScalar(_) | Compare | CompareIf | FloatSelect => true,
-            ToInteger | FromInteger | ToFixed | FromFixed => true,
-            _ => false,
-        }
+        let vectors = matches!(
+            self.form,
+            Float | FloatSwapped | FloatUnary | FloatZero | FloatLane | FloatAcross(_)
+        );
+        let chooses = matches!(self.form, Compare | CompareIf | FloatSelect);
+        let converts = matches!(self.form, ToInteger | FromInteger | ToFixed | FromFixed);
+        let others = matches!(
+            self.form,
+            FloatImmediate | FixedPoint | Rotated(..) | RotatedLane | FloatScalar(_)
+        );
+        vectors || chooses || converts || others
     }
 
     fn encode(&self, operands: &[Operand], upper: Upper) -> Fields {
@@ -258,7 +262,7 @@ impl Row {
             2 => (m.index >> 1, m.index & 1, 0, 32),
             _ => (m.index, 0, 0, 32),
         };
-        (m.number < registers).then(|| high << 11 | low << 21 | extra << 20 | m.number << 16)
+        (m.number < registers).then_some(high << 11 | low << 21 | extra << 20 | m.number << 16)
     }
 
     fn lane(&self, operands: &[Operand], upper: Upper) -> Fields {
@@ -671,8 +675,9 @@ fn immediate_fields(byte: u32) -> u32 {
 
 /// Matches operands against `shapes`: an arrangement, a scalar or general
 /// register's letter, `d[1]` for that lane, `h[]`, `2h[]` or `4b[]` for a
-/// lane that the instruction names, `s[]` for one of SM3's, and `#` for
-/// six bits.
+/// lane that the instruction names, `s[]` for one of SM3's, `v[4]` for one
+/// of four parts of a register, `{16b}` and `{2*8h}` for lists of one and
+/// two registers, and `#` for six bits.
 fn exact(shapes: &str, operands: &[Operand]) -> Fields {
     let mut fields = 0;
     let mut count = 0;
@@ -686,11 +691,28 @@ fn exact(shapes: &str, operands: &[Operand]) -> Fields {
                 ("d[1]", 3, 0) if of.index == 1 => of.number << at,
                 ("h[]", 1, 0) => Row::lane_fields(of, 1)?,
                 ("s[]", 2, 0) => of.number << at | of.index << 12,
+                (_, 0, 1) => {
+                    let parts: u32 = shape.strip_prefix("v[")?.strip_suffix(']')?.parse().ok()?;
+                    let index = (of.index < parts).then_some(of.index)?;
+                    of.number << at | index << (15 - parts.ilog2())
+                }
                 ("4b[]", 0, 4) | ("2h[]", 1, 2) => {
                     of.number << at | (of.index >> 1) << 11 | (of.index & 1) << 21
                 }
                 _ => return None,
             },
+            Operand::List(List {
+                of,
+                count: listed,
+                index: None,
+            }) => {
+                let shape = shape.strip_prefix('{')?.strip_suffix('}')?;
+                let (registers, shape) = match shape.strip_prefix("2*") {
+                    Some(shape) => (2, shape),
+                    None => (1, shape),
+                };
+                (listed == registers && of.is(shape)).then_some(of.number << at)?
+            }
             Operand::Immediate(value @ 0..=63) if shape == "#" => (value as u32) << 10,
             _ => return None,
         };
@@ -783,10 +805,9 @@ fn rows(name: &[u8]) -> (&'static [Row], Upper) {
         return (own, Upper(false));
     };
     let rows = rows_named(lower);
-    let halves = (rows.iter()).all(|row| match row.form {
-        Longer | LongerLane | Wider | Narrower | Narrow => true,
-        ShiftNarrow | ShiftLong | ShiftWhole | Extend => true,
-        _ => false,
+    let halves = (rows.iter()).all(|row| {
+        let widths = matches!(row.form, Longer | LongerLane | Wider | Narrower | Narrow);
+        widths || matches!(row.form, ShiftNarrow | ShiftLong | ShiftWhole | Extend)
     });
     (if halves { rows } else { &[] }, Upper(true))
 }
@@ -805,14 +826,15 @@ fn fail(cursor: &ModuleCursor<'_>, parts: &[&[u8]]) -> ModuleError {
 /// Whether `name` is an instruction of this table, where names that general
 /// registers share need a floating-point or vector operand.
 pub fn uses_simd(name: &[u8], cursor: &ModuleCursor<'_>) -> bool {
-    const SHARED: [&[u8]; 20] = [
+    const SHARED: [&[u8]; 25] = [
         b"abs", b"add", b"and", b"bic", b"cls", b"clz", b"cnt", b"eor", b"mov", b"mul", b"mvn",
-        b"neg", b"orn", b"orr", b"rbit", b"rev16", b"rev32", b"smax", b"smin", b"sub",
+        b"neg", b"orn", b"orr", b"rbit", b"rev16", b"rev32", b"rev64", b"smax", b"smin", b"smull",
+        b"sub", b"umax", b"umin", b"umull",
     ];
     if is_structure(name) {
         return true;
     }
-    match SHARED.contains(&name) || matches!(name, b"umax" | b"umin") {
+    match SHARED.contains(&name) {
         true => operands::name_vectors(cursor),
         false => !rows(name).0.is_empty(),
     }
@@ -849,7 +871,11 @@ pub fn assemble_simd(
             let Some(bits) = row.encode(&operands, upper) else {
                 continue;
             };
-            let halves = row.calculates() && operands.iter().any(Operand::is_half);
+            // These two extensions include their half-precision forms.
+            let own = Extension::FAMINMAX.with(Extension::FP8);
+            let halves = row.calculates()
+                && row.needs.without(own) == row.needs
+                && operands.iter().any(Operand::is_half);
             let needs = match halves {
                 true => row.needs.with(Extension::FP16),
                 false => row.needs,

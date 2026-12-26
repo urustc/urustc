@@ -38,9 +38,9 @@ pub struct AssemblyFeatures {
     pub extensions: Extension,
 }
 
-/// The extensions of the floating-point and SIMD instructions, a set.
+/// Extensions of the architecture, a set.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub struct Extension(u16);
+pub struct Extension(u64);
 
 impl Extension {
     pub const NONE: Extension = Extension(0);
@@ -58,9 +58,28 @@ impl Extension {
     pub const I8MM: Extension = Extension(1 << 11);
     pub const BF16: Extension = Extension(1 << 12);
     pub const FAMINMAX: Extension = Extension(1 << 13);
+    pub const LUT: Extension = Extension(1 << 14);
+    pub const FP8: Extension = Extension(1 << 15);
+    /// The bits before these are for floating-point and SIMD instructions.
+    const GENERAL: u32 = 16;
+    pub const LOR: Extension = Extension(1 << 16);
+    pub const PAUTH: Extension = Extension(1 << 17);
+    pub const RCPC: Extension = Extension(1 << 18);
+    pub const RCPC2: Extension = Extension(1 << 19);
+    pub const RCPC3: Extension = Extension(1 << 20);
+    pub const FLAGM: Extension = Extension(1 << 21);
+    pub const SB: Extension = Extension(1 << 22);
+    pub const MEMTAG: Extension = Extension(1 << 23);
+    pub const LS64: Extension = Extension(1 << 24);
+    pub const WFXT: Extension = Extension(1 << 25);
+    pub const HBC: Extension = Extension(1 << 26);
+    pub const MOPS: Extension = Extension(1 << 27);
+    pub const CSSC: Extension = Extension(1 << 28);
+    pub const LSE128: Extension = Extension(1 << 29);
+    pub const GCS: Extension = Extension(1 << 30);
 
     /// The names in `.arch_extension`, with what each one brings along.
-    const NAMES: [(&'static str, Extension); 18] = [
+    const NAMES: &[(&'static str, Extension)] = &[
         ("aes", Extension::AES),
         ("sha2", Extension::SHA2),
         ("sha3", Extension::SHA3.with(Extension::SHA2)),
@@ -75,12 +94,40 @@ impl Extension {
         ("i8mm", Extension::I8MM),
         ("bf16", Extension::BF16),
         ("faminmax", Extension::FAMINMAX),
+        ("lut", Extension::LUT),
+        ("fp8", Extension::FP8),
+        ("lor", Extension::LOR),
+        ("pauth", Extension::PAUTH),
+        ("rcpc", Extension::RCPC),
+        ("rcpc2", Extension::RCPC2.with(Extension::RCPC)),
+        (
+            "rcpc3",
+            Extension::RCPC3
+                .with(Extension::RCPC2)
+                .with(Extension::RCPC),
+        ),
+        ("flagm", Extension::FLAGM),
+        ("sb", Extension::SB),
+        ("memtag", Extension::MEMTAG),
+        ("ls64", Extension::LS64),
+        ("wfxt", Extension::WFXT),
+        ("hbc", Extension::HBC),
+        ("mops", Extension::MOPS),
+        ("cssc", Extension::CSSC),
+        ("lse128", Extension::LSE128),
+        ("gcs", Extension::GCS),
         // Other names of the same.
         ("crypto", Extension::AES.with(Extension::SHA2)),
         ("rdma", Extension::RDM),
         ("compnum", Extension::FCMA),
         ("complxnum", Extension::FCMA),
+        ("mte", Extension::MEMTAG),
     ];
+
+    /// Whether this is for floating-point or SIMD instructions.
+    pub fn uses_vectors(self) -> bool {
+        self.0 >> Extension::GENERAL == 0
+    }
 
     pub const fn with(self, other: Extension) -> Extension {
         Extension(self.0 | other.0)
@@ -107,12 +154,22 @@ impl Extension {
 
     /// What every processor of architecture version 8.`minor` has.
     pub fn of_version(minor: u8) -> Extension {
-        const SINCE: [(u8, Extension); 5] = [
-            (1, Extension::RDM),
+        const SINCE: [(u8, Extension); 10] = [
+            (1, Extension::RDM.with(Extension::LOR)),
             (3, Extension::FCMA.with(Extension::JSCVT)),
-            (4, Extension::DOTPROD),
-            (5, Extension::FRINTTS),
+            (3, Extension::PAUTH.with(Extension::RCPC)),
+            (
+                4,
+                Extension::DOTPROD
+                    .with(Extension::RCPC2)
+                    .with(Extension::FLAGM),
+            ),
+            (5, Extension::FRINTTS.with(Extension::SB)),
             (6, Extension::I8MM.with(Extension::BF16)),
+            (7, Extension::WFXT),
+            (8, Extension::HBC.with(Extension::MOPS)),
+            (9, Extension::CSSC),
+            (10, Extension::LUT.with(Extension::FAMINMAX)),
         ];
         (SINCE.iter().filter(|(since, _)| *since <= minor))
             .fold(Extension::NONE, |all, &(_, extension)| all.with(extension))

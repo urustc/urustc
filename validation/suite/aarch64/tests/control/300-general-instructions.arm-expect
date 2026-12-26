@@ -1,0 +1,7 @@
+{
+  "source": true,
+  "target": "aarch64-linux-gnu",
+  "hosted": true,
+  "units": ["300-general-instructions.S"],
+  "commands": [{"exit": 0, "stdout": ""}]
+}

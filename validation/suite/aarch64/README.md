@@ -147,9 +147,19 @@ a vector register or a general one. Half precision has encodings of its own.
 Refuse a line that no row takes, and an instruction whose extension neither
 `.arch` nor `.arch_extension` names.
 
-The vector instruction control has every form with its expected word.
+Most other instructions fit a second table, whose rows list their operands:
+a `w` or `x` register, one that may be `sp`, a pair of widths where `x` sets a
+bit, a constant with its size and place, or an address with the offsets it
+takes. `ldapr`, `smax` and others have a row for each form. Names that both
+tables have, such as `abs` and `umull`, go by the first operand. An address
+register that the instruction updates needs its change recorded when it is
+`sp`, as for `stp`. Name the system registers and the operations of `dc`,
+`tlbi` and `at` in tables of their own, and take `s3_3_c14_c0_2` for a
+register without a name.
+
+The two instruction controls have every form with its expected word.
 Disassemble random words with an independent tool and assemble the text again
-to find what it misses.
+to find what they miss.
 
 An inline operand in a vector register (`w`) has the size of its type. Load
 and store a `_Float16` as two bytes, since a wider store overwrites what is
@@ -173,6 +183,7 @@ instruction after its directive.
 ```sh
 make -C pa39 check TEST=tests/control/300-integrated-assembly.t
 make -C pa39 check TEST=tests/control/300-integrated-inline.t
+make -C pa39 check TEST=tests/control/300-general-instructions.t
 make -C pa39 check TEST=tests/control/300-vector-instructions.t
 make -C pa39 check TEST=tests/control/300-assembly-vector-operands.t
 make -C pa39 check TEST=tests/control/300-assembly-fixed-registers.t

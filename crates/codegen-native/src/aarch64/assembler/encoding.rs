@@ -537,17 +537,23 @@ fn bit_operation(
 ) -> Result<AssemblyWord, ModuleError> {
     let dest = gpr(cursor, symbols)?;
     comma(cursor)?;
-    let source = gpr(cursor, symbols)?;
+    // `bfc` inserts the zero register.
+    let source = match name {
+        b"bfc" => Gpr { number: 31, ..dest },
+        _ => gpr(cursor, symbols)?,
+    };
     if source.wide != dest.wide || source.stack || dest.stack {
         return Err(cursor.fail_literal(b"invalid AArch64 bit operation registers"));
     }
-    comma(cursor)?;
+    if name != b"bfc" {
+        comma(cursor)?;
+    }
     let mask = if dest.wide { 63 } else { 31 };
     let regs = dest.number | (source.number << 5);
     let signed_bits = matches!(name, b"asr" | b"sbfm" | b"sbfx" | b"sbfiz");
     let explicit_fields = matches!(name, b"ubfm" | b"sbfm" | b"bfm");
     let extract = matches!(name, b"ubfx" | b"sbfx" | b"bfxil");
-    let insert = matches!(name, b"ubfiz" | b"sbfiz" | b"bfi");
+    let insert = matches!(name, b"ubfiz" | b"sbfiz" | b"bfi" | b"bfc");
     if !explicit_fields && !extract && !insert && !immediate_start(cursor) {
         let shift = gpr(cursor, symbols)?;
         if shift.wide != dest.wide || shift.stack {
@@ -600,7 +606,7 @@ fn bit_operation(
         rotate = amount.wrapping_neg() & mask;
         stop -= amount;
     }
-    let op = if matches!(name, b"bfm" | b"bfi" | b"bfxil") {
+    let op = if matches!(name, b"bfm" | b"bfi" | b"bfc" | b"bfxil") {
         if dest.wide { Op::Bfm } else { Op::BfmW }
     } else if signed_bits {
         if dest.wide { Op::Sbfm } else { Op::SbfmW }
@@ -633,7 +639,9 @@ fn move_immediate(
     }
     value &= mask;
     let width_bit = u32::from(dest.wide) << 31;
-    for inverted in [false, true] {
+    // Only the logical form writes `sp`.
+    let forms: &[bool] = if dest.stack { &[] } else { &[false, true] };
+    for &inverted in forms {
         let candidate = if inverted { value ^ mask } else { value };
         let half = if candidate == 0 {
             0
@@ -669,17 +677,12 @@ fn r#move(
     let dest = gpr(cursor, symbols)?;
     comma(cursor)?;
     if immediate_start(cursor) {
-        if dest.stack {
-            return Err(cursor
-                .fail_literal(b"AArch64 move immediate requires a general-purpose destination"));
-        }
         let value = immediate(cursor, symbols)?;
-        return Ok(AssemblyWord::new(
-            move_immediate(cursor, dest, value)?,
-            0,
-            0,
-            0,
-        ));
+        let mut word = AssemblyWord::new(move_immediate(cursor, dest, value)?, 0, 0, 0);
+        if dest.stack {
+            word.stack_change = i32::MIN;
+        }
+        return Ok(word);
     }
     let source = gpr(cursor, symbols)?;
     if source.wide != dest.wide
@@ -991,17 +994,20 @@ fn register_address_field(
         return Err(cursor.fail_literal(b"invalid AArch64 register offset"));
     }
     cursor.space();
-    let shift = if cursor.current(0) == b']' {
-        0
-    } else {
+    let written = cursor.current(0) != b']';
+    let shift = if written {
         immediate(cursor, symbols)?
+    } else {
+        0
     };
     if shift != 0 && shift != u64::from(scale) {
         return Err(
             cursor.fail_literal(b"AArch64 register offset shift differs from the access size")
         );
     }
-    Ok((index.number << 16) | (option << 13) | (u32::from(shift != 0) << 12))
+    // For a byte the bit tells `#0` from no amount.
+    let scaled = written && shift == u64::from(scale);
+    Ok((index.number << 16) | (option << 13) | (u32::from(scaled) << 12))
 }
 
 struct TransferRegister {
@@ -1215,21 +1221,23 @@ fn prefetch_operation(
         Some(b"pst") => 2,
         _ => 3,
     };
-    if operation == 3
-        || name.len() != 9
-        || name[3] != b'l'
-        || !(b'1'..=b'3').contains(&name[4])
-        || !matches!(&name[5..], b"keep" | b"strm")
-    {
+    // The caches are `l1` to `l3` and the one that the system shares.
+    let (cache, policy) = match name.get(3..) {
+        Some([b'l', level @ b'1'..=b'3', policy @ ..]) => (level - b'1', policy),
+        Some([b's', b'l', b'c', policy @ ..]) => (3, policy),
+        _ => (0, &name[..0]),
+    };
+    if operation == 3 || !matches!(policy, b"keep" | b"strm") {
         return Err(cursor.fail(&ByteString::concat(
             b"unknown AArch64 prefetch operation ",
             name,
         )?));
     }
-    Ok((operation << 3) | (u32::from(name[4] - b'1') << 1) | u32::from(name[5] == b's'))
+    Ok((operation << 3) | (u32::from(cache) << 1) | u32::from(policy == b"strm"))
 }
 
 fn prefetch(
+    unscaled: bool,
     cursor: &mut ModuleCursor<'_>,
     symbols: &mut (impl SymbolLookup + ExpressionSymbols),
 ) -> Result<AssemblyWord, ModuleError> {
@@ -1243,14 +1251,22 @@ fn prefetch(
     if !base.wide || (base.number == 31 && !base.stack) {
         return Err(cursor.fail_literal(b"invalid register for AArch64 prefetch address"));
     }
-    let mut word = 0xf9800000 | (base.number << 5) | op;
+    let form = if unscaled { 0xf8800000 } else { 0xf9800000 };
+    let mut word = form | (base.number << 5) | op;
     if cursor.take(b',') {
         if immediate_start(cursor) {
             let offset = immediate(cursor, symbols)?;
-            if offset & 7 != 0 {
-                return Err(cursor.fail_literal(b"misaligned AArch64 prefetch offset"));
+            // An offset that the scaled form lacks takes the other one.
+            if unscaled || offset & 7 != 0 || (offset as i64) < 0 {
+                if !(-256..=255).contains(&(offset as i64)) {
+                    return Err(cursor.fail_literal(b"AArch64 prefetch offset is out of range"));
+                }
+                word = 0xf8800000 | (base.number << 5) | op | (offset as u32 & 511) << 12;
+            } else {
+                word |= fit(cursor, offset >> 3, 4095)? << 10;
             }
-            word |= fit(cursor, offset >> 3, 4095)? << 10;
+        } else if unscaled {
+            return Err(cursor.fail_literal(b"expected an AArch64 prefetch offset"));
         } else {
             word =
                 0xf8a00800 | register_address_field(cursor, symbols, 3)? | (base.number << 5) | op;
@@ -1270,6 +1286,14 @@ fn load_store_pair(
 ) -> Result<AssemblyWord, ModuleError> {
     let load = mnemonic[0] == b'l';
     let nontemporal = mnemonic[2] == b'n';
+    let signed = mnemonic == b"ldpsw";
+    let tagged = mnemonic == b"stgp";
+    if let Some(missing) = Extension::MEMTAG
+        .missing(features.extensions)
+        .filter(|_| tagged)
+    {
+        return Err(requires(cursor, mnemonic, missing.as_bytes()));
+    }
     let first = transfer_register(cursor, symbols)?;
     comma(cursor)?;
     let second = transfer_register(cursor, symbols)?;
@@ -1285,6 +1309,7 @@ fn load_store_pair(
         || first.stack
         || second.stack
         || (first.vector && (!features.fp || first.scale < 2))
+        || ((signed || tagged) && (first.vector || first.scale != 3))
     {
         return Err(cursor.fail_literal(b"invalid AArch64 pair registers"));
     }
@@ -1315,15 +1340,22 @@ fn load_store_pair(
     {
         return Err(cursor.fail_literal(b"AArch64 pair writeback overlaps a transfer register"));
     }
-    if load && first.number == second.number {
+    if load && !nontemporal && first.number == second.number {
         return Err(cursor.fail_literal(b"AArch64 pair load destinations overlap"));
     }
-    let scale = 1_i64 << first.scale;
+    // `ldpsw` reads words, and `stgp` counts the bytes that have one tag.
+    let scale = match first.scale {
+        _ if signed => 4,
+        _ if tagged => 16,
+        scale => 1_i64 << scale,
+    };
     if offset % scale != 0 || !(-64..=63).contains(&(offset / scale)) {
         return Err(cursor.fail_literal(b"AArch64 pair offset is out of range"));
     }
     let mode = if first.vector {
         first.scale - 2
+    } else if signed || tagged {
+        1
     } else if first.scale == 3 {
         2
     } else {
@@ -1561,18 +1593,6 @@ struct AtomicAccess {
 }
 
 const kAtomicAccesses: &[AtomicAccess] = &[
-    AtomicAccess {
-        mnemonic: b"ldar",
-        opcode: bits(Op::Ldar),
-        status: false,
-        pair: false,
-    },
-    AtomicAccess {
-        mnemonic: b"stlr",
-        opcode: bits(Op::Stlr),
-        status: false,
-        pair: false,
-    },
     AtomicAccess {
         mnemonic: b"ldxr",
         opcode: bits(Op::Ldxr),
@@ -2010,354 +2030,6 @@ fn carry_arithmetic(
     ))
 }
 
-struct SystemOperation {
-    name: &'static [u8],
-    fields: u16,
-    register_operand: bool,
-}
-
-const kCacheOperations: &[SystemOperation] = &[
-    SystemOperation {
-        name: b"zva",
-        fields: 0x1ba1,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"ivac",
-        fields: 0x03b1,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"isw",
-        fields: 0x03b2,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"csw",
-        fields: 0x03d2,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"cisw",
-        fields: 0x03f2,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"cvac",
-        fields: 0x1bd1,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"cvau",
-        fields: 0x1bd9,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"civac",
-        fields: 0x1bf1,
-        register_operand: true,
-    },
-];
-
-const kInstructionCacheOperations: &[SystemOperation] = &[
-    SystemOperation {
-        name: b"iallu",
-        fields: 0x03a8,
-        register_operand: false,
-    },
-    SystemOperation {
-        name: b"ialluis",
-        fields: 0x0388,
-        register_operand: false,
-    },
-    SystemOperation {
-        name: b"ivau",
-        fields: 0x1ba9,
-        register_operand: true,
-    },
-];
-
-const kTranslationOperations: &[SystemOperation] = &[
-    SystemOperation {
-        name: b"alle1",
-        fields: 0x243c,
-        register_operand: false,
-    },
-    SystemOperation {
-        name: b"alle1is",
-        fields: 0x241c,
-        register_operand: false,
-    },
-    SystemOperation {
-        name: b"alle2",
-        fields: 0x2438,
-        register_operand: false,
-    },
-    SystemOperation {
-        name: b"alle2is",
-        fields: 0x2418,
-        register_operand: false,
-    },
-    SystemOperation {
-        name: b"aside1",
-        fields: 0x043a,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"aside1is",
-        fields: 0x041a,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"ipas2e1",
-        fields: 0x2421,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"ipas2e1is",
-        fields: 0x2401,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"ipas2le1",
-        fields: 0x2425,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"ipas2le1is",
-        fields: 0x2405,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"ripas2e1",
-        fields: 0x2422,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"ripas2e1is",
-        fields: 0x2402,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"ripas2le1",
-        fields: 0x2426,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"ripas2le1is",
-        fields: 0x2406,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"rvaae1",
-        fields: 0x0433,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"rvaae1is",
-        fields: 0x0413,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"rvaale1",
-        fields: 0x0437,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"rvaale1is",
-        fields: 0x0417,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"rvae1",
-        fields: 0x0431,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"rvae1is",
-        fields: 0x0411,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"rvae2",
-        fields: 0x2431,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"rvae2is",
-        fields: 0x2411,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"rvale1",
-        fields: 0x0435,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"rvale1is",
-        fields: 0x0415,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"rvale2",
-        fields: 0x2435,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"rvale2is",
-        fields: 0x2415,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"vaae1",
-        fields: 0x043b,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"vaae1is",
-        fields: 0x041b,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"vaale1",
-        fields: 0x043f,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"vaale1is",
-        fields: 0x041f,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"vae1",
-        fields: 0x0439,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"vae1is",
-        fields: 0x0419,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"vae2",
-        fields: 0x2439,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"vae2is",
-        fields: 0x2419,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"vae2os",
-        fields: 0x2409,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"vale1",
-        fields: 0x043d,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"vale1is",
-        fields: 0x041d,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"vale2",
-        fields: 0x243d,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"vale2is",
-        fields: 0x241d,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"vale2os",
-        fields: 0x240d,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"vmalle1",
-        fields: 0x0438,
-        register_operand: false,
-    },
-    SystemOperation {
-        name: b"vmalle1is",
-        fields: 0x0418,
-        register_operand: false,
-    },
-    SystemOperation {
-        name: b"vmalls12e1",
-        fields: 0x243e,
-        register_operand: false,
-    },
-    SystemOperation {
-        name: b"vmalls12e1is",
-        fields: 0x241e,
-        register_operand: false,
-    },
-    SystemOperation {
-        name: b"vmalls12e1os",
-        fields: 0x240e,
-        register_operand: false,
-    },
-];
-
-const kAddressTranslations: &[SystemOperation] = &[
-    SystemOperation {
-        name: b"s12e0r",
-        fields: 0x23c6,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"s12e0w",
-        fields: 0x23c7,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"s12e1r",
-        fields: 0x23c4,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"s12e1w",
-        fields: 0x23c5,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"s1e0r",
-        fields: 0x03c2,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"s1e0w",
-        fields: 0x03c3,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"s1e1r",
-        fields: 0x03c0,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"s1e1w",
-        fields: 0x03c1,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"s1e2r",
-        fields: 0x23c0,
-        register_operand: true,
-    },
-    SystemOperation {
-        name: b"s1e2w",
-        fields: 0x23c1,
-        register_operand: true,
-    },
-];
-
 pub fn assemble_word(
     mnemonic: &[u8],
     cursor: &mut ModuleCursor<'_>,
@@ -2446,23 +2118,19 @@ pub fn assemble_word(
     if matches!(mnemonic, b"mrs" | b"msr") {
         return system_move(mnemonic == b"mrs", cursor, symbols);
     }
-    if mnemonic == b"dc" {
-        return system_operation(kCacheOperations, cursor, symbols);
-    }
-    if mnemonic == b"ic" {
-        return system_operation(kInstructionCacheOperations, cursor, symbols);
-    }
-    if mnemonic == b"tlbi" {
-        return system_operation(kTranslationOperations, cursor, symbols);
-    }
-    if mnemonic == b"at" {
-        return system_operation(kAddressTranslations, cursor, symbols);
+    if let Some(operation) = system_operation(mnemonic, cursor, symbols)? {
+        return Ok(operation);
     }
     if matches!(mnemonic, b"sys" | b"sysl") {
         return system_instruction(mnemonic == b"sysl", cursor, symbols);
     }
-    if mnemonic == b"prfm" {
-        return prefetch(cursor, symbols);
+    if matches!(mnemonic, b"prfm" | b"prfum") {
+        return prefetch(mnemonic == b"prfum", cursor, symbols);
+    }
+    if mnemonic == b"dsb"
+        && let Some(word) = barrier_without_xs(cursor, symbols)?
+    {
+        return Ok(word);
     }
     if matches!(mnemonic, b"dmb" | b"dsb" | b"isb") {
         let op = match mnemonic {
@@ -2505,6 +2173,14 @@ pub fn assemble_word(
         };
         let expr = operand_expression(cursor, symbols)?;
         return relocated(cursor, bits(op), relocation, expr);
+    }
+    if let Some(name) = mnemonic.strip_prefix(b"bc.") {
+        let code = condition(cursor, name)?;
+        if let Some(missing) = Extension::HBC.missing(features.extensions) {
+            return Err(requires(cursor, mnemonic, missing.as_bytes()));
+        }
+        let expr = operand_expression(cursor, symbols)?;
+        return relocated(cursor, bits(Op::BCond) | 1 << 4 | code, CondBranch19, expr);
     }
     if mnemonic.starts_with(b"b.")
         || (mnemonic.len() == 3 && mnemonic[0] == b'b' && condition_code(&mnemonic[1..]) != 16)
@@ -2577,9 +2253,12 @@ fn assemble_data_instruction(
             return logical_word(form, cursor, symbols);
         }
     }
+    if let Some(word) = general_instruction(mnemonic, cursor, symbols, features)? {
+        return Ok(word);
+    }
     const BIT_OPERATIONS: &[&[u8]] = &[
         b"lsl", b"lsr", b"asr", b"ror", b"ubfm", b"sbfm", b"bfm", b"ubfx", b"sbfx", b"ubfiz",
-        b"sbfiz", b"bfi", b"bfxil",
+        b"sbfiz", b"bfi", b"bfc", b"bfxil",
     ];
     if BIT_OPERATIONS.contains(&mnemonic) {
         return bit_operation(mnemonic, cursor, symbols);
@@ -2652,7 +2331,10 @@ fn assemble_data_instruction(
             return atomic_access(form, narrow, cursor, symbols);
         }
     }
-    if matches!(mnemonic, b"ldp" | b"stp" | b"ldnp" | b"stnp") {
+    if matches!(
+        mnemonic,
+        b"ldp" | b"stp" | b"ldnp" | b"stnp" | b"ldpsw" | b"stgp"
+    ) {
         return load_store_pair(mnemonic, cursor, symbols, features);
     }
     if matches!(
@@ -2730,7 +2412,16 @@ pub fn append_code_padding(bytes: &mut Vec<u8>, count: u64) -> Result<(), BadAll
     Ok(())
 }
 
+#[path = "encoding/general.rs"]
+mod general;
+#[path = "encoding/names.rs"]
+mod names;
 #[path = "encoding/system.rs"]
 mod system;
+#[path = "encoding/table.rs"]
+mod table;
+use general::{general_instruction, requires};
 pub use system::set_assembly_features;
-use system::{barrier_option, system_instruction, system_move, system_operation};
+use system::{
+    barrier_option, barrier_without_xs, system_instruction, system_move, system_operation,
+};

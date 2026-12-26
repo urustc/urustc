@@ -21,7 +21,8 @@ pub(super) struct Vector {
     pub scalar: bool,
 }
 
-/// `v0.s[1]`, or `v0.4b[1]` for one of the groups of four bytes.
+/// `v0.s[1]`, `v0.4b[1]` for one of the groups of four bytes, or `v0[1]`,
+/// a group of one.
 #[derive(Clone, Copy)]
 pub(super) struct Lane {
     pub number: u32,
@@ -269,6 +270,15 @@ fn vector(name: &ByteString, symbols: &dyn SymbolLookup) -> Option<Vector> {
     }
     let number = u32::from(reg.number);
     let size_of = |letter: u8| b"bhsdq".iter().position(|&of| of == letter);
+    // `v0[1]` counts the parts of the register that the instruction reads.
+    if name[0] == b'v' && physical && dot.is_none() {
+        return Some(Vector {
+            number,
+            size: 0,
+            lanes: 1,
+            scalar: false,
+        });
+    }
     let Some(dot) = dot else {
         return Some(Vector {
             number,
