@@ -193,7 +193,7 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           cat > notes.md <<'NOTES'
-          This development release compiles C and C++. On Linux x86-64 it also compiles Rust 1.98.0, with the standard library built from its original sources.
+          This development release compiles C and C++. On Linux, for x86-64 and Arm64, it also compiles Rust 1.98.0, with the standard library built from its original sources.
 
           Native downloads include urc, its cppgm alias, the urustc command for the Rust frontend, the eight stage tools, the runtime header installer, and static and shared LowIR libraries. Choose Linux x86-64 or AArch64, or macOS on Intel or Apple Silicon. The WASI download includes ten Preview 1 commands, among them the Rust compiler without linking and procedural macros.
 

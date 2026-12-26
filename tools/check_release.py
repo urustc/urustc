@@ -206,7 +206,7 @@ def check(root, name, cc, cxx):
         require(run(tool, env=env).strip() == VERSION, f'Wrong {tool} version')
     if not mac:
         check_sections(root, name, cc, env)
-    if name == 'linux-x86_64':
+    if not mac:
         check_rust(root)
 
 

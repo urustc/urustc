@@ -41,11 +41,11 @@ the shared library (`.so` on Linux, `.dylib` on macOS). For a program next
 to the `lib/` directory, pass `-Llib -lurc_c_api` and add
 `'-Wl,-rpath,$ORIGIN/lib'` on Linux or `-Wl,-rpath,@loader_path/lib` on macOS.
 
-### Compile Rust on x86-64 Linux
+### Compile Rust on Linux
 
-`bin/urustc` takes the options of rustc 1.98.0 and compiles for x86-64 Linux.
-It builds its own `core`, `alloc` and `std` from the sources of that toolchain.
-Do this once, in the unpacked directory:
+`bin/urustc` takes the options of rustc 1.98.0 and compiles for the computer it
+runs on, x86-64 or Arm64. It builds its own `core`, `alloc` and `std` from the
+sources of that toolchain. Do this once, in the unpacked directory:
 
 ```sh
 rustup toolchain install 1.98.0 --profile minimal --component rust-src
@@ -57,6 +57,14 @@ bin/urustc --urustc-build-sysroot
 Afterwards, `bin/urustc --edition=2024 hello.rs` builds a program.
 `bin/urc` starts the same frontend for a `.rs` file or after `-x rust`. The
 host's `cc` links the programs.
+
+Each package also compiles for the other processor. Build the libraries for that
+target once, and name a linker that knows it:
+
+```sh
+bin/urustc --target aarch64-unknown-linux-gnu --urustc-build-sysroot
+bin/urustc --target aarch64-unknown-linux-gnu -Clinker=aarch64-linux-gnu-gcc hello.rs
+```
 
 For Cargo, add `bin` to `PATH` and run `cargo urc build`. This also
 [skips the crates that an edit leaves as they were](incremental-builds.md). Or
@@ -148,9 +156,9 @@ release. Manual runs and pull requests leave the verified downloads in the
 The workflow checks both source archives against the tracked files. Each
 native runner builds the source-only archive, tests the extracted commands,
 links and runs a generated program, and exercises the static and shared
-libraries. On x86-64 Linux the extracted `urustc` also builds its libraries and
-programs that use them. Linux also runs a subset of the packaged suite and exports a
-lesson outside Git. The WASI job checks every module's format and runs the
+libraries. On both Linux runners the extracted `urustc` also builds its
+libraries and programs that use them. Linux x86-64 also runs a subset of the
+packaged suite and exports a lesson outside Git. The WASI job checks every module's format and runs the
 compilers and the tokenizer in Wasmtime. Assembly checks all seven provenance
 records against one commit and writes the checksums. It then runs
 `tools/check_wasm_rust.py` on the x86-64 Linux and WASI downloads, whose Rust

@@ -114,8 +114,8 @@ def pack(root, archive, epoch):
 
 
 def rust_usage(name):
-    if name != 'linux-x86_64':
-        return ['The urustc command compiles Rust for x86-64 Linux only.']
+    if name.startswith('macos'):
+        return ['The urustc command compiles Rust for x86-64 and Arm64 Linux, not for macOS.']
     return ['The urustc command takes the options of rustc 1.98.0. Build its libraries once, from',
             'the rust-src component of that toolchain, in the folder with this file:',
             '  mkdir -p lib/rustlib/src',

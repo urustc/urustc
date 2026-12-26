@@ -1,6 +1,6 @@
 # Integrating Rust into urustc
 
-The [frontend-rust](../crates/frontend-rust/) crate compiles Rust 1.98.0 for Linux x86-64, and `urustc` takes the options of rustc. It began as a separate project, v1opus. This page records what was imported, where its parts live now, which decisions shape them and how the result is checked. The [course](../assignments/rustgm.md) is the contract. Other targets need independent evidence.
+The [frontend-rust](../crates/frontend-rust/) crate compiles Rust 1.98.0 for Linux on x86-64 and Arm64, and `urustc` takes the options of rustc. It began as a separate project, v1opus. This page records what was imported, where its parts live now, which decisions shape them and how the result is checked. The [course](../assignments/rustgm.md) is the contract. For Arm64 the evidence is the lesson [rust-aarch64](../assignments/rust-aarch64/README.md), which also runs the programs of all other lessons there. Other targets need their own.
 
 ## What was imported
 
