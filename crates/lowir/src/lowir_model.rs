@@ -1384,6 +1384,63 @@ pub fn vector_is_baseline(op: VectorOp) -> bool {
         || within(VectorOp::Ptestz, VectorOp::Ptestnzc)
         || op >= VectorOp::Fmaddps)
 }
+/// Whether the AArch64 backend selects the operation. Every Armv8-A processor
+/// has the NEON instructions that it takes. The others are those that only
+/// x86 builtins make: the scalar arithmetic of SSE's low lane and most of
+/// what follows SSE2.
+pub fn vector_on_aarch64(op: VectorOp) -> bool {
+    let within = |first: VectorOp, last: VectorOp| op >= first && op <= last;
+    match shape_of(op) {
+        VectorShape::Blend | VectorShape::Test | VectorShape::Fused => return false,
+        VectorShape::Mask | VectorShape::Zero => return true,
+        VectorShape::FromScalar | VectorShape::ToScalar => return true,
+        _ => {}
+    }
+    !(matches!(
+        op,
+        VectorOp::Addss
+            | VectorOp::Addsd
+            | VectorOp::Subss
+            | VectorOp::Subsd
+            | VectorOp::Mulss
+            | VectorOp::Mulsd
+            | VectorOp::Divss
+            | VectorOp::Divsd
+            | VectorOp::Minss
+            | VectorOp::Minsd
+            | VectorOp::Maxss
+            | VectorOp::Maxsd
+            | VectorOp::Sqrtss
+            | VectorOp::Sqrtsd
+            | VectorOp::Rcpss
+            | VectorOp::Rsqrtss
+            | VectorOp::Rcpps
+            | VectorOp::Rsqrtps
+            | VectorOp::Cvtss2sd
+            | VectorOp::Cvtsd2ss
+            | VectorOp::Cvtps2dq
+            | VectorOp::Cvttps2dq
+            | VectorOp::Cvtpd2dq
+            | VectorOp::Cvttpd2dq
+            | VectorOp::Cmpss
+            | VectorOp::Cmpsd
+            | VectorOp::Roundss
+            | VectorOp::Roundsd
+            | VectorOp::Pmulhw
+            | VectorOp::Pmulhuw
+            | VectorOp::Pmulhrsw
+            | VectorOp::Pmuldq
+            | VectorOp::Pmaddubsw
+            | VectorOp::Psadbw
+            | VectorOp::Pclmulqdq
+            | VectorOp::Dpps
+            | VectorOp::Dppd
+            | VectorOp::Insertps
+            | VectorOp::Phminposuw
+    ) || within(VectorOp::Addsubps, VectorOp::Hsubpd)
+        || within(VectorOp::Psignb, VectorOp::Phsubsw)
+        || within(VectorOp::Movshdup, VectorOp::Movddup))
+}
 pub fn vector_scalar_kind(op: VectorOp) -> TypeKind {
     match op {
         VectorOp::Fromf32 | VectorOp::Tof32 => TypeKind::F32,

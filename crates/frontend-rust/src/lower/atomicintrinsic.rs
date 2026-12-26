@@ -14,8 +14,9 @@
 //! - `atomic_cxchg` and `atomic_cxchgweak` (a strong exchange is a valid
 //!   weak one): the compare-exchange under both orders, the `(T, bool)`
 //!   pair of the found value and the success;
-//! - `atomic_fence`: `mfence` for `SeqCst`, else an empty assembly
-//!   block; `atomic_singlethreadfence` an empty block;
+//! - `atomic_fence`: on x86-64 `mfence` for `SeqCst`, else an empty
+//!   assembly block; on AArch64 a fence of its order;
+//!   `atomic_singlethreadfence` an empty block;
 //! - `volatile_load` and `volatile_store`: raw memory lowering's
 //!   volatile instructions on a scalar, its unit loop on an object,
 //!   nothing on a zero-sized value; the `unaligned` ones alike, an
@@ -25,7 +26,8 @@
 //!   ([`super::memintrinsic`]);
 //! - a call of the foreign `llvm.x86.sse2.pause` (`hint::spin_loop`'s
 //!   `_mm_pause`): the `pause` block in place, where the reference calls
-//!   a local procedure of that block alone.
+//!   a local procedure of that block alone; `llvm.aarch64.isb`, that of
+//!   AArch64, alike.
 //!
 //! An arithmetic or bitwise update of a pointer (`AtomicPtr`'s) is that
 //! of its address. An operand outside these shapes (a non-scalar value)
@@ -34,6 +36,7 @@
 use super::aggr::Repr;
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
+use crate::configuration::Platform;
 use crate::lowered::{
     Assembly, AtomicKind, AtomicOp, BinOp, ConvOp, Inst, Operand, Pred, Term, Ty,
 };
@@ -81,7 +84,14 @@ impl Lower<'_> {
         let unsupported = |this: &Self| this.error(frame, node, UNSUPPORTED);
         // A fence orders its argument alone.
         if let ("fence" | "singlethreadfence", &[order], []) = (op, targs, args) {
-            let seq_cst = self.gnu_order(order).ok_or_else(|| unsupported(self))? == 5;
+            let order = self.gnu_order(order).ok_or_else(|| unsupported(self))?;
+            // x86-64 keeps the order of a weaker fence by itself.
+            if self.platform == Platform::AArch64Linux && op == "fence" {
+                let none = [Operand::Null; 3];
+                self.atomic_op(AtomicKind::Fence, Ty::Void, none, (order, 0));
+                return Ok(Some((None, NONE)));
+            }
+            let seq_cst = order == 5;
             let asm = self.assembly(if seq_cst && op == "fence" {
                 Assembly::Fence
             } else {
@@ -319,11 +329,7 @@ impl Lower<'_> {
             order,
             failure,
         });
-        let dst = if kind == AtomicKind::Store {
-            0
-        } else {
-            self.temp()
-        };
+        let dst = if kind.defines() { self.temp() } else { 0 };
         self.emit(Inst::Atomic { dst, at });
         Operand::Temp(dst)
     }
@@ -417,9 +423,9 @@ impl Lower<'_> {
     /// A call of function item `callee`, when it is a foreign LLVM
     /// intrinsic (declared here or imported from core): the
     /// `llvm.x86.sse2.pause` block, which no object defines; a selected
-    /// x86 intrinsic's code ([`super::llvmx86`]). No object defines any
-    /// other `llvm.` name either, so its call is rejected here rather
-    /// than at link (`_xtest`).
+    /// intrinsic's code ([`super::llvmx86`]). No object defines any other `llvm.`
+    /// name either, so its call is rejected here rather than at link
+    /// (`_xtest`).
     pub(super) fn spin_hint_call(
         &mut self,
         frame: Frame,
@@ -446,14 +452,23 @@ impl Lower<'_> {
         let Some(name) = name.filter(|name| name.starts_with("llvm.")) else {
             return Ok(None);
         };
-        if name != "llvm.x86.sse2.pause" {
+        let hint = match name {
+            "llvm.x86.sse2.pause" => Some(Assembly::Pause),
+            "llvm.aarch64.isb" => Some(Assembly::Isb),
+            _ => None,
+        };
+        let Some(hint) = hint else {
             let name = name.to_owned();
-            return match self.llvm_x86_call(frame, &name, (args, result), node)? {
+            let lowered = match self.platform {
+                Platform::X86_64Linux => self.llvm_x86_call(frame, &name, (args, result), node)?,
+                Platform::AArch64Linux => None,
+            };
+            return match lowered {
                 Some(lowered) => Ok(Some(lowered)),
                 None => Err(self.error(frame, node, LLVM_INTRINSIC)),
             };
-        }
-        let asm = self.assembly(Assembly::Pause);
+        };
+        let asm = self.assembly(hint);
         self.emit(Inst::Asm {
             asm,
             ptr: Operand::Null,

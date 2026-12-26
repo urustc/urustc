@@ -34,8 +34,6 @@
 
 mod table;
 
-use std::fmt::Write as _;
-
 /// A row's register binding.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bind {
@@ -278,47 +276,4 @@ impl Row {
         }
         Ok(code)
     }
-}
-
-/// The census header (`scripts/check_export_census.py`'s target mode).
-const HEADER: &str = "urustc-target-intrinsics\t1\tactive-x86-llvm-declarations\tanalysis-only";
-
-/// The target census of crate `k`'s active foreign declarations
-/// (functions and statics) named `llvm.x86.*` under `linkage`: one
-/// sorted row per name, recognized or unsupported by the name, and a
-/// summary.
-pub fn census(k: &crate::names::Crate, linkage: &crate::lints::linkage::Linkage) -> String {
-    use crate::names::DefKind;
-    let mut names: Vec<&str> = k
-        .foreign
-        .keys()
-        .filter(|&&def| {
-            matches!(
-                k.defs[def as usize].kind,
-                DefKind::Function | DefKind::Static
-            )
-        })
-        .map(|&def| linkage.symbol(k, def))
-        .filter(|name| name.starts_with("llvm.x86."))
-        .collect();
-    names.sort_unstable();
-    names.dedup();
-    let mut out = String::new();
-    let _ = writeln!(out, "{HEADER}");
-    let mut unsupported = 0;
-    for name in &names {
-        let status = if recognized(name) {
-            "recognized"
-        } else {
-            unsupported += 1;
-            "unsupported"
-        };
-        let _ = writeln!(out, "{status}\t{name}");
-    }
-    let _ = writeln!(
-        out,
-        "summary\tchecked\t{}\tunsupported\t{unsupported}",
-        names.len()
-    );
-    out
 }

@@ -333,6 +333,7 @@ impl Session<'_> {
             refs: &state.files[file as usize].opaques,
             meta_toks: &state.engine.macros.meta_toks,
             whole_statements: state.engine.macros.fragments.whole_statements,
+            platform: state.config.platform,
         };
         let root = parse_generated(
             &source.text,

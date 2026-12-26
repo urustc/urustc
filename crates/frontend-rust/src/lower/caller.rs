@@ -210,7 +210,7 @@ impl Lower<'_> {
         let first = self.p.types.len() as u32;
         let out = result_repr.out_pointer();
         if out {
-            self.p.types.push(Ty::Ptr);
+            self.push_result_place();
         }
         self.p.types.extend(kinds.into_iter().flatten());
         let count = self.p.types.len() as u32 - first;

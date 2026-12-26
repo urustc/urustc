@@ -151,14 +151,16 @@ const ASM_DIRS: [AsmDir; 7] = [
 const ASM_VALUE: u8 = u8::MAX - 1;
 
 /// An assembly operand's register classes (version 29).
-const ASM_CLASSES: [RegClass; 7] = [
-    RegClass::Reg,
-    RegClass::RegAbcd,
-    RegClass::RegByte,
-    RegClass::Xmm,
-    RegClass::Ymm,
-    RegClass::Zmm,
-    RegClass::Kreg,
+const ASM_CLASSES: [(u8, RegClass); 9] = [
+    (0, RegClass::Reg),
+    (1, RegClass::RegAbcd),
+    (2, RegClass::RegByte),
+    (3, RegClass::Xmm),
+    (4, RegClass::Ymm),
+    (5, RegClass::Zmm),
+    (6, RegClass::Kreg),
+    (9, RegClass::Vreg),
+    (10, RegClass::VregLow16),
 ];
 /// The register byte of an explicit general register.
 const ASM_EXPLICIT: u8 = 7;
@@ -248,22 +250,16 @@ fn asm_dir_code(dir: AsmDir) -> u8 {
 
 #[inline]
 fn asm_class_code(class: RegClass) -> u8 {
-    match class {
-        RegClass::Reg => 0,
-        RegClass::RegAbcd => 1,
-        RegClass::RegByte => 2,
-        RegClass::Xmm => 3,
-        RegClass::Ymm => 4,
-        RegClass::Zmm => 5,
-        RegClass::Kreg => 6,
-        _ => 0,
-    }
+    ASM_CLASSES
+        .iter()
+        .find(|&&(_, known)| known == class)
+        .map_or(0, |&(code, _)| code)
 }
 
 /// An explicit vector, mask or clobber-only register's class byte, its
 /// class in [`ASM_FIXED_CLASSES`] and number following.
 const ASM_FIXED: u8 = 8;
-const ASM_FIXED_CLASSES: [RegClass; 7] = [
+const ASM_FIXED_CLASSES: [RegClass; 9] = [
     RegClass::Xmm,
     RegClass::Ymm,
     RegClass::Zmm,
@@ -271,6 +267,8 @@ const ASM_FIXED_CLASSES: [RegClass; 7] = [
     RegClass::X87,
     RegClass::Mmx,
     RegClass::Tmm,
+    RegClass::Vreg,
+    RegClass::Preg,
 ];
 
 /// An operand direction byte's discarded-output bit.
@@ -988,7 +986,7 @@ fn read_asm(r: &mut Reader<'_>, d: &mut dyn Decode) -> WResult<AsmRecord> {
             .ok_or(BAD)?;
         let (reg, family, bits) = (r.u8()?, r.u8()?, r.u8()?);
         let reg = match reg {
-            ASM_EXPLICIT if family < 13 && matches!(bits, 8 | 16 | 32 | 64) => {
+            ASM_EXPLICIT if family < 31 && matches!(bits, 8 | 16 | 32 | 64) => {
                 AsmReg::Explicit { family, bits }
             }
             ASM_VALUE if matches!(dir, AsmDir::Const | AsmDir::Sym) => AsmReg::Value,
@@ -996,7 +994,10 @@ fn read_asm(r: &mut Reader<'_>, d: &mut dyn Decode) -> WResult<AsmRecord> {
                 class: *ASM_FIXED_CLASSES.get(usize::from(family)).ok_or(BAD)?,
                 number: bits,
             },
-            class => AsmReg::Class(*ASM_CLASSES.get(usize::from(class)).ok_or(BAD)?),
+            code => {
+                let class = ASM_CLASSES.iter().find(|&&(known, _)| known == code);
+                AsmReg::Class(class.ok_or(BAD)?.1)
+            }
         };
         let symbol = match dir {
             AsmDir::Sym => match r.vu32_opt()? {

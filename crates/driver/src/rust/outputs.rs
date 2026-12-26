@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use super::options::{CrateType, Emit, Options};
 use super::report;
 use super::reuse::store::replace;
+use urc_frontend_rust::configuration::Platform;
 use urc_frontend_rust::expand::reads::Reads;
 
 /// One concrete output file a unit's command line asks for.
@@ -33,6 +34,11 @@ pub struct Outputs<'o> {
 }
 
 impl<'o> Outputs<'o> {
+    /// What the outputs are compiled for.
+    pub fn platform(&self) -> Platform {
+        self.options.platform
+    }
+
     pub fn new(options: &'o Options, name: &str, types: &'o [CrateType]) -> Outputs<'o> {
         let extra = &options.codegen.extra_filename;
         let library = format!("{name}{extra}");

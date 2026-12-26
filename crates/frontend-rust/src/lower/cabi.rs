@@ -32,7 +32,8 @@
 use super::aggr::Repr;
 use super::func::Frame;
 use super::{LResult, Lower, Native};
-use crate::lowered::{Classes, ObjAbi, Ty};
+use crate::configuration::Platform;
+use crate::lowered::{Classes, Element, ObjAbi, Ty};
 use crate::names::NONE;
 use crate::types::ty::{TyId, TyKind};
 
@@ -42,6 +43,33 @@ const MICROSOFT_CONVENTION: &str =
 /// A SIMD vector of another size or alignment at a C boundary.
 pub const SIMD_BOUNDARY: &str =
     "C SIMD boundary requires a naturally aligned 128-, 256- or 512-bit vector";
+
+/// What an aggregate's members are, for [`Lower::c_shape`].
+#[derive(Clone, Copy)]
+enum Members {
+    Nothing,
+    /// So many of one type.
+    Alike(Element, u64),
+    Mixed,
+}
+
+impl Members {
+    /// These and `next`, which follow them or are `overlaid`.
+    fn with(self, next: Members, overlaid: bool) -> Members {
+        match (self, next) {
+            (all, Members::Nothing) => all,
+            (Members::Nothing, next) => next,
+            (Members::Alike(element, count), Members::Alike(other, more)) if element == other => {
+                let count = match overlaid {
+                    true => count.max(more),
+                    false => count.saturating_add(more),
+                };
+                Members::Alike(element, count)
+            }
+            _ => Members::Mixed,
+        }
+    }
+}
 
 /// A classified boundary type: its representation (an object passed as
 /// a scalar has `abi`) and, for a whole object, its classes.
@@ -193,6 +221,9 @@ impl Lower<'_> {
                     ));
                 }
                 self.c_vectors(t)?;
+                if self.platform == Platform::AArch64Linux {
+                    return Ok((repr, self.c_shape(t, size)));
+                }
                 if size > 16 {
                     return Ok((repr, self.c_wide_vector(t, size)));
                 }
@@ -211,6 +242,78 @@ impl Lower<'_> {
                 let used = &eightbytes[..size.div_ceil(8) as usize];
                 Ok((repr, Classes::of(used)))
             }
+        }
+    }
+
+    /// The shape of object `t` of `size` bytes, by which AArch64's
+    /// convention tells a homogeneous aggregate of one to four floats or
+    /// vectors: those take a vector register each. Any other object is
+    /// mixed, whatever its members are.
+    fn c_shape(&self, t: TyId, size: u64) -> Classes {
+        match self.c_members(t) {
+            Members::Alike(element, count @ 1..=4) if element.size() * count == size => {
+                Classes::shape(element, count as u8)
+            }
+            _ => Classes::shape(Element::Mixed, 0),
+        }
+    }
+
+    /// What the members of a checked type `t` are, as rustc's
+    /// `homogeneous_aggregate` merges them: a union's overlay, a struct's
+    /// follow each other, and an enum with a tag is mixed.
+    fn c_members(&self, t: TyId) -> Members {
+        let layout = *self.typed.layouts.get(t);
+        if layout.size == 0 {
+            return Members::Nothing;
+        }
+        match self.native_of(t) {
+            Native::Scalar(Ty::F32) => return Members::Alike(Element::F32, 1),
+            Native::Scalar(Ty::F64) => return Members::Alike(Element::F64, 1),
+            Native::Scalar(_) => return Members::Mixed,
+            Native::Zero => return Members::Nothing,
+            Native::Other => {}
+        }
+        let adts = &self.typed.adts;
+        match self.typed.types.kind(t) {
+            TyKind::Pattern { base, .. } => self.c_members(base),
+            TyKind::Prim(_) if layout.size == 16 => Members::Alike(Element::F128, 1),
+            TyKind::Prim(_) if layout.size == 2 => Members::Alike(Element::F16, 1),
+            TyKind::Array {
+                elem,
+                len_lo,
+                len_hi,
+            } => match self.c_members(elem) {
+                Members::Alike(element, count) => {
+                    let len = u64::from(len_lo) | u64::from(len_hi) << 32;
+                    Members::Alike(element, count.saturating_mul(len))
+                }
+                found => found,
+            },
+            TyKind::Adt { .. } => {
+                let Some(adt) = adts.of_ty(&self.typed.types, t) else {
+                    return Members::Mixed;
+                };
+                let a = &adts.adts[adt as usize];
+                if a.repr.simd {
+                    return match layout.size {
+                        16 => Members::Alike(Element::V128, 1),
+                        _ => Members::Mixed,
+                    };
+                }
+                if layout.tag != NONE || a.is_enum && a.count > 1 {
+                    return Members::Mixed;
+                }
+                let fields = (a.first..a.first + a.count).flat_map(|v| adts.variant_fields(v));
+                let fields = fields.map(|field| self.c_members(field.ty));
+                fields.fold(Members::Nothing, |all, next| all.with(next, a.is_union))
+            }
+            TyKind::Tuple(_) | TyKind::Closure { .. } => {
+                let parts = self.typed.types.product(t).iter();
+                parts
+                    .map(|&part| self.c_members(part))
+                    .fold(Members::Nothing, |all, next| all.with(next, false))
+            }
+            _ => Members::Mixed,
         }
     }
 

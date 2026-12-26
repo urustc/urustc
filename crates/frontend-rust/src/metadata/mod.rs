@@ -180,7 +180,7 @@
 //!
 //! Version 34: a function's mode byte has bit 5 ([`TARGET_FEATURES`])
 //! for a function with `#[target_feature]`s, its enabled set (two `u64`
-//! words over [`crate::isa::features::X86`]) and whether it is declared
+//! words over [`crate::isa::features::Table`]) and whether it is declared
 //! safe (then its signature is `unsafe`) following the byte.
 //!
 //! Version 20: a pattern type record lists its pattern's inclusive ranges
@@ -332,6 +332,7 @@ pub mod wire;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use crate::configuration::Platform;
 use extent::Extent;
 pub use graph::{Entry, Extern, Graph};
 pub use profiles::{
@@ -342,8 +343,6 @@ use wire::{Malformed, Reader, WResult};
 
 /// The artifact magic.
 pub const MAGIC: [u8; 8] = *b"RGSMETA\n";
-/// `x86_64-unknown-linux-gnu`.
-pub const TARGET: u32 = 1;
 /// The version of the Rust ABI that the crate's native code was compiled
 /// for, at byte 12: raised with any change of a type's layout, a calling
 /// convention, a vtable's slots or a mangled name, which would link and
@@ -353,6 +352,21 @@ pub const ABI: u8 = 1;
 /// The artifact schema version, at bytes 13..15.
 pub const VERSION: u16 = 52;
 pub const GENERATED_ROW: u16 = 16;
+
+/// Whether a crate for `platform` can use the crate `name`, compiled for
+/// `own` as `profile`: a macro crate runs on the host.
+fn usable(
+    (name, own, profile): (&str, Platform, Option<&str>),
+    platform: Platform,
+) -> Result<(), String> {
+    if own == platform || profile == Some(host::PROFILE) {
+        return Ok(());
+    }
+    let (own, platform) = (own.name(), platform.name());
+    Err(format!(
+        "couldn't find crate `{name}` with expected target triple {platform}: this one is for {own}"
+    ))
+}
 
 /// The version word of an artifact with source descriptor `profile`.
 pub fn schema_word(profile: Option<&str>) -> u16 {
@@ -1264,6 +1278,8 @@ pub struct Role {
 
 /// An admitted artifact.
 pub struct Artifact {
+    /// What the crate is compiled for: a macro crate, for its host.
+    pub platform: Platform,
     pub name: String,
     pub disambiguator: String,
     /// A source core's profile, or `None` for a library.
@@ -1359,6 +1375,7 @@ pub struct Probe {
 /// An artifact's identity, source profile, section directory and the
 /// offset its last section ends at.
 struct Preamble {
+    platform: Platform,
     name: String,
     disambiguator: String,
     source: Option<String>,
@@ -1432,9 +1449,13 @@ impl Artifact {
         Ok(artifact)
     }
 
-    /// The identity of the artifact at `path`, without admitting it.
-    pub fn identify(path: &Path) -> Result<Identity, String> {
-        Ok(Artifact::stamp(path)?.0)
+    /// The identity of the artifact at `path`, without admitting it, if a
+    /// crate for `platform` can use it.
+    pub fn identify(path: &Path, platform: Platform) -> Result<Identity, String> {
+        let bytes = Extent::open(path)?.first()?;
+        let p = Artifact::preamble(&bytes).map_err(|Malformed(m)| m.to_owned())?;
+        usable((&p.name, p.platform, p.source.as_deref()), platform)?;
+        Ok(p.identity())
     }
 
     /// Its identity and build.
@@ -1555,9 +1576,9 @@ impl Artifact {
         if r.take(8)? != MAGIC {
             return Err(Malformed("metadata magic or schema mismatch"));
         }
-        if r.u32()? != TARGET {
-            return Err(Malformed("metadata target mismatch"));
-        }
+        let code = r.u32()?;
+        let platform = Platform::ALL.into_iter().find(|p| p.code() == code);
+        let platform = platform.ok_or(Malformed("metadata target mismatch"))?;
         if r.u8()? != ABI {
             return Err(Malformed(
                 "compiled for another version of the Rust ABI; build it again",
@@ -1599,6 +1620,7 @@ impl Artifact {
             at += u64::from(len);
         }
         Ok(Preamble {
+            platform,
             name,
             disambiguator,
             source,
@@ -1618,6 +1640,7 @@ impl Artifact {
         len: u64,
     ) -> WResult<Artifact> {
         let Preamble {
+            platform,
             name,
             disambiguator,
             source,
@@ -1669,6 +1692,7 @@ impl Artifact {
             return Err(Malformed("invalid metadata section"));
         }
         let mut artifact = Artifact {
+            platform,
             name,
             disambiguator,
             source,

@@ -7,14 +7,12 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use super::census::{self, Class};
+use super::platform::HOST;
 use super::report::{Format, Rendering};
 use urc_frontend_rust::configuration::checkcfg::Expected;
-use urc_frontend_rust::configuration::{CfgOption, parse_option};
+use urc_frontend_rust::configuration::{CfgOption, Platform, parse_option};
 use urc_frontend_rust::edition::Edition;
 pub use urc_frontend_rust::metadata::link::NativeLibrary;
-
-/// The one target (`--target`, `--print host-tuple`).
-pub const TARGET: &str = "x86_64-unknown-linux-gnu";
 
 /// Why a command line is refused: rustc's exit status 1 and an error
 /// without a source position.
@@ -199,6 +197,8 @@ pub struct Options {
     pub crate_search: Vec<PathBuf>,
     pub native: Vec<NativeLibrary>,
     pub sysroot: Option<PathBuf>,
+    /// `--target`: the host if it is not given.
+    pub platform: Platform,
     /// The lint options, in order: a level's name and the lints it lists.
     pub lints: Vec<(&'static str, String)>,
     pub cap_lints: Option<String>,
@@ -327,6 +327,7 @@ pub fn parse(args: &[OsString]) -> Result<Options, Refusal> {
     let mut parser = Parser {
         // rustc's default edition, not the course modes'.
         options: Options {
+            platform: HOST,
             edition: Edition::E2015,
             ..Options::default()
         },
@@ -443,8 +444,10 @@ impl Parser {
             "extern" => options.externs.push(external(&value)?),
             "L" => self.search(&value)?,
             "l" => options.native.push(native(&value)?),
-            "target" if value == TARGET => {}
-            "target" => return Err(unsupported(&format!("--target {value}"))),
+            "target" => {
+                options.platform = Platform::parse(&value)
+                    .ok_or_else(|| unsupported(&format!("--target {value}")))?;
+            }
             "sysroot" => options.sysroot = Some(PathBuf::from(value)),
             "allow" | "warn" | "force-warn" | "deny" | "forbid" => {
                 options.lints.push((name, value));

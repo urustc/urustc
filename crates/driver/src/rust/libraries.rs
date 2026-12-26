@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use super::hosted::CORE;
 use super::options::Extern;
+use urc_frontend_rust::configuration::Platform;
 use urc_frontend_rust::expand::procedural::root::SERVER;
 use urc_frontend_rust::metadata::extent::Container;
 use urc_frontend_rust::metadata::link::DepLink;
@@ -69,6 +70,7 @@ fn record_explicit(
 #[derive(Clone, Debug)]
 pub struct Set {
     pub folder: PathBuf,
+    pub platform: Platform,
     pub unwind: bool,
 }
 
@@ -108,6 +110,7 @@ impl Set {
 
 /// The files of the folders `-L` adds, listed when first asked for.
 struct Search<'s> {
+    platform: Platform,
     folders: &'s [PathBuf],
     listed: Option<Vec<PathBuf>>,
 }
@@ -136,8 +139,9 @@ impl Search<'_> {
     /// The file with `extension` of crate `id`: of the build it names,
     /// else of any.
     fn find(&mut self, id: &Identity, extension: &str) -> Option<PathBuf> {
+        let platform = self.platform;
         let found = self.named(&id.name, extension).into_iter();
-        let found = found.filter_map(|path| Some((path, Artifact::identify(path).ok()?)));
+        let found = found.filter_map(|path| Some((path, Artifact::identify(path, platform).ok()?)));
         let mut other = None;
         for (path, known) in found {
             if known == *id {
@@ -162,6 +166,7 @@ pub fn graph(
     hosts: bool,
 ) -> Result<ResolvedGraph, String> {
     let mut search = Search {
+        platform: set.platform,
         folders,
         listed: None,
     };
@@ -228,13 +233,15 @@ pub fn graph(
     let named: Vec<_> = own.chain(named).collect();
     if !named.iter().any(|used| used.alias == "core") {
         return Err(format!(
-            "can't find crate for `core`: the sysroot has no libraries under {}",
-            set.folder.display()
+            "can't find crate for `core`: the sysroot has no libraries under {}; \
+             `urustc --target {} --urustc-build-sysroot` compiles them",
+            set.folder.display(),
+            set.platform.name()
         ));
     }
-    let graph = Graph::resolve(&named, &[], &mut |id, dependent| {
+    let graph = Graph::resolve(set.platform, &named, &[], &mut |id, dependent| {
         let own = set.metadata(&id.name);
-        if Artifact::identify(&own).is_ok_and(|known| known == *id) {
+        if Artifact::identify(&own, set.platform).is_ok_and(|known| known == *id) {
             return Ok(own);
         }
         let found = search.find(id, "rmeta");
@@ -261,10 +268,11 @@ pub fn graph(
 
 /// The library named `name` in the `-L` folders.
 fn locate(search: &mut Search<'_>, name: &str) -> Result<PathBuf, String> {
+    let platform = search.platform;
     let mut found: Vec<(PathBuf, Identity)> = Vec::new();
     for extension in ["rlib", "rmeta", HOST] {
         for path in search.named(name, extension) {
-            let Ok(id) = Artifact::identify(path) else {
+            let Ok(id) = Artifact::identify(path, platform) else {
                 continue;
             };
             if id.name == name && !found.iter().any(|(_, known)| *known == id) {

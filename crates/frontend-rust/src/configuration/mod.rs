@@ -152,14 +152,14 @@ pub struct Config {
     pub procedural: Option<std::rc::Rc<crate::expand::procedural::Options>>,
     /// The unit a rustc command line compiles.
     pub session: Option<std::rc::Rc<crate::session::Session>>,
+    pub platform: Platform,
 }
 
 impl Config {
-    /// The fixed course profile plus custom command-line options. This
-    /// configuration with the course target and `custom` as its only
-    /// options (a whole-graph guest's own `--source-guest-cfg`).
+    /// This configuration with `custom` as its only options beyond the
+    /// target's (a whole-graph guest's own `--source-guest-cfg`).
     pub fn with_options(&self, custom: &[CfgOption]) -> Config {
-        let mut course = Config::course(custom);
+        let mut course = Config::of(self.platform, custom);
         if self.unwind {
             course.set_unwind();
         }
@@ -185,8 +185,16 @@ impl Config {
     }
 
     pub fn course(custom: &[CfgOption]) -> Config {
-        let mut config = Config::default();
-        COURSE_TARGET.configure(&mut config);
+        Config::of(Platform::default(), custom)
+    }
+
+    /// The configuration of `platform` with the options `custom`.
+    pub fn of(platform: Platform, custom: &[CfgOption]) -> Config {
+        let mut config = Config {
+            platform,
+            ..Config::default()
+        };
+        platform.target().configure(&mut config);
         config.insert_value("panic", "abort");
         for option in custom {
             match &option.value {
@@ -268,8 +276,60 @@ struct Target {
     pointer_align: u32,
 }
 
+/// What a crate is compiled for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Platform {
+    #[default]
+    X86_64Linux,
+    AArch64Linux,
+}
+
+impl Platform {
+    pub const ALL: [Platform; 2] = [Platform::X86_64Linux, Platform::AArch64Linux];
+
+    /// rustc's name of the target.
+    pub fn name(self) -> &'static str {
+        match self {
+            Platform::X86_64Linux => "x86_64-unknown-linux-gnu",
+            Platform::AArch64Linux => "aarch64-unknown-linux-gnu",
+        }
+    }
+
+    pub fn parse(name: &str) -> Option<Platform> {
+        Platform::ALL.into_iter().find(|known| known.name() == name)
+    }
+
+    /// Its number in a crate's metadata.
+    pub fn code(self) -> u32 {
+        match self {
+            Platform::X86_64Linux => 1,
+            Platform::AArch64Linux => 2,
+        }
+    }
+
+    /// `cfg(target_arch)`.
+    pub fn arch(self) -> &'static str {
+        self.target().arch
+    }
+
+    fn target(self) -> &'static Target {
+        match self {
+            Platform::X86_64Linux => &X86_64_LINUX,
+            Platform::AArch64Linux => &AARCH64_LINUX,
+        }
+    }
+}
+
+/// `aarch64-unknown-linux-gnu` with the features of Armv8-A.
+const AARCH64_LINUX: Target = Target {
+    arch: "aarch64",
+    features: &["neon"],
+    max_atomic_width: 128,
+    ..X86_64_LINUX
+};
+
 /// `x86_64-unknown-linux-gnu` with baseline x86-64 features.
-const COURSE_TARGET: Target = Target {
+const X86_64_LINUX: Target = Target {
     arch: "x86_64",
     os: "linux",
     env: "gnu",

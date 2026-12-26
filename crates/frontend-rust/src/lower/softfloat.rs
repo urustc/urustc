@@ -21,10 +21,11 @@ use super::arith::Real;
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::bodies::Rvalue;
+use crate::configuration::Platform;
 use crate::literal::{FloatTy, IntTy};
 use crate::lowered::{
-    BinOp, CallAbi, Classes, ConvOp, Function, Inst, ObjAbi, Operand, Pred, SOFT_KERNELS, SYM_SOFT,
-    Soft, Sym, Ty,
+    BinOp, CallAbi, Classes, ConvOp, Element, Function, Inst, ObjAbi, Operand, Pred, SOFT_KERNELS,
+    SYM_SOFT, Soft, Sym, Ty,
 };
 use crate::names::NONE;
 use crate::syntax::BinOp as Op;
@@ -39,9 +40,11 @@ const QUAD_STEP: u128 = 1 << 112;
 type Computed = (Option<Operand>, u32);
 
 /// The boundary of a soft float: classes and size.
-fn boundary(soft: Soft) -> Option<ObjAbi> {
+fn boundary(platform: Platform, soft: Soft) -> Option<ObjAbi> {
     let (size, classes) = match soft {
+        Soft::Half if platform == Platform::AArch64Linux => (2, Classes::shape(Element::F16, 1)),
         Soft::Half => (2, Classes::of(&[Classes::SSE])),
+        Soft::Quad if platform == Platform::AArch64Linux => (16, Classes::shape(Element::F128, 1)),
         Soft::Quad => (16, Classes::of(&[Classes::SSE, Classes::SSEUP])),
         Soft::Native(_) => return None,
     };
@@ -404,7 +407,7 @@ impl Lower<'_> {
         self.p.args.extend_from_slice(args);
         let call = self.call_site(Operand::Sym(sym), args.len() as u32, u32::MAX, false);
         let result = SOFT_KERNELS[k].2;
-        let Some(abi) = boundary(result) else {
+        let Some(abi) = boundary(self.platform, result) else {
             let Soft::Native(ret) = result else {
                 unreachable!("a soft float has a boundary");
             };
@@ -450,7 +453,7 @@ impl Lower<'_> {
         self.demand.soft |= bit;
         let (name, params, result) = SOFT_KERNELS[(sym - SYM_SOFT) as usize];
         let mut key = Vec::with_capacity(4 * (params.len() + 1) + 2);
-        let member = |soft: Soft, key: &mut Vec<u64>| match (boundary(soft), soft) {
+        let member = |soft: Soft, key: &mut Vec<u64>| match (boundary(self.platform, soft), soft) {
             (Some(abi), _) => key.extend([
                 Ty::Obj as u64,
                 abi.size,
@@ -474,7 +477,7 @@ impl Lower<'_> {
         let (_, params, result) = SOFT_KERNELS[(sym - SYM_SOFT) as usize];
         let (at, objs) = (self.p.types.len() as u32, self.p.abi_objs.len() as u32);
         for &param in params {
-            match (boundary(param), param) {
+            match (boundary(self.platform, param), param) {
                 (Some(abi), _) => {
                     self.p.types.push(Ty::Obj);
                     self.p.abi_objs.push(abi);
@@ -503,7 +506,7 @@ impl Lower<'_> {
             abi: u32::MAX,
             weak: false,
         });
-        self.record_fn_abi(objs, boundary(result), false);
+        self.record_fn_abi(objs, boundary(self.platform, result), false);
     }
 }
 

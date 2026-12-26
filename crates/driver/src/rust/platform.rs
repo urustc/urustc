@@ -6,6 +6,15 @@ use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use urc_frontend_rust::configuration::Platform;
+
+/// What the compiler builds for unless told, and builds macro crates for.
+/// Where it cannot compile for the system it runs on, that is Linux x86-64.
+pub const HOST: Platform = match cfg!(all(target_os = "linux", target_arch = "aarch64")) {
+    true => Platform::AArch64Linux,
+    false => Platform::X86_64Linux,
+};
+
 /// Whether the driver can start other programs: a linker, a macro crate's
 /// host, itself.
 pub const STARTS_PROGRAMS: bool = cfg!(unix);

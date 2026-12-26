@@ -5,6 +5,7 @@ use super::checking::{self, CheckError};
 use super::expansion::expand_crate;
 use super::{Compiled, Host, Products, Request, Source, Stopped, Until, View, lowering, report};
 use crate::bodies;
+use crate::configuration::Platform;
 use crate::expand::Expanded;
 use crate::lints::Linter;
 use crate::loans;
@@ -51,7 +52,7 @@ pub(super) fn compile(
         && let Some(linter) = &linter
     {
         return Ok(Products {
-            census: Some(crate::isa::llvmx86::census(k, &linter.linkage)),
+            census: Some(crate::isa::census(k, &linter.linkage, request.platform)),
             ..Products::default()
         });
     }
@@ -78,7 +79,7 @@ pub(super) fn compile(
     if view == View::Regions {
         let checked = regions::check_crate(k, &typed);
         let checked = checked.map_err(|e| located(e.file, e.offset, e.message))?;
-        write_unbuilt(view, k, &typed, Some(&checked), out)?;
+        write_unbuilt((view, request.platform), k, &typed, Some(&checked), out)?;
         return kept(expanded, typed);
     }
     // Only the combined checked program crosses into LowIR.
@@ -106,7 +107,7 @@ pub(super) fn compile(
         }
     }
     let Some(linter) = checked_linter.as_mut() else {
-        write_unbuilt(view, k, &typed, None, out)?;
+        write_unbuilt((view, request.platform), k, &typed, None, out)?;
         return kept(expanded, typed);
     };
     let mut inspection = (view == View::Ownership).then(ownership::Inspection::default);
@@ -147,7 +148,7 @@ pub(super) fn compile(
     if view == View::Types {
         lowering::link_contract(expanded, linter, request, &Default::default())
             .map_err(|error| report::lint(expanded, error))?;
-        write_unbuilt(view, k, &typed, None, out)?;
+        write_unbuilt((view, request.platform), k, &typed, None, out)?;
         return kept(expanded, typed);
     }
     // Node facts have no consumer after body construction and lints.
@@ -298,14 +299,14 @@ fn kept(expanded: &Expanded, typed: Box<Typed>) -> Compiled<Products> {
 /// Writes the records of a view that needs no bodies: the layouts, the
 /// patterns, the checked regions or the types.
 fn write_unbuilt(
-    view: View,
+    (view, platform): (View, Platform),
     k: &Crate,
     typed: &Typed,
     regions: Option<&Regions>,
     mut out: &mut dyn Write,
 ) -> io::Result<()> {
     match (view, regions) {
-        (View::Layouts, _) => types::write_layouts(k, typed, &mut out)?,
+        (View::Layouts, _) => types::write_layouts(k, typed, platform, &mut out)?,
         (View::Patterns, _) => types::write_patterns(typed, &mut out)?,
         (_, Some(regions)) => regions::write_view(regions, out)?,
         _ => types::write_view(k, typed, &mut out)?,

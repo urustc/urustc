@@ -14,9 +14,11 @@ mod pending;
 pub(crate) use pending::Bodies;
 mod values;
 
+use crate::configuration::Platform;
 use crate::lowered::text::{self, Names};
 use crate::lowered::{DataItem, Function, Global, ObjAbi, ParamFact, Program, Sym, Ty};
 use crate::names::FxMap;
+use urc_common::target_model_h::Target;
 use urc_lowir::ir_symbol_model_h as ir;
 use urc_lowir::lowir_instruction_h::{Constant, Literal, Parameter, Signature, kNoId as NO_ID};
 use urc_lowir::lowir_program_h as shared;
@@ -44,7 +46,11 @@ const NOTHING: values::Encoded = (ValueKind::None, TypeKind::Void, Literal { low
 pub fn state(mut program: Program) -> Result<shared::Program, String> {
     let bodies = Bodies::take(&mut program);
     text::with_names(&program, |names| {
-        let empty = shared::Program::new().map_err(memory)?;
+        let mut empty = shared::Program::new().map_err(memory)?;
+        empty.target = match program.platform {
+            Platform::X86_64Linux => Target::Linux,
+            Platform::AArch64Linux => Target::AArch64Linux,
+        };
         Encoder::new(&program, names, empty).program(bodies)
     })
 }
@@ -242,6 +248,7 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
                 };
                 objs += 1;
                 metadata.classes = values::classes(obj.classes);
+                metadata.shape = values::shape(obj.classes);
                 values::object((obj.size, obj.align))
             } else {
                 values::scalar(ty)
@@ -253,6 +260,22 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
             });
         }
         Ok(first)
+    }
+
+    /// States what is known of the pointers among the parameters from `first`
+    /// on, which have the `count` types from `types` on.
+    fn param_facts(&mut self, first: u32, (types, count): (u32, u32)) {
+        for &(at, fact) in self.p.facts_of(types, count) {
+            let place = (first + at - types) as usize;
+            let metadata = &mut self.program.parameters[place].metadata;
+            metadata.object_bytes = fact.bytes();
+            (metadata.pass, metadata.alias) = match fact {
+                ParamFact::Result(_) => (ir::PPM_INDIRECT_RESULT, ir::PALM_EXCLUSIVE_RESULT),
+                ParamFact::Place => (ir::PPM_INDIRECT_RESULT, ir::PALM_DEFAULT),
+                ParamFact::Unaliased(_) => (ir::PPM_DIRECT, ir::PALM_NOALIAS),
+                ParamFact::Readable(_) => (ir::PPM_DIRECT, ir::PALM_DEFAULT),
+            };
+        }
     }
 
     /// The signature of the parameters from `first` on: its result and the
@@ -278,6 +301,7 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
         }
         if let Some(obj) = ret {
             boundary.result_classes = values::classes(obj.classes);
+            boundary.result_shape = values::shape(obj.classes);
         }
         let signature = Signature {
             first_parameter: first,
@@ -296,16 +320,7 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
         let ret = abi.and_then(|a| a.ret);
         let result = Self::result(f.ret, ret);
         let first = self.parameters(params, abi.map_or(0, |a| a.objs))?;
-        for &(at, fact) in p.facts_of(f.params, f.param_count) {
-            let place = (first + at - f.params) as usize;
-            let metadata = &mut self.program.parameters[place].metadata;
-            metadata.object_bytes = fact.bytes();
-            (metadata.pass, metadata.alias) = match fact {
-                ParamFact::Result(_) => (ir::PPM_INDIRECT_RESULT, ir::PALM_EXCLUSIVE_RESULT),
-                ParamFact::Unaliased(_) => (ir::PPM_DIRECT, ir::PALM_NOALIAS),
-                ParamFact::Readable(_) => (ir::PPM_DIRECT, ir::PALM_DEFAULT),
-            };
-        }
+        self.param_facts(first, (f.params, f.param_count));
         let nonnull = p.nonnull_results.contains_key(&f.sym);
         // A function of C linkage may be a builtin by its name: only the C
         // library's memory functions are.

@@ -18,7 +18,8 @@ use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::isa::llvmx86::{self, Bind, WHOLE};
 use crate::lowered::{
-    AsmOperand, AsmPiece, AsmRegs, Assembly, BinOp, ConvOp, InlineAsm, Inst, Operand, Ty,
+    AsmDialect, AsmOperand, AsmPiece, AsmRegs, Assembly, BinOp, ConvOp, InlineAsm, Inst, Operand,
+    Ty,
 };
 use crate::names::NONE;
 use crate::types::ty::{TyId, TyKind};
@@ -220,7 +221,7 @@ impl Lower<'_> {
         let count = (self.p.args.len() - start) as u32;
         let wide = operands.iter().any(|o| o.bytes > 16);
         self.p.inline_asms.push(InlineAsm {
-            att: false,
+            dialect: AsmDialect::Intel,
             memory: row.memory,
             properties: 1,
             state_read: 24,

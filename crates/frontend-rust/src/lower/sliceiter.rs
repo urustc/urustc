@@ -165,9 +165,10 @@ impl Lower<'_> {
         let out = u32::from(matches!(held, Held::Obj(..)));
         self.begin();
         let first = self.p.types.len() as u32;
-        self.p
-            .types
-            .extend(std::iter::repeat_n(Ty::Ptr, out as usize + 1));
+        if out == 1 {
+            self.push_result_place();
+        }
+        self.p.types.push(Ty::Ptr);
         let receiver = self.slot(Ty::Ptr);
         self.store(Ty::Ptr, Operand::Param(out), receiver);
         let at = self.load(Ty::Ptr, receiver);

@@ -1645,7 +1645,7 @@ impl Lower<'_> {
             Callee::Pointer(pointer) => {
                 let sig = self.p.types.len() as u32;
                 if out_pointer {
-                    self.p.types.push(Ty::Ptr);
+                    self.push_result_place();
                 }
                 let typed = self.typed;
                 for &param in typed.types.list(params) {

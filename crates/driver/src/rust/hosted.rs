@@ -1,9 +1,10 @@
 //! The hosted libraries: the crates that Cargo plans for `std` and `test`
-//! from the pinned Rust sources, on Linux x86-64, with the features and the
+//! from the pinned Rust sources, for Linux, with the features and the
 //! build scripts' output of that plan. The compiler adds two of its own.
 
 use std::path::{Path, PathBuf};
 
+use urc_frontend_rust::configuration::Platform;
 use urc_frontend_rust::edition::Edition;
 use urc_frontend_rust::expand::procedural::{WIRE, root::SERVER};
 
@@ -43,8 +44,8 @@ pub struct Library {
     features: &'static [&'static str],
     /// Options other than features.
     options: &'static [&'static str],
-    /// The variables that its build script sets.
-    env: &'static [(&'static str, &'static str)],
+    /// The variable that its build script sets to the architecture.
+    arch: Option<&'static str>,
     /// Whether only the unwinding set has it.
     unwinding: bool,
 }
@@ -56,7 +57,7 @@ const fn library(name: &'static str, edition: Edition, root: &'static str) -> Li
         source: Source::Library(root),
         features: &[],
         options: &[],
-        env: &[],
+        arch: None,
         unwinding: false,
     }
 }
@@ -132,7 +133,7 @@ static LIBRARIES: [Library; 21] = {
         library("std_detect", E2024, "std_detect/src/lib.rs"),
         Library {
             options: &["backtrace_in_libstd"],
-            env: &[("STD_ENV_ARCH", "x86_64")],
+            arch: Some("STD_ENV_ARCH"),
             ..library("std", E2024, "std/src/lib.rs")
         },
         Library {
@@ -198,11 +199,9 @@ impl Library {
         })
     }
 
-    /// The value its build script gives the variable `name`.
-    pub fn variable(&self, name: &str) -> Option<&'static str> {
-        let mut set = self.env.iter();
-        set.find(|(known, _)| *known == name)
-            .map(|(_, value)| *value)
+    /// The value its build script gives the variable `name` for `platform`.
+    pub fn variable(&self, platform: Platform, name: &str) -> Option<&'static str> {
+        (self.arch == Some(name)).then(|| platform.arch())
     }
 
     /// Its configuration options in the unwinding set, or the aborting one.

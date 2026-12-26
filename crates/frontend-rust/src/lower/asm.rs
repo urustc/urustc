@@ -46,10 +46,15 @@
 //! other than `#`); in one, an operand this lowering cannot express is
 //! its error.
 
+mod arm;
+
 use super::aggr::Repr;
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
-use crate::lowered::{AsmOperand, AsmPiece, AsmRegs, Assembly, InlineAsm, Inst, Operand, Ty};
+use crate::configuration::Platform;
+use crate::lowered::{
+    AsmDialect, AsmOperand, AsmPiece, AsmRegs, Assembly, InlineAsm, Inst, Operand, Ty, XMM,
+};
 use crate::names::NONE;
 use crate::syntax::{AsmDir, asm_option};
 use crate::types::asm::{self as typed_asm, AsmReg, RegClass};
@@ -96,6 +101,7 @@ impl Lower<'_> {
             return Err(self.error(frame, node, UNSUPPORTED));
         };
         let (options, block_operands) = (block.options, block.operands.clone());
+        let arm = self.platform == Platform::AArch64Linux;
         let out = match self.repr_at(frame, result, node)? {
             Repr::Zero => NONE,
             Repr::Obj { size, align, .. } => self.obj_slot(size, align),
@@ -121,14 +127,24 @@ impl Lower<'_> {
         let mut at = Vec::with_capacity(block_operands.len());
         let mut clobbers = 0u32;
         for o in &block_operands {
-            if let AsmReg::Fixed {
-                class: class @ (RegClass::X87 | RegClass::Mmx | RegClass::Tmm),
-                number,
-            } = o.reg
-            {
-                clobbers |= 1u32 << (clobber_base(class) + u32::from(number));
-                at.push(NONE);
-                continue;
+            match o.reg {
+                AsmReg::Fixed {
+                    class: class @ (RegClass::X87 | RegClass::Mmx | RegClass::Tmm),
+                    number,
+                } => {
+                    clobbers |= 1u32 << (clobber_base(class) + u32::from(number));
+                    at.push(NONE);
+                    continue;
+                }
+                // No value of the program is ever in a predicate register.
+                AsmReg::Fixed {
+                    class: RegClass::Preg,
+                    ..
+                } => {
+                    at.push(NONE);
+                    continue;
+                }
+                _ => {}
             }
             at.push(operands.len() as u32);
             let operand = match o.reg {
@@ -143,14 +159,27 @@ impl Lower<'_> {
         let has = |bit| options & bit != 0;
         let never = has(asm_option::NORETURN) || has(asm_option::NAKED);
         if !never {
-            clobbers |= abi_clobbers(options, &block_operands, &mut operands);
+            clobbers |= match arm {
+                true => {
+                    arm::abi_clobbers(options, &block_operands, &mut operands);
+                    0
+                }
+                false => abi_clobbers(options, &block_operands, &mut operands),
+            };
         }
-        let pieces = self.asm_pieces(record, &block_operands, &operands, &at);
+        let mut pieces = self.asm_pieces(record, &block_operands, &operands, &at);
+        if arm && options & asm_option::MODULE_BLOCKS == 0 {
+            self.arm_extensions(&mut pieces);
+        }
         let count = (self.p.args.len() - a.start) as u32;
+        let flags = has(asm_option::PRESERVES_FLAGS);
         // A module block has an effect and no machine state.
         let global = has(asm_option::GLOBAL);
         self.p.inline_asms.push(InlineAsm {
-            att: has(asm_option::ATT_SYNTAX),
+            dialect: match has(asm_option::ATT_SYNTAX) {
+                true => AsmDialect::Att,
+                false => AsmDialect::of(self.platform),
+            },
             memory: match () {
                 _ if has(asm_option::NOMEM) => "none",
                 _ if has(asm_option::READONLY) => "read",
@@ -164,11 +193,11 @@ impl Lower<'_> {
                         | (if never { 32 } else { 0 })
                 }
             },
-            state_read: if global { 0 } else { 24 },
-            state_write: if global || has(asm_option::PRESERVES_FLAGS) {
-                0
-            } else {
-                7
+            state_read: if global || arm { 0 } else { 24 },
+            state_write: match () {
+                _ if global || flags => 0,
+                _ if arm => 1,
+                _ => 7,
             },
             args: count,
             operands,
@@ -209,7 +238,7 @@ impl Lower<'_> {
     /// while one of the halves is in use.
     pub(super) fn zero_upper_halves(&mut self) {
         self.p.inline_asms.push(InlineAsm {
-            att: false,
+            dialect: AsmDialect::Intel,
             memory: "none",
             properties: 1,
             state_read: 0,
@@ -289,7 +318,11 @@ impl Lower<'_> {
                 return Err(self.error(frame, node, UNSUPPORTED));
             }
         };
-        let Some((regs, vector, clobber)) = operand_regs(o.reg) else {
+        let classes = match self.platform {
+            Platform::X86_64Linux => operand_regs(o.reg),
+            Platform::AArch64Linux => arm::operand_regs(o.reg),
+        };
+        let Some((regs, vector, clobber)) = classes else {
             return Err(self.error(frame, node, UNSUPPORTED));
         };
         let mut operand = AsmOperand {
@@ -424,6 +457,16 @@ impl Lower<'_> {
             .pieces
             .iter()
             .filter_map(|piece| match piece {
+                &typed_asm::AsmPiece::Use { operand, modifier }
+                    if self.platform == Platform::AArch64Linux =>
+                {
+                    let reg = block_operands.get(operand as usize).map(|o| o.reg);
+                    Some(AsmPiece::Use {
+                        operand: at.get(operand as usize).copied().unwrap_or(operand),
+                        bits: arm::view(reg, modifier),
+                        shift: 0,
+                    })
+                }
                 typed_asm::AsmPiece::Text(text) if text.is_empty() => None,
                 typed_asm::AsmPiece::Text(text) => Some(AsmPiece::Text(text.as_str().into())),
                 &typed_asm::AsmPiece::Use { operand, modifier } => {
@@ -505,16 +548,21 @@ impl Lower<'_> {
     /// operands). The bytes of vector type `t` held by storage (16, 32 or
     /// 64).
     fn asm_bytes(&self, frame: Frame, t: TyId, node: u32) -> LResult<u8> {
+        let arm = self.platform == Platform::AArch64Linux;
         match self.repr_at(frame, t, node)? {
+            Repr::Obj { size, .. } if arm && matches!(size, 2 | 8) => Ok(size as u8),
             Repr::Obj { size, .. } if matches!(size, 16 | 32 | 64) => Ok(size as u8),
             _ => Err(self.error(frame, node, UNSUPPORTED)),
         }
     }
 
     fn asm_value(&self, frame: Frame, t: TyId, vector: bool, node: u32) -> LResult<Option<Ty>> {
+        let arm = self.platform == Platform::AArch64Linux;
         match (self.repr_at(frame, t, node)?, vector) {
             (Repr::Scalar(ty), false) => Ok(Some(ty)),
             (Repr::Scalar(Ty::Ptr), true) => Ok(Some(Ty::I64)),
+            (Repr::Scalar(ty), true) if arm => Ok(Some(ty)),
+            (Repr::Obj { size: 8, .. }, true) | (Repr::Obj { size: 2, .. }, _) if arm => Ok(None),
             (Repr::Scalar(ty @ (Ty::I32 | Ty::U32 | Ty::I64 | Ty::F32 | Ty::F64)), true) => {
                 Ok(Some(ty))
             }
@@ -553,14 +601,7 @@ struct AsmArgs {
     fields: Vec<TyId>,
 }
 
-/// The vector registers' names (an `xmm_reg` group's and a clobbered
-/// `ymm`/`zmm` register's) and the mask registers'.
-const XMM: [&str; 32] = [
-    "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6", "xmm7", "xmm8", "xmm9", "xmm10",
-    "xmm11", "xmm12", "xmm13", "xmm14", "xmm15", "xmm16", "xmm17", "xmm18", "xmm19", "xmm20",
-    "xmm21", "xmm22", "xmm23", "xmm24", "xmm25", "xmm26", "xmm27", "xmm28", "xmm29", "xmm30",
-    "xmm31",
-];
+/// The mask registers' names.
 const KREG: [&str; 8] = ["k0", "k1", "k2", "k3", "k4", "k5", "k6", "k7"];
 
 /// A clobber-only class's first bit among an assembly's `clobber` lines

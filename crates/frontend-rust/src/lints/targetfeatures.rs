@@ -18,7 +18,7 @@ use std::collections::hash_map::Entry;
 
 use super::{LResult, LintError, Linter};
 use crate::attr::AttrInput;
-pub use crate::isa::features::supported_names;
+pub use crate::isa::features::Table;
 use crate::isa::features::{self, Stability};
 use crate::names::{DefKind, FxMap, NONE};
 
@@ -45,6 +45,7 @@ pub fn check(linter: &mut Linter<'_>) -> LResult<()> {
     }
     let pending = std::mem::take(&mut linter.target_attrs);
     let k = linter.k;
+    let table = Table::of(linter.expanded.state.config.platform);
     // Each crate's own gate requests (a whole-graph guest's).
     let mut requested_of: FxMap<u32, Vec<String>> = FxMap::default();
     let mut safe_trait = None;
@@ -63,10 +64,10 @@ pub fn check(linter: &mut Linter<'_>) -> LResult<()> {
             .map_err(|e| error(e.at.unwrap_or(p.at), e.message))?;
         for request in &requests {
             for name in request.value.split(',') {
-                let Some(at) = features::index(name) else {
+                let Some(at) = table.index(name) else {
                     return Err(error(request.at, features::INVALID));
                 };
-                match features::stability(at) {
+                match table.stability(at) {
                     Stability::Stable => {}
                     Stability::Forbidden => return Err(error(request.at, features::INVALID)),
                     Stability::Unstable(gate) => {

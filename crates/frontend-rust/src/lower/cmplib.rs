@@ -170,9 +170,10 @@ impl Lower<'_> {
         let out = u32::from(matches!(held, Held::Obj(..)));
         self.begin();
         let first = self.p.types.len() as u32;
-        self.p
-            .types
-            .extend(std::iter::repeat_n(Ty::Ptr, out as usize + 1));
+        if out == 1 {
+            self.push_result_place();
+        }
+        self.p.types.push(Ty::Ptr);
         let slot = self.slot(Ty::Ptr);
         self.store(Ty::Ptr, Operand::Param(out), slot);
         let at = self.load(Ty::Ptr, slot);
@@ -406,9 +407,9 @@ impl Lower<'_> {
             .collect::<LResult<_>>()?;
         self.begin();
         let first = self.p.types.len() as u32;
-        self.p
-            .types
-            .extend(std::iter::repeat_n(Ty::Ptr, out as usize));
+        if out == 1 {
+            self.push_result_place();
+        }
         self.p.types.extend(held.iter().map(|&h| Self::passed(h)));
         let spilled = held
             .iter()
@@ -884,7 +885,7 @@ impl Lower<'_> {
         self.begin();
         let first = self.p.types.len() as u32;
         if out == 1 {
-            self.p.types.push(Ty::Ptr);
+            self.push_result_place();
         }
         let passed = Self::passed(held);
         self.p

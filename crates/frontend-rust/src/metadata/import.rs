@@ -1084,9 +1084,7 @@ mod tests {
     use super::super::link::Link;
     use super::super::marks::{Legacy, Places, Stability};
     use super::super::wire::Writer;
-    use super::super::{
-        ABI, Artifact, Entry, Graph, MAGIC, TARGET, VERSION, macros, pack, section,
-    };
+    use super::super::{ABI, Artifact, Entry, Graph, MAGIC, VERSION, macros, pack, section};
     use super::publish;
     use crate::edition::Edition;
     use crate::names::Crate;
@@ -1100,7 +1098,7 @@ mod tests {
     ) -> Artifact {
         let mut w = Writer::default();
         w.buf.extend_from_slice(&MAGIC);
-        w.u32(TARGET);
+        w.u32(1);
         w.u8(ABI);
         w.u16(VERSION);
         w.str(name);

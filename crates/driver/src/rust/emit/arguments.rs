@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use urc_frontend_rust::compile::{Request, Until, View, Wants};
-use urc_frontend_rust::configuration;
+use urc_frontend_rust::configuration::{self, Platform};
 use urc_frontend_rust::edition::Edition;
 use urc_frontend_rust::expand::Guest;
 use urc_frontend_rust::metadata::profiles::{
@@ -113,6 +113,7 @@ pub fn parse(args: &[OsString]) -> Parsed<Invocation> {
     let (mode, view) = select(args)?;
     let request = Request {
         view,
+        platform: Default::default(),
         cfg: Vec::new(),
         edition: Edition::default(),
         crate_name: None,
@@ -183,6 +184,7 @@ fn unknown(option: &str) -> Rejection {
 const VALUES: &[&str] = &[
     "-o",
     "--cfg",
+    "--target",
     "--crate-name",
     "--crate-disambiguator",
     "--source-core",
@@ -273,6 +275,15 @@ impl Reading {
                 request
                     .cfg
                     .push(configuration::parse_option(option).map_err(usage)?);
+                Ok(())
+            }
+            "--target" if self.view.takes_cfg() => {
+                let name = args.next().and_then(|name| name.to_str());
+                let platform = name.and_then(Platform::parse).ok_or_else(|| {
+                    let known = Platform::ALL.map(Platform::name).join(" or ");
+                    usage(format!("--target requires {known}"))
+                })?;
+                request.platform = platform;
                 Ok(())
             }
             "--crate-name" if self.view.takes_source_core() => {

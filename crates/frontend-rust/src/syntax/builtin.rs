@@ -5,6 +5,7 @@ use super::cursor::Tok;
 use super::error::ErrorKind;
 use super::parser::{PResult, Parser};
 use super::{AsmDir, Kind, NodeId, asm_option};
+use crate::configuration::Platform;
 use crate::lexer::{Keyword, Punct, Span, TokenKind};
 
 impl Parser<'_> {
@@ -378,9 +379,15 @@ impl Parser<'_> {
                     }),
                 _ => return Err(self.error_at(tok, ErrorKind::ExpectedExpression)),
             };
+            let platform = self.opaques.map(|o| o.platform).unwrap_or_default();
             let abi = match name {
-                Some(b"C" | b"system" | b"sysv64") => asm_option::CLOBBER_SYSV,
-                Some(b"win64" | b"efiapi") => asm_option::CLOBBER_WIN64,
+                Some(b"C" | b"system") => asm_option::CLOBBER_SYSV,
+                // (AArch64 has one ABI.)
+                Some(b"efiapi") if platform == Platform::AArch64Linux => asm_option::CLOBBER_SYSV,
+                Some(b"sysv64") if platform == Platform::X86_64Linux => asm_option::CLOBBER_SYSV,
+                Some(b"win64" | b"efiapi") if platform == Platform::X86_64Linux => {
+                    asm_option::CLOBBER_WIN64
+                }
                 _ => return Err(self.error_at(tok, ErrorKind::ClobberAbi)),
             };
             if abis & abi != 0 {

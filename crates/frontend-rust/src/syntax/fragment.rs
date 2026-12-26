@@ -169,6 +169,8 @@ pub fn parse_fragment(
         refs,
         meta_toks,
         whole_statements: arena.whole_statements,
+        // (A block's text comes from a macro's expansion.)
+        platform: Default::default(),
     };
     let mut parser = Parser::fragment(src, cursor, arena);
     if !refs.is_empty() {

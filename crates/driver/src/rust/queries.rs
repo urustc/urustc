@@ -1,10 +1,12 @@
 //! The questions a command line asks instead of a build: the version,
 //! the usage text and `--print`.
 
-use super::options::{Options, Print, TARGET};
+use super::options::{Options, Print};
 use super::outputs::Outputs;
+use super::platform::HOST;
 use super::sysroot::Sysroot;
 use urc_frontend_rust::configuration::Config;
+use urc_frontend_rust::lints::targetfeatures::Table;
 
 /// The language version implemented: rustc 1.98.0's own identity, which
 /// Cargo and build scripts parse.
@@ -36,7 +38,7 @@ Options:
     -L [KIND=]PATH          Search a folder for libraries
     -l [KIND=]NAME          Link a native library
         --sysroot PATH      Use another sysroot
-        --target TUPLE      x86_64-unknown-linux-gnu
+        --target TUPLE      x86_64-unknown-linux-gnu or aarch64-unknown-linux-gnu
         --test              Build a test harness
     -O, -g                  -C opt-level=3, -C debuginfo=2
     -C, --codegen OPT=VALUE Set a code generation option
@@ -49,10 +51,11 @@ Options:
 
 pub fn version(verbose: bool) -> String {
     let line = format!("rustc {RELEASE} ({} {DATE})\n", &COMMIT[..9]);
+    let host = HOST.name();
     match verbose {
         false => line,
         true => format!(
-            "{line}binary: rustc\ncommit-hash: {COMMIT}\ncommit-date: {DATE}\nhost: {TARGET}\nrelease: {RELEASE}\n"
+            "{line}binary: rustc\ncommit-hash: {COMMIT}\ncommit-date: {DATE}\nhost: {host}\nrelease: {RELEASE}\n"
         ),
     }
 }
@@ -76,24 +79,24 @@ pub fn answers(
     for print in &options.print {
         match print {
             Print::Cfg => config.list(unstable).iter().for_each(|cfg| line(cfg)),
-            Print::HostTuple => line(TARGET),
+            Print::HostTuple => line(HOST.name()),
             Print::SplitDebuginfo => ["off", "packed", "unpacked"]
                 .into_iter()
                 .for_each(&mut line),
             Print::Sysroot => line(&sysroot.path().display().to_string()),
             Print::TargetFeatures => {
                 line("Features supported by rustc for this target:");
-                let mut features: Vec<&str> =
-                    urc_frontend_rust::lints::targetfeatures::supported_names()
-                        .chain(std::iter::once("crt-static"))
-                        .collect();
+                let mut features: Vec<&str> = Table::of(options.platform)
+                    .supported_names()
+                    .chain(std::iter::once("crt-static"))
+                    .collect();
                 features.sort_unstable();
                 features.dedup();
                 for name in features {
                     line(&format!("    {name:<31} - Target feature `{name}`."));
                 }
             }
-            Print::TargetLibdir => line(&sysroot.libraries().display().to_string()),
+            Print::TargetLibdir => line(&sysroot.libraries(options.platform).display().to_string()),
             Print::CrateName => named.iter().for_each(|(name, _)| line(name)),
             Print::FileNames => (named.iter())
                 .flat_map(|(_, outputs)| outputs.file_names())

@@ -364,6 +364,7 @@ impl Session<'_> {
             refs: &state.files[file as usize].opaques,
             meta_toks: &state.engine.macros.meta_toks,
             whole_statements: state.engine.macros.fragments.whole_statements,
+            platform: state.config.platform,
         };
         let children = forest.children(0);
         let mut scratch = Ast::empty();
@@ -459,6 +460,7 @@ impl Session<'_> {
             refs: &state.files[file as usize].opaques,
             meta_toks: &state.engine.macros.meta_toks,
             whole_statements: state.engine.macros.fragments.whole_statements,
+            platform: state.config.platform,
         };
         let mut scratch = Ast::empty();
         let mut placed = None;
@@ -716,6 +718,7 @@ impl Session<'_> {
             refs: &state.files[file as usize].opaques,
             meta_toks: &state.engine.macros.meta_toks,
             whole_statements: state.engine.macros.fragments.whole_statements,
+            platform: state.config.platform,
         };
         let parsed = parse_generated(
             &source.text,

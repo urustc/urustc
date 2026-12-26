@@ -32,6 +32,7 @@
 
 use super::Lower;
 use super::aggr::Repr;
+use crate::configuration::Platform;
 use crate::lowered::{Inst, Operand, ParamFact, Sym, Ty};
 use crate::metadata::{Decl, LANG_ROLE, index::NO_HEAD, section};
 use crate::names::FxMap;
@@ -48,9 +49,21 @@ pub(super) type Pinned = Option<FxMap<u32, ()>>;
 impl Lower<'_> {
     /// The parameter an aggregate result of type `t` is written through.
     pub(super) fn push_result(&mut self, t: TyId) {
-        if self.whole_graph() {
-            let bytes = self.typed.layouts.get(t).size;
-            self.state(ParamFact::Result(bytes));
+        let bytes = self.typed.layouts.get(t).size;
+        if !self.whole_graph() || !self.rich_lowering() || bytes == 0 {
+            return self.push_result_place();
+        }
+        self.state(ParamFact::Result(bytes));
+        self.p.types.push(Ty::Ptr);
+    }
+
+    /// The parameter an aggregate result is written through, where nothing
+    /// more is stated of it. AArch64 passes it in a register of its own, so
+    /// that every signature there has to say which parameter it is.
+    pub(super) fn push_result_place(&mut self) {
+        if self.platform == Platform::AArch64Linux {
+            let at = self.p.types.len() as u32;
+            self.p.param_facts.push((at, ParamFact::Place));
         }
         self.p.types.push(Ty::Ptr);
     }

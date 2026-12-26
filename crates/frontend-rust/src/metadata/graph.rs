@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use super::wire::Malformed;
 use super::{Artifact, Identity};
+use crate::configuration::Platform;
 
 /// A client's admitted crate graph: every artifact its externs and
 /// dependency metadata name, each dependency before its dependents.
@@ -46,13 +47,13 @@ pub(super) fn newer(name: &str, dependent: &str, path: &Path) -> String {
 
 impl Graph {
     /// Reads, admits and links the artifacts of `externs` and `deps`,
-    /// which name the whole graph.
-    pub fn load(externs: &[Extern], deps: &[PathBuf]) -> Result<Graph, String> {
+    /// which name the whole graph of a crate for `platform`.
+    pub fn load(platform: Platform, externs: &[Extern], deps: &[PathBuf]) -> Result<Graph, String> {
         let named = |at: usize| externs[..at].iter().any(|e| e.alias == externs[at].alias);
         if (0..externs.len()).any(named) {
             return Err("duplicate external crate identity or alias".into());
         }
-        Graph::resolve(externs, deps, &mut |_, _| {
+        Graph::resolve(platform, externs, deps, &mut |_, _| {
             Err("missing crate dependency metadata".into())
         })
     }
@@ -63,13 +64,14 @@ impl Graph {
     /// for one crate is one; one given for two crates names neither
     /// ([`Graph::unusable`]).
     pub fn resolve(
+        platform: Platform,
         externs: &[Extern],
         deps: &[PathBuf],
         locate: &mut dyn FnMut(&Identity, &str) -> Result<PathBuf, String>,
     ) -> Result<Graph, String> {
         let mut graph = Graph::default();
         for e in externs {
-            let at = graph.admit(&e.path)?;
+            let at = graph.admit(&e.path, platform)?;
             match graph.externs.iter().find(|known| known.0 == e.alias) {
                 None => graph.externs.push((e.alias.clone(), at, e.prelude)),
                 Some(&(_, same, _)) if same == at => {}
@@ -82,7 +84,7 @@ impl Graph {
             }
         }
         for path in deps {
-            graph.admit(path)?;
+            graph.admit(path, platform)?;
         }
         let unusable = &graph.unusable;
         (graph.externs).retain(|e| unusable.iter().all(|(alias, _)| *alias != e.0));
@@ -92,7 +94,7 @@ impl Graph {
             for id in &ids {
                 let known = match graph.crates.iter().position(|c| c.is(id)) {
                     Some(known) => known,
-                    None => graph.admit(&locate(id, &name)?)? as usize,
+                    None => graph.admit(&locate(id, &name)?, platform)? as usize,
                 };
                 let found = &graph.crates[known];
                 if !found.is(id) || found.interface != id.interface {
@@ -162,8 +164,14 @@ impl Graph {
 
     /// Admits the artifact at `path`, or finds the identical one admitted
     /// already; returns its crate.
-    fn admit(&mut self, path: &Path) -> Result<u32, String> {
+    fn admit(&mut self, path: &Path, platform: Platform) -> Result<u32, String> {
         let artifact = Artifact::open(path)?;
+        let own = (
+            &*artifact.name,
+            artifact.platform,
+            artifact.source.as_deref(),
+        );
+        super::usable(own, platform)?;
         let same = self
             .crates
             .iter()

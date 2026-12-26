@@ -105,6 +105,7 @@ pub(super) fn lower_program(
         source_core: request.source.provides() && request.source.profile().is_some(),
         provided: Default::default(),
         sites: None,
+        platform: request.platform,
         unwind: expanded.state.config.unwind,
         overflow_checks: !request.wrapping,
         object_view: request.wants.program || request.wants.object_view,
@@ -275,6 +276,7 @@ pub(super) fn library_artifact(
         kept.expand(&expanded.krate, typed, linter, request);
     }
     let lowered = export::Lowered {
+        platform: request.platform,
         constants: &program.constants,
         pointers: &program.static_pointers,
         link,

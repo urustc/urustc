@@ -84,7 +84,11 @@ fn run(invocation: Invocation, mut output: Output) -> Result<(), Failure> {
     if request.view.is_typed() {
         output.open().map_err(|error| output.failure(error))?;
     }
-    let graph = Graph::load(&invocation.externs()?, &invocation.dependencies)?;
+    let graph = Graph::load(
+        request.platform,
+        &invocation.externs()?,
+        &invocation.dependencies,
+    )?;
     inspect::verify(&graph)?;
     let input = &invocation.input;
     let text = source::load(input).map_err(|error| error.to_string())?;

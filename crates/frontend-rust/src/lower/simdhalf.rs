@@ -16,6 +16,7 @@ use super::func::Frame;
 use super::simdintrinsic::Lanes;
 use super::simdkernel::{Lowered, MATH};
 use super::{LResult, Lower, UNSUPPORTED};
+use crate::configuration::Platform;
 use crate::literal::FloatTy;
 use crate::lowered::{BinOp, Operand, Ty};
 use crate::names::NONE;
@@ -100,6 +101,9 @@ impl Lower<'_> {
             return self.x86_code(at, (row.2, row.3), &[v], result).map(Some);
         }
         let elem = self.vector_shape(result).map_or(result, |shape| shape.0);
+        // Arm's own conversions to 16 bits are written as `simd_cast`, and
+        // saturate.
+        let saturating = saturating || self.platform == Platform::AArch64Linux;
         let single = Lanes {
             ty: Ty::F32,
             size: 4,
@@ -248,7 +252,8 @@ impl Lower<'_> {
             },
             None => None,
         };
-        features.is_some_and(|f| f.set.has(name))
+        let table = crate::isa::features::Table::of(self.platform);
+        features.is_some_and(|f| table.has(f.set, name))
     }
 
     /// The integer that carries a small object to or from a vector

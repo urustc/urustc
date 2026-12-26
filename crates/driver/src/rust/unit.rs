@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 use urc_codegen_native::native_program::Placement;
 use urc_frontend_rust::compile::{self, Products, Request, Source, Stopped, Until, View};
-use urc_frontend_rust::configuration::CfgOption;
+use urc_frontend_rust::configuration::{CfgOption, Platform};
 use urc_frontend_rust::diagnostics;
 use urc_frontend_rust::edition::Edition;
 use urc_frontend_rust::expand::procedural::interface::library_identity;
@@ -63,6 +63,7 @@ pub struct Unit {
     pub entrance: Entrance,
     /// Whether the crate is refused already, and only its reads matter.
     pub names_only: bool,
+    pub platform: Platform,
     pub unwind: bool,
     pub overflow_checks: bool,
     pub opt_level: u32,
@@ -163,6 +164,7 @@ pub fn compile(unit: &Unit, set: &Set) -> Outcome {
     let library = unit.wants.library;
     let request = Request {
         view: View::LowIr,
+        platform: unit.platform,
         cfg: unit.cfg.clone(),
         edition: unit.edition,
         crate_name: Some(unit.name.clone()),
@@ -232,7 +234,8 @@ pub fn compile(unit: &Unit, set: &Set) -> Outcome {
     if let Some((products, code)) = compiled {
         if hosts {
             let identity = (unit.name.as_str(), disambiguator.as_str());
-            outcome.metadata = host::interface(identity, unit.edition, &products.entries);
+            outcome.metadata =
+                host::interface(unit.platform, identity, unit.edition, &products.entries);
         }
         if let (Some(path), Some(symbols)) = (inspect::symbol_map(), products.symbols) {
             // A map that cannot be written is not the compilation's failure.

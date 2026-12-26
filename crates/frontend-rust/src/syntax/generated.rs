@@ -130,6 +130,8 @@ pub struct Opaques<'a> {
     /// makes such an expression the block's value, as the other views do
     /// here.
     pub whole_statements: bool,
+    /// What `clobber_abi`'s names are read for.
+    pub platform: crate::configuration::Platform,
 }
 
 impl Opaques<'_> {

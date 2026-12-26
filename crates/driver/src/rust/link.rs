@@ -54,7 +54,7 @@ pub fn run(
     let linked = write(&object, inputs.object).and_then(|()| {
         let mut args = arguments(options, inputs, &object);
         if let Some(metadata) = inputs.interface {
-            let (before, after) = super::object::around(metadata, true);
+            let (before, after) = super::object::around(options.platform, metadata, true);
             write(&interface, &[&before, metadata, &after].concat())?;
             args.push(interface.clone().into());
         }

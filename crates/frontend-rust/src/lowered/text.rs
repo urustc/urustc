@@ -8,10 +8,11 @@
 use std::io::{self, Write};
 
 use super::{
-    AsmPiece, AsmRegs, AsmUse, Assembly, BinOp, Block, CallAbi, Classes, ConvOp, DataItem,
-    Function, Global, InlineAsm, Inst, Lit, LitKind, ObjAbi, Operand, ParamFact, Pred, Program,
-    SYM_ABORT, SYM_MAIN, SYM_REM_F32, SYM_REM_F64, Sym, Term, Ty, UnOp,
+    AsmDialect, AsmPiece, AsmRegs, AsmUse, Assembly, BinOp, Block, CallAbi, Classes, ConvOp,
+    DataItem, Function, Global, InlineAsm, Inst, Lit, LitKind, ObjAbi, Operand, ParamFact, Pred,
+    Program, REGISTERS, SYM_ABORT, SYM_MAIN, SYM_REM_F32, SYM_REM_F64, Sym, Term, Ty, UnOp, XMM,
 };
+use crate::configuration::Platform;
 use crate::records::CHUNK;
 use urc_lowir::lowir_types_h::{VectorOp, spelling_VectorOp};
 
@@ -26,6 +27,11 @@ pub fn write_program(program: &Program, out: &mut impl Write) -> io::Result<()> 
         generated: None,
         objects: &objects,
     };
+    // The text without a profile is x86-64's.
+    if program.platform == Platform::AArch64Linux {
+        w.push("target aarch64 1");
+        w.line()?;
+    }
     for (id, global) in program.globals.iter().enumerate() {
         if !program.dead_globals.contains_key(&(id as u32)) {
             w.global(id as u32, global)?;
@@ -699,6 +705,7 @@ impl<W: Write> Writer<'_, '_, W> {
 
     fn param_fact(&mut self, fact: ParamFact) {
         self.push(match fact {
+            ParamFact::Place => return self.push(" [pass=indirect_result]"),
             ParamFact::Result(_) => " [pass=indirect_result, alias=exclusive_result, object_bytes=",
             ParamFact::Unaliased(_) => " [alias=noalias, object_bytes=",
             ParamFact::Readable(_) => " [object_bytes=",
@@ -719,7 +726,11 @@ impl<W: Write> Writer<'_, '_, W> {
         let mut spelled = String::new();
         if classes.spell(&mut spelled) {
             self.push(" [");
-            self.push(key);
+            self.push(match classes.shaped() {
+                Some(_) if key == "classes=" => "shape=",
+                Some(_) => "result_shape=",
+                None => key,
+            });
             self.push(&spelled);
             self.push("]");
         }
@@ -1070,34 +1081,30 @@ impl<W: Write> Writer<'_, '_, W> {
             Assembly::BlackBox => {
                 self.push("assembly @asm");
                 self.num(u128::from(id));
-                self.push(" intel readwrite 1 0 0 1 {");
+                self.own_header(1);
                 self.line()?;
                 self.push("  operand ptr 0 -1 1 0 0 {");
                 self.line()?;
                 self.push("    alternative 1 0 -1 {");
                 self.line()?;
-                for reg in [
-                    "rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13",
-                    "r14", "r15",
-                ] {
-                    self.push("      group (");
-                    self.push(reg);
-                    self.push(":0)");
-                    self.line()?;
-                }
+                self.groups(match self.p.platform {
+                    Platform::X86_64Linux => AsmRegs::General,
+                    Platform::AArch64Linux => AsmRegs::ArmGeneral,
+                })?;
                 for close in ["    }", "  }", "}"] {
                     self.push(close);
                     self.line()?;
                 }
             }
             // A fence's block: no operand, its text if any.
-            Assembly::Fence | Assembly::Barrier | Assembly::Pause => {
+            Assembly::Fence | Assembly::Barrier | Assembly::Isb | Assembly::Pause => {
                 self.push("assembly @asm");
                 self.num(u128::from(id));
-                self.push(" intel readwrite 1 0 0 0 {");
+                self.own_header(0);
                 self.line()?;
                 let text = match asm {
                     Assembly::Fence => Some("  text \"mfence\""),
+                    Assembly::Isb => Some("  text \"isb\""),
                     Assembly::Pause => Some("  text \"pause\""),
                     _ => None,
                 };
@@ -1117,7 +1124,9 @@ impl<W: Write> Writer<'_, '_, W> {
     fn inline_asm(&mut self, id: u32, asm: &InlineAsm) -> io::Result<()> {
         self.push("assembly @asm");
         self.num(u128::from(id));
-        self.push(if asm.att { " att " } else { " intel " });
+        self.push(" ");
+        self.push(asm.dialect.name());
+        self.push(" ");
         self.push(asm.memory);
         self.push(" ");
         self.num(u128::from(asm.properties));
@@ -1133,6 +1142,8 @@ impl<W: Write> Writer<'_, '_, W> {
             self.push("  operand ");
             self.push(match (o.ty, o.bytes) {
                 (Some(ty), _) => ty.name(),
+                (None, 2) => "obj<2x2>",
+                (None, 8) => "obj<8x8>",
                 (None, 32) => "obj<32x32>",
                 (None, 64) => "obj<64x64>",
                 (None, _) => "v128",
@@ -1155,32 +1166,7 @@ impl<W: Write> Writer<'_, '_, W> {
                 _ => "    alternative 1 0 -1 {",
             });
             self.line()?;
-            const GENERAL: [&str; 13] = [
-                "rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13", "r14",
-                "r15",
-            ];
-            const XMM: [&str; 32] = [
-                "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6", "xmm7", "xmm8", "xmm9",
-                "xmm10", "xmm11", "xmm12", "xmm13", "xmm14", "xmm15", "xmm16", "xmm17", "xmm18",
-                "xmm19", "xmm20", "xmm21", "xmm22", "xmm23", "xmm24", "xmm25", "xmm26", "xmm27",
-                "xmm28", "xmm29", "xmm30", "xmm31",
-            ];
-            const KREG: [&str; 7] = ["k1", "k2", "k3", "k4", "k5", "k6", "k7"];
-            let regs: &[&str] = match o.regs {
-                AsmRegs::General => &GENERAL,
-                AsmRegs::Abcd => &GENERAL[..3],
-                AsmRegs::Xmm => &XMM[..16],
-                AsmRegs::Zmm => &XMM,
-                AsmRegs::Kreg => &KREG,
-                AsmRegs::Fixed(name) => &[name],
-                AsmRegs::Immediate | AsmRegs::Symbol => &[],
-            };
-            for reg in regs {
-                self.push("      group (");
-                self.push(reg);
-                self.push(":0)");
-                self.line()?;
-            }
+            self.groups(o.regs)?;
             self.push("    }");
             self.line()?;
             self.push("  }");
@@ -1225,6 +1211,42 @@ impl<W: Write> Writer<'_, '_, W> {
         }
         self.push("}");
         self.line()
+    }
+
+    /// The header of a block the compiler writes itself, of `args`
+    /// arguments, after its name.
+    fn own_header(&mut self, args: u32) {
+        self.push(" ");
+        self.push(AsmDialect::of(self.p.platform).name());
+        self.push(" readwrite 1 0 0 ");
+        self.num(u128::from(args));
+        self.push(" {");
+    }
+
+    /// An operand's register groups, one per line.
+    fn groups(&mut self, regs: AsmRegs) -> io::Result<()> {
+        const GENERAL: [&str; 13] = [
+            "rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15",
+        ];
+        const KREG: [&str; 7] = ["k1", "k2", "k3", "k4", "k5", "k6", "k7"];
+        let regs: &[&str] = match regs {
+            AsmRegs::General => &GENERAL,
+            AsmRegs::Abcd => &GENERAL[..3],
+            AsmRegs::Xmm => &XMM[..16],
+            AsmRegs::Zmm => &XMM,
+            AsmRegs::Kreg => &KREG,
+            AsmRegs::ArmGeneral => &REGISTERS[..29],
+            AsmRegs::ArmVector(count) => &XMM[..usize::from(count)],
+            AsmRegs::Fixed(name) => &[name],
+            AsmRegs::Immediate | AsmRegs::Symbol => &[],
+        };
+        for reg in regs {
+            self.push("      group (");
+            self.push(reg);
+            self.push(":0)");
+            self.line()?;
+        }
+        Ok(())
     }
 
     /// `text` quoted as the backend's lexer reads it: `\n`, `\t` and
@@ -1287,7 +1309,10 @@ impl<W: Write> Writer<'_, '_, W> {
                 if at > 0 {
                     self.push(", ");
                 }
-                self.push("classes=");
+                self.push(match classes.shaped() {
+                    Some(_) => "argument_shape=",
+                    None => "classes=",
+                });
                 self.num(u128::from(arg));
                 self.push(":");
                 // An object passed in memory states it.
@@ -1305,7 +1330,7 @@ impl<W: Write> Writer<'_, '_, W> {
             self.params(
                 &p.types[site.sig as usize..(site.sig + fixed) as usize],
                 abi.map_or(0, |a| a.objs),
-                (site.sig, &[]),
+                (site.sig, p.facts_of(site.sig, fixed)),
             );
             self.push(") -> ");
             self.result(ret, ret_obj);
@@ -1415,7 +1440,11 @@ impl<W: Write> Writer<'_, '_, W> {
     /// An atomic operation.
     fn atomic(&mut self, dst: u32, op: crate::lowered::AtomicOp) {
         use crate::lowered::AtomicKind;
-        if op.kind != AtomicKind::Store {
+        if op.kind == AtomicKind::Fence {
+            self.push("atomic_thread_fence ");
+            return self.num(u128::from(op.order));
+        }
+        if op.kind.defines() {
             self.dst(dst);
         }
         self.push(match op.kind {
@@ -1424,6 +1453,7 @@ impl<W: Write> Writer<'_, '_, W> {
             AtomicKind::Exchange => "atomic_exchange ",
             AtomicKind::CompareExchange => "atomic_compare_exchange ",
             AtomicKind::AddFetch => "atomic_add_fetch ",
+            AtomicKind::Fence => unreachable!("a fence has no operand"),
         });
         self.push(op.ty.name());
         self.push(" ");
@@ -1432,6 +1462,7 @@ impl<W: Write> Writer<'_, '_, W> {
             AtomicKind::Store => &[op.a, op.ptr],
             AtomicKind::Exchange | AtomicKind::AddFetch => &[op.ptr, op.a],
             AtomicKind::CompareExchange => &[op.ptr, op.a, op.b],
+            AtomicKind::Fence => &[],
         };
         for &operand in operands {
             self.operand(operand);

@@ -112,7 +112,8 @@ impl Lower<'_> {
         };
         self.begin();
         let first = self.p.types.len() as u32;
-        self.p.types.extend([Ty::Ptr, Ty::Ptr]);
+        self.push_result_place();
+        self.p.types.push(Ty::Ptr);
         self.copy_obj(size, align, Operand::Param(1), Operand::Param(0));
         self.terminate(Term::ReturnVoid);
         self.finish(sym, first, 2, Ty::Void, false, false);

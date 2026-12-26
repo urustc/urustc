@@ -2738,7 +2738,7 @@ pub fn check_crate(
     let k = &expanded.krate;
     // Inline assembly's static checks precede typing.
     if !k.asms.is_empty() {
-        asm::check_static(k)?;
+        asm::check_static(k, expanded.state.config.platform)?;
     }
     let mut cx = Cx::new(k, &expanded.state);
     if let Some(report) = deprecated {

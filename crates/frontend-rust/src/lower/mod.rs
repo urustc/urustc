@@ -319,6 +319,7 @@ pub(crate) struct Lower<'a> {
     /// starts located so far.
     sites: Option<&'a Sites<'a>>,
     lines: crate::expand::location::Lines,
+    platform: crate::configuration::Platform,
     /// [`Unit::unwind`].
     unwind: bool,
     /// Whether the unit is the core library itself.
@@ -530,7 +531,10 @@ pub fn lower_crate(
         k,
         typed,
         b,
-        p: Program::default(),
+        p: Program {
+            platform: unit.platform,
+            ..Program::default()
+        },
         demand: Demand {
             procs: vec![false; k.defs.len()],
             glue: vec![false; plan.recipes.list.len()],
@@ -565,6 +569,7 @@ pub fn lower_crate(
         c_checked: FxMap::default(),
         sites: unit.sites,
         lines: Default::default(),
+        platform: unit.platform,
         unwind: unit.unwind,
         core: k.no_core && unit.library.is_some_and(|(name, _)| name == "core"),
         unchecked: !unit.overflow_checks,

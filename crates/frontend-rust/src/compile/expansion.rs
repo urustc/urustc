@@ -8,7 +8,7 @@ use crate::metadata::profiles::{BOOTSTRAP_PROFILE, SourceRole};
 
 /// The target's configuration with the request's options and edition.
 pub(super) fn configuration(request: &Request) -> Config {
-    let mut config = Config::course(&request.cfg);
+    let mut config = Config::of(request.platform, &request.cfg);
     config.edition = request.edition;
     config
 }

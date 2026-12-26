@@ -19,7 +19,8 @@
 //!   shuffles and conversions of [`super::simdshuffle`].
 //!
 //! An operation that not every x86-64 processor has is used only in a
-//! function that enables its feature. An operand's piece is loaded whole
+//! function that enables its feature, and none that the AArch64 backend
+//! lacks for AArch64. An operand's piece is loaded whole
 //! from its value's slot, and a result's piece is stored whole to a slot of
 //! the result's type. Every other intrinsic and shape expands lane by lane.
 
@@ -28,10 +29,11 @@ use super::aggr::Repr;
 use super::func::Frame;
 use super::simdkernel::Lowered;
 use crate::bodies::Rvalue;
+use crate::configuration::Platform;
 use crate::lowered::{BinOp, Inst, Operand, Ty, VecOp};
 use crate::names::NONE;
 use crate::types::ty::TyId;
-use urc_lowir::lowir_types_h::{VectorOp, vector_is_baseline};
+use urc_lowir::lowir_types_h::{VectorOp, vector_is_baseline, vector_on_aarch64};
 
 /// A piece's bytes.
 pub(super) const PIECE: u64 = 16;
@@ -224,6 +226,9 @@ impl Lower<'_> {
 
     /// Whether the function may use `op`.
     pub(super) fn has(&self, op: VectorOp) -> bool {
+        if self.platform == Platform::AArch64Linux {
+            return vector_on_aarch64(op);
+        }
         let within = |first: VectorOp, last: VectorOp| op >= first && op <= last;
         vector_is_baseline(op)
             || self.enables(match op {

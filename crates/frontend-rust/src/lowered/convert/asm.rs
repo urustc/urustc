@@ -4,7 +4,8 @@
 
 use super::values::{self, Ctx};
 use super::{Encoder, memory};
-use crate::lowered::{self, AsmRegs, Assembly, InlineAsm, Ty};
+use crate::configuration::Platform;
+use crate::lowered::{self, AsmDialect, AsmRegs, Assembly, InlineAsm, REGISTERS, Ty};
 use urc_lowir::lowir_assembly_builder_h::asm_model_h::{
     AL_IMMEDIATE, AL_REGISTER, AL_SYMBOL, AO_READ, AP_SIDE_EFFECT, Alternative, Dialect, Format,
     Memory, Operand, Piece, PieceKind, Register, RegisterBank, RegisterGroup, Template,
@@ -27,21 +28,17 @@ const GENERAL: [u8; 13] = [0, 1, 2, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 
 /// The bank and number of the register named `name`.
 fn register(name: &str) -> Option<(RegisterBank, u8)> {
-    const NAMED: [&str; 8] = ["rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi"];
-    if let Some(number) = NAMED.iter().position(|&named| named == name) {
+    if let Some(number) = REGISTERS.iter().position(|&named| named == name) {
         return Some((RegisterBank::Gpr, number as u8));
     }
     let (bank, digits, limit) = if let Some(digits) = name.strip_prefix("xmm") {
         (RegisterBank::Vector, digits, 32)
-    } else if let Some(digits) = name.strip_prefix('k') {
-        (RegisterBank::Mask, digits, 8)
     } else {
-        (RegisterBank::Gpr, name.strip_prefix('r')?, 16)
+        (RegisterBank::Mask, name.strip_prefix('k')?, 8)
     };
     let number: u8 = digits.parse().ok()?;
     let plain = !digits.starts_with('0') || digits.len() == 1;
-    (plain && number < limit && (bank != RegisterBank::Gpr || number >= 8))
-        .then_some((bank, number))
+    (plain && number < limit).then_some((bank, number))
 }
 
 /// One template's tables.
@@ -123,12 +120,20 @@ impl Tables {
     }
 }
 
-/// The header of the templates the compiler writes itself: Intel
-/// syntax, memory read and written, a side effect and `arguments`
+fn dialect(of: AsmDialect) -> Dialect {
+    match of {
+        AsmDialect::Intel => Dialect::Intel,
+        AsmDialect::Att => Dialect::Att,
+        AsmDialect::AArch64 => Dialect::AArch64,
+    }
+}
+
+/// The header of the templates the compiler writes itself for
+/// `platform`: memory read and written, a side effect and `arguments`
 /// arguments.
-fn own(arguments: u32) -> Template {
+fn own(platform: Platform, arguments: u32) -> Template {
     Template {
-        dialect: Dialect::Intel,
+        dialect: dialect(AsmDialect::of(platform)),
         memory: Memory::ReadWrite,
         properties: AP_SIDE_EFFECT,
         argument_count: arguments,
@@ -152,6 +157,10 @@ fn offered(regs: AsmRegs) -> Result<Vec<(RegisterBank, u8)>, String> {
             .map(|number| (RegisterBank::Vector, number))
             .collect(),
         AsmRegs::Zmm => (0..32)
+            .map(|number| (RegisterBank::Vector, number))
+            .collect(),
+        AsmRegs::ArmGeneral => (0..29).map(|number| (RegisterBank::Gpr, number)).collect(),
+        AsmRegs::ArmVector(count) => (0..count)
             .map(|number| (RegisterBank::Vector, number))
             .collect(),
         AsmRegs::Kreg => (1..8).map(|number| (RegisterBank::Mask, number)).collect(),
@@ -188,6 +197,8 @@ fn inline(asm: &InlineAsm) -> Result<(Tables, Template), String> {
     for o in &asm.operands {
         let ty = match (o.ty, o.bytes) {
             (Some(ty), _) => values::scalar(ty),
+            (None, 2) => values::object((2, 2)),
+            (None, 8) => values::object((8, 8)),
             (None, 32) => values::object((32, 32)),
             (None, 64) => values::object((64, 64)),
             (None, _) => values::scalar(Ty::V128),
@@ -248,10 +259,7 @@ fn inline(asm: &InlineAsm) -> Result<(Tables, Template), String> {
         other => return Err(format!("assembly memory effect {other} has no number")),
     };
     let header = Template {
-        dialect: match asm.att {
-            true => Dialect::Att,
-            false => Dialect::Intel,
-        },
+        dialect: dialect(asm.dialect),
         memory,
         properties: u16::from(asm.properties),
         state_read: u32::from(asm.state_read),
@@ -286,19 +294,26 @@ impl Encoder<'_, '_, '_> {
                         values::scalar(Ty::Ptr),
                         operand,
                         (AL_REGISTER, false),
-                        &offered(AsmRegs::General)?,
+                        &offered(match p.platform {
+                            Platform::X86_64Linux => AsmRegs::General,
+                            Platform::AArch64Linux => AsmRegs::ArmGeneral,
+                        })?,
                     );
-                    own(1)
+                    own(p.platform, 1)
                 }
                 Assembly::Fence => {
                     tables.text("mfence");
-                    own(0)
+                    own(p.platform, 0)
+                }
+                Assembly::Isb => {
+                    tables.text("isb");
+                    own(p.platform, 0)
                 }
                 Assembly::Pause => {
                     tables.text("pause");
-                    own(0)
+                    own(p.platform, 0)
                 }
-                Assembly::Barrier => own(0),
+                Assembly::Barrier => own(p.platform, 0),
             };
             let nowhere = DebugLocation {
                 file: 0,
@@ -327,10 +342,11 @@ mod tests {
         assert_eq!(register("rsi"), Some((RegisterBank::Gpr, 6)));
         assert_eq!(register("r8"), Some((RegisterBank::Gpr, 8)));
         assert_eq!(register("r15"), Some((RegisterBank::Gpr, 15)));
+        assert_eq!(register("r30"), Some((RegisterBank::Gpr, 30)));
         assert_eq!(register("xmm0"), Some((RegisterBank::Vector, 0)));
         assert_eq!(register("xmm31"), Some((RegisterBank::Vector, 31)));
         assert_eq!(register("k7"), Some((RegisterBank::Mask, 7)));
-        for unknown in ["r16", "r7", "xmm32", "k8", "eax", "xmm01", "st(0)", ""] {
+        for unknown in ["r31", "r7", "xmm32", "k8", "eax", "xmm01", "st(0)", ""] {
             assert_eq!(register(unknown), None, "{unknown}");
         }
     }

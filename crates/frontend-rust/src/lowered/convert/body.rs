@@ -146,9 +146,7 @@ impl Scratch {
                     | Inst::Vector { dst, .. }
                     | Inst::Fused { dst, .. }
                     | Inst::Exception { dst, .. } => (dst, false),
-                    Inst::Atomic { dst, at }
-                        if p.atomics[at as usize].kind != AtomicKind::Store =>
-                    {
+                    Inst::Atomic { dst, at } if p.atomics[at as usize].kind.defines() => {
                         (dst, false)
                     }
                     Inst::Call { dst, ret, call } => {
@@ -563,6 +561,7 @@ impl BodyWriter<'_> {
         let (pointer, typed) = (Ctx::of(Ty::Ptr), Ctx::of(atomic.ty));
         let (code, operands): (Opcode, &[(Operand, Ctx)]) = match atomic.kind {
             AtomicKind::Load => (Opcode::AtomicLoad, &[(atomic.ptr, pointer)]),
+            AtomicKind::Fence => (Opcode::AtomicThreadFence, &[]),
             AtomicKind::Store => (
                 Opcode::AtomicStore,
                 &[(atomic.a, typed), (atomic.ptr, pointer)],
@@ -586,6 +585,7 @@ impl BodyWriter<'_> {
         };
         let mut record = match atomic.kind {
             AtomicKind::Store => self.body.plain(code, values::scalar(atomic.ty)),
+            AtomicKind::Fence => self.body.plain(code, VOID),
             _ => self.body.defining(code, atomic.ty, dst),
         };
         record.order = MemoryOrder(atomic.order);
@@ -665,12 +665,15 @@ impl BodyWriter<'_> {
                 .get(first as usize..end as usize)
                 .unwrap_or(&[])
             {
-                self.body.facts.push(ArgumentFacts::new(
-                    at,
-                    argument,
-                    values::tail_classes(classes),
-                    TypeKind::Void,
-                ));
+                self.body.facts.push(match classes.shaped() {
+                    Some(_) => ArgumentFacts::with_shape(at, argument, 0, values::shape(classes)),
+                    None => ArgumentFacts::new(
+                        at,
+                        argument,
+                        values::tail_classes(classes),
+                        TypeKind::Void,
+                    ),
+                });
             }
         }
         if site.sig != u32::MAX {

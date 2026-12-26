@@ -29,9 +29,12 @@ const MAGIC: &[u8; 8] = b"urclink\x01";
 
 /// Folders where a linker looks by itself. A new file in one can hide the
 /// library that it took before.
-const SYSTEM: [&str; 6] = [
+const SYSTEM: [&str; 9] = [
+    "/usr/local/lib/aarch64-linux-gnu",
     "/usr/local/lib/x86_64-linux-gnu",
     "/usr/local/lib",
+    "/usr/aarch64-linux-gnu/lib",
+    "/usr/lib/aarch64-linux-gnu",
     "/usr/lib/x86_64-linux-gnu",
     "/usr/lib64",
     "/usr/lib",

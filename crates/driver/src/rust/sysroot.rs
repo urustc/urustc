@@ -4,8 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use super::libraries::Set;
-use super::options::TARGET;
 use super::platform;
+use urc_frontend_rust::configuration::Platform;
 
 pub struct Sysroot(PathBuf);
 
@@ -23,14 +23,15 @@ impl Sysroot {
     }
 
     /// The compiled libraries' folder.
-    pub fn libraries(&self) -> PathBuf {
-        self.0.join("lib/rustlib").join(TARGET).join("lib")
+    pub fn libraries(&self, platform: Platform) -> PathBuf {
+        self.0.join("lib/rustlib").join(platform.name()).join("lib")
     }
 
     /// The compiled libraries of programs that unwind, or that abort.
-    pub fn set(&self, unwind: bool) -> Set {
+    pub fn set(&self, platform: Platform, unwind: bool) -> Set {
         let mut set = Set {
-            folder: self.libraries(),
+            folder: self.libraries(platform),
+            platform,
             unwind,
         };
         set.folder.push(set.name());

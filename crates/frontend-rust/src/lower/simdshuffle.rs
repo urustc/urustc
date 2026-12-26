@@ -123,7 +123,8 @@ impl Lower<'_> {
             }
             (Int { .. }, Int { .. }) => return Some(self.shortened((from, to), v)),
             _ => None,
-        }?;
+        }
+        .filter(|&(op, _)| self.has(op.op))?;
         Some(self.vector_map(to, |this, k| {
             if halves {
                 let x = this.piece(from, v, k / 2);

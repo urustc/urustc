@@ -14,6 +14,7 @@ use std::rc::Rc;
 
 use urc_codegen_native::native_program::Placement;
 use urc_frontend_rust::compile::{Request, Until, View, Wants};
+use urc_frontend_rust::configuration::Platform;
 use urc_frontend_rust::diagnostics;
 use urc_frontend_rust::lints::Level;
 use urc_frontend_rust::lints::commandline::CommandLine;
@@ -34,12 +35,12 @@ const LEVEL: u32 = 3;
 
 /// Compiles and installs every library, or those up to `last`: whether it
 /// succeeded, or why the sysroot is refused.
-pub fn all(sysroot: &Sysroot, last: Option<&str>) -> Result<bool, String> {
+pub fn all(sysroot: &Sysroot, platform: Platform, last: Option<&str>) -> Result<bool, String> {
     if let Some(last) = last.filter(|&last| hosted::set(false).all(|library| library.name != last))
     {
         return Err(format!("unknown hosted library `{last}`"));
     }
-    let sets = [sysroot.set(false), sysroot.set(true)];
+    let sets = [false, true].map(|unwind| sysroot.set(platform, unwind));
     for set in &sets {
         std::fs::create_dir_all(&set.folder)
             .map_err(|error| format!("cannot create {}: {error}", set.folder.display()))?;
@@ -107,6 +108,7 @@ fn start(sysroot: &Sysroot, set: &Set, library: &Library) -> Result<(Child, bool
     let mut child = Command::new(compiler)
         .arg("--sysroot")
         .arg(sysroot.path())
+        .args(["--target", set.platform.name()])
         .arg(format!("--urustc-build-library={}:{name}", set.name()))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -125,10 +127,10 @@ const PUBLISHED: &str = "published";
 
 /// Compiles the one library `named` (`SET:NAME`), as [`all`] asks its
 /// processes to.
-pub fn one(sysroot: &Sysroot, named: &str) -> Result<bool, String> {
+pub fn one(sysroot: &Sysroot, platform: Platform, named: &str) -> Result<bool, String> {
     let found = named.split_once(':').and_then(|(set, name)| {
         let set = [false, true]
-            .map(|unwind| sysroot.set(unwind))
+            .map(|unwind| sysroot.set(platform, unwind))
             .into_iter()
             .find(|known| known.name() == set)?;
         let library = hosted::set(set.unwind).find(|library| library.name == name)?;
@@ -155,10 +157,10 @@ fn compile(
     // `core` is its own provider.
     let graph = match library.name {
         "core" => Graph::default(),
-        _ => Graph::load(&externs.collect::<Vec<_>>(), &[])?,
+        _ => Graph::load(set.platform, &externs.collect::<Vec<_>>(), &[])?,
     };
     let request = request(library, set)?;
-    let sources = Sources::library(library, sysroot.sources())?;
+    let sources = Sources::library(library, sysroot.sources(), set.platform)?;
     report::compile(&sources);
     let metadata = set.metadata(library.name);
     let publish = |bytes: &[u8]| {
@@ -185,7 +187,7 @@ fn compile(
     let Some((_, code)) = built else {
         return Ok(false);
     };
-    let bytes = archive::library(&files.metadata.unwrap_or_default(), &code);
+    let bytes = archive::library(set.platform, &files.metadata.unwrap_or_default(), &code);
     match outputs::write(&set.archive(library.name), &bytes, Emit::Link) {
         Ok(()) => Ok(true),
         Err(message) => {
@@ -225,6 +227,7 @@ fn request(library: &Library, set: &Set) -> Result<Request, String> {
     };
     Ok(Request {
         view: View::LowIr,
+        platform: set.platform,
         cfg: (options.iter())
             .map(|option| urc_frontend_rust::configuration::parse_option(option))
             .collect::<Result<_, _>>()?,

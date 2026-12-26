@@ -3,16 +3,17 @@
 //! takes the object when a symbol of it is needed.
 
 use super::object;
+use urc_frontend_rust::configuration::Platform;
 use urc_frontend_rust::metadata::extent::{ARCHIVE, HEADER, MEMBER};
 
 /// The object's member name.
 const OBJECT: &str = "unit.o";
 
 /// The archive of a library's `metadata` and `code`.
-pub fn library(metadata: &[u8], code: &[u8]) -> Vec<u8> {
+pub fn library(platform: Platform, metadata: &[u8], code: &[u8]) -> Vec<u8> {
     let names = object::definitions(code);
     // An object of its own, as linkers read every member as one.
-    let (before, after_it) = object::around(metadata, false);
+    let (before, after_it) = object::around(platform, metadata, false);
     let wrapped = before.len() + metadata.len() + after_it.len();
     // The index: how many symbols there are, the archive offset of the
     // member that defines each, and their names.
@@ -60,11 +61,11 @@ fn member(out: &mut Vec<u8>, name: &str, parts: &[&[u8]]) {
 
 #[cfg(test)]
 mod tests {
-    use super::library;
+    use super::{Platform, library};
 
     #[test]
     fn members_are_even() {
-        let bytes = library(b"xyz", b"");
+        let bytes = library(Platform::X86_64Linux, b"xyz", b"");
         // The index has no symbol: its count alone.
         assert_eq!(&bytes[8..10], b"/ ");
         assert_eq!(&bytes[72..82], b"lib.rmeta/");

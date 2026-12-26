@@ -165,6 +165,15 @@ pub enum AsmDir {
     Label,
 }
 
+impl AsmDir {
+    pub fn is_output(self) -> bool {
+        matches!(
+            self,
+            AsmDir::Out | AsmDir::LateOut | AsmDir::InOut | AsmDir::InLateOut
+        )
+    }
+}
+
 /// The `options(..)` bits of an `asm!` (rustc's `InlineAsmOptions`).
 pub mod asm_option {
     pub const PURE: u16 = 1 << 0;
@@ -191,7 +200,7 @@ pub mod asm_option {
     pub const FLAGS: u16 = FLAG_DUPLICATE | FLAG_UNSUPPORTED;
     /// `clobber_abi`'s ABIs (rustc's `InlineAsmClobberAbi`, x86-64):
     /// SysV (`"C"`, `"system"`, `"sysv64"`) and Win64 (`"win64"`,
-    /// `"efiapi"`).
+    /// `"efiapi"`). AArch64's one ABI is the first.
     pub const CLOBBER_SYSV: u16 = 1 << 9;
     pub const CLOBBER_WIN64: u16 = 1 << 10;
     pub const CLOBBERS: u16 = CLOBBER_SYSV | CLOBBER_WIN64;
@@ -201,6 +210,8 @@ pub mod asm_option {
     /// A `naked_asm!` block: a naked function's whole body, of `const`
     /// and `sym` operands only, that does not return.
     pub const NAKED: u16 = 1 << 12;
+    /// Blocks whose operands are only `const` and `sym` ones.
+    pub const MODULE_BLOCKS: u16 = GLOBAL | NAKED;
     /// The option words `global_asm!` and `naked_asm!` permit.
     pub const MODULE_OPTIONS: u16 = ATT_SYNTAX | RAW;
     /// The option words in rustc's order.

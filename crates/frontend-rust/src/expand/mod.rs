@@ -3150,6 +3150,7 @@ impl Session<'_> {
             refs: &refs,
             meta_toks: &state.engine.macros.meta_toks,
             whole_statements: state.engine.macros.fragments.whole_statements,
+            platform: state.config.platform,
         };
         let parsed = parse_generated(
             &source.text,

@@ -95,10 +95,10 @@ fn run(options: &Options, empty: bool) -> Result<bool, String> {
     let sysroot = Sysroot::find(options.sysroot.as_deref())?;
     report::library(sysroot.sources());
     if options.build_sysroot {
-        return install::all(&sysroot, options.last_library.as_deref());
+        return install::all(&sysroot, options.platform, options.last_library.as_deref());
     }
     if let Some(named) = &options.build_library {
-        return install::one(&sysroot, named);
+        return install::one(&sysroot, options.platform, named);
     }
     let config = configuration(options, &options.crate_types);
     if !options.print.is_empty() && !queries::needs_crate(options) {
@@ -219,6 +219,7 @@ fn build(
             false => Entrance::Main,
         },
         names_only: refused,
+        platform: options.platform,
         // A macro's panic is an error of its caller's compilation.
         unwind: !options.codegen.abort || hosts,
         overflow_checks: options.codegen.overflow_checks(),
@@ -246,7 +247,7 @@ fn build(
         },
         metadata: (library && outputs.wants(Emit::Metadata)).then(|| outputs.metadata()),
     };
-    let set = sysroot.set(unit.unwind);
+    let set = sysroot.set(options.platform, unit.unwind);
     let mut reuse = Reuse::open(options, (&unit, types), outputs, &set);
     let started = std::time::Instant::now();
     let mut stored = None;
@@ -307,7 +308,7 @@ fn write(outputs: &Outputs<'_>, types: &[CrateType], outcome: &Outcome) -> Resul
         outputs::write(&outputs.metadata(), &outcome.metadata, Emit::Metadata)?;
     }
     if outputs.wants(Emit::Link) && types.contains(&CrateType::Rlib) {
-        let archive = archive::library(&outcome.metadata, &outcome.code);
+        let archive = archive::library(outputs.platform(), &outcome.metadata, &outcome.code);
         outputs::write(&outputs.linked(CrateType::Rlib), &archive, Emit::Link)?;
     }
     Ok(())
@@ -407,7 +408,7 @@ fn link(
 
 /// The whole configuration a crate of `types` is compiled under.
 fn configuration(options: &Options, types: &[CrateType]) -> Config {
-    let mut config = Config::course(&own_configuration(options, types));
+    let mut config = Config::of(options.platform, &own_configuration(options, types));
     config.edition = options.edition;
     if !options.codegen.abort {
         config.set_unwind();

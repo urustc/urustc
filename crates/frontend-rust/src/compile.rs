@@ -17,7 +17,7 @@ mod views;
 
 pub use view::View;
 
-use crate::configuration::CfgOption;
+use crate::configuration::{CfgOption, Platform};
 use crate::edition::Edition;
 use crate::expand::{ExpandProvider, Guest, procedural};
 use crate::metadata::Graph;
@@ -52,6 +52,7 @@ pub struct Source {
 /// What to compile a crate as, and what for.
 pub struct Request {
     pub view: View,
+    pub platform: Platform,
     /// The options beyond the target's.
     pub cfg: Vec<CfgOption>,
     pub edition: Edition,

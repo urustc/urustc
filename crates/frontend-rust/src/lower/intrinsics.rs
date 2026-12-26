@@ -252,7 +252,11 @@ impl Lower<'_> {
                 Ty::Void
             }
             Elem::Obj(size, align) => {
-                self.p.types.extend([Ty::Ptr, Ty::Ptr]);
+                match reads {
+                    true => self.push_result_place(),
+                    false => self.p.types.push(Ty::Ptr),
+                }
+                self.p.types.push(Ty::Ptr);
                 if volatile {
                     let transfer = (Operand::Param(1), Operand::Param(0));
                     self.volatile_units((size, align), transfer, reads);

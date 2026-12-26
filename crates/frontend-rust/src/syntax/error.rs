@@ -97,7 +97,7 @@ pub enum ErrorKind {
     AttributeEof,
     /// A missing item, function or parameter name.
     ExpectedIdentifier,
-    /// A `clobber_abi` string other than the x86-64 ABIs (at the
+    /// A `clobber_abi` string other than the target's ABIs (at the
     /// string; the reference's expansion error).
     ClobberAbi,
     /// A `clobber_abi` string naming an ABI the list named before.

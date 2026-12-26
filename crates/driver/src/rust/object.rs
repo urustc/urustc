@@ -9,6 +9,7 @@ use std::ops::Range;
 
 use urc_codegen_native::native_program::{Placement, SectionOptions, compile_placed_object};
 use urc_common::compat::threads::Threads;
+use urc_frontend_rust::configuration::Platform;
 use urc_frontend_rust::metadata::extent::{OBJECT, SECTION};
 use urc_lowir::lowir_program_h::Program;
 
@@ -58,14 +59,17 @@ pub fn bind_personality(object: &mut [u8]) {
 /// holds it, which a reader finds by its name
 /// ([`urc_frontend_rust::metadata::extent`]). A linker drops the section, or with
 /// `kept` leaves it in its output unread by the program.
-pub fn around(metadata: &[u8], kept: bool) -> (Vec<u8>, Vec<u8>) {
+pub fn around(platform: Platform, metadata: &[u8], kept: bool) -> (Vec<u8>, Vec<u8>) {
     const HEADER: usize = 64;
-    const X86_64: u16 = 62;
     const PROGBITS: u32 = 1;
     const STRTAB: u32 = 3;
     const EXCLUDE: u64 = 1 << 31;
     const RETAIN: u64 = 1 << 21;
     const GNU: u8 = 3;
+    let machine: u16 = match platform {
+        Platform::X86_64Linux => 62,
+        Platform::AArch64Linux => 183,
+    };
     let mut names = vec![0];
     names.extend_from_slice(SECTION.as_bytes());
     names.push(0);
@@ -80,7 +84,7 @@ pub fn around(metadata: &[u8], kept: bool) -> (Vec<u8>, Vec<u8>) {
     // alone.
     out.extend_from_slice(&[1, if kept { GNU } else { 0 }, 0, 0, 0, 0, 0, 0, 0, 0]);
     // A relocatable object without an entry or segments.
-    for half in [1, X86_64, 1, 0] {
+    for half in [1, machine, 1, 0] {
         out.extend_from_slice(&half.to_le_bytes());
     }
     for word in [0, 0, table as u64] {

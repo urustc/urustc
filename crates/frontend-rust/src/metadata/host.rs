@@ -8,15 +8,18 @@ use super::link::Link;
 use super::macros::{self, EntryDecl, MacroBinding, MacroDecl};
 use super::marks::{Legacy, Places, Stability};
 use super::wire::Writer;
-use super::{ABI, MAGIC, ROOT, TARGET, pack, schema_word, section};
+use super::{ABI, MAGIC, ROOT, pack, schema_word, section};
+use crate::configuration::Platform;
 use crate::edition::Edition;
 use crate::expand::procedural::interface::Entry;
 
 /// The profile of a macro crate's artifact.
 pub const PROFILE: &str = "procedural-macros-v1";
 
-/// The artifact of macro crate `name` of `edition` with `entries`.
+/// The artifact of macro crate `name` of `edition` with `entries`, for the
+/// host `platform`.
 pub fn interface(
+    platform: Platform,
     (name, disambiguator): (&str, &str),
     edition: Edition,
     entries: &[Entry],
@@ -48,7 +51,7 @@ pub fn interface(
         .collect();
     let mut w = Writer::default();
     w.buf.extend_from_slice(&MAGIC);
-    w.u32(TARGET);
+    w.u32(platform.code());
     w.u8(ABI);
     w.u16(schema_word(Some(PROFILE)));
     w.str(name);
@@ -97,7 +100,7 @@ mod tests {
             helpers: vec!["skip".into()],
             location: "src/lib.rs:1:1".into(),
         };
-        let bytes = interface(("m", "d"), Edition::E2021, &[entry]);
+        let bytes = interface(Default::default(), ("m", "d"), Edition::E2021, &[entry]);
         let read =
             Artifact::admit_from(bytes.clone(), None, bytes.len() as u64).expect("an artifact");
         assert!(read.hosts_macros() && !read.is_source_core() && !read.provides());

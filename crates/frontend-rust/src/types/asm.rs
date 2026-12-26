@@ -66,10 +66,13 @@
 //! symbol). Lowering emits the rest as the backend's assembly templates
 //! ([`crate::lower`]'s `asm`).
 
+mod arm;
+
 use super::body::{Body, Expect, PFact};
 use super::infer::T;
 use super::ty::{self, TyId, TyKind};
 use super::{TResult, TypeError};
+use crate::configuration::Platform;
 use crate::literal::Literal;
 use crate::names::Crate;
 use crate::syntax::{AsmDir, Ast, Kind, ListId, NodeId, asm_option};
@@ -79,6 +82,7 @@ const CONST_CONTEXT: &str = "inline assembly is not permitted in constant contex
 const DUPLICATE_OPTION: &str = "duplicate assembly option";
 const UNSUPPORTED_OPTION: &str = "unsupported assembly option";
 const CONTROL: &str = "assembly labels and clobber ABI require their complete control contract";
+const ATT: &str = "the att_syntax assembly option is only supported on x86";
 const DUPLICATE_ABI: &str = "duplicate assembly clobber ABI";
 const ABI_OUTPUTS: &str = "clobber_abi requires explicit register outputs";
 const CONST_TYPE: &str = "assembly const operand must have an integer type";
@@ -129,7 +133,8 @@ const P_REG: &str =
     "inline assembly reg input other than a raw pointer is outside the initial assembly profile";
 const P_XMM: &str = "inline assembly xmm_reg input other than a 128-bit vector is outside the initial assembly profile";
 
-/// A register class (rustc's x86 `InlineAsmRegClass`).
+/// A register class (rustc's `InlineAsmRegClass`): x86's, and AArch64's,
+/// whose `reg` is [`RegClass::Reg`] too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RegClass {
     Reg,
@@ -144,6 +149,11 @@ pub enum RegClass {
     X87,
     Mmx,
     Tmm,
+    /// AArch64's vector registers, `v0`..`v31` or the first sixteen.
+    Vreg,
+    VregLow16,
+    /// AArch64's predicate registers and `ffr`, only clobbers.
+    Preg,
 }
 
 const CLASSES: [(&str, RegClass); 10] = [
@@ -181,8 +191,8 @@ const FAMILIES: [[&str; 4]; 13] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AsmReg {
     Class(RegClass),
-    /// General register family `family` ([`FAMILIES`]) at `bits` (64, 32,
-    /// 16 or the low 8).
+    /// General register family `family` ([`FAMILIES`]; on AArch64 the
+    /// register's number) at `bits` (64, 32, 16 or the low 8).
     Explicit {
         family: u8,
         bits: u8,
@@ -223,6 +233,12 @@ pub struct AsmOperand {
     pub discarded: bool,
 }
 
+impl AsmOperand {
+    pub fn is_output(&self) -> bool {
+        self.dir.is_output()
+    }
+}
+
 /// A typed inline assembly block: what lowering emits
 /// ([`crate::lower`]'s `asm`) and a body template carries
 /// ([`crate::metadata::template`], version 29).
@@ -252,10 +268,7 @@ impl Operand {
     }
 
     fn is_output(&self) -> bool {
-        matches!(
-            self.dir,
-            AsmDir::Out | AsmDir::LateOut | AsmDir::InOut | AsmDir::InLateOut
-        )
+        self.dir.is_output()
     }
 
     /// The output place, if any (`None` for `_`).
@@ -356,7 +369,10 @@ struct Units {
 
 /// The units of the explicit register `reg` names ([`register`] checked
 /// its spelling).
-fn explicit_units(ast: &Ast, text: &str, reg: NodeId) -> Option<Units> {
+fn explicit_units(platform: Platform, ast: &Ast, text: &str, reg: NodeId) -> Option<Units> {
+    if platform == Platform::AArch64Linux {
+        return arm::units(register(platform, ast, text, reg).ok()?);
+    }
     let Kind::Literal(lit) = ast.node(reg).kind else {
         return None;
     };
@@ -381,7 +397,7 @@ fn explicit_units(ast: &Ast, text: &str, reg: NodeId) -> Option<Units> {
     if let Ok(AsmReg::Fixed {
         class: class @ (RegClass::X87 | RegClass::Mmx | RegClass::Tmm),
         number,
-    }) = register(ast, text, reg)
+    }) = register(platform, ast, text, reg)
     {
         let base = match class {
             RegClass::X87 => 0x300,
@@ -415,11 +431,18 @@ fn explicit_units(ast: &Ast, text: &str, reg: NodeId) -> Option<Units> {
 }
 
 /// The class or register operand `o`'s register syntax names.
-fn register(ast: &Ast, text: &str, reg: NodeId) -> Result<AsmReg, &'static str> {
+fn register(
+    platform: Platform,
+    ast: &Ast,
+    text: &str,
+    reg: NodeId,
+) -> Result<AsmReg, &'static str> {
+    let arm = platform == Platform::AArch64Linux;
     match ast.node(reg).kind {
         Kind::Name => {
             let word = &text[ast.node(reg).span.range()];
-            CLASSES
+            let classes: &[_] = if arm { &arm::CLASSES } else { &CLASSES };
+            classes
                 .iter()
                 .find(|(name, _)| *name == word)
                 .map(|&(_, c)| AsmReg::Class(c))
@@ -429,6 +452,9 @@ fn register(ast: &Ast, text: &str, reg: NodeId) -> Result<AsmReg, &'static str> 
             let Literal::Str(name) = ast.literal_value(text, lit) else {
                 return Err(BAD_REGISTER);
             };
+            if arm {
+                return arm::register(name).ok_or(BAD_REGISTER);
+            }
             for (family, names) in FAMILIES.iter().enumerate() {
                 if let Some(at) = names.iter().position(|&n| n == name) {
                     return Ok(AsmReg::Explicit {
@@ -437,17 +463,6 @@ fn register(ast: &Ast, text: &str, reg: NodeId) -> Result<AsmReg, &'static str> 
                     });
                 }
             }
-            let numbered = |prefix: &str, count: u8| {
-                let n = name.strip_prefix(prefix)?;
-                let n = match prefix {
-                    "st(" => n.strip_suffix(')')?,
-                    _ => n,
-                };
-                ((n == "0" || !n.starts_with('0')) && n.bytes().all(|b| b.is_ascii_digit()))
-                    .then(|| n.parse::<u8>().ok())
-                    .flatten()
-                    .filter(|&v| v < count)
-            };
             // A high byte register is no x86-64 operand; `st` is
             // `st(0)`.
             let classes = [
@@ -468,7 +483,7 @@ fn register(ast: &Ast, text: &str, reg: NodeId) -> Result<AsmReg, &'static str> 
             classes
                 .iter()
                 .find_map(|&(prefix, count, class)| {
-                    numbered(prefix, count).map(|number| AsmReg::Fixed { class, number })
+                    numbered(name, prefix, count).map(|number| AsmReg::Fixed { class, number })
                 })
                 .ok_or(BAD_REGISTER)
         }
@@ -476,20 +491,37 @@ fn register(ast: &Ast, text: &str, reg: NodeId) -> Result<AsmReg, &'static str> 
     }
 }
 
+/// The number below `count` that follows `prefix` in register name `name`.
+fn numbered(name: &str, prefix: &str, count: u8) -> Option<u8> {
+    let n = name.strip_prefix(prefix)?;
+    let n = match prefix {
+        "st(" => n.strip_suffix(')')?,
+        _ => n,
+    };
+    ((n == "0" || !n.starts_with('0')) && n.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| n.parse::<u8>().ok())
+        .flatten()
+        .filter(|&v| v < count)
+}
+
 /// The modifiers class `class` takes (lowering writes each,
 /// [`crate::lower`]'s `modifier_view`).
-fn modifiers(class: RegClass) -> &'static [u8] {
+fn modifiers(platform: Platform, class: RegClass) -> &'static [u8] {
+    if platform == Platform::AArch64Linux {
+        return arm::modifiers(class);
+    }
     match class {
         RegClass::Reg => b"lxer",
         RegClass::RegAbcd => b"lhxer",
         RegClass::RegByte | RegClass::Kreg | RegClass::X87 | RegClass::Mmx | RegClass::Tmm => b"",
         RegClass::Xmm | RegClass::Ymm | RegClass::Zmm => b"xyz",
+        RegClass::Vreg | RegClass::VregLow16 | RegClass::Preg => b"",
     }
 }
 
 /// Parses block `node`'s syntax and templates, with its static errors
 /// ([`check_static`]'s list) in the reference's order.
-fn shape(ast: &Ast, text: &str, node: NodeId) -> Result<Shape, Fault> {
+fn shape(platform: Platform, ast: &Ast, text: &str, node: NodeId) -> Result<Shape, Fault> {
     let Kind::InlineAsm {
         templates,
         operands: list,
@@ -505,6 +537,9 @@ fn shape(ast: &Ast, text: &str, node: NodeId) -> Result<Shape, Fault> {
             _ => UNSUPPORTED_OPTION,
         };
         return Err(Fault::At(flag, message));
+    }
+    if options & asm_option::ATT_SYNTAX != 0 && platform != Platform::X86_64Linux {
+        return Err(Fault::At(ast.node(node).span.lo, ATT));
     }
     let ops = operands(ast, text, list);
     let module = options & (asm_option::GLOBAL | asm_option::NAKED) != 0;
@@ -577,6 +612,7 @@ fn shape(ast: &Ast, text: &str, node: NodeId) -> Result<Shape, Fault> {
         return Err(Fault::Nowhere(NORETURN_OUTPUTS));
     }
     let mut parser = Template {
+        platform,
         ast,
         text,
         ops: &ops,
@@ -623,6 +659,7 @@ fn shape(ast: &Ast, text: &str, node: NodeId) -> Result<Shape, Fault> {
 /// position, `{N}` an operand's position, `{NAME}` a named operand, and
 /// `:M` one modifier.
 struct Template<'a> {
+    platform: Platform,
     ast: &'a Ast,
     text: &'a str,
     ops: &'a [Operand],
@@ -693,10 +730,12 @@ impl Template<'_> {
             return Err(UNKNOWN_OPERAND);
         };
         let o = self.ops[operand];
-        let reg = o.reg.map(|r| register(self.ast, self.text, r));
+        let reg = o
+            .reg
+            .map(|r| register(self.platform, self.ast, self.text, r));
         match reg {
             Some(Ok(AsmReg::Class(class)))
-                if modifier != 0 && !modifiers(class).contains(&modifier) =>
+                if modifier != 0 && !modifiers(self.platform, class).contains(&modifier) =>
             {
                 return Err(BAD_MODIFIER);
             }
@@ -765,7 +804,7 @@ fn static_path(k: &Crate, def: Option<u32>) -> bool {
 
 /// The static checks of every inline assembly block resolution walked,
 /// in walk order, before any body is typed (the module's first list).
-pub fn check_static(k: &Crate) -> Result<(), TypeError> {
+pub fn check_static(k: &Crate, platform: Platform) -> Result<(), TypeError> {
     let mut seen = crate::names::FxMap::default();
     for &(file, node) in &k.asms {
         if seen
@@ -775,7 +814,12 @@ pub fn check_static(k: &Crate) -> Result<(), TypeError> {
             continue;
         }
         let source = &k.files[file as usize];
-        match shape(&source.ast, &source.text, NodeId::from_index(node)) {
+        match shape(
+            platform,
+            &source.ast,
+            &source.text,
+            NodeId::from_index(node),
+        ) {
             Ok(_) => {}
             Err(Fault::At(offset, message)) => return Err(TypeError::new(file, offset, message)),
             Err(Fault::Nowhere(message)) => return Err(TypeError::new(0, 0, message)),
@@ -905,7 +949,7 @@ impl Body<'_, '_> {
             self.unsafe_op(node, UNSAFE);
         }
         let text = &self.cx.k.files[self.file as usize].text;
-        let shape = match shape(self.ast, text, node) {
+        let shape = match shape(self.cx.platform(), self.ast, text, node) {
             Ok(shape) => shape,
             Err(Fault::At(offset, message)) => {
                 return Err(TypeError::new(self.file, offset, message));
@@ -1032,12 +1076,18 @@ impl Body<'_, '_> {
         let text = &self.cx.k.files[self.file as usize].text;
         let o = &ops[i].0;
         let syntax = o.reg.expect("a register operand");
-        let reg = register(self.ast, text, syntax).map_err(|m| self.error(o.node, m))?;
-        let held = explicit_units(self.ast, text, syntax);
+        let platform = self.cx.platform();
+        let reg = register(platform, self.ast, text, syntax).map_err(|m| self.error(o.node, m))?;
+        let held = explicit_units(platform, self.ast, text, syntax);
         let clobber = matches!(o.dir, AsmDir::Out | AsmDir::LateOut) && o.output().is_none();
         // `st(0)`, `mm0` and `tmm0` are only explicit discarded
         // outputs.
-        let only = |class| matches!(class, RegClass::X87 | RegClass::Mmx | RegClass::Tmm);
+        let only = |class| {
+            matches!(
+                class,
+                RegClass::X87 | RegClass::Mmx | RegClass::Tmm | RegClass::Preg
+            )
+        };
         let clobber_only = match reg {
             AsmReg::Class(class) => only(class),
             AsmReg::Fixed { class, .. } => only(class) && !clobber,
@@ -1046,7 +1096,7 @@ impl Body<'_, '_> {
         if clobber_only {
             return Err(self.error(o.node, CLOBBER_ONLY));
         }
-        if held.is_some_and(|u| u.unit == 0x200) && !clobber {
+        if held.is_some_and(|u| (u.class, u.unit) == (RegClass::Kreg, 0x200)) && !clobber {
             return Err(self.error(o.node, K0));
         }
         let needs = match reg {
@@ -1198,24 +1248,14 @@ impl Body<'_, '_> {
     /// `reg`, or the type error at `node`.
     fn asm_held(&self, node: NodeId, reg: AsmReg, ty: TyId, features: u8) -> TResult<Held> {
         let types = &self.cx.out.types;
+        let arm = self.cx.platform() == Platform::AArch64Linux;
         let held = match types.kind(ty) {
             _ if ty == ty::BOOL || ty == ty::CHAR || ty == ty::STR => {
                 return Err(self.error(node, UNSUPPORTED_TYPE));
             }
             TyKind::Prim(_) => match (ty::as_int(ty), ty::as_float(ty)) {
                 (Some(int), _) if int.bits() <= 64 => Held::Int(int.bits()),
-                (_, Some(f))
-                    if matches!(
-                        f,
-                        crate::literal::FloatTy::F32 | crate::literal::FloatTy::F64
-                    ) =>
-                {
-                    Held::Float(if f == crate::literal::FloatTy::F32 {
-                        32
-                    } else {
-                        64
-                    })
-                }
+                (_, Some(f)) if arm || matches!(f.bits(), 32 | 64) => Held::Float(f.bits()),
                 _ => return Err(self.error(node, UNSUPPORTED_TYPE)),
             },
             TyKind::Pointer { pointee, .. } if self.cx.thin_pointee(pointee) => Held::Pointer,
@@ -1256,6 +1296,7 @@ impl Body<'_, '_> {
             AsmReg::Explicit { .. } | AsmReg::Fixed { .. } | AsmReg::Value => return Ok(held),
         };
         let fits = match (class, held) {
+            _ if arm => arm::holds(class, held),
             (
                 RegClass::Reg | RegClass::RegAbcd,
                 Held::Int(16 | 32 | 64) | Held::Pointer | Held::Float(_) | Held::Function,
@@ -1342,6 +1383,7 @@ impl Body<'_, '_> {
                 let lowered = match class {
                     RegClass::Xmm => number < 16,
                     RegClass::Ymm | RegClass::Zmm => false,
+                    RegClass::Vreg => true,
                     _ => clobber,
                 };
                 if !lowered {
@@ -1380,7 +1422,7 @@ impl Body<'_, '_> {
                 }
             }
         }
-        if other_comment(&p.pieces) {
+        if self.cx.platform() == Platform::X86_64Linux && other_comment(&p.pieces) {
             return Err(self.error(root, P_COMMENT));
         }
         Ok(())
@@ -1425,14 +1467,19 @@ const AVX512F: u8 = 2;
 const AVX512BW: u8 = 4;
 
 impl super::Cx<'_> {
+    fn platform(&self) -> Platform {
+        self.expansion.config.platform
+    }
+
     /// The vector target features function `def` enables.
     fn asm_features(&self, def: u32) -> u8 {
         let Some(f) = self.out.fn_features.get(&def) else {
             return 0;
         };
+        let table = crate::isa::features::Table::of(self.platform());
         [("avx", AVX), ("avx512f", AVX512F), ("avx512bw", AVX512BW)]
             .iter()
-            .filter(|(name, _)| f.set.has(name))
+            .filter(|(name, _)| table.has(f.set, name))
             .fold(0, |bits, (_, bit)| bits | bit)
     }
 

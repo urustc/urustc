@@ -1,7 +1,7 @@
 //! `#[target_feature]` requests.
 //!
-//! [`X86`] is rustc 1.98's x86 table (`rustc_target::target_features::
-//! X86_FEATURES`): each feature's stability (stable, unstable behind a
+//! [`X86`] and [`AARCH64`] are rustc 1.98's tables
+//! (`rustc_target::target_features`): each feature's stability (stable, unstable behind a
 //! language gate, or forbidden to toggle) and the features it implies. A
 //! function's enabled set ([`Features`]) holds its requested features
 //! with everything they imply, transitively (rustc's
@@ -12,6 +12,7 @@
 //! each comma-separated name is one request, reported at its element.
 
 use crate::attr::AttrInput;
+use crate::configuration::Platform;
 use crate::lexer::{Punct, TokenKind};
 use crate::tree::{Delim, Forest, NodeKind};
 use std::sync::OnceLock;
@@ -62,8 +63,124 @@ const AVX512: [&str; 13] = [
     "avx512vpopcntdq",
 ];
 
-/// The x86 features: name, stability, directly implied features.
-pub const X86: &[(&str, Stability, &[&str])] = &[
+const ARM: Stability = Unstable("aarch64_unstable_target_feature");
+const ARM_VERSION: Stability = Unstable("aarch64_ver_target_feature");
+
+/// A feature: its name, stability and directly implied features.
+type Row = (&'static str, Stability, &'static [&'static str]);
+
+/// The AArch64 features.
+const AARCH64: &[Row] = &[
+    ("aes", Stable, &["neon"]),
+    ("bf16", Stable, &[]),
+    ("bti", Stable, &[]),
+    ("crc", Stable, &[]),
+    ("cssc", ARM, &[]),
+    ("dit", Stable, &[]),
+    ("dotprod", Stable, &["neon"]),
+    ("dpb", Stable, &[]),
+    ("dpb2", Stable, &["dpb"]),
+    ("ecv", ARM, &[]),
+    ("f32mm", Stable, &["sve"]),
+    ("f64mm", Stable, &["sve"]),
+    ("faminmax", ARM, &[]),
+    ("fcma", Stable, &["neon"]),
+    ("fhm", Stable, &["fp16"]),
+    ("flagm", Stable, &[]),
+    ("flagm2", ARM, &[]),
+    ("fp-armv8", Forbidden, &[]),
+    ("fp8", ARM, &["faminmax", "lut", "bf16"]),
+    ("fp8dot2", ARM, &["fp8dot4"]),
+    ("fp8dot4", ARM, &["fp8fma"]),
+    ("fp8fma", ARM, &["fp8"]),
+    ("fp16", Stable, &["neon"]),
+    ("frintts", Stable, &[]),
+    ("hbc", ARM, &[]),
+    ("i8mm", Stable, &[]),
+    ("jsconv", Stable, &["neon"]),
+    ("lor", Stable, &[]),
+    ("lse", Stable, &[]),
+    ("lse2", ARM, &[]),
+    ("lse128", ARM, &["lse"]),
+    ("lut", ARM, &[]),
+    ("mops", ARM, &[]),
+    ("mte", Stable, &[]),
+    ("neon", Stable, &[]),
+    ("outline-atomics", ARM, &[]),
+    ("paca", Stable, &[]),
+    ("pacg", Stable, &[]),
+    ("pan", Stable, &[]),
+    ("pauth-lr", ARM, &[]),
+    ("pmuv3", Stable, &[]),
+    ("rand", Stable, &[]),
+    ("ras", Stable, &[]),
+    ("rcpc", Stable, &[]),
+    ("rcpc2", Stable, &["rcpc"]),
+    ("rcpc3", ARM, &["rcpc2"]),
+    ("rdm", Stable, &["neon"]),
+    ("reserve-x18", Forbidden, &[]),
+    ("sb", Stable, &[]),
+    ("sha2", Stable, &["neon"]),
+    ("sha3", Stable, &["sha2"]),
+    ("sm4", Stable, &["neon"]),
+    ("sme", ARM, &["bf16"]),
+    ("sme-b16b16", ARM, &["bf16", "sme2", "sve-b16b16"]),
+    ("sme-f8f16", ARM, &["sme-f8f32"]),
+    ("sme-f8f32", ARM, &["sme2", "fp8"]),
+    ("sme-f16f16", ARM, &["sme2"]),
+    ("sme-f64f64", ARM, &["sme"]),
+    ("sme-fa64", ARM, &["sme", "sve2"]),
+    ("sme-i16i64", ARM, &["sme"]),
+    ("sme-lutv2", ARM, &[]),
+    ("sme2", ARM, &["sme"]),
+    ("sme2p1", ARM, &["sme2"]),
+    ("spe", Stable, &[]),
+    ("ssbs", Stable, &[]),
+    ("ssve-fp8dot2", ARM, &["ssve-fp8dot4"]),
+    ("ssve-fp8dot4", ARM, &["ssve-fp8fma"]),
+    ("ssve-fp8fma", ARM, &["sme2", "fp8"]),
+    ("sve", Stable, &["neon", "fp16"]),
+    ("sve-b16b16", ARM, &["bf16"]),
+    ("sve2", Stable, &["sve"]),
+    ("sve2-aes", Stable, &["sve2", "aes"]),
+    ("sve2-bitperm", Stable, &["sve2"]),
+    ("sve2-sha3", Stable, &["sve2", "sha3"]),
+    ("sve2-sm4", Stable, &["sve2", "sm4"]),
+    ("sve2p1", ARM, &["sve2"]),
+    ("tme", Stable, &[]),
+    (
+        "v8.1a",
+        ARM_VERSION,
+        &["crc", "lse", "rdm", "pan", "lor", "vh"],
+    ),
+    ("v8.2a", ARM_VERSION, &["v8.1a", "ras", "dpb"]),
+    (
+        "v8.3a",
+        ARM_VERSION,
+        &["v8.2a", "rcpc", "paca", "pacg", "jsconv"],
+    ),
+    ("v8.4a", ARM_VERSION, &["v8.3a", "dotprod", "dit", "flagm"]),
+    (
+        "v8.5a",
+        ARM_VERSION,
+        &["v8.4a", "ssbs", "sb", "dpb2", "bti"],
+    ),
+    ("v8.6a", ARM_VERSION, &["v8.5a", "bf16", "i8mm"]),
+    ("v8.7a", ARM_VERSION, &["v8.6a", "wfxt"]),
+    ("v8.8a", ARM_VERSION, &["v8.7a", "hbc", "mops"]),
+    ("v8.9a", ARM_VERSION, &["v8.8a", "cssc"]),
+    ("v9.1a", ARM_VERSION, &["v9a", "v8.6a"]),
+    ("v9.2a", ARM_VERSION, &["v9.1a", "v8.7a"]),
+    ("v9.3a", ARM_VERSION, &["v9.2a", "v8.8a"]),
+    ("v9.4a", ARM_VERSION, &["v9.3a", "v8.9a"]),
+    ("v9.5a", ARM_VERSION, &["v9.4a"]),
+    ("v9a", ARM_VERSION, &["v8.5a", "sve2"]),
+    ("vh", Stable, &[]),
+    ("wfxt", ARM, &[]),
+];
+
+/// The x86 features.
+const X86: &[Row] = &[
     ("adx", Stable, &[]),
     ("aes", Stable, &["sse2"]),
     ("amx-avx512", AMX, &["amx-tile"]),
@@ -164,7 +281,7 @@ pub struct FnFeatures {
     pub safe: bool,
 }
 
-/// A set of [`X86`] features by table index.
+/// A set of a [`Table`]'s features by index.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Features(pub u128);
 
@@ -179,45 +296,68 @@ impl Features {
     pub fn union(self, other: Features) -> Features {
         Features(self.0 | other.0)
     }
+}
 
-    /// Whether the set holds feature `name`.
-    pub fn has(self, name: &str) -> bool {
-        index(name).is_some_and(|at| self.0 & (1 << at) != 0)
+/// The features of a target.
+#[derive(Clone, Copy)]
+pub struct Table(Platform);
+
+impl Table {
+    pub fn of(platform: Platform) -> Table {
+        Table(platform)
     }
-}
 
-/// The table index of feature `name`.
-pub fn index(name: &str) -> Option<usize> {
-    X86.iter().position(|&(n, ..)| n == name)
-}
+    fn rows(self) -> &'static [Row] {
+        match self.0 {
+            Platform::X86_64Linux => X86,
+            Platform::AArch64Linux => AARCH64,
+        }
+    }
 
-/// The x86 target feature names supported by rustc for `#[target_feature]`
-/// and `cfg(target_feature)` (excluding forbidden features).
-pub fn supported_names() -> impl Iterator<Item = &'static str> {
-    X86.iter()
-        .filter(|&&(_, stability, _)| stability != Stability::Forbidden)
-        .map(|&(name, ..)| name)
-}
+    /// The index of feature `name`.
+    pub fn index(self, name: &str) -> Option<usize> {
+        self.rows().iter().position(|&(n, ..)| n == name)
+    }
 
-/// The stability of the feature at `at`.
-pub fn stability(at: usize) -> Stability {
-    X86[at].1
-}
+    /// Whether `set` holds feature `name`: not if it is another target's.
+    pub fn has(self, set: Features, name: &str) -> bool {
+        self.index(name).is_some_and(|at| set.0 & (1 << at) != 0)
+    }
 
-/// The feature at `at` with everything it implies.
-pub fn enabled(at: usize) -> Features {
-    static CLOSURES: OnceLock<Vec<u128>> = OnceLock::new();
-    let closures = CLOSURES.get_or_init(|| {
-        let mut sets: Vec<u128> = (0..X86.len()).map(|at| 1 << at).collect();
+    /// The names rustc supports for `#[target_feature]` and
+    /// `cfg(target_feature)` (excluding forbidden features).
+    pub fn supported_names(self) -> impl Iterator<Item = &'static str> {
+        self.rows()
+            .iter()
+            .filter(|&&(_, stability, _)| stability != Stability::Forbidden)
+            .map(|&(name, ..)| name)
+    }
+
+    /// The stability of the feature at `at`.
+    pub fn stability(self, at: usize) -> Stability {
+        self.rows()[at].1
+    }
+
+    /// The feature at `at` with everything it implies.
+    pub fn enabled(self, at: usize) -> Features {
+        static CLOSURES: [OnceLock<Vec<u128>>; Platform::ALL.len()] =
+            [const { OnceLock::new() }; Platform::ALL.len()];
+        let closures = CLOSURES[self.0 as usize].get_or_init(|| self.closures());
+        Features(closures[at])
+    }
+
+    fn closures(self) -> Vec<u128> {
+        let rows = self.rows();
+        let mut sets: Vec<u128> = (0..rows.len()).map(|at| 1 << at).collect();
         // The implications are acyclic and shallow: iterate to a fixed
         // point over the rows.
         let mut changed = true;
         while changed {
             changed = false;
-            for (at, &(_, _, implied)) in X86.iter().enumerate() {
+            for (at, &(_, _, implied)) in rows.iter().enumerate() {
                 let mut set = sets[at];
                 for name in implied {
-                    let i = index(name).expect("an implied feature of the table");
+                    let i = self.index(name).expect("an implied feature of the table");
                     set |= sets[i];
                 }
                 if set != sets[at] {
@@ -227,8 +367,7 @@ pub fn enabled(at: usize) -> Features {
             }
         }
         sets
-    });
-    Features(closures[at])
+    }
 }
 
 /// One `enable = "..."` element: its decoded string and its offset.
@@ -344,29 +483,43 @@ mod tests {
 
     #[test]
     fn implications_are_transitive() {
-        let avx = enabled(index("avx").unwrap());
-        assert!(avx.has("sse2") && avx.has("sse") && avx.has("sse4.2"));
-        assert!(!avx.has("avx2"));
-        let sse = enabled(index("sse").unwrap());
-        assert!(!sse.holds(enabled(index("sse2").unwrap())));
-        assert!(enabled(index("avx10.1").unwrap()).has("avx512bw"));
-        assert!(enabled(index("aes").unwrap()).has("sse"));
-        assert!(X86.len() <= 128);
-        assert_eq!(index(""), None);
-        assert_eq!(index("bogus"), None);
+        let table = Table::of(Platform::X86_64Linux);
+        let enabled = |name| table.enabled(table.index(name).unwrap());
+        let avx = enabled("avx");
+        assert!(
+            ["sse2", "sse", "sse4.2"]
+                .iter()
+                .all(|name| table.has(avx, name))
+        );
+        assert!(!table.has(avx, "avx2"));
+        assert!(!enabled("sse").holds(enabled("sse2")));
+        assert!(table.has(enabled("avx10.1"), "avx512bw"));
+        assert!(table.has(enabled("aes"), "sse"));
+        assert_eq!(table.index(""), None);
+        assert_eq!(table.index("neon"), None);
+        let arm = Table::of(Platform::AArch64Linux);
+        let newest = arm.enabled(arm.index("v9.5a").unwrap());
+        assert!(
+            ["neon", "sve2", "lse", "wfxt"]
+                .iter()
+                .all(|name| arm.has(newest, name))
+        );
+        assert!(!arm.has(newest, "sme"));
+        assert_eq!(arm.index("sse2"), None);
     }
 
     #[test]
     fn supported_names_are_unique_and_non_forbidden() {
-        let mut names: Vec<&str> = supported_names()
-            .chain(std::iter::once("crt-static"))
-            .collect();
-        names.sort_unstable();
-        let count = names.len();
-        names.dedup();
-        assert_eq!(names.len(), count);
-        assert_eq!(count, 78);
-        assert!(!names.contains(&"soft-float"));
-        assert!(!names.contains(&"retpoline-external-thunk"));
+        for (platform, known) in [(Platform::X86_64Linux, 78), (Platform::AArch64Linux, 93)] {
+            let table = Table::of(platform);
+            assert!(table.rows().len() <= 128);
+            let mut names: Vec<&str> = table.supported_names().chain(["crt-static"]).collect();
+            names.sort_unstable();
+            let count = names.len();
+            names.dedup();
+            assert_eq!((names.len(), count), (known, known));
+            let forbidden = ["soft-float", "retpoline-external-thunk", "reserve-x18"];
+            assert!(!forbidden.iter().any(|name| names.contains(name)));
+        }
     }
 }

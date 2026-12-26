@@ -203,11 +203,13 @@ impl Encoder<'_, '_, '_> {
                         abi,
                         noreturn,
                     } = &signatures[id as usize];
+                    let stated = (params.start, params.end - params.start);
                     let params = &self.p.types[params.start as usize..params.end as usize];
                     arguments(parts, at, params);
                     let inst = &mut parts.instructions[at as usize];
                     let facts = (abi.variadic, *noreturn, abi.ret);
                     let first = self.parameters(params, abi.objs)?;
+                    self.param_facts(first, stated);
                     let signature = self.signature(first, inst.r#type, facts, (false, false))?;
                     inst.immediate = i64::from(signature);
                 }

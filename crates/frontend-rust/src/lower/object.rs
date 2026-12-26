@@ -924,7 +924,7 @@ impl Lower<'_> {
         let first = self.p.types.len() as u32;
         let out = result.out_pointer();
         if out {
-            self.p.types.push(Ty::Ptr);
+            self.push_result_place();
         }
         self.p.types.extend(kinds.iter().flatten().copied());
         let count = self.p.types.len() as u32 - first;
@@ -985,7 +985,7 @@ impl Lower<'_> {
         let sig = self.p.types.len() as u32;
         if out {
             self.p.args.push(Operand::Param(0));
-            self.p.types.push(Ty::Ptr);
+            self.push_result_place();
         }
         let receiver = match by_address {
             Some((size, align)) => {

@@ -10,6 +10,7 @@ pub mod convert;
 pub mod refs;
 pub mod text;
 
+use crate::configuration::Platform;
 use crate::types::Bits;
 use urc_lowir::lowir_types_h::{
     TypeKind, VectorOp, VectorShape, shape_of, vector_result_type, vector_scalar_kind,
@@ -415,6 +416,8 @@ impl Classes {
     /// A parameter that is the address of the caller's copy: no object of
     /// the boundary, so never stated.
     pub const INDIRECT: Classes = Classes(0x1000);
+    /// The mark of a shape ([`Classes::shape`]) instead of classes.
+    const SHAPE: u16 = 0x800;
     pub const INTEGER: u8 = 1;
     pub const SSE: u8 = 2;
     pub const NONE: u8 = 3;
@@ -432,12 +435,44 @@ impl Classes {
         Classes(bits)
     }
 
+    /// What AArch64's convention asks of an object: that it is `count`
+    /// (one to four) members of `element` and nothing else, or
+    /// [`Element::Mixed`] with no count.
+    pub const fn shape(element: Element, count: u8) -> Classes {
+        Classes(Classes::SHAPE | (element as u16) << 3 | count as u16)
+    }
+
+    /// The element and count of a [`Classes::shape`].
+    pub fn shaped(self) -> Option<(Element, u8)> {
+        if self.0 & !0xff != Classes::SHAPE {
+            return None;
+        }
+        let elements = [
+            Element::Mixed,
+            Element::F16,
+            Element::F32,
+            Element::F64,
+            Element::F128,
+            Element::V128,
+        ];
+        let element = elements[usize::from(self.0 >> 3 & 0x1f)];
+        Some((element, (self.0 & 7) as u8))
+    }
+
     /// The `_`-joined spelling (`integer_sse`, or `memory`), if any is
     /// stated.
     pub fn spell(self, out: &mut String) -> bool {
         let mut bits = self.0;
         if bits == 0 {
             return false;
+        }
+        if let Some((element, count)) = self.shaped() {
+            out.push_str(element.name());
+            if count != 0 {
+                out.push('x');
+                out.push(char::from(b'0' + count));
+            }
+            return true;
         }
         for (whole, spelled) in [
             (Classes::MEMORY, "memory"),
@@ -464,6 +499,41 @@ impl Classes {
             bits >>= Classes::SLOT;
         }
         true
+    }
+}
+
+/// What an AArch64 object's members are ([`Classes::shape`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Element {
+    Mixed,
+    F16,
+    F32,
+    F64,
+    F128,
+    V128,
+}
+
+impl Element {
+    pub fn name(self) -> &'static str {
+        match self {
+            Element::Mixed => "mixed",
+            Element::F16 => "f16",
+            Element::F32 => "f32",
+            Element::F64 => "f64",
+            Element::F128 => "f128",
+            Element::V128 => "v128",
+        }
+    }
+
+    pub fn size(self) -> u64 {
+        match self {
+            Element::Mixed => 0,
+            Element::F16 => 2,
+            Element::F32 => 4,
+            Element::F64 => 8,
+            Element::F128 | Element::V128 => 16,
+        }
     }
 }
 
@@ -797,6 +867,15 @@ pub enum AtomicKind {
     CompareExchange,
     /// `atomic_add_fetch ty ptr, a, order`.
     AddFetch,
+    /// `atomic_thread_fence order`, without operands.
+    Fence,
+}
+
+impl AtomicKind {
+    /// Whether the operation has a result.
+    pub fn defines(self) -> bool {
+        !matches!(self, AtomicKind::Store | AtomicKind::Fence)
+    }
 }
 
 /// An atomic operation's operands and orders (GNU encoding).
@@ -823,6 +902,9 @@ pub enum Assembly {
     /// Any other fence: the reference's empty block, a compiler
     /// barrier.
     Barrier,
+    /// AArch64's instruction barrier, its spin-loop hint
+    /// (`llvm.aarch64.isb`).
+    Isb,
     /// A spin-loop hint (core's `llvm.x86.sse2.pause`): the reference's
     /// `pause` block, without operands.
     Pause,
@@ -840,11 +922,53 @@ pub struct AsmUse {
     pub count: u32,
 }
 
+/// What an assembly template is written in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AsmDialect {
+    Intel,
+    Att,
+    AArch64,
+}
+
+impl AsmDialect {
+    /// That of the templates the compiler writes for `platform`.
+    pub fn of(platform: Platform) -> AsmDialect {
+        match platform {
+            Platform::X86_64Linux => AsmDialect::Intel,
+            Platform::AArch64Linux => AsmDialect::AArch64,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            AsmDialect::Intel => "intel",
+            AsmDialect::Att => "att",
+            AsmDialect::AArch64 => "aarch64",
+        }
+    }
+}
+
+/// The names LowIR has for the general registers by number, those that only
+/// AArch64 has among them.
+pub const REGISTERS: [&str; 31] = [
+    "rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13",
+    "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21", "r22", "r23", "r24", "r25", "r26",
+    "r27", "r28", "r29", "r30",
+];
+
+/// The vector registers' names.
+pub const XMM: [&str; 32] = [
+    "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6", "xmm7", "xmm8", "xmm9", "xmm10",
+    "xmm11", "xmm12", "xmm13", "xmm14", "xmm15", "xmm16", "xmm17", "xmm18", "xmm19", "xmm20",
+    "xmm21", "xmm22", "xmm23", "xmm24", "xmm25", "xmm26", "xmm27", "xmm28", "xmm29", "xmm30",
+    "xmm31",
+];
+
 /// A source inline assembly template ([`crate::lower`]'s `asm`): the
 /// backend's `assembly` definition (cppgm, "Assembly templates").
 #[derive(Clone, Debug)]
 pub struct InlineAsm {
-    pub att: bool,
+    pub dialect: AsmDialect,
     /// The memory effect: `none`, `read` or `readwrite`.
     pub memory: &'static str,
     /// Property bits: side effect (1) or duplicable (2), stack (4), red
@@ -873,8 +997,8 @@ pub struct InlineAsm {
 #[derive(Clone, Copy, Debug)]
 pub struct AsmOperand {
     pub ty: Option<Ty>,
-    /// A vector operand's bytes (16 for `v128`; 32 or 64 for an `obj<N
-    /// x N>` in its `xmm` group).
+    /// A vector operand's bytes (16 for `v128`; 8, 32 or 64 for an `obj<N
+    /// x N>` in its `xmm` group), or a half float's 2.
     pub bytes: u8,
     pub input: u32,
     pub output: u32,
@@ -898,7 +1022,10 @@ pub enum AsmRegs {
     Zmm,
     /// `kreg`'s `k1` .. `k7`.
     Kreg,
-    /// One general register, by its 64-bit name.
+    /// AArch64's `x0` .. `x28` and its first `n` vector registers.
+    ArmGeneral,
+    ArmVector(u8),
+    /// One register, by its 64-bit name.
     Fixed(&'static str),
     /// A `const` operand's immediate (alternative kind 4, an `i128`
     /// argument).
@@ -1068,6 +1195,7 @@ pub struct Symbols {
 /// A whole LowIR program.
 #[derive(Default)]
 pub struct Program {
+    pub platform: Platform,
     pub(crate) native: Option<Box<convert::Bodies>>,
     pub symbols: Symbols,
     /// What the attributes of the unit's functions ask of the backend,
@@ -1151,11 +1279,14 @@ pub struct Program {
 }
 
 /// What a pointer parameter is known to point to while the callee runs,
-/// with a number of bytes that is not zero.
+/// with a number of bytes that is not zero, if one is known.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ParamFact {
     /// The object the result is written to, which nothing else names.
     Result(u64),
+    /// The object the result is written to, in a signature that states it
+    /// for the calling convention only.
+    Place,
     /// Bytes no other operand of the callee and nothing it loads names.
     Unaliased(u64),
     /// Bytes that may be read.
@@ -1165,6 +1296,7 @@ pub enum ParamFact {
 impl ParamFact {
     pub fn bytes(self) -> u64 {
         match self {
+            ParamFact::Place => 0,
             ParamFact::Result(bytes) | ParamFact::Unaliased(bytes) | ParamFact::Readable(bytes) => {
                 bytes
             }

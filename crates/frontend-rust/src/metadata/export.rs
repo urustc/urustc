@@ -40,7 +40,7 @@ use super::results::ResultRecord;
 use super::wire::Writer;
 use super::{
     DIAGNOSTIC_ROLE, DeclKind, HIDDEN_KINDS, Head, LANG_ROLE, MAGIC, MustUse, OPAQUE_KINDS, ROOT,
-    TARGET, section, tag,
+    section, tag,
 };
 use crate::lower::typename::{self, Place};
 use crate::names::{Crate, DefKind, FxMap, NONE, Ns, PUBLIC};
@@ -58,6 +58,7 @@ pub type Refused = &'static str;
 /// `#[must_use]` contract.
 #[derive(Clone, Copy)]
 pub struct Lowered<'a> {
+    pub platform: crate::configuration::Platform,
     /// The evaluated constants' and statics' relocation-free
     /// little-endian images.
     pub constants: &'a FxMap<u32, Vec<u8>>,
@@ -581,7 +582,7 @@ impl Encoder<'_> {
         }
         let mut w = Writer::default();
         w.buf.extend_from_slice(&MAGIC);
-        w.u32(TARGET);
+        w.u32(lowered.platform.code());
         w.u8(super::ABI);
         w.u16(super::schema_word(
             lowered.source.map(|(profile, _)| profile),

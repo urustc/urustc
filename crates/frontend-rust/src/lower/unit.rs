@@ -40,6 +40,7 @@ pub struct Unit<'a> {
     pub provided: Provided,
     /// What locates the call sites of caller locations.
     pub sites: Option<&'a super::Sites<'a>>,
+    pub platform: crate::configuration::Platform,
     /// Whether the session unwinds (`--panic=unwind`, a hosted build
     /// macro hosts): `catch_unwind` installs a handler.
     pub unwind: bool,
@@ -575,7 +576,7 @@ impl Lower<'_> {
             .repr(result)
             .ok_or_else(|| self.def_error(def, UNSUPPORTED))?;
         if result_repr.out_pointer() {
-            self.p.types.push(Ty::Ptr);
+            self.push_result_place();
         }
         for param in params {
             let repr = self
@@ -677,7 +678,7 @@ impl Lower<'_> {
         let ret_obj = Self::obj_abi(result_boundary).filter(|_| c_abi);
         let out_pointer = result_boundary.0.out_pointer() && !c_abi;
         if out_pointer {
-            self.p.types.push(Ty::Ptr);
+            self.push_result_place();
         }
         for &param in types.list(params) {
             let mut found = boundary(self, param)?;

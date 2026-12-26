@@ -10,6 +10,7 @@ use std::rc::Rc;
 use std::time::{Duration, SystemTime};
 
 use urc_frontend_rust::compile;
+use urc_frontend_rust::configuration::Platform;
 use urc_frontend_rust::expand::ExpandProvider;
 use urc_frontend_rust::expand::procedural::host::{Failure, MacroHost};
 use urc_frontend_rust::expand::procedural::wire::Access;
@@ -145,8 +146,9 @@ pub struct Trace {
 pub struct Sources {
     pub root: Root,
     /// A unit that is one of the installed libraries, and where the Rust
-    /// sources are: their paths are [`hosted::RELEASED`]'s.
-    library: Option<(&'static Library, PathBuf)>,
+    /// sources are: their paths are [`hosted::RELEASED`]'s. What it is
+    /// compiled for.
+    library: Option<(&'static Library, PathBuf, Platform)>,
     /// Whether reads are the unit's: its root is loaded.
     counts: Cell<bool>,
     reads: RefCell<Reads>,
@@ -218,10 +220,14 @@ impl Sources {
 
     /// The sources of an installed `library`, from the Rust sources in
     /// `folder`.
-    pub fn library(library: &'static Library, folder: PathBuf) -> Result<Rc<Sources>, String> {
+    pub fn library(
+        library: &'static Library,
+        folder: PathBuf,
+        platform: Platform,
+    ) -> Result<Rc<Sources>, String> {
         Ok(Rc::new(Sources {
             root: library.root(&folder)?,
-            library: Some((library, folder)),
+            library: Some((library, folder, platform)),
             ..Sources::default()
         }))
     }
@@ -305,7 +311,7 @@ impl<'a> Files<'a> {
     /// Where the file at `path` is.
     fn locate<'p>(&self, path: &'p Path) -> Cow<'p, Path> {
         let library = self.sources.as_ref().and_then(|s| s.library.as_ref());
-        let found = library.and_then(|(_, folder)| hosted::released(folder, path));
+        let found = library.and_then(|(_, folder, _)| hosted::released(folder, path));
         found.map_or(Cow::Borrowed(path), Cow::Owned)
     }
 }
@@ -341,22 +347,23 @@ impl SourceProvider for Files<'_> {
 impl ExpandProvider for Files<'_> {
     fn env(&mut self, name: &str) -> Option<Result<String, ()>> {
         let library = self.sources.as_ref().and_then(|s| s.library.as_ref());
-        let value = match library.and_then(|(library, _)| library.variable(name)) {
-            Some(value) => Some(Ok(value.to_owned())),
-            None => {
-                let value = Value::now(name);
-                if let Some(sources) = &self.sources {
-                    sources.traces(|trace| {
-                        trace.variables.insert(name.to_owned(), value.clone());
-                    });
+        let value =
+            match library.and_then(|(library, _, platform)| library.variable(*platform, name)) {
+                Some(value) => Some(Ok(value.to_owned())),
+                None => {
+                    let value = Value::now(name);
+                    if let Some(sources) = &self.sources {
+                        sources.traces(|trace| {
+                            trace.variables.insert(name.to_owned(), value.clone());
+                        });
+                    }
+                    match value {
+                        Value::Text(value) => Some(Ok(value)),
+                        Value::Absent => None,
+                        Value::NotUnicode => Some(Err(())),
+                    }
                 }
-                match value {
-                    Value::Text(value) => Some(Ok(value)),
-                    Value::Absent => None,
-                    Value::NotUnicode => Some(Err(())),
-                }
-            }
-        };
+            };
         if let Some(sources) = &self.sources
             && sources.counts.get()
         {

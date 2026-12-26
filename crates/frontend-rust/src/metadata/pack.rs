@@ -305,14 +305,14 @@ pub fn hash_file(mut file: impl std::io::Read) -> std::io::Result<(u64, super::B
 mod tests {
     use super::super::link::{DepLink, Link};
     use super::super::marks::{Legacy, Places, Stability};
-    use super::super::{ABI, Artifact, MAGIC, TARGET, VERSION, macros, section};
+    use super::super::{ABI, Artifact, MAGIC, VERSION, macros, section};
     use super::{Names, Writer, assemble, with_dylib_deps};
     use crate::edition::Edition;
 
     fn minimal_artifact(name: &str, deps: &[(&str, &str, u128)], uses_recorded: bool) -> Vec<u8> {
         let mut w = Writer::default();
         w.buf.extend_from_slice(&MAGIC);
-        w.u32(TARGET);
+        w.u32(1);
         w.u8(ABI);
         w.u16(VERSION);
         w.str(name);

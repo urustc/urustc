@@ -198,7 +198,7 @@ impl Lower<'_> {
         let first = self.p.types.len() as u32;
         let out = result.out_pointer();
         if out {
-            self.p.types.push(Ty::Ptr);
+            self.push_result_place();
         }
         self.p.types.push(Ty::Ptr);
         self.p.types.extend(kinds.iter().flatten().copied());
@@ -224,7 +224,7 @@ impl Lower<'_> {
         if out {
             self.p.args.push(Operand::Param(0));
             if direct.is_none() {
-                self.p.types.push(Ty::Ptr);
+                self.push_result_place();
             }
         }
         for at in env + 1..count {

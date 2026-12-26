@@ -4,6 +4,7 @@ use std::io::{self, Write};
 
 use super::ty::{List, TyId, TyKind};
 use super::{Fact, RegionRecord, Scalar, Typed};
+use crate::configuration::Platform;
 use crate::literal::FloatTy;
 use crate::names::{Crate, DefKind, NONE};
 use crate::records::Records;
@@ -862,11 +863,16 @@ fn hex(records: &mut Records<'_, impl Write>, value: u128, digits: u32) {
 
 /// The `--emit-layouts` view: the type table, the named type
 /// declarations and one layout record per canonical type.
-pub fn write_layouts(k: &Crate, t: &Typed, out: &mut impl Write) -> io::Result<()> {
+pub fn write_layouts(
+    k: &Crate,
+    t: &Typed,
+    platform: Platform,
+    out: &mut impl Write,
+) -> io::Result<()> {
     use super::layout::{INHABITED, LayoutKind, NULL_CARRIER, REFERENCES};
     use crate::names::DefKind;
     let mut records = Records::new(out);
-    records.push(b"layouts 1 target=x86_64-unknown-linux-gnu");
+    records.push(format!("layouts 1 target={}", platform.name()).as_bytes());
     records.end()?;
     let mut line = String::new();
     for ty in 0..t.types.len() as u32 {

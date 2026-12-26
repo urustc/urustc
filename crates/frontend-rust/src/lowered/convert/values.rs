@@ -7,7 +7,8 @@
 //! of the text [`crate::lowered::text`] writes, so both ways compile one
 //! program.
 
-use crate::lowered::{BinOp, Classes, ConvOp, Lit, LitKind, Pred, Ty, UnOp};
+use crate::lowered::{BinOp, Classes, ConvOp, Element, Lit, LitKind, Pred, Ty, UnOp};
+use urc_lowir::ir_symbol_model_h::{AggregateElement, AggregateShape};
 use urc_lowir::lowir_instruction_h::Literal;
 use urc_lowir::lowir_types_h::{
     BinaryOp, ComparePredicate, ConvertOp, EB_INTEGER, EB_NONE, EB_SSE, EB_SSEUP, IF_EXACT,
@@ -122,6 +123,9 @@ pub fn object((size, align): (u64, u32)) -> Type {
 /// The `classes=` byte of a parameter's or result's `classes`: zero when
 /// none are stated.
 pub fn classes(classes: Classes) -> u8 {
+    if classes.shaped().is_some() {
+        return 0;
+    }
     match classes {
         Classes::UNSTATED => 0,
         Classes::MEMORY => MEMORY,
@@ -136,6 +140,25 @@ pub fn classes(classes: Classes) -> u8 {
             };
             OC_STATED.0 | class(bits) | class(bits >> Classes::SLOT) << 2
         }
+    }
+}
+
+/// The `shape=` of `classes`: none unless they are an AArch64 object's.
+pub fn shape(classes: Classes) -> AggregateShape {
+    let Some((element, count)) = classes.shaped() else {
+        return AggregateShape::default();
+    };
+    AggregateShape {
+        count: u16::from(count),
+        element: match element {
+            Element::Mixed => AggregateElement::Mixed,
+            Element::F16 => AggregateElement::F16,
+            Element::F32 => AggregateElement::F32,
+            Element::F64 => AggregateElement::F64,
+            Element::F128 => AggregateElement::F128,
+            Element::V128 => AggregateElement::Vector128,
+        },
+        reserved: 0,
     }
 }
 

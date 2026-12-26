@@ -15,7 +15,7 @@
 use super::Cx;
 use super::body::Body;
 use crate::attr::AttrKind;
-use crate::isa::features::{self, Features, FnFeatures};
+use crate::isa::features::{self, Features, FnFeatures, Table};
 use crate::names::{DefKind, NONE, node_key};
 use crate::syntax::{ItemKind, Kind, NodeId, Safety};
 
@@ -28,6 +28,7 @@ impl Cx<'_> {
     /// those.
     pub(super) fn collect_fn_features(&mut self) {
         let k = self.k;
+        let table = Table::of(self.expansion.config.platform);
         for def in k.own_defs() {
             let d = k.defs[def as usize];
             if d.kind != DefKind::Function || d.file == NONE || d.node == NONE {
@@ -60,8 +61,8 @@ impl Cx<'_> {
                 let requests = features::requests(forest, src, item.input, &captured);
                 for request in requests.unwrap_or_default() {
                     for name in request.value.split(',') {
-                        if let Some(at) = features::index(name) {
-                            *set = set.union(features::enabled(at));
+                        if let Some(at) = table.index(name) {
+                            *set = set.union(table.enabled(at));
                         }
                     }
                 }
