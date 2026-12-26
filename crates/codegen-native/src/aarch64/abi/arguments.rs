@@ -33,7 +33,9 @@ pub fn classify(r#type: Type, shape: AggregateShape) -> Result<Argument, Error> 
             )?)?
             .into());
         }
-        let piece = if shape.element == AggregateElement::F32 {
+        let piece = if shape.element == AggregateElement::F16 {
+            2
+        } else if shape.element == AggregateElement::F32 {
             4
         } else if shape.element == AggregateElement::F64 {
             8

@@ -1044,9 +1044,11 @@ explicit boundary and does not carry an object shape.
 - `mixed`: a nonuniform or otherwise unrepresented scalar composition.
 - `<element>x<count>`: recursively contains the stated number of scalar
   subobjects of one kind. Count is 1–65535. Elements are `i1`, `i8`, `u8`,
-  `i16`, `u16`, `i32`, `u32`, `i64`, `i128`, `f32`, `f64`, `f128`, `ptr`
-  and `v128`. Array elements and nonempty bases participate; union alternatives
-  are counted individually on wasm32. On the AArch64 profile, homogeneous union
+  `i16`, `u16`, `i32`, `u32`, `i64`, `i128`, `f16`, `f32`, `f64`, `f128`,
+  `ptr` and `v128`. The element `f16` is a 16-bit floating-point value of
+  either format, which the AArch64 profile states. LowIR has no scalar type
+  for one: its value is an `obj<2x2>`. Array elements and nonempty bases
+  participate; union alternatives are counted individually on wasm32. On the AArch64 profile, homogeneous union
   alternatives contribute their maximum count because they overlap. Ignore empty subobjects and unnamed bit-fields.
   A composition beyond this count range may conservatively state `mixed`.
 

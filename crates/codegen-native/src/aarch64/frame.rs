@@ -263,8 +263,10 @@ impl<'a> Selector<'a> {
                                 }
                             }
                             let required = inst.sub == kTailCall;
-                            let tail =
-                                required || (tail_safe && self.tail_compatible(inst, &layout));
+                            let tail = required
+                                || (tail_safe
+                                    && layout.convert.is_none()
+                                    && self.tail_compatible(inst, &layout));
                             layout.tail = tail;
                             has_tail |= tail && !required;
                             calls |= !tail;

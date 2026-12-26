@@ -53,6 +53,13 @@ impl<'p, 'a, 'u> UnitLowering<'p, 'a, 'u> {
             if self.aarch64_member_pointer_pair(ty) {
                 return Ok(shape(AggregateElement::Mixed, 0));
             }
+            // Either 16-bit format takes a vector register, as LLVM tells
+            // homogeneous aggregates by their members' size.
+            if is_aarch64(self.program_.target())
+                && matches!(SoftFloatOf(ty), SoftFloat::Half | SoftFloat::BFloat)
+            {
+                return Ok(shape(AggregateElement::F16, 1));
+            }
             if SoftFloatOf(ty) == SoftFloat::Quad
                 || (ty.kind == SemanticKind::Fundamental
                     && FloatingRepresentationForTarget(ty.fundamental, ty.layout_flags.target())

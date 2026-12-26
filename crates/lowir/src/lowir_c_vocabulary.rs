@@ -473,6 +473,7 @@ pub const CPPGM_ELEMENT_F64: CppgmAggregateElement = 13;
 pub const CPPGM_ELEMENT_F128: CppgmAggregateElement = 14;
 pub const CPPGM_ELEMENT_POINTER: CppgmAggregateElement = 15;
 pub const CPPGM_ELEMENT_VECTOR128: CppgmAggregateElement = 16;
+pub const CPPGM_ELEMENT_F16: CppgmAggregateElement = 17;
 pub type CppgmEightbyteClass = u32;
 pub const CPPGM_EIGHTBYTE_NONE: CppgmEightbyteClass = 0;
 pub const CPPGM_EIGHTBYTE_INTEGER: CppgmEightbyteClass = 1;

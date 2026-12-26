@@ -6,9 +6,11 @@ use super::aarch64_shrink_wrap_h::Epilogue;
 use super::allocation_cpp::Error;
 
 use super::function_ir_h::for_each_operand_const;
-use super::ir_symbol_model_h::{CAM_FIXED, CAM_VARIADIC, PPM_INDIRECT_RESULT, SBM_INTERNAL};
+use super::ir_symbol_model_h::{
+    AggregateElement, CAM_FIXED, CAM_VARIADIC, PPM_INDIRECT_RESULT, SBM_INTERNAL,
+};
 use super::lowir_instruction_h::{
-    BlockId, InstId, Instruction, SymbolId, TempId, Value, kNoId, kTailCall,
+    BlockId, InstId, Instruction, Parameter, Signature, SymbolId, TempId, Value, kNoId, kTailCall,
 };
 use super::lowir_model_h::IF_VOLATILE;
 use super::lowir_program_h::SymbolKind;
@@ -95,7 +97,8 @@ impl Selector<'_> {
         let mut displacement = 0;
         let general = arg.bank == Bank::General;
         let pair = self.level_ != 0 && general && arg.pieces == 2 && storage_bytes(r#type) == 16;
-        let simd_pair = self.level_ != 0 && arg.bank == Bank::Simd && arg.pieces >= 2;
+        let simd_pair =
+            self.level_ != 0 && arg.bank == Bank::Simd && arg.pieces >= 2 && arg.piece_bytes >= 4;
         let piece = if general { 8 } else { arg.piece_bytes };
         let place = self.type_of(object, r#type);
         if self.level_ != 0 && (general || simd_pair) && data_alignment(place) <= 16 {
@@ -200,6 +203,13 @@ impl Selector<'_> {
                                 Op::StrD
                             }
                         }
+                        2 => {
+                            if load {
+                                Op::LdrHalf
+                            } else {
+                                Op::StrHalf
+                            }
+                        }
                         _ => {
                             if load {
                                 Op::LdrS
@@ -291,6 +301,38 @@ impl Selector<'_> {
         Ok(())
     }
 
+    /// The instruction that does the work of a compiler runtime function
+    /// between `_Float16` and another type. Every Armv8-A processor has it, so
+    /// the platform's runtime library does not define the function. Its
+    /// argument and its result are both in the first vector register.
+    fn half_conversion(
+        &self,
+        inst: &Instruction,
+        signature: &Signature,
+        params: &[Parameter],
+    ) -> Option<Op> {
+        let half = AggregateElement::F16;
+        let converts = signature.boundary.result_shape.element == half
+            || params.iter().any(|p| p.metadata.shape.element == half);
+        if !converts || params.len() != 1 || !inst.ops[0].is(ValueKind::Symbol) {
+            return None;
+        }
+        let symbol = &self.program_.symbols[inst.ops[0].index as usize];
+        if symbol.kind != SymbolKind::FunctionDeclaration {
+            return None;
+        }
+        let name = match symbol.metadata.object {
+            0 => symbol.name,
+            object => object,
+        };
+        match self.program_.spelling_cstr(name).to_bytes() {
+            b"__extendhfsf2" => Some(Op::FcvtSH),
+            b"__truncsfhf2" => Some(Op::FcvtHS),
+            b"__truncdfhf2" => Some(Op::FcvtHD),
+            _ => None,
+        }
+    }
+
     pub(super) fn call_layout(&self, inst: &Instruction) -> Result<CallLayout, Error> {
         let signature = self.program_.call_signature(inst);
         let Some(signature) = signature.filter(|sig| {
@@ -315,6 +357,7 @@ impl Selector<'_> {
             saved_args: 0,
             preserved_callers: 0,
             saved_simd: 0,
+            convert: self.half_conversion(inst, signature, params),
         };
         call_argument_types(self.body_, inst, signature, params, &mut plan.types)?;
         let mut layout = Arguments::new(self.named_.darwin);
@@ -843,14 +886,18 @@ impl Selector<'_> {
         if ret.indirect {
             self.home_address(8, inst.result)?;
         }
-        if inst.ops[0].kind == ValueKind::Symbol {
-            self.out_
-                .reference(Op::Bl, Fixup::Call, inst.ops[0].index, 0, 0)?;
+        if let Some(convert) = layout.convert {
+            self.out_.emit(convert, 0, 0, 0, 0)?;
         } else {
-            let reg = self.operand_register(inst.ops[0], self.program_.pointer_type(), 10)?;
-            self.out_.emit(Op::Blr, 0, reg, 0, 0)?;
+            if inst.ops[0].kind == ValueKind::Symbol {
+                self.out_
+                    .reference(Op::Bl, Fixup::Call, inst.ops[0].index, 0, 0)?;
+            } else {
+                let reg = self.operand_register(inst.ops[0], self.program_.pointer_type(), 10)?;
+                self.out_.emit(Op::Blr, 0, reg, 0, 0)?;
+            }
+            self.record_call(inst)?;
         }
-        self.record_call(inst)?;
         if projected
             || inst.result == kNoId
             || ret.indirect

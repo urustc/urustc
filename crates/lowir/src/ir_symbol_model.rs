@@ -860,9 +860,10 @@ impl AggregateElement {
     pub const F128: Self = Self(14);
     pub const Pointer: Self = Self(15);
     pub const Vector128: Self = Self(16);
+    pub const F16: Self = Self(17);
 }
 
-pub const kAggregateElementCount: u32 = AggregateElement::Vector128.0 as u32 + 1;
+pub const kAggregateElementCount: u32 = AggregateElement::F16.0 as u32 + 1;
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct AggregateShape {
@@ -888,7 +889,7 @@ impl Eq for AggregateShape {}
 pub fn spelling_AggregateElement(element: AggregateElement) -> &'static CStr {
     const NAMES: [&CStr; kAggregateElementCount as usize] = [
         c"", c"empty", c"mixed", c"i1", c"i8", c"u8", c"i16", c"u16", c"i32", c"u32", c"i64",
-        c"i128", c"f32", c"f64", c"f128", c"ptr", c"v128",
+        c"i128", c"f32", c"f64", c"f128", c"ptr", c"v128", c"f16",
     ];
     NAMES[element.0 as usize]
 }

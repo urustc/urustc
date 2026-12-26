@@ -1,6 +1,6 @@
 //! Frame, exception, placement and edge-query state.
 use super::aarch64_abi_h::{Argument, Arguments};
-use super::aarch64_mir_h::{BitTest, BranchEstimate, Function};
+use super::aarch64_mir_h::{BitTest, BranchEstimate, Function, Op};
 use super::aarch64_shrink_wrap_h::FrameCode;
 use super::lowir_instruction_h::Value;
 use super::lowir_program_h::{FunctionBody, Program, Signature};
@@ -131,6 +131,8 @@ pub(super) struct CallLayout {
     pub(super) saved_args: u16,
     pub(super) preserved_callers: u32,
     pub(super) saved_simd: u32,
+    /// The instruction that takes the call's place.
+    pub(super) convert: Option<Op>,
 }
 
 impl Selector<'_> {

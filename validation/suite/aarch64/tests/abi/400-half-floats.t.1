@@ -1,0 +1,79 @@
+typedef _Float16 Half;
+struct One { Half a; };
+struct Three { Half lane[3]; };
+struct Nested { One first; Half rest[3]; };
+struct Five { Half lane[5]; };
+struct Mixed { Half a; int b; };
+union Either { Half a; Half b[2]; };
+
+extern "C" Three peer_turn(Three t) { return Three{{t.lane[2], t.lane[0], t.lane[1]}}; }
+extern "C" Nested peer_nested(Nested n) {
+    return Nested{{n.rest[2]}, {n.rest[1], n.rest[0], n.first.a}};
+}
+extern "C" Five peer_five(Five f) {
+    return Five{{f.lane[4], f.lane[3], f.lane[2], f.lane[1], f.lane[0]}};
+}
+extern "C" Mixed peer_mixed(Mixed m) { return Mixed{(Half)m.b, (int)m.a}; }
+extern "C" Either peer_either(Either e) {
+    Either swapped;
+    swapped.b[0] = e.b[1];
+    swapped.b[1] = e.b[0];
+    return swapped;
+}
+extern "C" int peer_tail(int count, ...) {
+    __builtin_va_list list;
+    __builtin_va_start(list, count);
+    int sum = 0;
+    for (int i = 0; i < count; ++i) {
+        Three t = __builtin_va_arg(list, Three);
+        Five f = __builtin_va_arg(list, Five);
+        sum += int(t.lane[0]) + int(t.lane[2]) * 2 + int(f.lane[4]) * 4;
+    }
+    __builtin_va_end(list);
+    return sum;
+}
+
+extern "C" float widen(Half);
+extern "C" double widen_twice(Half);
+extern "C" Half narrow(float);
+extern "C" Half narrow_double(double);
+extern "C" Half scale(Half, Half);
+extern "C" Three turn(Three);
+extern "C" Nested nested(Nested);
+extern "C" Five five(Five);
+extern "C" Mixed mixed(Mixed);
+extern "C" Either either(Either);
+extern "C" int after_eight(Half, Half, Half, Half, Half, Half, Half, Half,
+                           Half, Three, Mixed, int);
+extern "C" int tail(int, ...);
+extern "C" int call_peers();
+
+int main() {
+    if (widen((Half)1.5f) != 1.5f || widen_twice((Half)-0.25f) != -0.25) return 1;
+    // 1 + 2^-11 is halfway to the next value and rounds to even. As a double
+    // it can lie just above, which rounding to float first would lose.
+    if (narrow(1.00048828125f) != (Half)1.0f) return 2;
+    if (narrow_double(0x1.0020000000001p+0) != (Half)0x1.004p+0f) return 3;
+    if (scale((Half)3.0f, (Half)2.0f) != (Half)6.5f) return 4;
+    Three t = turn(Three{{1, 2, 3}});
+    if (t.lane[0] != 3 || t.lane[1] != 1 || t.lane[2] != 2) return 5;
+    Nested n = nested(Nested{{1}, {2, 3, 4}});
+    if (n.first.a != 4 || n.rest[0] != 3 || n.rest[1] != 2 || n.rest[2] != 1) return 6;
+    Five f = five(Five{{1, 2, 3, 4, 5}});
+    if (f.lane[0] != 5 || f.lane[1] != 4 || f.lane[4] != 1) return 7;
+    Mixed m = mixed(Mixed{6, 7});
+    if (m.a != 7 || m.b != 6) return 8;
+    Either e;
+    e.b[0] = 8;
+    e.b[1] = 9;
+    e = either(e);
+    if (e.b[0] != 9 || e.b[1] != 8) return 9;
+    if (after_eight(1, 0, 0, 0, 0, 0, 0, 2, 3, Three{{0, 0, 4}}, Mixed{0, 5}, 6) !=
+        1 + 4 + 12 + 32 + 80 + 192) return 10;
+    Three a = {{1, 0, 2}};
+    Five b = {{0, 0, 0, 0, 3}};
+    if (tail(4, a, b, a, b, a, b, a, b) != 4 * 17) return 11;
+    int peers = call_peers();
+    if (peers) return 20 + peers;
+    return 47;
+}

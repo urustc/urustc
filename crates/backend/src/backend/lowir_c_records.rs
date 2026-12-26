@@ -187,7 +187,8 @@ impl CppgmLowir {
             }
             let units = elements as u32 * u32::from(part.count);
             let lane_bytes = match part.element {
-                AggregateElement::F32 => 4u32,
+                AggregateElement::F16 => 2u32,
+                AggregateElement::F32 => 4,
                 AggregateElement::F64 => 8,
                 AggregateElement::Vector128 => 16,
                 _ => 0,

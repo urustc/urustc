@@ -70,12 +70,17 @@ Provide headers under a directory the module can read. See the
 
 ## LowIR library and linker garbage collection
 
-Starting with v0.16.0, the library reports ABI 7. It accepts modules created
-for ABI levels 2 through 7 with their existing target restrictions. Clients
-that check for exactly 6 need to update that check and their library pin
+Starting with v0.17.0, the library reports ABI 8. It accepts modules created
+for ABI levels 2 through 8 with their existing target restrictions. Clients
+that check for exactly 7 need to update that check and their library pin
 together.
 
-ABI 7 adds fused multiply-add for x86-64: the vector operations
+ABI 8 adds `CPPGM_ELEMENT_F16`, the aggregate element of a 16-bit
+floating-point value for AArch64. An object of two bytes, or a record of up to
+four, with this element crosses a call in vector registers. An older library
+rejects the element.
+
+ABI 7 came with v0.16.0. It adds fused multiply-add for x86-64: the vector operations
 `CPPGM_VECTOR_FMADDPS` and `CPPGM_VECTOR_FMADDPD`, and the scalar operation that
 AArch64 already had. Test the processor for FMA3 before the program reaches
 one. An older library rejects these instructions, so a client that uses them

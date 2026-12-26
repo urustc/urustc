@@ -3,7 +3,7 @@
 /* urustc retains the complete ABI 2–5 construction and compilation API. */
 #include "lowir_abi5.h"
 #undef CPPGM_LOWIR_ABI_VERSION
-#define CPPGM_LOWIR_ABI_VERSION 7u
+#define CPPGM_LOWIR_ABI_VERSION 8u
 
 #ifdef __cplusplus
 extern "C" {
@@ -27,6 +27,14 @@ enum
 	CPPGM_SHAPE_FUSED = 10,
 	CPPGM_VECTOR_FMADDPS = 214,
 	CPPGM_VECTOR_FMADDPD = 215
+};
+
+/* Since ABI 8, for AArch64 targets. The CppgmAggregateElement of a 16-bit
+ * floating-point value: an object of two bytes, or a record of up to four,
+ * with this element crosses a call in vector registers. */
+enum
+{
+	CPPGM_ELEMENT_F16 = 17
 };
 
 /* Since ABI 6. Same ownership, error and single-use rules as cppgm_lowir_compile.

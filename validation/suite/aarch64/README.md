@@ -13,6 +13,12 @@ Implement the little-endian Armv8-A targets in the existing compiler after PA34 
    and stack arguments, homogeneous floating records, variadic calls and
    indirect results. Add floating-point and NEON operations and check the
    signed and unsigned cases.
+   A `_Float16` travels in a vector register too, and a record of one to
+   four of them is homogeneous. Its LowIR is an object with the shape
+   `f16x<count>`, and each member moves as two bytes. A record of five is
+   not homogeneous and takes general registers. Select `fcvt` for the runtime
+   conversions `__extendhfsf2`, `__truncsfhf2` and `__truncdfhf2`: libgcc
+   does not define them for Arm.
    Use the Linux container alignment for unnamed bit-fields, including
    the natural alignment of zero-width fields in packed records. On both
    Arm targets, a nonzero unnamed integer bit-field makes an otherwise

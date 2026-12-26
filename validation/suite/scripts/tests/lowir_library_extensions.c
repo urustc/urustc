@@ -1,6 +1,7 @@
 /* Client of the LowIR library's ABI version 3 additions: boundary and symbol
  * metadata, argument facts, assembly templates and debug information. The case
- * "fused" builds ABI version 7's fused multiply-add for x86-64 instead.
+ * "fused" builds ABI version 7's fused multiply-add for x86-64 instead, and
+ * "half" ABI version 8's half-precision aggregates for AArch64.
  * scripts/tests/test_lowir_library_extensions.py builds and runs it.
  *
  *   client <object> <text> <level> <case> <target> <release>
@@ -379,6 +380,26 @@ static void wide_identity(const char* name, uint8_t classes, CppgmType type)
 	check(cppgm_lowir_body_commit(module, symbol, &counts, 1));
 }
 
+/* function @name(%x : type [shape=f16x<count>]) -> type [result_shape=f16x<count>]: x */
+static void half_identity(const char* name, CppgmType type, uint16_t count)
+{
+	CppgmParameter parameter = { 0 };
+	parameter.type = type;
+	parameter.shape_element = CPPGM_ELEMENT_F16;
+	parameter.shape_count = count;
+	CppgmBoundary boundary = { 0 };
+	boundary.result_shape_element = CPPGM_ELEMENT_F16;
+	boundary.result_shape_count = count;
+	uint32_t signature = id(cppgm_lowir_boundary(module, type, &parameter, 1, &boundary));
+	uint32_t symbol = id(cppgm_lowir_symbol(module, name, (uint32_t)strlen(name)));
+	check(cppgm_lowir_function(module, symbol, signature, CPPGM_BINDING_STRONG, CPPGM_FUNCTION_DEFINITION));
+	LowirBodyCounts counts = { 1, 0, 0, 0, 1 };
+	LowirBodyBuffers buffers = reserve(symbol, counts);
+	buffers.instructions[0] = instruction(CPPGM_OP_RETURN, CPPGM_NO_ID, type);
+	buffers.instructions[0].ops[0] = value(CPPGM_VALUE_TEMP, 0);
+	check(cppgm_lowir_body_commit(module, symbol, &counts, 1));
+}
+
 /* function @name(%a : type, %b : type, %c : type) -> type: a * b + c, rounded once */
 static void fused(const char* name, CppgmType type, uint8_t op, uint8_t sub)
 {
@@ -433,6 +454,12 @@ int main(int argc, char** argv)
 		fused("ext_fma", CPPGM_TYPE_F64, CPPGM_OP_FUSED_MULTIPLY_ADD, 0);
 		fused("ext_fmaddps", CPPGM_TYPE_V128, CPPGM_OP_VECTOR, CPPGM_VECTOR_FMADDPS);
 		fused("ext_fmaddpd", CPPGM_TYPE_V128, CPPGM_OP_VECTOR, CPPGM_VECTOR_FMADDPD);
+		return finish(argv);
+	}
+	if (strcmp(argv[4], "half") == 0)
+	{
+		half_identity("ext_half", OBJECT(2, 1), 1);
+		half_identity("ext_half4", OBJECT(8, 1), 4);
 		return finish(argv);
 	}
 	file = cppgm_lowir_debug_file(module, NAME("ext.c"));

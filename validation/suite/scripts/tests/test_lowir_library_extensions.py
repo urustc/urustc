@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The LowIR library's ABI version 3 additions: metadata, argument facts, assembly templates and debug information.
-One case covers the fused multiply-add for x86-64 of version 7.
+One case covers the fused multiply-add for x86-64 of version 7, one the half-precision aggregates of version 8.
 
 The client builds one module through the C interface. The library's object must equal the object that cppgm
 makes from the text the library writes, and the program linked from it must run.
@@ -137,6 +137,18 @@ class LibraryExtensionsTest(unittest.TestCase):
         result = self.client_run('fused-arm', 0, 'fused', AARCH64_LINUX)
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn('fused vector operations require an x86-64 target', result.stdout)
+
+    def test_half_precision_aggregates(self):
+        for level in range(4):
+            name = 'half-%d' % level
+            result = self.client_run(name, level, 'half', AARCH64_LINUX)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            text, replayed = self.out / (name + '.lowir'), self.out / (name + '.replayed.o')
+            for words in ('[shape=f16x1]', 'result_shape=f16x1', '[shape=f16x4]', 'result_shape=f16x4'):
+                self.assertIn(words, text.read_text())
+            compiled = run([COMPILER, '--target=aarch64-linux-gnu', '-O%d' % level, '-c', text, '-o', replayed])
+            self.assertEqual(compiled.returncode, 0, compiled.stdout)
+            self.assertEqual((self.out / (name + '.o')).read_bytes(), replayed.read_bytes())
 
     def test_wide_vector_boundary_records(self):
         for level in (0, 3):

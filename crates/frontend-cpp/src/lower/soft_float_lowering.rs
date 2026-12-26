@@ -27,6 +27,7 @@ use super::integral_arithmetic_h::{IntegralKind, IntegralKindOf};
 use super::interchange_float_h::{
     InterchangeFormat, RoundInterchangeValue, kBFloat16, kBinary16, kBinary128,
 };
+use super::lowir_aggregate_shape_h::shape;
 use super::lowir_types_h::{Type as IrType, TypeKind as IrKind};
 use super::program_lowering_h::{SoftFloatHelper, SoftFloatOf, StaticValue, StaticValueKind};
 use super::semantic_types_h::{Type, TypeKind};
@@ -897,6 +898,16 @@ const kSoftFloat: [SoftFloatSpec; 49] = [
     },
 ];
 const _: [(); SoftFloatHelper::Count as usize] = [(); kSoftFloat.len()];
+/// The shape of a helper's parameter or result: a `_Float16` has one on
+/// AArch64 alone, where it takes a vector register.
+fn SpecShape(code: u8, target: Target) -> AggregateShape {
+    match code {
+        b'q' if needs_aggregate_shape(target) => shape(AggregateElement::F128, 1),
+        b'h' | b'b' if is_aarch64(target) => shape(AggregateElement::F16, 1),
+        _ => AggregateShape::default(),
+    }
+}
+
 pub(super) fn SpecType(code: u8, target: Target) -> IrType {
     match code {
         b'h' | b'b' => IrType::object(2, 1),
@@ -1026,11 +1037,8 @@ impl ProgramLowering<'_> {
                 } else {
                     self.soft_float_classes(SpecKind(spec.parameters[i as usize]))
                 };
-            if needs_aggregate_shape(self.program_.target()) && spec.parameters[i as usize] == b'q'
-            {
-                parameter.metadata.shape.count = 1;
-                parameter.metadata.shape.element = AggregateElement::F128;
-            }
+            parameter.metadata.shape =
+                SpecShape(spec.parameters[i as usize], self.program_.target());
             crate::compat::cpp_try!(self.program_.push_parameter(parameter));
         }
         signature.parameter_count = count;
@@ -1040,10 +1048,7 @@ impl ProgramLowering<'_> {
         } else {
             self.soft_float_classes(SpecKind(spec.result))
         };
-        if needs_aggregate_shape(self.program_.target()) && spec.result == b'q' {
-            signature.boundary.result_shape.count = 1;
-            signature.boundary.result_shape.element = AggregateElement::F128;
-        }
+        signature.boundary.result_shape = SpecShape(spec.result, self.program_.target());
         signature.boundary.unwind = CUM_NO;
         let id = crate::compat::cpp_try!(self.program_.add_signature(&signature));
         crate::compat::cpp_try!(self.program_.declare_function(

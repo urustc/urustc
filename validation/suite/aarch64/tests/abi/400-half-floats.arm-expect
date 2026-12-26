@@ -1,0 +1,14 @@
+{
+  "source": true,
+  "units": [
+    "400-half-floats.t.1"
+  ],
+  "llvm_interop": true,
+  "commands": [
+    {
+      "exit": 47,
+      "stdout": ""
+    }
+  ],
+  "relocation": "R_AARCH64_CALL26"
+}

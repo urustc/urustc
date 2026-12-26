@@ -34,11 +34,11 @@ Give the student the mechanisms needed to express an answer. Withhold the code t
 
 ## What PA39 can and cannot prove
 
-The 118 top-level PA39 cases in [the urustc suite](../validation/suite/aarch64/tests/) break down as follows. Reproduce this table with `python3 tools/arm_cases.py` or list the units, flags, targets and test requirements with `--json`.
+The 119 top-level PA39 cases in [the urustc suite](../validation/suite/aarch64/tests/) break down as follows. Reproduce this table with `python3 tools/arm_cases.py` or list the units, flags, targets and test requirements with `--json`.
 
 | PA39 group | Source | LowIR |
 | --- | ---: | ---: |
-| abi | 10 | 0 |
+| abi | 11 | 0 |
 | control | 12 | 3 |
 | link | 10 | 0 |
 | memory | 1 | 0 |

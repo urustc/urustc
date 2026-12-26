@@ -190,7 +190,15 @@ fn floating_effects(ins: &Instruction, e: &mut Effects) -> bool {
             e.fp_use = fp(ins.rn) | fp(ins.rm) | fp(ra_of(ins));
             true
         }
-        Op::Fneg | Op::Fabs | Op::Fsqrt | Op::FcvtDS | Op::FcvtSD | Op::FmovFP => {
+        Op::Fneg
+        | Op::Fabs
+        | Op::Fsqrt
+        | Op::FcvtDS
+        | Op::FcvtSD
+        | Op::FcvtSH
+        | Op::FcvtHS
+        | Op::FcvtHD
+        | Op::FmovFP => {
             e.fp_def = fp(ins.rd);
             e.fp_use = fp(ins.rn);
             true
@@ -602,6 +610,22 @@ const MEMORY_FORMS: &[MemoryForm] = &[
         load: false,
         simd: false,
         pair: true,
+        unscaled: false,
+        indexed: false,
+    },
+    MemoryForm {
+        op: Op::LdrHalf,
+        load: true,
+        simd: true,
+        pair: false,
+        unscaled: false,
+        indexed: false,
+    },
+    MemoryForm {
+        op: Op::StrHalf,
+        load: false,
+        simd: true,
+        pair: false,
         unscaled: false,
         indexed: false,
     },
