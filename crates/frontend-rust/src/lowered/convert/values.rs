@@ -7,6 +7,7 @@
 //! of the text [`crate::lowered::text`] writes, so both ways compile one
 //! program.
 
+use crate::configuration::Platform;
 use crate::lowered::{BinOp, Classes, ConvOp, Element, Lit, LitKind, Pred, Ty, UnOp};
 use urc_lowir::ir_symbol_model_h::{AggregateElement, AggregateShape};
 use urc_lowir::lowir_instruction_h::Literal;
@@ -113,10 +114,13 @@ pub fn kind(ty: Ty) -> TypeKind {
     }
 }
 
-/// The type of scalar `ty`.
+/// The type of scalar `ty` on platform `on`, which a pointer's width follows.
 #[inline]
-pub fn scalar(ty: Ty) -> Type {
-    Type(u64::from(kind(ty).0))
+pub fn scalar(ty: Ty, on: Platform) -> Type {
+    match ty {
+        Ty::Ptr => Type::pointer(on.word() as u32),
+        _ => Type(u64::from(kind(ty).0)),
+    }
 }
 
 /// `obj<SIZExALIGN>`.

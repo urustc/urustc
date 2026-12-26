@@ -227,11 +227,11 @@ impl Lower<'_> {
         Ok(())
     }
 
-    /// The entry's `main` takes its name once every procedure is lowered:
-    /// a declaration or definition already named `main` conflicts with it
-    /// at the first function body's root.
+    /// The entry's `main` takes its name ([`Platform::entry`]) once every
+    /// procedure is lowered: a declaration or definition that has it already
+    /// conflicts with it at the first function body's root.
     pub(super) fn link_entry(&mut self) -> LResult<()> {
-        match self.link("main", false, vec![ENTRY_KEY], SYM_MAIN) {
+        match self.link(self.platform.entry(), false, vec![ENTRY_KEY], SYM_MAIN) {
             Err(message) => Err(self.first_body_error(message)),
             Ok(_) => Ok(()),
         }
@@ -426,8 +426,8 @@ impl Lower<'_> {
     /// library's in this unit: a definition owns it, or a declaration
     /// of another signature ([`super::memkernel`]).
     pub(super) fn link_memory(&mut self, sym: Sym) -> Option<bool> {
-        let (name, params, result) =
-            crate::lowered::MEMORY_KERNELS[(sym - crate::lowered::SYM_MEMORY) as usize];
+        let name = crate::lowered::MEMORY_KERNELS[(sym - crate::lowered::SYM_MEMORY) as usize].0;
+        let (params, result) = crate::lowered::memory_signature(sym, self.platform);
         let mut key: Vec<u64> = params.iter().map(|&ty| ty as u64).collect();
         key.extend([u64::MAX, result as u64, 0]);
         match self.link(name, false, key, sym) {

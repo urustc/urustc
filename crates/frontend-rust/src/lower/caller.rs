@@ -466,7 +466,7 @@ impl Lower<'_> {
             || v.count < 3
             || field(1) != ty::U32
             || field(2) != ty::U32
-            || self.typed.layouts.get(field(0)).size != 16
+            || self.typed.layouts.get(field(0)).size != self.wide_shape().0
         {
             return None;
         }

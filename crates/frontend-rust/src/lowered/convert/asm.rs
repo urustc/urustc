@@ -201,16 +201,16 @@ pub(super) fn contexts(asm: &InlineAsm) -> Vec<Ctx> {
 }
 
 /// A source assembly block's tables and header.
-fn inline(asm: &InlineAsm) -> Result<(Tables, Template), String> {
+fn inline(asm: &InlineAsm, on: Platform) -> Result<(Tables, Template), String> {
     let mut tables = Tables::default();
     for o in &asm.operands {
         let ty = match (o.ty, o.bytes) {
-            (Some(ty), _) => values::scalar(ty),
+            (Some(ty), _) => values::scalar(ty, on),
             (None, 2) => values::object((2, 2)),
             (None, 8) => values::object((8, 8)),
             (None, 32) => values::object((32, 32)),
             (None, 64) => values::object((64, 64)),
-            (None, _) => values::scalar(Ty::V128),
+            (None, _) => values::scalar(Ty::V128, on),
         };
         let index = |at: u32| if at == crate::names::NONE { NO_ID } else { at };
         let operand = Operand {
@@ -293,7 +293,7 @@ impl Encoder<'_, '_, '_> {
             let mut tables = Tables::default();
             let header = match asm {
                 Assembly::Inline(inline_at) => {
-                    let (made, header) = inline(&p.inline_asms[inline_at as usize])?;
+                    let (made, header) = inline(&p.inline_asms[inline_at as usize], p.platform)?;
                     tables = made;
                     header
                 }
@@ -305,7 +305,7 @@ impl Encoder<'_, '_, '_> {
                         ..Operand::default()
                     };
                     tables.operand(
-                        values::scalar(Ty::Ptr),
+                        values::scalar(Ty::Ptr, p.platform),
                         operand,
                         (AL_REGISTER, false),
                         &offered(AsmRegs::general(p.platform))?,

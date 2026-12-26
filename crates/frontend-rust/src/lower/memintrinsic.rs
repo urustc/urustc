@@ -82,7 +82,9 @@ impl Lower<'_> {
                     self.move_to(frame, t, x, ptr, node)?;
                     (Some(ptr), NONE)
                 }
-                Some(Repr::Obj { size: 8, .. }) if self.f.val_slots[b as usize] != NONE => {
+                Some(Repr::Obj { size, .. })
+                    if size == self.word_size() && self.f.val_slots[b as usize] != NONE =>
+                {
                     let slot = self.f.val_slots[b as usize];
                     let ptr = self.load(Ty::Ptr, slot);
                     self.move_to(frame, t, x, ptr, node)?;

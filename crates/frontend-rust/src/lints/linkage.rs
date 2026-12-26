@@ -26,7 +26,9 @@
 
 use super::{LResult, Lint, LintError, Linter};
 use crate::attr::{AttrInput, Safety};
+use crate::configuration::Platform;
 use crate::literal::Literal;
+use crate::lowered::hostimport;
 use crate::names::{DefKind, FxMap, NONE, ScopeKind, walk};
 use crate::syntax::{GenericKind, Item, ItemKind, Kind, NodeId};
 use crate::tree::Forest;
@@ -539,45 +541,16 @@ pub struct NativeLibrary {
 /// The native libraries the crate's external blocks link, in collection
 /// order, each name and kind once.
 pub fn native_libraries(linter: &Linter<'_>) -> LResult<Vec<NativeLibrary>> {
-    use crate::attr::AttrKind;
     let k = linter.k;
     let mut found: Vec<NativeLibrary> = Vec::new();
     for &(file, node, _) in &k.extern_blocks {
-        let source = &k.files[file as usize];
-        let forest = source.ast.attr_forest();
-        let src = &source.text;
         for effect in linter.wrapper_attrs(file, node)?.iter() {
-            let AttrKind::Normal(item) = effect.attr.kind else {
-                continue;
-            };
-            let AttrInput::Group(group) = item.input else {
-                continue;
-            };
-            if !item.path.is_word(forest, src, "link") {
-                continue;
-            }
             let (mut name, mut is_static) = (None, false);
-            let children = forest.children(group);
-            let mut start = children.start;
-            while start < children.end {
-                let end = forest.find_sibling(start, children.end, crate::lexer::Punct::Comma);
-                let key = crate::tree::ident_name(src, forest.node(start)).map(|(key, _)| key);
-                let value = (end > start + 2
-                    && forest.node(start + 1).is_punct(crate::lexer::Punct::Eq))
-                .then(|| {
-                    linter
-                        .expanded
-                        .state
-                        .attr_string(&source.ast, src, file, (start + 2, end))
-                })
-                .flatten();
-                match (key, value) {
-                    (Some("name"), Some(value)) => name = Some(value),
-                    (Some("kind"), Some(value)) => is_static = value == "static",
-                    _ => {}
-                }
-                start = end + 1;
-            }
+            link_arguments(linter, file, &effect.attr, |key, value| match key {
+                "name" => name = Some(value),
+                "kind" => is_static = value == "static",
+                _ => {}
+            });
             let Some(name) = name.filter(|name| !name.is_empty()) else {
                 continue;
             };
@@ -594,6 +567,79 @@ pub fn native_libraries(linter: &Linter<'_>) -> LResult<Vec<NativeLibrary>> {
         }
     }
     Ok(found)
+}
+
+/// Gives `each` the `key = "value"` arguments of `attr` of unit `file`, if it
+/// is a `#[link(..)]`.
+fn link_arguments(
+    linter: &Linter<'_>,
+    file: u32,
+    attr: &crate::attr::Attr,
+    mut each: impl FnMut(&str, String),
+) {
+    let source = &linter.k.files[file as usize];
+    let forest = source.ast.attr_forest();
+    let src = &source.text;
+    let crate::attr::AttrKind::Normal(item) = attr.kind else {
+        return;
+    };
+    let AttrInput::Group(group) = item.input else {
+        return;
+    };
+    if !item.path.is_word(forest, src, "link") {
+        return;
+    }
+    let children = forest.children(group);
+    let mut start = children.start;
+    while start < children.end {
+        let end = forest.find_sibling(start, children.end, crate::lexer::Punct::Comma);
+        let key = crate::tree::ident_name(src, forest.node(start)).map(|(key, _)| key);
+        let value = (end > start + 2 && forest.node(start + 1).is_punct(crate::lexer::Punct::Eq))
+            .then(|| {
+                linter
+                    .expanded
+                    .state
+                    .attr_string(&source.ast, src, file, (start + 2, end))
+            })
+            .flatten();
+        if let (Some(key), Some(value)) = (key, value) {
+            each(key, value);
+        }
+        start = end + 1;
+    }
+}
+
+/// Names the functions of each external block that a WebAssembly module
+/// imports from the module `#[link(wasm_import_module = "..")]` states
+/// ([`hostimport`]). Another platform ignores the argument.
+pub fn name_host_imports(linter: &mut Linter<'_>) -> LResult<()> {
+    let k = linter.k;
+    if linter.expanded.state.config.platform != Platform::Wasm32Wasi {
+        return Ok(());
+    }
+    let mut modules: FxMap<(u32, u32), String> = FxMap::default();
+    for &(file, node, _) in &k.extern_blocks {
+        for effect in linter.wrapper_attrs(file, node)?.iter() {
+            link_arguments(linter, file, &effect.attr, |key, value| {
+                if key == "wasm_import_module" {
+                    modules.entry((file, node)).or_insert(value);
+                }
+            });
+        }
+    }
+    if modules.is_empty() {
+        return Ok(());
+    }
+    for (&def, &block) in &k.foreign {
+        let d = &k.defs[def as usize];
+        if d.kind == DefKind::Function
+            && let Some(module) = modules.get(&(d.file, block))
+        {
+            let name = hostimport::symbol(module, linter.linkage.symbol(k, def));
+            linter.linkage.names.insert(def, name.into_boxed_str());
+        }
+    }
+    Ok(())
 }
 
 /// The configuration of whole-graph crate `krate` (0 or `1 + i`): a

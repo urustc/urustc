@@ -15,7 +15,7 @@
 //! the very copy being lowered. The caller then writes its loop.
 
 use super::Lower;
-use crate::lowered::{Function, Inst, MEMORY_KERNELS, Operand, SYM_MEMORY, Sym};
+use crate::lowered::{Function, Inst, MEMORY_KERNELS, Operand, SYM_MEMORY, Sym, memory_signature};
 
 /// A memory function's state in [`super::Demand::memory`]: not yet
 /// asked for, the C library's here, or another's.
@@ -67,7 +67,7 @@ impl Lower<'_> {
 
     /// Memory function `sym`'s declaration.
     pub(super) fn memory_kernel(&mut self, sym: Sym) {
-        let (_, params, result) = MEMORY_KERNELS[(sym - SYM_MEMORY) as usize];
+        let (params, result) = memory_signature(sym, self.platform);
         let at = self.p.types.len() as u32;
         self.p.types.extend_from_slice(&params);
         self.p.functions.push(Function {

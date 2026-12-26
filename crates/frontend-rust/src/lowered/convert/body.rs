@@ -201,17 +201,6 @@ impl Scratch {
         instruction(op, ty, NO_ID, self.block)
     }
 
-    /// An instruction that defines `%t<dst>`.
-    #[inline(always)]
-    fn defining(&self, op: Opcode, ty: Ty, dst: u32) -> Instruction {
-        instruction(
-            op,
-            values::scalar(ty),
-            held(&self.temps, self.epoch, dst),
-            self.block,
-        )
-    }
-
     /// A literal of the body and the value naming it.
     #[inline(always)]
     fn literal(&mut self, (kind, float_kind, bits): Encoded) -> Value {
@@ -269,13 +258,24 @@ impl Encoder<'_, '_, '_> {
 }
 
 impl BodyWriter<'_> {
+    /// An instruction that defines `%t<dst>`.
+    #[inline(always)]
+    fn defining(&self, op: Opcode, ty: Ty, dst: u32) -> Instruction {
+        instruction(
+            op,
+            values::scalar(ty, self.p.platform),
+            held(&self.body.temps, self.body.epoch, dst),
+            self.body.block,
+        )
+    }
+
     pub(super) fn body(&mut self, f: &Function) -> (u32, BodyParts) {
         let result = self
             .p
             .fn_abis
             .get(f.abi as usize)
             .and_then(|a| a.ret)
-            .map(|obj| Encoder::result(f.ret, Some(obj)));
+            .map(|obj| Encoder::result(f.ret, Some(obj), self.p.platform));
         let p = self.p;
         let blocks = &p.blocks[f.blocks as usize..f.blocks_end as usize];
         let temps = self.body.number(p, blocks, f.param_count);
@@ -296,7 +296,7 @@ impl BodyWriter<'_> {
                 obj += 1;
                 values::object(p.objs[obj - 1])
             } else {
-                values::scalar(ty)
+                values::scalar(ty, self.p.platform)
             };
             self.body.slots.push(Slot {
                 name: 0,
@@ -364,17 +364,17 @@ impl BodyWriter<'_> {
         let pointer = Ctx::of(Ty::Ptr);
         let record = match *inst {
             Inst::Unary { dst, op, ty, a } => {
-                let mut record = self.body.defining(Opcode::Unary, ty, dst);
+                let mut record = self.defining(Opcode::Unary, ty, dst);
                 record.sub = values::unary(op);
                 return self.typed(record, ty, &[a]);
             }
             Inst::Binary { dst, op, ty, a, b } => {
-                let mut record = self.body.defining(Opcode::Binary, ty, dst);
+                let mut record = self.defining(Opcode::Binary, ty, dst);
                 (record.sub, record.flags) = values::binary(op);
                 return self.typed(record, ty, &[a, b]);
             }
             Inst::Vector { dst, op, a, b } => {
-                let mut record = self.body.defining(Opcode::Vector, op.result(), dst);
+                let mut record = self.defining(Opcode::Vector, op.result(), dst);
                 record.sub = op.op.0;
                 if op.takes_immediate() {
                     record.ops[2] = (self.body)
@@ -388,7 +388,7 @@ impl BodyWriter<'_> {
                 double,
                 args,
             } => {
-                let mut record = self.body.defining(Opcode::FusedMultiplyAdd, ty, dst);
+                let mut record = self.defining(Opcode::FusedMultiplyAdd, ty, dst);
                 if ty == Ty::V128 {
                     let op = crate::lowered::fused(double);
                     (record.op, record.sub) = (Opcode::Vector, op.0);
@@ -403,7 +403,7 @@ impl BodyWriter<'_> {
                 a,
                 b,
             } => {
-                let mut record = self.body.defining(Opcode::Compare, ty, dst);
+                let mut record = self.defining(Opcode::Compare, ty, dst);
                 record.sub = values::compare(pred);
                 return self.typed(record, ty, &[a, b]);
             }
@@ -414,42 +414,44 @@ impl BodyWriter<'_> {
                 from,
                 a,
             } => {
-                let mut record = self.body.defining(Opcode::Convert, to, dst);
+                let mut record = self.defining(Opcode::Convert, to, dst);
                 (record.sub, record.flags) = values::convert(op);
-                record.immediate = values::scalar(from).0 as i64;
+                record.immediate = values::scalar(from, self.p.platform).0 as i64;
                 return self.typed(record, from, &[a]);
             }
             Inst::Copy { dst, ty, a } => {
-                return self.typed(self.body.defining(Opcode::Copy, ty, dst), ty, &[a]);
+                return self.typed(self.defining(Opcode::Copy, ty, dst), ty, &[a]);
             }
             Inst::NonNull { dst, a } => {
-                let mut record = self.body.defining(Opcode::Copy, Ty::Ptr, dst);
+                let mut record = self.defining(Opcode::Copy, Ty::Ptr, dst);
                 record.flags = IF_NONNULL.0;
                 return self.typed(record, Ty::Ptr, &[a]);
             }
             Inst::Load { dst, ty, slot } => {
-                let mut record = self.body.defining(Opcode::Load, ty, dst);
+                let mut record = self.defining(Opcode::Load, ty, dst);
                 record.ops[0] = Value::slot(slot);
                 record
             }
             Inst::Store { ty, value, slot } => {
-                let mut record = self.body.plain(Opcode::Store, values::scalar(ty));
+                let mut record = self
+                    .body
+                    .plain(Opcode::Store, values::scalar(ty, self.p.platform));
                 record.ops[0] = self.value(value, Ctx::of(ty), Some(0));
                 record.ops[1] = Value::slot(slot);
                 record
             }
             Inst::Addr { dst, sym } => {
-                let mut record = self.body.defining(Opcode::Addr, Ty::Ptr, dst);
+                let mut record = self.defining(Opcode::Addr, Ty::Ptr, dst);
                 record.ops[0] = self.symbol(Ref::Sym(sym), Some(0));
                 record
             }
             Inst::DataAddr { dst, data } => {
-                let mut record = self.body.defining(Opcode::Addr, Ty::Ptr, dst);
+                let mut record = self.defining(Opcode::Addr, Ty::Ptr, dst);
                 record.ops[0] = self.symbol(Ref::Data(data), Some(0));
                 record
             }
             Inst::SlotAddr { dst, slot } => {
-                let mut record = self.body.defining(Opcode::Addr, Ty::Ptr, dst);
+                let mut record = self.defining(Opcode::Addr, Ty::Ptr, dst);
                 record.ops[0] = Value::slot(slot);
                 record
             }
@@ -466,24 +468,28 @@ impl BodyWriter<'_> {
                 offset,
             } => return self.index(dst, ty, base, offset, IndexBounds::None),
             Inst::LoadPtr { dst, ty, ptr } => {
-                let mut record = self.body.defining(Opcode::Load, ty, dst);
+                let mut record = self.defining(Opcode::Load, ty, dst);
                 record.ops[0] = self.value(ptr, pointer, Some(0));
                 record
             }
             Inst::LoadVolatile { dst, ty, ptr } => {
-                let mut record = self.body.defining(Opcode::Load, ty, dst);
+                let mut record = self.defining(Opcode::Load, ty, dst);
                 record.flags = IF_VOLATILE.0;
                 record.ops[0] = self.value(ptr, pointer, Some(0));
                 record
             }
             Inst::StorePtr { ty, value, ptr } => {
-                let mut record = self.body.plain(Opcode::Store, values::scalar(ty));
+                let mut record = self
+                    .body
+                    .plain(Opcode::Store, values::scalar(ty, self.p.platform));
                 record.ops[0] = self.value(value, Ctx::of(ty), Some(0));
                 record.ops[1] = self.value(ptr, pointer, Some(1));
                 record
             }
             Inst::StoreVolatile { ty, value, ptr } => {
-                let mut record = self.body.plain(Opcode::Store, values::scalar(ty));
+                let mut record = self
+                    .body
+                    .plain(Opcode::Store, values::scalar(ty, self.p.platform));
                 record.flags = IF_VOLATILE.0;
                 record.ops[0] = self.value(value, Ctx::of(ty), Some(0));
                 record.ops[1] = self.value(ptr, pointer, Some(1));
@@ -506,7 +512,7 @@ impl BodyWriter<'_> {
                 record
             }
             Inst::VaArg { dst, ty, list } => {
-                let mut record = self.body.defining(Opcode::VaArg, ty, dst);
+                let mut record = self.defining(Opcode::VaArg, ty, dst);
                 record.ops[0] = self.value(list, pointer, Some(0));
                 record
             }
@@ -539,7 +545,7 @@ impl BodyWriter<'_> {
                 record.immediate = i64::from(selector);
                 record
             }
-            Inst::Exception { dst, ty } => self.body.defining(Opcode::Exception, ty, dst),
+            Inst::Exception { dst, ty } => self.defining(Opcode::Exception, ty, dst),
         };
         self.body.insts.push(record);
     }
@@ -547,7 +553,7 @@ impl BodyWriter<'_> {
     /// `%t<dst> = index ty base, offset`: the element type beside a
     /// pointer base and an offset read against no type.
     fn index(&mut self, dst: u32, ty: Ty, base: Operand, offset: Operand, bounds: IndexBounds) {
-        let mut record = self.body.defining(Opcode::Index, ty, dst);
+        let mut record = self.defining(Opcode::Index, ty, dst);
         record.set_index_bounds(bounds);
         record.ops[0] = self.value(base, Ctx::of(Ty::Ptr), Some(0));
         record.ops[1] = self.value(offset, Ctx::Wide, Some(1));
@@ -584,9 +590,11 @@ impl BodyWriter<'_> {
             ),
         };
         let mut record = match atomic.kind {
-            AtomicKind::Store => self.body.plain(code, values::scalar(atomic.ty)),
+            AtomicKind::Store => self
+                .body
+                .plain(code, values::scalar(atomic.ty, self.p.platform)),
             AtomicKind::Fence => self.body.plain(code, VOID),
-            _ => self.body.defining(code, atomic.ty, dst),
+            _ => self.defining(code, atomic.ty, dst),
         };
         record.order = MemoryOrder(atomic.order);
         if atomic.kind == AtomicKind::CompareExchange {
@@ -629,7 +637,7 @@ impl BodyWriter<'_> {
             Err(_) => None,
         };
         let ret_obj = abi.and_then(|a| a.ret);
-        let result = Encoder::result(ret, ret_obj);
+        let result = Encoder::result(ret, ret_obj, p.platform);
         let mut record = self.body.plain(Opcode::Call, result);
         record.result = match ret {
             Ty::Void => NO_ID,
@@ -699,7 +707,7 @@ impl BodyWriter<'_> {
                 // An object result is the function's own.
                 let result = match self.body.result {
                     Some(object) if ty == Ty::Obj => object,
-                    _ => values::scalar(ty),
+                    _ => values::scalar(ty, self.p.platform),
                 };
                 let mut record = self.body.plain(Opcode::Return, result);
                 record.ops[0] = self.value(value, Ctx::of(ty), Some(0));

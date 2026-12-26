@@ -7,6 +7,7 @@
 
 use std::io::{self, Write};
 
+use super::hostimport;
 use super::{
     AsmDialect, AsmPiece, AsmRegs, AsmUse, Assembly, BinOp, Block, CallAbi, Classes, ConvOp,
     DataItem, Function, Global, InlineAsm, Inst, Lit, LitKind, ObjAbi, Operand, ParamFact, Pred,
@@ -29,8 +30,13 @@ pub fn write_program(program: &Program, out: &mut impl Write) -> io::Result<()> 
         objects: &objects,
     };
     // The text without a profile is x86-64's.
-    if program.platform == Platform::AArch64Linux {
-        w.push("target aarch64 1");
+    let profile = match program.platform {
+        Platform::X86_64Linux => None,
+        Platform::AArch64Linux => Some("target aarch64 1"),
+        Platform::Wasm32Wasi => Some("target wasi 1"),
+    };
+    if let Some(profile) = profile {
+        w.push(profile);
         w.line()?;
     }
     for (id, global) in program.globals.iter().enumerate() {
@@ -272,7 +278,10 @@ impl<W: Write> Writer<'_, '_, W> {
         match sym {
             SYM_ABORT => self.push("@abort"),
             crate::lowered::SYM_UNWIND_RESUME => self.push("@_Unwind_Resume"),
-            SYM_MAIN => self.push("@main"),
+            SYM_MAIN => {
+                self.push("@");
+                self.push(self.p.platform.entry());
+            }
             shared if let Some(&(sharer, key)) = symbols.shared.get(&shared) => {
                 self.push("@");
                 self.push(&symbols.sharers[sharer as usize]);
@@ -568,7 +577,12 @@ impl<W: Write> Writer<'_, '_, W> {
         } else {
             "function "
         });
+        let start = self.buf.len();
         self.sym(f.sym);
+        let imported = match f.declare {
+            true => hostimport::parts(&self.buf[start + 1..]),
+            false => None,
+        };
         self.push("(");
         let params = &p.types[f.params as usize..(f.params + f.param_count) as usize];
         let abi = p.fn_abis.get(f.abi as usize).copied();
@@ -602,6 +616,15 @@ impl<W: Write> Writer<'_, '_, W> {
             self.object_name(name);
         }
         if f.declare {
+            if let Some([module, name]) = imported {
+                self.line()?;
+                self.push("import ");
+                self.sym(f.sym);
+                for text in [module, name] {
+                    self.push(" ");
+                    self.quoted(&String::from_utf8_lossy(&text));
+                }
+            }
             return self.line();
         }
         self.push(" {");

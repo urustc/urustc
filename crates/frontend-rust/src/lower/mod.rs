@@ -189,14 +189,6 @@ pub(super) fn wide_float_ty(t: ty::TyId) -> Option<crate::literal::FloatTy> {
     ty::as_float(t).filter(|f| matches!(f, FloatTy::F16 | FloatTy::F128))
 }
 
-/// The type of `usize` on `platform`. LowIR's 64-bit integers have no sign.
-fn word(platform: Platform) -> Ty {
-    match platform.word() {
-        4 => Ty::U32,
-        _ => Ty::I64,
-    }
-}
-
 pub fn native(types: &ty::Types, t: ty::TyId) -> Native {
     let ty = match t {
         ty::NEVER | ty::UNIT => return Native::Zero,
@@ -587,7 +579,7 @@ pub fn lower_crate(
         sites: unit.sites,
         lines: Default::default(),
         platform: unit.platform,
-        word: word(unit.platform),
+        word: Ty::word(unit.platform),
         unwind: unit.unwind,
         slice_len: k
             .imported
@@ -1057,6 +1049,11 @@ impl Lower<'_> {
     /// The native entry: calls the Rust main, then returns zero (or
     /// nothing after a never-returning main).
     fn adapter(&mut self, main: u32, never: bool) {
+        // A Wasm function has the exact type that its callers expect.
+        let status = match self.platform {
+            Platform::Wasm32Wasi => Ty::I32,
+            _ => Ty::I64,
+        };
         self.begin();
         self.runtime_relocs();
         let call = self.p.calls.len() as u32;
@@ -1076,18 +1073,19 @@ impl Lower<'_> {
             Term::Unreachable
         } else {
             Term::Return {
-                ty: Ty::I64,
+                ty: status,
                 value: Operand::Int(0),
             }
         });
         let at = self.p.types.len() as u32;
-        self.finish(SYM_MAIN, at, 0, Ty::I64, false, true);
+        self.finish(SYM_MAIN, at, 0, status, false, true);
     }
 
     /// The C entry of a program with std's start function: `main(argc,
     /// argv)` calls `lang_start::<T>(main, argc as isize, argv, 0)`
     /// (rustc's `create_entry_fn`, with the default `sigpipe`) and
-    /// returns its result as the C `int`, as the reference's does.
+    /// returns its result as the C `int`, as the reference's does. One
+    /// without parameters ([`Platform::entry`]) passes zeros.
     fn start_adapter(&mut self, entry: Entry) -> LResult<()> {
         if self.mono.entry_start == NONE {
             return Err(LowerError::new(0, 0, UNSUPPORTED));
@@ -1105,11 +1103,15 @@ impl Lower<'_> {
             Ty::U32 => Ty::I32,
             word => word,
         };
-        let argc = self.resize(Ty::I32, true, isize, Operand::Param(0));
+        let (argc, argv, params): (_, _, &[Ty]) = match self.platform {
+            Platform::Wasm32Wasi => (Operand::Int(0), Operand::Int(0), &[]),
+            _ => (Operand::Param(0), Operand::Param(1), &[Ty::I32, Ty::Ptr]),
+        };
+        let argc = self.resize(Ty::I32, true, isize, argc);
         let sigpipe = self.p.int(0);
         self.p
             .args
-            .extend([Operand::Temp(main), argc, Operand::Param(1), sigpipe]);
+            .extend([Operand::Temp(main), argc, argv, sigpipe]);
         let call = self.call_site(Operand::Sym(start), 4, u32::MAX, false);
         let status = self.temp();
         self.emit(Inst::Call {
@@ -1123,8 +1125,8 @@ impl Lower<'_> {
             value: code,
         });
         let at = self.p.types.len() as u32;
-        self.p.types.extend([Ty::I32, Ty::Ptr]);
-        self.finish(SYM_MAIN, at, 2, Ty::I32, false, true);
+        self.p.types.extend(params);
+        self.finish(SYM_MAIN, at, params.len() as u32, Ty::I32, false, true);
         Ok(())
     }
 

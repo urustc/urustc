@@ -53,6 +53,7 @@ pub(super) fn declarations(
     lints::attrlits::check(linter)?;
     sysroot::roles::bind(linter)?;
     lints::linkage::check_items(linter)?;
+    lints::linkage::name_host_imports(linter)?;
     lints::internal::check(linter)?;
     lints::syntaxgates::check(linter)?;
     lints::coroutines::check(linter)?;

@@ -7,6 +7,7 @@
 //! In both cases the headers remain in print order.
 
 pub mod convert;
+pub mod hostimport;
 pub mod refs;
 pub mod text;
 
@@ -42,6 +43,15 @@ pub enum Ty {
 }
 
 impl Ty {
+    /// The type of `usize` on platform `on`. (LowIR's 64-bit integers have
+    /// no sign.)
+    pub fn word(on: Platform) -> Ty {
+        match on.word() {
+            4 => Ty::U32,
+            _ => Ty::I64,
+        }
+    }
+
     /// The bytes of a scalar in memory; none of an object or nothing.
     pub fn size(self, on: Platform) -> u64 {
         match self {
@@ -250,13 +260,20 @@ pub fn is_memory(sym: Sym) -> bool {
 
 /// The C library's memory functions that a copy, a fill or a comparison
 /// of a length the unit does not unroll calls: the name, the parameters
-/// and the result.
-pub const MEMORY_KERNELS: [(&str, [Ty; 3], Ty); 4] = [
-    ("memcpy", [Ty::Ptr, Ty::Ptr, Ty::I64], Ty::Ptr),
-    ("memmove", [Ty::Ptr, Ty::Ptr, Ty::I64], Ty::Ptr),
-    ("memset", [Ty::Ptr, Ty::I32, Ty::I64], Ty::Ptr),
-    ("memcmp", [Ty::Ptr, Ty::Ptr, Ty::I64], Ty::I32),
+/// before the length, and the result.
+pub const MEMORY_KERNELS: [(&str, [Ty; 2], Ty); 4] = [
+    ("memcpy", [Ty::Ptr, Ty::Ptr], Ty::Ptr),
+    ("memmove", [Ty::Ptr, Ty::Ptr], Ty::Ptr),
+    ("memset", [Ty::Ptr, Ty::I32], Ty::Ptr),
+    ("memcmp", [Ty::Ptr, Ty::Ptr], Ty::I32),
 ];
+
+/// The parameters and the result of memory kernel `sym` on platform `on`,
+/// whose lengths are words.
+pub fn memory_signature(sym: Sym, on: Platform) -> ([Ty; 3], Ty) {
+    let (_, [to, from], result) = MEMORY_KERNELS[(sym - SYM_MEMORY) as usize];
+    ([to, from, Ty::word(on)], result)
+}
 /// [`MEMORY_KERNELS`]' entries.
 pub const MEMCPY: usize = 0;
 pub const MEMMOVE: usize = 1;
@@ -942,9 +959,6 @@ pub struct AsmUse {
     pub count: u32,
 }
 
-/// The compiler writes no assembly for WebAssembly, which has no registers.
-const NO_ASSEMBLY: &str = "assembly for WebAssembly";
-
 /// What an assembly template is written in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AsmDialect {
@@ -954,12 +968,13 @@ pub enum AsmDialect {
 }
 
 impl AsmDialect {
-    /// That of the templates the compiler writes for `platform`.
+    /// That of the templates the compiler writes for `platform`: for
+    /// WebAssembly, which has no registers, empty ones that take their
+    /// operands in x86-64's, as the C++ frontend's do.
     pub fn of(platform: Platform) -> AsmDialect {
         match platform {
-            Platform::X86_64Linux => AsmDialect::Intel,
+            Platform::X86_64Linux | Platform::Wasm32Wasi => AsmDialect::Intel,
             Platform::AArch64Linux => AsmDialect::AArch64,
-            Platform::Wasm32Wasi => unreachable!("{NO_ASSEMBLY}"),
         }
     }
 
@@ -1066,12 +1081,12 @@ pub enum AsmRegs {
 }
 
 impl AsmRegs {
-    /// The registers of `platform` that can hold any pointer.
+    /// The registers of `platform` that can hold any pointer
+    /// ([`AsmDialect::of`]).
     pub fn general(platform: Platform) -> AsmRegs {
         match platform {
-            Platform::X86_64Linux => AsmRegs::General,
+            Platform::X86_64Linux | Platform::Wasm32Wasi => AsmRegs::General,
             Platform::AArch64Linux => AsmRegs::ArmGeneral,
-            Platform::Wasm32Wasi => unreachable!("{NO_ASSEMBLY}"),
         }
     }
 

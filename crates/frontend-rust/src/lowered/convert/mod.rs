@@ -15,13 +15,14 @@ pub(crate) use pending::Bodies;
 mod values;
 
 use crate::configuration::Platform;
+use crate::lowered::hostimport;
 use crate::lowered::text::{self, Names};
 use crate::lowered::{DataItem, Function, Global, ObjAbi, ParamFact, Program, Sym, Ty};
 use crate::names::FxMap;
 use urc_common::target_model_h::Target;
 use urc_lowir::ir_symbol_model_h as ir;
 use urc_lowir::lowir_instruction_h::{Constant, Literal, Parameter, Signature, kNoId as NO_ID};
-use urc_lowir::lowir_program_h as shared;
+use urc_lowir::lowir_program_h::{self as shared, FunctionBinding};
 use urc_lowir::lowir_types_h::{DataItemKind, GlobalInit, Type, TypeKind, ValueKind};
 use values::Ctx;
 
@@ -52,6 +53,8 @@ pub fn state(mut program: Program) -> Result<shared::Program, String> {
             Platform::AArch64Linux => Target::AArch64Linux,
             Platform::Wasm32Wasi => Target::Wasi,
         };
+        // A program without a profile is x86-64's.
+        empty.explicit_target = program.platform != Platform::X86_64Linux;
         Encoder::new(&program, names, empty).program(bodies)
     })
 }
@@ -201,9 +204,10 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
 
     /// One item of a global's contents.
     fn item(&mut self, item: DataItem) -> Result<shared::DataItem, String> {
+        let on = self.p.platform;
         let address = |symbol, addend: u64| shared::DataItem {
             kind: DataItemKind::Address,
-            r#type: values::scalar(Ty::Ptr),
+            r#type: values::scalar(Ty::Ptr, on),
             constant: constant(values::integer(0, Ctx::Word)),
             address: symbol,
             amount: addend as i64,
@@ -211,14 +215,14 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
         Ok(match item {
             DataItem::Scalar { ty, bits } => shared::DataItem {
                 kind: DataItemKind::Scalar,
-                r#type: values::scalar(ty),
+                r#type: values::scalar(ty, on),
                 constant: constant(values::integer(bits.get(), Ctx::of(ty))),
                 address: NO_ID,
                 amount: 0,
             },
             DataItem::Zero(bytes) => shared::DataItem {
                 kind: DataItemKind::Zero,
-                r#type: values::scalar(Ty::Void),
+                r#type: values::scalar(Ty::Void, on),
                 constant: constant(values::integer(0, Ctx::Word)),
                 address: NO_ID,
                 amount: bytes as i64,
@@ -229,10 +233,10 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
     }
 
     /// A result's type: a C-ABI object's or a scalar's.
-    fn result(ret: Ty, obj: Option<ObjAbi>) -> Type {
+    fn result(ret: Ty, obj: Option<ObjAbi>, on: Platform) -> Type {
         match obj {
             Some(obj) if ret == Ty::Obj => values::object((obj.size, obj.align)),
-            _ => values::scalar(ret),
+            _ => values::scalar(ret, on),
         }
     }
 
@@ -252,7 +256,7 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
                 metadata.shape = values::shape(obj.classes);
                 values::object((obj.size, obj.align))
             } else {
-                values::scalar(ty)
+                values::scalar(ty, self.p.platform)
             };
             self.program.parameters.push(Parameter {
                 metadata,
@@ -319,7 +323,7 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
         let params = &p.types[f.params as usize..(f.params + f.param_count) as usize];
         let abi = p.fn_abis.get(f.abi as usize).copied();
         let ret = abi.and_then(|a| a.ret);
-        let result = Self::result(f.ret, ret);
+        let result = Self::result(f.ret, ret, self.p.platform);
         let first = self.parameters(params, abi.map_or(0, |a| a.objs))?;
         self.param_facts(first, (f.params, f.param_count));
         let nonnull = p.nonnull_results.contains_key(&f.sym);
@@ -378,7 +382,13 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
                 true => shared::SymbolKind::FunctionDefinition,
                 false => shared::SymbolKind::FunctionDeclaration,
             };
-            return (program.declare_function(symbol, kind, signature)).map_err(memory);
+            program
+                .declare_function(symbol, kind, signature)
+                .map_err(memory)?;
+            return match definition {
+                true => Ok(()),
+                false => self.host_import(symbol),
+            };
         }
         if stated.kind != shared::SymbolKind::FunctionDeclaration || !definition {
             return Err(String::from("a symbol names two functions"));
@@ -388,6 +398,24 @@ impl<'e, 'p, 'o> Encoder<'e, 'p, 'o> {
         }
         // Its body is made when it is opened.
         program.symbols[symbol as usize].kind = shared::SymbolKind::FunctionDefinition;
+        Ok(())
+    }
+
+    /// States the module and the name of declared function `symbol`, if it is
+    /// one of the host's.
+    fn host_import(&mut self, symbol: u32) -> Result<(), String> {
+        let program = &mut self.program;
+        let name = program.symbols[symbol as usize].name;
+        let Some([module, name]) = hostimport::parts(program.spelling_bytes(name)) else {
+            return Ok(());
+        };
+        let binding = FunctionBinding {
+            symbol,
+            module: program.intern_name(&module).map_err(memory)?,
+            name: program.intern_name(&name).map_err(memory)?,
+            imported: true,
+        };
+        program.function_bindings.push(binding);
         Ok(())
     }
 

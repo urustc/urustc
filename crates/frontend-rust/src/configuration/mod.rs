@@ -340,6 +340,15 @@ impl Platform {
         self != Platform::X86_64Linux
     }
 
+    /// The function that the C startup code calls as a program's `main`.
+    /// WASI's has no parameters: a program asks for its arguments.
+    pub fn entry(self) -> &'static str {
+        match self {
+            Platform::X86_64Linux | Platform::AArch64Linux => "main",
+            Platform::Wasm32Wasi => "__main_void",
+        }
+    }
+
     /// The bytes of a pointer and of a `usize`.
     pub fn word(self) -> u64 {
         u64::from(self.target().pointer_width / 8)

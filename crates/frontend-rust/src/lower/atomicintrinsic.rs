@@ -29,6 +29,9 @@
 //!   a local procedure of that block alone; `llvm.aarch64.isb`, that of
 //!   AArch64, alike.
 //!
+//! Where a program has one thread ([`Lower::one_thread`]) each is a plain
+//! load, a store or both, and a fence is nothing, as in LLVM.
+//!
 //! An arithmetic or bitwise update of a pointer (`AtomicPtr`'s) is that
 //! of its address. An operand outside these shapes (a non-scalar value)
 //! is outside the profile.
@@ -60,6 +63,12 @@ enum Update {
 }
 
 impl Lower<'_> {
+    /// Whether a program of the target has one thread alone, and with it no
+    /// atomic instructions: WASI's without the feature `atomics`.
+    fn one_thread(&self) -> bool {
+        self.platform == Platform::Wasm32Wasi
+    }
+
     /// A call of a declared atomic or volatile intrinsic `name` over
     /// `targs` and argument values `args`: its result, or `None` for
     /// another intrinsic.
@@ -85,6 +94,9 @@ impl Lower<'_> {
         // A fence orders its argument alone.
         if let ("fence" | "singlethreadfence", &[order], []) = (op, targs, args) {
             let order = self.gnu_order(order).ok_or_else(|| unsupported(self))?;
+            if self.one_thread() {
+                return Ok(Some((None, NONE)));
+            }
             // x86-64 keeps the order of a weaker fence by itself.
             if self.platform == Platform::AArch64Linux && op == "fence" {
                 let none = [Operand::Null; 3];
@@ -319,6 +331,9 @@ impl Lower<'_> {
         [ptr, a, b]: [Operand; 3],
         (order, failure): (u8, u8),
     ) -> Operand {
+        if self.one_thread() {
+            return self.plain_op(kind, ty, ptr, a);
+        }
         let at = self.p.atomics.len() as u32;
         self.p.atomics.push(AtomicOp {
             kind,
@@ -334,6 +349,25 @@ impl Lower<'_> {
         Operand::Temp(dst)
     }
 
+    /// [`Lower::atomic_op`] where nothing runs beside it. (The operations
+    /// on an expected value have their own forms.)
+    fn plain_op(&mut self, kind: AtomicKind, ty: Ty, ptr: Operand, a: Operand) -> Operand {
+        let old = match kind {
+            AtomicKind::Store => Operand::Null,
+            _ => self.load_ptr(ty, ptr),
+        };
+        let (value, result) = match kind {
+            AtomicKind::AddFetch => {
+                let new = self.bin(BinOp::Add, ty, old, a);
+                (new, new)
+            }
+            AtomicKind::Store | AtomicKind::Exchange => (a, old),
+            _ => return old,
+        };
+        self.emit(Inst::StorePtr { ty, value, ptr });
+        result
+    }
+
     /// A read-modify-write loop: a relaxed load into a slot, then the
     /// update's compare-exchange under `gnu` until it succeeds; the old
     /// value.
@@ -344,6 +378,16 @@ impl Lower<'_> {
         (ptr, value): (Operand, Operand),
         gnu: u8,
     ) -> Operand {
+        if self.one_thread() {
+            let old = self.load_ptr(ty, ptr);
+            let new = self.updated(ty, update, old, value);
+            self.emit(Inst::StorePtr {
+                ty,
+                value: new,
+                ptr,
+            });
+            return old;
+        }
         let state = self.slot(ty);
         let first = self.atomic_op(
             AtomicKind::Load,
@@ -357,7 +401,25 @@ impl Lower<'_> {
         self.terminate(Term::Jump(head));
         self.start(head);
         let old = self.load(ty, state);
-        let new = match update {
+        let new = self.updated(ty, update, old, value);
+        let swapped = self.atomic_op(
+            AtomicKind::CompareExchange,
+            ty,
+            [ptr, expected, new],
+            (gnu, 0),
+        );
+        self.terminate(Term::Branch {
+            cond: swapped,
+            then: done,
+            els: head,
+        });
+        self.start(done);
+        self.load(ty, state)
+    }
+
+    /// The value that `update` by `value` makes of `old`.
+    fn updated(&mut self, ty: Ty, update: Update, old: Operand, value: Operand) -> Operand {
+        match update {
             Update::Bin(op) => self.bin(op, ty, old, value),
             Update::Nand => {
                 let both = self.bin(BinOp::And, ty, old, value);
@@ -376,20 +438,7 @@ impl Lower<'_> {
                 let pick = self.bin(BinOp::And, ty, diff, mask);
                 self.bin(BinOp::Xor, ty, old, pick)
             }
-        };
-        let swapped = self.atomic_op(
-            AtomicKind::CompareExchange,
-            ty,
-            [ptr, expected, new],
-            (gnu, 0),
-        );
-        self.terminate(Term::Branch {
-            cond: swapped,
-            then: done,
-            els: head,
-        });
-        self.start(done);
-        self.load(ty, state)
+        }
     }
 
     /// A compare-exchange of `ty` under `orders`: the `(T, bool)` pair
@@ -401,6 +450,29 @@ impl Lower<'_> {
         [ptr, old, new]: [Operand; 3],
         orders: (u8, u8),
     ) -> Option<(Option<Operand>, u32)> {
+        if self.one_thread() {
+            let found = self.load_ptr(ty, ptr);
+            let same = self.cmp(Pred::Eq, ty, found, old);
+            let (then, els) = (self.label(), self.label());
+            let cond = same;
+            self.terminate(Term::Branch { cond, then, els });
+            self.start(then);
+            self.emit(Inst::StorePtr {
+                ty,
+                value: new,
+                ptr,
+            });
+            self.terminate(Term::Jump(els));
+            self.start(els);
+            let (slot, flag) = self.flagged_value(result, ty, found)?;
+            let value = self.convert(ConvOp::TruncExact, Ty::I1, Ty::I64, same);
+            self.emit(Inst::StorePtr {
+                ty: Ty::I1,
+                value,
+                ptr: flag,
+            });
+            return Some((None, slot));
+        }
         let state = self.slot(ty);
         self.store(ty, old, state);
         let expected = self.slot_addr(state);
