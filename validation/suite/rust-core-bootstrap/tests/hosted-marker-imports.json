@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "panic_strategy": "abort",
+  "rustc_bootstrap": true,
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/hosted-marker-imports/main.rs": "91c9ae911f0f23632e4627750c285dbbbdb644a715ec6189be0c0fe34bb19d81",
+    "spec/hosted-marker-imports/table.rs": "b93fb9644a74ec0aeb03a6ff79cca90b0d09ac0f6108cf5ea834b58350d26dac"
+  },
+  "guests": [
+    {
+      "name": "table",
+      "edition": "2024",
+      "source": "spec/hosted-marker-imports/table.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/hosted-marker-imports/main.rs"
+    }
+  ],
+  "stdout": "shared true 5\nfalse 0\n(7, 7)\n"
+}

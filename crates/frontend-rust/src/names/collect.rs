@@ -2255,10 +2255,13 @@ impl Collector {
                 continue;
             }
             // A whole graph's guest names the graph's own `core` and
-            // `std` (libc's `use core::marker::Sync` must not publish
-            // the builtin library's auto traits, which a source core's
+            // `std`, and a `no_core` crate the source core it links
+            // (libc's `use core::marker::Sync` must not publish the
+            // builtin library's auto traits, which a source core's
             // statics would then owe).
-            if self.krate.no_core && self.krate.crate_of_file(file) != 0 {
+            if self.krate.no_core
+                && (self.krate.crate_of_file(file) != 0 || !self.krate.imported.is_empty())
+            {
                 continue;
             }
             self.krate.ensure_base();

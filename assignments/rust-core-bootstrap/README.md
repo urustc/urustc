@@ -101,6 +101,13 @@ the layout view, emitted loads and imported metadata before applying a more
 compact layout. A special representation for one enum can break ordinary
 enums if applied globally.
 
+A crate can use `no_core` and still link `core`, as `libc` does. The
+[marker program](../../validation/suite/rust-core-bootstrap/tests/spec/hosted-marker-imports/table.rs) imports `Sync` by
+its own `use` and implements it for a record with a raw pointer. That name is
+the trait of the linked `core`, not one that your compiler supplies for a crate
+without a library. Otherwise the `impl` is of another trait, and the crate's
+statics have no `Sync` type.
+
 A [nested optional pair](../../validation/suite/rust-core-bootstrap/tests/spec/hosted-nested-niches/main.rs)
 can reuse invalid tag values in the first stored tuple element. A
 nonempty array can carry the same information through its first element.
