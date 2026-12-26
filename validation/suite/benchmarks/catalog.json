@@ -405,6 +405,18 @@
             "codegen_units": 1,
             "programs": 12
           }
+        },
+        {
+          "id": "arm64",
+          "name": "The same programs on Linux Arm64",
+          "optimizations": [
+            "O3"
+          ],
+          "parameters": {
+            "target": "aarch64-unknown-linux-gnu",
+            "codegen_units": 1,
+            "programs": 12
+          }
         }
       ]
     }

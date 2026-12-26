@@ -5,6 +5,8 @@ codegen     Compile and run the programs of benchmarks/rust-codegen.
 std         Build the standard library with rustc and with urustc.
 crates      Compile the well-known crates of rustc-perf.
 runtime     Compile and run the runtime benchmarks of rustc-perf.
+arm         Compile the same benchmarks for Arm64, without running them.
+time        Run the programs that `arm` left, on Arm64, and complete its result.
 report      Write a result's report, with the change since the last published result.
 publish     Put a result on the badge branch.
 """
@@ -29,7 +31,7 @@ import benchmark_hosts as hosts
 import benchmark_timing as timing
 from cargo_suite import Pinned
 from godot_results import git_history
-from installed import clean_environment, install
+from installed import Target, clean_environment, install, install_for
 import library_benchmark_badges as badges
 import public_benchmarks as public
 import rust_reports as reports
@@ -58,6 +60,7 @@ BUILD_TIMEOUT = 3600
 LARGEST, FURTHEST = 12, 8
 # A change below this is not listed: of a count, and of the CPU time of a single crate.
 NOTABLE, NOTABLE_TIME = 0.02, 0.1
+ARM = 'aarch64-unknown-linux-gnu'
 # Where the sources from rustc-perf stay between runs.
 CACHE = ROOT / 'target/rustc-perf'
 
@@ -166,7 +169,7 @@ def measured(args):
     extra_meta = dict(measure=args.measure, jobs=args.jobs)
     if hasattr(args, 'blocks'):
         extra_meta['blocks'] = args.blocks
-    if args.suite in ('rust-crates', 'rust-runtime'):
+    if args.suite in ('rust-crates', 'rust-runtime', 'rust-arm'):
         extra_meta['rustc_perf_commit'] = rustc_perf.manifest()['source']['commit']
     document = dict(schema=1, suite=args.suite, status='complete',
                     metadata=metadata(args.compiler, pinned, **extra_meta))
@@ -225,10 +228,10 @@ def codegen(args, document, directory, pinned):
     document['speeds']['runtime'] = document['speeds'].pop('runtime-O3')
 
 
-def script(args, directory, suite, driver, pinned, *options):
+def script(args, directory, suite, *options):
     """Runs a suite's own script and returns what it measured. Its output is the log."""
     found = directory / f'{suite}.json'
-    command = [sys.executable, SOURCE / f'benchmarks/{suite}/run.py', driver, pinned.rustc, '--json', found, *options]
+    command = [sys.executable, SOURCE / f'benchmarks/{suite}/run.py', *options, '--json', found]
     log = args.output / 'logs' / f'{suite}.txt'
     with log.open('w') as output:
         # The builds go where the results are, not to a temporary folder that may be small.
@@ -240,7 +243,7 @@ def script(args, directory, suite, driver, pinned, *options):
 
 def standard_library(args, document, directory, pinned):
     driver, document['sysroot'] = installed(args, directory)
-    found = script(args, directory, 'rust-std', driver, pinned, '--blocks', str(args.blocks), '--measure', args.measure)
+    found = script(args, directory, 'rust-std', driver, pinned.rustc, '--blocks', str(args.blocks), '--measure', args.measure)
     document['library'] = {name: found[name] for name in ('crates', 'total', 'apart')}
     document['speeds'] = {'compile-O3': found['total']['rustc']['cpu'] / found['total']['urustc']['cpu']}
 
@@ -257,7 +260,7 @@ def judged(document, rows, names, ratio):
 
 def crates(args, document, directory, pinned):
     driver, document['sysroot'] = installed(args, directory)
-    document['crates'] = script(args, directory, 'rust-crates', driver, pinned, '--cache', args.cache, '--logs',
+    document['crates'] = script(args, directory, 'rust-crates', driver, pinned.rustc, '--cache', args.cache, '--logs',
                                 args.output / 'logs', '--jobs', str(args.jobs), '--blocks', str(args.blocks), '--measure',
                                 args.measure)['rows']
     judged(document, document['crates'], {level: f'compile-O{level}' for level in LEVELS}, lambda row: row['cpu']['ratio'])
@@ -265,10 +268,37 @@ def crates(args, document, directory, pinned):
 
 def runtime(args, document, directory, pinned):
     driver, document['sysroot'] = installed(args, directory)
-    document['programs'] = script(args, directory, 'rust-runtime', driver, pinned, '--cache', args.cache, '--logs',
+    document['programs'] = script(args, directory, 'rust-runtime', driver, pinned.rustc, '--cache', args.cache, '--logs',
                                   args.output / 'logs', '--jobs', str(args.jobs), '--blocks', str(args.blocks),
                                   '--build-level', '0')['rows']
     judge_programs(document)
+
+
+def arm(args, document, directory, pinned):
+    """Builds the programs and keeps them in the output. The computer that runs them completes the result."""
+    driver, document['sysroot'] = installed(args, directory)
+    install_for(args.compiler.resolve(), Target(ARM, (), ()), directory / 'toolchains')
+    document['programs'] = script(args, directory, 'rust-runtime', driver, pinned.rustc, '--cache', args.cache, '--logs',
+                                  args.output / 'logs', '--jobs', str(args.jobs), '--target', ARM, '--freeze',
+                                  args.output / 'programs')['rows']
+
+
+def time_programs(args):
+    """Runs the programs of a result of `arm` here, and adds what they cost."""
+    path = args.artifact / 'results.json'
+    document = json.loads(path.read_text())
+    if document['suite'] != 'rust-arm' or document['status'] != 'complete':
+        raise SystemExit(f'{path} is not a complete result of the suite rust-arm')
+    args.output, data = args.artifact, document['metadata']
+    data.update(built_on=data.get('built_on', data['cpu']), cpu=public.cpu_model(), blocks=args.blocks)
+    with TemporaryDirectory(prefix='work-', dir=args.artifact) as directory:
+        document['programs'] = script(args, Path(directory), 'rust-runtime', '--frozen', args.artifact / 'programs',
+                                      '--blocks', str(args.blocks), '--iterations', str(args.iterations),
+                                      *(['--runner', args.runner] if args.runner else []))['rows']
+    judge_programs(document)
+    path.write_text(json.dumps(document, indent=1) + '\n')
+    if failed := [row['name'] for row in document['programs'] if row['status'] != 'ok']:
+        raise SystemExit(f'failed: {", ".join(failed)}')
 
 
 def judge_programs(document):
@@ -297,7 +327,8 @@ SUITES = {
     'rust-codegen': (codegen, 'Rust code generation against rustc', programs.usual_method, reports.codegen),
     'rust-std': (standard_library, 'Building Rust’s standard library', unit_measure, reports.standard_library),
     'rust-crates': (crates, 'Compiling well-known crates', unit_measure, reports.crates),
-    'rust-runtime': (runtime, 'Compiling and running programs of well-known crates', unit_measure, reports.runtime)}
+    'rust-runtime': (runtime, 'Compiling and running programs of well-known crates', unit_measure, reports.runtime),
+    'rust-arm': (arm, 'Running programs of well-known crates on Arm64', lambda: 'cpu', reports.runtime)}
 
 
 def absolute_costs(document):
@@ -415,6 +446,8 @@ def markdown(document):
     lines = [f'# {SUITES[document["suite"]][1]}', '',
              f'Measured compiler: urustc at `{data["revision"][:9]}`{" with local changes" if data["dirty"] else ""}. '
              f'Reference: {data["rustc"]}. CPU: {data["cpu"]}. Jobs: {data["jobs"]}.', '']
+    if built_on := data.get('built_on'):
+        lines += [f'The programs were compiled on {built_on}, which is what the cost of compiling refers to.', '']
     if document['status'] != 'complete':
         lines += [f'**The measurement failed:** {document["status"]}', '']
     lines += reports.table(['Speed against rustc ↑', 'CPU time'], [
@@ -491,13 +524,20 @@ def main():
         elif name == 'rust-std':
             command.add_argument('--blocks', type=int, default=1, help='blocks of four builds of the library')
             command.set_defaults(jobs=1)
-        elif name in ('rust-crates', 'rust-runtime'):
+        elif name in ('rust-crates', 'rust-runtime', 'rust-arm'):
             command.add_argument('--jobs', type=int, required=True, help='compilations at once in the cold builds')
             command.add_argument('--cache', type=Path, default=CACHE, help='a folder for the fetched sources')
+            if name == 'rust-arm':
+                continue
             command.add_argument('--blocks', type=int, default=1, help='blocks of four processes of each program')
         else:
             command.add_argument('--repeat', type=int, default=10, help='timed runs of each command')
             command.set_defaults(jobs=1)
+    command = commands.add_parser('time')
+    command.add_argument('artifact', type=Path, help='the output folder of `arm`')
+    command.add_argument('--blocks', type=int, default=1, help='blocks of four processes of each program')
+    command.add_argument('--iterations', type=int, default=5, help='measured runs of each benchmark in a process')
+    command.add_argument('--runner', help='a command that runs the programs, such as an emulator, to check their answers')
     command = commands.add_parser('report')
     command.add_argument('artifact', type=Path)
     command.add_argument('--summary', type=Path, help='a file to append the report to')
@@ -505,12 +545,14 @@ def main():
     command = commands.add_parser('publish')
     command.add_argument('artifact', type=Path)
     command.add_argument('target', type=Path)
-    command.add_argument('--suite', choices=list(SUITES), required=True)
+    command.add_argument('--suite', choices=list(badges.RUST), required=True)
     command.add_argument('--revision', required=True)
     command.add_argument('--run-url', required=True)
     args = parser.parse_args()
     if args.command == 'report':
         report(args)
+    elif args.command == 'time':
+        time_programs(args)
     elif args.command == 'publish':
         publish(args)
     else:

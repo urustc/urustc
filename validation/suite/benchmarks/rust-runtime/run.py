@@ -10,6 +10,9 @@ and the others are measured.
 
 The programs come from rustc-perf at the commit of benchmarks/rustc-perf.json. They are fetched to `--cache` first and
 built unchanged, over the `benchlib` of this folder in the place of the original one.
+
+For another computer, `--target` and `--freeze` build the programs and keep them in a folder with their hashes. There
+`--frozen` runs those files, without any compiler.
 """
 import argparse
 import importlib.util
@@ -25,7 +28,9 @@ import tempfile
 import time
 
 SUITE = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(SUITE / 'scripts'))
+sys.path[:0] = [str(SUITE / 'scripts'), str(SUITE / 'rust-course')]
+import benchmark_timing as timing
+import cross
 import public_benchmarks as public
 import rustc_perf
 
@@ -38,36 +43,54 @@ LABELS = crates.LABELS
 TIMEOUT = 900
 # Programs whose upstream benchmark closure returns a non-'static borrowed result (no Any downcasting possible).
 BORROWED_RESULTS = frozenset({'css', 'parsing'})
+# What `--freeze` writes beside the programs: their rows, each with the hashes of its two files.
+FROZEN = 'programs.json'
 
 
 class Unlike(Exception):
     """A program of urustc that does not do what rustc's does."""
 
 
-def sources(cache, cargo, names, work):
+def sources(cache, cargo, names, work, target=rustc_perf.TARGET):
     """Copies the programs beside this folder's `benchlib`, fetches their crates, and returns the folder of each."""
     root = rustc_perf.fetch_sources(cache)
     shutil.copytree(root / rustc_perf.PROGRAMS, work / 'programs')
     shutil.copytree(Path(__file__).resolve().parent / 'benchlib', work / 'benchlib')
     folders = {name: work / 'programs' / name for name in names}
     for folder in folders.values():
-        rustc_perf.fetch_crates(folder, cache, cargo, update_lock=True)
+        rustc_perf.fetch_crates(folder, cache, cargo, update_lock=True, targets=dict.fromkeys([rustc_perf.TARGET, target]))
     return folders
+
+
+def tools(target):
+    """The variables with which Cargo links programs for `target`, and build scripts compile C for it.
+
+    lodepng's build script runs `make`, which knows no variable for one target.
+    """
+    linker, *options = command = cross.tool(target, 'LINKER', cross.LINKERS[target])
+    return {f'CARGO_TARGET_{target.upper().replace("-", "_")}_RUSTFLAGS':
+            ' '.join([f'-Clinker={linker}', *(f'-Clink-arg={option}' for option in options)]),
+            'CC': ' '.join(option for option in command if not option.startswith('-fuse-ld'))}
 
 
 def build(name, folder, label, level, args, directory):
     """The executable that one compiler makes, the CPU time of each unit and that of the clock, and the errors instead."""
     cargo_args = ['--features', 'benchlib/borrowed-results'] if name in BORROWED_RESULTS else []
+    env, made = rustc_perf.environment(args.cache, args.cargo), directory / 'target/release'
+    if args.target:
+        cargo_args += ['--target', args.target]
+        env |= tools(args.target)
+        made = directory / f'target/{args.target}/release'
     options = argparse.Namespace(workspace=folder, level=level, check=False, jobs=args.jobs, measure='cpu', cargo=cargo_args)
     directory.mkdir(parents=True)
     started = time.monotonic()
-    done, failed = crates.costs.build(args.compilers[label], options, directory, rustc_perf.environment(args.cache, args.cargo))
+    done, failed = crates.costs.build(args.compilers[label], options, directory, env)
     elapsed = time.monotonic() - started
     log = (directory / 'log').read_text()
     if args.logs:
         args.logs.mkdir(parents=True, exist_ok=True)
         (args.logs / f'{name}-O{level}-{label}-build.log').write_text(log)
-    program, kept = directory / f'target/release/{name}-bench', directory / name
+    program, kept = made / f'{name}-bench', directory / name
     cargo_failed = any(unit[0] == crates.costs.CARGO_FAILURE_NAME for unit in failed)
     if cargo_failed or not program.is_file():
         errs = crates.errors(log, folder)
@@ -83,7 +106,7 @@ def observe(program, folder, args):
     """Runs all benchmarks of a program in one process and returns the observations of each."""
     output, log = folder / 'output', folder / 'stderr'
     with output.open('wb') as stream:
-        result = public.measure([str(program), str(args.iterations)], folder, TIMEOUT, log, stdout=stream)
+        result = public.measure([*args.runner, str(program), str(args.iterations)], folder, TIMEOUT, log, stdout=stream)
     if result['code'] or result['timed_out']:
         reason = f'ran longer than {TIMEOUT} s' if result['timed_out'] else f'exited {result["code"]}'
         raise Unlike(f'the program {reason}: {public.first_error(log)}')
@@ -167,8 +190,8 @@ def compiled(units):
                 units=len(shared), **({'apart': alone} if alone else {}))
 
 
-def measure(name, folder, level, args, directory, runs=True):
-    """The row of a program at one level, where it is only compiled without `runs`."""
+def built(name, folder, level, args, directory):
+    """The row of a program at one level with what compiling it cost, and each compiler's executable."""
     row, programs, units = dict(name=name, level=level, elapsed={}, errors=[]), {}, {}
     for label in LABELS:
         programs[label], units[label], row['elapsed'][label], errors = build(name, folder, label, level, args,
@@ -177,22 +200,49 @@ def measure(name, folder, level, args, directory, runs=True):
             raise RuntimeError(f'rustc does not build {name}: {errors}')
         row['errors'] += errors
     if programs['urustc'] is None:
-        return dict(row, status='failed')
-    row |= compiled(units)
-    if not runs:
-        return dict(row, status='ok')
+        return dict(row, status='failed'), {}
+    return dict(row, **compiled(units), status='ok'), programs
+
+
+def timed(row, programs, directory, args):
+    """The row of a program with the costs of its benchmarks. Each executable runs in a folder of its own."""
+    folders = {label: directory / f'run-{label}' for label in LABELS}
+    for folder in folders.values():
+        folder.mkdir()
     started, processes = time.monotonic(), {label: [] for label in LABELS}
     try:
         for turn in range(2 * args.blocks):
             for label in LABELS[::-1 if turn % 2 == 0 else 1]:
-                processes[label].append(observe(programs[label], programs[label].parent, args))
+                processes[label].append(observe(programs[label], folders[label], args))
         found = {label: merge(processes[label], args.iterations) for label in LABELS}
         benchmarks, verified_count, unverified_count = compare_found(found)
     except Unlike as difference:
         return dict(row, status='failed', errors=[f'error: {difference}'])
-    print(f'{name} at -O{level}: {time.monotonic() - started:.1f} s of runs '
+    print(f'{row["name"]} at -O{row["level"]}: {time.monotonic() - started:.1f} s of runs '
           f'({verified_count} verified, {unverified_count} unverified)', flush=True)
     return dict(row, status='ok', benchmarks=benchmarks, verified=verified_count, unverified=unverified_count)
+
+
+def freeze(row, programs, directory):
+    """Keeps the executables of `row` in `directory`, and their hashes in the row."""
+    files = {}
+    for label, program in programs.items():
+        kept = directory / label / f'{row["name"]}-O{row["level"]}'
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(program, kept)
+        files[label] = dict(path=str(kept.relative_to(directory)), sha256=timing.sha(kept))
+    return dict(row, files=files)
+
+
+def thawed(row, directory):
+    """The executables that `freeze` kept, unless they are others now. An archive may have lost their permissions."""
+    programs = {}
+    for label, file in row['files'].items():
+        program = programs[label] = directory / file['path']
+        if timing.sha(program) != file['sha256']:
+            raise SystemExit(f'{program} is not the file that was built')
+        program.chmod(0o755)
+    return programs
 
 
 def mean(row, cost='cpu'):
@@ -222,9 +272,14 @@ def table(rows):
 def main():
     known = rustc_perf.manifest()['programs']
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('urustc', help='urustc with its libraries')
-    parser.add_argument('rustc', help='the rustc of the pinned toolchain, with Cargo beside it')
-    parser.add_argument('--cache', type=Path, required=True, help='a folder for the sources, which a later run uses again')
+    parser.add_argument('urustc', nargs='?', help='urustc with its libraries')
+    parser.add_argument('rustc', nargs='?', help='the rustc of the pinned toolchain, with Cargo beside it')
+    parser.add_argument('--cache', type=Path, help='a folder for the sources, which a later run uses again')
+    parser.add_argument('--target', choices=list(cross.LINKERS), help='build for this target; needs `--freeze`')
+    parser.add_argument('--freeze', type=Path, help='keep the built programs in this new folder and run none')
+    parser.add_argument('--frozen', type=Path, help='run the programs of this folder; no compiler is needed')
+    parser.add_argument('--runner', type=str.split, default=[],
+                        help='a command that runs the programs, such as an emulator; it checks answers, not speed')
     parser.add_argument('--program', action='append', choices=known, help='default: every program')
     parser.add_argument('--level', action='append', help='an optimization level; default: 3')
     parser.add_argument('--build-level', action='append', default=[], help='a level at which the programs are compiled only')
@@ -234,24 +289,53 @@ def main():
     parser.add_argument('--logs', type=Path, help='keep the output of the builds in this folder')
     parser.add_argument('--json', type=Path, help='write the measurements to this file')
     args = parser.parse_args()
+    if not args.frozen and not (args.urustc and args.rustc and args.cache):
+        parser.error('building the programs needs both compilers and --cache')
+    if args.target and not args.freeze:
+        parser.error('--target needs --freeze')
+    rows = []
+    with tempfile.TemporaryDirectory(prefix='rust-runtime-') as scratch:
+        for row in (run_frozen if args.frozen else run)(args, Path(scratch).resolve(), known):
+            rows.append(row)
+            if args.json:
+                args.json.write_text(json.dumps(dict(rows=rows), indent=1) + '\n')
+            if args.freeze:
+                (args.freeze / FROZEN).write_text(json.dumps(dict(rows=rows), indent=1) + '\n')
+    table(rows)
+    return 0
+
+
+def run(args, work, known):
+    """Builds the programs with both compilers, and runs or keeps them."""
     args.cache, args.cargo = args.cache.resolve(), Path(args.rustc).resolve().with_name('cargo')
     args.compilers = {'urustc': str(Path(args.urustc).resolve()), 'rustc': str(Path(args.rustc).resolve())}
     crates.limits()
-    rows = []
-    with tempfile.TemporaryDirectory(prefix='rust-runtime-') as scratch:
-        work = Path(scratch).resolve()
-        found = sources(args.cache, args.cargo, args.program or known, work)
-        measured = args.level or ['3']
-        for level in [*(each for each in args.build_level if each not in measured), *measured]:
-            for name, folder in found.items():
-                print(f'{name} at -O{level}', flush=True)
-                directory = work / f'{name}-O{level}'
-                rows.append(measure(name, folder, level, args, directory, level in measured))
-                shutil.rmtree(directory)
-                if args.json:
-                    args.json.write_text(json.dumps(dict(rows=rows), indent=1) + '\n')
-    table(rows)
-    return 0
+    if args.freeze:
+        args.freeze.mkdir(parents=True)
+    found = sources(args.cache, args.cargo, args.program or known, work, args.target or rustc_perf.TARGET)
+    measured = args.level or ['3']
+    for level in [*(each for each in args.build_level if each not in measured), *measured]:
+        for name, folder in found.items():
+            print(f'{name} at -O{level}', flush=True)
+            directory = work / f'{name}-O{level}'
+            row, programs = built(name, folder, level, args, directory)
+            if programs and level in measured:
+                row = freeze(row, programs, args.freeze) if args.freeze else timed(row, programs, directory, args)
+            shutil.rmtree(directory)
+            yield row
+
+
+def run_frozen(args, work, _):
+    """Runs the programs that were built elsewhere."""
+    crates.limits()
+    directory = args.frozen.resolve()
+    for row in json.loads((directory / FROZEN).read_text())['rows']:
+        if not args.program or row['name'] in args.program:
+            if row.get('files'):
+                folder = work / f'{row["name"]}-O{row["level"]}'
+                folder.mkdir()
+                row = timed(row, thawed(row, directory), folder, args)
+            yield row
 
 
 if __name__ == '__main__':

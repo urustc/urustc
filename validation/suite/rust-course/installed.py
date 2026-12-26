@@ -134,9 +134,9 @@ def install(compiler, last=None, folder=None):
     return driver
 
 
-def install_for(compiler, target):
+def install_for(compiler, target, folder=None):
     """The path of `compiler` in a sysroot that has the libraries of `target` too."""
-    driver = install(compiler)
+    driver = install(compiler, folder=folder)
     libraries = driver.parents[1] / 'lib/rustlib' / target.name
     if not libraries.exists():
         with tempfile.TemporaryDirectory(dir=driver.parents[2]) as temp:

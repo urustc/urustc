@@ -297,6 +297,16 @@ FILES
     rust_report "obj/$1"
     exit "$status"
     ;;
+  rust-arm)
+    # The computer that runs the programs needs the result and them alone.
+    evidence <<'FILES'
+obj/rust-arm
+FILES
+    apt-get install -y --no-install-recommends binutils gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+    rustup component add rust-src
+    rustup target add aarch64-unknown-linux-gnu
+    python3 ../../tools/rust_benchmarks.py arm --compiler dev/urustc --output obj/rust-arm --jobs "$(nproc)"
+    ;;
   pa36)
     evidence <<'FILES'
 pa36/obj/check/**/*.txt

@@ -42,7 +42,7 @@ def locked(folder):
     return {(each['name'], each['version'], each['source'], each.get('checksum')) for each in packages if 'source' in each}
 
 
-def fetch_crates(folder, cache, cargo, update_lock=False):
+def fetch_crates(folder, cache, cargo, update_lock=False, targets=(TARGET,)):
     """Fetches the crates that the lock file of `folder` names without mutating the shared source tree.
 
     Tries `--locked` first. If Cargo needs to prune unused lockfile entries, runs inside a disposable copy and verifies
@@ -52,8 +52,9 @@ def fetch_crates(folder, cache, cargo, update_lock=False):
     """
     before = locked(folder)
     env = environment(cache, cargo)
+    targets = [argument for target in targets for argument in ('--target', target)]
     for _ in range(RETRIES):
-        run = subprocess.run([cargo, 'fetch', '--locked', '--target', TARGET], cwd=folder, env=env,
+        run = subprocess.run([cargo, 'fetch', '--locked', *targets], cwd=folder, env=env,
                              capture_output=True, text=True)
         if not run.returncode:
             return
@@ -67,7 +68,7 @@ def fetch_crates(folder, cache, cargo, update_lock=False):
             else:
                 copy = root / folder.name
             shutil.copytree(folder, copy, symlinks=True)
-            run = subprocess.run([cargo, 'fetch', '--target', TARGET], cwd=copy, env=env,
+            run = subprocess.run([cargo, 'fetch', *targets], cwd=copy, env=env,
                                  capture_output=True, text=True)
             if not run.returncode:
                 if added := locked(copy) - before:

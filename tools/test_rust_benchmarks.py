@@ -448,6 +448,47 @@ class Measurements(TestCase):
         with self.assertRaises(rust.runtimes.Unlike):
             rust.runtimes.compare_found(extra_u)
 
+    def arm_result(self, answers):
+        """A result of `arm` whose programs are scripts with the times and `answers` of urustc and rustc."""
+        artifact, kept = self.folder / 'arm', []
+        (artifact / 'logs').mkdir(parents=True)
+        for name, answer in answers.items():
+            programs = {label: self.folder / f'{name}-{label}' for label in ('urustc', 'rustc')}
+            for (label, program), microseconds, checksum in zip(programs.items(), (3000, 2000), answer):
+                line = f'work\\t{microseconds}000\\t-\\t{checksum}\\n'
+                program.write_text(f'#!/bin/sh\nfor i in $(seq "$1"); do printf "{line}"; done\n')
+            row = dict(name=name, level='3', status='ok', errors=[], units=1, elapsed=dict(urustc=1.0, rustc=1.0),
+                       compile=dict(urustc=1.0, rustc=4.0))
+            kept.append(rust.runtimes.freeze(row, programs, artifact / 'programs'))
+        kept.append(dict(name='broken', level='3', status='failed', errors=['error: no'], elapsed={}))
+        (artifact / 'programs/programs.json').write_text(json.dumps(dict(rows=kept)))
+        document = dict(rust_runtime(), suite='rust-arm', programs=kept)
+        del document['speeds'], document['failures']
+        (artifact / 'results.json').write_text(json.dumps(document))
+        return argparse.Namespace(artifact=artifact, blocks=1, iterations=2, runner=None, history_ref=None, summary=None)
+
+    def test_frozen_programs_run_without_compilers_and_complete_the_result(self):
+        args = self.arm_result(dict(same=(7, 7), other=(7, 8)))
+        with patch.object(rust.public, 'cpu_model', return_value='Neoverse-N2'), self.assertRaises(SystemExit) as failed:
+            rust.time_programs(args)
+        self.assertIn('other, broken', str(failed.exception))
+        document = json.loads((args.artifact / 'results.json').read_text())
+        self.assertAlmostEqual(document['speeds']['runtime'], 2 / 3)
+        self.assertEqual(document['failures']['runtime'], 2)
+        self.assertEqual(document['metadata']['cpu'], 'Neoverse-N2')
+        rust.report(args)
+        text = (args.artifact / 'report.md').read_text()
+        self.assertIn('compiled on AMD EPYC', text)
+        self.assertIn('CPU: Neoverse-N2', text)
+        self.assertIn('0.67×', text)
+
+    def test_a_frozen_program_must_be_the_file_that_was_built(self):
+        args = self.arm_result(dict(same=(7, 7)))
+        with (args.artifact / 'programs/rustc/same-O3').open('a') as program:
+            program.write('# changed\n')
+        with self.assertRaisesRegex(RuntimeError, 'not the file that was built'):
+            rust.time_programs(args)
+
     def test_cargo_build_catches_failed_build_script_and_strips_ambient_rustflags(self):
         package = self.folder / 'failing_build_rs'
         (package / 'src').mkdir(parents=True)

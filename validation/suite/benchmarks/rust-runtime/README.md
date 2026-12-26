@@ -21,6 +21,34 @@ levels:
 python3 run.py bin/urustc RUSTC --cache /tmp/rustc-perf --program text-search --level 0
 ```
 
+## On Arm64
+
+The suite `rust-arm` runs the same programs on Linux Arm64. An x86-64 machine builds them
+with both compilers for `aarch64-unknown-linux-gnu` and keeps the executables with their
+hashes. A native Arm runner then runs exactly those files. It has no compiler, so the
+report gives what compiling costs on the first machine and the speed on the second one.
+
+```sh
+sudo apt-get install gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+rustup target add aarch64-unknown-linux-gnu
+python3 tools/rust_benchmarks.py arm --compiler target/release/urustc \
+  --output target/rust-arm --jobs 4
+# On the Arm machine, with this repository and the folder target/rust-arm:
+python3 tools/rust_benchmarks.py time target/rust-arm
+python3 tools/rust_benchmarks.py report target/rust-arm
+```
+
+Without an Arm machine, an emulator shows whether the programs give the right answers. Its
+times say nothing about a processor:
+
+```sh
+python3 tools/rust_benchmarks.py time target/rust-arm --iterations 1 \
+  --runner 'qemu-aarch64 -L /usr/aarch64-linux-gnu'
+```
+
+The job fails if one of the programs does. Its report is in the summary of the job and in
+the artifact `rust-arm64-timings`. Like the other native Arm results it has no badge.
+
 ## The programs
 
 | Program | Work |

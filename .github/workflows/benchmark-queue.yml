@@ -11,7 +11,7 @@ on:
       suite:
         type: choice
         description: Measure the most recent tested build of this commit
-        options: [all, public, internal, index-cpp, simdjson, boost, godot, self-build, wasm, wasm-selfbuild, llvm, arm, compiler-performance, rust-self-build, rust-codegen, rust-std, rust-crates, rust-runtime]
+        options: [all, public, internal, index-cpp, simdjson, boost, godot, self-build, wasm, wasm-selfbuild, llvm, arm, compiler-performance, rust-self-build, rust-codegen, rust-std, rust-crates, rust-runtime, rust-arm]
         default: all
 
 permissions:
@@ -56,7 +56,8 @@ jobs:
               if (!data.artifacts.some(a => !a.expired && a.name === name)) continue;
               const all = ['public', 'internal', 'index-cpp', 'simdjson', 'boost', 'godot',
                            'self-build', 'wasm', 'wasm-selfbuild', 'llvm', 'arm', 'compiler-performance',
-                           'rust-self-build', 'rust-codegen', 'rust-std', 'rust-crates', 'rust-runtime'];
+                           'rust-self-build', 'rust-codegen', 'rust-std', 'rust-crates', 'rust-runtime',
+                           'rust-arm'];
               core.setOutput('suites', JSON.stringify(inputs?.suite && inputs.suite !== 'all' ? [inputs.suite] : all));
               core.setOutput('run', String(run.id));
               core.setOutput('revision', revision);

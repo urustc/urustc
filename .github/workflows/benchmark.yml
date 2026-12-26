@@ -61,7 +61,7 @@ jobs:
           path: ${{ runner.temp }}/boost_1_92_0.tar.bz2
           key: boost-1.92.0-5c1d40cb8e19adbf740a4ec2da35b3e58f3f5804b1dce44deb53df72193cbc6c
       - name: Cache pinned rustc-perf sources and crates
-        if: inputs.suite == 'rust-crates' || inputs.suite == 'rust-runtime'
+        if: contains(fromJSON('["rust-crates", "rust-runtime", "rust-arm"]'), inputs.suite)
         uses: actions/cache@v4
         with:
           path: target/rustc-perf
@@ -82,7 +82,7 @@ jobs:
 
   arm:
     needs: measure
-    if: inputs.suite == 'arm'
+    if: inputs.suite == 'arm' || inputs.suite == 'rust-arm'
     runs-on: ubuntu-24.04-arm
     container: ubuntu:26.04
     steps:
@@ -95,14 +95,25 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          name: evidence-arm
+          name: evidence-${{ inputs.suite }}
           path: kernels
-      - run: |
+      - if: inputs.suite == 'arm'
+        run: |
           python3 validation/suite/scripts/aarch64_benchmarks.py measure kernels timings --blocks 2
           cat timings/report.md >> "$GITHUB_STEP_SUMMARY"
+      # The programs of both compilers, against each other. A program that fails is in the report too.
+      - if: inputs.suite == 'rust-arm'
+        run: |
+          status=0
+          python3 tools/rust_benchmarks.py time kernels || status=$?
+          python3 tools/rust_benchmarks.py report kernels --summary "$GITHUB_STEP_SUMMARY"
+          mkdir timings
+          mv kernels/results.json kernels/report.md kernels/logs timings
+          exit "$status"
       - uses: actions/upload-artifact@v6
+        if: always()
         with:
-          name: arm64-timings
+          name: ${{ inputs.suite == 'arm' && 'arm64-timings' || 'rust-arm64-timings' }}
           path: timings
 
   publish:
@@ -111,7 +122,7 @@ jobs:
       github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.head_branch == 'main' &&
-      !contains(fromJSON('["llvm", "arm", "pa36", "compiler-performance"]'), inputs.suite)
+      !contains(fromJSON('["llvm", "arm", "rust-arm", "pa36", "compiler-performance"]'), inputs.suite)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
