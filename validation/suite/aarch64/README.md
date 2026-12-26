@@ -19,6 +19,13 @@ Implement the little-endian Armv8-A targets in the existing compiler after PA34 
    not homogeneous and takes general registers. Select `fcvt` for the runtime
    conversions `__extendhfsf2`, `__truncsfhf2` and `__truncdfhf2`: libgcc
    does not define them for Arm.
+   LowIR's vector operations have the meaning of the SSE instructions of
+   their names, and several take a sequence of NEON instructions. A count of
+   `psllw` and its relatives can exceed the lane, where `sshl` reads only its
+   low byte. `pshufb` ignores three bits of an index that `tbl` does not.
+   `cmpps` has unordered predicates, and no NEON instruction gathers the
+   sign bits for `pmovmskb`. Compute into a register that no operand still
+   needs: the result can have the register of either one.
    Use the Linux container alignment for unnamed bit-fields, including
    the natural alignment of zero-width fields in packed records. On both
    Arm targets, a nonzero unnamed integer bit-field makes an otherwise

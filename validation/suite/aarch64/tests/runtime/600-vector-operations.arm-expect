@@ -1,0 +1,14 @@
+{
+  "lowir": true,
+  "target": "aarch64-linux-gnu",
+  "units": [
+    "600-vector-operations.t.1"
+  ],
+  "hosted": true,
+  "commands": [
+    {
+      "exit": 0,
+      "stdout": ""
+    }
+  ]
+}

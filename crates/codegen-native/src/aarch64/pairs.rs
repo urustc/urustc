@@ -240,6 +240,8 @@ fn floating_effects(ins: &Instruction, e: &mut Effects) -> bool {
         | Op::VFmulElem
         | Op::VFdiv
         | Op::VFcmgt
+        | Op::VFcmge
+        | Op::VFcmeq
         | Op::VBsl
         | Op::VBit
         | Op::VBif
@@ -251,7 +253,8 @@ fn floating_effects(ins: &Instruction, e: &mut Effects) -> bool {
         | Op::VMls
         | Op::VZip1
         | Op::VZip2
-        | Op::VUzp1 => {
+        | Op::VUzp1
+        | Op::VUzp2 => {
             e.fp_def = fp(ins.rd);
             e.fp_use = fp(ins.rd) | fp(ins.rn) | fp(ins.rm);
             true

@@ -98,6 +98,8 @@ pub mod aarch64_variadic_cpp;
 pub mod aarch64_vector_cpp;
 #[path = "aarch64/vector_forms.rs"]
 pub mod aarch64_vector_forms_cpp;
+#[path = "aarch64/vector_sequences.rs"]
+pub mod aarch64_vector_sequences;
 #[path = "aarch64/wide.rs"]
 pub mod aarch64_wide_cpp;
 #[path = "native/select/allocation.rs"]

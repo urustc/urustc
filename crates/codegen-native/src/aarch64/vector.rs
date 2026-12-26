@@ -2,6 +2,7 @@ use super::aarch64_abi_h::memory_value;
 use super::aarch64_error_h::AArch64Error;
 use super::aarch64_mir_h::Op;
 use super::aarch64_selector_h::Selector;
+use super::aarch64_vector_sequences::Lanes;
 use super::allocation_cpp::Error;
 use super::lowir_instruction_h::{InstId, Instruction, TempId, Value, kNoId};
 use super::lowir_program_h::FunctionBody;
@@ -1113,10 +1114,16 @@ impl Selector<'_> {
                 self.save_vector(dest, inst.result)?;
                 return Ok(());
             }
-            if matches!(op, VectorOp::Pshufd | VectorOp::Pshuflw | VectorOp::Pshufhw) {
+            if matches!(op, VectorOp::Pshufd | VectorOp::Pshuflw | VectorOp::Pshufhw)
+                || (op == VectorOp::Shufps && inst.ops[0] == inst.ops[1])
+            {
                 return self.vector_shuffle(inst, left);
             }
-            let right = if shape == VectorShape::Binary {
+            if shape == VectorShape::Mask {
+                self.vector_signs(op, left)?;
+                return self.save(9, inst.result, true);
+            }
+            let right = if shape == VectorShape::Binary || shape == VectorShape::BinaryImmediate {
                 self.vector_value(inst.ops[1], 17)?
             } else {
                 0
@@ -1225,6 +1232,20 @@ impl Selector<'_> {
                     self.out_.emit(Op::VEor, dest, left, right, 0)?;
                 }
                 _ => {
+                    let immediate = if inst.ops[2].is(ValueKind::Integer) {
+                        self.body_.literals[inst.ops[2].index as usize].low as u32
+                    } else {
+                        0
+                    };
+                    let lanes = Lanes {
+                        dest,
+                        left,
+                        right,
+                        immediate,
+                    };
+                    if let Some(place) = self.vector_sequence(op, lanes)? {
+                        return self.save_vector(place, inst.result);
+                    }
                     let mut message =
                         ByteString::from_bytes(b"unsupported AArch64 vector operation: ")?;
                     message.append(spelling_VectorOp(op).to_bytes())?;
