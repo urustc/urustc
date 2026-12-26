@@ -67,6 +67,7 @@ mod intrinsics;
 mod library;
 mod link;
 mod llvmarm;
+pub mod llvmwasm;
 mod llvmx86;
 mod machine;
 mod memintrinsic;

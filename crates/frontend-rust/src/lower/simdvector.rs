@@ -20,7 +20,7 @@
 //!
 //! An operation that not every x86-64 processor has is used only in a
 //! function that enables its feature, and none that the AArch64 backend
-//! lacks for AArch64. An operand's piece is loaded whole
+//! lacks for AArch64. WebAssembly's backend has all. An operand's piece is loaded whole
 //! from its value's slot, and a result's piece is stored whole to a slot of
 //! the result's type. Every other intrinsic and shape expands lane by lane.
 
@@ -33,7 +33,9 @@ use crate::configuration::Platform;
 use crate::lowered::{BinOp, Inst, Operand, Ty, VecOp};
 use crate::names::NONE;
 use crate::types::ty::TyId;
-use urc_lowir::lowir_types_h::{VectorOp, vector_is_baseline, vector_on_aarch64};
+use urc_lowir::lowir_types_h::{
+    VectorOp, VectorShape, shape_of, vector_is_baseline, vector_on_aarch64,
+};
 
 /// A piece's bytes.
 pub(super) const PIECE: u64 = 16;
@@ -226,8 +228,11 @@ impl Lower<'_> {
 
     /// Whether the function may use `op`.
     pub(super) fn has(&self, op: VectorOp) -> bool {
-        if self.platform == Platform::AArch64Linux {
-            return vector_on_aarch64(op);
+        match self.platform {
+            Platform::AArch64Linux => return vector_on_aarch64(op),
+            // Its backend has each of them, a fused one apart.
+            Platform::Wasm32Wasi => return shape_of(op) != VectorShape::Fused,
+            Platform::X86_64Linux => {}
         }
         let within = |first: VectorOp, last: VectorOp| op >= first && op <= last;
         vector_is_baseline(op)
@@ -328,7 +333,7 @@ impl Lower<'_> {
     }
 
     /// `a`'s bits where `mask`'s are set, else `b`'s.
-    fn vector_choice(&mut self, mask: Operand, a: Operand, b: Operand) -> Operand {
+    pub(super) fn vector_choice(&mut self, mask: Operand, a: Operand, b: Operand) -> Operand {
         let a = self.vector(VecOp::new(VectorOp::Pand), a, mask);
         let b = self.vector(VecOp::new(VectorOp::Pandn), mask, b);
         self.vector(VecOp::new(VectorOp::Por), a, b)

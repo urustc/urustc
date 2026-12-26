@@ -795,6 +795,13 @@ pub enum Inst {
         double: bool,
         args: u32,
     },
+    /// `%dst = memory_size`, or `memory_grow more`: the pages, a `u32`, of
+    /// the WebAssembly module's memory, before it has `more`. It is all ones
+    /// if there cannot be so many.
+    Pages {
+        dst: u32,
+        more: Option<Operand>,
+    },
     /// `%dst = load ty ptr`.
     LoadPtr {
         dst: u32,

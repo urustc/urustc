@@ -534,7 +534,7 @@ impl Lower<'_> {
             let lowered = match self.platform {
                 Platform::X86_64Linux => self.llvm_x86_call(frame, &name, (args, result), node)?,
                 Platform::AArch64Linux => self.llvm_arm_call(frame, &name, (args, result), node)?,
-                Platform::Wasm32Wasi => None,
+                Platform::Wasm32Wasi => self.llvm_wasm_call(frame, &name, (args, result), node)?,
             };
             return match lowered {
                 Some(lowered) => Ok(Some(lowered)),

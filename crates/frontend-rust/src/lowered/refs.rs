@@ -79,6 +79,11 @@ impl Program {
                 Self::operand_ref(op.b, out);
             }
             Inst::Fused { args, .. } => self.args_refs(args, 3, out),
+            Inst::Pages { more, .. } => {
+                if let Some(more) = more {
+                    Self::operand_ref(more, out);
+                }
+            }
             Inst::AsmCall { args, count, .. } => self.args_refs(args, count, out),
             Inst::Call { call, .. } => {
                 let site = self.calls[call as usize];

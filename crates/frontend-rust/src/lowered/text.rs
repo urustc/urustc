@@ -992,6 +992,16 @@ impl<W: Write> Writer<'_, '_, W> {
                     self.num(u128::from(op.immediate));
                 }
             }
+            Inst::Pages { dst, more } => {
+                self.dst(dst);
+                match more {
+                    Some(more) => {
+                        self.push("memory_grow ");
+                        self.operand(more);
+                    }
+                    None => self.push("memory_size"),
+                }
+            }
             Inst::Fused {
                 dst,
                 ty,

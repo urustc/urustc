@@ -33,7 +33,7 @@ pub fn census(
     let recognized = |name: &str| match platform {
         Platform::X86_64Linux => llvmx86::recognized(name),
         Platform::AArch64Linux => llvmarm::row(name).is_some(),
-        Platform::Wasm32Wasi => false,
+        Platform::Wasm32Wasi => crate::lower::llvmwasm::arguments(name).is_some(),
     };
     let mut names: Vec<&str> = k
         .foreign
