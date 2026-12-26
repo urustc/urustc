@@ -1869,7 +1869,16 @@ impl<'a, 'ctx> Simplifier<'a, 'ctx> {
                             break;
                         };
                         match def.op {
-                            Opcode::Copy if def.r#type == ty => cur = def.ops[0],
+                            // (A copy can also hold a float's bits.)
+                            Opcode::Copy
+                                if def.r#type == ty
+                                    && def.ops[0].is(ValueKind::Temp)
+                                    && self.body().temps[def.ops[0].index as usize]
+                                        .r#type
+                                        .is_integer() =>
+                            {
+                                cur = def.ops[0]
+                            }
                             Opcode::Binary
                                 if BinaryOp(def.sub) == BinaryOp::And && def.r#type == ty =>
                             {

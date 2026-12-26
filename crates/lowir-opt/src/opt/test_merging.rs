@@ -1738,7 +1738,13 @@ impl<'a, 'ctx> TestMerging<'a, 'ctx> {
                 break;
             };
             match def.op {
-                Opcode::Copy if def.r#type == cur_ty => {
+                // A copy can also hold a float's bits, which no test reads
+                // where they are.
+                Opcode::Copy
+                    if def.r#type == cur_ty
+                        && def.ops[0].is(ValueKind::Temp)
+                        && test_type(body.temps[def.ops[0].index as usize].r#type) =>
+                {
                     cur = def.ops[0];
                 }
                 Opcode::Binary if BinaryOp(def.sub) == BinaryOp::And && def.r#type == cur_ty => {

@@ -73,6 +73,9 @@ supplied by helpers. Source `long double` on Wasm is not an x87 value with a
 different byte count. Reuse constant/soft-float work only where its format and
 rounding agree with the target. Keep wide integer values typed through
 optimization, then legalize operations and helper calls at the target boundary.
+Joining tests of the two halves of a float gives a test of its 64 bits. The
+operand of that test is an `i64`, so reinterpret the float
+(`600-float-by-its-halves`).
 A helper call needs the same argument/result classification as an ordinary
 call, including hidden results; splitting a value must preserve carries,
 signed comparisons and shifts at the word boundary.
