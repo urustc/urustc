@@ -336,7 +336,10 @@ impl<'a> Specializer<'a> {
     }
 }
 
+mod packed;
+
 pub fn specialize_arguments(
+    packed: bool,
     program: &mut Program,
     stats: &mut OptimizerStats,
     mut simplify: impl FnMut(&mut Program, &mut OptimizerStats, SymbolId) -> Result<(), BadAlloc>,
@@ -367,6 +370,8 @@ pub fn specialize_arguments(
     let mut changed_callers = Vec::new();
     crate::compat::cpp_try!(vector::assign(&mut changed_callers, n as usize, 0u8));
     let mut any = false;
+    let mut copies = 0;
+    let mut names = 0;
     // Visit a callee before its callers. Recursive components cannot be
     // specialized, so every recorded call into a candidate is still at
     // its original instruction ID. Removing an argument can make a
@@ -374,6 +379,20 @@ pub fn specialize_arguments(
     for &f in &graph.bottom_up {
         let candidate = sp.ok[f as usize] != 0;
         let substituted = candidate && sp.substitute(f)? != 0;
+        // Expanding i128 operations in the finishing pass already runs
+        // scalar folding. A fixed high word alone needs no new pass here.
+        let mut folded = false;
+        if packed
+            && candidate
+            && !substituted
+            && copies < 8
+            && let Some(copy) = sp.specialize_packed(f, &mut names)?
+        {
+            if copy != kNoId {
+                copies += 1;
+            }
+            folded = true;
+        }
         if substituted || changed_callers[f as usize] != 0 {
             simplify(sp.program, stats, graph.functions[f as usize])?;
         }
@@ -397,7 +416,7 @@ pub fn specialize_arguments(
             }
             p = p.wrapping_add(1);
         }
-        if !remove && !substituted {
+        if !remove && !substituted && !folded {
             continue;
         }
         if remove {
@@ -412,6 +431,66 @@ pub fn specialize_arguments(
         any = true;
     }
     Ok(any)
+}
+
+// Make a fresh, private definition with the original signature.
+fn private_copy(program: &mut Program, f: SymbolId, names: &mut u32) -> Result<SymbolId, BadAlloc> {
+    let mut name: ByteString;
+    let mut id;
+    loop {
+        let mut decimal = [0u8; 10];
+        let mut end = decimal.len();
+        let mut value = *names;
+        *names = names.wrapping_add(1);
+        loop {
+            end -= 1;
+            decimal[end] = b'0' + (value % 10) as u8;
+            value /= 10;
+            if value == 0 {
+                break;
+            }
+        }
+        let mut temporary =
+            crate::compat::cpp_try!(ByteString::from_bytes(&decimal[end..]).map_err(|_| BadAlloc));
+        crate::compat::cpp_try!(
+            temporary
+                .insert_prefix(b"__callee_copy")
+                .map_err(|_| BadAlloc)
+        );
+        name = temporary;
+        id = program.names().find_bytes(name.as_bytes());
+        if !(id != 0 && program.find_symbol(id) != kNoId) {
+            break;
+        }
+    }
+    let metadata = program.symbols[f as usize].metadata;
+    let detail = program.symbols[f as usize].detail;
+    let name_id = crate::compat::cpp_try!(program.intern_name(name.as_bytes()));
+    let copy = crate::compat::cpp_try!(program.symbol_for(name_id));
+    let signature = program.functions[detail as usize].signature;
+    let location = program.functions[detail as usize].location;
+    let mut body_owner = NullableOwned::default();
+    body_owner.reset(Some(crate::compat::cpp_try!(copy_body(
+        program.functions[detail as usize]
+            .body
+            .get()
+            .expect("a copied callee has a body"),
+    ))));
+    let function = Function {
+        signature,
+        location,
+        body: body_owner,
+    };
+    let symbol = &mut program.symbols[copy as usize];
+    symbol.kind = SymbolKind::FunctionDefinition;
+    symbol.detail = program.functions.len() as u32;
+    symbol.metadata = metadata;
+    symbol.metadata.facts.binding = SBM_INTERNAL;
+    symbol.metadata.object = 0;
+    symbol.metadata.facts.flags &= !(SF_OBJECT_ROOT.0 | SF_KEEP_ALIAS.0);
+    crate::compat::cpp_try!(vector::push(&mut program.functions, function,));
+    crate::compat::cpp_try!(vector::push(&mut program.order, copy));
+    Ok(copy)
 }
 
 pub(crate) fn copy_body(source: &FunctionBody) -> Result<Owned<FunctionBody>, BadAlloc> {
@@ -1180,57 +1259,9 @@ impl<'a> CalleeCopier<'a> {
         if self.copies.len() >= kCalleeCopies {
             return Ok(kNoId);
         }
-        let mut name: ByteString;
-        let mut id;
-        loop {
-            let mut decimal = [0u8; 10];
-            let mut end = decimal.len();
-            let mut value = self.names;
-            self.names = self.names.wrapping_add(1);
-            loop {
-                end -= 1;
-                decimal[end] = b'0' + (value % 10) as u8;
-                value /= 10;
-                if value == 0 {
-                    break;
-                }
-            }
-            let mut temporary = crate::compat::cpp_try!(ByteString::from_bytes(&decimal[end..]));
-            crate::compat::cpp_try!(temporary.insert_prefix(b"__callee_copy"));
-            name = temporary;
-            id = self.program.names().find_bytes(name.as_bytes());
-            if !(id != 0 && self.program.find_symbol(id) != kNoId) {
-                break;
-            }
-        }
-        let metadata = self.program.symbols[f as usize].metadata;
-        let detail = self.program.symbols[f as usize].detail;
-        let name_id = crate::compat::cpp_try!(self.program.intern_name(name.as_bytes()));
-        let copy = crate::compat::cpp_try!(self.program.symbol_for(name_id));
-        let signature = self.program.functions[detail as usize].signature;
-        let location = self.program.functions[detail as usize].location;
-        let mut body_owner = NullableOwned::default();
-        body_owner.reset(Some(crate::compat::cpp_try!(copy_body(
-            self.program.functions[detail as usize]
-                .body
-                .get()
-                .expect("a copied callee has a body"),
-        ))));
-        let function = Function {
-            signature,
-            location,
-            body: body_owner,
-        };
         let program = &mut *self.program;
-        let symbol = &mut program.symbols[copy as usize];
-        symbol.kind = SymbolKind::FunctionDefinition;
-        symbol.detail = program.functions.len() as u32;
-        symbol.metadata = metadata;
-        symbol.metadata.facts.binding = SBM_INTERNAL;
-        symbol.metadata.object = 0;
-        symbol.metadata.facts.flags &= !(SF_OBJECT_ROOT.0 | SF_KEEP_ALIAS.0);
-        crate::compat::cpp_try!(vector::push(&mut program.functions, function,));
-        crate::compat::cpp_try!(vector::push(&mut program.order, copy));
+        let copy = private_copy(program, f, &mut self.names)?;
+        let symbol = &program.symbols[copy as usize];
         let body = program.functions[symbol.detail as usize]
             .body
             .get_mut()

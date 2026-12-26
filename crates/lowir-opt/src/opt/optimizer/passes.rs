@@ -2589,8 +2589,12 @@ pub fn optimize_program(
                         BadAlloc
                     })
                 };
-                let result =
-                    super::interprocedural_cpp::specialize_arguments(program, stats, specialize);
+                let result = super::interprocedural_cpp::specialize_arguments(
+                    level >= 3 && !options.minimize_size,
+                    program,
+                    stats,
+                    specialize,
+                );
                 let changed = match result {
                     Ok(v) => v,
                     Err(e) => return Err(callback_error.unwrap_or_else(|| e.into())),

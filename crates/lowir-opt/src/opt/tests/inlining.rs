@@ -371,3 +371,61 @@ function @outer_cond_latch(%p : ptr, %n : i64, %m : i64) -> i64 [no_inline=yes] 
         "outer conditional-latch loop should be rotated at -O3:\n{outer_fn}"
     );
 }
+
+#[test]
+fn repeated_upper_words_share_one_specialization_each() {
+    use super::{ByteString, parse_program, write_program};
+    use crate::interprocedural_cpp::specialize_arguments;
+    let source = "
+function @upper(%pair : i128) -> i64 [binding=internal] {
+  block ^entry:
+    %word = binary ushr i128 %pair, 64
+    %n = convert trunc i64 i128 %word
+    return i64 %n
+}
+function @test(%x : i64, %y : i64) -> i64 {
+  block ^entry:
+    %a = convert zext i128 i64 %x
+    %b = convert zext i128 i64 %y
+    %x1 = binary or i128 %a, 18446744073709551616
+    %y1 = binary or i128 %b, 18446744073709551616
+    %x2 = binary or i128 %a, 36893488147419103232
+    %y2 = binary or i128 %b, 36893488147419103232
+    %p = call i64 @upper(%x1)
+    %q = call i64 @upper(%y1)
+    %r = call i64 @upper(%x2)
+    %s = call i64 @upper(%y2)
+    %l = binary add i64 %p, %q
+    %h = binary add i64 %r, %s
+    %result = binary sub i64 %l, %h
+    return i64 %result
+}
+";
+    let specialize = |source: &str| {
+        let mut program = parse_program(source);
+        specialize_arguments(
+            true,
+            &mut program,
+            &mut Default::default(),
+            |_, _, _| Ok(()),
+        )
+        .unwrap();
+        let mut text = ByteString::new();
+        write_program(&program, &mut text).unwrap();
+        String::from_utf8(text.as_bytes().to_vec()).unwrap()
+    };
+    let result = specialize(source);
+    assert_eq!(result.matches("call i64 @upper(").count(), 2, "{result}");
+    assert!(
+        result.contains("copy i128 1") && result.contains("copy i128 2"),
+        "{result}"
+    );
+    // A sign extension contributes unknown upper bits. So does an
+    // unrecognized call site, even if the other calls all agree.
+    for varied in [
+        source.replace("zext", "sext"),
+        source.replace("@upper(%x1)", "@upper(%a)"),
+    ] {
+        assert_eq!(specialize(&varied).matches("call i64 @upper(").count(), 4);
+    }
+}
