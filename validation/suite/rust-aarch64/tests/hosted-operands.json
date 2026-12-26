@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "target": "aarch64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/operands/main.rs",
+  "source_sha256": "82299855a9db5a38fd7194571f1f30161c094c25fbd523c4aab382db118b656d",
+  "rustc_bootstrap": true,
+  "required_cpu_features": [
+    "sha3",
+    "atomics"
+  ],
+  "stdout": "[20, 7, 188, 0]\n4100 3 9 4001d000000000000000000000000000 4008000000000000\n([2, 4, 6, 8, 10, 12, 14, 16], [-1, 2, -3, -2147483648], 1, 36, [1, 2])\n(8, 13, 13.0) (304, 86, 6.0)\n[11, 22, 33, 44] 55\n(5, 508)\ntrue\n"
+}

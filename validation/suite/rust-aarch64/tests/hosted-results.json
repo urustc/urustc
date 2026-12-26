@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "target": "aarch64-unknown-linux-gnu",
+  "panic_strategy": "unwind",
+  "also_test_installed_o3": true,
+  "sources": {
+    "spec/results/main.rs": "81adda090798ba128e75f04dbdeb9d6756503ce81e25f6d6eb655d09a901dafb",
+    "spec/results/shapes.rs": "0b1167dcb029983acbaa1c1ccc1f09616877fdba6fd74b472826439e480abc5a"
+  },
+  "guests": [
+    {
+      "name": "shapes",
+      "edition": "2024",
+      "source": "spec/results/shapes.rs"
+    },
+    {
+      "name": "main",
+      "edition": "2024",
+      "source": "spec/results/main.rs"
+    }
+  ],
+  "stdout": "Row { words: [7, 8, 9, 10, 11], half: 7 } (2, 3.0, 240)\n['x', 'x', 'x', 'x', 'x'] [(1, 2), (1, 2), (1, 2)]\nOk(Row { words: [1, 2, 3, 4, 5], half: 2 }) Err((5, \"5 > 4\"))\n[14, 24]\n[8, 7, 6, 5, 4, 3, 2, 1, 9]\nRow { words: [6, 9, 12, 15, 18], half: 2 }\n[0.5, 1.5, 1.5, 2.5, 2.5, 3.5] [0.75, 1.75, 1.75, 2.75, 2.75, 3.75] (\"ball of 0.5\", 32)\n[15, 17, 14, 16, 18] [11190, 11190, 11190, 11190]\n[Ok([\"one\", \"two\", \"three\"]), Err(\"caught\")]\n"
+}

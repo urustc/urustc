@@ -1,0 +1,4 @@
+{
+  "run -- one two": "BUILT FOR aarch64-unknown-linux-gnu\n[0, 1, 4, 9, 16, 25]\n[\"one\", \"two\"]\n",
+  "test --package app": "\nrunning 2 tests\n..\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in T\n\n"
+}

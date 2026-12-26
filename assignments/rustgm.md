@@ -1,6 +1,6 @@
 # Rust compiler course
 
-46 of the [47 handouts](#course-order) and their fixtures come from RustGM `4ded05170a5bf319fd0b878dfb882cb7cedca59a` for Rust 1.98.0 on Linux x86-64. `rust-incremental-builds` is urustc's own. The compiler that passes them is urustc's own [Rust frontend](../doc/rust-integration.md). The import contains no RustGM compiler, starter solution, grading scripts or backend distribution.
+46 of the [48 handouts](#course-order) and their fixtures come from RustGM `4ded05170a5bf319fd0b878dfb882cb7cedca59a` for Rust 1.98.0 on Linux x86-64. `rust-incremental-builds` and `rust-aarch64` are urustc's own. The compiler that passes them is urustc's own [Rust frontend](../doc/rust-integration.md). The import contains no RustGM compiler, starter solution, grading scripts or backend distribution.
 
 ## Export the handouts and tests
 
@@ -10,7 +10,7 @@ python3 tools/export_assignment.py --course rustgm --preview
 python3 tools/export_assignment.py --course rustgm target/rust-course
 ~~~
 
-The export uses `01-rust-tokens` through `47-rust-frontend-acceptance`. It includes the handouts, exercises, expected results, shared runner, offline Rust Reference and license notices. Links resolve inside the export. The student supplies a compiler implementing the documented command line. The export uses the original lesson order independently of the order in which v1opus developed its features.
+The export uses `01-rust-tokens` through `48-rust-frontend-acceptance`. It includes the handouts, exercises, expected results, shared runner, offline Rust Reference and license notices. Links resolve inside the export. The student supplies a compiler implementing the documented command line. The export uses the original lesson order independently of the order in which v1opus developed its features.
 
 The [starter track](tracks/rust.toml) is a separate option for students implementing isolated components. It supplies working adapters for the UTF-8 decoder and Rust lexer. Its two exercises remain independent. Add a standalone starter as each component boundary is reviewed.
 
@@ -30,7 +30,7 @@ perl validation/suite/rust-course/test.pl "$RUST_COMPILER" --bin-dir "$BIN_DIR" 
 In the ordered export, use `make -C 02-rust-literals test` and `perl rust-course/test.pl "$RUST_COMPILER" --bin-dir "$BIN_DIR" --all-manifests`. To select one manifest case, pass its relative path with `CASE=tests/…`. The runner supplies the original input paths in temporary directories for tests that observe file names. RustGM numbers inside fixtures, manifest keys and diagnostic oracles are part of the original data.
 
 * **38 case manifests** contain 15,718 cases at import. The runner checks status and diagnostics exactly. It compares text, including LowIR for procedural lowering, aggregate layout, drop and generics. Pattern coverage counters must add up and stay within the stated bound. For other executable LowIR cases, the runner compiles the candidate's output and checks native behavior. It builds provider crates with the candidate and links any supplied host inputs. Maintainers may add `--exact` to compare all LowIR text. The [direct backend replay](../doc/rust-integration.md#rust-lowir-round-trip) remains an independent requirement.
-* **Ten suite descriptors** cover core, alloc, std, build scripts, upstream crates, procedural macros, derive and attribute expansion, Cargo, incremental builds, and self-hosting. Frontend acceptance has both a descriptor and ordinary cases. The crate driver, unwind, edition, target, async and final acceptance groups also have supplemental checks. These use an installed compiler over the [original sources](#original-sources). The [self-hosting check](rust-frontend-acceptance/README.md#reproducible-builds) of the last lesson builds the compiler with itself twice and runs all other checks with the result. `test-manifest` and `--all-manifests` select the case manifests alone.
+* **Eleven suite descriptors** cover core, alloc, std, build scripts, upstream crates, procedural macros, derive and attribute expansion, Cargo, incremental builds, Arm64, and self-hosting. Frontend acceptance has both a descriptor and ordinary cases. The crate driver, unwind, edition, target, async and final acceptance groups also have supplemental checks. These use an installed compiler over the [original sources](#original-sources). The [self-hosting check](rust-frontend-acceptance/README.md#reproducible-builds) of the last lesson builds the compiler with itself twice and runs all other checks with the result. `test-manifest` and `--all-manifests` select the case manifests alone.
 * **More than 1,100 hosted programs** in `tests/hosted-*.json` run over the original standard library. From `rust-std-bootstrap` on, a lesson runs its own. The Cargo lesson runs those of the earlier lessons that its [list](../validation/suite/rust-cargo-builds/hosted/regressions.json) names. `test-hosted` runs a lesson's programs alone.
 * **Maintainer material** includes [120 reduction records and backend probes](../validation/suite/rust-course/maintainer/), as well as [code generation workloads](../validation/suite/benchmarks/rust-codegen/). Those inputs stay outside the student export. The old compiler's dormant internal modules under `tests/porting` depend on its private representations. Review their observable contracts as the matching v1opus passes arrive.
 
@@ -51,7 +51,7 @@ Your compiler builds its own sysroot. The runner copies it to `bin/urustc` of a 
 
 All 81,467 test files, including the three module alias symlinks, matched their original Git trees at import. Six additional files supply hosted build settings. Git preserves the import and subsequent edits. [The compatibility check](../tools/compatibility.py) uses the same review process for Rust and C++ and keeps their baselines independent. See [maintaining the suite](../validation/README.md#adding-a-regression) for the review format. The historical per-build receipt files and compiler source inventories stay in RustGM.
 
-The [catalog](../validation/suite/rust-course/catalog.json) records origin, scope, case families, test trees and 44 implementation units with 150 prerequisite edges. Each unit names its owning feature, requirement IDs, manifest and exit check. The audit rejects missing dependencies, cycles, inconsistent unit membership and missing inputs. For example, `const-callables` needs `source-declarations`, `const-machine` and `const-memory`. A student exercise can supply already implemented dependencies. The course order alone does not establish those dependencies.
+The [catalog](../validation/suite/rust-course/catalog.json) records origin, scope, case families, test trees and 45 implementation units with 151 prerequisite edges. Each unit names its owning feature, requirement IDs, manifest and exit check. The audit rejects missing dependencies, cycles, inconsistent unit membership and missing inputs. For example, `const-callables` needs `source-declarations`, `const-machine` and `const-memory`. A student exercise can supply already implemented dependencies. The course order alone does not establish those dependencies.
 
 ## Start with lexing
 
@@ -70,7 +70,7 @@ A shared exercise has one stable ID and one reviewed scaffold. Record each origi
 
 Each row names one test owner under `validation/suite/`. A row may support several smaller lessons. The last group owns three units, `frontend-acceptance`, `self-hosting` and `complete-self-hosting`. Keep `rust-self-hosting` as a separately runnable check under that owner. Keep one copy of the shared inputs.
 
-The row marked "own" was added later. At import, the file column counts tracked entries under each `tests/` tree. The case column counts entries in its top-level `manifest.json`. A dash means the group uses other runners. The total excludes additional executions such as hosted consumers and rebuilds.
+The rows marked "own" were added later. At import, the file column counts tracked entries under each `tests/` tree. The case column counts entries in its top-level `manifest.json`. A dash means the group uses other runners. The total excludes additional executions such as hosted consumers and rebuilds.
 
 | RustGM | Feature ID | Files | Manifest cases | Scope |
 | --- | --- | ---: | ---: | --- |
@@ -120,5 +120,6 @@ The row marked "own" was added later. At import, the file column counts tracked 
 | PA44 | [rust-async-ownership](rust-async-ownership/README.md) | 316 | 12 | Pinning, cancellation and borrowing across suspension |
 | PA45 | [rust-cargo-builds](rust-cargo-builds/README.md) | 141 | — | Offline Cargo workspaces with the candidate as RUSTC |
 | own | [rust-incremental-builds](rust-incremental-builds/README.md) | 20 | — | Units that an edit leaves as they were |
+| own | [rust-aarch64](rust-aarch64/README.md) | 43 | — | A second target: calls, NEON, assembly and Cargo builds for Arm64 Linux |
 | PA46 | [rust-frontend-acceptance](rust-frontend-acceptance/README.md) | 52 | 10 | Cross-feature programs, hosted execution and full self-hosting |
-| **Total** | **47 groups** | **81,487** | **15,718** | 38 case manifests and 10 suite descriptors, including both for PA46 |
+| **Total** | **48 groups** | **81,530** | **15,718** | 38 case manifests and 11 suite descriptors, including both for PA46 |

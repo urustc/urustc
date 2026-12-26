@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "target": "aarch64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/variadic/main.rs",
+  "source_sha256": "92ffcf8e7596887d1a993b63fae7744fdce9af186f179e9b6ee72a564148a1aa",
+  "rustc_bootstrap": true,
+  "stdout": "39 -7 2.50 text 1099511627776 z 0.125 beef\n393170\n4083\n31 list/5/6.5/18446744073709551615\n(45, 14757)\n10\n"
+}

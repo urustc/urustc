@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "target": "aarch64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/neon-ciphers/main.rs",
+  "source_sha256": "5e88510f12eb1aac72f585a0b5e5b7ee8999932a6ba5735c48350e80c94ffef2",
+  "rustc_bootstrap": true,
+  "required_cpu_features": [
+    "aes",
+    "pmull",
+    "sha1",
+    "sha2",
+    "sha3",
+    "sha512",
+    "sm3",
+    "sm4"
+  ],
+  "stdout": "vaesdq_u8 3a0912530df0cc446b8cb757719b287d\nvaeseq_u8 07d116e6bc949bcdd266a47fd98a135d\nvaesimcq_u8 b7124fc2423bf67a0d5c36b74f02cd87\nvaesmcq_u8 ed364a79a5ddb734ff938c6cce7a0725\nvmull_p64 80eaf2917ab78a8b5e897f9d9b797a00\nvsha1cq_u32 15a8205a595a365183d24cf09de85a55\nvsha1h_u32 7f5e04ea\nvsha1mq_u32 67f6075b2321afb11670a50de6f6ad24\nvsha1pq_u32 9ae377f43ddc050b53cff297d3242105\nvsha1su0q_u32 8009a580dc6bc0275e918e23ca80c7fe\nvsha1su1q_u32 3e0001013301d859ba05f1216a043202\nvsha256hq_u32 f67880b6dd568cfd81c00ea94e719c82\nvsha256h2q_u32 421101d6b8988f1f0f70f04f7ed6af4c\nvsha256su0q_u32 0cac52ce583e47fa91bdbe9ef628010a\nvsha256su1q_u32 b2ac3983939701050f657125850ebaaf\nvbcaxq_s8 06808714e1c7c9ab7ff3167fd1cb65d2\nvbcaxq_s16 cb807f75006080137f38c0f2ff00b2b2\nvbcaxq_u8 9fafbc80e28ceb0014248000598061df\nvbcaxq_u16 3880e4837fff2d306b40ae98ffaad1ff\nveor3q_s8 e31716807fffeeac6dc6cf2320ef96b4\nveor3q_s16 345601fe3ebb0771420163a948879b9c\nveor3q_u8 e57ae211e52ed74ff7509900808b36b1\nveor3q_u16 650037070eba2ff922e84dd20b00aa2e\nvrax1q_u64 4a55157e861158956dfe49b6e46e45ae\nvsha512hq_u64 1955e29209bb08c3688246394dbabafa\nvsha512h2q_u64 92a4e6616b7a32f9bb1a2d4bb8401228\nvsha512su0q_u64 5acd9c75877bc4a9368fa0dd9aaa2901\nvsha512su1q_u64 665cdc9942717586f04398d55e2d0a68\nvxarq_u64 fe9401fe01b5f60001015493ff500dfe\nvsm3partw1q_u32 d0f8aa7e96038545c4affca9bedcdcde\nvsm3partw2q_u32 012dd4b89bd458fcc01405406697b060\nvsm3ss1q_u32 0000000000000000000000004c83c05f\nvsm3tt1aq_u32 6000f6ffd4010d017f3600ffc0c930bd\nvsm3tt1bq_u32 004080809d531bff7f007fb5a2d7f7a9\nvsm3tt2aq_u32 002a0054f86f16019e0000803df35b8d\nvsm3tt2bq_u32 004080484c00fc07ff8080ffea63d6c7\nvsm4eq_u32 7fcdcdd01499531230f5a09f06437627\nvsm4ekeyq_u32 226a6a74966f159f5520e1490780cac3\n"
+}

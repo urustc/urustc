@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "target": "aarch64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/neon-extensions/main.rs",
+  "source_sha256": "7759c079460123fe80b9073a648c1d70a2ac2fc5be2b9a04ac3cd4e2a14f0946",
+  "rustc_bootstrap": true,
+  "required_cpu_features": [
+    "crc32",
+    "asimddp",
+    "i8mm",
+    "asimdrdm",
+    "fcma",
+    "asimdfhm",
+    "frint"
+  ],
+  "stdout": "__crc32b 3eef822d\n__crc32cb 0cc5e26b\n__crc32ch 8e583101\n__crc32cw 41cb2e29\n__crc32h 9255e316\n__crc32w 27e5282b\nvdot_s32 066b7fb08c0cfa4c\nvdotq_s32 dbf5ff7ea05aac7f8fb1f7f2eb7711a8\nvdot_u32 61156720e4ceebf1\nvdotq_u32 308501ff882c959ab8e71dffb6262d0d\nvdotq_lane_s32 d5767f00f87b64dd473502460bfafffe\nvdot_laneq_u32 972b397f859cff90\nvmmlaq_s32 a3ca879457fbbeab042a017fa03f80d2\nvmmlaq_u32 9fa3017632b4821335dfc2fb9850b47f\nvusdot_s32 58998dffcceaeb00\nvusdotq_s32 d3e2ba7f222343c75b0ecd80364580ff\nvusmmlaq_s32 76a058001af755ac97389b80d5768042\nvsudotq_laneq_s32 3c59457f664bd700b8b87f00768fd7ac\nvqrdmlah_s16 f65444204327820b\nvqrdmlahq_s16 4721540188115509937fff7fe50d0481\nvqrdmlsh_s16 9be511fea3fd0080\nvqrdmlshq_s16 ff7f124c1d01b0ff5cab7f80a6414c2a\nvqrdmlahs_s32 d472ff00\nvqrdmlshh_s16 7f37\nvqrdmlah_lane_s16 0b31d5564c8dbb09\nvcadd_rot270_f32 00006b420080cd41\nvcaddq_rot270_f32 00b00cc30060de420080c4c1004034c3\nvcadd_rot90_f32 009031c3000057c1\nvcaddq_rot90_f32 00004ac200d00ec300a0ffc200e09cc2\nvcmla_f32 00f0254400ec2844\nvcmlaq_f32 0013f3c400accd4400cfe3c4c062cd44\nvcmla_rot180_f32 40a1a144804d9fc4\nvcmlaq_rot180_f32 e01f79c5606c864500aa98c400b066c3\nvcmla_rot270_f32 d837924578988ac5\nvcmlaq_rot270_f32 108607c5dc2240c600fabf44007018c2\nvcmla_rot90_f32 600e5a45e0d26bc5\nvcmlaq_rot90_f32 c02373c5200574c510cec14540e58dc4\nvcmlaq_lane_f32 c02d8c44d8fc15c600c8b543006d41c5\nvfmlalq_laneq_high_f16 e0431945809e9244d0149dc500e8e643\nvrnd32x_f64 00000000000051c0\nvrnd32z_f64 0000000000003cc0\nvrnd64x_f64 0000000000001040\nvrnd64z_f64 0000000000c05840\nvrnd32x_f32 000078c200004cc2\nvrnd32xq_f32 0000f8c10000dc4200002cc20000f841\nvrnd32z_f32 00007842000050c1\nvrnd32zq_f32 00006041000080c1000008c20000a842\nvrnd64x_f32 000096c2000078c2\nvrnd64xq_f32 0000e842000096c2000068c2000010c2\nvrnd64z_f32 000060410000a6c2\nvrnd64zq_f32 0000ac420000e0c100009cc20000c040\n"
+}

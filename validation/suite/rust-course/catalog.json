@@ -1152,6 +1152,29 @@
       "handout": "README.md"
     },
     {
+      "feature": "rust-aarch64",
+      "origin": "rust-aarch64",
+      "title": "Rust for Arm64 Linux",
+      "test_files": 43,
+      "cases": 0,
+      "suite": "cross",
+      "inputs": {
+        "tests": null
+      },
+      "mode": "--emit-lowir",
+      "scope": "A second target: its configuration, layouts and calling convention, NEON intrinsics, assembly, libraries for each target, and Cargo builds whose scripts and macros run on the host",
+      "test_families": [
+        "calls and results",
+        "NEON intrinsics",
+        "assembly operands, naked functions and module assembly",
+        "atomics",
+        "what the target refuses",
+        "Cargo builds for another target",
+        "programs of the earlier lessons"
+      ],
+      "handout": "README.md"
+    },
+    {
       "feature": "rust-frontend-acceptance",
       "origin": "pa46",
       "title": "Frontend acceptance and self-hosting",
@@ -1851,6 +1874,18 @@
       "scope": "Units that Cargo runs again and whose result cannot have changed: records of what a unit read, steady interfaces, and outputs put back.",
       "requirements": [],
       "exit": "After any series of edits every library and program is the one a build in a new folder makes, and a private change compiles its own crate alone.",
+      "manifest": "tests/suite.json"
+    },
+    {
+      "id": "second-target",
+      "owner": "rust-aarch64",
+      "title": "Rust for Arm64 Linux",
+      "depends_on": [
+        "cargo-builds"
+      ],
+      "scope": "Everything that the frontend decides by the target, chosen with --target, over a backend for Arm64.",
+      "requirements": [],
+      "exit": "The programs of the earlier lessons do on Arm64 what they do on x86-64, and those of this lesson what the pinned rustc makes of them.",
       "manifest": "tests/suite.json"
     },
     {

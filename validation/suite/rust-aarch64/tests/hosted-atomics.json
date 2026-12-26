@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "target": "aarch64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/atomics/main.rs",
+  "source_sha256": "483804315a5e24b325bfd8395316c95f6afc2b89005aab5232dc95da2085b3e5",
+  "rustc_bootstrap": true,
+  "stdout": "464aa08da5a79d978fe8a2be9d6c6209 d06da558187a135c30e6643df6cef5cd\ne2392b351edac0a76cb3ae70dd0dab51 9930e49a9698b43bea877f80e9c4a3a5\nb014d15e7e0346451c00221293464e31 bb2025d318353b730fcf7207538db105\n32d822d5c326d3399b06896f8fa5863b d1079f534f2aeba6e7d2698a5c5aa592\nb22efc9dd441d4d99b06896f8fa5863b 58e31e52a40ca05667d2698a5c5aa592\n(2a, 2710, 2710000000000000000)\n"
+}

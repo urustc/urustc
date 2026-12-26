@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "target": "aarch64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "unwind",
+  "also_test_installed_o3": true,
+  "source": "spec/naked/main.rs",
+  "source_sha256": "edf4f5b794f37dd6626bc21063e17771ae215f1e0fea5b496265466653037948",
+  "required_cpu_features": [
+    "crc32"
+  ],
+  "stdout": "40 48 144\n9 3fe0000000000000 true 42\n83\nleft the caller of assembly\nErr(141)\n9a4f27dc\n"
+}

@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "target": "aarch64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/refusals/main.rs",
+  "source_sha256": "aa6bad3a036cb18e5add0ac892b375c03f231d3e2f8b0f188f316af46904eee5",
+  "opponents": [
+    {
+      "cfg": "x86_module",
+      "oracle": "unresolved import"
+    },
+    {
+      "cfg": "x86_feature",
+      "oracle": "target feature is invalid or forbidden for this target"
+    },
+    {
+      "cfg": "unknown_extension",
+      "oracle": "target feature is invalid or forbidden for this target"
+    },
+    {
+      "cfg": "frame_register",
+      "oracle": "assembly explicit register is reserved or not implemented"
+    },
+    {
+      "cfg": "kept_register",
+      "oracle": "assembly explicit register is reserved or not implemented"
+    },
+    {
+      "cfg": "stack_register",
+      "oracle": "assembly explicit register is reserved or not implemented"
+    },
+    {
+      "cfg": "x86_register",
+      "oracle": "assembly explicit register is reserved or not implemented"
+    },
+    {
+      "cfg": "same_register",
+      "oracle": "assembly operands overlap the same explicit register"
+    },
+    {
+      "cfg": "x86_class",
+      "oracle": "assembly register class is not implemented for this target"
+    },
+    {
+      "cfg": "predicate_class",
+      "oracle": "assembly register class is clobber-only and requires an explicit discarded output"
+    },
+    {
+      "cfg": "wide_integer",
+      "oracle": "type is not supported as an assembly register operand"
+    },
+    {
+      "cfg": "x86_modifier",
+      "oracle": "assembly register modifier is not supported by its class"
+    },
+    {
+      "cfg": "vector_modifier",
+      "oracle": "assembly register modifier is not supported by its class"
+    },
+    {
+      "cfg": "x86_syntax",
+      "oracle": "the att_syntax assembly option is only supported on x86"
+    },
+    {
+      "cfg": "x86_convention",
+      "oracle": "unsupported assembly clobber ABI"
+    },
+    {
+      "cfg": "unknown_instruction",
+      "oracle": "expected an AArch64 general-purpose register"
+    },
+    {
+      "cfg": "missing_extension",
+      "oracle": "requires the sha3 extension"
+    },
+    {
+      "cfg": "safe_call",
+      "oracle": "call requires an unsafe context or the callee's target features"
+    }
+  ],
+  "stdout": "fffffffffffffffe\n99\n"
+}

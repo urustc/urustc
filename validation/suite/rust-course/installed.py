@@ -3,11 +3,13 @@
 The suites of whole programs give the compiler the command line that people and
 Cargo give rustc. The compiler first builds its own sysroot from the Rust sources.
 """
+from collections import namedtuple
 import contextlib
 import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import re
 import shutil
 import signal
@@ -16,6 +18,11 @@ import tempfile
 import time
 
 HERE = Path(__file__).resolve().parent
+# What programs are compiled for: the target's name, the compiler's options that choose its
+# linker, and the command that runs a program of it here.
+Target = namedtuple('Target', 'name linking runner')
+HOST = Target(f'{platform.machine()}-unknown-linux-gnu', (), ())
+# The target that the programs of most lessons declare.
 TARGET = 'x86_64-unknown-linux-gnu'
 RUST = '1.98.0'
 KEPT = 2
@@ -127,15 +134,35 @@ def install(compiler, last=None, folder=None):
     return driver
 
 
+def install_for(compiler, target):
+    """The path of `compiler` in a sysroot that has the libraries of `target` too."""
+    driver = install(compiler)
+    libraries = driver.parents[1] / 'lib/rustlib' / target.name
+    if not libraries.exists():
+        with tempfile.TemporaryDirectory(dir=driver.parents[2]) as temp:
+            built = Path(temp) / 'lib/rustlib'
+            built.mkdir(parents=True)
+            (built / 'src').symlink_to(libraries.with_name('src'), target_is_directory=True)
+            result = execute([driver, '--sysroot', temp, '--target', target.name,
+                              '--urustc-build-sysroot'], temp, clean_environment(), timeout=900)
+            if result.returncode:
+                raise Failure(f'the sysroot build for {target.name} exited {result.returncode}: '
+                              f'{shown(result.stderr)}')
+            # Another suite may have been faster.
+            with contextlib.suppress(OSError):
+                (built / target.name).rename(libraries)
+    return driver
+
+
 def with_libraries(compiler):
     """The path of `compiler` if it has its libraries beside it, else that of its own installation."""
-    beside = compiler.resolve().parents[1] / 'lib/rustlib' / TARGET / 'lib'
+    beside = compiler.resolve().parents[1] / 'lib/rustlib' / HOST.name / 'lib'
     return compiler.resolve() if beside.is_dir() else install(compiler)
 
 
 def installed_files(driver):
     """What a sysroot build left, by name."""
-    libraries = driver.parents[1] / 'lib/rustlib' / TARGET / 'lib'
+    libraries = driver.parents[1] / 'lib/rustlib' / HOST.name / 'lib'
     return {str(path.relative_to(libraries)): digest(path.read_bytes())
             for path in sorted(libraries.rglob('*')) if path.is_file()}
 
@@ -151,13 +178,13 @@ def compile_program(command, cwd, env=None, status=0, message=None):
     return result
 
 
-def run_program(program, spec, stdout, repeats=1):
+def run_program(program, spec, stdout, repeats=1, runner=()):
     """Runs a program in an empty folder and compares what it does."""
     expected = -signal.SIGABRT if spec.get('status') == 'abort' else spec.get('status', 0)
     env = spec.get('env', {})
     for _ in range(repeats):
         with tempfile.TemporaryDirectory(prefix='run-', dir=program.parent) as folder:
-            result = execute([program, *spec.get('args', [])], folder, env,
+            result = execute([*runner, program, *spec.get('args', [])], folder, env,
                              spec.get('stdin', '').encode())
             left = os.listdir(folder)
         if result.returncode != expected:
@@ -220,20 +247,24 @@ class Listing:
 
 
 def features_of_host():
-    """The processor's features as Linux names them."""
+    """The processor's features as Linux names them, for x86 and for Arm."""
     try:
-        flags = re.search(r'^flags\s*:(.*)$', Path('/proc/cpuinfo').read_text(), re.M)
+        flags = re.search(r'^(?:flags|Features)\s*:(.*)$', Path('/proc/cpuinfo').read_text(), re.M)
     except OSError:
         return frozenset()
     return frozenset(flags[1].split()) if flags else frozenset()
 
 
-def hosted(driver, path, folder):
-    """Checks one manifest of a program over the original standard library."""
+def hosted(driver, path, folder, target=HOST):
+    """Checks one manifest of a program over the original standard library.
+
+    An emulator has every feature. A program for x86-64 without any is one for all targets.
+    """
     spec = json.loads(path.read_bytes())
-    if spec['target'] != TARGET:
+    if spec['target'] not in (TARGET, target.name):
         raise Failure(f"unknown target {spec['target']}")
-    runs = features_of_host().issuperset(spec.get('required_cpu_features', ()))
+    needed = spec.get('required_cpu_features', ())
+    runs = bool(target.runner) or features_of_host().issuperset(needed)
     env = clean_environment(**({'RUSTC_BOOTSTRAP': '1'} if spec.get('rustc_bootstrap') else {}))
     guests = spec.get('guests') or [{'name': 'main', 'edition': spec['edition'],
                                      'source': spec['source']}]
@@ -242,6 +273,7 @@ def hosted(driver, path, folder):
         shared = [f"-Cpanic={spec['panic_strategy']}", f'-Copt-level={level}',
                   f"-Coverflow-checks={'on' if checked else 'off'}"]
         shared += [item for name in spec.get('cfg', ()) for item in ('--cfg', name)]
+        shared += [f'--target={target.name}', *target.linking] if target != HOST else []
 
         def command(guest, *options):
             before = guests[:guests.index(guest)]
@@ -262,8 +294,9 @@ def hosted(driver, path, folder):
         compile_program(command(guests[-1], '-o', folder / 'main'), folder, env)
         if runs:
             run_program(folder / 'main', {'status': 'abort' if spec.get('expected_abort') else 0},
-                        spec['stdout'].encode())
-        if level and 'lowir_checks' in spec:
+                        spec['stdout'].encode(), runner=target.runner)
+        # They name the parameters that the calling convention of the declared target makes.
+        if level and 'lowir_checks' in spec and spec['target'] == target.name:
             text = folder / 'main.ll'
             compile_program(command(guests[-1], '--emit=llvm-ir', '-o', text), folder, env)
             listing = Listing(text.read_text())

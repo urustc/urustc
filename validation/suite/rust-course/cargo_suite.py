@@ -15,7 +15,7 @@ import time
 import tomllib
 
 from graphs import crate_source
-from installed import (RUST, TARGET, Failure, clean_environment, execute, install, pinned_rustc,
+from installed import (HOST, RUST, Failure, clean_environment, execute, install, pinned_rustc,
                        shown, work_folder)
 
 NOTE = 'note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n'
@@ -77,7 +77,7 @@ def library_only(driver, folder):
     """A sysroot with the compiled libraries of `driver` alone, without any source."""
     rustlib = folder / 'installed/lib/rustlib'
     rustlib.mkdir(parents=True)
-    (rustlib / TARGET).symlink_to(driver.parents[1] / 'lib/rustlib' / TARGET)
+    (rustlib / HOST.name).symlink_to(driver.parents[1] / 'lib/rustlib' / HOST.name)
     return folder / 'installed'
 
 

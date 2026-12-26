@@ -14,7 +14,7 @@ import tarfile
 import threading
 import tomllib
 
-from installed import (HERE, TARGET, Failure, clean_environment, compile_program, execute, shown,
+from installed import (HERE, HOST, Failure, clean_environment, compile_program, execute, shown,
                        work_folder)
 
 # The original crates of rust-upstream-crates, by group.
@@ -230,7 +230,7 @@ class Graph:
         probe.chmod(0o755)
         env |= {f"CARGO_FEATURE_{feature.upper().replace('-', '_')}": '1'
                 for feature in item.get('features', ())}
-        env |= {'OUT_DIR': str(folder / 'out'), 'TARGET': TARGET, 'HOST': TARGET, 'NUM_JOBS': '1',
+        env |= {'OUT_DIR': str(folder / 'out'), 'TARGET': HOST.name, 'HOST': HOST.name, 'NUM_JOBS': '1',
                 'OPT_LEVEL': '0', 'DEBUG': 'false', 'PROFILE': 'debug', 'CARGO': 'cargo',
                 'RUSTC': str(probe), 'PROBED_RUSTC': str(self.driver), 'PROBE_LOG': str(log)}
         result = execute([program], source, clean_environment(**self.target_options(), **env))

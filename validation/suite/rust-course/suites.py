@@ -8,6 +8,7 @@ import tempfile
 
 from bootstrap import self_hosting
 from cargo_suite import cargo
+from cross import cross
 from graphs import UPSTREAM, Graph, lesson_folder
 from installed import (Failure, clean_environment, compile_program, execute, hosted, install,
                        installed_files, pinned_rustc, run_program, rust_library, shown,
@@ -401,6 +402,7 @@ CHECKS = {
     'host-tools': host_tools,
     'cargo': cargo,
     'incremental': incremental,
+    'cross': cross,
     'regressions': regressions,
     'crate build driver': crate_driver,
     'native unwind': unwinding,
@@ -423,7 +425,9 @@ def selected(row, rows):
     """The checks that `row`'s lesson runs. The programs over std need its lesson first."""
     names = [row['suite'], *(row.get('additional_checks') or ())]
     features = [r['feature'] for r in rows]
-    if features.index(row['feature']) >= features.index('rust-std-bootstrap'):
+    # The lesson about another target runs its own programs for that target.
+    if (features.index(row['feature']) >= features.index('rust-std-bootstrap')
+            and row['suite'] != 'cross'):
         names.append('hosted execution')
     if row['suite'] == 'cargo':
         names.append('regressions')

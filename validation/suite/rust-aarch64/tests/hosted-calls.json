@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "aarch64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/calls/main.rs",
+  "source_sha256": "fff7667bdb6b9c078cb9f0b683aa0aafe2142295fe128f69028e341b223e8ebe",
+  "stdout": "a pair after a byte: 3 [4]\n5\neleven bytes: 68206e6576656c65 657265\nan aligned value: [3, 2] 4\na float and an integer: 93f000000\nfour floats: [1.0, 2.0, 3.0, 4.0]\nfour doubles: [1.25, 2.25, 3.25, 4.25]\nfive floats: [8.0] 6 by address: true\nthree words: 4 by address: true\nno pair is split: [1, 2, 3, 4, 5, 6, 7] [8] 9\nand no register is used after it: 10\nthe same for floats: [1.0, 2.0, 3.0, 4.0, 5.0, 6.0] [7.0, 8.0, 9.0] 10\naligned on the stack: 5 [6, 0]\nvariadic: 1 3 [2.5, 4.5]\na large result: 41 42 true\n7 Pair(8, 8) -2 Point(1.5, 2.5, 3.5) Wide(550000000000000044) 4.5 66 1\n12.5\n"
+}

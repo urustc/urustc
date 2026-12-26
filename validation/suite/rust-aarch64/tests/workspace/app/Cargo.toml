@@ -1,0 +1,11 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+shout = { path = "../shout" }
+
+# Cargo asks the compiler for the configuration of the target.
+[target.'cfg(all(target_arch = "aarch64", target_feature = "neon"))'.dependencies]
+table = { path = "../table" }
