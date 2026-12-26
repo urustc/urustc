@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "target": "x86_64-unknown-linux-gnu",
+  "edition": "2024",
+  "panic_strategy": "abort",
+  "also_test_installed_o3": true,
+  "source": "spec/hosted-square-roots/main.rs",
+  "source_sha256": "f646245a646de44ac96eeb8196a7b7839db309cd0dc719f8543ba70f703756a2",
+  "stdout": "3fb504f3 3f000000 1a3504f3 5f705ece 7f800000 00000000 80000000 \n3ff6a09e667f3bcd 5f138d352e5096af 1e60000000000000 4197d78400000000 7ff0000000000000 0000000000000000 8000000000000000 \ntrue true\ntrue true\n[[0.48038447, 0.5547002, 0.96076894], [0.57735026, 0.8164966, 0.8164966], [0.0, 0.0, 1.0]]\n[0.0, 1.0, 1.4142135623730951, 1.7320508075688772, 2.0, 2.23606797749979, 2.449489742783178, 2.6457513110645907, 2.8284271247461903]\n",
+  "lowir_checks": [
+    "@single reaches unary sqrt f32",
+    "@double reaches unary sqrt f64",
+    "* lacks @sqrtf?\\b"
+  ]
+}

@@ -47,6 +47,7 @@ in a build that has two targets, and Cargo makes such builds.
 | `VaList` | 24 bytes, two save areas | 32 bytes, two save areas with their ends |
 | The sign of the NaN that `0.0 * f64::INFINITY` gives | set | clear |
 | Conversion of a float that is out of range | needs a comparison | is what `as` requires |
+| `mul_add` | needs the feature `fma`, or calls `fma` | [has an instruction](../../validation/suite/rust-aarch64/tests/spec/floats/main.rs) |
 
 [`target`](../../validation/suite/rust-aarch64/tests/spec/target/main.rs) prints most
 of them. Don't let your compiler compute a NaN's sign as the host does.
@@ -192,7 +193,7 @@ export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER="my-emulator --option"
 
 On an Arm64 computer it needs neither. It checks that
 
-- the 15 programs of this lesson print what those of the pinned rustc print, with and
+- the 16 programs of this lesson print what those of the pinned rustc print, with and
   without optimization
 - a library for one target is refused for the other
 - the [workspace](../../validation/suite/rust-aarch64/tests/workspace/) with a build script and a
@@ -207,7 +208,7 @@ are left out, almost all because they use x86's own instructions.
 ## Milestones
 
 1. `target` compiles, and an empty `main` runs. The libraries need most of the rest.
-2. `calls`, `results` and `variadic`.
+2. `calls`, `results`, `variadic` and `floats`.
 3. `atomics`, `operands`, `naked` and `refusals`.
 4. The programs of the earlier lessons.
 5. `neon-integers`, `neon-shifts`, `neon-floats` and `neon-memory`, then the extensions.

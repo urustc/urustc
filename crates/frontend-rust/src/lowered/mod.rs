@@ -598,6 +598,8 @@ pub enum UnOp {
     Clz,
     /// The bytes of a 16-, 32- or 64-bit integer in reverse order.
     Bswap,
+    /// The square root of a float, without the C library's `errno`.
+    Sqrt,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

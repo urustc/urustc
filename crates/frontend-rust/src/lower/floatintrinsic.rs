@@ -2,8 +2,11 @@
 //! core's declared float intrinsics, which lower as the reference's do
 //! (and rustc's at `-O0` on the x86-64 baseline):
 //!
-//! - the rounding, square root, fused multiply-add, exponential,
-//!   logarithm, power and sine/cosine kernels call their C library
+//! - the square root is LowIR's: every processor has an instruction for it,
+//!   and Rust's has no `errno` to set;
+//! - so is the fused multiply-add where the function's processor has one;
+//! - the rounding, other fused multiply-add, exponential, logarithm,
+//!   power and sine/cosine kernels call their C library
 //!   function ([`crate::lowered::FLOAT_KERNELS`]: `floorf64` calls
 //!   `floor`, `round_ties_even_f32` calls `roundevenf`), declared once
 //!   when first called under its linker name, which a compatible foreign
@@ -24,9 +27,10 @@
 use super::func::Frame;
 use super::{LResult, Lower, UNSUPPORTED};
 use crate::bodies::Rvalue;
+use crate::configuration::Platform;
 use crate::literal::FloatTy;
 use crate::lowered::{
-    BinOp, FLOAT_KERNELS, Inst, LitKind, Operand, Pred, SYM_FLOAT, Sym, Term, Ty,
+    BinOp, FLOAT_KERNELS, Inst, LitKind, Operand, Pred, SYM_FLOAT, Sym, Term, Ty, UnOp,
 };
 use crate::names::NONE;
 use crate::types::constintrinsic::algebraic;
@@ -112,10 +116,15 @@ impl Lower<'_> {
         operands: &[Operand],
     ) -> Option<Operand> {
         let k = FLOAT_KERNELS.iter().position(|k| k.0 == name)?;
-        if let ("fmaf32" | "fmaf64", &[a, b, c]) = (name, operands)
-            && self.enables("fma")
-        {
-            return Some(self.fused(FLOAT_KERNELS[k].2, name == "fmaf64", [a, b, c]));
+        let ty = FLOAT_KERNELS[k].2;
+        match (name, operands) {
+            ("sqrtf32" | "sqrtf64", &[a]) => return Some(self.unary_op(UnOp::Sqrt, ty, a)),
+            ("fmaf32" | "fmaf64", &[a, b, c])
+                if self.platform == Platform::AArch64Linux || self.enables("fma") =>
+            {
+                return Some(self.fused(ty, ty == Ty::F64, [a, b, c]));
+            }
+            _ => {}
         }
         let sym = SYM_FLOAT + k as u32;
         self.demand_proc(sym);
@@ -123,11 +132,7 @@ impl Lower<'_> {
         let count = operands.len() as u32;
         let call = self.call_site(Operand::Sym(sym), count, u32::MAX, false);
         let dst = self.temp();
-        self.emit(Inst::Call {
-            dst,
-            ret: FLOAT_KERNELS[k].2,
-            call,
-        });
+        self.emit(Inst::Call { dst, ret: ty, call });
         Some(Operand::Temp(dst))
     }
 

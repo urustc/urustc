@@ -23,6 +23,7 @@ pub fn unary(op: UnOp) -> u8 {
         UnOp::Ctz => UnaryOp::CountTrailingZeros,
         UnOp::Clz => UnaryOp::CountLeadingZeros,
         UnOp::Bswap => UnaryOp::ByteSwap,
+        UnOp::Sqrt => UnaryOp::Sqrt,
     };
     op.0
 }
