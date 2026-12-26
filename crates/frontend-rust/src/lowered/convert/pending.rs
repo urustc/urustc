@@ -169,7 +169,7 @@ impl Program {
         self.lits.clear();
         self.atomics.clear();
         self.call_abis.clear();
-        self.tail_classes.clear();
+        self.tails.clear();
     }
 }
 

@@ -41,7 +41,8 @@ ones. Keep the public ABI stable at every optimization level. Available
 multi-value support does not change this ABI's indirect result convention.
 
 Ignore empty aggregates at a call boundary. A naturally aligned aggregate
-containing exactly one scalar recursively can use that scalar's convention;
+containing exactly one scalar recursively can use that scalar's convention,
+which for an `f16` is its bits in an `i32`;
 other aggregates are indirect. Respect additional alignment and the target's
 C++ rules for nontrivial copies. An indirect result pointer precedes the other
 arguments. Indirect by-value arguments belong to the caller and need a copy

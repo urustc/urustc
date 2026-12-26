@@ -1,0 +1,2 @@
+{"exports":["same"],"abi":{"same":{"params":["i32"],"results":["i32"]}},"calls":[{"export":"observe","result":"50432"}]}
+

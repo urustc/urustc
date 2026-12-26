@@ -11,7 +11,8 @@ fn scalar_type(element: AggregateElement, pointer: Type) -> Result<Type, Error> 
         AggregateElement::I8 => TypeKind::I8,
         AggregateElement::U8 => TypeKind::U8,
         AggregateElement::I16 => TypeKind::I16,
-        AggregateElement::U16 => TypeKind::U16,
+        // A half passes as its bits, like in LLVM.
+        AggregateElement::U16 | AggregateElement::F16 => TypeKind::U16,
         AggregateElement::I32 => TypeKind::I32,
         AggregateElement::U32 => TypeKind::U32,
         AggregateElement::I64 => TypeKind::I64,

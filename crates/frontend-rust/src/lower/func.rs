@@ -11,8 +11,9 @@
 use super::aggr::Repr;
 use super::{LResult, Lower, LowerError, Native, UNSUPPORTED, native};
 use crate::bodies::{BodyKind, Place, Role, Rvalue, StmtKind, Term as BodyTerm};
+use crate::configuration::Platform;
 use crate::literal::FloatTy;
-use crate::lowered::{CallSite, Classes, Inst, LitKind, Operand, Term, Ty};
+use crate::lowered::{CallSite, Classes, Inst, LitKind, Operand, TailFact, Term, Ty};
 use crate::names::NONE;
 use crate::syntax::NodeId;
 use crate::types::ty::{self, TyId, TyKind};
@@ -1242,9 +1243,18 @@ impl Lower<'_> {
         let at = self.p.args.len();
         match repr {
             Repr::Obj { abi: None, .. } if classes != Classes::INDIRECT => {
-                self.p.tail_classes.push(((at - start) as u32, classes))
+                let tail = TailFact::Object(classes);
+                self.p.tails.push(((at - start) as u32, tail));
             }
-            Repr::Scalar(ty) => self.f.tail_scalars.push((at as u32, ty)),
+            Repr::Scalar(ty) => {
+                // Elsewhere each argument has eight bytes, whatever its type.
+                if self.platform == Platform::Wasm32Wasi {
+                    self.p
+                        .tails
+                        .push(((at - start) as u32, TailFact::Scalar(ty)));
+                }
+                self.f.tail_scalars.push((at as u32, ty));
+            }
             _ => {}
         }
         self.push_arg(frame, arg, node, true)
@@ -1603,7 +1613,7 @@ impl Lower<'_> {
             true => self.typed.types.list(params).len(),
             false => count,
         };
-        let tails = self.p.tail_classes.len() as u32;
+        let tails = self.p.tails.len() as u32;
         for at in 0..count {
             let arg = self.b.args[args as usize + 1 + at];
             if at >= fixed {
@@ -1663,7 +1673,7 @@ impl Lower<'_> {
         let call = self.call_site(callee, passed, sig, noreturn && sig != u32::MAX);
         let variadic = conv.is_variadic();
         if ret_obj.is_some() || self.p.abi_objs.len() as u32 > objs || variadic {
-            let tails = (tails, self.p.tail_classes.len() as u32);
+            let tails = (tails, self.p.tails.len() as u32);
             let abi = crate::lowered::CallAbi {
                 ret: ret_obj,
                 objs,

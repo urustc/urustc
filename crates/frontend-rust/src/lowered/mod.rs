@@ -560,10 +560,10 @@ pub struct FnAbi {
 
 /// A call's C-ABI facts: its `obj` result's boundary, an indirect
 /// signature's `obj` parameters' from [`Program::abi_objs`]`[objs]`, the
-/// signature's variadic arity, and the classes of its object arguments
-/// past the fixed parameters, `(argument, classes)` in
-/// [`Program::tail_classes`]`[tails.0..tails.1]`; `fixed` counts an
-/// indirect signature's parameters.
+/// signature's variadic arity, and what the call states of its arguments
+/// past the fixed parameters, `(argument, fact)` in
+/// [`Program::tails`]`[tails.0..tails.1]`; `fixed` counts an indirect
+/// signature's parameters.
 #[derive(Clone, Copy, Debug)]
 pub struct CallAbi {
     pub ret: Option<ObjAbi>,
@@ -571,6 +571,15 @@ pub struct CallAbi {
     pub variadic: bool,
     pub fixed: u32,
     pub tails: (u32, u32),
+}
+
+/// What a call states of an argument past its fixed parameters.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TailFact {
+    /// The classes of an object.
+    Object(Classes),
+    /// The type of a scalar, which a literal in its place does not tell.
+    Scalar(Ty),
 }
 
 /// A literal's spelling class.
@@ -1290,7 +1299,7 @@ pub struct Program {
     pub fn_abis: Vec<FnAbi>,
     /// The C-ABI calls' facts, by increasing call index.
     pub call_abis: Vec<(u32, CallAbi)>,
-    pub tail_classes: Vec<(u32, Classes)>,
+    pub tails: Vec<(u32, TailFact)>,
     /// A library's evaluated scalar constants' little-endian value
     /// images, by definition, for its metadata; not printed.
     pub constants: crate::names::FxMap<u32, Vec<u8>>,

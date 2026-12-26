@@ -39,13 +39,15 @@ const QUAD_STEP: u128 = 1 << 112;
 /// An operation's result: its scalar, or its object's slot.
 type Computed = (Option<Operand>, u32);
 
-/// The boundary of a soft float: classes and size.
+/// The boundary of a soft float: its size, and its classes, which x86-64's
+/// convention asks for, or its shape.
 fn boundary(platform: Platform, soft: Soft) -> Option<ObjAbi> {
+    let classes = platform == Platform::X86_64Linux;
     let (size, classes) = match soft {
-        Soft::Half if platform == Platform::AArch64Linux => (2, Classes::shape(Element::F16, 1)),
-        Soft::Half => (2, Classes::of(&[Classes::SSE])),
-        Soft::Quad if platform == Platform::AArch64Linux => (16, Classes::shape(Element::F128, 1)),
-        Soft::Quad => (16, Classes::of(&[Classes::SSE, Classes::SSEUP])),
+        Soft::Half if classes => (2, Classes::of(&[Classes::SSE])),
+        Soft::Half => (2, Classes::shape(Element::F16, 1)),
+        Soft::Quad if classes => (16, Classes::of(&[Classes::SSE, Classes::SSEUP])),
+        Soft::Quad => (16, Classes::shape(Element::F128, 1)),
         Soft::Native(_) => return None,
     };
     Some(ObjAbi {
@@ -415,7 +417,7 @@ impl Lower<'_> {
             self.emit(Inst::Call { dst, ret, call });
             return (Some(Operand::Temp(dst)), NONE);
         };
-        let tails = self.p.tail_classes.len() as u32;
+        let tails = self.p.tails.len() as u32;
         let facts = CallAbi {
             ret: Some(abi),
             objs: self.p.abi_objs.len() as u32,

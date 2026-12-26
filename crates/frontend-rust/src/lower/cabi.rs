@@ -44,13 +44,21 @@ const MICROSOFT_CONVENTION: &str =
 pub const SIMD_BOUNDARY: &str =
     "C SIMD boundary requires a naturally aligned 128-, 256- or 512-bit vector";
 
-/// What an aggregate's members are, for [`Lower::c_shape`].
+/// What an aggregate's members are, for the conventions that ask it.
 #[derive(Clone, Copy)]
 enum Members {
     Nothing,
-    /// So many of one type.
-    Alike(Element, u64),
+    /// So many of one kind.
+    Alike(Member, u64),
     Mixed,
+}
+
+/// A scalar or vector among an aggregate's members: a float or a vector, or
+/// an integer or pointer of so many bytes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Member {
+    Element(Element),
+    Integer(u64),
 }
 
 impl Members {
@@ -221,8 +229,10 @@ impl Lower<'_> {
                     ));
                 }
                 self.c_vectors(t)?;
-                if self.platform == Platform::AArch64Linux {
-                    return Ok((repr, self.c_shape(t, size)));
+                match self.platform {
+                    Platform::X86_64Linux => {}
+                    Platform::AArch64Linux => return Ok((repr, self.c_shape(t, size))),
+                    Platform::Wasm32Wasi => return Ok(self.c_unit(t, (size, align))),
                 }
                 if size > 16 {
                     return Ok((repr, self.c_wide_vector(t, size)));
@@ -251,10 +261,43 @@ impl Lower<'_> {
     /// mixed, whatever its members are.
     fn c_shape(&self, t: TyId, size: u64) -> Classes {
         match self.c_members(t) {
-            Members::Alike(element, count @ 1..=4) if element.size() * count == size => {
+            Members::Alike(Member::Element(element), count @ 1..=4)
+                if element.size() * count == size =>
+            {
                 Classes::shape(element, count as u8)
             }
             _ => Classes::shape(Element::Mixed, 0),
+        }
+    }
+
+    /// The boundary of object `t` by WebAssembly's convention: the one
+    /// scalar that its members are, when that is as large as the object, or
+    /// else its address.
+    fn c_unit(&self, t: TyId, (size, align): (u64, u32)) -> (Repr, Classes) {
+        let scalar = |ty| {
+            let abi = Some(ty);
+            (Repr::Obj { size, align, abi }, Classes::UNSTATED)
+        };
+        let whole = |shape| {
+            let abi = None;
+            (Repr::Obj { size, align, abi }, shape)
+        };
+        match self.c_members(t) {
+            Members::Alike(Member::Integer(bytes), 1) if bytes == size => scalar(match size {
+                1 => Ty::U8,
+                2 => Ty::U16,
+                4 => Ty::U32,
+                8 => Ty::I64,
+                _ => Ty::I128,
+            }),
+            Members::Alike(Member::Element(element), 1) if element.size() == size => {
+                match element {
+                    Element::F32 => scalar(Ty::F32),
+                    Element::F64 => scalar(Ty::F64),
+                    element => whole(Classes::shape(element, 1)),
+                }
+            }
+            _ => whole(Classes::shape(Element::Mixed, 0)),
         }
     }
 
@@ -266,18 +309,19 @@ impl Lower<'_> {
         if layout.size == 0 {
             return Members::Nothing;
         }
+        let one = |element| Members::Alike(Member::Element(element), 1);
         match self.native_of(t) {
-            Native::Scalar(Ty::F32) => return Members::Alike(Element::F32, 1),
-            Native::Scalar(Ty::F64) => return Members::Alike(Element::F64, 1),
-            Native::Scalar(_) => return Members::Mixed,
+            Native::Scalar(Ty::F32) => return one(Element::F32),
+            Native::Scalar(Ty::F64) => return one(Element::F64),
+            Native::Scalar(_) => return Members::Alike(Member::Integer(layout.size), 1),
             Native::Zero => return Members::Nothing,
             Native::Other => {}
         }
         let adts = &self.typed.adts;
         match self.typed.types.kind(t) {
             TyKind::Pattern { base, .. } => self.c_members(base),
-            TyKind::Prim(_) if layout.size == 16 => Members::Alike(Element::F128, 1),
-            TyKind::Prim(_) if layout.size == 2 => Members::Alike(Element::F16, 1),
+            TyKind::Prim(_) if layout.size == 16 => one(Element::F128),
+            TyKind::Prim(_) if layout.size == 2 => one(Element::F16),
             TyKind::Array {
                 elem,
                 len_lo,
@@ -296,12 +340,17 @@ impl Lower<'_> {
                 let a = &adts.adts[adt as usize];
                 if a.repr.simd {
                     return match layout.size {
-                        16 => Members::Alike(Element::V128, 1),
+                        16 => one(Element::V128),
                         _ => Members::Mixed,
                     };
                 }
                 if layout.tag != NONE || a.is_enum && a.count > 1 {
-                    return Members::Mixed;
+                    // The tag alone, or a value that is one with the tag.
+                    let bytes = (layout.tag != NONE).then(|| self.typed.layouts.get(layout.tag));
+                    return match bytes.is_some_and(|tag| tag.size == layout.size) {
+                        true => Members::Alike(Member::Integer(layout.size), 1),
+                        false => Members::Mixed,
+                    };
                 }
                 let fields = (a.first..a.first + a.count).flat_map(|v| adts.variant_fields(v));
                 let fields = fields.map(|field| self.c_members(field.ty));

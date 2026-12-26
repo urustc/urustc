@@ -10,7 +10,8 @@ use std::io::{self, Write};
 use super::{
     AsmDialect, AsmPiece, AsmRegs, AsmUse, Assembly, BinOp, Block, CallAbi, Classes, ConvOp,
     DataItem, Function, Global, InlineAsm, Inst, Lit, LitKind, ObjAbi, Operand, ParamFact, Pred,
-    Program, REGISTERS, SYM_ABORT, SYM_MAIN, SYM_REM_F32, SYM_REM_F64, Sym, Term, Ty, UnOp, XMM,
+    Program, REGISTERS, SYM_ABORT, SYM_MAIN, SYM_REM_F32, SYM_REM_F64, Sym, TailFact, Term, Ty,
+    UnOp, XMM,
 };
 use crate::configuration::Platform;
 use crate::records::CHUNK;
@@ -1302,8 +1303,7 @@ impl<W: Write> Writer<'_, '_, W> {
             self.operand(arg);
         }
         self.push(")");
-        // The classes of objects past a variadic call's fixed
-        // parameters, by argument.
+        // What the call states of arguments past its fixed parameters.
         if let Some(CallAbi {
             tails: (first, end),
             ..
@@ -1311,13 +1311,21 @@ impl<W: Write> Writer<'_, '_, W> {
             && first < end
         {
             self.push(" [");
-            for (at, &(arg, classes)) in p.tail_classes[first as usize..end as usize]
-                .iter()
-                .enumerate()
-            {
+            let tails = &p.tails[first as usize..end as usize];
+            for (at, &(arg, tail)) in tails.iter().enumerate() {
                 if at > 0 {
                     self.push(", ");
                 }
+                let classes = match tail {
+                    TailFact::Object(classes) => classes,
+                    TailFact::Scalar(ty) => {
+                        self.push("argument_type=");
+                        self.num(u128::from(arg));
+                        self.push(":");
+                        self.push(ty.name());
+                        continue;
+                    }
+                };
                 self.push(match classes.shaped() {
                     Some(_) => "argument_shape=",
                     None => "classes=",

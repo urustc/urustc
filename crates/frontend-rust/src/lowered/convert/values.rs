@@ -93,7 +93,7 @@ pub fn convert(op: ConvOp) -> (u8, u8) {
 
 /// The kind of scalar `ty`. An object's type needs its layout
 /// ([`object`]). The verifier rejects the bare kind here.
-fn kind(ty: Ty) -> TypeKind {
+pub fn kind(ty: Ty) -> TypeKind {
     match ty {
         Ty::Void => TypeKind::Void,
         Ty::I1 => TypeKind::I1,

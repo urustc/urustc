@@ -9,7 +9,7 @@ use super::values::{self, Ctx, Encoded};
 use super::{Encoder, memory};
 use crate::lowered::refs::Ref;
 use crate::lowered::{
-    AsmUse, Assembly, AtomicKind, AtomicOp, Block, Function, Inst, Operand, Term, Ty,
+    AsmUse, Assembly, AtomicKind, AtomicOp, Block, Function, Inst, Operand, TailFact, Term, Ty,
 };
 use urc_lowir::lowir_builder_h::{BodyParts, OwnedBodyBuilder};
 use urc_lowir::lowir_instruction_h::{Instruction, Literal, Slot, Value, kNoId as NO_ID};
@@ -657,22 +657,20 @@ impl BodyWriter<'_> {
         }
         record.extra_first = first as u32;
         record.extra_count = args.len() as u32;
-        // The classes of objects past a variadic call's fixed parameters.
+        // What the call states of arguments past its fixed parameters.
         if let Some(abi) = abi {
             let (first, end) = abi.tails;
-            for &(argument, classes) in p
-                .tail_classes
-                .get(first as usize..end as usize)
-                .unwrap_or(&[])
-            {
-                self.body.facts.push(match classes.shaped() {
-                    Some(_) => ArgumentFacts::with_shape(at, argument, 0, values::shape(classes)),
-                    None => ArgumentFacts::new(
-                        at,
-                        argument,
-                        values::tail_classes(classes),
-                        TypeKind::Void,
-                    ),
+            let tails = p.tails.get(first as usize..end as usize);
+            for &(argument, tail) in tails.unwrap_or(&[]) {
+                self.body.facts.push(match tail {
+                    TailFact::Scalar(ty) => ArgumentFacts::new(at, argument, 0, values::kind(ty)),
+                    TailFact::Object(classes) if classes.shaped().is_some() => {
+                        ArgumentFacts::with_shape(at, argument, 0, values::shape(classes))
+                    }
+                    TailFact::Object(classes) => {
+                        let classes = values::tail_classes(classes);
+                        ArgumentFacts::new(at, argument, classes, TypeKind::Void)
+                    }
                 });
             }
         }
