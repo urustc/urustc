@@ -1,0 +1,13 @@
+extern "C" int destroyed;
+int destroyed;
+
+struct Counter {
+    ~Counter() { ++destroyed; }
+};
+
+extern "C" void thrower(int value)
+{
+    Counter counter;
+    if (value == 7)
+        throw value;
+}

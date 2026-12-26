@@ -4,7 +4,7 @@ use super::{
     assembly_module_text_h::{ModuleLine, module_lines},
     backend_error_h::BackendError,
     ir_symbol_model_h::SBM_WEAK,
-    lowir_assembly_h::{AssemblyFunction, AssemblyModule},
+    lowir_assembly_h::{AssemblyFunction, AssemblyGlobal, AssemblyModule},
     lowir_program_h::Program,
     lowir_types_h::{Opcode, SF_REPLACEABLE},
     native_asm_binding_h::prepare_assembly_source,
@@ -13,6 +13,7 @@ use super::{
     native_asm_module_layout_h::Fragment,
     native_asm_module_symbols_h::remap_assembly_symbols,
     object_file_h::{Group, SectionKind, SymbolType},
+    target_model_h::is_aarch64,
 };
 use crate::compat::{byte_string::ByteString, vector};
 use std::ffi::CStr;
@@ -33,8 +34,12 @@ impl ModuleAssembler<'_> {
     ) -> Result<(), EnvironmentError> {
         self.flush()?;
         self.unwind_.boundary()?;
+        // x86-64 fills the gap to an aligned entry with `int3`. AArch64 code
+        // is made of words, and its functions need no more alignment.
+        let arm = is_aarch64(self.target_);
+        let align = if arm { 4 } else { 16 };
         if comdat {
-            self.section_ = self.out_.add_section_name(name, SectionKind::Text, 16)?;
+            self.section_ = self.out_.add_section_name(name, SectionKind::Text, align)?;
             let mut group = Group {
                 signature: id,
                 sections: Vec::new(),
@@ -46,8 +51,10 @@ impl ModuleAssembler<'_> {
             self.section(name.to_bytes(), SectionKind::Text, 0, false, false, false)?;
         }
         let text = &mut self.out_.sections[self.section_ as usize];
-        text.align = text.align.max(16);
-        if self.layout_.pending(self.section_) {
+        text.align = text.align.max(align);
+        if arm {
+            // (Code of another alignment is refused as it is assembled.)
+        } else if self.layout_.pending(self.section_) {
             self.stage(Fragment::align(self.offset(), 0xcc, 16, u64::MAX))?;
         } else {
             while !text.bytes.len().is_multiple_of(16) {
@@ -66,6 +73,7 @@ impl ModuleAssembler<'_> {
         self.raw_initial_ = initial;
         if initial {
             self.unwind_.begin((self.code_lines_.len() + 1) as u32)?;
+            self.flush()?;
         }
         Ok(())
     }
@@ -83,8 +91,15 @@ impl ModuleAssembler<'_> {
             .into());
         }
         let text = &mut self.out_.sections[self.section_ as usize];
-        vector::push(&mut text.bytes, 0x0f)?;
-        vector::push(&mut text.bytes, 0x0b)?;
+        // A trap ends the function: `brk #1` or `ud2`.
+        let trap: &[u8] = if is_aarch64(self.target_) {
+            &[0x20, 0x00, 0x20, 0xd4]
+        } else {
+            &[0x0f, 0x0b]
+        };
+        for &byte in trap {
+            vector::push(&mut text.bytes, byte)?;
+        }
         text.size = text.bytes.len() as u64;
         if self
             .layout_
@@ -137,16 +152,32 @@ pub(super) fn emit_assembly_function(
         let mut text = ByteString::new();
         let mut symbols = Vec::new();
         let mut labels = Vec::new();
-        prepare_assembly_source(
-            module,
-            instruction.immediate as u32,
-            body,
-            &arguments,
-            &mut text,
-            (&mut symbols, &mut labels),
-            None,
-        )?;
         let definition = &module.templates[instruction.immediate as usize];
+        if let Some(prepare) = environment.prepare_ {
+            let mut entry = AssemblyGlobal {
+                definition: instruction.immediate as u32,
+                arguments,
+                literals: Vec::new(),
+            };
+            vector::assign_copy(&mut entry.literals, &body.literals)?;
+            let unique = !((u64::from(function.symbol) << 32) | sources.len() as u64);
+            prepare(program, &entry, unique, &mut text, &mut symbols)?;
+        } else {
+            prepare_assembly_source(
+                module,
+                instruction.immediate as u32,
+                body,
+                &arguments,
+                &mut text,
+                (&mut symbols, &mut labels),
+                None,
+            )?;
+        }
+        // (AT&T templates and Intel ones have the same lines.)
+        let lines = match definition.base_.dialect {
+            Dialect::AArch64 => Dialect::AArch64,
+            _ => Dialect::Att,
+        };
         if prefix != definition.base_.environment {
             prefix = definition.base_.environment;
             expander = environment.snapshot(program, prefix)?;
@@ -155,7 +186,7 @@ pub(super) fn emit_assembly_function(
             dialect: module.templates[instruction.immediate as usize]
                 .base_
                 .dialect,
-            lines: expander.expand(&module_lines(&text, &symbols, &labels, Dialect::Att)?, None)?,
+            lines: expander.expand(&module_lines(&text, &symbols, &labels, lines)?, None)?,
         };
         for line in &mut source.lines {
             remap_assembly_symbols(&mut line.symbols, mapping)?;

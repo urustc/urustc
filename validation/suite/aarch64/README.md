@@ -163,12 +163,21 @@ until all inputs are ready, and take the outputs out of these registers before
 you store the first one. This includes the register in which you note the
 label that an `asm goto` leaves by.
 
+A naked function has the code of its statements and nothing else, in the
+section, group and binding of any other function. Accept `.cfi_*` directives
+in module and naked assembly. DWARF numbers `x0` to `x30` as 0 to 30, `sp` as
+31 and `v0` as 64. At a function's entry the frame is at `sp` and the return
+address in `x30`, so state both in the CIE. A rule applies from the
+instruction after its directive.
+
 ```sh
 make -C pa39 check TEST=tests/control/300-integrated-assembly.t
 make -C pa39 check TEST=tests/control/300-integrated-inline.t
 make -C pa39 check TEST=tests/control/300-vector-instructions.t
 make -C pa39 check TEST=tests/control/300-assembly-vector-operands.t
 make -C pa39 check TEST=tests/control/300-assembly-fixed-registers.t
+make -C pa39 check TEST=tests/control/300-naked-functions.t
+make -C pa39 check TEST=tests/control/300-naked-function-unwinding.t
 ```
 
 The LowIR [unwinding invocation property](../assembly/assembly.md#unwinding-invocations)

@@ -4,8 +4,9 @@ use super::{
     dwarf_bytes_h::DwarfBytes,
     native_asm_module_cpp::assembly_diagnostic,
     native_asm_unwind_rules_h::{AssemblyCfiEvent, AssemblyCfiOp, AssemblyCfiRules, State},
+    target_model_h::Architecture,
 };
-use crate::compat::vector;
+use crate::compat::{BadAlloc, vector};
 
 fn bad(event: &AssemblyCfiEvent, message: &[u8]) -> Error {
     assembly_diagnostic(b"assembly CFI line ", event.line, message)
@@ -29,19 +30,29 @@ fn factor(event: &AssemblyCfiEvent, offset: i64, word_bytes: i64) -> Result<i64,
 }
 
 impl AssemblyCfiRules {
-    pub(super) fn new(simple: bool, i386: bool) -> Self {
-        let word_bytes = if i386 { 4 } else { 8 };
-        Self {
+    pub(super) fn new(simple: bool, architecture: Architecture) -> Result<Self, BadAlloc> {
+        // A call pushes its return address on x86. On AArch64 the frame is
+        // at `sp`, which the CIE states as the first rule.
+        let (word_bytes, offset, reg) = match architecture {
+            Architecture::I386 => (4, 4, 4),
+            Architecture::AArch64 => (8, 0, 31),
+            _ => (8, 8, 7),
+        };
+        let mut bytes = Vec::new();
+        if architecture == Architecture::AArch64 && !simple {
+            vector::insert_copy(&mut bytes, &[0x0c, 31, 0])?;
+        }
+        Ok(Self {
             state_: State {
-                offset: word_bytes,
-                reg: if i386 { 4 } else { 7 },
+                offset,
+                reg,
                 offset_known: !simple,
             },
             word_bytes_: word_bytes,
             stack_: Vec::new(),
-            bytes_: Vec::new(),
+            bytes_: bytes,
             pc_: 0,
-        }
+        })
     }
 
     fn advance(&mut self, pc: u32) -> Result<(), Error> {

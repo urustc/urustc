@@ -1,11 +1,12 @@
 use super::{
     asm_model_h::{Register, RegisterBank},
-    asm_registers_h::parse_register,
+    asm_registers_h::{parse_aarch64_register, parse_register},
     assembly_module_expression_h::module_expression_cursor,
     assembly_module_text_h::{ModuleCursor, ModuleError, ModuleLine},
     assembly_parser_h::SymbolLookup,
     host_unwind_cpp::unwind_pointer_bytes,
     native_asm_unwind_rules_h::{AssemblyCfiEvent, AssemblyCfiOp, CfiDebugFrame, CfiEhFrame},
+    target_model_h::Architecture,
 };
 use crate::compat::{byte_string::ByteString, vector};
 
@@ -32,7 +33,21 @@ fn i386_register(name: &[u8], cursor: &mut ModuleCursor<'_>) -> Result<u32, Modu
     Err(cursor.fail_literal(b"CFI register name is not implemented for i386"))
 }
 
-fn reg(cursor: &mut ModuleCursor<'_>, i386: bool) -> Result<u32, ModuleError> {
+/// The DWARF numbers of AArch64: `x0` to `x30`, `sp` 31 and `v0` 64.
+fn aarch64_register(name: &[u8], cursor: &mut ModuleCursor<'_>) -> Result<u32, ModuleError> {
+    let mut reg = Register::default();
+    if !parse_aarch64_register(name, name.len(), &mut reg) {
+        return Err(cursor.fail_literal(b"unknown AArch64 CFI register"));
+    }
+    let number = u32::from(reg.number);
+    Ok(match reg.bank {
+        RegisterBank::Vector => 64 + number,
+        _ => number,
+    })
+}
+
+fn reg(cursor: &mut ModuleCursor<'_>, architecture: Architecture) -> Result<u32, ModuleError> {
+    let i386 = architecture == Architecture::I386;
     if cursor.numeric() {
         let value = cursor.number()?;
         if value > 255 {
@@ -44,6 +59,9 @@ fn reg(cursor: &mut ModuleCursor<'_>, i386: bool) -> Result<u32, ModuleError> {
     let mut name = cursor.word()?;
     name.as_mut_bytes().make_ascii_lowercase();
     let name = name.as_bytes();
+    if architecture == Architecture::AArch64 {
+        return aarch64_register(name, cursor);
+    }
     if name == b"rip" && !i386 {
         return Ok(16);
     }
@@ -146,7 +164,7 @@ pub(super) fn parse_assembly_cfi(
     line: &ModuleLine,
     anchor: u32,
     symbols: Option<&mut dyn SymbolLookup>,
-    i386: bool,
+    architecture: Architecture,
 ) -> Result<AssemblyCfiEvent, ModuleError> {
     use AssemblyCfiOp::*;
     let mut cursor = ModuleCursor::new(line);
@@ -208,19 +226,24 @@ pub(super) fn parse_assembly_cfi(
                 }
             }
         }
+        // The return address is signed, or no longer.
+        b".cfi_negate_ra_state" if architecture == Architecture::AArch64 => {
+            event.op = Escape;
+            vector::push(&mut event.bytes, 0x2d)?;
+        }
         b".cfi_endproc" => event.op = End,
         b".cfi_signal_frame" => event.op = Signal,
         b".cfi_remember_state" => event.op = Remember,
         b".cfi_restore_state" => event.op = RestoreState,
         b".cfi_def_cfa" => {
             event.op = DefCfa;
-            event.reg = reg(&mut cursor, i386)?;
+            event.reg = reg(&mut cursor, architecture)?;
             comma(&mut cursor)?;
             event.value = module_expression_cursor(&mut cursor, None)? as i64;
         }
         b".cfi_def_cfa_register" => {
             event.op = DefRegister;
-            event.reg = reg(&mut cursor, i386)?;
+            event.reg = reg(&mut cursor, architecture)?;
         }
         b".cfi_def_cfa_offset" | b".cfi_adjust_cfa_offset" => {
             event.op = if name == b".cfi_def_cfa_offset" {
@@ -236,15 +259,15 @@ pub(super) fn parse_assembly_cfi(
                 b".cfi_rel_offset" => RelOffset,
                 _ => ValOffset,
             };
-            event.reg = reg(&mut cursor, i386)?;
+            event.reg = reg(&mut cursor, architecture)?;
             comma(&mut cursor)?;
             event.value = module_expression_cursor(&mut cursor, None)? as i64;
         }
         b".cfi_register" => {
             event.op = Register;
-            event.reg = reg(&mut cursor, i386)?;
+            event.reg = reg(&mut cursor, architecture)?;
             comma(&mut cursor)?;
-            event.second = reg(&mut cursor, i386)?;
+            event.second = reg(&mut cursor, architecture)?;
         }
         b".cfi_restore" | b".cfi_undefined" | b".cfi_same_value" | b".cfi_return_column" => {
             event.op = match name {
@@ -253,7 +276,7 @@ pub(super) fn parse_assembly_cfi(
                 b".cfi_same_value" => Same,
                 _ => ReturnColumn,
             };
-            event.reg = reg(&mut cursor, i386)?;
+            event.reg = reg(&mut cursor, architecture)?;
         }
         _ => {
             return Err(cursor.fail(&ByteString::concat(

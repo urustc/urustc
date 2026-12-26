@@ -1087,11 +1087,6 @@ impl<'a> ModuleAssembler<'a> {
             return Ok(());
         }
         if !label && name.starts_with(b".cfi_") {
-            if self.syntax_.dialect == Dialect::AArch64 {
-                return Err(cursor
-                    .fail_literal(b"AArch64 assembly CFI is unavailable")
-                    .into());
-            }
             if self.out_.sections[self.section_ as usize].kind != SectionKind::Text {
                 return Err(cursor.fail_literal(b"CFI requires a code section").into());
             }
@@ -1100,6 +1095,10 @@ impl<'a> ModuleAssembler<'a> {
                 (self.code_lines_.len() + 1) as u32,
                 Some(&mut ModuleSymbolLookup(&mut self.symbols_, self.out_, None)),
             )?;
+            // AArch64 code is in its section already.
+            if self.syntax_.dialect == Dialect::AArch64 {
+                self.flush()?;
+            }
             return Ok(());
         }
         if self.syntax_.dialect == Dialect::AArch64 {

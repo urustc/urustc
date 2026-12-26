@@ -6,6 +6,7 @@ use super::function_lowering_h::FunctionLowering;
 use super::lowir_builder_cpp::make_instruction;
 use super::lowir_types_h::{Opcode, Type, TypeKind};
 use super::symbol_lowering_cpp::SymbolFailure;
+use super::target_model_h::is_aarch64;
 use crate::compat::{
     byte_string::{ByteString, StringError},
     node::{Must as _, Node},
@@ -44,7 +45,11 @@ impl<'p, 'a, 'u> FunctionLowering<'p, 'a, 'u> {
         append_source(body.upcast(), &mut text, &mut environment).map_err(SymbolFailure::from)?;
         let mut packet = PacketInput::default();
         packet.definition.environment = self.lowering_.assembly_environment(environment);
-        packet.definition.dialect = Dialect::Att;
+        packet.definition.dialect = if is_aarch64(self.program_.target()) {
+            Dialect::AArch64
+        } else {
+            Dialect::Att
+        };
         packet.definition.memory = Memory::ReadWrite;
         packet.definition.properties = AP_SIDE_EFFECT;
         packet.definition.piece_count = 1;

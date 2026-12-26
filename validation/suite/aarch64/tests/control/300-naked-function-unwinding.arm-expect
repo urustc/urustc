@@ -1,0 +1,7 @@
+{
+  "source": true,
+  "units": ["300-naked-function-unwinding.t.1"],
+  "llvm_interop": true,
+  "commands": [{"exit": 0, "stdout": ""}],
+  "hosted": true
+}

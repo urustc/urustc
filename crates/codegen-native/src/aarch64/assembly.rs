@@ -10,7 +10,7 @@ use super::elf_format_h::get_le;
 use super::lowir_assembly_h::{AssemblyGlobal, AssemblyModule, AssemblyTemplate};
 use super::lowir_instruction_h::{Instruction, SymbolId, Value, kNoId};
 use super::lowir_program_h::{FunctionBody, Program};
-use super::lowir_types_h::{Type, storage_bytes};
+use super::lowir_types_h::{Opcode, Type, storage_bytes};
 use super::native_asm_constraints_h::{
     AssemblyBinding, assign_assembly_operands, kAArch64BindingRegisters,
 };
@@ -358,51 +358,86 @@ pub fn emit_file_assembly(
     let Some(module) = program.assembly.get() else {
         return Ok(());
     };
-    if module.globals.is_empty() {
+    if module.globals.is_empty() && module.functions.is_empty() {
         return Ok(());
     }
     let code = object.add_section_name(c".text", SectionKind::Text, 4)?;
-    let section = &mut object.sections[code as usize];
     for entry in &module.globals {
-        let definition = checked_entry(&module.templates, entry.definition)?;
         let mut constants = FunctionBody::default();
         vector::assign_copy(&mut constants.literals, &entry.literals)?;
-        let binding = assign_assembly_operands(
-            module,
-            definition,
-            clobber_mask(module, definition)?,
-            &constants,
-            &entry.arguments,
-            None,
-        )?;
-        let mut text = ByteString::new();
-        let mut referenced = Vec::new();
-        expand(
-            &mut text,
-            program,
-            definition,
-            &binding,
-            object.assembly_fragments.len() as u64,
-            Some(&mut referenced),
-            None,
-        )?;
-        for &symbol in &referenced {
-            vector::push(
-                &mut object.assembly_symbols,
-                *checked_entry(symbols, symbol)?,
-            )?;
-        }
-        vector::push(
-            &mut object.assembly_fragments,
-            AssemblyFragment {
-                section: code,
-                offset: section.bytes.len() as u64,
-                text,
-            },
-        )?;
-        let size = section.bytes.len() + 4;
-        vector::resize(&mut section.bytes, size, 0)?;
+        let template = (entry.definition, &constants, entry.arguments.as_slice());
+        list_template(program, template, symbols, object, code)?;
     }
+    for function in &module.functions {
+        let metadata = &program.symbols[function.symbol as usize].metadata;
+        let section = if metadata.section != 0 {
+            let name = program.spelling_cstr(metadata.section);
+            object.add_section_name(name, SectionKind::Text, 4)?
+        } else {
+            object.add_section_name(c".text", SectionKind::Text, 4)?
+        };
+        let start = object.sections[section as usize].bytes.len() as u64;
+        let body = function.body.get().expect("assembly function has a body");
+        for inst in body.instructions.iter().filter(|i| i.op == Opcode::Asm) {
+            let first = inst.extra_first as usize;
+            let arguments = &body.operands[first..first + inst.extra_count as usize];
+            let template = (inst.immediate as u32, body, arguments);
+            list_template(program, template, symbols, object, section)?;
+        }
+        let size = object.sections[section as usize].bytes.len() as u64 - start;
+        let symbol = &mut object.symbols[*checked_entry(symbols, function.symbol)? as usize];
+        (symbol.section, symbol.value, symbol.size) = (section, start, size);
+    }
+    Ok(())
+}
+
+/// Lists `template`, its constants and its arguments, at the end of
+/// `section`, where one word stands for it.
+fn list_template(
+    program: &Program,
+    (template, constants, arguments): (u32, &FunctionBody, &[Value]),
+    symbols: &[u32],
+    object: &mut ObjectFile,
+    code: u32,
+) -> Result<(), Error> {
+    let module = program.assembly.get().unwrap();
+    let definition = checked_entry(&module.templates, template)?;
+    let binding = assign_assembly_operands(
+        module,
+        definition,
+        clobber_mask(module, definition)?,
+        constants,
+        arguments,
+        None,
+    )?;
+    let mut text = ByteString::new();
+    let mut referenced = Vec::new();
+    expand(
+        &mut text,
+        program,
+        definition,
+        &binding,
+        object.assembly_fragments.len() as u64,
+        Some(&mut referenced),
+        None,
+    )?;
+    for &symbol in &referenced {
+        vector::push(
+            &mut object.assembly_symbols,
+            *checked_entry(symbols, symbol)?,
+        )?;
+    }
+    let section = &mut object.sections[code as usize];
+    vector::push(
+        &mut object.assembly_fragments,
+        AssemblyFragment {
+            section: code,
+            offset: section.bytes.len() as u64,
+            text,
+        },
+    )?;
+    let size = section.bytes.len() + 4;
+    vector::resize(&mut section.bytes, size, 0)?;
     section.size = section.bytes.len() as u64;
     Ok(())
 }

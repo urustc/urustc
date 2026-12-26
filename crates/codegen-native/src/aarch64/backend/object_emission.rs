@@ -637,10 +637,12 @@ fn prepare_object(program: &mut Program, object: &mut obj::ObjectFile) -> Result
         .assembly
         .get()
         .is_some_and(|assembly| !assembly.functions.is_empty())
+        && is_darwin(program.target)
     {
-        return Err(
-            BackendError::from_cstr(c"unsupported AArch64 naked-function assembly")?.into(),
-        );
+        return Err(BackendError::from_cstr(
+            c"integrated AArch64 Mach-O naked functions are unavailable",
+        )?
+        .into());
     }
     object.architecture = Architecture::AArch64;
     if !legalize_wide_helpers(program)? {

@@ -1,4 +1,5 @@
 use super::{
+    aarch64_link_h::{Abs32, Abs64, Prel32, Prel64},
     allocation_cpp::Error,
     asm_model_h::SymbolReference,
     assembly_module_text_h::ModuleLine,
@@ -20,7 +21,7 @@ use super::{
     },
     object_file_h::{self as object, ObjectFile, Relocation, SectionKind, Symbol, SymbolType},
     target_h::Target,
-    target_model_h::is_i386,
+    target_model_h::{Architecture, describe, is_aarch64},
 };
 use crate::compat::{BadAlloc, nullable_owned::NullableOwned, owned::Owned, vector};
 
@@ -66,22 +67,36 @@ pub(super) struct Procedure {
 }
 
 impl Procedure {
-    fn new(section: u32, first: u32, simple: bool, i386: bool) -> Self {
-        Self {
+    fn new(
+        section: u32,
+        first: u32,
+        simple: bool,
+        architecture: Architecture,
+    ) -> Result<Self, BadAlloc> {
+        let i386 = architecture == Architecture::I386;
+        let arm = architecture == Architecture::AArch64;
+        let rules = AssemblyCfiRules::new(simple, architecture)?;
+        Ok(Self {
             section,
             first,
             description: CieDescription {
-                initial: !simple,
+                initial: !simple && !arm,
                 address_bytes: if i386 { 4 } else { 8 },
-                return_column: if i386 { 8 } else { 16 },
+                return_column: if arm {
+                    30
+                } else if i386 {
+                    8
+                } else {
+                    16
+                },
                 ..CieDescription::default()
             },
             personality: SymbolReference::default(),
             lsda: SymbolReference::default(),
-            rules: AssemblyCfiRules::new(simple, i386),
-            initial_bytes: 0,
+            initial_bytes: rules.bytes().len() as u32,
+            rules,
             initial_open: true,
-        }
+        })
     }
 }
 
@@ -138,7 +153,7 @@ impl ModuleUnwind {
         }
         vector::push(
             &mut self.events_,
-            parse_assembly_cfi(line, anchor, symbols, is_i386(self.target_))?,
+            parse_assembly_cfi(line, anchor, symbols, describe(self.target_).architecture)?,
         )?;
         Ok(())
     }
@@ -211,12 +226,12 @@ impl ModuleUnwind {
             }
             self.started_ = true;
             self.current_.reset(Some(Owned::try_new_with(|| {
-                Ok::<_, Error>(Procedure::new(
+                Procedure::new(
                     section,
                     position,
                     event.simple,
-                    is_i386(self.target_),
-                ))
+                    describe(self.target_).architecture,
+                )
             })?));
             return Ok(());
         }
@@ -306,7 +321,15 @@ impl ModuleUnwind {
     ) -> Result<(), BadAlloc> {
         let bytes = unwind_pointer_bytes(encoding, address_bytes);
         let relative = (encoding & 0x70) == 0x10;
-        let mut kind = if relative {
+        let arm = is_aarch64(target);
+        let mut kind = if arm {
+            match (relative, bytes == 8) {
+                (true, true) => Prel64,
+                (true, false) => Prel32,
+                (false, true) => Abs64,
+                (false, false) => Abs32,
+            }
+        } else if relative {
             if bytes == 8 {
                 object::R_X86_64_PC64
             } else {
@@ -482,7 +505,11 @@ impl ModuleUnwind {
                 &mut out.sections[section_index].relocations,
                 Relocation {
                     offset: u64::from(cie_field),
-                    r#type: object::R_X86_64_32,
+                    r#type: if is_aarch64(target) {
+                        Abs32
+                    } else {
+                        object::R_X86_64_32
+                    },
                     symbol,
                     addend: i64::from(cie),
                 },
@@ -492,7 +519,11 @@ impl ModuleUnwind {
                 &mut out.sections[section_index].relocations,
                 Relocation {
                     offset: u64::from(cie_field.wrapping_add(4)),
-                    r#type: object::x86_absolute_relocation(address_bytes.into(), false),
+                    r#type: if is_aarch64(target) {
+                        Abs64
+                    } else {
+                        object::x86_absolute_relocation(address_bytes.into(), false)
+                    },
                     symbol,
                     addend: i64::from(procedure.first),
                 },
@@ -521,7 +552,11 @@ impl ModuleUnwind {
             &mut out.sections[section_index].relocations,
             Relocation {
                 offset: u64::from(pc_field),
-                r#type: object::R_X86_64_PC32,
+                r#type: if is_aarch64(target) {
+                    Prel32
+                } else {
+                    object::R_X86_64_PC32
+                },
                 symbol,
                 addend: i64::from(procedure.first),
             },
