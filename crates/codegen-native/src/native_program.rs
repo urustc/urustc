@@ -68,11 +68,25 @@ pub fn compile_object_on_threads(
 
 /// [`compile_object_on_threads`] for what `placement` says of the object.
 pub fn compile_placed_object(
+    program: Program,
+    level: u32,
+    placement: Placement,
+    sections: SectionOptions,
+    threads: Threads,
+) -> std::io::Result<Vec<u8>> {
+    compile_placed_members(program, level, placement, sections, threads, None)
+}
+
+mod split;
+
+/// With an archive destination, emit independent members alongside the main object.
+pub fn compile_placed_members(
     mut program: Program,
     level: u32,
     placement: Placement,
     sections: SectionOptions,
     threads: Threads,
+    members: Option<&mut Vec<Vec<u8>>>,
 ) -> std::io::Result<Vec<u8>> {
     if level > 3 || is_wasm(program.target) || !sections.supported(program.target) {
         return Err(std::io::Error::other("invalid native compile options"));
@@ -83,13 +97,14 @@ pub fn compile_placed_object(
             return Ok(Some(message));
         }
         let _lock = lock();
-        emit_validated(
+        emit_with_members(
             &mut program,
             &mut output,
             level,
             placement,
             sections,
             threads,
+            members,
         )
     })();
     match result {
@@ -236,6 +251,18 @@ pub fn emit_validated(
     sections: SectionOptions,
     threads: Threads,
 ) -> Result<Option<ByteString>, Error> {
+    emit_with_members(program, output, level, placement, sections, threads, None)
+}
+
+fn emit_with_members(
+    program: &mut Program,
+    output: &mut Vec<u8>,
+    level: u32,
+    placement: Placement,
+    sections: SectionOptions,
+    threads: Threads,
+    members: Option<&mut Vec<Vec<u8>>>,
+) -> Result<Option<ByteString>, Error> {
     let mut program = LibraryNative::new(program);
     let target = program.target();
     let arm = is_aarch64(target);
@@ -291,6 +318,12 @@ pub fn emit_validated(
             return Ok(Some(message));
         }
     } else {
+        if !arm
+            && sections.function_sections
+            && let Some(members) = members
+        {
+            split::split(&mut result, members)?;
+        }
         super::elf_object_writer_cpp::encode_elf_object(&result, output)?;
     }
     Ok(None)

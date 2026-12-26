@@ -1,6 +1,5 @@
-//! A library archive (`.rlib`): its metadata and its object in an `ar`
-//! file, indexed by the symbols the object defines, so that any linker
-//! takes the object when a symbol of it is needed.
+//! A library archive (`.rlib`) holds its metadata and one or more objects.
+//! The symbol index lets the linker select only the members it needs.
 
 use super::object;
 use urc_frontend_rust::configuration::Platform;
@@ -11,31 +10,51 @@ const OBJECT: &str = "unit.o";
 
 /// The archive of a library's `metadata` and `code`.
 pub fn library(platform: Platform, metadata: &[u8], code: &[u8]) -> Vec<u8> {
-    let names = object::definitions(code);
+    with_members(platform, metadata, code, &[])
+}
+
+/// Index each definition at the beginning of its own archive member.
+pub fn with_members(
+    platform: Platform,
+    metadata: &[u8],
+    code: &[u8],
+    members: &[Vec<u8>],
+) -> Vec<u8> {
+    let objects = std::iter::once(code).chain(members.iter().map(Vec::as_slice));
+    let names: Vec<_> = objects.clone().map(object::definitions).collect();
     // An object of its own, as linkers read every member as one.
     let (before, after_it) = object::around(platform, metadata, false);
     let wrapped = before.len() + metadata.len() + after_it.len();
     // The index: how many symbols there are, the archive offset of the
     // member that defines each, and their names.
-    let text: usize = names.iter().map(|name| name.len() + 1).sum();
-    let index = 4 + 4 * names.len() + text;
+    let text: usize = names.iter().flatten().map(|name| name.len() + 1).sum();
+    let count: usize = names.iter().map(Vec::len).sum();
+    let index = 4 + 4 * count + text;
     let after = |at: usize, length: usize| at + HEADER + length + length % 2;
     let end = after(after(ARCHIVE.len(), index), wrapped);
     let mut table = Vec::with_capacity(index);
-    table.extend_from_slice(&(names.len() as u32).to_be_bytes());
-    for _ in &names {
-        table.extend_from_slice(&(end as u32).to_be_bytes());
+    table.extend_from_slice(&(count as u32).to_be_bytes());
+    let mut offset = end;
+    for (bytes, defs) in objects.zip(&names) {
+        for _ in defs {
+            table.extend_from_slice(&(offset as u32).to_be_bytes());
+        }
+        offset = after(offset, bytes.len());
     }
-    for name in &names {
+    for name in names.iter().flatten() {
         table.extend_from_slice(name);
         table.push(0);
     }
-    let mut out = Vec::with_capacity(after(end, code.len()));
+    let mut out = Vec::with_capacity(offset);
     out.extend_from_slice(ARCHIVE);
     member(&mut out, "", &[&table]);
     member(&mut out, MEMBER, &[&before, metadata, &after_it]);
     debug_assert_eq!(out.len(), end);
     member(&mut out, OBJECT, &[code]);
+    for (i, bytes) in members.iter().enumerate() {
+        member(&mut out, &format!("part{i}.o"), &[bytes]);
+    }
+    debug_assert_eq!(out.len(), offset);
     out
 }
 

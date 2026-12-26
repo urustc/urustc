@@ -218,7 +218,13 @@ pub fn compile(unit: &Unit, set: &Set) -> Outcome {
         placement: unit.wants.placement,
         threads: super::inspect::threads(),
     };
-    let compiled = build((&request, graph), &sources, &mut files, (code, &mut text));
+    let compiled = build(
+        (&request, graph),
+        &sources,
+        &mut files,
+        (code, &mut text),
+        None,
+    );
     let mut outcome = Outcome {
         checked: compiled.is_some(),
         resolved: files.resolved,
@@ -255,6 +261,7 @@ pub fn build(
     sources: &Rc<Sources>,
     files: &mut Files<'_>,
     (code, text): (Code, &mut Vec<u8>),
+    members: Option<&mut Vec<Vec<u8>>>,
 ) -> Option<(Products, Vec<u8>)> {
     let path = &sources.root.path;
     let read = source::text(&Input::File(path.clone()), sources.read_root());
@@ -278,7 +285,7 @@ pub fn build(
     let Some(program) = products.program.take() else {
         return Some((products, Vec::new()));
     };
-    let mut object = object::compile(program, code)
+    let mut object = object::compile_members(program, code, members)
         .map_err(diagnostics::error)
         .ok()?;
     inspect::write_object(&object)

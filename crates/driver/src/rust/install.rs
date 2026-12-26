@@ -178,16 +178,19 @@ fn compile(
         },
         threads: super::inspect::threads(),
     };
+    let mut members = Vec::new();
     let built = unit::build(
         (&request, graph),
         &sources,
         &mut files,
         (code, &mut Vec::new()),
+        Some(&mut members),
     );
     let Some((_, code)) = built else {
         return Ok(false);
     };
-    let bytes = archive::library(set.platform, &files.metadata.unwrap_or_default(), &code);
+    let metadata = files.metadata.unwrap_or_default();
+    let bytes = archive::with_members(set.platform, &metadata, &code, &members);
     match outputs::write(&set.archive(library.name), &bytes, Emit::Link) {
         Ok(()) => Ok(true),
         Err(message) => {

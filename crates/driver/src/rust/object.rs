@@ -7,7 +7,7 @@
 
 use std::ops::Range;
 
-use urc_codegen_native::native_program::{Placement, SectionOptions, compile_placed_object};
+use urc_codegen_native::native_program::{Placement, SectionOptions, compile_placed_members};
 use urc_common::compat::threads::Threads;
 use urc_frontend_rust::configuration::Platform;
 use urc_frontend_rust::metadata::extent::{OBJECT, SECTION};
@@ -27,13 +27,28 @@ pub struct Code {
 
 /// Compiles `program` as `code` says. `Err` says why it cannot.
 pub fn compile(program: Program, code: Code) -> Result<Vec<u8>, String> {
+    compile_members(program, code, None)
+}
+
+pub fn compile_members(
+    program: Program,
+    code: Code,
+    members: Option<&mut Vec<Vec<u8>>>,
+) -> Result<Vec<u8>, String> {
     let sections = SectionOptions {
         function_sections: code.sections,
         data_sections: code.sections,
     };
     super::inspect::write_program(&program)?;
-    compile_placed_object(program, code.level, code.placement, sections, code.threads)
-        .map_err(|why| format!("cannot compile the program's object: {why}"))
+    compile_placed_members(
+        program,
+        code.level,
+        code.placement,
+        sections,
+        code.threads,
+        members,
+    )
+    .map_err(|why| format!("cannot compile the program's object: {why}"))
 }
 
 const HOST: &[u8] = b"__gxx_personality_v0\0";
