@@ -8,9 +8,9 @@ use super::assembly_module_text_h::{ModuleErrorKind, append_symbol_use, module_l
 use super::assembly_parser_h::SymbolUse;
 use super::elf_format_h::get_le;
 use super::lowir_assembly_h::{AssemblyGlobal, AssemblyModule, AssemblyTemplate};
-use super::lowir_instruction_h::{Instruction, SymbolId, kNoId};
+use super::lowir_instruction_h::{Instruction, SymbolId, Value, kNoId};
 use super::lowir_program_h::{FunctionBody, Program};
-use super::lowir_types_h::storage_bytes;
+use super::lowir_types_h::{Type, storage_bytes};
 use super::native_asm_constraints_h::{AssemblyBinding, assign_assembly_operands};
 use super::native_asm_environment_h::{AssemblyEnvironment, EnvironmentError};
 use super::native_asm_inline_module_h::{InlineAssemblyModule, build_inline_module};
@@ -91,6 +91,18 @@ fn register_operand(reg: u32, bits: u16) -> Result<ByteString, StringError> {
     let mut prefix = ByteString::from_count(1, kind)?;
     prefix.append(digits.as_bytes())?;
     Ok(prefix)
+}
+
+/// The load or store of a vector register's lowest `bytes`.
+fn vector_access(store: bool, bytes: u64) -> Op {
+    let (load_op, store_op) = match bytes {
+        1 => (Op::LdrByte, Op::StrByte),
+        2 => (Op::LdrHalf, Op::StrHalf),
+        4 => (Op::LdrS, Op::StrS),
+        8 => (Op::LdrD, Op::StrD),
+        _ => (Op::LdrQ, Op::StrQ),
+    };
+    if store { store_op } else { load_op }
 }
 
 fn symbol_operand(
@@ -410,22 +422,40 @@ impl Selector<'_> {
                     )?;
                 } else {
                     let bytes = storage_bytes(operand.r#type);
-                    let op = match bytes {
-                        4 => Op::LdrS,
-                        8 => Op::LdrD,
-                        _ => Op::LdrQ,
-                    };
-                    self.out_
-                        .emit(op, reg - kVectorBase, kAssemblyAddress, 0, 0)?;
+                    self.out_.emit(
+                        vector_access(false, bytes),
+                        reg - kVectorBase,
+                        kAssemblyAddress,
+                        0,
+                        0,
+                    )?;
                 }
             } else if reg < kVectorBase {
                 self.value(reg, argument(source.base_.input), source.r#type)?;
             } else {
-                let from = self.vector_value(argument(source.base_.input), reg - kVectorBase)?;
-                self.vector_move(reg - kVectorBase, from)?;
+                let value = argument(source.base_.input);
+                self.stage_vector_input(reg - kVectorBase, value, source.r#type)?;
             }
         }
         Ok(())
+    }
+
+    /// Puts `value` into vector register `reg`, at its lower end.
+    fn stage_vector_input(&mut self, reg: u32, value: Value, of: Type) -> Result<(), Error> {
+        let bytes = storage_bytes(of);
+        let from = if of.is_float() {
+            self.fp_operand(value, of, reg)?
+        } else if bytes >= 16 {
+            self.vector_value(value, reg)?
+        } else if of.is_object() {
+            self.address(kAssemblyAddress, value)?;
+            let load = vector_access(false, bytes);
+            return Ok(self.out_.emit(load, reg, kAssemblyAddress, 0, 0)?);
+        } else {
+            self.value(kAssemblyAddress, value, of)?;
+            return Ok(self.out_.emit(Op::FmovDX, reg, kAssemblyAddress, 0, 0)?);
+        };
+        Ok(self.vector_move(reg, from)?)
     }
 
     fn store_assembly_outputs(
@@ -462,11 +492,7 @@ impl Selector<'_> {
             if reg < kVectorBase {
                 self.access(true, reg, kAssemblyAddress, 0, bytes as u32)?;
             } else {
-                let op = match bytes {
-                    4 => Op::StrS,
-                    8 => Op::StrD,
-                    _ => Op::StrQ,
-                };
+                let op = vector_access(true, bytes);
                 self.out_
                     .emit(op, reg - kVectorBase, kAssemblyAddress, 0, 0)?;
             }

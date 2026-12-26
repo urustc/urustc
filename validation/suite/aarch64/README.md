@@ -151,10 +151,16 @@ The vector instruction control has every form with its expected word.
 Disassemble random words with an independent tool and assemble the text again
 to find what it misses.
 
+An inline operand in a vector register (`w`) has the size of its type. Load
+and store a `_Float16` as two bytes, since a wider store overwrites what is
+next to it. An integer or a pointer comes from a general register, and a
+floating-point constant has no address to load it from.
+
 ```sh
 make -C pa39 check TEST=tests/control/300-integrated-assembly.t
 make -C pa39 check TEST=tests/control/300-integrated-inline.t
 make -C pa39 check TEST=tests/control/300-vector-instructions.t
+make -C pa39 check TEST=tests/control/300-assembly-vector-operands.t
 ```
 
 The LowIR [unwinding invocation property](../assembly/assembly.md#unwinding-invocations)

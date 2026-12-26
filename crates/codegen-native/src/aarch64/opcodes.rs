@@ -219,6 +219,8 @@ define_opcodes! {
     UcvtfW = 0x1e230000,
     Fcvtzs = 0x9e380000,
     Fcvtzu = 0x9e390000,
+    LdrByte = 0x3d400000,
+    StrByte = 0x3d000000,
     LdrHalf = 0x7d400000,
     StrHalf = 0x7d000000,
     LdrS = 0xbd400000,
