@@ -3,7 +3,7 @@
 
 Both urustc commands build the installed libraries, core and std among them, and
 two hosted programs of every Rust lesson that has some, which the native one
-compiles on several threads. Both urc commands compile sizes that need more than
+compiles on several threads. Both reuse a unit that has not changed. Both urc commands compile sizes that need more than
 32 bits, as urustc does too. Files, exit codes and diagnostics must agree.
 Wasmtime must be on the PATH.
 """
@@ -167,6 +167,17 @@ def wide(compilers, work, level):
             and not files(source / 'out'), f'Oversized data at -O{level}: {status} {err.decode()}')
 
 
+def incremental(compilers, work):
+    """The second run finds the unit that the first one kept."""
+    source = work / 'reuse'
+    (source / 'unit').mkdir(parents=True)
+    (source / 'unit/unit.rs').write_text('pub fn unit(list: &[u32]) -> String { format!("{list:?}") }\n')
+    command = ['--sysroot', 'sysroot', '--crate-type=lib', '--edition=2024', '-Cincremental=kept',
+               '--emit=link,metadata,dep-info', '--out-dir', 'out', 'unit/unit.rs']
+    codes = compare(compilers, work, 'reuse', [command, command], source, ['unit'])
+    require(codes == [0, 0], f'Incremental builds failed: {codes}')
+
+
 def wide_c(compilers, work):
     source = work / 'sizes-c'
     (source / 'wide').mkdir(parents=True)
@@ -198,6 +209,7 @@ def main():
         compilers, c_compilers = pairs
         wide_c(c_compilers, work)
         installed = libraries(compilers, sources)
+        incremental(compilers, work)
         with ThreadPoolExecutor(args.jobs) as pool:
             sizes = [pool.submit(wide, compilers, work, level) for level in LEVELS]
             runs = [pool.submit(program, compilers, work, path, level)

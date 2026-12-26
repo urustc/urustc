@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use super::options::{NativeLibrary, Options, Strip};
+use super::platform;
 
 /// What is linked besides the options' own libraries and arguments.
 pub struct Inputs<'i> {
@@ -40,7 +41,7 @@ pub fn run(
     // files in a folder beside the output. GNU ld writes the names of objects
     // to its output, so they are the same at every link.
     let mut folder = inputs.output.as_os_str().to_owned();
-    folder.push(format!(".urustc-{}", std::process::id()));
+    folder.push(format!(".urustc-{}", platform::process()));
     let folder = PathBuf::from(folder);
     let [object, script, interface] =
         ["unit.o", "exports.map", "metadata.o"].map(|name| folder.join(name));

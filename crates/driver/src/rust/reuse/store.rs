@@ -16,6 +16,7 @@ use urc_frontend_rust::metadata::wire::Writer;
 use super::linked::Note;
 use super::record::{self, Record};
 use super::sources::Marks;
+use crate::rust::platform;
 
 /// How many states of a unit are kept: the current one and the one before,
 /// for an edit that is undone.
@@ -101,7 +102,7 @@ impl Store {
     /// that are too old.
     pub fn keep(&self, record: &Record, files: &[(String, Content<'_>)]) -> io::Result<()> {
         let bytes = (record.write()).ok_or_else(|| io::Error::other("a path is not Unicode"))?;
-        let new = self.folder.join(format!("{}.new", std::process::id()));
+        let new = self.folder.join(format!("{}.new", platform::process()));
         // One of a compiler that had this number and died.
         let _ = fs::remove_dir_all(&new);
         fs::create_dir_all(&new)?;
@@ -464,7 +465,7 @@ fn share_by(
 /// The name under which a process writes a new file for `path`.
 fn beside(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
-    name.push(format!(".urustc-{}", std::process::id()));
+    name.push(format!(".urustc-{}", platform::process()));
     PathBuf::from(name)
 }
 

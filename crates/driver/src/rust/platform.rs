@@ -1,7 +1,10 @@
 //! What a host may lack of the services the driver uses: a WASI command
-//! cannot start other programs, and is not told where its own file is.
+//! cannot start other programs, has no process number, and is not told
+//! where its own file is.
 
+use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 /// Whether the driver can start other programs: a linker, a macro crate's
 /// host, itself.
@@ -33,6 +36,18 @@ mod refused {
             "a WASI command cannot start programs".into(),
         ))
     }
+}
+
+/// A number that the names of this process's temporary files have, so that no
+/// other running compiler writes to them.
+pub fn process() -> u32 {
+    if cfg!(unix) {
+        return std::process::id();
+    }
+    // Without process numbers std's own function panics. The keys of a hash
+    // are random.
+    static NUMBER: OnceLock<u32> = OnceLock::new();
+    *NUMBER.get_or_init(|| RandomState::new().hash_one(0) as u32)
 }
 
 /// The folder that has the compiler's `bin` folder. Where the compiler is not
