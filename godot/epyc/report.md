@@ -1,6 +1,6 @@
 # Godot headless benchmarks
 
-Compiler: `f24d6f61b54be51c22a403e8332cc04c1bddbc4c` · CPU: AMD EPYC 7763 64-Core Processor
+Compiler: `5c372eace30c7aad67cdea0da93715c9bc7e1526` · CPU: AMD EPYC 9V74 80-Core Processor
 
 Unmodified Godot 4.7.2 (`ed1daf0bf001b61586d9930840f2f1394092c079`), full headless release template, C++17 `-O3`, all default engine modules, 3D and computed GDScript dispatch retained. C files and final linking use GCC for all three builds.
 
@@ -8,21 +8,21 @@ Full-build times below are one clean build per compiler, including SCons and lin
 
 | Compiler | Build CPU seconds | Build wall seconds |
 |---|---:|---:|
-| cppgm | 1399.81 | 359.27 |
-| gcc | 5501.96 | 1393.67 |
-| clang | 5455.26 | 1388.61 |
+| cppgm | 1052.39 | 272.39 |
+| gcc | 4139.28 | 1047.74 |
+| clang | 3706.75 | 948.14 |
 
 Runtime ratios are **reference time / cppgm time: higher is better**. Work wall time excludes engine startup; process CPU time includes it. Fixed checked GDScript workloads exercise dispatch, arrays, strings, geometry and scene transforms; these are not rendering or game frame-rate measurements. Every checksum must match an independent calculation. Repeated work exceeds the configured pilot duration. Paired ABBA/BAAB blocks include A/A calibration before and after.
 
 | Workload | vs GCC CPU | vs Clang CPU | vs GCC work wall | vs Clang work wall |
 |---|---:|---:|---:|---:|
-| dispatch | 1.170× | 1.009× | 1.220× | 1.020× |
-| arrays | 0.824× | 0.936× | 0.789× | 0.926× |
-| strings | 0.985× | 0.971× | 0.982× | 0.975× |
-| geometry | 0.947× | 0.859× | 0.934× | 0.832× |
-| scene | 1.081× | 1.051× | 1.103× | 1.073× |
+| dispatch | 1.050× | 0.983× | 1.057× | 0.978× |
+| arrays | 0.890× | 0.937× | 0.864× | 0.929× |
+| strings | 1.039× | 0.994× | 1.044× | 0.996× |
+| geometry | 0.914× | 0.899× | 0.891× | 0.881× |
+| scene | 1.046× | 1.002× | 1.054× | 1.006× |
 
-A/A variation above 2%: dispatch gcc measured_wall before: 0.978×; scene gcc cpu before: 1.024×; scene gcc measured_wall before: 1.031×. Every observation is retained.
+A/A variation above 2%: scene clang cpu after: 0.964×; scene clang measured_wall after: 0.956×. Every observation is retained.
 
 A GCC pilot sets the repeats for at least 0.4 s of work per observation. Process CPU time is user plus system time from wait4 resource usage, in microseconds. Address-space layout: randomized (`setarch -R` refused: setarch: failed to set personality to x86_64: Operation not permitted). The badge uses `measured_wall`.
 
@@ -32,11 +32,11 @@ Median `measured_wall` time per pass (one call over 100,000 iterations), in mill
 
 | Workload | cppgm | gcc | clang |
 |---|---:|---:|---:|
-| dispatch | 14.29 | 17.40 | 14.50 |
-| arrays | 5.27 | 4.15 | 4.83 |
-| strings | 55.32 | 54.20 | 53.66 |
-| geometry | 14.91 | 13.88 | 12.43 |
-| scene | 23.20 | 25.74 | 24.99 |
+| dispatch | 11.50 | 12.17 | 11.28 |
+| arrays | 4.39 | 3.76 | 4.08 |
+| strings | 37.50 | 39.20 | 37.25 |
+| geometry | 9.65 | 8.59 | 8.51 |
+| scene | 17.91 | 18.84 | 18.00 |
 
 ## Reference binaries against earlier runs
 
@@ -44,23 +44,23 @@ Each reference binary's `measured_wall` time per pass is compared with the lates
 
 | Workload | Reference | This run (ms) | Earlier run (ms) | Change | Earlier revision | State |
 |---|---|---:|---:|---:|---|---|
-| dispatch | GCC | 17.40 | 16.34 | +6.5% | `4a37bb15d` | **reference moved** |
-| arrays | GCC | 4.15 | 4.15 | -0.0% | `4a37bb15d` | steady |
-| strings | GCC | 54.20 | 53.95 | +0.5% | `4a37bb15d` | steady |
-| geometry | GCC | 13.88 | 13.83 | +0.4% | `4a37bb15d` | steady |
-| scene | GCC | 25.74 | 26.15 | -1.6% | `4a37bb15d` | steady |
-| dispatch | Clang | 14.50 | 20.88 | -30.5% | `4a37bb15d` | **reference moved** |
-| arrays | Clang | 4.83 | 4.83 | +0.0% | `4a37bb15d` | steady |
-| strings | Clang | 53.66 | 53.61 | +0.1% | `4a37bb15d` | steady |
-| geometry | Clang | 12.43 | 13.79 | -9.9% | `4a37bb15d` | **reference moved** |
-| scene | Clang | 24.99 | 25.37 | -1.5% | `4a37bb15d` | steady |
+| dispatch | GCC | 12.17 | 12.25 | -0.7% | `766be12ee` | steady |
+| arrays | GCC | 3.76 | 3.73 | +0.9% | `766be12ee` | steady |
+| strings | GCC | 39.20 | 37.86 | +3.5% | `766be12ee` | steady |
+| geometry | GCC | 8.59 | 8.69 | -1.2% | `766be12ee` | steady |
+| scene | GCC | 18.84 | 20.22 | -6.8% | `766be12ee` | **reference moved** |
+| dispatch | Clang | 11.28 | 11.40 | -1.1% | `766be12ee` | steady |
+| arrays | Clang | 4.08 | 4.11 | -0.7% | `766be12ee` | steady |
+| strings | Clang | 37.25 | 37.68 | -1.2% | `766be12ee` | steady |
+| geometry | Clang | 8.51 | 8.51 | -0.0% | `766be12ee` | steady |
+| scene | Clang | 18.00 | 18.09 | -0.5% | `766be12ee` | steady |
 
 ## Toolchains
 
-- cppgm: urc 0.18.8 (host configuration: /usr/bin/g++)
+- cppgm: urc 0.19.0 (host configuration: /usr/bin/g++)
 - gcc: g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0
 - clang: Ubuntu clang version 21.1.8 (6ubuntu1)
 
 [Results](results.json) · [Provenance and build flags](metadata.json) · [Full-build observations](compile-observations.jsonl) · [Runtime observations](runtime-observations.jsonl)
 
-[Shared comparison tables](standard/summary.md) · [Versioned records](standard/records.json) · [CI run and artifacts](https://github.com/urustc/urustc/actions/runs/52977589836)
+[Shared comparison tables](standard/summary.md) · [Versioned records](standard/records.json) · [CI run and artifacts](https://github.com/urustc/urustc/actions/runs/53194760150)
