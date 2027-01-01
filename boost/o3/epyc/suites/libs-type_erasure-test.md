@@ -4,66 +4,66 @@ All original oracles passed for all three compilers. Seconds are child CPU, one 
 
 | Test | Kind | Compile cppgm | GCC | Clang | Test cppgm | GCC | Clang |
 |---|---|---:|---:|---:|---:|---:|---:|
-| test_binding.test | RUN | 0.407757 | 1.780694 | 1.258261 | 0.003120 | 0.003523 | 0.002838 |
-| test_increment.test | RUN | 0.415321 | 1.351221 | 1.086441 | 0.003049 | 0.003210 | 0.002783 |
-| test_add.test | RUN | 0.550979 | 2.119927 | 1.617756 | 0.003236 | 0.003510 | 0.003150 |
-| test_add_assign.test | RUN | 0.536329 | 2.294943 | 1.673342 | 0.003260 | 0.003765 | 0.003200 |
-| test_callable.test | RUN | 0.874269 | 4.088318 | 3.811891 | 0.005063 | 0.005914 | 0.005253 |
-| test_reference.test | RUN | 0.422209 | 1.611706 | 1.151129 | 0.002950 | 0.003535 | 0.003070 |
-| test_construct.test | RUN | 1.637658 | 23.163684 | 11.889711 | 0.006707 | 0.007372 | 0.006884 |
-| test_relaxed.test | RUN | 0.397546 | 1.201965 | 1.021817 | 0.003907 | 0.003163 | 0.002802 |
-| test_assign.test | RUN | 4.145629 | 76.067031 | 40.024736 | 0.008947 | 0.006664 | 0.006858 |
-| test_construct_ref.test | RUN | 0.528370 | 2.768555 | 1.696811 | 0.004248 | 0.004477 | 0.004054 |
-| test_construct_cref.test | RUN | 0.575407 | 2.644176 | 2.176581 | 0.004728 | 0.005364 | 0.004802 |
-| test_any_cast.test | RUN | 0.470299 | 2.669935 | 1.657325 | 0.004119 | 0.004321 | 0.003977 |
-| test_binding_of.test | RUN | 0.385130 | 1.015678 | 0.970902 | 0.002699 | 0.003209 | 0.002866 |
-| test_typeid_of.test | RUN | 0.409129 | 1.537301 | 1.114480 | 0.003271 | 0.003509 | 0.003108 |
-| test_nested.test | RUN | 0.436415 | 1.518876 | 1.314723 | 0.002958 | 0.003302 | 0.002942 |
-| test_less.test | RUN | 0.550269 | 2.962620 | 2.088309 | 0.004126 | 0.004545 | 0.003971 |
-| test_equal.test | RUN | 0.544171 | 2.790613 | 1.819095 | 0.003977 | 0.003983 | 0.003721 |
-| test_negate.test | RUN | 0.369711 | 1.119470 | 1.020333 | 0.002453 | 0.003138 | 0.002735 |
-| test_dereference.test | RUN | 0.414816 | 1.498917 | 1.086245 | 0.003156 | 0.003332 | 0.002919 |
-| test_subscript.test | RUN | 0.450445 | 1.674474 | 1.283285 | 0.003298 | 0.003549 | 0.003070 |
-| test_forward_iterator.test | RUN | 0.531849 | 1.870847 | 1.348404 | 0.003032 | 0.003498 | 0.002735 |
-| test_tuple.test | RUN | 0.456293 | 1.869191 | 1.293446 | 0.002940 | 0.003651 | 0.003108 |
-| test_stream.test | RUN | 0.578861 | 3.156597 | 2.131606 | 0.004097 | 0.004624 | 0.004109 |
-| test_deduced.test | RUN | 0.383990 | 1.139135 | 0.921635 | 0.002740 | 0.003104 | 0.002638 |
-| test_same_type.test | RUN | 0.424386 | 1.500215 | 1.235082 | 0.002590 | 0.003513 | 0.002579 |
-| test_member.test | RUN | 0.570424 | 2.811581 | 1.855134 | 0.004370 | 0.004993 | 0.004626 |
-| test_null.test | RUN | 0.395649 | 1.303859 | 1.071620 | 0.003093 | 0.003311 | 0.003024 |
-| test_free.test | RUN | 0.492301 | 2.233366 | 1.546290 | 0.003716 | 0.003964 | 0.003757 |
-| test_is_empty.test | RUN | 0.383465 | 1.215741 | 0.930248 | 0.002614 | 0.003315 | 0.002689 |
-| test_dynamic_any_cast.test | RUN | 0.716153 | 3.647621 | 2.866771 | 0.004615 | 0.004779 | 0.004468 |
-| test_limits.test | RUN | 0.627305 | 2.412079 | 2.025030 | 0.003234 | 0.003483 | 0.003132 |
-| test_param.test | COMPILE | 0.251960 | 0.634776 | 0.604398 | — | — | — |
-| test_is_subconcept.test | COMPILE | 0.238513 | 0.533667 | 0.501966 | — | — | — |
-| test_sfinae.test | COMPILE | 0.254894 | 0.554622 | 0.538777 | — | — | — |
-| test_interface_order.test | COMPILE | 0.240863 | 0.513686 | 0.536430 | — | — | — |
-| test_is_placeholder.test | COMPILE | 0.030573 | 0.050981 | 0.049345 | — | — | — |
-| fail_default_construct.test | COMPILE_FAIL | 0.227324 | 0.484268 | 0.500660 | — | — | — |
-| fail_construct_mismatch.test | COMPILE_FAIL | 0.230962 | 0.507734 | 0.503688 | — | — | — |
-| fail_construct_mismatch_ref.test | COMPILE_FAIL | 0.228823 | 0.462383 | 0.487979 | — | — | — |
-| fail_construct_mismatch_cref.test | COMPILE_FAIL | 0.221755 | 0.480660 | 0.512779 | — | — | — |
-| fail_construct_mismatch_rref.test | COMPILE_FAIL | 0.219645 | 0.474246 | 0.489220 | — | — | — |
-| fail_binding_convert_no_mapping.test | COMPILE_FAIL | 0.218536 | 0.479428 | 0.488493 | — | — | — |
-| fail_increment_discard_const.test | COMPILE_FAIL | 0.220843 | 0.474387 | 0.506180 | — | — | — |
-| fail_not_incrementable.test | COMPILE_FAIL | 0.235257 | 0.499819 | 0.484243 | — | — | — |
-| fail_ref_assign.test | COMPILE_FAIL | 0.226355 | 0.479534 | 0.484167 | — | — | — |
-| fail_cref_assign.test | COMPILE_FAIL | 0.232940 | 0.466021 | 0.460100 | — | — | — |
-| fail_rref_assign.test | COMPILE_FAIL | 0.231365 | 0.469382 | 0.514751 | — | — | — |
-| fail_ref_discard_const.test | COMPILE_FAIL | 0.236129 | 0.489809 | 0.517634 | — | — | — |
-| fail_ref_discard_const_convert.test | COMPILE_FAIL | 0.233038 | 0.509810 | 0.472804 | — | — | — |
-| fail_ref_discard_const_convert_ref.test | COMPILE_FAIL | 0.240057 | 0.511303 | 0.527091 | — | — | — |
-| fail_ref_discard_const_convert_cref.test | COMPILE_FAIL | 0.235413 | 0.485136 | 0.536433 | — | — | — |
-| fail_ref_discard_const_init.test | COMPILE_FAIL | 0.239389 | 0.479561 | 0.477275 | — | — | — |
-| fail_any_cast_discard_const1.test | COMPILE_FAIL | 0.235213 | 0.495807 | 0.539031 | — | — | — |
-| fail_any_cast_discard_const2.test | COMPILE_FAIL | 0.240460 | 0.475070 | 0.533997 | — | — | — |
-| fail_any_cast_discard_const3.test | COMPILE_FAIL | 0.237130 | 0.492435 | 0.483004 | — | — | — |
-| fail_any_cast_discard_const4.test | COMPILE_FAIL | 0.245205 | 0.496857 | 0.550167 | — | — | — |
-| fail_any_cast_discard_const5.test | COMPILE_FAIL | 0.236105 | 0.493612 | 0.543109 | — | — | — |
-| fail_any_cast_discard_const6.test | COMPILE_FAIL | 0.231142 | 0.492586 | 0.507937 | — | — | — |
-| fail_any_cast_pointer_to_ref.test | COMPILE_FAIL | 0.192132 | 0.470311 | 0.514081 | — | — | — |
-| fail_any_cast_pointer_to_val.test | COMPILE_FAIL | 0.186641 | 0.469516 | 0.457853 | — | — | — |
+| test_binding.test | RUN | 0.416435 | 1.565994 | 1.334150 | 0.003298 | 0.003137 | 0.003220 |
+| test_increment.test | RUN | 0.397909 | 1.185674 | 1.164084 | 0.002944 | 0.003078 | 0.002847 |
+| test_add.test | RUN | 0.536059 | 1.890765 | 1.747658 | 0.003191 | 0.003374 | 0.003320 |
+| test_add_assign.test | RUN | 0.528224 | 2.010932 | 1.784881 | 0.003003 | 0.003275 | 0.003107 |
+| test_callable.test | RUN | 0.848516 | 3.682113 | 4.194268 | 0.005205 | 0.005505 | 0.005728 |
+| test_reference.test | RUN | 0.428853 | 1.446644 | 1.249325 | 0.003444 | 0.003338 | 0.003413 |
+| test_construct.test | RUN | 1.622085 | 19.563773 | 12.124337 | 0.007010 | 0.007126 | 0.007057 |
+| test_relaxed.test | RUN | 0.386602 | 1.028315 | 1.183371 | 0.003010 | 0.002853 | 0.002908 |
+| test_assign.test | RUN | 4.122013 | 56.361140 | 43.338637 | 0.010235 | 0.006721 | 0.007155 |
+| test_construct_ref.test | RUN | 0.502658 | 2.552668 | 1.804111 | 0.004368 | 0.004143 | 0.004308 |
+| test_construct_cref.test | RUN | 0.554414 | 2.278787 | 2.329312 | 0.004365 | 0.004911 | 0.004901 |
+| test_any_cast.test | RUN | 0.467106 | 2.386603 | 1.640928 | 0.003685 | 0.003796 | 0.003989 |
+| test_binding_of.test | RUN | 0.377684 | 0.937792 | 1.022830 | 0.002874 | 0.002822 | 0.002894 |
+| test_typeid_of.test | RUN | 0.404237 | 1.368617 | 1.165428 | 0.003374 | 0.003358 | 0.003169 |
+| test_nested.test | RUN | 0.452216 | 1.249949 | 1.326063 | 0.003114 | 0.003221 | 0.003059 |
+| test_less.test | RUN | 0.583004 | 2.612866 | 2.208599 | 0.004484 | 0.004446 | 0.004278 |
+| test_equal.test | RUN | 0.535134 | 2.480779 | 1.848882 | 0.003905 | 0.003792 | 0.003839 |
+| test_negate.test | RUN | 0.404645 | 0.996857 | 1.038512 | 0.003006 | 0.003063 | 0.002931 |
+| test_dereference.test | RUN | 0.442494 | 1.272255 | 1.127070 | 0.003224 | 0.003180 | 0.002923 |
+| test_subscript.test | RUN | 0.449381 | 1.445180 | 1.334460 | 0.003182 | 0.003350 | 0.003054 |
+| test_forward_iterator.test | RUN | 0.514389 | 1.613259 | 1.472891 | 0.003082 | 0.003062 | 0.003051 |
+| test_tuple.test | RUN | 0.455985 | 1.639324 | 1.404060 | 0.003467 | 0.003273 | 0.003254 |
+| test_stream.test | RUN | 0.592306 | 2.716088 | 2.270056 | 0.004197 | 0.004512 | 0.004661 |
+| test_deduced.test | RUN | 0.379016 | 0.982058 | 0.977974 | 0.002552 | 0.002915 | 0.002919 |
+| test_same_type.test | RUN | 0.420170 | 1.318853 | 1.312223 | 0.003055 | 0.002999 | 0.003233 |
+| test_member.test | RUN | 0.542054 | 2.552093 | 1.987160 | 0.004556 | 0.004914 | 0.004770 |
+| test_null.test | RUN | 0.379627 | 1.196852 | 1.123548 | 0.002946 | 0.003125 | 0.003201 |
+| test_free.test | RUN | 0.464601 | 2.141861 | 1.654520 | 0.003788 | 0.003820 | 0.003906 |
+| test_is_empty.test | RUN | 0.376216 | 1.077156 | 1.086539 | 0.002620 | 0.003231 | 0.002916 |
+| test_dynamic_any_cast.test | RUN | 0.696798 | 3.316635 | 2.799063 | 0.004794 | 0.004762 | 0.004659 |
+| test_limits.test | RUN | 0.629127 | 2.294144 | 2.048379 | 0.003112 | 0.003046 | 0.003328 |
+| test_param.test | COMPILE | 0.255686 | 0.592480 | 0.664853 | — | — | — |
+| test_is_subconcept.test | COMPILE | 0.241097 | 0.453524 | 0.565030 | — | — | — |
+| test_sfinae.test | COMPILE | 0.246322 | 0.467768 | 0.590566 | — | — | — |
+| test_interface_order.test | COMPILE | 0.247210 | 0.465784 | 0.552497 | — | — | — |
+| test_is_placeholder.test | COMPILE | 0.032518 | 0.049729 | 0.056653 | — | — | — |
+| fail_default_construct.test | COMPILE_FAIL | 0.232837 | 0.458646 | 0.500243 | — | — | — |
+| fail_construct_mismatch.test | COMPILE_FAIL | 0.231728 | 0.461884 | 0.537734 | — | — | — |
+| fail_construct_mismatch_ref.test | COMPILE_FAIL | 0.230437 | 0.456171 | 0.538407 | — | — | — |
+| fail_construct_mismatch_cref.test | COMPILE_FAIL | 0.229660 | 0.451926 | 0.515294 | — | — | — |
+| fail_construct_mismatch_rref.test | COMPILE_FAIL | 0.233146 | 0.464593 | 0.547485 | — | — | — |
+| fail_binding_convert_no_mapping.test | COMPILE_FAIL | 0.220060 | 0.443448 | 0.542110 | — | — | — |
+| fail_increment_discard_const.test | COMPILE_FAIL | 0.230519 | 0.464329 | 0.506296 | — | — | — |
+| fail_not_incrementable.test | COMPILE_FAIL | 0.240804 | 0.475638 | 0.634172 | — | — | — |
+| fail_ref_assign.test | COMPILE_FAIL | 0.231610 | 0.447882 | 0.591781 | — | — | — |
+| fail_cref_assign.test | COMPILE_FAIL | 0.226372 | 0.414522 | 0.546346 | — | — | — |
+| fail_rref_assign.test | COMPILE_FAIL | 0.228546 | 0.441615 | 0.532631 | — | — | — |
+| fail_ref_discard_const.test | COMPILE_FAIL | 0.227463 | 0.460322 | 0.553070 | — | — | — |
+| fail_ref_discard_const_convert.test | COMPILE_FAIL | 0.232851 | 0.454768 | 0.534907 | — | — | — |
+| fail_ref_discard_const_convert_ref.test | COMPILE_FAIL | 0.229723 | 0.486430 | 0.521043 | — | — | — |
+| fail_ref_discard_const_convert_cref.test | COMPILE_FAIL | 0.232771 | 0.481619 | 0.583480 | — | — | — |
+| fail_ref_discard_const_init.test | COMPILE_FAIL | 0.225682 | 0.446669 | 0.540454 | — | — | — |
+| fail_any_cast_discard_const1.test | COMPILE_FAIL | 0.232172 | 0.463601 | 0.512232 | — | — | — |
+| fail_any_cast_discard_const2.test | COMPILE_FAIL | 0.231497 | 0.457341 | 0.571247 | — | — | — |
+| fail_any_cast_discard_const3.test | COMPILE_FAIL | 0.232747 | 0.454523 | 0.569922 | — | — | — |
+| fail_any_cast_discard_const4.test | COMPILE_FAIL | 0.234086 | 0.468824 | 0.512208 | — | — | — |
+| fail_any_cast_discard_const5.test | COMPILE_FAIL | 0.233291 | 0.463306 | 0.622479 | — | — | — |
+| fail_any_cast_discard_const6.test | COMPILE_FAIL | 0.229477 | 0.458880 | 0.630009 | — | — | — |
+| fail_any_cast_pointer_to_ref.test | COMPILE_FAIL | 0.200543 | 0.459838 | 0.599196 | — | — | — |
+| fail_any_cast_pointer_to_val.test | COMPILE_FAIL | 0.173700 | 0.321318 | 0.375232 | — | — | — |
 
 ## Native runtime replay
 
@@ -71,45 +71,45 @@ Child CPU of successful native tests, with process startup included; GDB and exp
 
 | Reference | CPU speedup ↑ | Paired blocks | A/A speedup |
 |---|---:|---|---:|
-| gcc | 1.002× | 1.014×, 0.989× | 1.007× |
-| clang | 1.024× | 1.003×, 1.044× | 1.001× |
+| gcc | 1.014×† | 0.981×, 1.047× | 0.983× |
+| clang | 0.972× | 0.981×, 0.964× | 0.978× |
 
-† A/A drift or paired-block spread exceeds 5%; small differences are unresolved. 1375 native tests in the full cohort; 1364 have byte-identical output throughout. [Raw replay evidence in CI artifacts](https://github.com/urustc/urustc/actions/runs/52977589836).
+† A/A drift or paired-block spread exceeds 5%; small differences are unresolved. 1375 native tests in the full cohort; 1363 have byte-identical output throughout. [Raw replay evidence in CI artifacts](https://github.com/urustc/urustc/actions/runs/53194760150).
 
 | Test | Repeats | CPU cppgm | GCC | Clang | Output check |
 |---|---:|---:|---:|---:|---|
-| test_add.test | 10 | 0.001791s | 0.001856s | 0.001773s | byte equality observed |
-| test_add_assign.test | 10 | 0.001763s | 0.001844s | 0.001764s | byte equality observed |
-| test_any_cast.test | 9 | 0.002046s | 0.002140s | 0.002064s | byte equality observed |
-| test_assign.test | 4 | 0.005201s | 0.004946s | 0.005187s | byte equality observed |
-| test_binding.test | 10 | 0.001639s | 0.001706s | 0.001681s | byte equality observed |
-| test_binding_of.test | 10 | 0.001505s | 0.001554s | 0.001550s | byte equality observed |
-| test_callable.test | 7 | 0.002712s | 0.002850s | 0.002795s | byte equality observed |
-| test_construct.test | 6 | 0.003474s | 0.003722s | 0.003686s | byte equality observed |
-| test_construct_cref.test | 8 | 0.002431s | 0.002568s | 0.002473s | byte equality observed |
-| test_construct_ref.test | 9 | 0.002163s | 0.002236s | 0.002148s | byte equality observed |
-| test_deduced.test | 10 | 0.001535s | 0.001576s | 0.001488s | byte equality observed |
-| test_dereference.test | 10 | 0.001630s | 0.001677s | 0.001599s | byte equality observed |
-| test_dynamic_any_cast.test | 7 | 0.002364s | 0.002481s | 0.002367s | byte equality observed |
-| test_equal.test | 9 | 0.002045s | 0.002067s | 0.001934s | byte equality observed |
-| test_forward_iterator.test | 10 | 0.001671s | 0.001699s | 0.001620s | byte equality observed |
-| test_free.test | 9 | 0.002009s | 0.002039s | 0.001944s | byte equality observed |
-| test_increment.test | 10 | 0.001593s | 0.001646s | 0.001545s | byte equality observed |
-| test_is_empty.test | 10 | 0.001601s | 0.001630s | 0.001586s | byte equality observed |
-| test_less.test | 9 | 0.002201s | 0.002231s | 0.002174s | byte equality observed |
-| test_limits.test | 10 | 0.001721s | 0.001784s | 0.001673s | byte equality observed |
-| test_member.test | 7 | 0.002564s | 0.002585s | 0.002444s | byte equality observed |
-| test_negate.test | 10 | 0.001577s | 0.001567s | 0.001475s | byte equality observed |
-| test_nested.test | 10 | 0.001568s | 0.001648s | 0.001538s | byte equality observed |
-| test_null.test | 10 | 0.001637s | 0.001695s | 0.001580s | byte equality observed |
-| test_reference.test | 10 | 0.001709s | 0.001767s | 0.001646s | byte equality observed |
-| test_relaxed.test | 10 | 0.001551s | 0.001620s | 0.001479s | byte equality observed |
-| test_same_type.test | 10 | 0.001652s | 0.001686s | 0.001586s | byte equality observed |
-| test_stream.test | 8 | 0.002323s | 0.002373s | 0.002246s | byte equality observed |
-| test_subscript.test | 10 | 0.001688s | 0.001736s | 0.001617s | byte equality observed |
-| test_tuple.test | 10 | 0.001725s | 0.001732s | 0.001670s | byte equality observed |
-| test_typeid_of.test | 10 | 0.001675s | 0.001793s | 0.001627s | byte equality observed |
+| test_add.test | 10 | 0.001906s | 0.002008s | 0.001791s | byte equality observed |
+| test_add_assign.test | 9 | 0.001853s | 0.001954s | 0.001732s | byte equality observed |
+| test_any_cast.test | 9 | 0.002144s | 0.002221s | 0.002028s | byte equality observed |
+| test_assign.test | 4 | 0.005419s | 0.005296s | 0.005195s | byte equality observed |
+| test_binding.test | 10 | 0.001710s | 0.001809s | 0.001640s | byte equality observed |
+| test_binding_of.test | 10 | 0.001554s | 0.001671s | 0.001526s | byte equality observed |
+| test_callable.test | 7 | 0.002861s | 0.003002s | 0.002720s | byte equality observed |
+| test_construct.test | 6 | 0.003609s | 0.003984s | 0.003547s | byte equality observed |
+| test_construct_cref.test | 7 | 0.002535s | 0.002715s | 0.002436s | byte equality observed |
+| test_construct_ref.test | 8 | 0.002230s | 0.002368s | 0.002161s | byte equality observed |
+| test_deduced.test | 10 | 0.001569s | 0.001682s | 0.001535s | byte equality observed |
+| test_dereference.test | 10 | 0.001688s | 0.001831s | 0.001615s | byte equality observed |
+| test_dynamic_any_cast.test | 8 | 0.002495s | 0.002708s | 0.002380s | byte equality observed |
+| test_equal.test | 9 | 0.002091s | 0.002309s | 0.001978s | byte equality observed |
+| test_forward_iterator.test | 10 | 0.001711s | 0.001837s | 0.001630s | byte equality observed |
+| test_free.test | 9 | 0.002041s | 0.002178s | 0.001955s | byte equality observed |
+| test_increment.test | 10 | 0.001681s | 0.001745s | 0.001552s | byte equality observed |
+| test_is_empty.test | 10 | 0.001628s | 0.001723s | 0.001542s | byte equality observed |
+| test_less.test | 8 | 0.002293s | 0.002348s | 0.002181s | byte equality observed |
+| test_limits.test | 10 | 0.001793s | 0.001824s | 0.001706s | byte equality observed |
+| test_member.test | 8 | 0.002614s | 0.002687s | 0.002496s | byte equality observed |
+| test_negate.test | 10 | 0.001582s | 0.001634s | 0.001516s | byte equality observed |
+| test_nested.test | 10 | 0.001646s | 0.001718s | 0.001562s | byte equality observed |
+| test_null.test | 10 | 0.001740s | 0.001789s | 0.001631s | byte equality observed |
+| test_reference.test | 10 | 0.001779s | 0.001821s | 0.001679s | byte equality observed |
+| test_relaxed.test | 10 | 0.001664s | 0.001688s | 0.001543s | byte equality observed |
+| test_same_type.test | 10 | 0.001708s | 0.001772s | 0.001616s | byte equality observed |
+| test_stream.test | 8 | 0.002422s | 0.002535s | 0.002305s | byte equality observed |
+| test_subscript.test | 10 | 0.001773s | 0.001884s | 0.001668s | byte equality observed |
+| test_tuple.test | 10 | 0.001722s | 0.001878s | 0.001649s | byte equality observed |
+| test_typeid_of.test | 10 | 0.001760s | 0.001847s | 0.001704s | byte equality observed |
 
-[Raw outcomes, commands and timing observations in CI artifacts](https://github.com/urustc/urustc/actions/runs/52977589836).
+[Raw outcomes, commands and timing observations in CI artifacts](https://github.com/urustc/urustc/actions/runs/53194760150).
 
 [Comparison records](../results.json) · [Host and toolchains](../metadata.json)
