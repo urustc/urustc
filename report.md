@@ -1,25 +1,25 @@
 # Public benchmarks: AMD EPYC
 
-Measured compiler: [`f24d6f61b`](https://github.com/urustc/urustc/commit/f24d6f61b54be51c22a403e8332cc04c1bddbc4c) · [CI run](https://github.com/urustc/urustc/actions/runs/52977589836) · [Raw program results](results.json)
+Measured compiler: [`5c372eace`](https://github.com/urustc/urustc/commit/5c372eace30c7aad67cdea0da93715c9bc7e1526) · [CI run](https://github.com/urustc/urustc/actions/runs/53194760150) · [Raw program results](results.json)
 
 81 of 81 programs built with cppgm and g++ and agreed. Each number is the reference over cppgm, so above 1× means cppgm is smaller or faster.
 
-CPU: AMD EPYC 7763 64-Core Processor.
+CPU: AMD EPYC 9V45 96-Core Processor.
 
 | Measure | vs g++ | Programs | vs clang++ | Programs |
 | --- | ---: | ---: | ---: | ---: |
-| Frontend CPU, `-fsyntax-only` | 2.26× | 79 | 3.31× | 79 |
-| Compile CPU, `-O0` | 2.98× | 79 | 3.53× | 79 |
-| Compile CPU, `-O3` | 4.26× | 81 | 4.33× | 81 |
-| Compile peak RSS, `-O0` | 1.39× | 81 | 2.11× | 81 |
-| Compile peak RSS, `-O3` | 1.67× | 81 | 2.24× | 81 |
+| Frontend CPU, `-fsyntax-only` | 2.24× | 78 | 2.79× | 78 |
+| Compile CPU, `-O0` | 3.05× | 79 | 3.01× | 79 |
+| Compile CPU, `-O3` | 4.19× | 80 | 3.70× | 80 |
+| Compile peak RSS, `-O0` | 1.37× | 81 | 2.07× | 81 |
+| Compile peak RSS, `-O3` | 1.63× | 81 | 2.19× | 81 |
 | Executable size, `-O0` | 0.93× | 81 | 0.87× | 81 |
 | Executable size, `-O3` | 1.00× | 81 | 0.95× | 81 |
-| Run CPU, `-O0` | 1.18× | 81 | 1.22× | 81 |
-| Run CPU, `-O3` | 1.04× | 81 | 1.03× | 80 |
+| Run CPU, `-O0` | 1.12× | 81 | 1.11× | 81 |
+| Run CPU, `-O3` | 1.05× | 80 | 1.06× | 80 |
 | Run instructions, `-O3` | 1.05× | 43 | - | 0 |
 
-O3 execution uses paired ABBA/BAAB blocks. GCC A/A CPU ratios ranged from 0.867 to 1.032; raw observations and block ratios are retained in the artifact.
+O3 execution uses paired ABBA/BAAB blocks. GCC A/A CPU ratios ranged from 0.874 to 1.028; raw observations and block ratios are retained in the artifact.
 
 ## Slowest generated code, by run-time instructions
 
@@ -30,9 +30,9 @@ O3 execution uses paired ABBA/BAAB blocks. GCC A/A CPU ratios ranged from 0.867 
 | bg/nbody/1 | 0.84× |
 | bg/mandelbrot/7 | 0.86× |
 | bg/mandelbrot/9 | 0.87× |
-| bg/nbody/2 | 0.88× |
 | bg/mandelbrot/5 | 0.88× |
 | bg/nbody/3 | 0.89× |
+| bg/nbody/2 | 0.89× |
 | CoyoteBench/fftbench | 0.90× |
 | bg/mandelbrot/2 | 0.91× |
 
@@ -46,259 +46,259 @@ Compilation is measured once per compiler and level; the ABBA/BAAB repetitions a
 
 | Program | cppgm (s) | GCC (s) | Speed vs GCC ↑ | Clang (s) | Speed vs Clang ↑ | Status |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Adobe-C++/functionobjects | 0.106 | 0.404 | 3.81× | 0.344 | 3.25× | ok |
-| Adobe-C++/loop_unroll | 0.088 | 0.816 | 9.27× | 0.356 | 4.05× | ok |
-| Adobe-C++/simple_types_constant_folding | 0.121 | 0.926 | 7.65× | 0.460 | 3.80× | ok |
-| Adobe-C++/simple_types_loop_invariant | 0.081 | 0.704 | 8.69× | 0.474 | 5.85× | ok |
-| Adobe-C++/stepanov_abstraction | 0.079 | 0.259 | 3.28× | 0.220 | 2.78× | ok |
-| Adobe-C++/stepanov_vector | 0.107 | 0.440 | 4.11× | 0.478 | 4.47× | ok |
-| Bullet | 9.659 | 27.941 | 2.89× | 28.099 | 2.91× | ok |
-| CLAMR | 3.839 | 13.414 | 3.49× | 13.606 | 3.54× | ok |
-| CoyoteBench/almabench | 0.044 | 0.110 | 2.50× | 0.140 | 3.18× | ok |
-| CoyoteBench/fftbench | 0.197 | 0.374 | 1.90× | 0.546 | 2.77× | ok |
-| CoyoteBench/huffbench | 0.060 | 0.106 | 1.77× | 0.136 | 2.27× | ok |
-| CoyoteBench/lpbench | 0.046 | 0.108 | 2.35× | 0.134 | 2.91× | ok |
-| DOE/HACCKernels | 0.166 | 0.395 | 2.38× | 0.602 | 3.63× | ok |
-| DOE/HPCCG | 1.276 | 2.490 | 1.95× | 4.714 | 3.69× | ok |
-| DOE/PENNANT | 2.523 | 6.110 | 2.42× | 7.741 | 3.07× | ok |
-| DOE/miniFE | 1.159 | 3.341 | 2.88× | 3.523 | 3.04× | ok |
-| Misc-C++-EH/spirit | 0.787 | 3.627 | 4.61× | 3.021 | 3.84× | ok |
-| Misc-C++-Large/ray | 0.213 | 0.386 | 1.81× | 0.520 | 2.44× | ok |
-| Misc-C++-Large/sphereflake | 0.155 | 0.418 | 2.70× | 0.530 | 3.42× | ok |
-| Misc-C++/bigfib | 0.225 | 0.594 | 2.64× | 0.722 | 3.21× | ok |
-| Misc-C++/oopack_v1p8 | 0.046 | 0.163 | 3.54× | 0.205 | 4.46× | ok |
-| Misc-C++/stepanov_container | 0.274 | 0.935 | 3.41× | 1.060 | 3.87× | ok |
-| Misc-C++/stepanov_v1p2 | 0.053 | 0.178 | 3.36× | 0.238 | 4.49× | ok |
-| PAQ8p | 0.109 | 0.690 | 6.33× | 0.429 | 3.94× | ok |
-| Prolangs-C++/life | 0.006 | 0.045 | — | 0.042 | — | ok |
-| Prolangs-C++/ocean | 0.017 | 0.094 | 5.53× | 0.077 | 4.53× | ok |
-| Prolangs-C++/primes | 0.009 | 0.036 | — | 0.042 | — | ok |
-| Shootout-C++-EH/except | 0.108 | 0.261 | 2.42× | 0.512 | 4.74× | ok |
-| Shootout-C++/ackermann | 0.112 | 0.238 | 2.12× | 0.371 | 3.31× | ok |
-| Shootout-C++/ary3 | 0.127 | 0.371 | 2.92× | 0.476 | 3.75× | ok |
-| Shootout-C++/fibo | 0.135 | 0.234 | 1.73× | 0.369 | 2.73× | ok |
-| Shootout-C++/hash | 0.167 | 0.441 | 2.64× | 0.538 | 3.22× | ok |
-| Shootout-C++/hash2 | 0.222 | 0.507 | 2.28× | 0.758 | 3.41× | ok |
-| Shootout-C++/heapsort | 0.130 | 0.275 | 2.12× | 0.426 | 3.28× | ok |
-| Shootout-C++/lists | 0.123 | 0.356 | 2.89× | 0.433 | 3.52× | ok |
-| Shootout-C++/lists1 | 0.140 | 0.391 | 2.79× | 0.470 | 3.36× | ok |
-| Shootout-C++/matrix | 0.107 | 0.240 | 2.24× | 0.362 | 3.38× | ok |
-| Shootout-C++/methcall | 0.111 | 0.241 | 2.17× | 0.488 | 4.40× | ok |
-| Shootout-C++/moments | 0.149 | 0.375 | 2.52× | 0.478 | 3.21× | ok |
-| Shootout-C++/random | 0.127 | 0.278 | 2.19× | 0.466 | 3.67× | ok |
-| Shootout-C++/sieve | 0.142 | 0.359 | 2.53× | 0.475 | 3.35× | ok |
-| SmallPT | 0.049 | 0.132 | 2.69× | 0.140 | 2.86× | ok |
-| Stanford/Bubblesort | 0.015 | 0.042 | 2.80× | 0.052 | 3.47× | ok |
-| Stanford/FloatMM | 0.014 | 0.043 | 3.07× | 0.050 | 3.57× | ok |
-| Stanford/Puzzle | 0.016 | 0.054 | 3.38× | 0.055 | 3.44× | ok |
-| Stanford/Treesort | 0.015 | 0.045 | 3.00× | 0.057 | 3.80× | ok |
-| bg/binarytrees/2 | 0.112 | 0.250 | 2.23× | 0.376 | 3.36× | ok |
-| bg/fannkuchredux/3 | 0.058 | 0.119 | 2.05× | 0.161 | 2.78× | ok |
-| bg/fasta/1 | 0.083 | 0.199 | 2.40× | 0.241 | 2.90× | ok |
-| bg/fasta/2 | 0.083 | 0.190 | 2.29× | 0.246 | 2.96× | ok |
-| bg/fasta/3 | 0.126 | 0.285 | 2.26× | 0.418 | 3.32× | ok |
-| bg/fasta/4 | 0.122 | 0.242 | 1.98× | 0.389 | 3.19× | ok |
-| bg/fasta/6 | 0.210 | 0.683 | 3.25× | 0.739 | 3.52× | ok |
-| bg/mandelbrot/0 | 0.243 | 0.689 | 2.84× | 0.904 | 3.72× | ok |
-| bg/mandelbrot/2 | 0.139 | 0.339 | 2.44× | 0.469 | 3.37× | ok |
-| bg/mandelbrot/3 | 0.143 | 0.310 | 2.17× | 0.552 | 3.86× | ok |
-| bg/mandelbrot/5 | 0.067 | 0.165 | 2.46× | 0.212 | 3.16× | ok |
-| bg/mandelbrot/7 | 0.071 | 0.178 | 2.51× | 0.297 | 4.18× | ok |
-| bg/mandelbrot/9 | 0.066 | 0.170 | 2.58× | 0.237 | 3.59× | ok |
-| bg/nbody/1 | 0.045 | 0.165 | 3.67× | 0.155 | 3.44× | ok |
-| bg/nbody/2 | 0.041 | 0.101 | 2.46× | 0.139 | 3.39× | ok |
-| bg/nbody/3 | 0.043 | 0.116 | 2.70× | 0.153 | 3.56× | ok |
-| bg/nbody/6 | 0.046 | 0.157 | 3.41× | 0.172 | 3.74× | ok |
-| bg/pidigits/4 | 0.197 | 0.486 | 2.47× | 0.848 | 4.30× | ok |
-| bg/pidigits/5 | 0.116 | 0.280 | 2.41× | 0.418 | 3.60× | ok |
-| bg/revcomp/1 | 0.126 | 0.351 | 2.79× | 0.440 | 3.49× | ok |
-| bg/revcomp/5 | 0.145 | 0.319 | 2.20× | 0.528 | 3.64× | ok |
-| bg/spectralnorm/1 | 0.176 | 0.495 | 2.81× | 0.789 | 4.48× | ok |
-| box2d | 2.435 | 6.981 | 2.87× | 10.493 | 4.31× | ok |
-| fmt | 0.770 | 3.809 | 4.95× | 3.627 | 4.71× | ok |
-| hexxagon | 0.421 | 1.096 | 2.60× | 1.587 | 3.77× | ok |
-| lambda | 0.094 | 0.447 | 4.76× | 0.335 | 3.56× | ok |
-| minisat | 0.105 | 0.482 | 4.59× | 0.388 | 3.70× | ok |
-| nlohmann-json | 0.705 | 2.927 | 4.15× | 2.769 | 3.93× | ok |
-| pugixml | 0.457 | 1.938 | 4.24× | 1.633 | 3.57× | ok |
-| pugixml-tests | 6.042 | 22.781 | 3.77× | 23.773 | 3.93× | ok |
-| rapidjson | 0.195 | 0.697 | 3.57× | 0.720 | 3.69× | ok |
-| re2 | 5.439 | 15.952 | 2.93× | 12.289 | 2.26× | ok |
-| re2-test-re2 | 7.955 | 23.812 | 2.99× | 29.615 | 3.72× | ok |
-| re2-test-search | 8.942 | 22.191 | 2.48× | 30.889 | 3.45× | ok |
-| tramp3d-v4 | 1.053 | 12.287 | 11.67× | 4.769 | 4.53× | ok |
+| Adobe-C++/functionobjects | 0.065 | 0.230 | 3.54× | 0.194 | 2.98× | ok |
+| Adobe-C++/loop_unroll | 0.046 | 0.489 | 10.63× | 0.154 | 3.35× | ok |
+| Adobe-C++/simple_types_constant_folding | 0.052 | 0.575 | 11.06× | 0.182 | 3.50× | ok |
+| Adobe-C++/simple_types_loop_invariant | 0.045 | 0.402 | 8.93× | 0.244 | 5.42× | ok |
+| Adobe-C++/stepanov_abstraction | 0.039 | 0.157 | 4.03× | 0.118 | 3.03× | ok |
+| Adobe-C++/stepanov_vector | 0.071 | 0.256 | 3.61× | 0.174 | 2.45× | ok |
+| Bullet | 4.839 | 16.409 | 3.39× | 14.793 | 3.06× | ok |
+| CLAMR | 2.414 | 8.058 | 3.34× | 8.109 | 3.36× | ok |
+| CoyoteBench/almabench | 0.032 | 0.079 | 2.47× | 0.129 | 4.03× | ok |
+| CoyoteBench/fftbench | 0.104 | 0.255 | 2.45× | 0.295 | 2.84× | ok |
+| CoyoteBench/huffbench | 0.030 | 0.072 | 2.40× | 0.091 | 3.03× | ok |
+| CoyoteBench/lpbench | 0.028 | 0.069 | 2.46× | 0.072 | 2.57× | ok |
+| DOE/HACCKernels | 0.104 | 0.251 | 2.41× | 0.296 | 2.85× | ok |
+| DOE/HPCCG | 0.688 | 1.496 | 2.17× | 2.241 | 3.26× | ok |
+| DOE/PENNANT | 1.444 | 3.866 | 2.68× | 3.926 | 2.72× | ok |
+| DOE/miniFE | 0.592 | 2.040 | 3.45× | 1.823 | 3.08× | ok |
+| Misc-C++-EH/spirit | 0.460 | 2.297 | 4.99× | 1.579 | 3.43× | ok |
+| Misc-C++-Large/ray | 0.097 | 0.254 | 2.62× | 0.359 | 3.70× | ok |
+| Misc-C++-Large/sphereflake | 0.084 | 0.204 | 2.43× | 0.260 | 3.10× | ok |
+| Misc-C++/bigfib | 0.117 | 0.354 | 3.03× | 0.304 | 2.60× | ok |
+| Misc-C++/oopack_v1p8 | 0.031 | 0.087 | 2.81× | 0.078 | 2.52× | ok |
+| Misc-C++/stepanov_container | 0.153 | 0.538 | 3.52× | 0.493 | 3.22× | ok |
+| Misc-C++/stepanov_v1p2 | 0.031 | 0.138 | 4.45× | 0.100 | 3.23× | ok |
+| PAQ8p | 0.066 | 0.411 | 6.23× | 0.211 | 3.20× | ok |
+| Prolangs-C++/life | 0.004 | 0.031 | — | 0.029 | — | ok |
+| Prolangs-C++/ocean | 0.011 | 0.065 | 5.91× | 0.047 | 4.27× | ok |
+| Prolangs-C++/primes | 0.006 | 0.026 | — | 0.030 | — | ok |
+| Shootout-C++-EH/except | 0.075 | 0.164 | 2.19× | 0.288 | 3.84× | ok |
+| Shootout-C++/ackermann | 0.072 | 0.150 | 2.08× | 0.202 | 2.81× | ok |
+| Shootout-C++/ary3 | 0.083 | 0.213 | 2.57× | 0.252 | 3.04× | ok |
+| Shootout-C++/fibo | 0.073 | 0.152 | 2.08× | 0.214 | 2.93× | ok |
+| Shootout-C++/hash | 0.096 | 0.271 | 2.82× | 0.295 | 3.07× | ok |
+| Shootout-C++/hash2 | 0.106 | 0.293 | 2.76× | 0.339 | 3.20× | ok |
+| Shootout-C++/heapsort | 0.087 | 0.183 | 2.10× | 0.250 | 2.87× | ok |
+| Shootout-C++/lists | 0.080 | 0.230 | 2.88× | 0.231 | 2.89× | ok |
+| Shootout-C++/lists1 | 0.094 | 0.230 | 2.45× | 0.254 | 2.70× | ok |
+| Shootout-C++/matrix | 0.071 | 0.155 | 2.18× | 0.207 | 2.92× | ok |
+| Shootout-C++/methcall | 0.073 | 0.159 | 2.18× | 0.238 | 3.26× | ok |
+| Shootout-C++/moments | 0.104 | 0.265 | 2.55× | 0.251 | 2.41× | ok |
+| Shootout-C++/random | 0.092 | 0.205 | 2.23× | 0.245 | 2.66× | ok |
+| Shootout-C++/sieve | 0.096 | 0.235 | 2.45× | 0.293 | 3.05× | ok |
+| SmallPT | 0.031 | 0.093 | 3.00× | 0.102 | 3.29× | ok |
+| Stanford/Bubblesort | 0.011 | 0.032 | 2.91× | 0.038 | 3.45× | ok |
+| Stanford/FloatMM | 0.011 | 0.032 | 2.91× | 0.037 | 3.36× | ok |
+| Stanford/Puzzle | 0.012 | 0.039 | 3.25× | 0.041 | 3.42× | ok |
+| Stanford/Treesort | 0.011 | 0.036 | 3.27× | 0.038 | 3.45× | ok |
+| bg/binarytrees/2 | 0.074 | 0.171 | 2.31× | 0.212 | 2.86× | ok |
+| bg/fannkuchredux/3 | 0.037 | 0.080 | 2.16× | 0.090 | 2.43× | ok |
+| bg/fasta/1 | 0.056 | 0.130 | 2.32× | 0.134 | 2.39× | ok |
+| bg/fasta/2 | 0.055 | 0.127 | 2.31× | 0.136 | 2.47× | ok |
+| bg/fasta/3 | 0.088 | 0.190 | 2.16× | 0.229 | 2.60× | ok |
+| bg/fasta/4 | 0.078 | 0.162 | 2.08× | 0.186 | 2.38× | ok |
+| bg/fasta/6 | 0.167 | 0.385 | 2.31× | 0.448 | 2.68× | ok |
+| bg/mandelbrot/0 | 0.171 | 0.460 | 2.69× | 0.485 | 2.84× | ok |
+| bg/mandelbrot/2 | 0.113 | 0.245 | 2.17× | 0.304 | 2.69× | ok |
+| bg/mandelbrot/3 | 0.103 | 0.225 | 2.18× | 0.289 | 2.81× | ok |
+| bg/mandelbrot/5 | 0.048 | 0.117 | 2.44× | 0.128 | 2.67× | ok |
+| bg/mandelbrot/7 | 0.048 | 0.129 | 2.69× | 0.143 | 2.98× | ok |
+| bg/mandelbrot/9 | 0.048 | 0.123 | 2.56× | 0.128 | 2.67× | ok |
+| bg/nbody/1 | 0.032 | 0.102 | 3.19× | 0.091 | 2.84× | ok |
+| bg/nbody/2 | 0.029 | 0.074 | 2.55× | 0.080 | 2.76× | ok |
+| bg/nbody/3 | 0.029 | 0.081 | 2.79× | 0.080 | 2.76× | ok |
+| bg/nbody/6 | 0.031 | 0.120 | 3.87× | 0.092 | 2.97× | ok |
+| bg/pidigits/4 | 0.126 | 0.317 | 2.52× | 0.369 | 2.93× | ok |
+| bg/pidigits/5 | 0.081 | 0.180 | 2.22× | 0.265 | 3.27× | ok |
+| bg/revcomp/1 | 0.098 | 0.248 | 2.53× | 0.258 | 2.63× | ok |
+| bg/revcomp/5 | 0.085 | 0.232 | 2.73× | 0.272 | 3.20× | ok |
+| bg/spectralnorm/1 | 0.125 | 0.282 | 2.26× | 0.363 | 2.90× | ok |
+| box2d | 1.648 | 4.527 | 2.75× | 4.864 | 2.95× | ok |
+| fmt | 0.584 | 2.364 | 4.05× | 2.031 | 3.48× | ok |
+| hexxagon | 0.290 | 0.708 | 2.44× | 0.894 | 3.08× | ok |
+| lambda | 0.064 | 0.331 | 5.17× | 0.255 | 3.98× | ok |
+| minisat | 0.066 | 0.322 | 4.88× | 0.239 | 3.62× | ok |
+| nlohmann-json | 0.495 | 1.845 | 3.73× | 1.559 | 3.15× | ok |
+| pugixml | 0.268 | 1.226 | 4.57× | 0.979 | 3.65× | ok |
+| pugixml-tests | 4.018 | 15.694 | 3.91× | 12.007 | 2.99× | ok |
+| rapidjson | 0.144 | 0.445 | 3.09× | 0.394 | 2.74× | ok |
+| re2 | 3.187 | 11.369 | 3.57× | 6.041 | 1.90× | ok |
+| re2-test-re2 | 5.098 | 15.812 | 3.10× | 15.338 | 3.01× | ok |
+| re2-test-search | 4.895 | 14.008 | 2.86× | 13.957 | 2.85× | ok |
+| tramp3d-v4 | 0.742 | 8.574 | 11.56× | 2.259 | 3.04× | ok |
 
 ### O3 compilation
 
 | Program | cppgm (s) | GCC (s) | Speed vs GCC ↑ | Clang (s) | Speed vs Clang ↑ | Status |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Adobe-C++/functionobjects | 0.180 | 1.292 | 7.18× | 0.821 | 4.56× | ok |
-| Adobe-C++/loop_unroll | 0.705 | 8.079 | 11.46× | 6.287 | 8.92× | ok |
-| Adobe-C++/simple_types_constant_folding | 0.405 | 3.993 | 9.86× | 3.329 | 8.22× | ok |
-| Adobe-C++/simple_types_loop_invariant | 0.338 | 3.176 | 9.40× | 2.946 | 8.72× | ok |
-| Adobe-C++/stepanov_abstraction | 0.165 | 1.699 | 10.30× | 0.804 | 4.87× | ok |
-| Adobe-C++/stepanov_vector | 0.200 | 2.172 | 10.86× | 0.843 | 4.21× | ok |
-| Bullet | 10.124 | 55.147 | 5.45× | 48.407 | 4.78× | ok |
-| CLAMR | 6.931 | 33.485 | 4.83× | 31.092 | 4.49× | ok |
-| CoyoteBench/almabench | 0.049 | 0.225 | 4.59× | 0.246 | 5.02× | ok |
-| CoyoteBench/fftbench | 0.203 | 0.601 | 2.96× | 0.700 | 3.45× | ok |
-| CoyoteBench/huffbench | 0.055 | 0.386 | 7.02× | 0.206 | 3.75× | ok |
-| CoyoteBench/lpbench | 0.056 | 0.257 | 4.59× | 0.286 | 5.11× | ok |
-| DOE/HACCKernels | 0.190 | 0.542 | 2.85× | 0.695 | 3.66× | ok |
-| DOE/HPCCG | 1.384 | 3.899 | 2.82× | 5.145 | 3.72× | ok |
-| DOE/PENNANT | 2.750 | 8.648 | 3.14× | 10.671 | 3.88× | ok |
-| DOE/miniFE | 1.259 | 5.769 | 4.58× | 6.134 | 4.87× | ok |
-| Misc-C++-EH/spirit | 0.942 | 5.498 | 5.84× | 6.154 | 6.53× | ok |
-| Misc-C++-Large/ray | 0.165 | 0.847 | 5.13× | 0.811 | 4.92× | ok |
-| Misc-C++-Large/sphereflake | 0.171 | 1.273 | 7.44× | 0.667 | 3.90× | ok |
-| Misc-C++/bigfib | 0.239 | 0.851 | 3.56× | 1.068 | 4.47× | ok |
-| Misc-C++/oopack_v1p8 | 0.058 | 0.300 | 5.17× | 0.331 | 5.71× | ok |
-| Misc-C++/stepanov_container | 0.349 | 1.464 | 4.19× | 1.640 | 4.70× | ok |
-| Misc-C++/stepanov_v1p2 | 0.061 | 0.357 | 5.85× | 0.287 | 4.70× | ok |
-| PAQ8p | 0.464 | 6.293 | 13.56× | 2.674 | 5.76× | ok |
-| Prolangs-C++/life | 0.014 | 0.145 | 10.36× | 0.097 | 6.93× | ok |
-| Prolangs-C++/ocean | 0.034 | 0.285 | 8.38× | 0.175 | 5.15× | ok |
-| Prolangs-C++/primes | 0.011 | 0.052 | 4.73× | 0.052 | 4.73× | ok |
-| Shootout-C++-EH/except | 0.125 | 0.282 | 2.26× | 0.407 | 3.26× | ok |
-| Shootout-C++/ackermann | 0.117 | 0.290 | 2.48× | 0.389 | 3.32× | ok |
-| Shootout-C++/ary3 | 0.133 | 0.359 | 2.70× | 0.495 | 3.72× | ok |
-| Shootout-C++/fibo | 0.116 | 0.293 | 2.53× | 0.391 | 3.37× | ok |
-| Shootout-C++/hash | 0.184 | 0.571 | 3.10× | 0.654 | 3.55× | ok |
-| Shootout-C++/hash2 | 0.191 | 0.803 | 4.20× | 1.000 | 5.24× | ok |
-| Shootout-C++/heapsort | 0.136 | 0.329 | 2.42× | 0.461 | 3.39× | ok |
-| Shootout-C++/lists | 0.138 | 0.357 | 2.59× | 0.454 | 3.29× | ok |
-| Shootout-C++/lists1 | 0.152 | 0.404 | 2.66× | 0.528 | 3.47× | ok |
-| Shootout-C++/matrix | 0.115 | 0.318 | 2.77× | 0.496 | 4.31× | ok |
-| Shootout-C++/methcall | 0.104 | 0.289 | 2.78× | 0.397 | 3.82× | ok |
-| Shootout-C++/moments | 0.159 | 0.455 | 2.86× | 0.574 | 3.61× | ok |
-| Shootout-C++/random | 0.147 | 0.313 | 2.13× | 0.470 | 3.20× | ok |
-| Shootout-C++/sieve | 0.148 | 0.379 | 2.56× | 0.578 | 3.91× | ok |
-| SmallPT | 0.057 | 0.466 | 8.18× | 0.266 | 4.67× | ok |
-| Stanford/Bubblesort | 0.018 | 0.080 | 4.44× | 0.073 | 4.06× | ok |
-| Stanford/FloatMM | 0.020 | 0.090 | 4.50× | 0.101 | 5.05× | ok |
-| Stanford/Puzzle | 0.032 | 0.182 | 5.69× | 0.175 | 5.47× | ok |
-| Stanford/Treesort | 0.021 | 0.123 | 5.86× | 0.089 | 4.24× | ok |
-| bg/binarytrees/2 | 0.117 | 0.606 | 5.18× | 0.406 | 3.47× | ok |
-| bg/fannkuchredux/3 | 0.064 | 0.189 | 2.95× | 0.202 | 3.16× | ok |
-| bg/fasta/1 | 0.093 | 0.250 | 2.69× | 0.296 | 3.18× | ok |
-| bg/fasta/2 | 0.090 | 0.244 | 2.71× | 0.328 | 3.64× | ok |
-| bg/fasta/3 | 0.132 | 0.338 | 2.56× | 0.587 | 4.45× | ok |
-| bg/fasta/4 | 0.126 | 0.323 | 2.56× | 0.466 | 3.70× | ok |
-| bg/fasta/6 | 0.245 | 0.669 | 2.73× | 1.016 | 4.15× | ok |
-| bg/mandelbrot/0 | 0.267 | 0.946 | 3.54× | 1.105 | 4.14× | ok |
-| bg/mandelbrot/2 | 0.146 | 0.406 | 2.78× | 0.525 | 3.60× | ok |
-| bg/mandelbrot/3 | 0.154 | 0.473 | 3.07× | 0.585 | 3.80× | ok |
-| bg/mandelbrot/5 | 0.077 | 0.221 | 2.87× | 0.352 | 4.57× | ok |
-| bg/mandelbrot/7 | 0.081 | 0.310 | 3.83× | 0.318 | 3.93× | ok |
-| bg/mandelbrot/9 | 0.085 | 0.257 | 3.02× | 0.300 | 3.53× | ok |
-| bg/nbody/1 | 0.058 | 0.248 | 4.28× | 0.289 | 4.98× | ok |
-| bg/nbody/2 | 0.050 | 0.183 | 3.66× | 0.205 | 4.10× | ok |
-| bg/nbody/3 | 0.049 | 0.173 | 3.53× | 0.196 | 4.00× | ok |
-| bg/nbody/6 | 0.057 | 0.250 | 4.39× | 0.318 | 5.58× | ok |
-| bg/pidigits/4 | 0.202 | 0.579 | 2.87× | 0.800 | 3.96× | ok |
-| bg/pidigits/5 | 0.142 | 0.358 | 2.52× | 0.579 | 4.08× | ok |
-| bg/revcomp/1 | 0.168 | 0.391 | 2.33× | 0.616 | 3.67× | ok |
-| bg/revcomp/5 | 0.140 | 0.365 | 2.61× | 0.563 | 4.02× | ok |
-| bg/spectralnorm/1 | 0.218 | 0.601 | 2.76× | 0.793 | 3.64× | ok |
-| box2d | 3.112 | 11.268 | 3.62× | 12.842 | 4.13× | ok |
-| fmt | 1.448 | 8.026 | 5.54× | 6.986 | 4.82× | ok |
-| hexxagon | 0.515 | 1.731 | 3.36× | 1.767 | 3.43× | ok |
-| lambda | 0.203 | 1.715 | 8.45× | 0.886 | 4.36× | ok |
-| minisat | 0.229 | 1.502 | 6.56× | 1.057 | 4.62× | ok |
-| nlohmann-json | 1.134 | 5.673 | 5.00× | 5.000 | 4.41× | ok |
-| pugixml | 1.060 | 8.654 | 8.16× | 5.697 | 5.37× | ok |
-| pugixml-tests | 8.522 | 51.171 | 6.00× | 41.886 | 4.92× | ok |
-| rapidjson | 0.338 | 1.933 | 5.72× | 1.176 | 3.48× | ok |
-| re2 | 4.817 | 26.349 | 5.47× | 16.922 | 3.51× | ok |
-| re2-test-re2 | 9.524 | 42.038 | 4.41× | 43.405 | 4.56× | ok |
-| re2-test-search | 8.014 | 36.066 | 4.50× | 34.112 | 4.26× | ok |
-| tramp3d-v4 | 3.055 | 23.463 | 7.68× | 20.712 | 6.78× | ok |
+| Adobe-C++/functionobjects | 0.109 | 0.760 | 6.97× | 0.426 | 3.91× | ok |
+| Adobe-C++/loop_unroll | 0.413 | 4.627 | 11.20× | 3.818 | 9.24× | ok |
+| Adobe-C++/simple_types_constant_folding | 0.215 | 2.663 | 12.39× | 2.072 | 9.64× | ok |
+| Adobe-C++/simple_types_loop_invariant | 0.193 | 2.003 | 10.38× | 1.606 | 8.32× | ok |
+| Adobe-C++/stepanov_abstraction | 0.102 | 0.937 | 9.19× | 0.481 | 4.72× | ok |
+| Adobe-C++/stepanov_vector | 0.121 | 1.181 | 9.76× | 0.555 | 4.59× | ok |
+| Bullet | 6.164 | 35.977 | 5.84× | 26.376 | 4.28× | ok |
+| CLAMR | 4.134 | 20.974 | 5.07× | 15.713 | 3.80× | ok |
+| CoyoteBench/almabench | 0.035 | 0.160 | 4.57× | 0.119 | 3.40× | ok |
+| CoyoteBench/fftbench | 0.124 | 0.407 | 3.28× | 0.389 | 3.14× | ok |
+| CoyoteBench/huffbench | 0.040 | 0.204 | 5.10× | 0.126 | 3.15× | ok |
+| CoyoteBench/lpbench | 0.036 | 0.167 | 4.64× | 0.174 | 4.83× | ok |
+| DOE/HACCKernels | 0.113 | 0.353 | 3.12× | 0.345 | 3.05× | ok |
+| DOE/HPCCG | 0.773 | 2.085 | 2.70× | 2.333 | 3.02× | ok |
+| DOE/PENNANT | 1.755 | 6.009 | 3.42× | 5.682 | 3.24× | ok |
+| DOE/miniFE | 0.869 | 3.786 | 4.36× | 3.514 | 4.04× | ok |
+| Misc-C++-EH/spirit | 0.637 | 3.448 | 5.41× | 2.901 | 4.55× | ok |
+| Misc-C++-Large/ray | 0.112 | 0.410 | 3.66× | 0.318 | 2.84× | ok |
+| Misc-C++-Large/sphereflake | 0.103 | 0.678 | 6.58× | 0.310 | 3.01× | ok |
+| Misc-C++/bigfib | 0.131 | 0.486 | 3.71× | 0.438 | 3.34× | ok |
+| Misc-C++/oopack_v1p8 | 0.036 | 0.166 | 4.61× | 0.144 | 4.00× | ok |
+| Misc-C++/stepanov_container | 0.214 | 0.869 | 4.06× | 0.907 | 4.24× | ok |
+| Misc-C++/stepanov_v1p2 | 0.042 | 0.198 | 4.71× | 0.202 | 4.81× | ok |
+| PAQ8p | 0.304 | 3.656 | 12.03× | 1.550 | 5.10× | ok |
+| Prolangs-C++/life | 0.010 | 0.103 | 10.30× | 0.064 | 6.40× | ok |
+| Prolangs-C++/ocean | 0.021 | 0.198 | 9.43× | 0.119 | 5.67× | ok |
+| Prolangs-C++/primes | 0.008 | 0.037 | — | 0.036 | — | ok |
+| Shootout-C++-EH/except | 0.079 | 0.193 | 2.44× | 0.287 | 3.63× | ok |
+| Shootout-C++/ackermann | 0.080 | 0.187 | 2.34× | 0.240 | 3.00× | ok |
+| Shootout-C++/ary3 | 0.097 | 0.239 | 2.46× | 0.280 | 2.89× | ok |
+| Shootout-C++/fibo | 0.078 | 0.200 | 2.56× | 0.207 | 2.65× | ok |
+| Shootout-C++/hash | 0.108 | 0.377 | 3.49× | 0.407 | 3.77× | ok |
+| Shootout-C++/hash2 | 0.132 | 0.411 | 3.11× | 0.457 | 3.46× | ok |
+| Shootout-C++/heapsort | 0.093 | 0.229 | 2.46× | 0.272 | 2.92× | ok |
+| Shootout-C++/lists | 0.087 | 0.248 | 2.85× | 0.286 | 3.29× | ok |
+| Shootout-C++/lists1 | 0.102 | 0.275 | 2.70× | 0.298 | 2.92× | ok |
+| Shootout-C++/matrix | 0.080 | 0.214 | 2.67× | 0.294 | 3.67× | ok |
+| Shootout-C++/methcall | 0.073 | 0.196 | 2.68× | 0.239 | 3.27× | ok |
+| Shootout-C++/moments | 0.115 | 0.342 | 2.97× | 0.325 | 2.83× | ok |
+| Shootout-C++/random | 0.098 | 0.224 | 2.29× | 0.274 | 2.80× | ok |
+| Shootout-C++/sieve | 0.104 | 0.265 | 2.55× | 0.301 | 2.89× | ok |
+| SmallPT | 0.042 | 0.276 | 6.57× | 0.162 | 3.86× | ok |
+| Stanford/Bubblesort | 0.013 | 0.059 | 4.54× | 0.055 | 4.23× | ok |
+| Stanford/FloatMM | 0.015 | 0.065 | 4.33× | 0.070 | 4.67× | ok |
+| Stanford/Puzzle | 0.023 | 0.123 | 5.35× | 0.122 | 5.30× | ok |
+| Stanford/Treesort | 0.015 | 0.090 | 6.00× | 0.057 | 3.80× | ok |
+| bg/binarytrees/2 | 0.077 | 0.413 | 5.36× | 0.225 | 2.92× | ok |
+| bg/fannkuchredux/3 | 0.041 | 0.134 | 3.27× | 0.120 | 2.93× | ok |
+| bg/fasta/1 | 0.061 | 0.165 | 2.70× | 0.174 | 2.85× | ok |
+| bg/fasta/2 | 0.062 | 0.191 | 3.08× | 0.180 | 2.90× | ok |
+| bg/fasta/3 | 0.091 | 0.231 | 2.54× | 0.271 | 2.98× | ok |
+| bg/fasta/4 | 0.082 | 0.193 | 2.35× | 0.261 | 3.18× | ok |
+| bg/fasta/6 | 0.174 | 0.509 | 2.93× | 0.574 | 3.30× | ok |
+| bg/mandelbrot/0 | 0.202 | 0.683 | 3.38× | 0.656 | 3.25× | ok |
+| bg/mandelbrot/2 | 0.112 | 0.279 | 2.49× | 0.323 | 2.88× | ok |
+| bg/mandelbrot/3 | 0.104 | 0.277 | 2.66× | 0.293 | 2.82× | ok |
+| bg/mandelbrot/5 | 0.054 | 0.154 | 2.85× | 0.155 | 2.87× | ok |
+| bg/mandelbrot/7 | 0.056 | 0.193 | 3.45× | 0.173 | 3.09× | ok |
+| bg/mandelbrot/9 | 0.056 | 0.177 | 3.16× | 0.165 | 2.95× | ok |
+| bg/nbody/1 | 0.038 | 0.156 | 4.11× | 0.169 | 4.45× | ok |
+| bg/nbody/2 | 0.035 | 0.139 | 3.97× | 0.124 | 3.54× | ok |
+| bg/nbody/3 | 0.034 | 0.123 | 3.62× | 0.109 | 3.21× | ok |
+| bg/nbody/6 | 0.039 | 0.167 | 4.28× | 0.162 | 4.15× | ok |
+| bg/pidigits/4 | 0.124 | 0.369 | 2.98× | 0.450 | 3.63× | ok |
+| bg/pidigits/5 | 0.094 | 0.214 | 2.28× | 0.275 | 2.93× | ok |
+| bg/revcomp/1 | 0.101 | 0.243 | 2.41× | 0.331 | 3.28× | ok |
+| bg/revcomp/5 | 0.091 | 0.274 | 3.01× | 0.302 | 3.32× | ok |
+| bg/spectralnorm/1 | 0.138 | 0.347 | 2.51× | 0.429 | 3.11× | ok |
+| box2d | 1.967 | 7.902 | 4.02× | 6.323 | 3.21× | ok |
+| fmt | 0.932 | 5.438 | 5.83× | 4.472 | 4.80× | ok |
+| hexxagon | 0.352 | 1.157 | 3.29× | 1.160 | 3.30× | ok |
+| lambda | 0.133 | 1.199 | 9.02× | 0.642 | 4.83× | ok |
+| minisat | 0.157 | 1.075 | 6.85× | 0.645 | 4.11× | ok |
+| nlohmann-json | 0.805 | 3.330 | 4.14× | 3.292 | 4.09× | ok |
+| pugixml | 0.651 | 5.171 | 7.94× | 4.071 | 6.25× | ok |
+| pugixml-tests | 5.618 | 36.227 | 6.45× | 25.291 | 4.50× | ok |
+| rapidjson | 0.212 | 1.257 | 5.93× | 0.743 | 3.50× | ok |
+| re2 | 3.231 | 18.968 | 5.87× | 8.879 | 2.75× | ok |
+| re2-test-re2 | 6.249 | 28.040 | 4.49× | 20.788 | 3.33× | ok |
+| re2-test-search | 6.156 | 24.692 | 4.01× | 13.545 | 2.20× | ok |
+| tramp3d-v4 | 2.106 | 17.033 | 8.09× | 12.026 | 5.71× | ok |
 
 ### Frontend only: -fsyntax-only
 
 | Program | cppgm (s) | GCC (s) | Speed vs GCC ↑ | Clang (s) | Speed vs Clang ↑ | Status |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Adobe-C++/functionobjects | 0.098 | 0.234 | 2.39× | 0.312 | 3.18× | ok |
-| Adobe-C++/loop_unroll | 0.056 | 0.170 | 3.04× | 0.211 | 3.77× | ok |
-| Adobe-C++/simple_types_constant_folding | 0.074 | 0.190 | 2.57× | 0.231 | 3.12× | ok |
-| Adobe-C++/simple_types_loop_invariant | 0.059 | 0.160 | 2.71× | 0.294 | 4.98× | ok |
-| Adobe-C++/stepanov_abstraction | 0.062 | 0.110 | 1.77× | 0.170 | 2.74× | ok |
-| Adobe-C++/stepanov_vector | 0.120 | 0.206 | 1.72× | 0.407 | 3.39× | ok |
-| Bullet | 8.125 | 16.370 | 2.01× | 24.039 | 2.96× | ok |
-| CLAMR | 3.688 | 7.979 | 2.16× | 12.150 | 3.29× | ok |
-| CoyoteBench/almabench | 0.043 | 0.092 | 2.14× | 0.127 | 2.95× | ok |
-| CoyoteBench/fftbench | 0.190 | 0.340 | 1.79× | 0.514 | 2.71× | ok |
-| CoyoteBench/huffbench | 0.060 | 0.091 | 1.52× | 0.130 | 2.17× | ok |
-| CoyoteBench/lpbench | 0.045 | 0.090 | 2.00× | 0.127 | 2.82× | ok |
-| DOE/HACCKernels | 0.162 | 0.357 | 2.20× | 0.553 | 3.41× | ok |
-| DOE/HPCCG | 1.304 | 2.214 | 1.70× | 4.434 | 3.40× | ok |
-| DOE/PENNANT | 2.287 | 4.974 | 2.17× | 6.608 | 2.89× | ok |
-| DOE/miniFE | 0.963 | 2.284 | 2.37× | 3.148 | 3.27× | ok |
-| Misc-C++-EH/spirit | 0.604 | 1.422 | 2.35× | 1.939 | 3.21× | ok |
-| Misc-C++-Large/ray | 0.210 | 0.321 | 1.53× | 0.489 | 2.33× | ok |
-| Misc-C++-Large/sphereflake | 0.150 | 0.387 | 2.58× | 0.506 | 3.37× | ok |
-| Misc-C++/bigfib | 0.199 | 0.416 | 2.09× | 0.695 | 3.49× | ok |
-| Misc-C++/oopack_v1p8 | 0.051 | 0.124 | 2.43× | 0.189 | 3.71× | ok |
-| Misc-C++/stepanov_container | 0.220 | 0.614 | 2.79× | 0.878 | 3.99× | ok |
-| Misc-C++/stepanov_v1p2 | 0.049 | 0.106 | 2.16× | 0.212 | 4.33× | ok |
-| PAQ8p | 0.078 | 0.202 | 2.59× | 0.268 | 3.44× | ok |
-| Prolangs-C++/life | 0.004 | 0.015 | — | 0.029 | — | ok |
-| Prolangs-C++/ocean | 0.014 | 0.037 | 2.64× | 0.052 | 3.71× | ok |
-| Prolangs-C++/primes | 0.009 | 0.026 | — | 0.037 | — | ok |
-| Shootout-C++-EH/except | 0.107 | 0.263 | 2.46× | 0.497 | 4.64× | ok |
-| Shootout-C++/ackermann | 0.111 | 0.247 | 2.23× | 0.357 | 3.22× | ok |
-| Shootout-C++/ary3 | 0.123 | 0.341 | 2.77× | 0.394 | 3.20× | ok |
-| Shootout-C++/fibo | 0.149 | 0.241 | 1.62× | 0.364 | 2.44× | ok |
-| Shootout-C++/hash | 0.158 | 0.339 | 2.15× | 0.477 | 3.02× | ok |
-| Shootout-C++/hash2 | 0.213 | 0.396 | 1.86× | 0.693 | 3.25× | ok |
-| Shootout-C++/heapsort | 0.132 | 0.282 | 2.14× | 0.423 | 3.20× | ok |
-| Shootout-C++/lists | 0.126 | 0.306 | 2.43× | 0.384 | 3.05× | ok |
-| Shootout-C++/lists1 | 0.136 | 0.332 | 2.44× | 0.435 | 3.20× | ok |
-| Shootout-C++/matrix | 0.106 | 0.242 | 2.28× | 0.334 | 3.15× | ok |
-| Shootout-C++/methcall | 0.110 | 0.241 | 2.19× | 0.343 | 3.12× | ok |
-| Shootout-C++/moments | 0.139 | 0.303 | 2.18× | 0.436 | 3.14× | ok |
-| Shootout-C++/random | 0.132 | 0.283 | 2.14× | 0.446 | 3.38× | ok |
-| Shootout-C++/sieve | 0.136 | 0.299 | 2.20× | 0.432 | 3.18× | ok |
-| SmallPT | 0.047 | 0.091 | 1.94× | 0.127 | 2.70× | ok |
-| Stanford/Bubblesort | 0.015 | 0.038 | 2.53× | 0.048 | 3.20× | ok |
-| Stanford/FloatMM | 0.014 | 0.038 | 2.71× | 0.048 | 3.43× | ok |
-| Stanford/Puzzle | 0.015 | 0.040 | 2.67× | 0.049 | 3.27× | ok |
-| Stanford/Treesort | 0.014 | 0.039 | 2.79× | 0.048 | 3.43× | ok |
-| bg/binarytrees/2 | 0.110 | 0.262 | 2.38× | 0.355 | 3.23× | ok |
-| bg/fannkuchredux/3 | 0.058 | 0.105 | 1.81× | 0.154 | 2.66× | ok |
-| bg/fasta/1 | 0.080 | 0.164 | 2.05× | 0.226 | 2.83× | ok |
-| bg/fasta/2 | 0.078 | 0.157 | 2.01× | 0.231 | 2.96× | ok |
-| bg/fasta/3 | 0.124 | 0.273 | 2.20× | 0.393 | 3.17× | ok |
-| bg/fasta/4 | 0.120 | 0.236 | 1.97× | 0.391 | 3.26× | ok |
-| bg/fasta/6 | 0.199 | 0.424 | 2.13× | 0.684 | 3.44× | ok |
-| bg/mandelbrot/0 | 0.215 | 0.488 | 2.27× | 0.705 | 3.28× | ok |
-| bg/mandelbrot/2 | 0.133 | 0.396 | 2.98× | 0.440 | 3.31× | ok |
-| bg/mandelbrot/3 | 0.140 | 0.301 | 2.15× | 0.542 | 3.87× | ok |
-| bg/mandelbrot/5 | 0.063 | 0.138 | 2.19× | 0.198 | 3.14× | ok |
-| bg/mandelbrot/7 | 0.069 | 0.135 | 1.96× | 0.202 | 2.93× | ok |
-| bg/mandelbrot/9 | 0.062 | 0.153 | 2.47× | 0.213 | 3.44× | ok |
-| bg/nbody/1 | 0.043 | 0.095 | 2.21× | 0.130 | 3.02× | ok |
-| bg/nbody/2 | 0.040 | 0.086 | 2.15× | 0.133 | 3.33× | ok |
-| bg/nbody/3 | 0.043 | 0.094 | 2.19× | 0.144 | 3.35× | ok |
-| bg/nbody/6 | 0.043 | 0.097 | 2.26× | 0.163 | 3.79× | ok |
-| bg/pidigits/4 | 0.206 | 0.468 | 2.27× | 0.796 | 3.86× | ok |
-| bg/pidigits/5 | 0.116 | 0.287 | 2.47× | 0.393 | 3.39× | ok |
-| bg/revcomp/1 | 0.146 | 0.289 | 1.98× | 0.484 | 3.32× | ok |
-| bg/revcomp/5 | 0.131 | 0.250 | 1.91× | 0.499 | 3.81× | ok |
-| bg/spectralnorm/1 | 0.192 | 0.486 | 2.53× | 0.762 | 3.97× | ok |
-| box2d | 2.257 | 5.053 | 2.24× | 8.650 | 3.83× | ok |
-| fmt | 0.709 | 1.765 | 2.49× | 3.006 | 4.24× | ok |
-| hexxagon | 0.412 | 1.027 | 2.49× | 1.547 | 3.75× | ok |
-| lambda | 0.084 | 0.204 | 2.43× | 0.249 | 2.96× | ok |
-| minisat | 0.100 | 0.224 | 2.24× | 0.325 | 3.25× | ok |
-| nlohmann-json | 0.580 | 1.463 | 2.52× | 2.100 | 3.62× | ok |
-| pugixml | 0.352 | 0.782 | 2.22× | 1.219 | 3.46× | ok |
-| pugixml-tests | 5.095 | 11.686 | 2.29× | 18.512 | 3.63× | ok |
-| rapidjson | 0.147 | 0.408 | 2.78× | 0.613 | 4.17× | ok |
-| re2 | 5.021 | 10.844 | 2.16× | 10.775 | 2.15× | ok |
-| re2-test-re2 | 7.377 | 16.307 | 2.21× | 26.116 | 3.54× | ok |
-| re2-test-search | 6.912 | 15.746 | 2.28× | 27.387 | 3.96× | ok |
-| tramp3d-v4 | 0.628 | 3.808 | 6.06× | 2.951 | 4.70× | ok |
+| Adobe-C++/functionobjects | 0.061 | 0.129 | 2.11× | 0.166 | 2.72× | ok |
+| Adobe-C++/loop_unroll | 0.035 | 0.095 | 2.71× | 0.093 | 2.66× | ok |
+| Adobe-C++/simple_types_constant_folding | 0.038 | 0.096 | 2.53× | 0.101 | 2.66× | ok |
+| Adobe-C++/simple_types_loop_invariant | 0.034 | 0.088 | 2.59× | 0.117 | 3.44× | ok |
+| Adobe-C++/stepanov_abstraction | 0.032 | 0.065 | 2.03× | 0.089 | 2.78× | ok |
+| Adobe-C++/stepanov_vector | 0.064 | 0.119 | 1.86× | 0.141 | 2.20× | ok |
+| Bullet | 4.403 | 10.180 | 2.31× | 12.583 | 2.86× | ok |
+| CLAMR | 2.124 | 4.597 | 2.16× | 6.348 | 2.99× | ok |
+| CoyoteBench/almabench | 0.030 | 0.065 | 2.17× | 0.115 | 3.83× | ok |
+| CoyoteBench/fftbench | 0.105 | 0.223 | 2.12× | 0.277 | 2.64× | ok |
+| CoyoteBench/huffbench | 0.029 | 0.059 | 2.03× | 0.087 | 3.00× | ok |
+| CoyoteBench/lpbench | 0.029 | 0.057 | 1.97× | 0.067 | 2.31× | ok |
+| DOE/HACCKernels | 0.099 | 0.224 | 2.26× | 0.259 | 2.62× | ok |
+| DOE/HPCCG | 0.684 | 1.298 | 1.90× | 2.162 | 3.16× | ok |
+| DOE/PENNANT | 1.357 | 2.871 | 2.12× | 3.446 | 2.54× | ok |
+| DOE/miniFE | 0.554 | 1.354 | 2.44× | 1.504 | 2.71× | ok |
+| Misc-C++-EH/spirit | 0.309 | 0.830 | 2.69× | 1.019 | 3.30× | ok |
+| Misc-C++-Large/ray | 0.093 | 0.218 | 2.34× | 0.315 | 3.39× | ok |
+| Misc-C++-Large/sphereflake | 0.081 | 0.180 | 2.22× | 0.242 | 2.99× | ok |
+| Misc-C++/bigfib | 0.114 | 0.231 | 2.03× | 0.271 | 2.38× | ok |
+| Misc-C++/oopack_v1p8 | 0.028 | 0.061 | 2.18× | 0.070 | 2.50× | ok |
+| Misc-C++/stepanov_container | 0.144 | 0.289 | 2.01× | 0.420 | 2.92× | ok |
+| Misc-C++/stepanov_v1p2 | 0.028 | 0.069 | 2.46× | 0.082 | 2.93× | ok |
+| PAQ8p | 0.045 | 0.121 | 2.69× | 0.122 | 2.71× | ok |
+| Prolangs-C++/life | 0.003 | 0.010 | — | 0.022 | — | ok |
+| Prolangs-C++/ocean | 0.009 | 0.029 | — | 0.033 | — | ok |
+| Prolangs-C++/primes | 0.006 | 0.017 | — | 0.027 | — | ok |
+| Shootout-C++-EH/except | 0.076 | 0.169 | 2.22× | 0.227 | 2.99× | ok |
+| Shootout-C++/ackermann | 0.072 | 0.152 | 2.11× | 0.192 | 2.67× | ok |
+| Shootout-C++/ary3 | 0.081 | 0.196 | 2.42× | 0.286 | 3.53× | ok |
+| Shootout-C++/fibo | 0.071 | 0.161 | 2.27× | 0.196 | 2.76× | ok |
+| Shootout-C++/hash | 0.092 | 0.205 | 2.23× | 0.300 | 3.26× | ok |
+| Shootout-C++/hash2 | 0.103 | 0.220 | 2.14× | 0.264 | 2.56× | ok |
+| Shootout-C++/heapsort | 0.088 | 0.184 | 2.09× | 0.242 | 2.75× | ok |
+| Shootout-C++/lists | 0.078 | 0.191 | 2.45× | 0.213 | 2.73× | ok |
+| Shootout-C++/lists1 | 0.090 | 0.189 | 2.10× | 0.226 | 2.51× | ok |
+| Shootout-C++/matrix | 0.070 | 0.154 | 2.20× | 0.195 | 2.79× | ok |
+| Shootout-C++/methcall | 0.072 | 0.161 | 2.24× | 0.202 | 2.81× | ok |
+| Shootout-C++/moments | 0.101 | 0.211 | 2.09× | 0.232 | 2.30× | ok |
+| Shootout-C++/random | 0.091 | 0.201 | 2.21× | 0.234 | 2.57× | ok |
+| Shootout-C++/sieve | 0.094 | 0.197 | 2.10× | 0.269 | 2.86× | ok |
+| SmallPT | 0.029 | 0.063 | 2.17× | 0.088 | 3.03× | ok |
+| Stanford/Bubblesort | 0.012 | 0.027 | 2.25× | 0.035 | 2.92× | ok |
+| Stanford/FloatMM | 0.010 | 0.028 | 2.80× | 0.034 | 3.40× | ok |
+| Stanford/Puzzle | 0.011 | 0.028 | 2.55× | 0.035 | 3.18× | ok |
+| Stanford/Treesort | 0.010 | 0.028 | 2.80× | 0.034 | 3.40× | ok |
+| bg/binarytrees/2 | 0.076 | 0.162 | 2.13× | 0.231 | 3.04× | ok |
+| bg/fannkuchredux/3 | 0.035 | 0.067 | 1.91× | 0.082 | 2.34× | ok |
+| bg/fasta/1 | 0.052 | 0.105 | 2.02× | 0.125 | 2.40× | ok |
+| bg/fasta/2 | 0.051 | 0.102 | 2.00× | 0.121 | 2.37× | ok |
+| bg/fasta/3 | 0.086 | 0.178 | 2.07× | 0.213 | 2.48× | ok |
+| bg/fasta/4 | 0.077 | 0.155 | 2.01× | 0.179 | 2.32× | ok |
+| bg/fasta/6 | 0.151 | 0.281 | 1.86× | 0.396 | 2.62× | ok |
+| bg/mandelbrot/0 | 0.154 | 0.300 | 1.95× | 0.426 | 2.77× | ok |
+| bg/mandelbrot/2 | 0.098 | 0.223 | 2.28× | 0.255 | 2.60× | ok |
+| bg/mandelbrot/3 | 0.100 | 0.215 | 2.15× | 0.271 | 2.71× | ok |
+| bg/mandelbrot/5 | 0.047 | 0.092 | 1.96× | 0.116 | 2.47× | ok |
+| bg/mandelbrot/7 | 0.046 | 0.093 | 2.02× | 0.128 | 2.78× | ok |
+| bg/mandelbrot/9 | 0.044 | 0.090 | 2.05× | 0.109 | 2.48× | ok |
+| bg/nbody/1 | 0.030 | 0.062 | 2.07× | 0.077 | 2.57× | ok |
+| bg/nbody/2 | 0.028 | 0.061 | 2.18× | 0.080 | 2.86× | ok |
+| bg/nbody/3 | 0.029 | 0.064 | 2.21× | 0.074 | 2.55× | ok |
+| bg/nbody/6 | 0.028 | 0.064 | 2.29× | 0.077 | 2.75× | ok |
+| bg/pidigits/4 | 0.127 | 0.274 | 2.16× | 0.383 | 3.02× | ok |
+| bg/pidigits/5 | 0.080 | 0.175 | 2.19× | 0.220 | 2.75× | ok |
+| bg/revcomp/1 | 0.094 | 0.181 | 1.93× | 0.230 | 2.45× | ok |
+| bg/revcomp/5 | 0.078 | 0.175 | 2.24× | 0.229 | 2.94× | ok |
+| bg/spectralnorm/1 | 0.119 | 0.254 | 2.13× | 0.346 | 2.91× | ok |
+| box2d | 1.578 | 3.238 | 2.05× | 4.343 | 2.75× | ok |
+| fmt | 0.465 | 1.106 | 2.38× | 1.688 | 3.63× | ok |
+| hexxagon | 0.290 | 0.663 | 2.29× | 0.878 | 3.03× | ok |
+| lambda | 0.055 | 0.150 | 2.73× | 0.184 | 3.35× | ok |
+| minisat | 0.058 | 0.149 | 2.57× | 0.175 | 3.02× | ok |
+| nlohmann-json | 0.382 | 0.846 | 2.21× | 1.217 | 3.19× | ok |
+| pugixml | 0.219 | 0.503 | 2.30× | 0.711 | 3.25× | ok |
+| pugixml-tests | 3.463 | 7.969 | 2.30× | 10.296 | 2.97× | ok |
+| rapidjson | 0.112 | 0.236 | 2.11× | 0.285 | 2.54× | ok |
+| re2 | 3.231 | 7.205 | 2.23× | 5.171 | 1.60× | ok |
+| re2-test-re2 | 4.495 | 10.382 | 2.31× | 12.965 | 2.88× | ok |
+| re2-test-search | 4.195 | 9.914 | 2.36× | 12.418 | 2.96× | ok |
+| tramp3d-v4 | 0.428 | 2.374 | 5.55× | 1.359 | 3.18× | ok |
 
 
 ## Toolchains
