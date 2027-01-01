@@ -2,7 +2,7 @@
 
 15,818 / 15,818 passed.
 
-Compiler: [`f24d6f61b`](https://github.com/urustc/urustc/commit/f24d6f61b54be51c22a403e8332cc04c1bddbc4c) · [CI report](https://github.com/urustc/urustc/actions/runs/52969459474)
+Compiler: [`5c372eace`](https://github.com/urustc/urustc/commit/5c372eace30c7aad67cdea0da93715c9bc7e1526) · [CI report](https://github.com/urustc/urustc/actions/runs/53187632054)
 
 Manifest compliance cases across the 38 Rust course lessons (`test.pl --all-lessons`).
 

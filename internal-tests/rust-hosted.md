@@ -1,8 +1,8 @@
 # Rust hosted and cross-target tests
 
-11,035 / 11,035 passed.
+12,707 / 12,707 passed.
 
-Compiler: [`f24d6f61b`](https://github.com/urustc/urustc/commit/f24d6f61b54be51c22a403e8332cc04c1bddbc4c) · [CI report](https://github.com/urustc/urustc/actions/runs/52969459474)
+Compiler: [`5c372eace`](https://github.com/urustc/urustc/commit/5c372eace30c7aad67cdea0da93715c9bc7e1526) · [CI report](https://github.com/urustc/urustc/actions/runs/53187632054)
 
 Hosted and cross-target Rust checks over the compiled standard library across Linux x86-64, Arm64, WASI, macOS, and Windows, plus Cargo and incremental builds.
 
@@ -11,20 +11,20 @@ Hosted and cross-target Rust checks over the compiled standard library across Li
 | `rust-core-bootstrap` | 25 |
 | `rust-alloc-bootstrap` | 28 |
 | `rust-crate-builds` | 1 |
-| `rust-std-bootstrap` | 30 |
+| `rust-std-bootstrap` | 31 |
 | `rust-build-scripts` | 7 |
 | `rust-upstream-crates` | 12 |
-| `rust-proc-macro-host` | 52 |
-| `rust-derive-and-attributes` | 38 |
-| `rust-panic-unwinding` | 21 |
-| `rust-editions` | 47 |
-| `rust-target-features` | 116 |
-| `rust-async-lowering` | 40 |
-| `rust-async-ownership` | 53 |
-| `rust-cargo-builds` | 1,869 |
+| `rust-proc-macro-host` | 53 |
+| `rust-derive-and-attributes` | 42 |
+| `rust-panic-unwinding` | 24 |
+| `rust-editions` | 50 |
+| `rust-target-features` | 117 |
+| `rust-async-lowering` | 41 |
+| `rust-async-ownership` | 65 |
+| `rust-cargo-builds` | 2,152 |
 | `rust-incremental-builds` | 36 |
-| `rust-aarch64` | 1,716 |
-| `rust-wasi` | 1,654 |
-| `rust-macos` | 3,492 |
-| `rust-windows` | 1,796 |
+| `rust-aarch64` | 1,989 |
+| `rust-wasi` | 1,924 |
+| `rust-macos` | 4,038 |
+| `rust-windows` | 2,070 |
 | `rust-frontend-acceptance` | 2 |

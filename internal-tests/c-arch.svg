@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="24" viewBox="0 0 128 24" role="img" aria-label="C, AArch64, and i386 tests: 987">
-  <title>C, AArch64, and i386 tests: 987</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="24" viewBox="0 0 128 24" role="img" aria-label="C, AArch64, and i386 tests: 994">
+  <title>C, AArch64, and i386 tests: 994</title>
   <defs><clipPath id="badge"><rect width="128" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="80" height="24" fill="#555"/>
     <rect x="80" width="48" height="24" fill="#15803d"/>
   </g>
   <text x="40" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" textLength="63" lengthAdjust="spacingAndGlyphs">C &amp; Arch</text>
-  <text x="104" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="23" lengthAdjust="spacingAndGlyphs">987</text>
+  <text x="104" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="23" lengthAdjust="spacingAndGlyphs">994</text>
 </svg>
