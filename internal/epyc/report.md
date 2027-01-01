@@ -4,20 +4,20 @@ Fixed qualified cohort: **5,614 fixture groups / 5,724 translation units**, at `
 
 This measures object compilation of the common positive source subset, including driver startup. It does not replace the original assignment IR, ABI, diagnostic or runtime oracles. The fixed source selection is independent of timing; any failed compilation fails the run.
 
-Measured compiler: `f24d6f61b54be51c22a403e8332cc04c1bddbc4c`. Input snapshot: `783dbfcf01360d923ff590d2048a0c1764761cc3`.
+Measured compiler: `5c372eace30c7aad67cdea0da93715c9bc7e1526`. Input snapshot: `783dbfcf01360d923ff590d2048a0c1764761cc3`.
 
 CPU: AMD EPYC 9V45 96-Core Processor. Workers per compiler: 4.
 
 | Compiler | Accepted objects | Compile CPU seconds | Speed vs cppgm ↑ |
 |---|---:|---:|---:|
-| cppgm | 5724 / 5724 | 35.352 | 1.00× |
-| gcc | 5724 / 5724 | 132.901 | 3.76× |
-| clang | 5724 / 5724 | 181.172 | 5.12× |
+| cppgm | 5724 / 5724 | 32.451 | 1.00× |
+| gcc | 5724 / 5724 | 135.373 | 4.17× |
+| clang | 5724 / 5724 | 191.457 | 5.90× |
 
 One complete observation per compiler; sums include compiler subprocesses. Linking, execution and harness time are excluded. This is a compile-throughput observation, with no application-runtime score or claim about small changes.
 
 [Host and compiler identities](metadata.json) · [Measured results](results.json)
 
-[CI run](https://github.com/urustc/urustc/actions/runs/52977589836) · [Shared comparison records](records.json)
+[CI run](https://github.com/urustc/urustc/actions/runs/53194760150) · [Shared comparison records](records.json)
 
-[Raw per-unit observations in CI artifacts](https://github.com/urustc/urustc/actions/runs/52977589836)
+[Raw per-unit observations in CI artifacts](https://github.com/urustc/urustc/actions/runs/53194760150)

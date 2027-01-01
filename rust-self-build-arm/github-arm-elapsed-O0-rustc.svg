@@ -1,10 +1,10 @@
-<svg data-original-label="rust-self-build-arm elapsed-O0-rustc; Arm Neoverse N2 (implementer 0x41, part 0xd49, r0p0); revision 766be12ee87d207f9e4ec55feb3e06a1678d2e06" data-original-message="6.32×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="rust-self-build-arm elapsed-O0-rustc; Arm Neoverse N2 (implementer 0x41, part 0xd49, r0p0); revision 766be12ee87d207f9e4ec55feb3e06a1678d2e06; Arm Neoverse V3 (implementer 0x41, part 0xd84, r0p1); measured f24d6f61b54be51c22a403e8332cc04c1bddbc4c; 0 commits behind main: 6.32×">
-  <title>rust-self-build-arm elapsed-O0-rustc; Arm Neoverse N2 (implementer 0x41, part 0xd49, r0p0); revision 766be12ee87d207f9e4ec55feb3e06a1678d2e06; Arm Neoverse V3 (implementer 0x41, part 0xd84, r0p1); measured f24d6f61b54be51c22a403e8332cc04c1bddbc4c; 0 commits behind main: 6.32×</title>
+<svg data-original-label="rust-self-build-arm elapsed-O0-rustc; Arm Neoverse N2 (implementer 0x41, part 0xd49, r0p0); revision 766be12ee87d207f9e4ec55feb3e06a1678d2e06" data-original-message="6.32×" data-original-color="14532d" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="rust-self-build-arm elapsed-O0-rustc; Arm Neoverse N2 (implementer 0x41, part 0xd49, r0p0); revision 766be12ee87d207f9e4ec55feb3e06a1678d2e06; Arm Neoverse V3 (implementer 0x41, part 0xd84, r0p1); measured f24d6f61b54be51c22a403e8332cc04c1bddbc4c; 267 commits behind main: stale">
+  <title>rust-self-build-arm elapsed-O0-rustc; Arm Neoverse N2 (implementer 0x41, part 0xd49, r0p0); revision 766be12ee87d207f9e4ec55feb3e06a1678d2e06; Arm Neoverse V3 (implementer 0x41, part 0xd84, r0p1); measured f24d6f61b54be51c22a403e8332cc04c1bddbc4c; 267 commits behind main: stale</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
-    <rect x="64" width="56" height="24" fill="#14532d"/>
+    <rect x="64" width="56" height="24" fill="#475569"/>
   </g>
   <text x="32" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" textLength="39" lengthAdjust="spacingAndGlyphs">Arm64</text>
-  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="39" lengthAdjust="spacingAndGlyphs">6.32×</text>
+  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="39" lengthAdjust="spacingAndGlyphs">stale</text>
 </svg>
