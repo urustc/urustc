@@ -1,10 +1,10 @@
-<svg data-original-label="rust-codegen compile-O0-rustc; INTEL(R) XEON(R) PLATINUM 8573C; revision f24d6f61b54be51c22a403e8332cc04c1bddbc4c" data-original-message="1.18×" data-original-color="14532d" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="rust-codegen compile-O0-rustc; INTEL(R) XEON(R) PLATINUM 8573C; revision f24d6f61b54be51c22a403e8332cc04c1bddbc4c; measured f24d6f61b54be51c22a403e8332cc04c1bddbc4c; 267 commits behind main: stale">
-  <title>rust-codegen compile-O0-rustc; INTEL(R) XEON(R) PLATINUM 8573C; revision f24d6f61b54be51c22a403e8332cc04c1bddbc4c; measured f24d6f61b54be51c22a403e8332cc04c1bddbc4c; 267 commits behind main: stale</title>
+<svg data-original-label="rust-codegen compile-O0-rustc; Intel(R) Xeon(R) 6975P-C; revision 5c372eace30c7aad67cdea0da93715c9bc7e1526" data-original-message="1.21×" xmlns="http://www.w3.org/2000/svg" width="120" height="24" viewBox="0 0 120 24" role="img" aria-label="rust-codegen compile-O0-rustc; Intel(R) Xeon(R) 6975P-C; revision 5c372eace30c7aad67cdea0da93715c9bc7e1526; measured 5c372eace30c7aad67cdea0da93715c9bc7e1526; 0 commits behind main: 1.21×">
+  <title>rust-codegen compile-O0-rustc; Intel(R) Xeon(R) 6975P-C; revision 5c372eace30c7aad67cdea0da93715c9bc7e1526; measured 5c372eace30c7aad67cdea0da93715c9bc7e1526; 0 commits behind main: 1.21×</title>
   <defs><clipPath id="badge"><rect width="120" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="64" height="24" fill="#555"/>
-    <rect x="64" width="56" height="24" fill="#475569"/>
+    <rect x="64" width="56" height="24" fill="#14532d"/>
   </g>
   <text x="32" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" textLength="39" lengthAdjust="spacingAndGlyphs">Intel</text>
-  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="39" lengthAdjust="spacingAndGlyphs">stale</text>
+  <text x="92" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="39" lengthAdjust="spacingAndGlyphs">1.21×</text>
 </svg>
