@@ -2,7 +2,7 @@
 
 994 / 994 passed.
 
-Compiler: [`8b8e6589a`](https://github.com/urustc/urustc/commit/8b8e6589a3fe8eaead29fdce0417304328537a32) · [CI report](https://github.com/urustc/urustc/actions/runs/53239864926)
+Compiler: [`292905280`](https://github.com/urustc/urustc/commit/2929052809dd249474aef091b7b8956edd5c3ac0) · [CI report](https://github.com/urustc/urustc/actions/runs/53251931723)
 
 C frontend and ABI suite (`pa38`), AArch64 native backend suite (`pa39`), and i386 Linux backend suite (`pa40`).
 

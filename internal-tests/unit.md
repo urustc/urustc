@@ -1,12 +1,12 @@
 # Workspace unit and doc tests
 
-1,738 / 1,738 passed.
+1,740 / 1,740 passed.
 
-Compiler: [`8b8e6589a`](https://github.com/urustc/urustc/commit/8b8e6589a3fe8eaead29fdce0417304328537a32) · [CI report](https://github.com/urustc/urustc/actions/runs/53239864926)
+Compiler: [`292905280`](https://github.com/urustc/urustc/commit/2929052809dd249474aef091b7b8956edd5c3ac0) · [CI report](https://github.com/urustc/urustc/actions/runs/53251931723)
 
 Rust workspace unit, integration, and doc tests (`cargo test --workspace --locked --doc` and `--lib --bins --tests --release`).
 
 | Suite | Passed |
 | --- | ---: |
-| `cargo test --lib --bins --tests --release` | 1,381 |
+| `cargo test --lib --bins --tests --release` | 1,383 |
 | `cargo test --doc` | 357 |

@@ -1,8 +1,8 @@
 # Rust hosted and cross-target tests
 
-12,802 / 12,802 passed.
+12,804 / 12,804 passed.
 
-Compiler: [`8b8e6589a`](https://github.com/urustc/urustc/commit/8b8e6589a3fe8eaead29fdce0417304328537a32) · [CI report](https://github.com/urustc/urustc/actions/runs/53239864926)
+Compiler: [`292905280`](https://github.com/urustc/urustc/commit/2929052809dd249474aef091b7b8956edd5c3ac0) · [CI report](https://github.com/urustc/urustc/actions/runs/53251931723)
 
 Hosted and cross-target Rust checks over the compiled standard library across Linux x86-64, Arm64, WASI, macOS, and Windows, plus Cargo and incremental builds.
 
@@ -24,7 +24,7 @@ Hosted and cross-target Rust checks over the compiled standard library across Li
 | `rust-cargo-builds` | 2,170 |
 | `rust-incremental-builds` | 36 |
 | `rust-aarch64` | 2,003 |
-| `rust-wasi` | 1,945 |
+| `rust-wasi` | 1,947 |
 | `rust-macos` | 4,066 |
 | `rust-windows` | 2,084 |
 | `rust-frontend-acceptance` | 2 |
