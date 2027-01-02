@@ -4,56 +4,56 @@ All original oracles passed for all three compilers. Seconds are child CPU, one 
 
 | Test | Kind | Compile cppgm | GCC | Clang | Test cppgm | GCC | Clang |
 |---|---|---:|---:|---:|---:|---:|---:|
-| array.test | RUN | 0.796370 | 4.378501 | 3.660685 | 0.002089 | 0.002006 | 0.001947 |
-| basic_parser.test | RUN | 5.495849 | 107.270813 | 59.925065 | 0.348112 | 0.182093 | 0.592809 |
-| conversion.test | RUN | 0.512768 | 1.593017 | 1.802655 | 0.001252 | 0.001380 | 0.001141 |
-| doc_background.test | RUN | 0.530564 | 1.612284 | 1.764556 | 0.001426 | 0.001348 | 0.001185 |
-| doc_forward_conversion.test | RUN | 0.575157 | 1.887277 | 1.986575 | 0.001543 | 0.001421 | 0.001253 |
-| doc_parsing.test | RUN | 0.560286 | 1.756213 | 1.820271 | 0.001318 | 0.001251 | 0.001251 |
-| doc_quick_look.test | RUN | 0.757111 | 2.092620 | 2.502161 | 0.001255 | 0.001247 | 0.001219 |
-| doc_serializing.test | RUN | 0.496862 | 1.535063 | 1.705020 | 0.001263 | 0.001358 | 0.001328 |
-| doc_storage_ptr.test | RUN | 0.508078 | 1.621650 | 1.725695 | 0.001307 | 0.001398 | 0.001318 |
-| doc_uses_allocator.test | RUN | 0.526728 | 1.552974 | 1.727762 | 0.001481 | 0.001446 | 0.001252 |
-| doc_using_numbers.test | RUN | 0.560872 | 1.614811 | 1.870420 | 0.001247 | 0.001311 | 0.001305 |
-| double.test | RUN | 0.613502 | 2.757811 | 2.221749 | 1.275771 | 1.215519 | 1.297817 |
-| error.test | RUN | 0.436601 | 1.546961 | 1.430900 | 0.001283 | 0.001457 | 0.001273 |
-| fwd.test | RUN | 0.498605 | 1.555866 | 1.647471 | 0.001317 | 0.001496 | 0.001317 |
-| json.test | RUN | 0.536089 | 1.734636 | 1.947566 | 0.001230 | 0.001267 | 0.001304 |
-| kind.test | RUN | 0.417638 | 1.387390 | 1.378662 | 0.001183 | 0.001356 | 0.001337 |
-| memory_resource.test | RUN | 0.548382 | 1.882625 | 1.906149 | 0.001395 | 0.001569 | 0.001252 |
-| monotonic_resource.test | RUN | 0.502495 | 1.761360 | 1.754925 | 0.001889 | 0.002023 | 0.001806 |
-| natvis.test | RUN | 0.492536 | 1.667443 | 1.766151 | 0.001076 | 0.001253 | 0.001274 |
-| null_resource.test | RUN | 0.393791 | 1.446622 | 1.425403 | 0.001398 | 0.001323 | 0.001424 |
-| object.test | RUN | 0.911439 | 5.186019 | 4.215138 | 0.005430 | 0.004750 | 0.005266 |
-| parse.test | RUN | 0.559402 | 2.580465 | 2.113748 | 0.001881 | 0.001948 | 0.001759 |
-| parser.test | RUN | 0.535937 | 2.206665 | 1.965865 | 0.001549 | 0.001834 | 0.001640 |
-| pilfer.test | RUN | 0.278692 | 0.970056 | 0.958746 | 0.001303 | 0.001141 | 0.001343 |
-| pointer.test | RUN | 0.628012 | 2.992251 | 2.519861 | 0.001503 | 0.001666 | 0.001708 |
-| result_for.test | RUN | 0.507199 | 1.762982 | 1.855210 | 0.001277 | 0.001462 | 0.001349 |
-| serialize.test | RUN | 0.519683 | 1.840292 | 1.799007 | 0.001298 | 0.001624 | 0.001361 |
-| serializer.test | RUN | 0.863509 | 5.318680 | 4.129669 | 0.002302 | 0.002347 | 0.002086 |
-| snippets.test | RUN | 1.467803 | 7.614103 | 6.207546 | 0.001453 | 0.001624 | 0.001454 |
-| static_resource.test | RUN | 0.506488 | 1.602066 | 1.667026 | 0.001471 | 0.001442 | 0.001332 |
-| storage_ptr.test | RUN | 0.533158 | 1.763636 | 1.853318 | 0.001306 | 0.001392 | 0.001330 |
-| stream_parser.test | RUN | 0.670993 | 3.358428 | 2.632865 | 0.082013 | 0.062227 | 0.066688 |
-| string.test | RUN | 1.238640 | 8.707117 | 6.333310 | 0.002072 | 0.002160 | 0.002119 |
-| string_view.test | RUN | 0.303799 | 1.061421 | 1.053819 | 0.001317 | 0.001425 | 0.001154 |
-| value.test | RUN | 1.140634 | 8.662585 | 5.504001 | 0.002818 | 0.002628 | 0.003046 |
-| value_from.test | RUN | 1.084591 | 5.395162 | 4.674245 | 0.001374 | 0.001581 | 0.001330 |
-| value_stack.test | RUN | 0.497557 | 1.584594 | 1.640017 | 0.001426 | 0.001440 | 0.001104 |
-| value_to.test | RUN | 2.621549 | 17.093902 | 11.998150 | 0.002289 | 0.002549 | 0.002226 |
-| value_ref.test | RUN | 0.576394 | 2.312992 | 2.111066 | 0.001289 | 0.001706 | 0.001331 |
-| utf8.test | RUN | 0.418786 | 1.509367 | 1.409188 | 0.001084 | 0.001498 | 0.001109 |
-| visit.test | RUN | 0.569224 | 2.430729 | 1.991656 | 0.001354 | 0.001446 | 0.001145 |
-| d2s_intrinsics_test.test | RUN | 0.416013 | 1.405224 | 1.383187 | 0.001267 | 0.001398 | 0.001394 |
-| d2s_table_test.test | RUN | 0.427577 | 1.544752 | 1.427992 | 0.001333 | 0.001360 | 0.001250 |
-| d2s_test.test | RUN | 0.456949 | 1.872716 | 1.695162 | 0.001366 | 0.001584 | 0.001193 |
-| parse_into.test | RUN | 18.451479 | 136.329890 | 79.980804 | 0.002347 | 0.002334 | 0.001955 |
-| limits.test | RUN | 1.866099 | 12.444200 | 8.022573 | 0.001727 | 0.001819 | 0.001370 |
-| header_only.test | RUN | 1.284879 | 9.008913 | 5.881793 | 0.001234 | 0.001458 | 0.001079 |
-| no_exceptions.test | RUN | 1.723741 | 10.323681 | 7.569948 | 0.001276 | 0.001475 | 0.001217 |
-| intrusive_macros.test | RUN | 1.492845 | 10.007520 | 6.467896 | 0.001285 | 0.001514 | 0.001145 |
-| _gdb-printers.test | RUN | 0.226104 | 0.680622 | 0.813222 | 0.148002 | 0.257501 | 0.166726 |
+| array.test | RUN | 0.825521 | 4.432570 | 3.840348 | 0.002135 | 0.002260 | 0.002391 |
+| basic_parser.test | RUN | 5.747869 | 113.282183 | 68.440194 | 0.348985 | 0.186102 | 0.422196 |
+| conversion.test | RUN | 0.533505 | 1.635130 | 1.887574 | 0.001532 | 0.001386 | 0.001326 |
+| doc_background.test | RUN | 0.543506 | 1.580608 | 1.864055 | 0.001349 | 0.001262 | 0.001415 |
+| doc_forward_conversion.test | RUN | 0.582397 | 1.896944 | 2.106504 | 0.001448 | 0.001501 | 0.001324 |
+| doc_parsing.test | RUN | 0.588388 | 1.749461 | 1.922575 | 0.001634 | 0.001388 | 0.001521 |
+| doc_quick_look.test | RUN | 0.765263 | 2.153690 | 2.614571 | 0.001666 | 0.001147 | 0.001577 |
+| doc_serializing.test | RUN | 0.537777 | 1.572602 | 1.762085 | 0.001450 | 0.001156 | 0.001296 |
+| doc_storage_ptr.test | RUN | 0.526193 | 1.590590 | 1.804889 | 0.001594 | 0.001572 | 0.001573 |
+| doc_uses_allocator.test | RUN | 0.535125 | 1.549260 | 1.779157 | 0.001454 | 0.001489 | 0.001434 |
+| doc_using_numbers.test | RUN | 0.593320 | 1.633053 | 1.909671 | 0.001434 | 0.001490 | 0.001467 |
+| double.test | RUN | 0.629153 | 2.800933 | 2.390758 | 1.291831 | 1.100695 | 1.292999 |
+| error.test | RUN | 0.460713 | 1.567837 | 1.376545 | 0.001766 | 0.001652 | 0.001312 |
+| fwd.test | RUN | 0.488879 | 1.623185 | 1.788035 | 0.001346 | 0.001494 | 0.001512 |
+| json.test | RUN | 0.523760 | 1.869943 | 2.034426 | 0.001356 | 0.001518 | 0.001627 |
+| kind.test | RUN | 0.409665 | 1.454823 | 1.458931 | 0.001358 | 0.001488 | 0.001454 |
+| memory_resource.test | RUN | 0.553333 | 1.847039 | 1.950118 | 0.001377 | 0.001637 | 0.001473 |
+| monotonic_resource.test | RUN | 0.519220 | 1.791611 | 1.828293 | 0.001948 | 0.002066 | 0.002076 |
+| natvis.test | RUN | 0.526835 | 1.716715 | 1.799380 | 0.001346 | 0.001205 | 0.001501 |
+| null_resource.test | RUN | 0.408155 | 1.409079 | 1.488976 | 0.001399 | 0.001336 | 0.001417 |
+| object.test | RUN | 0.950338 | 5.238143 | 4.588168 | 0.005729 | 0.004483 | 0.005605 |
+| parse.test | RUN | 0.590916 | 2.579224 | 2.126454 | 0.001967 | 0.002060 | 0.002164 |
+| parser.test | RUN | 0.558833 | 2.222557 | 1.927482 | 0.001540 | 0.001516 | 0.001711 |
+| pilfer.test | RUN | 0.293512 | 1.004625 | 0.965704 | 0.001458 | 0.001407 | 0.001317 |
+| pointer.test | RUN | 0.663881 | 3.026683 | 2.534328 | 0.001638 | 0.001646 | 0.001751 |
+| result_for.test | RUN | 0.539061 | 1.779622 | 1.935486 | 0.001363 | 0.001408 | 0.001442 |
+| serialize.test | RUN | 0.548779 | 1.825190 | 1.880721 | 0.001504 | 0.001558 | 0.001422 |
+| serializer.test | RUN | 0.895582 | 5.371325 | 4.414552 | 0.002336 | 0.002450 | 0.002300 |
+| snippets.test | RUN | 1.529321 | 7.672529 | 6.377890 | 0.001746 | 0.001488 | 0.001806 |
+| static_resource.test | RUN | 0.518069 | 1.687929 | 1.833456 | 0.001515 | 0.001738 | 0.001676 |
+| storage_ptr.test | RUN | 0.546134 | 1.771531 | 1.899298 | 0.001409 | 0.001587 | 0.001604 |
+| stream_parser.test | RUN | 0.688773 | 3.302072 | 2.830782 | 0.081202 | 0.072049 | 0.066139 |
+| string.test | RUN | 1.270625 | 8.862904 | 6.967687 | 0.002512 | 0.002379 | 0.002282 |
+| string_view.test | RUN | 0.322020 | 1.063062 | 1.074302 | 0.001423 | 0.001465 | 0.001417 |
+| value.test | RUN | 1.197695 | 8.726785 | 5.765047 | 0.002818 | 0.002937 | 0.003523 |
+| value_from.test | RUN | 1.123350 | 5.430323 | 5.066266 | 0.001750 | 0.001706 | 0.001908 |
+| value_stack.test | RUN | 0.524391 | 1.637061 | 1.814881 | 0.001372 | 0.001601 | 0.001547 |
+| value_to.test | RUN | 2.745799 | 17.664715 | 12.910855 | 0.002426 | 0.002729 | 0.002553 |
+| value_ref.test | RUN | 0.599869 | 2.337790 | 2.302822 | 0.001520 | 0.001702 | 0.001641 |
+| utf8.test | RUN | 0.444695 | 1.517408 | 1.544772 | 0.001477 | 0.001457 | 0.001512 |
+| visit.test | RUN | 0.591464 | 2.425841 | 2.193121 | 0.001528 | 0.001587 | 0.001608 |
+| d2s_intrinsics_test.test | RUN | 0.432904 | 1.424505 | 1.450099 | 0.001482 | 0.001594 | 0.001519 |
+| d2s_table_test.test | RUN | 0.453341 | 1.582687 | 1.541739 | 0.001634 | 0.001590 | 0.001573 |
+| d2s_test.test | RUN | 0.471068 | 1.909039 | 1.637775 | 0.001692 | 0.001577 | 0.001427 |
+| parse_into.test | RUN | 18.939097 | 140.831612 | 85.828482 | 0.002784 | 0.002495 | 0.002431 |
+| limits.test | RUN | 1.962732 | 12.405689 | 8.674376 | 0.001722 | 0.001616 | 0.001705 |
+| header_only.test | RUN | 1.290629 | 9.257257 | 5.870711 | 0.001404 | 0.001357 | 0.001575 |
+| no_exceptions.test | RUN | 1.781693 | 10.378828 | 8.109322 | 0.001311 | 0.001674 | 0.001393 |
+| intrusive_macros.test | RUN | 1.539499 | 10.042127 | 6.866033 | 0.001300 | 0.001308 | 0.001448 |
+| _gdb-printers.test | RUN | 0.242123 | 0.660664 | 0.827252 | 0.156519 | 0.255764 | 0.172328 |
 
 ## Native runtime replay
 
@@ -61,63 +61,63 @@ Child CPU of successful native tests, with process startup included; GDB and exp
 
 | Reference | CPU speedup ↑ | Paired blocks | A/A speedup |
 |---|---:|---|---:|
-| gcc | 0.910× | 0.909×, 0.912× | 1.002× |
-| clang | 1.143× | 1.122×, 1.165× | 1.001× |
+| gcc | 0.900× | 0.898×, 0.903× | 0.995× |
+| clang | 1.144× | 1.151×, 1.138× | 1.006× |
 
-† A/A drift or paired-block spread exceeds 5%; small differences are unresolved. 1375 native tests in the full cohort; 1363 have byte-identical output throughout. [Raw replay evidence in CI artifacts](https://github.com/urustc/urustc/actions/runs/53243962393).
+† A/A drift or paired-block spread exceeds 5%; small differences are unresolved. 1375 native tests in the full cohort; 1364 have byte-identical output throughout. [Raw replay evidence in CI artifacts](https://github.com/urustc/urustc/actions/runs/53255742887).
 
 | Test | Repeats | CPU cppgm | GCC | Clang | Output check |
 |---|---:|---:|---:|---:|---|
-| array.test | 9 | 0.001382s | 0.001200s | 0.001325s | byte equality observed |
-| basic_parser.test | 1 | 0.240876s | 0.190925s | 0.430168s | native test oracle; output varies |
-| conversion.test | 10 | 0.000739s | 0.000714s | 0.000728s | byte equality observed |
-| d2s_intrinsics_test.test | 10 | 0.000735s | 0.000712s | 0.000729s | byte equality observed |
-| d2s_table_test.test | 10 | 0.000748s | 0.000737s | 0.000739s | byte equality observed |
-| d2s_test.test | 10 | 0.000781s | 0.000769s | 0.000771s | byte equality observed |
-| doc_background.test | 10 | 0.000743s | 0.000726s | 0.000719s | byte equality observed |
-| doc_forward_conversion.test | 10 | 0.000756s | 0.000759s | 0.000768s | byte equality observed |
-| doc_parsing.test | 10 | 0.000767s | 0.000762s | 0.000768s | byte equality observed |
-| doc_quick_look.test | 10 | 0.000757s | 0.000737s | 0.000747s | byte equality observed |
-| doc_serializing.test | 10 | 0.000743s | 0.000718s | 0.000744s | byte equality observed |
-| doc_storage_ptr.test | 10 | 0.000744s | 0.000740s | 0.000760s | byte equality observed |
-| doc_uses_allocator.test | 10 | 0.000743s | 0.000712s | 0.000739s | byte equality observed |
-| doc_using_numbers.test | 10 | 0.000744s | 0.000717s | 0.000732s | byte equality observed |
-| double.test | 1 | 0.863348s | 0.810604s | 0.864884s | native test oracle; output varies |
-| error.test | 10 | 0.000812s | 0.000808s | 0.000844s | byte equality observed |
-| fwd.test | 10 | 0.000733s | 0.000744s | 0.000743s | byte equality observed |
-| header_only.test | 10 | 0.000721s | 0.000729s | 0.000728s | byte equality observed |
-| intrusive_macros.test | 10 | 0.000756s | 0.000767s | 0.000757s | byte equality observed |
-| json.test | 10 | 0.000756s | 0.000740s | 0.000765s | byte equality observed |
-| kind.test | 10 | 0.000774s | 0.000780s | 0.000760s | byte equality observed |
-| limits.test | 10 | 0.000911s | 0.000890s | 0.000899s | byte equality observed |
-| memory_resource.test | 10 | 0.000769s | 0.000766s | 0.000780s | byte equality observed |
-| monotonic_resource.test | 10 | 0.001145s | 0.001141s | 0.001132s | byte equality observed |
-| natvis.test | 10 | 0.000780s | 0.000785s | 0.000774s | byte equality observed |
-| no_exceptions.test | 10 | 0.000768s | 0.000777s | 0.000769s | byte equality observed |
-| null_resource.test | 10 | 0.000790s | 0.000789s | 0.000787s | byte equality observed |
-| object.test | 4 | 0.003483s | 0.002808s | 0.003348s | native test oracle; output varies |
-| parse.test | 10 | 0.001081s | 0.001075s | 0.001081s | byte equality observed |
-| parse_into.test | 8 | 0.001833s | 0.001763s | 0.001706s | native test oracle; output varies |
-| parser.test | 10 | 0.000849s | 0.000848s | 0.000864s | byte equality observed |
-| pilfer.test | 10 | 0.000749s | 0.000739s | 0.000739s | byte equality observed |
-| pointer.test | 10 | 0.000906s | 0.000889s | 0.000892s | byte equality observed |
-| result_for.test | 10 | 0.000754s | 0.000745s | 0.000744s | byte equality observed |
-| serialize.test | 10 | 0.000783s | 0.000784s | 0.000792s | byte equality observed |
-| serializer.test | 10 | 0.001341s | 0.001350s | 0.001347s | byte equality observed |
-| snippets.test | 10 | 0.000892s | 0.000885s | 0.000894s | byte equality observed |
-| static_resource.test | 10 | 0.000812s | 0.000794s | 0.000793s | byte equality observed |
-| storage_ptr.test | 10 | 0.000782s | 0.000798s | 0.000770s | byte equality observed |
-| stream_parser.test | 1 | 0.044591s | 0.040097s | 0.043050s | native test oracle; output varies |
-| string.test | 10 | 0.001326s | 0.001139s | 0.001326s | byte equality observed |
-| string_view.test | 10 | 0.000746s | 0.000741s | 0.000740s | byte equality observed |
-| utf8.test | 10 | 0.000746s | 0.000724s | 0.000745s | byte equality observed |
-| value.test | 10 | 0.001673s | 0.001573s | 0.001968s | native test oracle; output varies |
-| value_from.test | 10 | 0.000880s | 0.000868s | 0.000892s | byte equality observed |
-| value_ref.test | 10 | 0.000792s | 0.000788s | 0.000789s | byte equality observed |
-| value_stack.test | 10 | 0.000773s | 0.000776s | 0.000778s | byte equality observed |
-| value_to.test | 10 | 0.001402s | 0.001429s | 0.001414s | native test oracle; output varies |
-| visit.test | 10 | 0.000763s | 0.000764s | 0.000751s | byte equality observed |
+| array.test | 10 | 0.001419s | 0.001239s | 0.001356s | byte equality observed |
+| basic_parser.test | 1 | 0.241595s | 0.188595s | 0.432471s | native test oracle; output varies |
+| conversion.test | 10 | 0.000757s | 0.000741s | 0.000756s | byte equality observed |
+| d2s_intrinsics_test.test | 10 | 0.000771s | 0.000741s | 0.000771s | byte equality observed |
+| d2s_table_test.test | 10 | 0.000786s | 0.000763s | 0.000779s | byte equality observed |
+| d2s_test.test | 10 | 0.000808s | 0.000790s | 0.000780s | byte equality observed |
+| doc_background.test | 10 | 0.000781s | 0.000750s | 0.000750s | byte equality observed |
+| doc_forward_conversion.test | 10 | 0.000793s | 0.000790s | 0.000799s | byte equality observed |
+| doc_parsing.test | 10 | 0.000803s | 0.000791s | 0.000804s | byte equality observed |
+| doc_quick_look.test | 10 | 0.000789s | 0.000768s | 0.000762s | byte equality observed |
+| doc_serializing.test | 10 | 0.000781s | 0.000762s | 0.000741s | byte equality observed |
+| doc_storage_ptr.test | 10 | 0.000784s | 0.000776s | 0.000752s | byte equality observed |
+| doc_uses_allocator.test | 10 | 0.000780s | 0.000752s | 0.000738s | byte equality observed |
+| doc_using_numbers.test | 10 | 0.000786s | 0.000762s | 0.000757s | byte equality observed |
+| double.test | 1 | 0.868691s | 0.807148s | 0.866856s | native test oracle; output varies |
+| error.test | 10 | 0.000874s | 0.000851s | 0.000872s | byte equality observed |
+| fwd.test | 10 | 0.000780s | 0.000759s | 0.000787s | byte equality observed |
+| header_only.test | 10 | 0.000763s | 0.000761s | 0.000763s | byte equality observed |
+| intrusive_macros.test | 10 | 0.000801s | 0.000795s | 0.000796s | byte equality observed |
+| json.test | 10 | 0.000779s | 0.000783s | 0.000777s | byte equality observed |
+| kind.test | 10 | 0.000800s | 0.000798s | 0.000804s | byte equality observed |
+| limits.test | 10 | 0.000944s | 0.000919s | 0.000937s | byte equality observed |
+| memory_resource.test | 10 | 0.000785s | 0.000792s | 0.000788s | byte equality observed |
+| monotonic_resource.test | 10 | 0.001173s | 0.001148s | 0.001153s | byte equality observed |
+| natvis.test | 10 | 0.000806s | 0.000787s | 0.000799s | byte equality observed |
+| no_exceptions.test | 10 | 0.000801s | 0.000809s | 0.000800s | byte equality observed |
+| null_resource.test | 10 | 0.000815s | 0.000806s | 0.000811s | byte equality observed |
+| object.test | 6 | 0.003530s | 0.002846s | 0.003350s | native test oracle; output varies |
+| parse.test | 10 | 0.001118s | 0.001119s | 0.001120s | byte equality observed |
+| parse_into.test | 8 | 0.001899s | 0.001786s | 0.001774s | native test oracle; output varies |
+| parser.test | 10 | 0.000877s | 0.000860s | 0.000882s | byte equality observed |
+| pilfer.test | 10 | 0.000768s | 0.000762s | 0.000771s | byte equality observed |
+| pointer.test | 10 | 0.000936s | 0.000910s | 0.000930s | byte equality observed |
+| result_for.test | 10 | 0.000766s | 0.000773s | 0.000767s | byte equality observed |
+| serialize.test | 10 | 0.000815s | 0.000807s | 0.000803s | byte equality observed |
+| serializer.test | 10 | 0.001395s | 0.001371s | 0.001380s | byte equality observed |
+| snippets.test | 10 | 0.000943s | 0.000918s | 0.000927s | byte equality observed |
+| static_resource.test | 10 | 0.000839s | 0.000817s | 0.000832s | byte equality observed |
+| storage_ptr.test | 10 | 0.000805s | 0.000806s | 0.000807s | byte equality observed |
+| stream_parser.test | 1 | 0.044904s | 0.040347s | 0.043188s | native test oracle; output varies |
+| string.test | 10 | 0.001395s | 0.001198s | 0.001388s | byte equality observed |
+| string_view.test | 10 | 0.000776s | 0.000776s | 0.000766s | byte equality observed |
+| utf8.test | 10 | 0.000771s | 0.000779s | 0.000772s | byte equality observed |
+| value.test | 9 | 0.001720s | 0.001611s | 0.001989s | native test oracle; output varies |
+| value_from.test | 10 | 0.000916s | 0.000908s | 0.000892s | byte equality observed |
+| value_ref.test | 10 | 0.000812s | 0.000822s | 0.000790s | byte equality observed |
+| value_stack.test | 10 | 0.000802s | 0.000799s | 0.000777s | byte equality observed |
+| value_to.test | 10 | 0.001425s | 0.001443s | 0.001440s | byte equality observed |
+| visit.test | 10 | 0.000779s | 0.000784s | 0.000758s | byte equality observed |
 
-[Raw outcomes, commands and timing observations in CI artifacts](https://github.com/urustc/urustc/actions/runs/53243962393).
+[Raw outcomes, commands and timing observations in CI artifacts](https://github.com/urustc/urustc/actions/runs/53255742887).
 
 [Comparison records](../results.json) · [Host and toolchains](../metadata.json)
