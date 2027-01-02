@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="170" height="24" viewBox="0 0 170 24" role="img" aria-label="Rust hosted and cross-target tests: 12,707">
-  <title>Rust hosted and cross-target tests: 12,707</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="170" height="24" viewBox="0 0 170 24" role="img" aria-label="Rust hosted and cross-target tests: 12,802">
+  <title>Rust hosted and cross-target tests: 12,802</title>
   <defs><clipPath id="badge"><rect width="170" height="24" rx="4"/></clipPath></defs>
   <g clip-path="url(#badge)">
     <rect width="104" height="24" fill="#555"/>
     <rect x="104" width="66" height="24" fill="#15803d"/>
   </g>
   <text x="52" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" textLength="87" lengthAdjust="spacingAndGlyphs">Rust hosted</text>
-  <text x="137" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="47" lengthAdjust="spacingAndGlyphs">12,707</text>
+  <text x="137" y="16.5" fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="12" font-weight="700" letter-spacing="1" textLength="47" lengthAdjust="spacingAndGlyphs">12,802</text>
 </svg>
